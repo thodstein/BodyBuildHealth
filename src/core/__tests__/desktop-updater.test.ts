@@ -7,6 +7,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 
 const require = createRequire(import.meta.url);
@@ -257,6 +258,44 @@ describe('desktop/updater: allowlist URL', () => {
     expect(updater.isAllowedChecksumUrl(`http://localhost:9999/${CHECKSUM_NAME}`, { allowLoopback: true })).toBe(true);
   });
 
+  it('isAllowedBlockmapUrl принимает только blockmap того же установщика и loopback по флагу', () => {
+    const blockmapUrl = `${repoBase()}${INSTALLER_55}.blockmap`;
+    expect(updater.BLOCKMAP_NAME_RE.test(`${INSTALLER_55}.blockmap`)).toBe(true);
+    expect(updater.isAllowedBlockmapUrl(blockmapUrl)).toBe(true);
+    expect(updater.isAllowedBlockmapUrl(`${repoBase()}HealthEngine-Setup-3.0.54-windows-x64.exe.blockmap`)).toBe(true);
+    expect(updater.isAllowedBlockmapUrl(repoBase() + INSTALLER_55)).toBe(false);
+    expect(updater.isAllowedBlockmapUrl(repoBase() + 'SHA256SUMS-windows.txt')).toBe(false);
+    expect(updater.isAllowedBlockmapUrl(repoBase() + 'evil.blockmap')).toBe(false);
+    expect(updater.isAllowedBlockmapUrl(repoBase() + `${INSTALLER_55}.blockmap.exe`)).toBe(false);
+    expect(updater.isAllowedBlockmapUrl(`${repoBase()}HealthEngine-Setup-3.0.55.exe.blockmap`)).toBe(false);
+    expect(updater.isAllowedBlockmapUrl(`${repoBase()}${INSTALLER_55}.blockmap/extra`)).toBe(false);
+    expect(
+      updater.isAllowedBlockmapUrl(
+        `https://github.com/other/BodyBuildHealth/releases/download/v3.0.55/${INSTALLER_55}.blockmap`,
+      ),
+    ).toBe(false);
+    expect(updater.isAllowedBlockmapUrl(`https://example.com/${INSTALLER_55}.blockmap`, { allowLoopback: true })).toBe(
+      false,
+    );
+    expect(
+      updater.isAllowedBlockmapUrl(
+        `http://github.com/thodstein/BodyBuildHealth/releases/download/v3.0.55/${INSTALLER_55}.blockmap`,
+      ),
+    ).toBe(false);
+    expect(
+      updater.isAllowedBlockmapUrl(
+        `https://user:pass@github.com/thodstein/BodyBuildHealth/releases/download/v3.0.55/${INSTALLER_55}.blockmap`,
+      ),
+    ).toBe(false);
+    expect(updater.isAllowedBlockmapUrl(`http://127.0.0.1:9999/${INSTALLER_55}.blockmap`)).toBe(false);
+    expect(
+      updater.isAllowedBlockmapUrl(`http://127.0.0.1:9999/${INSTALLER_55}.blockmap`, { allowLoopback: true }),
+    ).toBe(true);
+    expect(
+      updater.isAllowedBlockmapUrl(`http://localhost:9999/${INSTALLER_55}.blockmap`, { allowLoopback: true }),
+    ).toBe(true);
+  });
+
   it('isAllowedDownloadFinalUrl разрешает GitHub/CDN хосты и loopback по флагу', () => {
     expect(updater.isAllowedDownloadFinalUrl(installerUrl)).toBe(true);
     expect(
@@ -300,6 +339,7 @@ describe('desktop/updater: разбор и выбор релиза', () => {
         digest: `sha256:${SHA_A}`,
       },
       checksums: { name: CHECKSUM_NAME, url: repoBase() + CHECKSUM_NAME },
+      blockmap: null,
       sha256: SHA_A,
     });
   });
@@ -464,6 +504,88 @@ describe('desktop/updater: разбор и выбор релиза', () => {
     });
   });
 
+  it('blockmap asset выбирается для того же установщика и проверяется allowlist', () => {
+    const exe = installerName('3.0.55');
+    const blockmapName = `${exe}.blockmap`;
+    const base = repoBase('v3.0.55');
+    const withBlockmap = makeGhRelease('3.0.55', {
+      assets: [
+        { name: exe, browser_download_url: `${base}${exe}`, size: 100 },
+        { name: blockmapName, browser_download_url: `${base}${blockmapName}`, size: 555 },
+        { name: CHECKSUM_NAME, browser_download_url: `${base}${CHECKSUM_NAME}`, size: 128 },
+      ],
+    });
+    const rel = updater.parseReleasePayload(withBlockmap);
+    expect(rel.blockmap).toEqual({ name: blockmapName, url: `${base}${blockmapName}`, size: 555 });
+    expect(updater.selectUpdateRelease(withBlockmap, '3.0.54')).toMatchObject({
+      version: '3.0.55',
+      blockmap: { name: blockmapName, url: `${base}${blockmapName}`, size: 555 },
+    });
+
+    const withoutSize = updater.parseReleasePayload(
+      makeGhRelease('3.0.55', {
+        assets: [
+          { name: exe, browser_download_url: `${base}${exe}` },
+          { name: blockmapName, browser_download_url: `${base}${blockmapName}` },
+        ],
+      }),
+    );
+    expect(withoutSize.blockmap).toEqual({ name: blockmapName, url: `${base}${blockmapName}`, size: null });
+
+    const noBlockmap = updater.parseReleasePayload(makeGhRelease('3.0.55'));
+    expect(noBlockmap.blockmap).toBeNull();
+
+    const wrongName = updater.parseReleasePayload(
+      makeGhRelease('3.0.55', {
+        assets: [
+          { name: exe, browser_download_url: `${base}${exe}` },
+          {
+            name: 'HealthEngine-Setup-3.0.54-windows-x64.exe.blockmap',
+            browser_download_url: `${base}HealthEngine-Setup-3.0.54-windows-x64.exe.blockmap`,
+          },
+        ],
+      }),
+    );
+    expect(wrongName.blockmap).toBeNull();
+
+    const foreignUrl = updater.parseReleasePayload(
+      makeGhRelease('3.0.55', {
+        assets: [
+          { name: exe, browser_download_url: `${base}${exe}` },
+          { name: blockmapName, browser_download_url: `https://evil.example/${blockmapName}` },
+        ],
+      }),
+    );
+    expect(foreignUrl.blockmap).toBeNull();
+
+    expect(
+      updater.pickBlockmapAsset(
+        [{ name: blockmapName, browser_download_url: `http://127.0.0.1:4567/${blockmapName}`, size: 7 }],
+        exe,
+      ),
+    ).toBeNull();
+    expect(
+      updater.pickBlockmapAsset(
+        [{ name: blockmapName, browser_download_url: `http://127.0.0.1:4567/${blockmapName}`, size: 7 }],
+        exe,
+        { allowLoopback: true },
+      ),
+    ).toEqual({ name: blockmapName, url: `http://127.0.0.1:4567/${blockmapName}`, size: 7 });
+
+    const loopbackBlockmap = makeGhRelease('3.0.55', {
+      assets: [
+        { name: exe, browser_download_url: `${base}${exe}` },
+        { name: blockmapName, browser_download_url: `http://127.0.0.1:4567/${blockmapName}` },
+      ],
+    });
+    expect(updater.parseReleasePayload(loopbackBlockmap).blockmap).toBeNull();
+    expect(updater.parseReleasePayload(loopbackBlockmap, { allowLoopback: true }).blockmap).toEqual({
+      name: blockmapName,
+      url: `http://127.0.0.1:4567/${blockmapName}`,
+      size: null,
+    });
+  });
+
   it('checksum asset необязателен; sha256 берётся из digest или null', () => {
     const noChecksum = updater.parseReleasePayload(
       makeGhRelease('3.0.61', { checksum: false, digest: `sha256:${SHA_A}` }),
@@ -587,7 +709,13 @@ describe('desktop/updater: загрузка установщика (локаль
         allowLoopback: true,
         onProgress: (p: any) => progress.push(p),
       });
-      expect(result).toEqual({ ok: true, filePath: dest, bytes: content.length, sha256: contentHash });
+      expect(result).toEqual({
+        ok: true,
+        filePath: dest,
+        bytes: content.length,
+        sha256: contentHash,
+        differential: false,
+      });
       expect(await fs.readFile(dest)).toEqual(content);
       await expect(fs.access(`${dest}.part`)).rejects.toThrow();
       expect(progress.length).toBeGreaterThan(0);
@@ -1128,15 +1256,17 @@ describe('desktop/updater: Authenticode', () => {
     ).resolves.toEqual({ status: 'unknown', subject: '' });
   });
 
-  it('таймаут убивает процесс и возвращает unknown', async () => {
+  it('таймаут убивает процесс и возвращает unknown (retries: 0)', async () => {
     const child = makeFakeChild();
     const spawnImpl = vi.fn(() => child);
     const result = await updater.verifyAuthenticode('C:\\setup.exe', {
       platform: 'win32',
       spawnImpl,
       timeoutMs: 25,
+      retries: 0,
     });
     expect(result).toEqual({ status: 'unknown', subject: '' });
+    expect(spawnImpl).toHaveBeenCalledTimes(1);
     expect(child.kill).toHaveBeenCalledTimes(1);
   });
 
@@ -1174,6 +1304,96 @@ describe('desktop/updater: Authenticode', () => {
     await expect(
       updater.verifyAuthenticode('', { platform: 'win32', spawnImpl: spawnWithPayload({ Status: 'Valid' }) }),
     ).resolves.toEqual({ status: 'unknown', subject: '' });
+  });
+
+  it('по умолчанию таймаут 60000 мс', async () => {
+    vi.useFakeTimers();
+    try {
+      const child = makeFakeChild();
+      const spawnImpl = vi.fn(() => child);
+      let settled = false;
+      const promise = updater
+        .verifyAuthenticode('C:\\setup.exe', { platform: 'win32', spawnImpl, retries: 0 })
+        .then((value: any) => {
+          settled = true;
+          return value;
+        });
+      expect(spawnImpl).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(59999);
+      expect(child.kill).not.toHaveBeenCalled();
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(promise).resolves.toEqual({ status: 'unknown', subject: '' });
+      expect(child.kill).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('повторяет попытку при unknown (таймаут) и возвращает результат второй попытки', async () => {
+    const firstChild = makeFakeChild();
+    const spawnImpl = vi
+      .fn()
+      .mockImplementationOnce(() => firstChild)
+      .mockImplementationOnce(() => {
+        const child = makeFakeChild();
+        process.nextTick(() => {
+          child.stdout.emit('data', Buffer.from(JSON.stringify({ Status: 'Valid', Subject: 'CN=Retry' })));
+          child.emit('close', 0);
+        });
+        return child;
+      });
+    const result = await updater.verifyAuthenticode('C:\\setup.exe', {
+      platform: 'win32',
+      spawnImpl,
+      timeoutMs: 25,
+    });
+    expect(result).toEqual({ status: 'valid', subject: 'CN=Retry' });
+    expect(spawnImpl).toHaveBeenCalledTimes(2);
+    expect(firstChild.kill).toHaveBeenCalledTimes(1);
+  });
+
+  it('повторяет попытку после сбоя запуска, но не после явного статуса', async () => {
+    let calls = 0;
+    const flakySpawn = vi.fn(() => {
+      calls += 1;
+      if (calls === 1) throw new Error('spawn failed');
+      const child = makeFakeChild();
+      process.nextTick(() => {
+        child.stdout.emit('data', Buffer.from(JSON.stringify({ Status: 'NotSigned', Subject: '' })));
+        child.emit('close', 0);
+      });
+      return child;
+    });
+    await expect(
+      updater.verifyAuthenticode('C:\\setup.exe', { platform: 'win32', spawnImpl: flakySpawn, timeoutMs: 500 }),
+    ).resolves.toEqual({ status: 'unsigned', subject: '' });
+    expect(flakySpawn).toHaveBeenCalledTimes(2);
+
+    const explicitSpawn = spawnWithPayload({ Status: 'NotSigned', Subject: '' });
+    await expect(
+      updater.verifyAuthenticode('C:\\setup.exe', { platform: 'win32', spawnImpl: explicitSpawn, timeoutMs: 500 }),
+    ).resolves.toEqual({ status: 'unsigned', subject: '' });
+    expect(explicitSpawn).toHaveBeenCalledTimes(1);
+
+    const invalidSpawn = spawnWithPayload({ Status: 'HashMismatch', Subject: 'CN=Bad' });
+    await expect(
+      updater.verifyAuthenticode('C:\\setup.exe', { platform: 'win32', spawnImpl: invalidSpawn, timeoutMs: 500 }),
+    ).resolves.toEqual({ status: 'invalid', subject: 'CN=Bad' });
+    expect(invalidSpawn).toHaveBeenCalledTimes(1);
+
+    const noRetrySpawn = vi.fn(() => {
+      throw new Error('spawn failed');
+    });
+    await expect(
+      updater.verifyAuthenticode('C:\\setup.exe', {
+        platform: 'win32',
+        spawnImpl: noRetrySpawn,
+        timeoutMs: 500,
+        retries: 0,
+      }),
+    ).resolves.toEqual({ status: 'unknown', subject: '' });
+    expect(noRetrySpawn).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1594,5 +1814,334 @@ describe('desktop/updater: предполётная проверка диска 
     expect(checkWithMin.mock.calls[0][1]).toBe(minFreeBytes);
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(await fs.readdir(dir)).toEqual([]);
+  });
+});
+
+describe('desktop/updater: дифференциальная загрузка по blockmap', () => {
+  const BLOCK_SIZE = 4096;
+  const BLOCK_COUNT = 50;
+  const OLD_INSTALLER = installerName('3.0.54');
+  const NEW_INSTALLER = INSTALLER_55;
+
+  function makeBlock(index: number, variant = 0) {
+    const block = Buffer.alloc(BLOCK_SIZE);
+    for (let offset = 0; offset < BLOCK_SIZE; offset += 1) {
+      block[offset] = (index * 29 + offset * 13 + variant * 71) & 0xff;
+    }
+    return block;
+  }
+
+  function makeInstallerBlocks(variants: Record<number, number> = {}) {
+    const blocks: Buffer[] = [];
+    for (let i = 0; i < BLOCK_COUNT; i += 1) {
+      blocks.push(makeBlock(i, variants[i] ?? 0));
+    }
+    return blocks;
+  }
+
+  function makeBlockmap(blocks: Buffer[]) {
+    const json = JSON.stringify({
+      version: '2',
+      files: [
+        {
+          name: NEW_INSTALLER,
+          offset: 0,
+          sizes: blocks.map((block) => block.length),
+          checksums: blocks.map((block) => crypto.createHash('sha256').update(block).digest('hex')),
+        },
+      ],
+    });
+    return { json, gzip: zlib.gzipSync(Buffer.from(json, 'utf8')) };
+  }
+
+  function createFixture(changedBlocks: number[] = [13]) {
+    const oldBlocks = makeInstallerBlocks();
+    const variants: Record<number, number> = {};
+    for (const index of changedBlocks) variants[index] = 1;
+    const newBlocks = makeInstallerBlocks(variants);
+    const oldContent = Buffer.concat(oldBlocks);
+    const newContent = Buffer.concat(newBlocks);
+    return {
+      oldContent,
+      newContent,
+      oldHash: sha256Hex(oldContent),
+      newHash: sha256Hex(newContent),
+      oldBlockmap: makeBlockmap(oldBlocks),
+      newBlockmap: makeBlockmap(newBlocks),
+    };
+  }
+
+  function makeServerHandler(
+    fixture: ReturnType<typeof createFixture>,
+    opts: {
+      supportRange?: boolean;
+      oldBlockmapStatus?: number;
+      corruptRange?: boolean;
+    } = {},
+  ) {
+    const stats = {
+      fullInstallerRequests: 0,
+      rangeRequests: [] as string[],
+      oldBlockmapRequests: 0,
+      newBlockmapRequests: 0,
+    };
+    const handler: http.RequestListener = (req, res) => {
+      const url = req.url || '';
+      if (url === `/${OLD_INSTALLER}.blockmap`) {
+        stats.oldBlockmapRequests += 1;
+        if (opts.oldBlockmapStatus && opts.oldBlockmapStatus !== 200) {
+          res.writeHead(opts.oldBlockmapStatus);
+          res.end('error');
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': String(fixture.oldBlockmap.gzip.length),
+        });
+        res.end(fixture.oldBlockmap.gzip);
+        return;
+      }
+      if (url === `/${NEW_INSTALLER}.blockmap`) {
+        stats.newBlockmapRequests += 1;
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': String(fixture.newBlockmap.gzip.length),
+        });
+        res.end(fixture.newBlockmap.gzip);
+        return;
+      }
+      if (url === `/${NEW_INSTALLER}`) {
+        const rangeHeader = typeof req.headers.range === 'string' ? req.headers.range : null;
+        const rangeMatch = rangeHeader ? /^bytes=(\d+)-(\d+)$/.exec(rangeHeader) : null;
+        if (rangeHeader) stats.rangeRequests.push(rangeHeader);
+        if (rangeMatch && opts.supportRange !== false) {
+          const start = Number(rangeMatch[1]);
+          const end = Number(rangeMatch[2]);
+          let body = fixture.newContent.subarray(start, end + 1);
+          if (opts.corruptRange) {
+            body = Buffer.from(body);
+            body[0] ^= 0xff;
+          }
+          res.writeHead(206, {
+            'Content-Type': 'application/octet-stream',
+            'Content-Length': String(body.length),
+            'Content-Range': `bytes ${start}-${end}/${fixture.newContent.length}`,
+          });
+          res.end(body);
+          return;
+        }
+        if (!rangeHeader) stats.fullInstallerRequests += 1;
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': String(fixture.newContent.length),
+        });
+        res.end(fixture.newContent);
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    };
+    return { handler, stats };
+  }
+
+  async function prepareOldInstaller(dir: string, fixture: ReturnType<typeof createFixture>) {
+    const oldPath = path.join(dir, OLD_INSTALLER);
+    await fs.writeFile(oldPath, fixture.oldContent);
+    return oldPath;
+  }
+
+  it('собирает новый установщик из старого и изменённого диапазона (Range 206)', async () => {
+    const fixture = createFixture([13]);
+    const { handler, stats } = makeServerHandler(fixture);
+    await withServer(handler, async ({ base }) => {
+      const dir = await makeTempDir();
+      const oldPath = await prepareOldInstaller(dir, fixture);
+      const dest = path.join(dir, NEW_INSTALLER);
+      const progress: any[] = [];
+      const result = await updater.downloadInstaller({
+        url: `${base}/${NEW_INSTALLER}`,
+        destPath: dest,
+        expectedSha256: fixture.newHash,
+        expectedSize: fixture.newContent.length,
+        allowLoopback: true,
+        existingInstallerPath: oldPath,
+        oldBlockmapUrl: `${base}/${OLD_INSTALLER}.blockmap`,
+        newBlockmapUrl: `${base}/${NEW_INSTALLER}.blockmap`,
+        onProgress: (p: any) => progress.push(p),
+      });
+      expect(result).toEqual({
+        ok: true,
+        filePath: dest,
+        bytes: fixture.newContent.length,
+        sha256: fixture.newHash,
+        differential: true,
+        downloadedBytes: BLOCK_SIZE,
+        copiedBytes: fixture.newContent.length - BLOCK_SIZE,
+      });
+      expect((await fs.readFile(dest)).equals(fixture.newContent)).toBe(true);
+      await expect(fs.access(`${dest}.part`)).rejects.toThrow();
+      expect(stats.oldBlockmapRequests).toBe(1);
+      expect(stats.newBlockmapRequests).toBe(1);
+      expect(stats.fullInstallerRequests).toBe(0);
+      expect(stats.rangeRequests).toEqual([`bytes=${13 * BLOCK_SIZE}-${14 * BLOCK_SIZE - 1}`]);
+      expect(progress.length).toBeGreaterThan(0);
+      expect(progress[progress.length - 1]).toEqual({
+        received: fixture.newContent.length,
+        total: fixture.newContent.length,
+        percent: 1,
+      });
+      for (const p of progress) {
+        expect(p.percent).toBeGreaterThanOrEqual(0);
+        expect(p.percent).toBeLessThanOrEqual(1);
+      }
+      expect((await fs.readFile(oldPath)).equals(fixture.oldContent)).toBe(true);
+    });
+  });
+
+  it('сервер игнорирует Range (200) -> откат к полной загрузке', async () => {
+    const fixture = createFixture([13]);
+    const { handler, stats } = makeServerHandler(fixture, { supportRange: false });
+    await withServer(handler, async ({ base }) => {
+      const dir = await makeTempDir();
+      const oldPath = await prepareOldInstaller(dir, fixture);
+      const dest = path.join(dir, NEW_INSTALLER);
+      const result = await updater.downloadInstaller({
+        url: `${base}/${NEW_INSTALLER}`,
+        destPath: dest,
+        expectedSha256: fixture.newHash,
+        expectedSize: fixture.newContent.length,
+        allowLoopback: true,
+        existingInstallerPath: oldPath,
+        oldBlockmapUrl: `${base}/${OLD_INSTALLER}.blockmap`,
+        newBlockmapUrl: `${base}/${NEW_INSTALLER}.blockmap`,
+      });
+      expect(result).toMatchObject({
+        ok: true,
+        filePath: dest,
+        bytes: fixture.newContent.length,
+        sha256: fixture.newHash,
+        differential: false,
+      });
+      expect((await fs.readFile(dest)).equals(fixture.newContent)).toBe(true);
+      await expect(fs.access(`${dest}.part`)).rejects.toThrow();
+      expect(stats.rangeRequests).toEqual([`bytes=${13 * BLOCK_SIZE}-${14 * BLOCK_SIZE - 1}`]);
+      expect(stats.fullInstallerRequests).toBe(1);
+    });
+  });
+
+  it('старый blockmap 404 -> откат к полной загрузке', async () => {
+    const fixture = createFixture([13]);
+    const { handler, stats } = makeServerHandler(fixture, { oldBlockmapStatus: 404 });
+    await withServer(handler, async ({ base }) => {
+      const dir = await makeTempDir();
+      const oldPath = await prepareOldInstaller(dir, fixture);
+      const dest = path.join(dir, NEW_INSTALLER);
+      const result = await updater.downloadInstaller({
+        url: `${base}/${NEW_INSTALLER}`,
+        destPath: dest,
+        expectedSha256: fixture.newHash,
+        expectedSize: fixture.newContent.length,
+        allowLoopback: true,
+        existingInstallerPath: oldPath,
+        oldBlockmapUrl: `${base}/${OLD_INSTALLER}.blockmap`,
+        newBlockmapUrl: `${base}/${NEW_INSTALLER}.blockmap`,
+      });
+      expect(result).toMatchObject({
+        ok: true,
+        filePath: dest,
+        bytes: fixture.newContent.length,
+        sha256: fixture.newHash,
+        differential: false,
+      });
+      expect((await fs.readFile(dest)).equals(fixture.newContent)).toBe(true);
+      await expect(fs.access(`${dest}.part`)).rejects.toThrow();
+      expect(stats.oldBlockmapRequests).toBe(1);
+      expect(stats.rangeRequests).toEqual([]);
+      expect(stats.fullInstallerRequests).toBe(1);
+    });
+  });
+
+  it('несовпадение SHA-256 при дифференциальной сборке -> откат к полной загрузке', async () => {
+    const fixture = createFixture([13]);
+    const { handler, stats } = makeServerHandler(fixture, { corruptRange: true });
+    await withServer(handler, async ({ base }) => {
+      const dir = await makeTempDir();
+      const oldPath = await prepareOldInstaller(dir, fixture);
+      const dest = path.join(dir, NEW_INSTALLER);
+      const result = await updater.downloadInstaller({
+        url: `${base}/${NEW_INSTALLER}`,
+        destPath: dest,
+        expectedSha256: fixture.newHash,
+        expectedSize: fixture.newContent.length,
+        allowLoopback: true,
+        existingInstallerPath: oldPath,
+        oldBlockmapUrl: `${base}/${OLD_INSTALLER}.blockmap`,
+        newBlockmapUrl: `${base}/${NEW_INSTALLER}.blockmap`,
+      });
+      expect(result).toMatchObject({
+        ok: true,
+        filePath: dest,
+        bytes: fixture.newContent.length,
+        sha256: fixture.newHash,
+        differential: false,
+      });
+      expect((await fs.readFile(dest)).equals(fixture.newContent)).toBe(true);
+      await expect(fs.access(`${dest}.part`)).rejects.toThrow();
+      expect(stats.rangeRequests).toHaveLength(1);
+      expect(stats.fullInstallerRequests).toBe(1);
+    });
+  });
+
+  it('невыгодный план (> 90% загрузки) -> полная загрузка без Range', async () => {
+    const changed = Array.from({ length: BLOCK_COUNT - 1 }, (_, index) => index);
+    const fixture = createFixture(changed);
+    const { handler, stats } = makeServerHandler(fixture);
+    await withServer(handler, async ({ base }) => {
+      const dir = await makeTempDir();
+      const oldPath = await prepareOldInstaller(dir, fixture);
+      const dest = path.join(dir, NEW_INSTALLER);
+      const result = await updater.downloadInstaller({
+        url: `${base}/${NEW_INSTALLER}`,
+        destPath: dest,
+        expectedSha256: fixture.newHash,
+        expectedSize: fixture.newContent.length,
+        allowLoopback: true,
+        existingInstallerPath: oldPath,
+        oldBlockmapUrl: `${base}/${OLD_INSTALLER}.blockmap`,
+        newBlockmapUrl: `${base}/${NEW_INSTALLER}.blockmap`,
+      });
+      expect(result).toMatchObject({ ok: true, differential: false, bytes: fixture.newContent.length });
+      expect((await fs.readFile(dest)).equals(fixture.newContent)).toBe(true);
+      expect(stats.oldBlockmapRequests).toBe(1);
+      expect(stats.newBlockmapRequests).toBe(1);
+      expect(stats.rangeRequests).toEqual([]);
+      expect(stats.fullInstallerRequests).toBe(1);
+    });
+  });
+
+  it('чужой URL blockmap отклоняется allowlist и не запрашивается', async () => {
+    const fixture = createFixture([13]);
+    const { handler, stats } = makeServerHandler(fixture);
+    await withServer(handler, async ({ base }) => {
+      const dir = await makeTempDir();
+      const oldPath = await prepareOldInstaller(dir, fixture);
+      const dest = path.join(dir, NEW_INSTALLER);
+      const result = await updater.downloadInstaller({
+        url: `${base}/${NEW_INSTALLER}`,
+        destPath: dest,
+        expectedSha256: fixture.newHash,
+        expectedSize: fixture.newContent.length,
+        allowLoopback: true,
+        existingInstallerPath: oldPath,
+        oldBlockmapUrl: `https://evil.example/${OLD_INSTALLER}.blockmap`,
+        newBlockmapUrl: `${base}/${NEW_INSTALLER}.blockmap`,
+      });
+      expect(result).toMatchObject({ ok: true, differential: false, bytes: fixture.newContent.length });
+      expect((await fs.readFile(dest)).equals(fixture.newContent)).toBe(true);
+      expect(stats.oldBlockmapRequests).toBe(0);
+      expect(stats.newBlockmapRequests).toBe(0);
+      expect(stats.rangeRequests).toEqual([]);
+      expect(stats.fullInstallerRequests).toBe(1);
+    });
   });
 });

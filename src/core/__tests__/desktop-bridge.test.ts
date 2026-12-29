@@ -14,8 +14,10 @@ import {
   desktopGetSettings,
   desktopGetSpeechCapabilities,
   desktopGetUpdateHistory,
+  desktopGetUpdateRollback,
   desktopGetUpdateState,
   desktopInfoSync,
+  desktopInstallRollback,
   desktopInstallUpdate,
   desktopNotify,
   desktopOnDeepLink,
@@ -32,6 +34,7 @@ import {
   desktopScheduleRecurringNotification,
   desktopSetSettings,
   desktopSetWakeLock,
+  desktopSyncReminderTasks,
   getDesktopApi,
   hasDesktopApi,
   isDesktopShell,
@@ -96,6 +99,8 @@ function installDesktopApi(overrides: Record<string, unknown> = {}) {
     getUpdateState: vi.fn(async () => updateStatus()),
     checkUpdate: vi.fn(async () => updateStatus()),
     installUpdate: vi.fn(async () => ({ ok: true })),
+    getUpdateRollback: vi.fn(async () => ({ rollback: null, heldVersion: '' })),
+    installRollback: vi.fn(async () => ({ ok: true })),
     onUpdateStatus: vi.fn(() => vi.fn()),
     onToggleNav: vi.fn(() => vi.fn()),
     getDesktopSettings: vi.fn(async () => ({ closeToTray: true, startAtLogin: false })),
@@ -109,6 +114,14 @@ function installDesktopApi(overrides: Record<string, unknown> = {}) {
     getIdleSeconds: vi.fn(async () => 42),
     onSystemLock: vi.fn(() => vi.fn()),
     onLockNow: vi.fn(() => vi.fn()),
+    getReminderTaskStatus: vi.fn(async () => ({
+      enabled: true,
+      status: { lastSyncAt: 1, ok: true, skipped: false, expected: 0, registered: 0, missing: 0, error: '' },
+    })),
+    syncReminderTasks: vi.fn(async () => ({
+      enabled: true,
+      status: { lastSyncAt: 2, ok: true, skipped: false, expected: 1, registered: 1, missing: 0, error: '' },
+    })),
     ...overrides,
   };
   (window as unknown as { heDesktop?: unknown }).heDesktop = api;
@@ -314,13 +327,20 @@ describe('desktop-bridge: deep links, история обновлений, ди�
 
   it('10. deep link: consume нормализует объект запуска и отбрасывает мусор', async () => {
     const api = installDesktopApi({
-      consumeDeepLink: vi.fn(async () => ({ target: 'notes', dayIndex: 2, exercise: ' Жим ', summaryPeriod: 'week' })),
+      consumeDeepLink: vi.fn(async () => ({
+        target: 'notes',
+        dayIndex: 2,
+        exercise: ' Жим ',
+        summaryPeriod: 'week',
+        reminderId: 42,
+      })),
     });
     await expect(desktopConsumeDeepLink()).resolves.toEqual({
       target: 'notes',
       dayIndex: 2,
       exercise: 'Жим',
       summaryPeriod: 'week',
+      reminderId: 42,
     });
     api.consumeDeepLink.mockResolvedValueOnce({ target: '', dayIndex: 1 });
     await expect(desktopConsumeDeepLink()).resolves.toBeNull();
@@ -330,7 +350,12 @@ describe('desktop-bridge: deep links, история обновлений, ди�
       dayIndex: -1,
       exercise: '',
       summaryPeriod: '',
+      reminderId: null,
     });
+    api.consumeDeepLink.mockResolvedValueOnce({ target: 'reminder', reminderId: 'не число' });
+    await expect(desktopConsumeDeepLink()).resolves.toMatchObject({ target: 'reminder', reminderId: null });
+    api.consumeDeepLink.mockResolvedValueOnce({ target: 'reminder', reminderId: 1000000001 });
+    await expect(desktopConsumeDeepLink()).resolves.toMatchObject({ target: 'reminder', reminderId: null });
     api.consumeDeepLink.mockRejectedValueOnce(new Error('ipc'));
     await expect(desktopConsumeDeepLink()).resolves.toBeNull();
   });
@@ -344,7 +369,9 @@ describe('desktop-bridge: deep links, история обновлений, ди�
     handler({ target: 'nutrition_scan', dayIndex: 0, exercise: '', summaryPeriod: 'all' });
     handler(null);
     handler({ target: '' });
-    expect(received).toEqual([{ target: 'nutrition_scan', dayIndex: 0, exercise: '', summaryPeriod: 'all' }]);
+    expect(received).toEqual([
+      { target: 'nutrition_scan', dayIndex: 0, exercise: '', summaryPeriod: 'all', reminderId: null },
+    ]);
     unsubscribe();
     expect(off).toHaveBeenCalledTimes(1);
   });
@@ -407,6 +434,54 @@ describe('desktop-bridge: deep links, история обновлений, ди�
     });
     api.getReminderTaskStatus.mockRejectedValueOnce(new Error('ipc'));
     await expect(desktopGetReminderTaskStatus()).resolves.toBeNull();
+  });
+
+  it('13c. откат обновления и ручная пересинхронизация напоминаний', async () => {
+    const api = installDesktopApi({
+      getUpdateRollback: vi.fn(async () => ({
+        rollback: {
+          version: '3.0.56',
+          installerName: 'C:\\updates\\HealthEngine-Setup-3.0.56-windows-x64.exe',
+          size: 12345,
+        },
+        heldVersion: '3.0.57',
+      })),
+      installRollback: vi.fn(async () => ({ ok: true, version: '3.0.56' })),
+      syncReminderTasks: vi.fn(async () => ({
+        enabled: true,
+        status: {
+          lastSyncAt: 5000,
+          ok: false,
+          skipped: false,
+          expected: 2,
+          registered: 1,
+          missing: 1,
+          error: 'denied',
+        },
+      })),
+    });
+    await expect(desktopGetUpdateRollback()).resolves.toEqual({
+      rollback: { version: '3.0.56', installerName: 'HealthEngine-Setup-3.0.56-windows-x64.exe', size: 12345 },
+      heldVersion: '3.0.57',
+    });
+    await expect(desktopInstallRollback()).resolves.toEqual({ ok: true, version: '3.0.56' });
+
+    api.getUpdateRollback.mockResolvedValueOnce({ rollback: { version: '3.0.1' }, heldVersion: 'x' });
+    await expect(desktopGetUpdateRollback()).resolves.toEqual({ rollback: null, heldVersion: 'x' });
+    api.getUpdateRollback.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopGetUpdateRollback()).resolves.toBeNull();
+
+    api.installRollback.mockResolvedValueOnce({ ok: false, error: 'нет установщика' });
+    await expect(desktopInstallRollback()).resolves.toEqual({ ok: false, error: 'нет установщика' });
+    api.installRollback.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopInstallRollback()).resolves.toEqual({ ok: false, error: 'ipc' });
+
+    await expect(desktopSyncReminderTasks()).resolves.toEqual({
+      enabled: true,
+      status: { lastSyncAt: 5000, ok: false, skipped: false, expected: 2, registered: 1, missing: 1, error: 'denied' },
+    });
+    api.syncReminderTasks.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopSyncReminderTasks()).resolves.toBeNull();
   });
 
   it('13. диктовка: capabilities и recognize передают данные как есть', async () => {

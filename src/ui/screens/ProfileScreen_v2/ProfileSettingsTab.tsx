@@ -36,6 +36,7 @@ import { shareOutcomeText } from './profile-i18n';
 import { toastStore } from '../../../core/toast';
 import { ConfirmDialogProvider, useConfirmDialog } from '../TrainingScreen_parts/ConfirmDialog';
 import { useLocale, pick, setLocale } from '../../../data/interactions-labels';
+import { clearAllSetVideoBlobs } from '../../../core/pl-set-video-store';
 
 const EMPTY_SETTINGS = {} as any;
 
@@ -979,6 +980,16 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                       : '. Данные на устройстве могли измениться частично.'),
                 );
                 return;
+              }
+              // Восстановление заменяет ВСЕ данные, а копия несёт только ссылки
+              // idb:set-video/*: старые blob'ы видео подходов на desktop больше
+              // ни к чему не относятся — удаляем их до перезапуска.
+              if (isDesktopApp()) {
+                try {
+                  await clearAllSetVideoBlobs();
+                } catch {
+                  /* очистка видео не должна срывать восстановление */
+                }
               }
               // После замены всех данных старые напоминания прежнего профиля
               // не должны сработать: снимаем все диапазоны до перезапуска

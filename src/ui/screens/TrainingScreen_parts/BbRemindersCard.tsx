@@ -1,9 +1,11 @@
 /**
  * BbRemindersCard.tsx — D-10 (2026-12-21): напоминания ББ-авто из плана.
- * APK: локальные уведомления (фон); web: превью расписания.
+ * APK: локальные уведомления (фон); Windows desktop: планировщик Windows;
+ * web: превью расписания.
  * Напоминания — помощник, не медицинская рекомендация; время условное.
  */
 import React, { useMemo, useState } from 'react';
+import { isDesktopApp } from '../../../core/app-platform';
 import {
   buildBBReminderPlan,
   cancelBBReminders,
@@ -56,6 +58,7 @@ const BTN_STYLE: React.CSSProperties = {
 };
 
 export const BbRemindersCard: React.FC<BbRemindersCardProps> = ({ plan, syncImpl, cancelImpl }) => {
+  const desktop = isDesktopApp();
   const reminders = useMemo(() => {
     try {
       return buildBBReminderPlan(plan);
@@ -116,8 +119,9 @@ export const BbRemindersCard: React.FC<BbRemindersCardProps> = ({ plan, syncImpl
           marginBottom: 8,
         }}
       >
-        Тренировки — в 18:00, недельный чек-ин — в конце недели в 09:00 (время условное). В APK — локальные уведомления,
-        в веб — превью расписания. Напоминания — помощник, не медицинская рекомендация.
+        {desktop
+          ? 'Тренировки — в 18:00, недельный чек-ин — в конце недели в 09:00 (время условное). На Windows — локальные уведомления через планировщик Windows (приходят в фоне, в т.ч. при закрытом приложении). Напоминания — помощник, не медицинская рекомендация.'
+          : 'Тренировки — в 18:00, недельный чек-ин — в конце недели в 09:00 (время условное). В APK — локальные уведомления, в веб — превью расписания. Напоминания — помощник, не медицинская рекомендация.'}
       </div>
 
       {reminders.length === 0 ? (

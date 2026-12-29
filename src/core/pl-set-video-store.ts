@@ -10,8 +10,13 @@
  * Ограничения и честность:
  *  • одна запись ≤ PL_SET_VIDEO_MAX_BYTES (200 МБ) — больше отклоняется явной
  *    ошибкой, вызывающий сам решает, откатиться на blob-URL;
+ *  • общий объём хранилища ≤ PL_SET_VIDEO_TOTAL_MAX_BYTES (600 МБ): перед
+ *    сохранением самые старые записи (по createdAt) вытесняются, пока новый
+ *    ролик не поместится; ролик больше общего лимита отклоняется явной ошибкой;
  *  • Blob кладётся как есть (не base64) — нет +33 % объёма и мегабайтных строк;
  *  • осиротевшие записи (не из `he_pl_set_video`) убирает pruneSetVideoBlobs;
+ *  • getSetVideoStorageUsage — занято/лимит для предупреждения в UI;
+ *  • clearAllSetVideoBlobs — полная очистка (сброс данных/восстановление копии);
  *  • в тестах/среде без IndexedDB — in-memory Map, как в note-media-store.
  */
 
@@ -20,6 +25,8 @@ export const PL_SET_VIDEO_STORE_NAME = 'videos';
 export const PL_SET_VIDEO_URI_PREFIX = 'idb:set-video/';
 /** Предельный размер одного ролика: 200 МБ. */
 export const PL_SET_VIDEO_MAX_BYTES = 200 * 1024 * 1024;
+/** Общий предел хранилища видео подходов: 600 МБ; старые записи вытесняются автоматически. */
+export const PL_SET_VIDEO_TOTAL_MAX_BYTES = 600 * 1024 * 1024;
 const DB_VERSION = 1;
 const MAX_URI_CHARS = 2048;
 const ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
@@ -29,8 +36,19 @@ export interface SetVideoBlobMeta {
   mime?: string;
   /** Необязательная метка слота (`дата|упражнение|подход`). */
   slot?: string;
-  /** Момент создания (UTC-мс) — для pruneSetVideoBlobs по возрасту. */
+  /** Момент создания (UTC-мс) — для pruneSetVideoBlobs по возрасту и вытеснения самых старых. */
   createdAt?: number;
+  /** Переопределить общий лимит хранилища (байты) — для тестов; по умолчанию PL_SET_VIDEO_TOTAL_MAX_BYTES. */
+  maxTotalBytes?: number;
+}
+
+export interface SetVideoStorageUsage {
+  /** Суммарный объём всех записей, байт. */
+  totalBytes: number;
+  /** Число записей. */
+  count: number;
+  /** Общий лимит хранилища, байт (PL_SET_VIDEO_TOTAL_MAX_BYTES). */
+  maxBytes: number;
 }
 
 export interface SetVideoBlobRecord {
@@ -57,6 +75,7 @@ const isTestEnv = () =>
 const memory = new Map<string, SetVideoBlobRecord>();
 
 let dbPromise: Promise<IDBDatabase> | null = null;
+let openDbInstance: IDBDatabase | null = null;
 
 function openDB(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
@@ -68,7 +87,26 @@ function openDB(): Promise<IDBDatabase> {
         db.createObjectStore(PL_SET_VIDEO_STORE_NAME, { keyPath: 'id' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      openDbInstance = db;
+      try {
+        // Другой контекст просит удалить/обновить БД (например, полный сброс
+        // данных) — отпускаем соединение, иначе deleteDatabase блокируется.
+        db.onversionchange = () => {
+          try {
+            db.close();
+          } catch {
+            /* ignore */
+          }
+          if (openDbInstance === db) openDbInstance = null;
+          dbPromise = null;
+        };
+      } catch {
+        /* ignore */
+      }
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
   dbPromise = promise;
@@ -76,6 +114,22 @@ function openDB(): Promise<IDBDatabase> {
     dbPromise = null; // неудачное открытие не запоминаем навсегда
   });
   return promise;
+}
+
+/**
+ * Синхронно закрывает открытое соединение и сбрасывает кэш (и memory-fallback).
+ * Вызывается перед `indexedDB.deleteDatabase(PL_SET_VIDEO_DB_NAME)` при полном
+ * сбросе данных: иначе открытое соединение блокирует удаление БД с видео.
+ */
+export function closeSetVideoDb(): void {
+  try {
+    openDbInstance?.close();
+  } catch {
+    /* соединение уже закрыто */
+  }
+  openDbInstance = null;
+  dbPromise = null;
+  memory.clear();
 }
 
 function newId(): string {
@@ -122,7 +176,26 @@ function blobFromRecord(record: SetVideoBlobRecord | null | undefined): Blob | n
   return blob;
 }
 
-/** Сохранить Blob видео. Бросает явную ошибку при пустом/слишком большом файле или сбое записи. */
+/** Размер записи: `size`, а для старых записей без него — из blob.size. */
+function recordSize(record: SetVideoBlobRecord): number {
+  if (typeof record.size === 'number' && Number.isFinite(record.size) && record.size >= 0) return record.size;
+  const blobSize = record.blob && typeof record.blob === 'object' ? (record.blob as Blob).size : NaN;
+  return typeof blobSize === 'number' && Number.isFinite(blobSize) && blobSize > 0 ? blobSize : 0;
+}
+
+function recordCreatedAt(record: SetVideoBlobRecord): number {
+  return typeof record.createdAt === 'number' && Number.isFinite(record.createdAt) ? record.createdAt : 0;
+}
+
+function limitMbLabel(bytes: number): string {
+  return String(Math.round(bytes / (1024 * 1024)));
+}
+
+/**
+ * Сохранить Blob видео. Бросает явную ошибку при пустом/слишком большом файле
+ * или сбое записи. Перед записью вытесняет самые старые записи, если новый
+ * ролик не помещается в общий лимит PL_SET_VIDEO_TOTAL_MAX_BYTES.
+ */
 export async function saveSetVideoBlob(blob: Blob, meta: SetVideoBlobMeta = {}): Promise<SavedSetVideoBlob> {
   if (
     !blob ||
@@ -134,11 +207,20 @@ export async function saveSetVideoBlob(blob: Blob, meta: SetVideoBlobMeta = {}):
     throw new Error('Видео пустое или некорректное — не сохранено.');
   }
   if (blob.size > PL_SET_VIDEO_MAX_BYTES) {
-    const limitMb = Math.round(PL_SET_VIDEO_MAX_BYTES / (1024 * 1024));
-    throw new Error(`Видео больше лимита ${limitMb} МБ — не сохранено на устройстве.`);
+    throw new Error(`Видео больше лимита ${limitMbLabel(PL_SET_VIDEO_MAX_BYTES)} МБ — не сохранено на устройстве.`);
   }
   if (typeof Blob !== 'undefined' && !(blob instanceof Blob)) {
     throw new Error('Ожидался Blob видео — не сохранено.');
+  }
+  const rawTotalMax = meta?.maxTotalBytes;
+  const totalMax =
+    typeof rawTotalMax === 'number' && Number.isFinite(rawTotalMax) && rawTotalMax > 0
+      ? rawTotalMax
+      : PL_SET_VIDEO_TOTAL_MAX_BYTES;
+  if (blob.size > totalMax) {
+    throw new Error(
+      `Хранилище видео заполнено: одно видео больше общего лимита ${limitMbLabel(totalMax)} МБ — не сохранено на устройстве.`,
+    );
   }
   const id = newId();
   const mime = String(meta?.mime || blob.type || 'video/webm').trim() || 'video/webm';
@@ -146,6 +228,34 @@ export async function saveSetVideoBlob(blob: Blob, meta: SetVideoBlobMeta = {}):
     typeof meta?.createdAt === 'number' && Number.isFinite(meta.createdAt) ? meta.createdAt : Date.now();
   const slot = typeof meta?.slot === 'string' && meta.slot.trim() ? meta.slot.trim().slice(0, 200) : undefined;
   const record: SetVideoBlobRecord = { id, blob, mime, size: blob.size, createdAt, ...(slot ? { slot } : {}) };
+  // Общий лимит: вытесняем самые старые записи (по createdAt), пока новый ролик не поместится.
+  try {
+    const existing = await listRecords();
+    if (existing && existing.length) {
+      let projected = blob.size;
+      for (const rec of existing) {
+        if (rec.id !== id) projected += recordSize(rec);
+      }
+      if (projected > totalMax) {
+        const oldestFirst = existing
+          .filter((rec) => rec.id !== id)
+          .slice()
+          .sort((a, b) => recordCreatedAt(a) - recordCreatedAt(b));
+        for (const rec of oldestFirst) {
+          if (projected <= totalMax) break;
+          if (await deleteSetVideoBlob(rec.id)) projected -= recordSize(rec);
+        }
+      }
+      if (projected > totalMax) {
+        throw new Error(
+          `Хранилище видео заполнено: не удалось освободить место (лимит ${limitMbLabel(totalMax)} МБ) — не сохранено на устройстве.`,
+        );
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('Хранилище видео заполнено')) throw err;
+    /* не удалось прочитать/вытеснить старые — пробуем записать; сбой записи обработается ниже */
+  }
   if (isTestEnv()) {
     memory.set(id, record);
     return { id, uri: uriForId(id) };
@@ -228,6 +338,49 @@ async function listRecords(): Promise<SetVideoBlobRecord[] | null> {
     });
   } catch {
     return null;
+  }
+}
+
+/**
+ * Текущий объём хранилища видео: суммарные байты, число записей и общий лимит.
+ * Для старых записей без поля `size` размер считается из `blob.size`.
+ */
+export async function getSetVideoStorageUsage(): Promise<SetVideoStorageUsage> {
+  const all = await listRecords();
+  const records = all ?? [];
+  let totalBytes = 0;
+  for (const rec of records) totalBytes += recordSize(rec);
+  return { totalBytes, count: records.length, maxBytes: PL_SET_VIDEO_TOTAL_MAX_BYTES };
+}
+
+/**
+ * Удалить ВСЕ записи видео (полная очистка данных / восстановление из копии).
+ * Возвращает число удалённых записей; никогда не бросает.
+ */
+export async function clearAllSetVideoBlobs(): Promise<number> {
+  try {
+    if (isTestEnv()) {
+      const count = memory.size;
+      memory.clear();
+      return count;
+    }
+    const all = await listRecords();
+    const count = all ? all.length : 0;
+    const db = await openDB();
+    const cleared = await new Promise<boolean>((resolve) => {
+      try {
+        const tx = db.transaction(PL_SET_VIDEO_STORE_NAME, 'readwrite');
+        tx.objectStore(PL_SET_VIDEO_STORE_NAME).clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+    return cleared ? count : 0;
+  } catch {
+    return 0;
   }
 }
 

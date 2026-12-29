@@ -13,6 +13,7 @@ interface DeepLinkLaunch {
   dayIndex: number;
   exercise: string;
   summaryPeriod: string;
+  reminderId?: number;
 }
 
 interface DeepLinksModule {
@@ -74,6 +75,52 @@ describe('desktop/deep-links.cjs — разбор URL', () => {
     });
   });
 
+  it('desktop-цели: settings и reminder (короткая форма и open?target=…)', () => {
+    expect(links.parseDeepLinkUrl('healthengine://open?target=settings')).toEqual({
+      target: 'settings',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+    });
+    expect(links.parseDeepLinkUrl('healthengine://settings')).toEqual({
+      target: 'settings',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+    });
+    expect(links.parseDeepLinkUrl('healthengine://reminder?id=42')).toEqual({
+      target: 'reminder',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+      reminderId: 42,
+    });
+    expect(links.parseDeepLinkUrl('healthengine://open?target=reminder&id=42')).toEqual({
+      target: 'reminder',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+      reminderId: 42,
+    });
+    expect(links.parseDeepLinkUrl('healthengine://open?target=reminder')).toEqual({
+      target: 'reminder',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+    });
+  });
+
+  it('id напоминания: 0 и 1e9 принимаются, битые/слишком большие игнорируются', () => {
+    expect(links.parseDeepLinkUrl('healthengine://reminder?id=0')?.reminderId).toBe(0);
+    expect(links.parseDeepLinkUrl('healthengine://notes?id=7')?.reminderId).toBe(7);
+    expect(links.parseDeepLinkUrl('healthengine://reminder?id=1000000000')?.reminderId).toBe(1000000000);
+    for (const bad of ['-1', 'abc', '1.5', '1e3', '1000000001', '12345678901', '']) {
+      const parsed = links.parseDeepLinkUrl(`healthengine://reminder?id=${encodeURIComponent(bad)}`);
+      expect(parsed?.target).toBe('reminder');
+      expect(parsed).not.toHaveProperty('reminderId');
+    }
+  });
+
   it('open без target → home', () => {
     expect(links.parseDeepLinkUrl('healthengine://open')).toEqual({
       target: 'home',
@@ -106,12 +153,14 @@ describe('desktop/deep-links.cjs — разбор URL', () => {
     expect(links.parseDeepLinkUrl('healthengine://open?target=admin')).toBeNull();
     expect(links.parseDeepLinkUrl('healthengine://user:pass@open?target=notes')).toBeNull();
     expect(links.parseDeepLinkUrl('healthengine://open:8080?target=notes')).toBeNull();
+    expect(links.parseDeepLinkUrl('healthengine://user:pass@settings')).toBeNull();
+    expect(links.parseDeepLinkUrl('healthengine://reminder:8080?id=1')).toBeNull();
     expect(links.parseDeepLinkUrl('not a url')).toBeNull();
     expect(links.parseDeepLinkUrl(null)).toBeNull();
     expect(links.parseDeepLinkUrl(42)).toBeNull();
   });
 
-  it('список целей совпадает с виджетами Android', () => {
+  it('список целей: виджеты Android + desktop-цели settings/reminder', () => {
     expect(links.ALLOWED_TARGETS).toEqual(
       expect.arrayContaining([
         'training',
@@ -128,6 +177,8 @@ describe('desktop/deep-links.cjs — разбор URL', () => {
         'calendar',
         'notes',
         'home',
+        'settings',
+        'reminder',
       ]),
     );
     expect(links.DEEP_LINK_SCHEME).toBe('healthengine');

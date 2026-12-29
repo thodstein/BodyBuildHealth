@@ -12,6 +12,7 @@ const bridge = vi.hoisted(() => ({
   desktopGetSettings: vi.fn(),
   desktopSetSettings: vi.fn(),
   desktopGetReminderTaskStatus: vi.fn(),
+  desktopSyncReminderTasks: vi.fn(),
 }));
 
 vi.mock('../../core/desktop-bridge', () => bridge);
@@ -26,6 +27,8 @@ beforeEach(() => {
   bridge.desktopSetSettings.mockReset();
   bridge.desktopGetReminderTaskStatus.mockReset();
   bridge.desktopGetReminderTaskStatus.mockResolvedValue(null);
+  bridge.desktopSyncReminderTasks.mockReset();
+  bridge.desktopSyncReminderTasks.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -182,5 +185,57 @@ describe('DesktopWindowsCard', () => {
     const view4 = render(<DesktopWindowsCard />);
     expect((await screen.findByTestId('desktop-reminder-task-status')).textContent).toContain('установленной версии');
     view4.unmount();
+  });
+
+  it('8. кнопка «Пересинхронизировать задачи» вызывает desktopSyncReminderTasks и обновляет статус', async () => {
+    bridge.desktopGetSettings.mockResolvedValue({ closeToTray: true, startAtLogin: false });
+    const base = {
+      lastSyncAt: 1_700_000_000_000,
+      ok: false,
+      skipped: false,
+      expected: 1,
+      registered: 0,
+      missing: 1,
+      error: 'Access is denied',
+    };
+    bridge.desktopGetReminderTaskStatus.mockResolvedValueOnce({ enabled: true, status: base });
+    let resolveSync: (v: unknown) => void = () => {};
+    bridge.desktopSyncReminderTasks.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSync = resolve;
+      }),
+    );
+    render(<DesktopWindowsCard />);
+    const btn = (await screen.findByTestId('desktop-reminder-sync-now')) as HTMLButtonElement;
+    expect(btn.getAttribute('aria-label')).toContain('Пересинхронизировать');
+    expect(btn.disabled).toBe(false);
+    fireEvent.click(btn);
+    expect(bridge.desktopSyncReminderTasks).toHaveBeenCalledTimes(1);
+    expect(btn.disabled).toBe(true);
+    expect(btn.textContent).toContain('Синхронизируем');
+
+    resolveSync({
+      enabled: true,
+      status: { ...base, lastSyncAt: 1_700_000_100_000, ok: true, registered: 1, missing: 0, error: '' },
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('desktop-reminder-task-status').textContent).toContain(
+        'Фоновые задачи Планировщика Windows: 1',
+      ),
+    );
+    expect((screen.getByTestId('desktop-reminder-sync-now') as HTMLButtonElement).disabled).toBe(false);
+
+    bridge.desktopGetReminderTaskStatus.mockClear();
+  });
+
+  it('9. без включённого Планировщика кнопка пересинхронизации не показывается', async () => {
+    bridge.desktopGetSettings.mockResolvedValue({ closeToTray: true, startAtLogin: false });
+    bridge.desktopGetReminderTaskStatus.mockResolvedValueOnce({
+      enabled: false,
+      status: { lastSyncAt: 0, ok: false, skipped: false, expected: 0, registered: 0, missing: 0, error: '' },
+    });
+    render(<DesktopWindowsCard />);
+    expect(await screen.findByTestId('desktop-reminder-task-status')).not.toBeNull();
+    expect(screen.queryByTestId('desktop-reminder-sync-now')).toBeNull();
   });
 });

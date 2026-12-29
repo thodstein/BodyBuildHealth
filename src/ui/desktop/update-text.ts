@@ -17,10 +17,14 @@ export function desktopUpdateErrorText(code: string, fallback: string, en: boole
 
   switch (normalized) {
     case 'network':
-    case 'feed':
       return en
         ? 'Cannot reach the update server. Check your internet connection — the attempt will retry automatically.'
         : 'Нет связи с сервером обновлений. Проверьте интернет — попытка повторится автоматически.';
+    case 'feed':
+      if (detail) return detail;
+      return en
+        ? 'The release has no suitable Windows installer — auto-update is postponed.'
+        : 'В релизе нет подходящего Windows-установщика — автообновление отложено.';
     case 'checksum-missing':
       return en
         ? 'The release has no installer checksum — auto-update is postponed for safety.'

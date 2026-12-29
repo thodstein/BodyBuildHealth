@@ -23,7 +23,12 @@ import {
   recordSetVideo,
   resolvePlayableVideoUrl,
 } from '../../../core/native-bridge';
-import { isSetVideoUri, pruneSetVideoBlobs } from '../../../core/pl-set-video-store';
+import {
+  getSetVideoStorageUsage,
+  isSetVideoUri,
+  pruneSetVideoBlobs,
+  type SetVideoStorageUsage,
+} from '../../../core/pl-set-video-store';
 import { isDesktopApp } from '../../../core/app-platform';
 import { hapticImpact } from '../../../core/telegram';
 import { VideoAnalysisStage } from '../TrainingScreen_parts/VideoAnalysisStage';
@@ -52,12 +57,40 @@ function guessLift(exercise: string): Lift {
   return 'squat';
 }
 
+/** Доля общего лимита, после которой показываем предупреждение о вытеснении старых видео. */
+const STORAGE_WARN_RATIO = 0.8;
+
+function formatStorageMb(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 10) return String(Math.round(mb));
+  return mb.toFixed(1).replace(/\.0$/, '');
+}
+
 export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exercise, setNumber, onNote }) => {
   const [store, setStore] = React.useState<PLSetVideoStore>(() => readSetVideoStore(getStorage()));
   const [busy, setBusy] = React.useState(false);
   const [analyzeOpen, setAnalyzeOpen] = React.useState(false);
   const [playableUrl, setPlayableUrl] = React.useState<string | null>(null);
+  const [storageUsage, setStorageUsage] = React.useState<SetVideoStorageUsage | null>(null);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+  const [usageTick, setUsageTick] = React.useState(0);
   const ref = findSetVideo(store, date, exercise, setNumber);
+
+  React.useEffect(() => {
+    if (!isDesktopApp()) {
+      setStorageUsage(null);
+      return;
+    }
+    let alive = true;
+    void getSetVideoStorageUsage()
+      .then((usage) => {
+        if (alive) setStorageUsage(usage);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [usageTick]);
 
   React.useEffect(() => {
     let alive = true;
@@ -116,9 +149,11 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
     if (removed) void deleteSetVideoFile(removed);
     for (const uri of droppedUris) void deleteSetVideoFile(uri);
     if (isDesktopApp()) {
-      // Чистим осиротевшие записи IndexedDB (idb:set-video/), не привязанные к подходам.
+      // Чистим осиротевшие записи IndexedDB (idb:set-video/), не привязанные к подходам,
+      // и обновляем индикатор занятого места (после удаления/замены видео).
       const keepUris = pruned.items.map((item) => item.uri);
       void pruneSetVideoBlobs({ keepUris }).catch(() => {});
+      setUsageTick((n) => n + 1);
     }
     return pruned;
   };
@@ -134,6 +169,7 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
       return;
     }
     setBusy(true);
+    setSaveError(null);
     try {
       const res = await recordSetVideo();
       if (!res) {
@@ -153,6 +189,10 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
       hapticImpact('light');
       const desktop = isDesktopApp();
       const persistent = res.persistent === true || isSetVideoUri(res.uri);
+      if (desktop && !persistent) {
+        // native-bridge уже откатился на blob-URL после сбоя хранилища — говорим честно.
+        setSaveError('Не удалось сохранить видео в постоянное хранилище — ссылка действует до перезапуска приложения.');
+      }
       onNote?.(
         `🎥 Видео привязано к подходу ${setNumber} · ${exercise}. ` +
           (desktop
@@ -161,8 +201,13 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
               : 'Ссылка действует до перезапуска приложения.'
             : 'Ссылка хранится в приложении.'),
       );
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : 'Не удалось сохранить видео.';
+      setSaveError(msg);
+      onNote?.('🎥 ' + msg);
     } finally {
       setBusy(false);
+      if (isDesktopApp()) setUsageTick((n) => n + 1);
     }
   };
 
@@ -182,138 +227,172 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
   };
 
   const lift = guessLift(exercise);
+  const capacityWarning =
+    isDesktopApp() &&
+    storageUsage &&
+    storageUsage.maxBytes > 0 &&
+    storageUsage.totalBytes > storageUsage.maxBytes * STORAGE_WARN_RATIO
+      ? `Видео занимают ${formatStorageMb(storageUsage.totalBytes)} из ${formatStorageMb(storageUsage.maxBytes)} МБ — старые записи удаляются автоматически`
+      : null;
+  const warningText = saveError || capacityWarning;
 
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-      {ref ? (
-        <>
+    <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+        {ref ? (
+          <>
+            <button
+              type="button"
+              data-pl="set-video-play"
+              onClick={onPlay}
+              title={ref.source === 'gallery' ? 'Видео из галереи' : 'Записанное в приложении'}
+              style={{
+                minHeight: 44,
+                padding: '4px 8px',
+                borderRadius: 8,
+                border: '1px solid var(--info, #1e90ff)',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                color: 'var(--info, #1e90ff)',
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              🎥 видео
+            </button>
+            <button
+              type="button"
+              data-pl="set-video-analyze"
+              onClick={() => setAnalyzeOpen(true)}
+              title="Разобрать технику и скорость"
+              aria-label="Разобрать технику и скорость"
+              style={{
+                minHeight: 44,
+                minWidth: 44,
+                width: 44,
+                justifyContent: 'center',
+                padding: '4px 7px',
+                borderRadius: 8,
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                color: 'var(--accent, #00e68a)',
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              📐
+            </button>
+            <button
+              type="button"
+              data-pl="set-video-remove"
+              onClick={onRemove}
+              aria-label="Убрать видео подхода"
+              style={{
+                minHeight: 44,
+                minWidth: 44,
+                width: 44,
+                borderRadius: 8,
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                background: 'transparent',
+                color: 'var(--text, #f8fafc)',
+                fontSize: 11,
+                cursor: 'pointer',
+              }}
+            >
+              ✕
+            </button>
+          </>
+        ) : (
           <button
             type="button"
-            data-pl="set-video-play"
-            onClick={onPlay}
-            title={ref.source === 'gallery' ? 'Видео из галереи' : 'Записанное в приложении'}
-            style={{
-              minHeight: 44,
-              padding: '4px 8px',
-              borderRadius: 8,
-              border: '1px solid var(--info, #1e90ff)',
-              background: 'var(--info-soft, rgba(56,189,248,0.14))',
-              color: 'var(--info, #1e90ff)',
-              fontSize: 11,
-              fontWeight: 800,
-              cursor: 'pointer',
-            }}
-          >
-            🎥 видео
-          </button>
-          <button
-            type="button"
-            data-pl="set-video-analyze"
-            onClick={() => setAnalyzeOpen(true)}
-            title="Разобрать технику и скорость"
-            style={{
-              minHeight: 44,
-              padding: '4px 7px',
-              borderRadius: 8,
-              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
-              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
-              color: 'var(--accent, #00e68a)',
-              fontSize: 11,
-              fontWeight: 800,
-              cursor: 'pointer',
-            }}
-          >
-            📐
-          </button>
-          <button
-            type="button"
-            data-pl="set-video-remove"
-            onClick={onRemove}
-            aria-label="Убрать видео подхода"
+            data-pl="set-video-record"
+            onClick={onRecord}
+            disabled={busy}
+            aria-label="Записать видео подхода"
             style={{
               minHeight: 44,
               minWidth: 44,
               width: 44,
+              justifyContent: 'center',
+              padding: '4px 8px',
               borderRadius: 8,
-              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
-              background: 'transparent',
-              color: 'var(--text, #f8fafc)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text-dim, rgba(248,250,252,0.68))',
               fontSize: 11,
-              cursor: 'pointer',
+              fontWeight: 700,
+              cursor: busy ? 'wait' : 'pointer',
             }}
           >
-            ✕
+            {busy ? '…' : '🎥'}
           </button>
-        </>
-      ) : (
-        <button
-          type="button"
-          data-pl="set-video-record"
-          onClick={onRecord}
-          disabled={busy}
-          aria-label="Записать видео подхода"
+        )}
+        {analyzeOpen && (
+          <VideoAnalysisStage
+            lift={lift}
+            title={`${exercise} · подход ${setNumber}`}
+            initialUrl={playableUrl}
+            defaultFullscreen
+            hideControlsWhenEmpty
+            onClose={() => {
+              setAnalyzeOpen(false);
+              setPlayableUrl(null);
+            }}
+            onAnalyzed={(m, fileName) => {
+              try {
+                const raw = JSON.parse(localStorage.getItem('he_cv_reports') || '[]');
+                const list = Array.isArray(raw) ? raw : [];
+                list.unshift({
+                  ts: Date.now(),
+                  lift,
+                  fileName: fileName || `${exercise}-set${setNumber}`,
+                  result: {
+                    elbowAvgDeg: m.elbowAvgDeg ?? 0,
+                    gripRatio: m.gripRatio ?? 0,
+                    barVelocity: m.barVelocity ?? null,
+                    bridge: m.bridge ?? null,
+                    barXLoopCm: m.barXLoopCm ?? null,
+                    barXDriftCm: m.barXDriftCm ?? null,
+                    stickingKneeDeg: m.stickingKneeDeg ?? null,
+                    stickingElbowDeg: m.stickingElbowDeg ?? null,
+                    stickingPhase: m.stickingPhase ?? null,
+                    measured: true,
+                    note: `Подход ${setNumber} (${exercise}) — BlazePose PRO`,
+                  },
+                });
+                localStorage.setItem('he_cv_reports', JSON.stringify(list.slice(0, 20)));
+              } catch {}
+              onNote?.(
+                `📐 Разбор готов: ` +
+                  [
+                    m.barVelocity != null ? `vmax ${m.barVelocity.toFixed(2)} м/с` : '',
+                    m.barXLoopCm != null ? `xLoop ${m.barXLoopCm} см` : '',
+                    m.romCm != null ? `ROM ${m.romCm} см` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+              );
+            }}
+          />
+        )}
+      </span>
+      {warningText && (
+        <span
+          data-testid="video-storage-warning"
+          data-pl="video-storage-warning"
+          data-kind={saveError ? 'error' : 'warn'}
+          role={saveError ? 'alert' : 'status'}
           style={{
-            minHeight: 44,
-            padding: '4px 8px',
-            borderRadius: 8,
-            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-            background: 'var(--surface-2, #181d26)',
-            color: 'var(--text-dim, rgba(248,250,252,0.68))',
-            fontSize: 11,
-            fontWeight: 700,
-            cursor: busy ? 'wait' : 'pointer',
+            fontSize: 10,
+            lineHeight: 1.3,
+            fontWeight: 600,
+            color: saveError ? 'var(--danger, #ef4444)' : 'var(--warning, #f59e0b)',
+            maxWidth: 220,
           }}
         >
-          {busy ? '…' : '🎥'}
-        </button>
-      )}
-      {analyzeOpen && (
-        <VideoAnalysisStage
-          lift={lift}
-          title={`${exercise} · подход ${setNumber}`}
-          initialUrl={playableUrl}
-          defaultFullscreen
-          hideControlsWhenEmpty
-          onClose={() => {
-            setAnalyzeOpen(false);
-            setPlayableUrl(null);
-          }}
-          onAnalyzed={(m, fileName) => {
-            try {
-              const raw = JSON.parse(localStorage.getItem('he_cv_reports') || '[]');
-              const list = Array.isArray(raw) ? raw : [];
-              list.unshift({
-                ts: Date.now(),
-                lift,
-                fileName: fileName || `${exercise}-set${setNumber}`,
-                result: {
-                  elbowAvgDeg: m.elbowAvgDeg ?? 0,
-                  gripRatio: m.gripRatio ?? 0,
-                  barVelocity: m.barVelocity ?? null,
-                  bridge: m.bridge ?? null,
-                  barXLoopCm: m.barXLoopCm ?? null,
-                  barXDriftCm: m.barXDriftCm ?? null,
-                  stickingKneeDeg: m.stickingKneeDeg ?? null,
-                  stickingElbowDeg: m.stickingElbowDeg ?? null,
-                  stickingPhase: m.stickingPhase ?? null,
-                  measured: true,
-                  note: `Подход ${setNumber} (${exercise}) — BlazePose PRO`,
-                },
-              });
-              localStorage.setItem('he_cv_reports', JSON.stringify(list.slice(0, 20)));
-            } catch {}
-            onNote?.(
-              `📐 Разбор готов: ` +
-                [
-                  m.barVelocity != null ? `vmax ${m.barVelocity.toFixed(2)} м/с` : '',
-                  m.barXLoopCm != null ? `xLoop ${m.barXLoopCm} см` : '',
-                  m.romCm != null ? `ROM ${m.romCm} см` : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
-            );
-          }}
-        />
+          {warningText}
+        </span>
       )}
     </span>
   );

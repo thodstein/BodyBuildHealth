@@ -36,12 +36,45 @@ import {
   openNativeAppSettings,
 } from '../core/speech-native';
 import { startDesktopDictation } from './desktop-dictation';
+import { isTinyAsrSupported } from './tinyasr-dictation';
 
 export type SpeechSource = 'native' | 'web' | 'desktop' | 'none';
 
 export interface SpeechSupport {
   dictation: SpeechSource;
   speak: SpeechSource;
+  /**
+   * Установленные культуры распознавателей речи Windows (`ru-RU`, `en-US`, …).
+   * Поле есть только когда загружены возможности desktop-моста и распознаватели
+   * найдены; при пустом списке ключ не добавляется — форма `{dictation, speak}`
+   * остаётся прежней.
+   */
+  cultures?: string[];
+  /**
+   * Движок desktop-диктовки: `tinyasr` — встроенный офлайн WASM-движок
+   * (работает без языкового пакета Windows), `windows` — системный
+   * распознаватель System.Speech. Поле есть только при `dictation === 'desktop'`.
+   */
+  engine?: 'tinyasr' | 'windows';
+}
+
+const MAX_SPEECH_CULTURES = 12;
+
+/** Культуры распознавателей Windows: трим, дедуп без учёта регистра, лимит 12. */
+function normalizeSpeechCultures(recognizers: ReadonlyArray<{ culture?: unknown }> | null | undefined): string[] {
+  const list = Array.isArray(recognizers) ? recognizers : [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    const culture = typeof item?.culture === 'string' ? item.culture.trim() : '';
+    if (!culture) continue;
+    const key = culture.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(culture);
+    if (out.length >= MAX_SPEECH_CULTURES) break;
+  }
+  return out;
 }
 
 /**
@@ -66,19 +99,70 @@ export function speechSupportSync(): SpeechSupport {
 export async function speechSupport(): Promise<SpeechSupport> {
   const native = await nativeSpeechCaps();
   const speak: SpeechSource = native.speak ? 'native' : isSpeechOutputSupported() ? 'web' : 'none';
-  const dictation: SpeechSource = native.dictation ? 'native' : await dictationSource();
-  return { dictation, speak };
+  if (native.dictation) return { dictation: 'native', speak };
+  const { dictation, cultures, engine } = await dictationSource();
+  return {
+    dictation,
+    speak,
+    ...(cultures.length > 0 ? { cultures } : {}),
+    ...(engine && dictation === 'desktop' ? { engine } : {}),
+  };
 }
 
-async function dictationSource(): Promise<SpeechSource> {
+async function dictationSource(): Promise<{
+  dictation: SpeechSource;
+  cultures: string[];
+  engine?: 'tinyasr' | 'windows';
+}> {
   if (isDesktopApp()) {
+    // Встроенный tinyasr (WASM, модель en-ru-uk в public/tinyasr) работает без
+    // сети и без языкового пакета «Речь Windows» — основной путь диктовки.
+    if (isTinyAsrSupported()) {
+      return { dictation: 'desktop', cultures: ['ru-RU', 'en-US', 'uk-UA'], engine: 'tinyasr' };
+    }
     const caps = await desktopGetSpeechCapabilities();
     // Мост ответил — его ответ и есть правда о Windows (0 распознавателей =
     // честное «недоступно»). Если моста нет/он не ответил (null), остаётся
     // обычная проверка web-API.
-    if (caps) return caps.recognizers.length > 0 ? 'desktop' : 'none';
+    if (caps) {
+      const recognizers = Array.isArray(caps.recognizers) ? caps.recognizers : [];
+      return {
+        dictation: recognizers.length > 0 ? 'desktop' : 'none',
+        cultures: normalizeSpeechCultures(recognizers),
+        engine: 'windows',
+      };
+    }
   }
-  return isDictationSupported() ? 'web' : 'none';
+  return { dictation: isDictationSupported() ? 'web' : 'none', cultures: [] };
+}
+
+/**
+ * Язык для системного распознавателя Windows: запрошенный (если он установлен,
+ * точно или по базовому языку) → язык интерфейса (`en*` или `ru*`) → первый
+ * установленный → запрошенный как есть → `ru-RU`.
+ */
+export function pickDictationLang(requested: string | undefined, cultures: string[], uiLocale: 'ru' | 'en'): string {
+  const installed = (Array.isArray(cultures) ? cultures : [])
+    .map((c) => (typeof c === 'string' ? c.trim() : ''))
+    .filter((c) => c.length > 0);
+  const req = typeof requested === 'string' ? requested.trim() : '';
+  if (installed.length > 0) {
+    const norm = (value: string) => value.toLowerCase().replace(/_/g, '-');
+    const baseOf = (value: string) => norm(value).split('-')[0];
+    const want = norm(req);
+    if (want) {
+      const exact = installed.find((c) => norm(c) === want);
+      if (exact) return exact;
+      const wantBase = want.split('-')[0];
+      const byBase = installed.find((c) => baseOf(c) === wantBase);
+      if (byBase) return byBase;
+    }
+    const preferredBase = uiLocale === 'en' ? 'en' : 'ru';
+    const preferred = installed.find((c) => baseOf(c) === preferredBase);
+    if (preferred) return preferred;
+    return installed[0] ?? (req || 'ru-RU');
+  }
+  return req || 'ru-RU';
 }
 
 export interface DictationOptions {
@@ -300,8 +384,9 @@ export async function startDictation(opts: DictationOptions): Promise<DictationS
   if (support.dictation === 'desktop') {
     let stopped = false;
     let thisSession: DictationSession | null = null;
+    const lang = pickDictationLang(opts.lang, support.cultures ?? [], opts.locale === 'en' ? 'en' : 'ru');
     const inner = await startDesktopDictation({
-      lang: opts.lang,
+      lang,
       locale: opts.locale,
       onText: opts.onText,
       onError: opts.onError,

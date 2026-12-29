@@ -175,6 +175,7 @@ import {
 } from '../../../engines/note-media-store';
 import { copyOrShareText, saveBlobApk, saveTextFileApk } from '../../../core/apk-share';
 import { isDesktopApp } from '../../../core/app-platform';
+import { desktopOpenExternal } from '../../../core/desktop-bridge';
 import {
   clearNotifySnooze,
   emptyFeatureNotifyPrefs,
@@ -1179,6 +1180,8 @@ const LOCAL_EN: Record<string, string> = {
   'системный движок телефона': 'phone system engine',
   'сервис браузера': 'browser service',
   'распознаватель речи Windows': 'Windows speech recognizer',
+  'локальный движок tinyasr (офлайн)': 'local tinyasr engine (offline)',
+  'Открыть параметры речи Windows': 'Open Windows speech settings',
   'В Windows не установлен распознаватель речи. Добавьте язык в Параметры → Время и язык → Речь (или установите языковой пакет распознавания речи). Голос можно записать и приложить к заметке — расшифровка останется за вами.':
     'No Windows speech recognizer is installed. Add a language in Settings → Time & Language → Speech (or install a speech recognition language pack). You can record voice and attach it to the note — transcription is up to you.',
   'Аудиофайл к заметке': 'Audio file for note',
@@ -1786,6 +1789,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const [speech, setSpeech] = useState(() => speechSupportSync());
   const dictationSupported = speech.dictation !== 'none';
   const speechOutputSupported = speech.speak !== 'none';
+  const desktopCultures =
+    speech.dictation === 'desktop' && speech.cultures && speech.cultures.length > 1 ? speech.cultures : null;
 
   const nameOf = (id: string | null): string =>
     id ? (athletes.find((a) => a.id === id)?.name ?? L('атлет удалён')) : '';
@@ -3094,7 +3099,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     let alive = true;
     void speechSupport().then((next) => {
       if (!alive) return;
-      setSpeech((prev) => (prev.dictation === next.dictation && prev.speak === next.speak ? prev : next));
+      setSpeech((prev) => {
+        const prevCultures = prev.cultures ?? [];
+        const nextCultures = next.cultures ?? [];
+        const sameCultures =
+          prevCultures.length === nextCultures.length && prevCultures.every((c, i) => c === nextCultures[i]);
+        return prev.dictation === next.dictation && prev.speak === next.speak && sameCultures ? prev : next;
+      });
     });
     return () => {
       alive = false;
@@ -7278,16 +7289,20 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           speech.dictation === 'native'
                             ? 'системный движок телефона'
                             : speech.dictation === 'desktop'
-                              ? 'распознаватель речи Windows'
+                              ? speech.engine === 'tinyasr'
+                                ? 'локальный движок tinyasr (офлайн)'
+                                : 'распознаватель речи Windows'
                               : 'сервис браузера'
-                        }`,
+                        }${desktopCultures ? ` (${desktopCultures.join(', ')})` : ''}`,
                         `Recognition: ${
                           speech.dictation === 'native'
                             ? 'phone system engine'
                             : speech.dictation === 'desktop'
-                              ? 'Windows speech recognizer'
+                              ? speech.engine === 'tinyasr'
+                                ? 'local tinyasr engine (offline)'
+                                : 'Windows speech recognizer'
                               : 'browser service'
-                        }`,
+                        }${desktopCultures ? ` (${desktopCultures.join(', ')})` : ''}`,
                       )}
                 </div>
               )}
@@ -7337,18 +7352,32 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               />
 
               {!dictationSupported && (
-                <div
-                  data-notes="dictation-hint"
-                  style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
-                >
-                  {isDesktopApp()
-                    ? L(
-                        'В Windows не установлен распознаватель речи. Добавьте язык в Параметры → Время и язык → Речь (или установите языковой пакет распознавания речи). Голос можно записать и приложить к заметке — расшифровка останется за вами.',
-                      )
-                    : L(
-                        'Речь в текст здесь недоступна. Голос можно записать и приложить к заметке — расшифровка останется за вами.',
-                      )}
-                </div>
+                <>
+                  <div
+                    data-notes="dictation-hint"
+                    style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
+                  >
+                    {isDesktopApp()
+                      ? L(
+                          'В Windows не установлен распознаватель речи. Добавьте язык в Параметры → Время и язык → Речь (или установите языковой пакет распознавания речи). Голос можно записать и приложить к заметке — расшифровка останется за вами.',
+                        )
+                      : L(
+                          'Речь в текст здесь недоступна. Голос можно записать и приложить к заметке — расшифровка останется за вами.',
+                        )}
+                  </div>
+                  {isDesktopApp() && (
+                    <button
+                      type="button"
+                      data-notes="speech-settings"
+                      onClick={() => {
+                        void desktopOpenExternal('ms-settings:speech').catch(() => {});
+                      }}
+                      style={{ ...btn('ghost'), fontSize: 12, marginTop: 8 }}
+                    >
+                      {L('Открыть параметры речи Windows')}
+                    </button>
+                  )}
+                </>
               )}
 
               {interim && (

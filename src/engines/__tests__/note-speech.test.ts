@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   native: false,
   desktop: false,
+  tinyAsr: false,
   desktopCaps: null as null | { ok: boolean; recognizers: Array<{ culture: string; name: string }>; error: string },
   desktopStartCalls: [] as Array<Record<string, any>>,
   desktopStops: 0,
@@ -30,6 +31,10 @@ vi.mock('../../core/app-platform', () => ({
 
 vi.mock('../../core/desktop-bridge', () => ({
   desktopGetSpeechCapabilities: async () => h.desktopCaps,
+}));
+
+vi.mock('../tinyasr-dictation', () => ({
+  isTinyAsrSupported: () => h.tinyAsr,
 }));
 
 vi.mock('../desktop-dictation', () => ({
@@ -89,6 +94,7 @@ vi.mock('@capacitor/core', () => ({
 import {
   nativeDictationError,
   openMicrophoneSettings,
+  pickDictationLang,
   speakTextBest,
   speechSupport,
   speechSupportSync,
@@ -309,7 +315,10 @@ describe('Windows desktop: системный распознаватель ре�
     h.desktopCaps = { ok: true, recognizers: [], error: '' };
     clearWebSpeech();
     expect(speechSupportSync().dictation).toBe('none');
-    expect((await speechSupport()).dictation).toBe('none');
+    const support = await speechSupport();
+    expect(support.dictation).toBe('none');
+    expect(support.cultures).toBeUndefined();
+    expect('cultures' in support).toBe(false);
     const errors: string[] = [];
     expect(
       await startDictation({
@@ -331,7 +340,72 @@ describe('Windows desktop: системный распознаватель ре�
     };
     vi.stubGlobal('webkitSpeechRecognition', function FakeWebRecognition() {});
     expect(speechSupportSync()).toEqual({ dictation: 'none', speak: 'none' });
-    expect((await speechSupport()).dictation).toBe('desktop');
+    const support = await speechSupport();
+    expect(support.dictation).toBe('desktop');
+    expect(support.cultures).toEqual(['ru-RU']);
+  });
+
+  it('cultures: культуры распознавателей без дублей (регистр не важен) и не больше 12', async () => {
+    h.desktop = true;
+    h.desktopCaps = {
+      ok: true,
+      recognizers: [
+        { culture: 'ru-RU', name: 'RU' },
+        { culture: 'RU-ru', name: 'RU duplicate' },
+        { culture: 'en-US', name: 'EN' },
+        { culture: 'en-GB', name: 'EN-GB' },
+        { culture: 'de-DE', name: 'DE' },
+        { culture: 'fr-FR', name: 'FR' },
+        { culture: 'es-ES', name: 'ES' },
+        { culture: 'it-IT', name: 'IT' },
+        { culture: 'pl-PL', name: 'PL' },
+        { culture: 'uk-UA', name: 'UK' },
+        { culture: 'tr-TR', name: 'TR' },
+        { culture: 'pt-BR', name: 'PT' },
+        { culture: 'zh-CN', name: 'ZH' },
+        { culture: 'ja-JP', name: 'JA' },
+        { culture: 'ko-KR', name: 'KO' },
+        { culture: 'ar-SA', name: 'AR' },
+      ],
+      error: '',
+    };
+    const support = await speechSupport();
+    expect(support.dictation).toBe('desktop');
+    expect(support.cultures).toEqual([
+      'ru-RU',
+      'en-US',
+      'en-GB',
+      'de-DE',
+      'fr-FR',
+      'es-ES',
+      'it-IT',
+      'pl-PL',
+      'uk-UA',
+      'tr-TR',
+      'pt-BR',
+      'zh-CN',
+    ]);
+    expect(support.cultures).toHaveLength(12);
+  });
+
+  it('startDictation передаёт в desktop язык, подобранный под установленные культуры', async () => {
+    h.desktop = true;
+    h.desktopCaps = {
+      ok: true,
+      recognizers: [{ culture: 'en-US', name: 'MSR English (United States)' }],
+      error: '',
+    };
+    const session = await startDictation({
+      lang: 'ru-RU',
+      locale: 'en',
+      onText: () => {},
+      onError: () => {},
+      onEnd: () => {},
+    });
+    expect(session?.source).toBe('desktop');
+    expect(h.desktopStartCalls).toHaveLength(1);
+    expect(h.desktopStartCalls[0].lang).toBe('en-US');
+    session?.stop();
   });
 
   it('мост не ответил (null) — честный фолбэк на web-проверку', async () => {
@@ -406,6 +480,32 @@ describe('Windows desktop: системный распознаватель ре�
     expect(session?.source).toBe('desktop');
     stopAllSpeech();
     expect(h.desktopStops).toBe(1);
+  });
+});
+
+describe('pickDictationLang — выбор языка под установленные распознаватели', () => {
+  it('точное совпадение без учёта регистра возвращает установленное имя культуры', () => {
+    expect(pickDictationLang('EN-us', ['ru-RU', 'en-US'], 'ru')).toBe('en-US');
+    expect(pickDictationLang('ru-RU', ['en-US', 'ru-RU'], 'en')).toBe('ru-RU');
+  });
+
+  it('базовый язык запроса подбирает установленную культуру (ru → ru-RU, en-US → en-GB)', () => {
+    expect(pickDictationLang('ru', ['en-US', 'ru-RU'], 'en')).toBe('ru-RU');
+    expect(pickDictationLang('en-US', ['ru-RU', 'en-GB'], 'ru')).toBe('en-GB');
+  });
+
+  it('без совпадения — предпочтение языка интерфейса: ru → ru*, en → en*', () => {
+    expect(pickDictationLang(undefined, ['en-US', 'ru-RU'], 'ru')).toBe('ru-RU');
+    expect(pickDictationLang(undefined, ['ru-RU', 'en-US'], 'en')).toBe('en-US');
+    expect(pickDictationLang('de-DE', ['en-US', 'ru-RU'], 'en')).toBe('en-US');
+    expect(pickDictationLang('de-DE', ['en-US', 'ru-RU'], 'ru')).toBe('ru-RU');
+  });
+
+  it('нет предпочтительного языка — первый установленный, иначе запрошенный или ru-RU', () => {
+    expect(pickDictationLang('de-DE', ['fr-FR', 'es-ES'], 'ru')).toBe('fr-FR');
+    expect(pickDictationLang('en-US', [], 'ru')).toBe('en-US');
+    expect(pickDictationLang(undefined, [], 'ru')).toBe('ru-RU');
+    expect(pickDictationLang('   ', [], 'en')).toBe('ru-RU');
   });
 });
 
@@ -520,5 +620,53 @@ describe('причина отказа называется словами, а н
     });
     emit('recognitionError', { code: 'permission-blocked' });
     expect(codes).toEqual(['permission-blocked']);
+  });
+});
+
+describe('Windows desktop: встроенный tinyasr (офлайн WASM)', () => {
+  afterEach(() => {
+    h.tinyAsr = false;
+    h.desktopCaps = null;
+    h.desktopStartCalls = [];
+    h.desktop = false;
+  });
+
+  it('tinyasr поддерживается: dictation=desktop, engine=tinyasr, культуры ru/en/uk (без Windows-распознавателей)', async () => {
+    h.native = false;
+    h.desktop = true;
+    h.tinyAsr = true;
+    h.desktopCaps = { ok: true, recognizers: [], error: '' };
+    __resetNativeSpeechForTests();
+    const support = await speechSupport();
+    expect(support.dictation).toBe('desktop');
+    expect(support.engine).toBe('tinyasr');
+    expect(support.cultures).toEqual(['ru-RU', 'en-US', 'uk-UA']);
+    expect(speechSupportSync().dictation).toBe('none');
+    const session = await startDictation({
+      lang: 'en-US',
+      locale: 'en',
+      onText: () => {},
+      onError: () => {},
+      onEnd: () => {},
+    });
+    expect(session?.source).toBe('desktop');
+    expect(h.desktopStartCalls[0].lang).toBe('en-US');
+    session?.stop();
+  });
+
+  it('tinyasr недоступен и Windows-распознаватели есть: engine=windows', async () => {
+    h.native = false;
+    h.desktop = true;
+    h.tinyAsr = false;
+    h.desktopCaps = {
+      ok: true,
+      recognizers: [{ culture: 'ru-RU', name: 'Microsoft Speech Recognizer 8.0 for Windows (Russian - Russia)' }],
+      error: '',
+    };
+    __resetNativeSpeechForTests();
+    const support = await speechSupport();
+    expect(support.dictation).toBe('desktop');
+    expect(support.engine).toBe('windows');
+    expect(support.cultures).toEqual(['ru-RU']);
   });
 });

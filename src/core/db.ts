@@ -1,6 +1,7 @@
 import { currentSpaceId, DATA_SPACE_KEY, HOME_SPACE_ID, parseRegistry } from './data-space';
 import { closeWeightPhotoDb, weightPhotoDbNameFor } from '../engines/weight-photo-store';
 import { deleteNoteMediaDatabaseSync } from '../engines/note-media-store';
+import { PL_SET_VIDEO_DB_NAME, closeSetVideoDb } from './pl-set-video-store';
 import { labStorageCode } from './lab-storage-code';
 
 const DB_NAME = 'HealthEngineDB_v3';
@@ -789,6 +790,18 @@ export async function deleteWeightPhotoDatabase(spaceId: string): Promise<void> 
   // Вложения заметок — база уровня устройства, не пространства: удаляем один раз.
   try {
     deleteNoteMediaDatabaseSync();
+  } catch {
+    /* ignore */
+  }
+  // Видео подходов (Windows desktop) — тоже база уровня устройства. Сначала
+  // закрываем закэшированное соединение, иначе deleteDatabase будет заблокирован.
+  try {
+    closeSetVideoDb();
+  } catch {
+    /* ignore */
+  }
+  try {
+    indexedDB.deleteDatabase(PL_SET_VIDEO_DB_NAME);
   } catch {
     /* ignore */
   }

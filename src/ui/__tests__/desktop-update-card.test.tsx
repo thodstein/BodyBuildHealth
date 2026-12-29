@@ -13,8 +13,10 @@ vi.mock('../../core/desktop-bridge', () => ({
   getDesktopApi: vi.fn(() => ({ isDesktop: true })),
   desktopGetUpdateState: vi.fn(async () => null),
   desktopGetUpdateHistory: vi.fn(async () => []),
+  desktopGetUpdateRollback: vi.fn(async () => null),
   desktopCheckUpdate: vi.fn(async () => null),
   desktopInstallUpdate: vi.fn(async () => ({ ok: true })),
+  desktopInstallRollback: vi.fn(async () => ({ ok: true })),
   desktopOnUpdateStatus: vi.fn(() => () => {}),
 }));
 
@@ -60,6 +62,8 @@ beforeEach(() => {
   mockedIsDesktop.mockReturnValue(true);
   mockedDesktop.desktopGetUpdateState.mockResolvedValue(null);
   mockedDesktop.desktopGetUpdateHistory.mockResolvedValue([]);
+  mockedDesktop.desktopGetUpdateRollback.mockResolvedValue(null);
+  mockedDesktop.desktopInstallRollback.mockResolvedValue({ ok: true });
   mockedDesktop.desktopCheckUpdate.mockResolvedValue(null);
   mockedDesktop.desktopInstallUpdate.mockResolvedValue({ ok: true });
   mockedDesktop.desktopOnUpdateStatus.mockImplementation((callback) => {
@@ -214,5 +218,52 @@ describe('DesktopUpdateCard', () => {
 
     act(() => emit(makeStatus({ phase: 'error', latestVersion: '3.1.0', errorCode: 'network' })));
     await waitFor(() => expect(mockedDesktop.desktopGetUpdateHistory).toHaveBeenCalledTimes(2));
+  });
+
+  it('9. откат: кнопка предыдущей версии вызывает desktopInstallRollback, ошибка — inline alert', async () => {
+    mockedDesktop.desktopGetUpdateState.mockResolvedValue(
+      makeStatus({ phase: 'up-to-date', currentVersion: '3.0.57', latestVersion: '' }),
+    );
+    mockedDesktop.desktopGetUpdateRollback.mockResolvedValue({
+      rollback: {
+        version: '3.0.56',
+        installerName: 'HealthEngine-Setup-3.0.56-windows-x64.exe',
+        size: 530_860_515,
+      },
+      heldVersion: '',
+    });
+    render(<DesktopUpdateCard />);
+    const btn = await screen.findByTestId('desktop-update-rollback');
+    expect(btn.getAttribute('aria-label')).toBe('Установить предыдущую версию 3.0.56');
+    expect(btn.textContent).toContain('Откатить к 3.0.56');
+
+    mockedDesktop.desktopInstallRollback.mockResolvedValueOnce({ ok: false, error: 'установщик не найден' });
+    fireEvent.click(btn);
+    expect(await screen.findByText('установщик не найден')).not.toBeNull();
+    await waitFor(() => expect(btn.hasAttribute('disabled')).toBe(false));
+
+    mockedDesktop.desktopInstallRollback.mockResolvedValueOnce({ ok: true, version: '3.0.56' });
+    fireEvent.click(btn);
+    await waitFor(() => expect(mockedDesktop.desktopInstallRollback).toHaveBeenCalledTimes(2));
+  });
+
+  it('10. откат: пауза автообновления показывается, пока установщик для отката отсутствует; кнопка скрыта при загрузке', async () => {
+    mockedDesktop.desktopGetUpdateState.mockResolvedValue(
+      makeStatus({ phase: 'downloading', latestVersion: '3.0.57', percent: 0.1 }),
+    );
+    mockedDesktop.desktopGetUpdateRollback.mockResolvedValue({
+      rollback: {
+        version: '3.0.55',
+        installerName: 'HealthEngine-Setup-3.0.55-windows-x64.exe',
+        size: 100,
+      },
+      heldVersion: '3.0.57',
+    });
+    const { container } = render(<DesktopUpdateCard />);
+    const hold = await screen.findByText(/Автообновление на 3\.0\.57 приостановлено после отката/);
+    expect(hold.getAttribute('data-desktop')).toBe('update-rollback-hold');
+    expect(container.querySelector('[data-desktop="update-rollback-hold"]')).not.toBeNull();
+    const rollbackBtn = screen.getByTestId('desktop-update-rollback') as HTMLButtonElement;
+    expect(rollbackBtn.disabled).toBe(true);
   });
 });

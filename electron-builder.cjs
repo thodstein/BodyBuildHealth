@@ -34,9 +34,11 @@ module.exports = {
     'desktop/reminder-sync-log.cjs',
     'desktop/desktop-settings.cjs',
     'desktop/updater.cjs',
+    'desktop/blockmap.cjs',
     'desktop/update-history.cjs',
     'desktop/speech-caps.cjs',
     'desktop/deep-links.cjs',
+    'desktop/notification-actions.cjs',
     'desktop/build/icon.png',
     'package.json',
     '!node_modules/**/*',
@@ -45,7 +47,11 @@ module.exports = {
     main: 'desktop/main.cjs',
   },
   asar: true,
+  // Замер: `compression: 'maximum'` уменьшает NSIS-установщик лишь ~на 1,5%
+  // (524,8 МБ против 531,0 МБ), но замедляет сборку в разы (zip 580→385 МБ —
+  // вторичный артефакт). Оставляем 'normal' и обрезаем локали Electron до ru/en.
   compression: 'normal',
+  electronLanguages: ['ru', 'en-US'],
   npmRebuild: false,
   nodeGypRebuild: false,
   buildDependenciesFromSource: false,

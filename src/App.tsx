@@ -1153,7 +1153,23 @@ export default function App() {
       try {
         const launch = normalizeDesktopDeepLink(raw);
         if (!launch || !dedupe(launch)) return;
-        void applyWidgetLaunchRef.current(launch, isAlive);
+        // Desktop-цели: `settings` открывает «Профиль → Настройки» (тот же
+        // NAV_TARGETS, что у кнопок профиля), `reminder` — псевдоним «Заметок»
+        // (id напоминания кладём в sessionStorage he:reminder-focus и он же
+        // участвует в ключе дедупа).
+        if (launch.target === 'settings') {
+          handleNavigateRef.current('profile-settings');
+          return;
+        }
+        if (launch.target === 'reminder' && typeof launch.reminderId === 'number') {
+          try {
+            sessionStorage.setItem('he:reminder-focus', String(launch.reminderId));
+          } catch {
+            /* приватный режим/без storage — фокус напоминания необязателен */
+          }
+        }
+        const mapped: WidgetLaunchInput = launch.target === 'reminder' ? { ...launch, target: 'notes' } : launch;
+        void applyWidgetLaunchRef.current(mapped, isAlive);
       } catch {
         /* deep-link — необязательный слой */
       }

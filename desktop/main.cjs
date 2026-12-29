@@ -36,6 +36,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
 const { Readable } = require('node:stream');
 const { nextOccurrence } = require('./schedule.cjs');
 const {
@@ -51,6 +52,7 @@ const {
   defaultShouldRunTaskScheduler,
 } = require('./reminder-tasks.cjs');
 const reminderSyncLog = require('./reminder-sync-log.cjs');
+const notificationActions = require('./notification-actions.cjs');
 const updater = require('./updater.cjs');
 const updateHistory = require('./update-history.cjs');
 const speechCaps = require('./speech-caps.cjs');
@@ -73,6 +75,14 @@ const DEEP_LINK_SCHEME = 'healthengine';
 const UPDATE_AUTO_DELAY_MS = 15000;
 const UPDATE_RETRY_MS = 30 * 60 * 1000;
 const REMINDER_SYNC_DEBOUNCE_MS = 250;
+const ROLLBACK_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const ROLLBACK_HOLD_FILE = 'update-rollback-hold.json';
+const REMINDER_FAILURE_NOTIFY_THRESHOLD = 3;
+// Синтетические id для «Отложить 10 мин»: 2e9..2^31-1 (не пересекаются с id
+// напоминаний приложения 4xxx/6xxxxx/7xxxxx).
+const SNOOZE_ID_BASE = 2000000000;
+const SNOOZE_ID_LIMIT = 2147483647 - SNOOZE_ID_BASE;
+const FIRED_REMINDER_CACHE_MAX = 50;
 
 // Отдельная userData-папка для e2e-смоука (не трогает данные пользователя).
 if (process.env.HE_DESKTOP_USER_DATA) {
@@ -179,12 +189,17 @@ let updateAutoTimer = null;
 let updateIntervalTimer = null;
 let updateSpawned = false;
 let updateInstallPromise = null;
+let rollbackInstallPromise = null;
+let rollbackSkippedVersion = '';
 let lastTrayProgressAt = 0;
+let reminderFailureNotified = false;
+const firedReminderCache = new Map();
 let pendingReminderFireId = null;
 let reminderSyncTimer = null;
 let reminderSyncRunning = false;
 let reminderSyncDirty = false;
 let reminderSyncRetryTimer = null;
+let reminderSyncWaiters = [];
 let reminderSyncFailures = 0;
 let lastReminderSyncOk = null;
 let remindersRestored = false;
@@ -570,35 +585,127 @@ function recordUpdateEvent(event) {
   }
 }
 
+function rollbackHoldPath() {
+  return path.join(app.getPath('userData'), ROLLBACK_HOLD_FILE);
+}
+
+function readRollbackHold() {
+  try {
+    const saved = updater.readState(rollbackHoldPath());
+    const version = saved && typeof saved.skipVersion === 'string' ? saved.skipVersion.trim().slice(0, 64) : '';
+    return version && updater.parseVersion(version) ? version : '';
+  } catch {
+    return '';
+  }
+}
+
+function writeRollbackHold(skipVersion) {
+  try {
+    if (!updater.parseVersion(skipVersion)) return false;
+    return updater.writeState(rollbackHoldPath(), {
+      version: 1,
+      skipVersion: String(skipVersion),
+      createdAt: Date.now(),
+    });
+  } catch {
+    return false;
+  }
+}
+
+async function clearRollbackHold() {
+  rollbackSkippedVersion = '';
+  try {
+    await fsp.unlink(rollbackHoldPath());
+  } catch {
+    /* файла могло не быть */
+  }
+}
+
+/** Версия из имени установщика `HealthEngine-Setup-<ver>-windows-x64.exe` или ''. */
+function installerFileVersion(name) {
+  const match = /^HealthEngine-Setup-(.+)-windows-x64\.exe$/i.exec(String(name || ''));
+  return match ? match[1] : '';
+}
+
+/** Кандидаты-установщики в папке обновлений: [{ name, version, size, mtimeMs }]. */
+async function listUpdateInstallers(dir) {
+  const out = [];
+  try {
+    const entries = await fsp.readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry || !entry.isFile() || !updater.INSTALLER_NAME_RE.test(entry.name)) continue;
+      const version = installerFileVersion(entry.name);
+      if (!version || !updater.parseVersion(version)) continue;
+      try {
+        const st = await fsp.stat(path.join(dir, entry.name));
+        out.push({ name: entry.name, version, size: st.size, mtimeMs: st.mtimeMs });
+      } catch {
+        /* файл мог исчезнуть */
+      }
+    }
+  } catch {
+    /* папки обновлений может не быть */
+  }
+  return out;
+}
+
 /**
  * Имена установщиков, которые сохраняем при уборке: текущая установленная
- * версия (копия для отката) + предыдущая (если известна) либо самый свежий
- * другой установщик.
+ * версия (копия для отката) + самая свежая предыдущая версия (≤ 30 дней и при
+ * достатнем месте на диске: ≥ 2× размера файла).
  */
-async function rollbackKeepNames(dir, preferredPreviousName = '') {
+async function rollbackKeepNames(dir) {
   const keep = new Set([currentVersionInstallerName()]);
-  const preferred = updater.INSTALLER_NAME_RE.test(String(preferredPreviousName || '')) ? preferredPreviousName : '';
-  if (preferred && preferred !== currentVersionInstallerName()) keep.add(preferred);
-  else {
+  const all = await listUpdateInstallers(dir);
+  const now = Date.now();
+  const candidates = all
+    .filter((item) => updater.isNewerVersion(app.getVersion(), item.version))
+    .sort((a, b) => updater.compareVersions(b.version, a.version));
+  for (const item of candidates) {
+    if (keep.has(item.name)) continue;
+    if (now - item.mtimeMs > ROLLBACK_MAX_AGE_MS) continue;
     try {
-      const entries = await fsp.readdir(dir, { withFileTypes: true });
-      let newest = null;
-      for (const entry of entries) {
-        if (!entry || !entry.isFile()) continue;
-        if (!updater.INSTALLER_NAME_RE.test(entry.name) || keep.has(entry.name)) continue;
-        try {
-          const st = await fsp.stat(path.join(dir, entry.name));
-          if (!newest || st.mtimeMs > newest.mtimeMs) newest = { name: entry.name, mtimeMs: st.mtimeMs };
-        } catch {
-          /* файл мог исчезнуть */
-        }
-      }
-      if (newest) keep.add(newest.name);
+      const space = await updater.checkDiskSpace(dir, Math.max(0, item.size) * 2);
+      if (!space.ok) continue;
     } catch {
-      /* папки обновлений может не быть */
+      /* нет данных о месте — копию не сохраняем */
+      continue;
     }
+    keep.add(item.name);
+    break;
   }
   return [...keep];
+}
+
+/** Копия предыдущего установщика для отката (та же политика, что у уборки). */
+async function scanRollbackInstaller() {
+  const dir = updatesDir();
+  const all = await listUpdateInstallers(dir);
+  const current = app.getVersion();
+  const now = Date.now();
+  const older = all
+    .filter((item) => updater.isNewerVersion(current, item.version) && now - item.mtimeMs <= ROLLBACK_MAX_AGE_MS)
+    .sort((a, b) => updater.compareVersions(b.version, a.version));
+  for (const item of older) {
+    try {
+      const space = await updater.checkDiskSpace(dir, Math.max(0, item.size) * 2);
+      if (!space.ok) continue;
+    } catch {
+      continue;
+    }
+    return { version: item.version, installerName: item.name, path: path.join(dir, item.name), size: item.size };
+  }
+  return null;
+}
+
+async function getUpdateRollbackInfo() {
+  const rollback = await scanRollbackInstaller();
+  return {
+    rollback: rollback
+      ? { version: rollback.version, installerName: rollback.installerName, size: rollback.size }
+      : null,
+    heldVersion: rollbackSkippedVersion || '',
+  };
 }
 
 function readPublicUpdateHistory(limit = updateHistory.PUBLIC_LIMIT) {
@@ -629,6 +736,31 @@ function updateFetchImpl(url, init = {}) {
     'User-Agent': `HealthEngine-Desktop/${app.getVersion()}`,
   };
   return net.fetch(String(url), { ...init, headers });
+}
+
+/**
+ * URL blockmap текущей (устанавливаемой) версии для дифференциальной загрузки:
+ * выводится из URL нового установщика заменой версии/имени файла. Если релиз
+ * текущей версии не публиковал blockmap — загрузка просто пойдёт целиком.
+ */
+function oldBlockmapUrlFor(release) {
+  const url = release && release.installer && typeof release.installer.url === 'string' ? release.installer.url : '';
+  if (!url) return '';
+  const current = app.getVersion();
+  const oldName = `HealthEngine-Setup-${current}-windows-x64.exe.blockmap`;
+  const github =
+    /^(https:\/\/github\.com\/thodstein\/BodyBuildHealth\/releases\/download\/)v[^/]+\/HealthEngine-Setup-[^/]+-windows-x64\.exe$/i.exec(
+      url,
+    );
+  if (github) return `${github[1]}v${current}/${oldName}`;
+  try {
+    const parsed = new URL(url);
+    if (!/^https?:$/.test(parsed.protocol)) return '';
+    const base = parsed.pathname.replace(/[^/]*$/, '');
+    return `${parsed.origin}${base}${oldName}`;
+  } catch {
+    return '';
+  }
 }
 
 function baseUpdateStatus() {
@@ -754,7 +886,9 @@ async function resolveExpectedSha256(release) {
       allowLoopback: allowLoopbackUpdates(),
     });
     if (fetched.ok && fetched.hash) return fetched.hash;
-    if (!fetched.ok) return { error: fetched.error };
+    // Файл контрольных сумм не скачался — пробуем digest из GitHub API
+    // (release.sha256), и только без него сообщаем об ошибке.
+    if (!fetched.ok && !release.sha256) return { error: fetched.error };
   }
   if (release.sha256) return release.sha256;
   return { error: 'В релизе нет контрольной суммы SHA-256 для установщика' };
@@ -808,13 +942,24 @@ async function downloadReleaseUpdate(release) {
     }
   }
   try {
-    // Сохраняем установщик текущей версии и предыдущий как копии для отката:
-    // удаляем только посторонние/старые файлы (и всегда .part).
-    const keepNames = [release.installer.name, ...(await rollbackKeepNames(dir))];
+    // Во время загрузки держим только новый установщик и текущую версию (она же
+    // источник блоков для дифференциальной загрузки); прочие старые копии
+    // убираем — политика «текущий + предыдущий» применяется после установки.
+    const keepNames = [release.installer.name, currentVersionInstallerName()];
     await updater.cleanupOldInstallers(dir, keepNames);
   } catch {
     /* уборка старых файлов не должна блокировать загрузку */
   }
+  let existingInstallerPath = '';
+  try {
+    const currentPath = path.join(dir, currentVersionInstallerName());
+    await fsp.access(currentPath);
+    existingInstallerPath = currentPath;
+  } catch {
+    existingInstallerPath = '';
+  }
+  const oldBlockmapUrl = existingInstallerPath ? oldBlockmapUrlFor(release) : '';
+  const newBlockmapUrl = release.blockmap && typeof release.blockmap.url === 'string' ? release.blockmap.url : '';
   const result = await updater.downloadInstaller({
     url: release.installer.url,
     destPath: dest,
@@ -822,6 +967,9 @@ async function downloadReleaseUpdate(release) {
     expectedSize: Number(release.installer.size) || undefined,
     allowLoopback: allowLoopbackUpdates(),
     fetchImpl: updateFetchImpl,
+    existingInstallerPath,
+    oldBlockmapUrl,
+    newBlockmapUrl,
     onProgress: (p) => {
       if (!updateStatus || updateStatus.phase !== 'downloading') return;
       setUpdateStatus({
@@ -848,6 +996,16 @@ async function downloadReleaseUpdate(release) {
               ? 'io'
               : 'download';
     return updateErrorStatus(code, result.error || 'Не удалось скачать установщик', release.version);
+  }
+  if (result.differential === true) {
+    recordUpdateEvent({
+      phase: 'info',
+      fromVersion: app.getVersion(),
+      latestVersion: release.version,
+      installerName: release.installer.name,
+      bytes: Number(result.downloadedBytes) || 0,
+      message: `Дифференциальная загрузка: скачано ${Number(result.downloadedBytes) || 0} Б, скопировано ${Number(result.copiedBytes) || 0} Б из ${result.bytes} Б`,
+    });
   }
   emitUpdateStatus({ phase: 'verifying', percent: 1, checksumVerified: false, signatureStatus: '' });
   const signature = await updater.verifyAuthenticode(dest);
@@ -933,6 +1091,14 @@ async function runUpdateCheck(options = {}) {
     return inFlight;
   }
   updateCheckPromise = (async () => {
+    if (manual && rollbackSkippedVersion) {
+      await clearRollbackHold();
+      recordUpdateEvent({
+        phase: 'info',
+        fromVersion: app.getVersion(),
+        message: 'Ручная проверка обновлений — пауза после отката снята',
+      });
+    }
     emitUpdateStatus({ phase: 'checking', error: '', errorCode: '' });
     const feed = await updater.fetchReleaseFeed({
       feedUrl: updateFeedUrl(),
@@ -983,6 +1149,34 @@ async function runUpdateCheck(options = {}) {
       return next;
     }
     const release = feed.release;
+    if (!manual && rollbackSkippedVersion) {
+      if (updater.compareVersions(release.version, rollbackSkippedVersion) <= 0) {
+        recordUpdateEvent({
+          phase: 'info',
+          fromVersion: app.getVersion(),
+          latestVersion: release.version,
+          message: `Автообновление на ${release.version} приостановлено после отката`,
+        });
+        const next = emitUpdateStatus({
+          phase: 'up-to-date',
+          latestVersion: '',
+          checkedAt: now,
+          error: '',
+          errorCode: '',
+          percent: 0,
+          receivedBytes: 0,
+          totalBytes: 0,
+          installerName: '',
+          checksumVerified: false,
+          signatureStatus: '',
+          canRestart: false,
+        });
+        persistUpdateState();
+        return next;
+      }
+      // Вышла версия новее откатанной — пауза снимается, обновляемся.
+      await clearRollbackHold();
+    }
     emitUpdateStatus({
       phase: 'available',
       latestVersion: release.version,
@@ -1096,8 +1290,84 @@ async function installUpdateNowInner(options = {}) {
   }
 }
 
+function installRollbackNow() {
+  if (rollbackInstallPromise) return rollbackInstallPromise;
+  rollbackInstallPromise = installRollbackNowInner().finally(() => {
+    rollbackInstallPromise = null;
+  });
+  return rollbackInstallPromise;
+}
+
+/**
+ * Откат на сохранённый установщик предыдущей версии. Перед запуском пишется
+ * пауза автообновления на текущую (откатываемую) версию: иначе после отката
+ * приложение сразу снова скачало бы ту же версию. Ручная проверка обновлений
+ * или выход версии новее снимают паузу.
+ */
+async function installRollbackNowInner() {
+  if (updateSpawned) return { ok: false, error: 'Установка уже запущена' };
+  const info = await scanRollbackInstaller();
+  if (!info) return { ok: false, error: 'Предыдущий установщик для отката не найден' };
+  try {
+    await fsp.access(info.path);
+  } catch {
+    return { ok: false, error: 'Установщик предыдущей версии не найден' };
+  }
+  if (updateDryRun()) return { ok: true, dryRun: true, version: info.version };
+  const fromVersion = app.getVersion();
+  if (!writeRollbackHold(fromVersion)) {
+    return { ok: false, error: 'Не удалось сохранить паузу автообновления для отката' };
+  }
+  rollbackSkippedVersion = fromVersion;
+  try {
+    const child = spawn(info.path, updater.installerArgs(true), {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    const spawned = await new Promise((resolve) => {
+      let settled = false;
+      const done = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      child.once('spawn', () => done(true));
+      child.once('error', () => done(false));
+    });
+    if (!spawned) {
+      await clearRollbackHold();
+      return { ok: false, error: 'Не удалось запустить установщик предыдущей версии' };
+    }
+    child.on('error', () => {});
+    child.unref();
+    updateSpawned = true;
+    recordUpdateEvent({
+      phase: 'info',
+      fromVersion,
+      latestVersion: info.version,
+      installerName: info.installerName,
+      bytes: info.size,
+      message: `Откат на версию ${info.version}; автообновление на ${fromVersion} приостановлено`,
+    });
+    isQuitting = true;
+    setTimeout(() => {
+      try {
+        app.quit();
+      } catch {
+        /* приложение уже закрывается */
+      }
+    }, 400);
+    return { ok: true, version: info.version };
+  } catch (error) {
+    await clearRollbackHold();
+    return { ok: false, error: String(error?.message || error) };
+  }
+}
+
 async function restoreUpdateState() {
   updateStatus = baseUpdateStatus();
+  rollbackSkippedVersion = readRollbackHold();
   const saved = updater.readState(updateStateStorePath());
   const dir = updatesDir();
   if (!saved || typeof saved !== 'object' || !saved.status || typeof saved.status !== 'object') {
@@ -1144,10 +1414,7 @@ async function restoreUpdateState() {
         /* повреждённый файл удалит уборка */
       }
     }
-    const previousName = savedStatus.currentVersion
-      ? `HealthEngine-Setup-${savedStatus.currentVersion}-windows-x64.exe`
-      : '';
-    await updater.cleanupOldInstallers(dir, await rollbackKeepNames(dir, previousName));
+    await updater.cleanupOldInstallers(dir, await rollbackKeepNames(dir));
     try {
       await fsp.unlink(updateStateStorePath());
     } catch {
@@ -1278,17 +1545,141 @@ function resetWakeLockState() {
 const scheduledNotifications = new Map();
 const liveNotifications = new Set();
 
-function showNotification(title, body) {
+function firedRemindersStorePath() {
+  return path.join(app.getPath('userData'), 'fired-reminders.json');
+}
+
+function persistFiredReminderCache() {
+  try {
+    const items = Array.from(firedReminderCache.entries()).map(([id, value]) => ({
+      id,
+      title: value.title,
+      body: value.body,
+      at: value.at,
+    }));
+    updater.writeState(firedRemindersStorePath(), { version: 1, items });
+  } catch {
+    /* кэш последних сработавших напоминаний не критичен */
+  }
+}
+
+/** Поднимает кэш сработавших напоминаний (нужен для «Отложить» после перезапуска). */
+function loadFiredReminderCache() {
+  try {
+    const saved = updater.readState(firedRemindersStorePath());
+    const items = saved && Array.isArray(saved.items) ? saved.items : [];
+    for (const item of items) {
+      if (!item || !Number.isInteger(item.id) || item.id < 0) continue;
+      const title = String(item.title || APP_NAME).slice(0, 200);
+      const body = String(item.body || '').slice(0, 1000);
+      const at = Number.isFinite(Number(item.at)) && Number(item.at) > 0 ? Number(item.at) : 0;
+      firedReminderCache.set(item.id, { title, body, at });
+      if (firedReminderCache.size >= FIRED_REMINDER_CACHE_MAX) break;
+    }
+  } catch {
+    /* битый/отсутствующий файл — пустой кэш */
+  }
+}
+
+/**
+ * file://-URL иконки для toastXml. В установленном приложении иконка лежит
+ * внутри app.asar — Windows-тост такой путь не читает, поэтому копируем файл в
+ * userData/notification-assets один раз (при изменении размера/времени).
+ */
+function ensureToastIconFileUrl(icon) {
+  if (!icon) return '';
+  try {
+    if (!String(icon).toLowerCase().includes('app.asar')) return pathToFileURL(icon).toString();
+    const dir = path.join(app.getPath('userData'), 'notification-assets');
+    const ext = path.extname(icon) || '.png';
+    const dest = path.join(dir, `app-icon${ext}`);
+    fs.mkdirSync(dir, { recursive: true });
+    let copy = true;
+    try {
+      const srcStat = fs.statSync(icon);
+      const destStat = fs.statSync(dest);
+      copy = destStat.size !== srcStat.size || destStat.mtimeMs < srcStat.mtimeMs;
+    } catch {
+      copy = true;
+    }
+    if (copy) fs.copyFileSync(icon, dest);
+    return pathToFileURL(dest).toString();
+  } catch {
+    return '';
+  }
+}
+
+function rememberFiredReminder(id, title, body) {
+  if (!Number.isInteger(id) || id < 0) return;
+  firedReminderCache.set(id, {
+    title: String(title || APP_NAME).slice(0, 200),
+    body: String(body || '').slice(0, 1000),
+    at: Date.now(),
+  });
+  while (firedReminderCache.size > FIRED_REMINDER_CACHE_MAX) {
+    const oldest = firedReminderCache.keys().next().value;
+    firedReminderCache.delete(oldest);
+  }
+  persistFiredReminderCache();
+}
+
+/**
+ * Нативное уведомление. Для напоминаний (`options.reminderId`) на Windows
+ * используется toastXml с кнопками «Отложить 10 мин»/«Открыть»; обработка
+ * нажатий — `action`-событие и `Notification.handleActivation` (холодный старт).
+ */
+function showNotification(title, body, options = {}) {
   const safeTitle = cleanText(title, 200) || APP_NAME;
   const safeBody = cleanText(body, 1000);
+  const reminderId = Number.isInteger(options?.reminderId) && options.reminderId >= 0 ? options.reminderId : null;
   try {
     if (typeof Notification.isSupported === 'function' && !Notification.isSupported()) return false;
     const icon = iconPath();
-    const notification = new Notification({
-      title: safeTitle,
-      body: safeBody,
-      ...(icon ? { icon } : {}),
-    });
+    let notification = null;
+    if (reminderId !== null) {
+      rememberFiredReminder(reminderId, safeTitle, safeBody);
+      if (process.platform === 'win32') {
+        try {
+          const en = !(app.getLocale() || '').toLowerCase().startsWith('ru');
+          const iconFileUrl = ensureToastIconFileUrl(icon);
+          const toastXml = notificationActions.buildReminderToastXml({
+            title: safeTitle,
+            body: safeBody,
+            reminderId,
+            en,
+            iconFileUrl,
+          });
+          notification = new Notification({ toastXml });
+          notification.on('action', (event, index) => {
+            try {
+              // Electron 45 кладёт индекс в event.actionIndex; старый positional
+              // аргумент поддерживаем как фолбэк.
+              const rawIndex =
+                event && typeof event.actionIndex === 'number'
+                  ? event.actionIndex
+                  : typeof index === 'number'
+                    ? index
+                    : typeof event === 'number'
+                      ? event
+                      : -1;
+              const action = notificationActions.actionFromIndex(rawIndex);
+              if (action) handleReminderToastAction(action, reminderId);
+            } catch {
+              /* действие тоста не должно ронять приложение */
+            }
+          });
+        } catch {
+          notification = null;
+        }
+      }
+    }
+    if (!notification) {
+      notification = new Notification({
+        title: safeTitle,
+        body: safeBody,
+        ...(icon ? { icon } : {}),
+      });
+    }
     liveNotifications.add(notification);
     const release = () => liveNotifications.delete(notification);
     notification.on('click', focusMainWindow);
@@ -1299,6 +1690,57 @@ function showNotification(title, body) {
   } catch {
     return false;
   }
+}
+
+let lastToastAction = { key: '', at: 0 };
+
+function snoozeIdFor(id) {
+  if (!Number.isInteger(id) || id < 0) return null;
+  // Повторный snooze уже синтетического id переиспользует тот же id — цепочка
+  // не растёт, и cancelNotifications(исходный id) снимает и отложенное.
+  if (id >= SNOOZE_ID_BASE) return id;
+  const offset = id < SNOOZE_ID_LIMIT ? id : id % SNOOZE_ID_LIMIT;
+  return SNOOZE_ID_BASE + offset;
+}
+
+function handleReminderToastAction(action, reminderId) {
+  if (action !== notificationActions.ACTION_OPEN && action !== notificationActions.ACTION_SNOOZE) return;
+  const id = Number.isInteger(reminderId) && reminderId >= 0 ? reminderId : null;
+  // Один и тот же клик может прийти и из 'action' события, и из
+  // Notification.handleActivation — гасим дубль в пределах 1,5 с.
+  const now = Date.now();
+  const key = `${action}:${id === null ? '' : id}`;
+  if (lastToastAction.key === key && now - lastToastAction.at < 1500) return;
+  lastToastAction = { key, at: now };
+  if (action === notificationActions.ACTION_OPEN) {
+    const url = id !== null ? `healthengine://open?target=reminder&id=${id}` : 'healthengine://open?target=notes';
+    const launch = parseDeepLinkUrl(url);
+    if (launch) dispatchDeepLink(launch);
+    focusMainWindow();
+    return;
+  }
+  snoozeReminder(id);
+}
+
+/** Отложить напоминание на SNOOZE_MINUTES минут (синтетическое разовое напоминание). */
+function snoozeReminder(reminderId) {
+  const id = Number.isInteger(reminderId) && reminderId >= 0 ? reminderId : null;
+  const snoozeId = snoozeIdFor(id);
+  if (id === null || snoozeId === null) return false;
+  let info = null;
+  const live = scheduledNotifications.get(id);
+  if (live) info = { title: live.title, body: live.body };
+  if (!info) {
+    const cached = firedReminderCache.get(id);
+    if (cached) info = { title: cached.title, body: cached.body };
+  }
+  if (!info) {
+    const persisted = loadReminderEntries(remindersStorePath()).find((entry) => entry.id === id);
+    if (persisted) info = { title: persisted.title || APP_NAME, body: persisted.body || '' };
+  }
+  const title = info?.title || APP_NAME;
+  const body = info?.body || '';
+  return scheduleOneShot(snoozeId, title, body, Date.now() + notificationActions.SNOOZE_MINUTES * 60 * 1000);
 }
 
 function clearScheduled(id) {
@@ -1361,8 +1803,10 @@ function recordReminderSyncResult(result) {
       reminderSyncLog.appendSyncLog(dir, status);
     }
     lastReminderSyncOk = status.ok;
+    return status;
   } catch {
     /* диагностика не должна ломать напоминания */
+    return null;
   }
 }
 
@@ -1376,6 +1820,80 @@ function scheduleReminderSyncRetry() {
     if (!isQuitting) void flushReminderTaskSync();
   }, delay);
   if (typeof reminderSyncRetryTimer.unref === 'function') reminderSyncRetryTimer.unref();
+}
+
+/** Общая обработка результата синхронизации: статус/журнал, ретрай, уведомление о серии сбоев. */
+function applyReminderSyncOutcome(result) {
+  const status = recordReminderSyncResult(result);
+  if (status && status.ok) {
+    reminderSyncFailures = 0;
+    reminderFailureNotified = false;
+    if (reminderSyncRetryTimer) {
+      clearTimeout(reminderSyncRetryTimer);
+      reminderSyncRetryTimer = null;
+    }
+    return status;
+  }
+  if (!isQuitting) scheduleReminderSyncRetry();
+  if (reminderSyncFailures >= REMINDER_FAILURE_NOTIFY_THRESHOLD && !reminderFailureNotified && !isTestProfile) {
+    reminderFailureNotified = true;
+    const ru = (app.getLocale() || '').toLowerCase().startsWith('ru');
+    showNotification(
+      APP_NAME,
+      ru
+        ? 'Фоновые напоминания: не удалось создать задачи Планировщика Windows. Напоминания работают, пока приложение открыто; повтор выполнится автоматически.'
+        : 'Background reminders: could not create Windows Task Scheduler tasks. Reminders work while the app is open; retry is automatic.',
+    );
+  }
+  return status;
+}
+
+function readReminderTaskInfo() {
+  return {
+    enabled: reminderTaskSchedulerEnabled(),
+    status: reminderSyncLog.publicTaskStatus(reminderSyncLog.readStatus(app.getPath('userData'))),
+  };
+}
+
+/** Немедленная синхронизация задач напоминаний по кнопке «Пересинхронизировать». */
+async function syncReminderTasksNow() {
+  if (!reminderTaskSchedulerEnabled()) return readReminderTaskInfo();
+  if (reminderSyncRunning) {
+    // Идёт фоновая синхронизация — встаём в очередь и дожидаемся её конца,
+    // чтобы не запускать Register/Unregister-ScheduledTask параллельно.
+    reminderSyncDirty = true;
+    await new Promise((resolve) => reminderSyncWaiters.push(resolve));
+    return readReminderTaskInfo();
+  }
+  reminderSyncRunning = true;
+  try {
+    const result = await syncReminderTasks({
+      entries: collectReminderEntries(),
+      exePath: process.execPath,
+      skip: false,
+    });
+    applyReminderSyncOutcome(result);
+    // Изменения напоминаний, пришедшие во время ручного синка (dirty от
+    // debounced flush), догоняем вторым проходом — до 3 итераций.
+    let rounds = 0;
+    while (reminderSyncDirty && rounds < 3 && !isQuitting && reminderTaskSchedulerEnabled()) {
+      reminderSyncDirty = false;
+      rounds += 1;
+      const again = await syncReminderTasks({
+        entries: collectReminderEntries(),
+        exePath: process.execPath,
+        skip: false,
+      });
+      applyReminderSyncOutcome(again);
+    }
+  } finally {
+    reminderSyncRunning = false;
+    reminderSyncDirty = false;
+    const waiters = reminderSyncWaiters;
+    reminderSyncWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
+  return readReminderTaskInfo();
 }
 
 async function flushReminderTaskSync() {
@@ -1393,19 +1911,13 @@ async function flushReminderTaskSync() {
         exePath: process.execPath,
         skip: false,
       });
-      recordReminderSyncResult(result);
-      if (result && result.ok === true) {
-        reminderSyncFailures = 0;
-        if (reminderSyncRetryTimer) {
-          clearTimeout(reminderSyncRetryTimer);
-          reminderSyncRetryTimer = null;
-        }
-      } else if (!isQuitting) {
-        scheduleReminderSyncRetry();
-      }
+      applyReminderSyncOutcome(result);
     } while (reminderSyncDirty && !isQuitting && reminderTaskSchedulerEnabled());
   } finally {
     reminderSyncRunning = false;
+    const waiters = reminderSyncWaiters;
+    reminderSyncWaiters = [];
+    for (const resolve of waiters) resolve();
     if (reminderSyncDirty && !isQuitting) scheduleReminderTaskSync();
   }
 }
@@ -1452,7 +1964,7 @@ function armRecurring(id, atMs) {
     const now = Date.now();
     if (!shouldIgnoreDuplicateFire(live, now)) {
       live.lastFiredAt = now;
-      showNotification(live.title, live.body);
+      showNotification(live.title, live.body, { reminderId: id });
       persistReminders();
     }
     const next = nextOccurrence(now, live.spec);
@@ -1479,7 +1991,7 @@ function scheduleOneShot(id, title, body, atMs) {
   armAt(id, atMs, () => {
     const live = scheduledNotifications.get(id);
     if (live && live.kind === 'once') scheduledNotifications.delete(id);
-    showNotification(safeTitle, safeBody);
+    showNotification(safeTitle, safeBody, { reminderId: id });
     persistReminders();
   });
   persistReminders();
@@ -1540,7 +2052,7 @@ function handleSecondInstanceReminder(id) {
   } else {
     live.lastFiredAt = now;
   }
-  showNotification(live.title, live.body);
+  showNotification(live.title, live.body, { reminderId: id });
   persistReminders();
   return true;
 }
@@ -1560,7 +2072,7 @@ function handleHeadlessReminderFire(id) {
     entries[index] = { ...entry, lastFiredAt: now };
   }
   saveReminderEntries(remindersStorePath(), entries);
-  showNotification(entry.title, entry.body);
+  showNotification(entry.title, entry.body, { reminderId: id });
   return true;
 }
 
@@ -1605,7 +2117,7 @@ function restorePersistedReminders() {
       armAt(item.id, item.fireAt, () => {
         const live = scheduledNotifications.get(item.id);
         if (live && live.kind === 'once') scheduledNotifications.delete(item.id);
-        showNotification(title, body);
+        showNotification(title, body, { reminderId: item.id });
         persistReminders();
       });
     }
@@ -1636,7 +2148,11 @@ function getSpeechCapabilities() {
     speechCapsPromise = pending;
     pending.then(
       (caps) => {
-        if (!(caps && caps.ok === true) && speechCapsPromise === pending) speechCapsPromise = null;
+        // Кэшируем только непустой успешный список: после установки языкового
+        // пакета «Речь Windows» UI должен увидеть распознаватель без перезапуска.
+        const hasRecognizers =
+          caps && caps.ok === true && Array.isArray(caps.recognizers) && caps.recognizers.length > 0;
+        if (!hasRecognizers && speechCapsPromise === pending) speechCapsPromise = null;
       },
       () => {
         if (speechCapsPromise === pending) speechCapsPromise = null;
@@ -1824,7 +2340,11 @@ function registerIpc() {
     const ids = Array.isArray(payload?.ids) ? payload.ids.slice(0, 1000) : [];
     for (const rawId of ids) {
       const id = Number(rawId);
-      if (Number.isInteger(id)) clearScheduled(id);
+      if (!Number.isInteger(id)) continue;
+      clearScheduled(id);
+      // Снимаем и производное «отложенное» напоминание (Отложить 10 мин).
+      const snoozeId = snoozeIdFor(id);
+      if (snoozeId !== null) clearScheduled(snoozeId);
     }
     persistReminders();
     return true;
@@ -1895,7 +2415,8 @@ function registerIpc() {
 
   ipcMain.handle('he:open-external', async (_event, payload) => {
     const url = typeof payload?.url === 'string' ? payload.url.trim() : '';
-    if (!/^(https?:|mailto:|tel:)/i.test(url)) return false;
+    // https/mailto/tel + системные страницы Windows (ms-settings:speech и т.п.).
+    if (!/^(https?:|mailto:|tel:|ms-settings:[a-z0-9-]+$)/i.test(url)) return false;
     try {
       await shell.openExternal(url);
       return true;
@@ -1929,6 +2450,20 @@ function registerIpc() {
       return { ok: false, error: String(error?.message || error) };
     }
   });
+  ipcMain.handle('he:get-update-rollback', async () => {
+    try {
+      return await getUpdateRollbackInfo();
+    } catch {
+      return { rollback: null, heldVersion: rollbackSkippedVersion || '' };
+    }
+  });
+  ipcMain.handle('he:install-rollback', async () => {
+    try {
+      return await installRollbackNow();
+    } catch (error) {
+      return { ok: false, error: String(error?.message || error) };
+    }
+  });
   ipcMain.handle('he:get-idle-seconds', () => {
     try {
       const value = powerMonitor.getSystemIdleTime();
@@ -1944,10 +2479,14 @@ function registerIpc() {
     return launch;
   });
 
-  ipcMain.handle('he:get-reminder-task-status', () => ({
-    enabled: reminderTaskSchedulerEnabled(),
-    status: reminderSyncLog.publicTaskStatus(reminderSyncLog.readStatus(app.getPath('userData'))),
-  }));
+  ipcMain.handle('he:get-reminder-task-status', () => readReminderTaskInfo());
+  ipcMain.handle('he:sync-reminder-tasks', async () => {
+    try {
+      return await syncReminderTasksNow();
+    } catch {
+      return readReminderTaskInfo();
+    }
+  });
 
   ipcMain.handle('he:speech-caps', async () => {
     const caps = await getSpeechCapabilities();
@@ -2366,6 +2905,26 @@ if (!gotLock) {
     createTray();
     createWindow();
     restorePersistedReminders();
+    loadFiredReminderCache();
+    // Единый обработчик активаций тостов Windows регистрируем ПОСЛЕ
+    // восстановления напоминаний: Electron вызывает его сразу, если активация
+    // уже произошла (холодный старт из тоста), а «Отложить» перезаписывает
+    // scheduled-notifications.json — до restore это стёрло бы остальные записи.
+    if (process.platform === 'win32' && typeof Notification.handleActivation === 'function') {
+      try {
+        Notification.handleActivation((details) => {
+          try {
+            const resolved = notificationActions.resolveToastActivation({ details });
+            if (resolved.action) handleReminderToastAction(resolved.action, resolved.id);
+            else focusMainWindow();
+          } catch {
+            /* активация уведомления не должна ронять приложение */
+          }
+        });
+      } catch {
+        /* старые версии Electron без handleActivation */
+      }
+    }
     // Подчищаем временные WAV диктовки, оставшиеся после аварийного выхода.
     void fsp.rm(path.join(app.getPath('userData'), 'speech-tmp'), { recursive: true, force: true }).catch(() => {
       /* папки могло не быть */

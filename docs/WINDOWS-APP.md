@@ -182,6 +182,12 @@ Windows — отдельная платформа `desktop`.
   `deleteSetVideoFile` удаляет запись из IndexedDB, лишние blob-записи
   подчищаются при сохранении (`pruneSetVideoBlobs`); если IndexedDB недоступна —
   честный фолбэк на старый blob-URL с прежней пометкой «до перезапуска».
+  Общий лимит хранилища видео — 600 МиБ (`PL_SET_VIDEO_TOTAL_MAX_BYTES`): при
+  сохранении старые записи вытесняются (по `createdAt`), одно видео больше
+  лимита отклоняется с понятной ошибкой; при заполнении >80% в кнопке записи
+  показывается предупреждение. Полный сброс данных (`deleteAllDatabasesSync` в
+  `src/core/db.ts`) и восстановление полного бэкапа (`handleFullImport`) на
+  desktop очищают `he_pl_set_video_db`.
   `BarcodeScanner` на desktop открывается в режиме камеры, фото/файл
   штрихкода декодируется `Html5Qrcode.scanFile`; кнопка сканера в «Питании»
   доступна и на desktop. Нативный MLKit остаётся только в APK.
@@ -213,7 +219,9 @@ Windows — отдельная платформа `desktop`.
   удаляется; `NotSigned` допустим для неподписанной сборки и честно показывается
   в UI; `UnknownError` → `unknown`). Готовый проверенный установщик сохраняется
   в `update-state.json` и переживает перезапуск (при старте SHA-256 и подпись
-  перепроверяются; если версия уже установлена — установщик удаляется).
+  перепроверяются). Если версия уже установлена, установщик этой версии
+  сохраняется в `userData/updates` как копия для отката (удаляется через 30 дней
+  или при нехватке места; см. «Откат на предыдущую версию»).
   Установка: NSIS-установщик запускается скрыто с `--updated /S --no-force-run`
   при выходе из приложения (трей «Выход»/меню) или с `--updated /S --force-run`
   при «Перезапустить и обновить» в баннере/настройках/трее; приложение
@@ -247,6 +255,27 @@ Windows — отдельная платформа `desktop`.
     о текущем состоянии; прогресс в трее обновляется не чаще раза в секунду;
     при обрыве `.part` удаляется, ошибка сохраняется, повтор — через 30 минут или
     кнопкой «Повторить».
+  - **Откат на предыдущую версию:** в `userData/updates` хранится установщик
+    текущей установленной версии и (при достатнем месте: ≥ 2× размера файла)
+    самая свежая предыдущая версия не старше 30 дней; карточка «Обновления
+    (Windows)» показывает кнопку «Откатить к <версия>» (`he:get-update-rollback`/
+    `he:install-rollback`). Перед откатом пишется `update-rollback-hold.json` —
+    пауза автообновления на откатываемую версию (`skipVersion`): авто-проверки
+    пропускают её, ручная проверка или выход версии новее снимают паузу
+    (в карточке видно «Автообновление на X приостановлено после отката»).
+  - **Дифференциальные обновления (blockmap v2):** workflow публикует
+    `HealthEngine-Setup-<ver>-windows-x64.exe.blockmap` (в `SHA256SUMS-windows.txt`
+    и ассетах релиза). Если локально есть установщик текущей версии и оба
+    blockmap (старый — из релиза `v<текущая версия>`, новый — из выбранного
+    релиза), updater сверяет контрольные суммы блоков и скачивает только
+    изменившиеся диапазоны через HTTP `Range` (`desktop/blockmap.cjs`,
+    `planDifferential`/`applyPlan`), копируя совпавшие блоки из старого файла;
+    итоговый установщик всё равно проверяется по полному SHA-256 — при любой
+    ошибке/несовпадении/отсутствии Range-поддержки автоматически выполняется
+    обычная полная загрузка. Если выгода меньше 10% — полная загрузка.
+  - **Authenticode-проверка:** таймаут 60 с (было 20 с) и один повтор при
+    неопределённом результате (`unknown` — таймаут/сбой PowerShell); явные
+    статусы `valid`/`unsigned`/`invalid` не повторяются.
 - **Фоновые напоминания при закрытом приложении.** Помимо таймеров в процессе
   (`scheduled-notifications.json`), desktop-версия синхронизирует разовые,
   ежедневные и еженедельные напоминания с Планировщиком задач Windows
@@ -270,8 +299,12 @@ Windows — отдельная платформа `desktop`.
   `desktop/reminder-sync-log.cjs`) и повторяет синхронизацию с нарастающей
   паузой (1/5/15 мин, сброс при успехе), а IPC `he:get-reminder-task-status`
   показывает состояние в карточке «Windows-версия» (фоновые задачи: N /
-  ошибка с фолбэком «работают, пока приложение открыто»). В тестовом профиле
-  задачи не создаются (opt-in `HE_DESKTOP_REMINDER_TASKS=1`).
+  ошибка с фолбэком «работают, пока приложение открыто»). В карточке
+  «Windows-версия» есть кнопка «Пересинхронизировать задачи» (IPC
+  `he:sync-reminder-tasks`), а после 3 подряд неудачных синхронизаций
+  показывается нативное уведомление о проблеме с Планировщиком (повторы
+  продолжаются автоматически). В тестовом профиле задачи не создаются
+  (opt-in `HE_DESKTOP_REMINDER_TASKS=1`).
 - **Автоблокировка по бездействию.** В `DesktopLockSettings` добавлено
   `autoLockMinutes` (0/5/15/30/60, по умолчанию 15) — выбор в карточке
   «Блокировка приложения (Windows)». Renderer раз в 15 с сверяет
@@ -281,20 +314,28 @@ Windows — отдельная платформа `desktop`.
   скрытия/сворачивания окна и по пункту «Заблокировать приложение» в меню
   «Файл» и трее (`he:lock-now`).
 - **Речь.** Озвучка — web `speechSynthesis` (голоса Windows, если установлены).
-  Диктовка: Chromium Web Speech Recognition в Electron не работает, поэтому
-  desktop-версия использует системный распознаватель Windows (`System.Speech`):
+  **Диктовка (основной путь — встроенный офлайн-движок tinyasr):** Chromium Web
+  Speech Recognition в Electron не работает, поэтому в `public/tinyasr/`
+  упакован открытый движок **tinyasr** (WebAssembly + квантованная модель
+  `en-ru-uk` ~33 МБ gzip + Silero VAD; GPL-3.0-or-later с исключением для
+  магазинов приложений, источник и SHA-256 — `public/tinyasr/NOTICE.md`).
+  `src/engines/desktop-dictation.ts` пишет микрофон (16 кГц моно PCM16),
+  `src/engines/tinyasr-dictation.ts` загружает wasm/модель в Web Worker
+  (`public/tinyasr/tinyasr-worker.js`, file-режим со скользящим окном) и
+  возвращает текст; сеть и языковой пакет «Речь Windows» не нужны. UI показывает
+  «Распознавание: локальный движок tinyasr (офлайн)» (культуры ru/en/uk).
+  Проверено на реальной записи (JFK 11 с → точный текст за ~2 с на этом ПК) и
+  юнит/интеграционным тестом с настоящими wasm/моделью.
+  **Фолбэк — системный распознаватель Windows (`System.Speech`):**
   `desktop/speech-caps.cjs` запрашивает
   `SpeechRecognitionEngine::InstalledRecognizers()` (IPC `he:speech-caps`,
-  кэшируется), UI честно показывает статус: при 0 распознавателей (как на
-  тестовом ПК без языкового пакета «Речь Windows») кнопка неактивна и подсказка
-  объясняет, где добавить язык (`Параметры → Время и язык → Речь`); если
-  распознаватель установлен — `src/engines/desktop-dictation.ts` пишет 16 кГц
-  моно PCM16 WAV из микрофона и отправляет его в main (IPC `he:speech-recognize`,
-  временный WAV в `userData/speech-tmp`), main распознаёт его
-  `SpeechRecognitionEngine` с `DictationGrammar` и возвращает текст. Реальный
-  захват микрофона и распознавание требуют установленного языкового пакета и
-  покрыты юнит-тестами с моками; на тестовом ПК проверен честный статус «нет
-  распознавателя».
+  кэшируется только непустой успешный ответ), `he:speech-recognize` распознаёт
+  WAV через `SpeechRecognitionEngine` (временный WAV в `speech-tmp`); если
+  tinyasr не загрузился, диктовка откатывается на него. При 0 распознавателей
+  (как на тестовом ПК без языкового пакета) — честный статус и кнопка «Открыть
+  параметры речи Windows» (`ms-settings:speech`). `speechSupport()` отдаёт
+  `engine: 'tinyasr' | 'windows'`, `cultures` и `pickDictationLang`; пустой
+  результат распознавания даёт код `no-speech`.
 - **Deep links `healthengine://`.** Формат
   `healthengine://open?target=<цель>&day=<n>&exercise=<имя>&period=<week|month|year|all>`
   (также короткая форма `healthengine://<цель>`); цели те же, что у виджетов
@@ -306,10 +347,20 @@ Windows — отдельная платформа `desktop`.
   старт (`process.argv`) и второй экземпляр (`second-instance`, с приоритетом
   `--fire-reminder`) доставляют запуск в окно (`he:consume-deep-link`/`he:deep-link`),
   а renderer (`src/core/desktop-deep-link-target.ts` + `App.tsx`) открывает тот
-  же экран, что и виджет, с дедупом повторной доставки (1,5 с). Кнопки-действия
-  в тостах Windows не добавлялись (активация тостов Windows требует отдельного
-  COM-активатора и на тестовом ПК не проверяема); клик по уведомлению, как и
-  раньше, поднимает окно.
+  же экран, что и виджет, с дедупом повторной доставки (1,5 с). Дополнительные
+  desktop-цели: `settings` (`healthengine://open?target=settings` — «Профиль →
+  Настройки») и `reminder` (псевдоним `notes`, необязательный `&id=<n>` передаётся
+  в `reminderId` моста и кладётся в `sessionStorage['he:reminder-focus']`).
+  **Действия в тостах Windows:** напоминания на Windows показываются через
+  `toastXml` с кнопками «Отложить 10 мин» (создаёт разовое напоминание через
+  10 минут с синтетическим id `2e9 + id`, исходное отменяется вместе с
+  производным) и «Открыть» (deep link `reminder&id=…` + фокус окна);
+  обрабатываются событием `action` (индекс из `event.actionIndex`/аргумента) и
+  `Notification.handleActivation` (в т.ч. после перезапуска; дубль одного клика
+  гасится за 1,5 с); последние сработавшие напоминания хранятся в
+  `userData/fired-reminders.json` (до 50), чтобы «Отложить» после холодного
+  старта сохраняло заголовок/текст. Клик по обычному уведомлению поднимает
+  окно.
 - **Напоминания ББ-авто / ТА / единоборств на desktop.** `src/core/desktop-reminder-driver.ts`
   направляет расписания этих движков в main-планировщик
   (`desktopScheduleNotification`/`desktopCancelNotifications`): на Windows они
@@ -384,8 +435,9 @@ Windows — отдельная платформа `desktop`.
 - **Только мобильные функции (на Windows отключены/ведут себя как web).**
   Health Connect/HealthKit (`@capgo/capacitor-health`), импорт веса в здоровье,
   виджеты рабочего стола и их синк, FCM-пуш-токены, нативный MLKit-сканер
-  штрихкодов, нативный оффлайн-диктофон APK HeSpeech (на Windows — только
-  системный распознаватель Windows при наличии языкового пакета, см. §2.2),
+  штрихкодов, нативный оффлайн-диктофон APK HeSpeech (на Windows — встроенный
+  офлайн-движок tinyasr + фолбэк на системный распознаватель при наличии
+  языкового пакета, см. §2.2),
   тактильная отдача, аппаратная кнопка «Назад» и свайпы вкладок,
   `LiveUpdate` OTA и Service Worker/PWA-установка (Electron обновляется
   установщиком). Web/TG/APK-стили (`styles.css`, `styles-native*.css` и т.д.)
@@ -420,6 +472,19 @@ Windows — отдельная платформа `desktop`.
 - **CI:** без секретов `WINDOWS_CERTIFICATE_*` workflow `windows-build.yml` уже
   собирает и публикует неподписанный установщик + portable ZIP (в Release notes
   явно пишется, что подпись отсутствует). Для работы ничего добавлять не нужно.
+- **Локальная самоподписанная подпись (только этот ПК):**
+  `npm run sign:windows:local -- -Action all -Target dist-windows` (скрипт
+  `scripts/sign-windows-local.ps1`, ASCII-safe PowerShell 5.1) создаёт/использует
+  самоподписанный Code Signing сертификат в `Cert:\CurrentUser\My`, экспортирует
+  локальный PFX в `.signing-local/` (в `.gitignore`), импортирует сертификат в
+  `CurrentUser\Root` и `TrustedPublisher` (Windows показывает диалог
+  подтверждения — нажать Yes), подписывает `HealthEngine-Setup-*-windows-x64.exe`
+  и `Health Engine.exe` (SHA-256) и проверяет `Get-AuthenticodeSignature` =
+  `Valid`. Действия: `create | sign | verify | remove | all`; флаги:
+  `-NoTrust` (без импорта доверия — подпись будет не `Valid`), `-TimestampServer
+  <url>`, `-Subject`, `-PfxPath`, `-PfxPassword`. Сертификат действует только на
+  этом ПК/пользователе (SmartScreen-репутации у самоподписанного нет); CI-гейт
+  `Valid` его не пропустит — для CI нужен сертификат УЦ (§4.1).
 - **iOS без Apple Developer:** PWA (Safari → «Поделиться» → «На экран “Домой”»)
   или Sideloadly/AltStore с бесплатным Apple ID для unsigned IPA (см.
   [IOS-APP.md](IOS-APP.md) §2).
@@ -515,7 +580,10 @@ node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run `
   src/core/__tests__/app-platform.test.ts `
   src/core/__tests__/desktop-bridge.test.ts `
   src/core/__tests__/desktop-updater.test.ts `
+  src/core/__tests__/desktop-blockmap.test.ts `
   src/core/__tests__/desktop-update-history.test.ts `
+  src/core/__tests__/desktop-notification-actions.test.ts `
+  src/core/__tests__/diagnose-windows.test.ts `
   src/core/__tests__/desktop-reminder-tasks.test.ts `
   src/core/__tests__/desktop-reminder-sync-log.test.ts `
   src/core/__tests__/desktop-deep-links.test.ts `
@@ -529,6 +597,8 @@ node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run `
   src/core/__tests__/app-updater.test.ts `
   src/engines/__tests__/note-speech.test.ts `
   src/engines/__tests__/desktop-dictation.test.ts `
+  src/engines/__tests__/tinyasr-dictation.test.ts `
+  src/engines/__tests__/tinyasr-real.test.ts `
   src/ui/__tests__/desktop-update-banner.test.tsx `
   src/ui/__tests__/desktop-update-card.test.tsx `
   src/ui/__tests__/app-desktop-deeplink.test.tsx
@@ -536,6 +606,8 @@ npm run verify:windows-ci
 npm run verify:ios-ci
 npm run build:windows              # web-билд + NSIS/portable ZIP в dist-windows/
 npm run e2e:windows                # Playwright Electron smoke: мост, диалоги, планировщик
+npm run diagnose:windows           # read-only диагностика установленного приложения (--json для машинного вывода)
+npm run sign:windows:local -- -Action all -Target dist-windows   # локальная самоподписанная подпись (личный ПК)
 cargo test --manifest-path tools/he-verify/Cargo.toml
 npx prettier --check desktop/*.cjs electron-builder.cjs scripts/build-windows*.mjs e2e/windows-desktop-smoke.mjs
 ```
@@ -546,12 +618,15 @@ npx prettier --check desktop/*.cjs electron-builder.cjs scripts/build-windows*.m
 dry-run установки) и проверяет `data-platform=desktop`, `window.heDesktop`,
 сворачиваемую навигацию, настройки трея/автозапуска, закрытие в трей, wake
 lock, сохранение файла через подменённый системный диалог, backup-хранилище,
-планировщик уведомлений, статус фоновых задач, полный цикл автообновления
-(фид → загрузка → SHA-256 → готовность → install dry-run → история событий),
-`getIdleSeconds`, замок/PIN/re-lock, отклонение file:// в `openExternal`, запуск
-`--fire-reminder` при закрытом приложении (headless-напоминание снимает разовую
-запись), deep link `healthengine://` через второй экземпляр, статус
-распознавателей Windows и отсутствие `pageerror`; делает скриншот окна в temp.
+планировщик уведомлений, статус фоновых задач, ручная пересинхронизация
+напоминаний, полный цикл автообновления (фид → дифференциальная загрузка через
+HTTP Range с переиспользованием блоков старого установщика → SHA-256 →
+готовность → install dry-run → история событий), доступность отката/паузы
+автообновления, `getIdleSeconds`, замок/PIN/re-lock, отклонение file:// в
+`openExternal`, запуск `--fire-reminder` при закрытом приложении
+(headless-напоминание снимает разовую запись), deep link `healthengine://` через
+второй экземпляр, статус распознавателей Windows и отсутствие `pageerror`;
+делает скриншот окна в temp.
 В `windows-build.yml` этот шаг — гейт релиза (без `continue-on-error`).
 
 ## 7. Версии и релиз
@@ -575,7 +650,13 @@ lock, сохранение файла через подменённый сист
   добавлении ассетов к уже существующему релизу (его создал `android-apk`)
   идемпотентно обновляет Release notes секцией `<!-- windows-assets -->`
   (версия, артефакты, пометка о подписи) через `gh release edit --notes-file`.
-  Шаг `Run desktop smoke test` — обязательный гейт сборки/публикации.
+  Шаг `Run desktop smoke test` — обязательный гейт сборки/публикации. В релиз
+  также публикуется `HealthEngine-Setup-<ver>-windows-x64.exe.blockmap`
+  (включён в `SHA256SUMS-windows.txt`), а сборка кэширует Electron и
+  electron-builder (`actions/cache`). `electron-builder.cjs`: локали Electron
+  обрезаны до `['ru', 'en-US']`; `compression: 'maximum'` проверен замером и
+  отклонён — NSIS-установщик худеет лишь ~на 1,5% (524,8 против 531,0 МБ), а
+  сборка замедляется в разы (zip 580→385 МБ — вторичный артефакт).
 - CI (`ci.yml`) дополнительно гоняет `verify:windows-ci` и `verify:ios-ci`.
 
 ## 8. Файлы этой волны
@@ -586,10 +667,15 @@ lock, сохранение файла через подменённый сист
   (динамические импорты только для `platform === 'desktop'`);
 - `desktop/reminder-store.cjs`, `desktop/reminder-tasks.cjs`,
   `desktop/reminder-sync-log.cjs`, `desktop/desktop-settings.cjs`,
-  `desktop/updater.cjs`, `desktop/update-history.cjs`, `desktop/speech-caps.cjs`,
-  `desktop/deep-links.cjs` (трей, автозапуск, персист и фоновые задачи
+  `desktop/updater.cjs`, `desktop/blockmap.cjs`, `desktop/update-history.cjs`,
+  `desktop/speech-caps.cjs`, `desktop/deep-links.cjs`,
+  `desktop/notification-actions.cjs` (трей, автозапуск, персист и фоновые задачи
   напоминаний с диагностикой, обязательные автообновления с историей,
-  диктовка Windows, deep links); `src/core/pl-set-video-store.ts`,
+  откатом/паузой и дифференциальной загрузкой, диктовка Windows, deep links,
+  действия тостов «Отложить 10 мин»/«Открыть»); `scripts/diagnose-windows.mjs`,
+  `scripts/sign-windows-local.ps1` (диагностика, локальная самоподпись);
+  `public/tinyasr/*` (wasm/модель en-ru-uk/VAD/воркер/лицензии GPL-3.0) и
+  `src/engines/tinyasr-dictation.ts` (офлайн-диктовка); `src/core/pl-set-video-store.ts`,
   `src/core/desktop-reminder-driver.ts`, `src/core/desktop-deep-link-target.ts`,
   `src/engines/desktop-dictation.ts` (видео подхода, напоминания ББ/ТА/
   единоборств, deep links, диктовка);
@@ -619,6 +705,9 @@ lock, сохранение файла через подменённый сист
   `src/core/__tests__/desktop-lock.test.ts`,
   `src/core/__tests__/desktop-updater.test.ts`,
   `src/core/__tests__/desktop-update-history.test.ts`,
+  `src/core/__tests__/desktop-blockmap.test.ts`,
+  `src/core/__tests__/desktop-notification-actions.test.ts`,
+  `src/core/__tests__/diagnose-windows.test.ts`,
   `src/core/__tests__/desktop-reminder-tasks.test.ts`,
   `src/core/__tests__/desktop-reminder-sync-log.test.ts`,
   `src/core/__tests__/desktop-deep-links.test.ts`,

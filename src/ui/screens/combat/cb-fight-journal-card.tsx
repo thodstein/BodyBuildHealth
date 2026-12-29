@@ -30,6 +30,7 @@ import {
   type CombatReminderSettings,
 } from '../../../engines/combat/combat-reminders';
 import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { isDesktopApp } from '../../../core/app-platform';
 import { localIsoDate } from '../../../core/local-date';
 import { SectionCard, Highlight, BTN_SMALL, INPUT, TEXT_3 } from './CombatUI';
 import { useCombatI18n } from './combat-i18n';
@@ -64,6 +65,7 @@ const chipStyle = (active: boolean): React.CSSProperties => ({
 
 export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => void }> = ({ plan, onSynced }) => {
   const { L, locale } = useCombatI18n();
+  const desktop = isDesktopApp();
   const [fights, setFights] = useState(() => loadCombatFights());
   const [msg, setMsg] = useState<string | null>(null);
   const [date, setDate] = useState(() => localIsoDate());
@@ -424,10 +426,15 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
                     .join(', ')}.`,
                 )
               : L('Напоминания выключены.', 'Reminders are off.')}{' '}
-            {L(
-              `Будущих напоминаний: ${plannedReminders.length}. В APK — локальные уведомления (нужно разрешение); в вебе — только расписание и .ics.`,
-              `Upcoming reminders: ${plannedReminders.length}. In APK — local notifications (permission required); on the web — schedule and .ics only.`,
-            )}
+            {desktop
+              ? L(
+                  `Будущих напоминаний: ${plannedReminders.length}. На Windows — локальные уведомления через планировщик Windows (приходят в фоне, в т.ч. при закрытом приложении).`,
+                  `Upcoming reminders: ${plannedReminders.length}. On Windows — local notifications via the Windows Task Scheduler (in the background, also when the app is closed).`,
+                )
+              : L(
+                  `Будущих напоминаний: ${plannedReminders.length}. В APK — локальные уведомления (нужно разрешение); в вебе — только расписание и .ics.`,
+                  `Upcoming reminders: ${plannedReminders.length}. In APK — local notifications (permission required); on the web — schedule and .ics only.`,
+                )}
           </div>
           {reminderSchedule && (
             <div data-cb="fight-reminder-saved" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>

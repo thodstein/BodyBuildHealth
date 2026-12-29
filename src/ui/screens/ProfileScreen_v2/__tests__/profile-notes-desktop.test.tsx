@@ -29,11 +29,14 @@ import { setLocale } from '../../../../data/interactions-labels';
 import { ProfileNotesTab } from '../ProfileNotesTab';
 
 function installDesktop(recognizers: Array<{ culture: string; name: string }>) {
+  const openExternal = vi.fn(async () => true);
   (window as unknown as { heDesktop?: unknown }).heDesktop = {
     isDesktop: true,
     getSpeechCapabilities: vi.fn(async () => ({ ok: true, recognizers, error: '' })),
+    openExternal,
   };
   resetAppPlatformCache();
+  return { openExternal };
 }
 
 function removeDesktop() {
@@ -67,8 +70,8 @@ afterEach(() => {
 });
 
 describe('заметки · Windows desktop · диктовка', () => {
-  it('распознавателя речи нет — подсказка про Параметры → Время и язык → Речь', async () => {
-    installDesktop([]);
+  it('распознавателя речи нет — подсказка про Параметры → Время и язык → Речь и кнопка параметров', async () => {
+    const { openExternal } = installDesktop([]);
     const { container } = render(<ProfileNotesTab />);
     openEditor(container);
     await waitFor(() => {
@@ -79,19 +82,41 @@ describe('заметки · Windows desktop · диктовка', () => {
       expect(hintText(container)).not.toContain('Речь в текст здесь недоступна');
     });
     expect(sourceText(container)).toBe('');
+    const settings = container.querySelector('[data-notes="speech-settings"]') as HTMLElement | null;
+    expect(settings).not.toBeNull();
+    expect(settings?.textContent).toContain('Открыть параметры речи Windows');
+    expect(parseInt(settings?.style.minHeight ?? '', 10)).toBeGreaterThanOrEqual(44);
+    fireEvent.click(settings as HTMLElement);
+    await waitFor(() => expect(openExternal).toHaveBeenCalledWith('ms-settings:speech'));
   });
 
-  it('распознаватель Windows установлен — строка источника называет его, подсказки нет', async () => {
+  it('распознаватель Windows установлен — строка источника называет его, подсказки и кнопки нет', async () => {
     installDesktop([{ culture: 'ru-RU', name: 'Microsoft Speech Recognizer 8.0 for Windows (Russian - Russia)' }]);
     const { container } = render(<ProfileNotesTab />);
     openEditor(container);
     await waitFor(() => expect(sourceText(container)).toContain('Распознавание: распознаватель речи Windows'));
+    expect(sourceText(container)).toBe('Распознавание: распознаватель речи Windows');
     expect(container.querySelector('[data-notes="dictation-hint"]')).toBeNull();
+    expect(container.querySelector('[data-notes="speech-settings"]')).toBeNull();
   });
 
-  it('EN: подсказка без распознавателя — со Settings → Time & Language → Speech', async () => {
+  it('несколько распознавателей — культуры установлены и видны в строке источника', async () => {
+    installDesktop([
+      { culture: 'ru-RU', name: 'Microsoft Speech Recognizer 8.0 for Windows (Russian - Russia)' },
+      { culture: 'en-US', name: 'MSR English (United States)' },
+    ]);
+    const { container } = render(<ProfileNotesTab />);
+    openEditor(container);
+    await waitFor(() =>
+      expect(sourceText(container)).toBe('Распознавание: распознаватель речи Windows (ru-RU, en-US)'),
+    );
+    expect(container.querySelector('[data-notes="dictation-hint"]')).toBeNull();
+    expect(container.querySelector('[data-notes="speech-settings"]')).toBeNull();
+  });
+
+  it('EN: подсказка без распознавателя — со Settings → Time & Language → Speech и кнопкой', async () => {
     setLocale('en');
-    installDesktop([]);
+    const { openExternal } = installDesktop([]);
     const { container } = render(<ProfileNotesTab />);
     openEditor(container);
     await waitFor(() => {
@@ -99,6 +124,10 @@ describe('заметки · Windows desktop · диктовка', () => {
       expect(hintText(container)).toContain('Time & Language');
       expect(hintText(container)).toContain('Speech');
     });
+    const settings = container.querySelector('[data-notes="speech-settings"]') as HTMLElement | null;
+    expect(settings?.textContent).toContain('Open Windows speech settings');
+    fireEvent.click(settings as HTMLElement);
+    await waitFor(() => expect(openExternal).toHaveBeenCalledWith('ms-settings:speech'));
   });
 
   it('EN: распознаватель есть — Recognition: Windows speech recognizer', async () => {
@@ -107,6 +136,26 @@ describe('заметки · Windows desktop · диктовка', () => {
     const { container } = render(<ProfileNotesTab />);
     openEditor(container);
     await waitFor(() => expect(sourceText(container)).toContain('Recognition: Windows speech recognizer'));
+    expect(sourceText(container)).toBe('Recognition: Windows speech recognizer');
     expect(container.querySelector('[data-notes="dictation-hint"]')).toBeNull();
+  });
+
+  it('EN: несколько распознавателей — культуры в строке источника', async () => {
+    setLocale('en');
+    installDesktop([
+      { culture: 'en-US', name: 'MSR English (United States)' },
+      { culture: 'ru-RU', name: 'RU' },
+    ]);
+    const { container } = render(<ProfileNotesTab />);
+    openEditor(container);
+    await waitFor(() => expect(sourceText(container)).toBe('Recognition: Windows speech recognizer (en-US, ru-RU)'));
+  });
+
+  it('не desktop — кнопки параметров речи Windows нет, подсказка общая', async () => {
+    const { container } = render(<ProfileNotesTab />);
+    openEditor(container);
+    await waitFor(() => expect(hintText(container)).toContain('недоступна'));
+    expect(hintText(container)).not.toContain('Windows');
+    expect(container.querySelector('[data-notes="speech-settings"]')).toBeNull();
   });
 });

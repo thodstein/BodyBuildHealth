@@ -10,9 +10,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PL_SET_VIDEO_MAX_BYTES,
+  PL_SET_VIDEO_TOTAL_MAX_BYTES,
   __resetPlSetVideoStoreForTests,
+  clearAllSetVideoBlobs,
+  closeSetVideoDb,
   deleteSetVideoBlob,
   getSetVideoBlob,
+  getSetVideoStorageUsage,
   isSetVideoUri,
   pruneSetVideoBlobs,
   saveSetVideoBlob,
@@ -35,6 +39,17 @@ beforeEach(() => {
 afterEach(() => {
   __resetPlSetVideoStoreForTests();
   vi.unstubAllEnvs();
+});
+
+describe('pl-set-video-store: closeSetVideoDb (сброс соединения)', () => {
+  it('сбрасывает хранилище без исключений и очищает memory-fallback', async () => {
+    const saved = await saveSetVideoBlob(blobOf());
+    await expect(getSetVideoBlob(saved.uri)).resolves.not.toBeNull();
+    expect(() => closeSetVideoDb()).not.toThrow();
+    await expect(getSetVideoBlob(saved.uri)).resolves.toBeNull();
+    // повторный вызов безопасен
+    expect(() => closeSetVideoDb()).not.toThrow();
+  });
 });
 
 describe('pl-set-video-store: memory-ветка и контракт ссылок', () => {
@@ -127,10 +142,72 @@ describe('pl-set-video-store: memory-ветка и контракт ссылок
   });
 });
 
+describe('pl-set-video-store: общий лимит, usage и полная очистка', () => {
+  it('getSetVideoStorageUsage суммирует размеры и число записей', async () => {
+    expect(PL_SET_VIDEO_TOTAL_MAX_BYTES).toBe(600 * 1024 * 1024);
+    await expect(getSetVideoStorageUsage()).resolves.toEqual({
+      totalBytes: 0,
+      count: 0,
+      maxBytes: PL_SET_VIDEO_TOTAL_MAX_BYTES,
+    });
+    await saveSetVideoBlob(blobOf('12345'));
+    await saveSetVideoBlob(blobOf('0123456789'));
+    await expect(getSetVideoStorageUsage()).resolves.toEqual({
+      totalBytes: 15,
+      count: 2,
+      maxBytes: PL_SET_VIDEO_TOTAL_MAX_BYTES,
+    });
+  });
+
+  it('общий лимит вытесняет самые старые записи (по createdAt), новые остаются', async () => {
+    const max = 20;
+    const a = await saveSetVideoBlob(blobOf('aaaaaaaa'), { createdAt: 1_000, maxTotalBytes: max });
+    const b = await saveSetVideoBlob(blobOf('bbbbbbbb'), { createdAt: 2_000, maxTotalBytes: max });
+    const c = await saveSetVideoBlob(blobOf('cccccccc'), { createdAt: 3_000, maxTotalBytes: max });
+    await expect(getSetVideoBlob(a.uri)).resolves.toBeNull();
+    await expect(getSetVideoBlob(b.uri)).resolves.not.toBeNull();
+    await expect(getSetVideoBlob(c.uri)).resolves.not.toBeNull();
+    await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ totalBytes: 16, count: 2 });
+
+    // Новый ролик требует места у двух старых: уходит b (старее), c остаётся.
+    const d = await saveSetVideoBlob(blobOf('dddddddddddd'), { createdAt: 4_000, maxTotalBytes: max });
+    await expect(getSetVideoBlob(b.uri)).resolves.toBeNull();
+    await expect(getSetVideoBlob(c.uri)).resolves.not.toBeNull();
+    await expect(getSetVideoBlob(d.uri)).resolves.not.toBeNull();
+    await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ totalBytes: 20, count: 2 });
+  });
+
+  it('одно видео больше общего лимита отклоняется явной ошибкой, старые записи не тронуты', async () => {
+    const old = await saveSetVideoBlob(blobOf('1234'), { createdAt: 1, maxTotalBytes: 10 });
+    await expect(saveSetVideoBlob(blobOf('12345678901'), { maxTotalBytes: 10 })).rejects.toThrow(
+      /Хранилище видео заполнено: одно видео больше общего лимита/,
+    );
+    await expect(getSetVideoBlob(old.uri)).resolves.not.toBeNull();
+    await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ totalBytes: 4, count: 1 });
+
+    // Одиночный лимит (200 МБ) проверяется раньше общего и не зависит от override.
+    const tooBig = { size: PL_SET_VIDEO_MAX_BYTES + 1, type: 'video/webm' } as unknown as Blob;
+    await expect(saveSetVideoBlob(tooBig, { maxTotalBytes: PL_SET_VIDEO_MAX_BYTES * 10 })).rejects.toThrow(
+      /Видео больше лимита/,
+    );
+  });
+
+  it('clearAllSetVideoBlobs удаляет все записи и возвращает их число; повторно — 0', async () => {
+    await saveSetVideoBlob(blobOf('one'));
+    await saveSetVideoBlob(blobOf('two'));
+    await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ count: 2 });
+    await expect(clearAllSetVideoBlobs()).resolves.toBe(2);
+    await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ totalBytes: 0, count: 0 });
+    await expect(clearAllSetVideoBlobs()).resolves.toBe(0);
+  });
+});
+
 describe('pl-set-video-store: ветка IndexedDB (мок из setup.ts)', () => {
-  beforeEach(() => {
-    __resetPlSetVideoStoreForTests();
+  beforeEach(async () => {
     vi.stubEnv('VITEST', '0');
+    __resetPlSetVideoStoreForTests();
+    // Мок indexedDB из setup.ts общий на файл — начинаем кейс с пустого store.
+    await clearAllSetVideoBlobs();
   });
 
   afterEach(() => {
@@ -162,5 +239,45 @@ describe('pl-set-video-store: ветка IndexedDB (мок из setup.ts)', () =
     await expect(getSetVideoBlob(kept.uri)).resolves.not.toBeNull();
 
     await deleteSetVideoBlob(kept.uri);
+  });
+
+  it('общий лимит, usage и полная очистка работают через object store videos', async () => {
+    const max = 20;
+    const a = await saveSetVideoBlob(blobOf('aaaaaaaa'), { createdAt: 10, maxTotalBytes: max });
+    const b = await saveSetVideoBlob(blobOf('bbbbbbbb'), { createdAt: 20, maxTotalBytes: max });
+    await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ totalBytes: 16, count: 2 });
+
+    const c = await saveSetVideoBlob(blobOf('cccccccc'), { createdAt: 30, maxTotalBytes: max });
+    await expect(getSetVideoBlob(a.uri)).resolves.toBeNull();
+    await expect(getSetVideoBlob(b.uri)).resolves.not.toBeNull();
+    await expect(getSetVideoBlob(c.uri)).resolves.not.toBeNull();
+    await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ totalBytes: 16, count: 2 });
+
+    await expect(saveSetVideoBlob(blobOf('123456789012345678901'), { maxTotalBytes: max })).rejects.toThrow(
+      /Хранилище видео заполнено/,
+    );
+
+    await expect(clearAllSetVideoBlobs()).resolves.toBe(2);
+    await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ totalBytes: 0, count: 0 });
+    await expect(clearAllSetVideoBlobs()).resolves.toBe(0);
+  });
+
+  it('старая запись без size считается по blob.size', async () => {
+    const req = indexedDB.open('he_pl_set_video_db', 1);
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction('videos', 'readwrite');
+      tx.objectStore('videos').put({
+        id: 'legacy-no-size',
+        blob: new Blob(['12345'], { type: 'video/webm' }),
+        mime: 'video/webm',
+        createdAt: 1,
+      } as unknown as never);
+      tx.oncomplete = () => resolve();
+    });
+    await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ totalBytes: 5, count: 1 });
   });
 });

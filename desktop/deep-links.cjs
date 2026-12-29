@@ -3,10 +3,12 @@
 /**
  * deep-links.cjs — протокол `healthengine://` Windows-версии (desktop/main.cjs).
  *
- * Формат: `healthengine://open?target=<цель>&day=<n>&exercise=<имя>&period=<week|month|year|all>`
+ * Формат: `healthengine://open?target=<цель>&day=<n>&exercise=<имя>&period=<week|month|year|all>&id=<n>`
  * или короткая форма `healthengine://<цель>?...` (host — сама цель). Цели те же,
  * что у виджетов Android (WidgetTarget), поэтому один и тот же обработчик в
- * renderer'е открывает нужный экран. Всё остальное (чужие схемы, пути, учетные
+ * renderer'е открывает нужный экран. Дополнительно есть desktop-цели: `settings`
+ * (настройки профиля) и `reminder` (заметки/напоминания, алиас `notes`; можно
+ * передать `id=<n>` — id напоминания). Всё остальное (чужие схемы, пути, учетные
  * данные, неизвестные цели) отклоняется: наружу отдаётся только нормализованный
  * объект запуска.
  *
@@ -16,6 +18,7 @@
 const DEEP_LINK_SCHEME = 'healthengine';
 const MAX_URL_LENGTH = 2048;
 const MAX_EXERCISE_LENGTH = 120;
+const MAX_REMINDER_ID = 1000000000;
 
 const ALLOWED_TARGETS = [
   'training',
@@ -32,6 +35,9 @@ const ALLOWED_TARGETS = [
   'calendar',
   'notes',
   'home',
+  // Desktop-цели (уведомления/системные ссылки Windows):
+  'settings',
+  'reminder',
 ];
 
 const ALLOWED_TARGET_SET = new Set(ALLOWED_TARGETS);
@@ -64,8 +70,10 @@ function parseDeepLinkArg(argv) {
 
 /**
  * Разбирает URL протокола в объект запуска (формат WidgetLaunch renderer'а):
- * `{ target, dayIndex, exercise, summaryPeriod }`. null — не наш URL или
- * неизвестная цель/битый формат.
+ * `{ target, dayIndex, exercise, summaryPeriod, reminderId? }`. `reminderId`
+ * добавляется только при валидном `id` (неотрицательное целое ≤ 1e9, до 10
+ * цифр); иначе поля в объекте нет. null — не наш URL или неизвестная цель/
+ * битый формат.
  */
 function parseDeepLinkUrl(rawUrl) {
   if (typeof rawUrl !== 'string') return null;
@@ -108,7 +116,19 @@ function parseDeepLinkUrl(rawUrl) {
   const rawPeriod = parsed.searchParams.get('period');
   const summaryPeriod = rawPeriod ? PERIOD_ALIASES.get(rawPeriod.trim().toLowerCase()) || '' : '';
 
-  return { target, dayIndex, exercise, summaryPeriod };
+  const rawId = parsed.searchParams.get('id');
+  let reminderId;
+  if (rawId !== null) {
+    const idText = rawId.trim();
+    if (/^\d{1,10}$/.test(idText)) {
+      const n = Number(idText);
+      if (Number.isSafeInteger(n) && n >= 0 && n <= MAX_REMINDER_ID) reminderId = n;
+    }
+  }
+
+  const launch = { target, dayIndex, exercise, summaryPeriod };
+  if (reminderId !== undefined) launch.reminderId = reminderId;
+  return launch;
 }
 
 module.exports = {

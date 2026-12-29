@@ -11,7 +11,17 @@
  *    (закрыть рабочую базу из-за чужого атлета — значит сломать запись).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { db, deleteSpaceDatabases, dbNameFor, putSpaceRecords, readSpaceStores, spaceDbRecordCount, writeSpaceStores } from '../db';
+import {
+  db,
+  deleteAllDatabasesSync,
+  deleteSpaceDatabases,
+  dbNameFor,
+  putSpaceRecords,
+  readSpaceStores,
+  spaceDbRecordCount,
+  writeSpaceStores,
+} from '../db';
+import { PL_SET_VIDEO_DB_NAME } from '../pl-set-video-store';
 import { weightPhotoDbNameFor } from '../../engines/weight-photo-store';
 import {
   _resetDataSpaceCache,
@@ -25,7 +35,7 @@ import {
 
 const deletedNames = (): string[] => {
   const fn = indexedDB.deleteDatabase as unknown as { mock?: { calls: unknown[][] } };
-  return (fn.mock?.calls ?? []).map(call => String(call[0]));
+  return (fn.mock?.calls ?? []).map((call) => String(call[0]));
 };
 
 describe('удаление баз пространств', () => {
@@ -79,10 +89,11 @@ describe('удаление баз пространств', () => {
   });
 
   it('ошибка удаления базы не превращается в отказ интерфейса', async () => {
-    (indexedDB.deleteDatabase as unknown as { mockImplementation: (fn: () => never) => void })
-      .mockImplementation(() => {
+    (indexedDB.deleteDatabase as unknown as { mockImplementation: (fn: () => never) => void }).mockImplementation(
+      () => {
         throw new Error('браузер запретил удаление');
-      });
+      },
+    );
     await expect(deleteSpaceDatabases([athleteSpaceId('a1')])).resolves.toBeUndefined();
   });
 });
@@ -116,9 +127,7 @@ describe('подсчёт записей в базе пространства', (
           }
           // У фотографий веса своя база и свой стор — подделка их различает.
           const isPhotos = name.startsWith('he_weight_photos_db');
-          const counts: FakeCounts = isPhotos
-            ? { photos: opts.photoCount ?? 0 }
-            : (opts.counts ?? {});
+          const counts: FakeCounts = isPhotos ? { photos: opts.photoCount ?? 0 } : (opts.counts ?? {});
           const tx: any = { oncomplete: null, onerror: null, onabort: null };
           tx.objectStore = (store: string) => ({
             count: () => {
@@ -329,11 +338,7 @@ describe('чтение и запись базы пространства', () =>
     });
     expect(written).toBe(2);
     // дописываем, а не заменяем: у тренера в кэше уже лежит прошлая история
-    expect(dbs.get(dbNameFor(sid))!.training_log).toEqual([
-      { id: 'old' },
-      { id: 'new' },
-      { id: 'new2' },
-    ]);
+    expect(dbs.get(dbNameFor(sid))!.training_log).toEqual([{ id: 'old' }, { id: 'new' }, { id: 'new2' }]);
     expect(dbs.get(dbNameFor(sid))!.profile).toEqual([{ id: 'p1' }]);
   });
 
@@ -360,9 +365,7 @@ describe('чтение и запись базы пространства', () =>
       },
     });
     // null важен: вызывающий не должен решить, что запись синхронизирована.
-    await expect(
-      putSpaceRecords(athleteSpaceId('a1'), { training_log: [{ id: 'x' }] }),
-    ).resolves.toBeNull();
+    await expect(putSpaceRecords(athleteSpaceId('a1'), { training_log: [{ id: 'x' }] })).resolves.toBeNull();
   });
 
   it('запись без id пропускается (битая строка не срывает остальные)', async () => {
@@ -416,5 +419,37 @@ describe('список баз на диске', () => {
 
     const { listSpaceDatabaseIds } = await import('../db');
     await expect(listSpaceDatabaseIds()).resolves.toBeNull();
+  });
+});
+
+describe('полный сброс данных (deleteAllDatabasesSync)', () => {
+  beforeEach(() => {
+    vi.spyOn(indexedDB, 'deleteDatabase').mockImplementation(() => ({}) as IDBOpenDBRequest);
+    localStorage.clear();
+    _resetDataSpaceCache();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    _resetDataSpaceCache();
+  });
+
+  it('удаляет базы пространств, фото веса и видео подходов Windows (he_pl_set_video_db)', () => {
+    const sid = athleteSpaceId('a1');
+    let reg = upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1', label: 'Атлет' }).registry;
+    reg = setActiveSpace(reg, sid);
+    writeRegistryToStorage(reg);
+    _resetDataSpaceCache();
+
+    deleteAllDatabasesSync();
+
+    const names = deletedNames();
+    expect(names).toContain(dbNameFor(HOME_SPACE_ID));
+    expect(names).toContain(dbNameFor(sid));
+    expect(names).toContain(weightPhotoDbNameFor(HOME_SPACE_ID));
+    expect(names).toContain(weightPhotoDbNameFor(sid));
+    expect(names).toContain(PL_SET_VIDEO_DB_NAME);
+    expect(names).toContain('he_note_media_db');
   });
 });

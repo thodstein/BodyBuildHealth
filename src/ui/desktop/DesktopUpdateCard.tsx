@@ -13,10 +13,13 @@ import { isDesktopApp } from '../../core/app-platform';
 import {
   desktopCheckUpdate,
   desktopGetUpdateHistory,
+  desktopGetUpdateRollback,
   desktopGetUpdateState,
+  desktopInstallRollback,
   desktopInstallUpdate,
   desktopOnUpdateStatus,
   type DesktopUpdateHistoryEvent,
+  type DesktopUpdateRollbackState,
   type DesktopUpdateStatus,
 } from '../../core/desktop-bridge';
 import {
@@ -129,8 +132,10 @@ export function DesktopUpdateCard() {
   const desktop = isDesktopApp();
   const [status, setStatus] = useState<DesktopUpdateStatus | null>(null);
   const [history, setHistory] = useState<DesktopUpdateHistoryEvent[]>([]);
+  const [rollbackState, setRollbackState] = useState<DesktopUpdateRollbackState | null>(null);
   const [checkBusy, setCheckBusy] = useState(false);
   const [installBusy, setInstallBusy] = useState(false);
+  const [rollbackBusy, setRollbackBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const aliveRef = useRef(true);
   const lastPhaseRef = useRef('');
@@ -155,6 +160,17 @@ export function DesktopUpdateCard() {
         /* история необязательна */
       }
     };
+    const refreshRollback = () => {
+      try {
+        void Promise.resolve(desktopGetUpdateRollback())
+          .then((state) => {
+            if (alive) setRollbackState(state && typeof state === 'object' ? state : null);
+          })
+          .catch(() => {});
+      } catch {
+        /* откат необязателен */
+      }
+    };
     try {
       off = desktopOnUpdateStatus((next) => {
         if (!alive || !next || typeof next !== 'object') return;
@@ -162,6 +178,7 @@ export function DesktopUpdateCard() {
         if (next.phase !== lastPhaseRef.current) {
           lastPhaseRef.current = next.phase;
           refreshHistory();
+          refreshRollback();
         }
       });
     } catch {
@@ -177,6 +194,7 @@ export function DesktopUpdateCard() {
         })
         .catch(() => {});
       refreshHistory();
+      refreshRollback();
     } catch {
       /* мост недоступен — карточка показывает ожидание */
     }
@@ -233,6 +251,33 @@ export function DesktopUpdateCard() {
       if (aliveRef.current) setInstallBusy(false);
     }
   };
+
+  const handleRollback = async () => {
+    if (rollbackBusy) return;
+    setRollbackBusy(true);
+    setActionError('');
+    try {
+      const res = await desktopInstallRollback();
+      if (!res || res.ok !== true) {
+        const detail = res && typeof res.error === 'string' ? res.error.trim() : '';
+        if (aliveRef.current) setActionError(detail || 'Не удалось запустить откат на предыдущую версию.');
+      }
+    } catch {
+      if (aliveRef.current) setActionError('Не удалось запустить откат на предыдущую версию.');
+    } finally {
+      if (aliveRef.current) setRollbackBusy(false);
+    }
+  };
+
+  const rollbackInfo = rollbackState?.rollback ?? null;
+  const heldVersion = String(rollbackState?.heldVersion || '').trim();
+  const rollbackDisabled =
+    rollbackBusy ||
+    installBusy ||
+    checkBusy ||
+    phase === 'installing' ||
+    phase === 'downloading' ||
+    phase === 'verifying';
 
   return (
     <section
@@ -294,6 +339,37 @@ export function DesktopUpdateCard() {
       {actionError ? (
         <div role="alert" data-desktop="update-error" style={errorStyle}>
           {actionError}
+        </div>
+      ) : null}
+
+      {rollbackInfo || heldVersion ? (
+        <div data-desktop="update-rollback" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }}>
+          {rollbackInfo ? (
+            <div style={metaStyle}>{`Сохранён установщик предыдущей версии ${rollbackInfo.version} (для отката).`}</div>
+          ) : null}
+          {heldVersion && heldVersion !== currentVersion ? (
+            <div data-desktop="update-rollback-hold" style={metaStyle}>
+              {`Автообновление на ${heldVersion} приостановлено после отката; выход новой версии или «Проверить обновления» возобновят обновления.`}
+            </div>
+          ) : null}
+          {rollbackInfo ? (
+            <div>
+              <button
+                type="button"
+                data-testid="desktop-update-rollback"
+                aria-label={`Установить предыдущую версию ${rollbackInfo.version}`}
+                disabled={rollbackDisabled}
+                onClick={() => void handleRollback()}
+                style={{
+                  ...buttonStyle('ghost'),
+                  opacity: rollbackDisabled ? 0.55 : 1,
+                  cursor: rollbackDisabled ? 'default' : 'pointer',
+                }}
+              >
+                {rollbackBusy ? 'Запускаем откат…' : `Откатить к ${rollbackInfo.version}`}
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

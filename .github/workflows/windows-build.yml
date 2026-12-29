@@ -76,6 +76,15 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Cache Electron and electron-builder
+        # Кэш скачанных Electron/NSIS/winCodeSign — ускоряет повторные сборки.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: windows-electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install deps
         run: npm ci
 
@@ -204,7 +213,11 @@ jobs:
               Write-Host "  (неподписанная сборка — секреты сертификата не заданы)"
             }
           }
-          $lines = foreach ($f in @($setup[0], $zip[0])) {
+          # Blockmap для дифференциального обновления (клиент сверяет итоговый
+          # установщик по SHA-256, blockmap лишь выбирает переиспользуемые блоки).
+          $blockmaps = @(Get-ChildItem $outDir -Filter 'HealthEngine-Setup-*-windows-x64.exe.blockmap' -File)
+          if ($blockmaps.Count -eq 0) { throw 'Не найден blockmap HealthEngine-Setup-*-windows-x64.exe.blockmap' }
+          $lines = foreach ($f in @($setup[0], $zip[0], $blockmaps[0])) {
             $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $($f.Name)"
           }
@@ -245,6 +258,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Upload blockmap
+        uses: actions/upload-artifact@v4
+        with:
+          name: he-windows-blockmap
+          path: dist-windows/HealthEngine-Setup-*-windows-x64.exe.blockmap
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Summary
         if: always()
         shell: pwsh
@@ -253,7 +274,7 @@ jobs:
           @(
             "### Windows $env:VERSION"
             ""
-            "- Артефакты: ``he-windows-installer`` (NSIS Setup), ``he-windows-portable`` (ZIP), ``he-windows-checksums``."
+            "- Артефакты: ``he-windows-installer`` (NSIS Setup), ``he-windows-portable`` (ZIP), ``he-windows-checksums``, ``he-windows-blockmap``."
             "- Подпись: **$signed**."
             "- Установка: запустить установщик или распаковать portable ZIP."
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
@@ -282,6 +303,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: he-windows-checksums
+          path: ./artifacts
+
+      - name: Download blockmap
+        uses: actions/download-artifact@v4
+        with:
+          name: he-windows-blockmap
           path: ./artifacts
 
       - name: Verify Windows artifacts
@@ -320,14 +347,15 @@ jobs:
           set -euo pipefail
           INSTALLER=$(ls ./artifacts/HealthEngine-Setup-*-windows-x64.exe | head -n 1)
           ZIP=$(ls ./artifacts/HealthEngine-*-windows-x64.zip | head -n 1)
+          BLOCKMAP=$(ls ./artifacts/HealthEngine-Setup-*-windows-x64.exe.blockmap | head -n 1)
           SUMS="./artifacts/SHA256SUMS-windows.txt"
-          test -n "$INSTALLER" && test -n "$ZIP" && test -f "$SUMS"
+          test -n "$INSTALLER" && test -n "$ZIP" && test -n "$BLOCKMAP" && test -f "$SUMS"
           if [ "$WINDOWS_SIGNED" = "true" ]; then
             SIGN_NOTE="Установщик подписан Authenticode (SHA-256, timestamp)."
           else
             SIGN_NOTE="Подпись Authenticode отсутствует (секреты сертификата не заданы) — Windows покажет предупреждение SmartScreen."
           fi
-          FILES="$INSTALLER $ZIP $SUMS"
+          FILES="$INSTALLER $ZIP $SUMS $BLOCKMAP"
 
           # Секция Windows в notes релиза. Маркер позволяет идемпотентно
           # заменить её при повторной публикации, не дублируя текст и не
@@ -339,7 +367,8 @@ jobs:
             printf '## Windows %s\n\n' "$VERSION"
             printf -- '- Установщик: `%s`\n' "$(basename "$INSTALLER")"
             printf -- '- Portable ZIP: `%s`\n' "$(basename "$ZIP")"
-            printf -- '- Контрольные суммы: `SHA256SUMS-windows.txt`\n'
+            printf -- '- Контрольные суммы: `SHA256SUMS-windows.txt` (установщик, ZIP, blockmap)\n'
+            printf -- '- Blockmap (дифференциальное обновление): `%s`\n' "$(basename "$BLOCKMAP")"
             printf -- '- %s\n\n' "$SIGN_NOTE"
             printf 'Подробности: docs/WINDOWS-APP.md.\n'
             printf '<!-- /windows-assets -->\n'

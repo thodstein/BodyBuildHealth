@@ -1,9 +1,11 @@
 /**
  * StrengthRemindersCard.tsx — напоминания о тренировках/старте/взвешивании (P2).
- * APK: локальные уведомления (фон); web/TG: превью + календарь/.ics.
+ * APK: локальные уведомления (фон); Windows desktop: локальные уведомления
+ * Windows (фон, в т.ч. при закрытом приложении); web/TG: превью + календарь/.ics.
  * Напоминания — помощник, не медицинская рекомендация; время условное.
  */
 import React from 'react';
+import { isDesktopApp } from '../../../core/app-platform';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import {
   buildSSReminderPlan,
@@ -56,6 +58,7 @@ function statusText(res: SSSyncRemindersResult, L: Translate): string {
 
 export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ plan, syncImpl }) => {
   const { L } = useSsT();
+  const desktop = isDesktopApp();
   const reminders = React.useMemo(() => buildSSReminderPlan(plan), [plan]);
   const [status, setStatus] = React.useState<SSSyncRemindersResult | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -105,10 +108,17 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
       <SectionCard
         icon="⏰"
         title={L('Напоминания', 'Reminders')}
-        subtitle={L(
-          'локальные уведомления (APK) · превью расписания в веб',
-          'local notifications (APK) · schedule preview on web',
-        )}
+        subtitle={
+          desktop
+            ? L(
+                'локальные уведомления Windows (в фоне, в т.ч. при закрытом приложении)',
+                'Windows local notifications (background, incl. when the app is closed)',
+              )
+            : L(
+                'локальные уведомления (APK) · превью расписания в веб',
+                'local notifications (APK) · schedule preview on web',
+              )
+        }
         collapsible
         lazyBody
         defaultOpen={false}
@@ -167,10 +177,15 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
         )}
 
         <InfoBanner tone="info">
-          {L(
-            'В APK — локальные уведомления (приходят в фоне). В веб/TG напоминания не отправляются — используйте календарь и .ics. Время тренировок 09:00/18:00, старта 09:00, взвешивания 07:00 — условное, уточните расписание. Напоминания — помощник, не медицинская рекомендация.',
-            'In APK — local notifications (arrive in the background). On web/TG reminders are not sent — use the calendar and .ics. Session times 09:00/18:00, competition 09:00 and weigh-in 07:00 are tentative — check the schedule. Reminders are an aid, not medical advice.',
-          )}
+          {desktop
+            ? L(
+                'Локальные уведомления Windows (приходят в фоне, в т.ч. при закрытом приложении). Время тренировок 09:00/18:00, старта 09:00, взвешивания 07:00 — условное, уточните расписание. Напоминания — помощник, не медицинская рекомендация.',
+                'On Windows — background notifications (also when the app is closed). Session times 09:00/18:00, competition 09:00 and weigh-in 07:00 are tentative — check the schedule. Reminders are an aid, not medical advice.',
+              )
+            : L(
+                'В APK — локальные уведомления (приходят в фоне). В веб/TG напоминания не отправляются — используйте календарь и .ics. Время тренировок 09:00/18:00, старта 09:00, взвешивания 07:00 — условное, уточните расписание. Напоминания — помощник, не медицинская рекомендация.',
+                'In APK — local notifications (arrive in the background). On web/TG reminders are not sent — use the calendar and .ics. Session times 09:00/18:00, competition 09:00 and weigh-in 07:00 are tentative — check the schedule. Reminders are an aid, not medical advice.',
+              )}
         </InfoBanner>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

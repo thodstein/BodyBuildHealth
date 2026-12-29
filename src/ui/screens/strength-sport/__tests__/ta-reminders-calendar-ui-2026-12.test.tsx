@@ -3,7 +3,7 @@
  * (StrengthRemindersCard) и офлайн-календарь плана (StrengthCalendarCard).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 import React from 'react';
 import type { StrengthSportPlan } from '../../../../engines/strength-sport/strength-sport.types';
 import { buildStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-builder.engine';
@@ -14,6 +14,8 @@ import {
 } from '../../../../engines/strength-sport/strength-sport-reminders.engine';
 import { StrengthRemindersCard } from '../StrengthRemindersCard';
 import { StrengthCalendarCard } from '../StrengthCalendarCard';
+import { resetAppPlatformCache } from '../../../../core/app-platform';
+import { setLocale } from '../../../../data/interactions-labels';
 
 function makePlan(mode: 'weightlifting' | 'strongman' = 'weightlifting'): StrengthSportPlan {
   return buildStrengthSportPlan({
@@ -139,6 +141,41 @@ describe('StrengthRemindersCard', () => {
     await waitFor(() => expect(container.querySelector('[data-reminders-cancel]')).toBeTruthy());
     expect(container.querySelector('[data-reminders-cancel]')!.textContent).toContain('Отменено: 2');
     expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+  });
+});
+
+describe('StrengthRemindersCard на Windows desktop', () => {
+  beforeEach(() => {
+    (window as unknown as { heDesktop?: { isDesktop: boolean } }).heDesktop = { isDesktop: true };
+    resetAppPlatformCache();
+  });
+
+  afterEach(() => {
+    cleanup();
+    delete (window as unknown as { heDesktop?: unknown }).heDesktop;
+    resetAppPlatformCache();
+    act(() => setLocale('ru'));
+  });
+
+  it('RU: Windows-копирайт про фоновые уведомления, без APK/превью', () => {
+    const plan = makePlan('weightlifting');
+    const { container } = render(<StrengthRemindersCard plan={plan} />);
+    openCard(container);
+    expect(container.textContent).toContain(
+      'Локальные уведомления Windows (приходят в фоне, в т.ч. при закрытом приложении)',
+    );
+    expect(container.textContent).not.toContain('APK');
+    expect(container.textContent).not.toContain('превью');
+  });
+
+  it('EN: On Windows — background notifications, без APK/schedule preview', () => {
+    setLocale('en');
+    const plan = makePlan('weightlifting');
+    const { container } = render(<StrengthRemindersCard plan={plan} />);
+    openCard(container);
+    expect(container.textContent).toContain('On Windows — background notifications (also when the app is closed)');
+    expect(container.textContent).not.toContain('APK');
+    expect(container.textContent).not.toContain('schedule preview');
   });
 });
 

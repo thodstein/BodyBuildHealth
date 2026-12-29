@@ -1,10 +1,12 @@
 /**
  * profile-settings-desktop.test.tsx — §4.4 «Windows · система»: карточки
  * Windows-версии (трей/автозапуск + блокировка входа) монтируются только на
- * desktop; web/TG/APK эту секцию не видят.
+ * desktop; web/TG/APK эту секцию не видят. Плюс «Восстановить всё из файла» на
+ * desktop чистит IndexedDB видео подходов (`he_pl_set_video_db`) перед
+ * перезапуском, а на web/APK поведение прежнее.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 
 vi.mock('../../../../core/native-bridge', () => ({
   haptics: vi.fn(),
@@ -22,7 +24,68 @@ vi.mock('../../../../core/native-bridge', () => ({
   cancelScheduledReminders: vi.fn(async () => {}),
   openRestAlarmSettings: vi.fn(async () => true),
   jsDayToCapacitorWeekday: (d: number) => ((d + 1) % 7) + 1,
+  registerBackInterceptor: vi.fn(() => () => {}),
 }));
+
+const storeMock = vi.hoisted(() => ({
+  clearAllSetVideoBlobs: vi.fn(async () => 2),
+}));
+
+const OK_IMPORT_RESULT = {
+  ok: true,
+  keysWritten: 1,
+  keysRemoved: 0,
+  failedKeys: [] as string[],
+  failedRemovals: [] as string[],
+  photosWritten: 0,
+  failedPhotos: [] as string[],
+  spacesRemoved: 0,
+  noteMediaWritten: 0,
+  noteMediaFailed: 0,
+  errors: [] as string[],
+};
+
+const backupMock = vi.hoisted(() => ({
+  parseBackup: vi.fn((raw: string) => JSON.parse(raw)),
+  describeBackup: vi.fn(() => ({
+    createdAt: '2026-12-29T00:00:00.000Z',
+    spaces: 1,
+    records: 1,
+    keys: 1,
+    photos: 0,
+    noteMedia: 0,
+    photosOmitted: false,
+    noteMediaOmitted: false,
+  })),
+  importBackup: vi.fn(async () => OK_IMPORT_RESULT),
+  backupFile: vi.fn(async () => ({ name: 'backup.json', text: '{}' })),
+}));
+
+const notifyMock = vi.hoisted(() => ({
+  cancelAllUserNotifications: vi.fn(async () => true),
+  rescheduleStoredReminderAlarms: vi.fn(async () => ({ params: 0, pharma: 0, strengthSport: false })),
+}));
+
+vi.mock('../../../../core/pl-set-video-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/pl-set-video-store')>();
+  return { ...actual, clearAllSetVideoBlobs: storeMock.clearAllSetVideoBlobs };
+});
+
+vi.mock('../../../../core/data-backup', () => ({
+  parseBackup: (raw: string) => backupMock.parseBackup(raw),
+  describeBackup: (b: unknown) => backupMock.describeBackup(b),
+  importBackup: (b: unknown) => backupMock.importBackup(b),
+  backupFile: () => backupMock.backupFile(),
+}));
+
+vi.mock('../../../../core/notifications', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/notifications')>();
+  return {
+    ...actual,
+    cancelAllUserNotifications: (...args: unknown[]) => notifyMock.cancelAllUserNotifications(...args),
+    rescheduleStoredReminderAlarms: () => notifyMock.rescheduleStoredReminderAlarms(),
+  };
+});
 
 import { resetAppPlatformCache } from '../../../../core/app-platform';
 import { setLocale } from '../../../../data/interactions-labels';
@@ -67,6 +130,37 @@ function removeDesktopBridge() {
   delete (window as unknown as { heDesktop?: unknown }).heDesktop;
 }
 
+/** Пройти путь «Восстановить всё из файла» → подтвердить → дождаться reload. */
+async function restoreEverythingFromFile(): Promise<ReturnType<typeof vi.fn>> {
+  const inputs: HTMLInputElement[] = [];
+  const originalCreate = document.createElement.bind(document);
+  const createSpy = vi.spyOn(document, 'createElement').mockImplementation(((tag: string, ...rest: unknown[]) => {
+    const el = (originalCreate as unknown as (t: string, ...r: unknown[]) => HTMLElement)(tag, ...rest);
+    if (tag === 'input') inputs.push(el as HTMLInputElement);
+    return el;
+  }) as unknown as typeof document.createElement);
+  const originalLocation = window.location;
+  const reload = vi.fn();
+  Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload } });
+  try {
+    const { getByRole, findByRole } = render(<ProfileSettingsTab />);
+    fireEvent.click(getByRole('button', { name: /4\.2 Экспорт/ }));
+    fireEvent.click(getByRole('button', { name: /Восстановить всё из файла/ }));
+    const input = inputs[inputs.length - 1];
+    expect(input).toBeTruthy();
+    const file = new File(['{}'], 'backup.json', { type: 'application/json' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+    const dialog = await findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Восстановить' }));
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    return reload;
+  } finally {
+    createSpy.mockRestore();
+    Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+  }
+}
+
 describe('ProfileSettingsTab §4.4 Windows · система', () => {
   beforeEach(() => {
     try {
@@ -76,6 +170,13 @@ describe('ProfileSettingsTab §4.4 Windows · система', () => {
     }
     removeDesktopBridge();
     resetAppPlatformCache();
+    storeMock.clearAllSetVideoBlobs.mockClear();
+    backupMock.importBackup.mockReset();
+    backupMock.importBackup.mockResolvedValue(OK_IMPORT_RESULT);
+    backupMock.parseBackup.mockClear();
+    backupMock.describeBackup.mockClear();
+    notifyMock.cancelAllUserNotifications.mockClear();
+    notifyMock.rescheduleStoredReminderAlarms.mockClear();
   });
 
   afterEach(() => {
@@ -108,5 +209,19 @@ describe('ProfileSettingsTab §4.4 Windows · система', () => {
     await waitFor(() => expect(getByTestId('desktop-update-card')).not.toBeNull());
     await waitFor(() => expect(document.querySelector('[data-desktop="security-card"]')).not.toBeNull());
     await waitFor(() => expect(getByText(/Сворачивать в трей при закрытии/)).not.toBeNull());
+  });
+
+  it('desktop: «Восстановить всё из файла» очищает IndexedDB видео подходов перед перезапуском', async () => {
+    installDesktopBridge();
+    resetAppPlatformCache();
+    await restoreEverythingFromFile();
+    expect(backupMock.importBackup).toHaveBeenCalledTimes(1);
+    expect(storeMock.clearAllSetVideoBlobs).toHaveBeenCalledTimes(1);
+  });
+
+  it('web/TG: «Восстановить всё из файла» не трогает IndexedDB видео', async () => {
+    await restoreEverythingFromFile();
+    expect(backupMock.importBackup).toHaveBeenCalledTimes(1);
+    expect(storeMock.clearAllSetVideoBlobs).not.toHaveBeenCalled();
   });
 });

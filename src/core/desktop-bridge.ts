@@ -58,6 +58,19 @@ export interface DesktopInstallResult {
   ok: boolean;
   error?: string;
   dryRun?: boolean;
+  version?: string;
+}
+
+/** Сохранённый установщик предыдущей версии (для отката) и пауза автообновления. */
+export interface DesktopUpdateRollbackInfo {
+  version: string;
+  installerName: string;
+  size: number;
+}
+
+export interface DesktopUpdateRollbackState {
+  rollback: DesktopUpdateRollbackInfo | null;
+  heldVersion: string;
 }
 
 /** Событие истории автообновлений Windows (userData/update-history.json). */
@@ -96,6 +109,8 @@ export interface DesktopDeepLink {
   dayIndex: number;
   exercise: string;
   summaryPeriod: 'week' | 'month' | 'year' | 'all' | '';
+  /** Необязательный id напоминания из `?id=<n>` (иначе null). */
+  reminderId: number | null;
 }
 
 /** Установленный системный распознаватель речи Windows (System.Speech). */
@@ -154,6 +169,8 @@ export interface DesktopApi {
   getUpdateHistory?(): Promise<DesktopUpdateHistoryEvent[]>;
   checkUpdate(): Promise<DesktopUpdateStatus | null>;
   installUpdate(): Promise<DesktopInstallResult>;
+  getUpdateRollback?(): Promise<DesktopUpdateRollbackState | null>;
+  installRollback?(): Promise<DesktopInstallResult | null>;
   onUpdateStatus(callback: (status: DesktopUpdateStatus) => void): () => void;
   onToggleNav?(callback: () => void): () => void;
   getDesktopSettings?(): Promise<DesktopSettings | null>;
@@ -164,6 +181,7 @@ export interface DesktopApi {
   onSystemLock?(callback: () => void): () => void;
   onLockNow?(callback: () => void): () => void;
   getReminderTaskStatus?(): Promise<DesktopReminderTaskInfo | null>;
+  syncReminderTasks?(): Promise<DesktopReminderTaskInfo | null>;
   consumeDeepLink?(): Promise<DesktopDeepLink | null>;
   onDeepLink?(callback: (launch: DesktopDeepLink) => void): () => void;
   getSpeechCapabilities?(): Promise<DesktopSpeechCaps | null>;
@@ -391,6 +409,54 @@ export async function desktopGetUpdateHistory(): Promise<DesktopUpdateHistoryEve
   }
 }
 
+function normalizeRollbackState(raw: unknown): DesktopUpdateRollbackState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const source = raw as Record<string, unknown>;
+  const heldVersion = typeof source.heldVersion === 'string' ? source.heldVersion.trim().slice(0, 64) : '';
+  const r = source.rollback;
+  let rollback: DesktopUpdateRollbackInfo | null = null;
+  if (r && typeof r === 'object') {
+    const info = r as Record<string, unknown>;
+    const version = typeof info.version === 'string' ? info.version.trim().slice(0, 64) : '';
+    const installerName =
+      typeof info.installerName === 'string' ? info.installerName.replace(/^.*[\\/]/, '').slice(0, 260) : '';
+    const sizeRaw = Number(info.size);
+    if (version && installerName) {
+      rollback = { version, installerName, size: Number.isFinite(sizeRaw) && sizeRaw >= 0 ? sizeRaw : 0 };
+    }
+  }
+  return { rollback, heldVersion };
+}
+
+/** Сохранённый установщик предыдущей версии и пауза автообновления после отката. */
+export async function desktopGetUpdateRollback(): Promise<DesktopUpdateRollbackState | null> {
+  const api = readApi();
+  if (!api?.getUpdateRollback) return null;
+  try {
+    return normalizeRollbackState(await api.getUpdateRollback());
+  } catch {
+    return null;
+  }
+}
+
+/** Запуск отката на сохранённый установщик предыдущей версии (приложение перезапустится). */
+export async function desktopInstallRollback(): Promise<DesktopInstallResult> {
+  const api = readApi();
+  if (!api?.installRollback) return { ok: false, error: 'desktop-bridge-unavailable' };
+  try {
+    const res = await api.installRollback();
+    if (!res || typeof res !== 'object') return { ok: false };
+    return {
+      ok: res.ok === true,
+      ...(typeof res.error === 'string' ? { error: res.error } : {}),
+      ...(res.dryRun === true ? { dryRun: true } : {}),
+      ...(typeof res.version === 'string' ? { version: res.version } : {}),
+    };
+  } catch (error) {
+    return { ok: false, error: String((error as { message?: unknown })?.message ?? error) };
+  }
+}
+
 /** Ручная проверка обновлений (скачивание запускается автоматически). */
 export async function desktopCheckUpdate(): Promise<DesktopUpdateStatus | null> {
   const api = readApi();
@@ -556,6 +622,37 @@ export async function desktopGetReminderTaskStatus(): Promise<DesktopReminderTas
   }
 }
 
+/** Немедленная пересинхронизация фоновых задач напоминаний (Планировщик Windows). */
+export async function desktopSyncReminderTasks(): Promise<DesktopReminderTaskInfo | null> {
+  const api = readApi();
+  if (!api?.syncReminderTasks) return null;
+  try {
+    const res = await api.syncReminderTasks();
+    if (!res || typeof res !== 'object') return null;
+    const raw = (res as { status?: unknown }).status;
+    const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const count = (v: unknown) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+    };
+    const at = Number(source.lastSyncAt);
+    return {
+      enabled: res.enabled === true,
+      status: {
+        lastSyncAt: Number.isFinite(at) && at >= 0 ? Math.floor(at) : 0,
+        ok: source.ok === true,
+        skipped: source.skipped === true,
+        expected: count(source.expected),
+        registered: count(source.registered),
+        missing: count(source.missing),
+        error: typeof source.error === 'string' ? source.error.slice(0, 400) : '',
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 function normalizeDeepLink(raw: unknown): DesktopDeepLink | null {
   if (!raw || typeof raw !== 'object') return null;
   const source = raw as Record<string, unknown>;
@@ -566,7 +663,11 @@ function normalizeDeepLink(raw: unknown): DesktopDeepLink | null {
   const exercise = typeof source.exercise === 'string' ? source.exercise.trim().slice(0, 120) : '';
   const period = source.summaryPeriod;
   const summaryPeriod = period === 'week' || period === 'month' || period === 'year' || period === 'all' ? period : '';
-  return { target, dayIndex, exercise, summaryPeriod };
+  const rawReminderId =
+    source.reminderId === null || source.reminderId === undefined ? Number.NaN : Number(source.reminderId);
+  const reminderId =
+    Number.isSafeInteger(rawReminderId) && rawReminderId >= 0 && rawReminderId <= 1_000_000_000 ? rawReminderId : null;
+  return { target, dayIndex, exercise, summaryPeriod, reminderId };
 }
 
 /** One-shot deep link `healthengine://` (холодный старт или второй экземпляр). */

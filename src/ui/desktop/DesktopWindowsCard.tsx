@@ -13,6 +13,7 @@ import {
   desktopGetReminderTaskStatus,
   desktopGetSettings,
   desktopSetSettings,
+  desktopSyncReminderTasks,
   type DesktopReminderTaskInfo,
 } from '../../core/desktop-bridge';
 
@@ -172,6 +173,7 @@ export const DesktopWindowsCard: React.FC = () => {
   const [saving, setSaving] = useState<SettingKey | null>(null);
   const [error, setError] = useState('');
   const [taskInfo, setTaskInfo] = useState<DesktopReminderTaskInfo | null>(null);
+  const [syncingTasks, setSyncingTasks] = useState(false);
   const mountedRef = useRef(true);
   const savingRef = useRef<SettingKey | null>(null);
 
@@ -240,6 +242,19 @@ export const DesktopWindowsCard: React.FC = () => {
     },
     [loadState, values],
   );
+
+  const resyncTasks = useCallback(async () => {
+    if (syncingTasks) return;
+    setSyncingTasks(true);
+    try {
+      const info = await desktopSyncReminderTasks();
+      if (mountedRef.current && info && typeof info === 'object') setTaskInfo(info);
+    } catch {
+      /* статус обновится при следующей синхронизации */
+    } finally {
+      if (mountedRef.current) setSyncingTasks(false);
+    }
+  }, [syncingTasks]);
 
   const disabled = loadState !== 'ready' || saving !== null;
   const reminderStatusText = (() => {
@@ -329,6 +344,33 @@ export const DesktopWindowsCard: React.FC = () => {
           style={statusStyle}
         >
           {reminderStatusText}
+        </div>
+      ) : null}
+
+      {taskInfo?.enabled === true && taskInfo.status.skipped !== true ? (
+        <div>
+          <button
+            type="button"
+            data-testid="desktop-reminder-sync-now"
+            aria-label="Пересинхронизировать задачи напоминаний в Планировщике Windows"
+            aria-busy={syncingTasks}
+            disabled={syncingTasks}
+            onClick={() => void resyncTasks()}
+            style={{
+              minHeight: 44,
+              padding: '8px 12px',
+              borderRadius: 10,
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: syncingTasks ? 'default' : 'pointer',
+              opacity: syncingTasks ? 0.6 : 1,
+              border: '1px solid var(--border-bright, rgba(255, 255, 255, 0.2))',
+              background: 'var(--bg-tertiary, rgba(255, 255, 255, 0.06))',
+              color: 'var(--text, #f4f7ff)',
+            }}
+          >
+            {syncingTasks ? 'Синхронизируем…' : 'Пересинхронизировать задачи'}
+          </button>
         </div>
       ) : null}
 

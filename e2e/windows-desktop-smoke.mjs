@@ -12,8 +12,9 @@
 import { _electron as electron } from 'playwright';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -47,10 +48,25 @@ if (!executablePath && !existsSync(join(root, 'dist', 'index.html'))) {
   process.exit(1);
 }
 
-// Локальный фид обновлений для e2e: release 9.9.9 + установщик + SHA256SUMS.
-// Приложение в тестовом профиле качает его автоматически; установка — dry-run.
-const fixtureInstaller = Buffer.from('HE-DESKTOP-UPDATE-FIXTURE-INSTALLER-9.9.9', 'utf8');
+// Локальный фид обновлений для e2e: release 9.9.9 + установщик (3 блока по
+// 100 КиБ) + blockmap v2 + старый установщик текущей версии в userData/updates.
+// Приложение в тестовом профиле качает обновление автоматически и переиспользует
+// совпавшие блоки старого установщика (дифференциальная загрузка через Range);
+// установка — dry-run.
+const oldInstallerName = `HealthEngine-Setup-${pkg.version}-windows-x64.exe`;
+const newInstallerName = 'HealthEngine-Setup-9.9.9-windows-x64.exe';
+const blockSize = 100 * 1024;
+const blockA = Buffer.alloc(blockSize, 0x41);
+const blockB = Buffer.alloc(blockSize, 0x42);
+const blockC = Buffer.alloc(blockSize, 0x43);
+const oldFixtureInstaller = Buffer.concat([blockA, blockB]);
+const fixtureInstaller = Buffer.concat([blockA, blockC, blockB]);
 const fixtureSha = createHash('sha256').update(fixtureInstaller).digest('hex');
+const makeBlockmap = (checksums, sizes) =>
+  gzipSync(Buffer.from(JSON.stringify({ version: '2', files: [{ name: 'file', offset: 0, checksums, sizes }] })));
+const oldBlockmap = makeBlockmap(['old-A', 'old-B'], [blockSize, blockSize]);
+const newBlockmap = makeBlockmap(['old-A', 'new-C', 'old-B'], [blockSize, blockSize, blockSize]);
+const updateServerStats = { rangeRequests: 0, rangeBytes: 0, fullInstallerGets: 0, blockmapGets: 0 };
 const updateServer = createServer((req, res) => {
   const url = new URL(req.url || '/', 'http://127.0.0.1');
   if (url.pathname === '/releases') {
@@ -64,15 +80,20 @@ const updateServer = createServer((req, res) => {
         draft: false,
         assets: [
           {
-            name: 'HealthEngine-Setup-9.9.9-windows-x64.exe',
+            name: newInstallerName,
             size: fixtureInstaller.length,
             digest: `sha256:${fixtureSha}`,
-            browser_download_url: `${base}/HealthEngine-Setup-9.9.9-windows-x64.exe`,
+            browser_download_url: `${base}/${newInstallerName}`,
           },
           {
             name: 'SHA256SUMS-windows.txt',
             size: 120,
             browser_download_url: `${base}/SHA256SUMS-windows.txt`,
+          },
+          {
+            name: `${newInstallerName}.blockmap`,
+            size: newBlockmap.length,
+            browser_download_url: `${base}/${newInstallerName}.blockmap`,
           },
         ],
       },
@@ -83,11 +104,61 @@ const updateServer = createServer((req, res) => {
   }
   if (url.pathname === '/SHA256SUMS-windows.txt') {
     res.writeHead(200, { 'content-type': 'text/plain' });
-    res.end(`${fixtureSha}  HealthEngine-Setup-9.9.9-windows-x64.exe\n`);
+    res.end(`${fixtureSha}  ${newInstallerName}\n`);
     return;
   }
-  if (url.pathname === '/HealthEngine-Setup-9.9.9-windows-x64.exe') {
-    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': fixtureInstaller.length });
+  if (url.pathname.endsWith('.exe.blockmap')) {
+    updateServerStats.blockmapGets += 1;
+    const body =
+      url.pathname === `/${newInstallerName}.blockmap`
+        ? newBlockmap
+        : url.pathname === `/${oldInstallerName}.blockmap`
+          ? oldBlockmap
+          : null;
+    if (!body) {
+      res.writeHead(404);
+      res.end('not found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': body.length });
+    res.end(body);
+    return;
+  }
+  if (url.pathname === `/${newInstallerName}`) {
+    const rangeHeader = req.headers.range;
+    const match = typeof rangeHeader === 'string' ? /^bytes=(\d+)-(\d+)$/.exec(rangeHeader.trim()) : null;
+    if (match) {
+      const start = Number(match[1]);
+      const end = Number(match[2]);
+      if (
+        !Number.isInteger(start) ||
+        !Number.isInteger(end) ||
+        start < 0 ||
+        end < start ||
+        end >= fixtureInstaller.length
+      ) {
+        res.writeHead(416);
+        res.end();
+        return;
+      }
+      const chunk = fixtureInstaller.subarray(start, end + 1);
+      updateServerStats.rangeRequests += 1;
+      updateServerStats.rangeBytes += chunk.length;
+      res.writeHead(206, {
+        'content-type': 'application/octet-stream',
+        'content-length': chunk.length,
+        'content-range': `bytes ${start}-${end}/${fixtureInstaller.length}`,
+        'accept-ranges': 'bytes',
+      });
+      res.end(chunk);
+      return;
+    }
+    updateServerStats.fullInstallerGets += 1;
+    res.writeHead(200, {
+      'content-type': 'application/octet-stream',
+      'content-length': fixtureInstaller.length,
+      'accept-ranges': 'bytes',
+    });
     res.end(fixtureInstaller);
     return;
   }
@@ -96,6 +167,10 @@ const updateServer = createServer((req, res) => {
 });
 await new Promise((resolve) => updateServer.listen(0, '127.0.0.1', resolve));
 const updateFeedUrl = `http://127.0.0.1:${updateServer.address().port}/releases`;
+// Установщик текущей версии уже лежит в updates (как после прошлого обновления):
+// из него дифференциальная загрузка копирует совпавшие блоки.
+mkdirSync(join(userDataDir, 'updates'), { recursive: true });
+writeFileSync(join(userDataDir, 'updates', oldInstallerName), oldFixtureInstaller);
 
 let app;
 try {
@@ -488,6 +563,15 @@ try {
       typeof reminderTaskStatus.status.registered === 'number',
     `статус фоновых задач напоминаний (${JSON.stringify({ enabled: reminderTaskStatus?.enabled, ok: reminderTaskStatus?.status?.ok })})`,
   );
+  const syncedReminders = await window.evaluate(() => window.heDesktop.syncReminderTasks());
+  check(
+    Boolean(syncedReminders) &&
+      typeof syncedReminders.enabled === 'boolean' &&
+      Boolean(syncedReminders.status) &&
+      typeof syncedReminders.status.ok === 'boolean' &&
+      typeof syncedReminders.status.registered === 'number',
+    `ручная пересинхронизация напоминаний (${JSON.stringify({ enabled: syncedReminders?.enabled, ok: syncedReminders?.status?.ok })})`,
+  );
 
   // Deep link `healthengine://` через второй экземпляр (как клик по ярлыку/ссылке):
   // main разбирает URL и шлёт `he:deep-link` в открытое окно.
@@ -584,6 +668,13 @@ try {
     /* проверит check ниже */
   }
   check(updateInstallerOnDisk === true, 'автообновление: установщик сохранён в userData/updates и совпал по SHA-256');
+  check(
+    updateServerStats.rangeRequests >= 1 &&
+      updateServerStats.rangeBytes === blockSize &&
+      updateServerStats.fullInstallerGets === 0 &&
+      updateServerStats.blockmapGets >= 2,
+    `автообновление: дифференциальная загрузка — Range ${updateServerStats.rangeRequests} запрос(ов), ${updateServerStats.rangeBytes} Б из ${fixtureInstaller.length} Б (${JSON.stringify(updateServerStats)})`,
+  );
   const updateActions = await window.evaluate(async () => {
     const recheck = await window.heDesktop.checkUpdate();
     const install = await window.heDesktop.installUpdate();
@@ -603,6 +694,20 @@ try {
       ) &&
       updateHistory.some((e) => e && e.phase === 'downloading' && e.latestVersion === '9.9.9'),
     `автообновление: история событий записана (${Array.isArray(updateHistory) ? updateHistory.length : 'n/a'})`,
+  );
+  check(
+    Array.isArray(updateHistory) &&
+      updateHistory.some((e) => e && e.phase === 'info' && /Дифференциальная загрузка/.test(String(e.message || ''))),
+    'автообновление: история отметила дифференциальную загрузку',
+  );
+  const rollbackState = await window.evaluate(() => window.heDesktop.getUpdateRollback());
+  check(
+    Boolean(rollbackState) &&
+      typeof rollbackState.heldVersion === 'string' &&
+      (rollbackState.rollback === null ||
+        (typeof rollbackState.rollback?.version === 'string' &&
+          typeof rollbackState.rollback?.installerName === 'string')),
+    `откат на предыдущий установщик доступен (${JSON.stringify(rollbackState)})`,
   );
   const idleSeconds = await window.evaluate(() => window.heDesktop.getIdleSeconds());
   check(
@@ -647,6 +752,98 @@ try {
       Array.isArray(speechCaps.recognizers) &&
       speechCaps.recognizers.every((r) => typeof r?.culture === 'string' && typeof r?.name === 'string'),
     `диктовка: статус распознавателей Windows (${JSON.stringify(speechCaps)})`,
+  );
+  // Встроенный офлайн-движок tinyasr (WASM + модель en-ru-uk + VAD + воркер):
+  // ассеты обязаны отдаваться приложением (app://), иначе диктовка на Windows
+  // без языкового пакета «Речь Windows» не заработает.
+  const tinyAsrAssets = await window.evaluate(async () => {
+    const head = async (assetPath) => {
+      try {
+        const res = await fetch(assetPath);
+        if (!res.ok) return 0;
+        return (await res.arrayBuffer()).byteLength;
+      } catch {
+        return 0;
+      }
+    };
+    return {
+      worker: await head('tinyasr/tinyasr-worker.js'),
+      wasm: await head('tinyasr/tinyasr.wasm'),
+      model: await head('tinyasr/en-ru-uk.tzf.gz'),
+      vad: await head('tinyasr/silero_vad.onnx.gz'),
+    };
+  });
+  check(
+    tinyAsrAssets.worker > 1000 &&
+      tinyAsrAssets.wasm > 100000 &&
+      tinyAsrAssets.model > 30000000 &&
+      tinyAsrAssets.vad > 1000000,
+    `диктовка: офлайн-ассеты tinyasr (${JSON.stringify(tinyAsrAssets)})`,
+  );
+  // Реальный прогон tinyasr внутри Electron: CSP (WebAssembly), blob-Worker,
+  // DecompressionStream, загрузка модели en-ru-uk и инференс 1 с тишины.
+  const tinyAsrRuntime = await window.evaluate(async () => {
+    const fetchBuf = async (p) => {
+      const r = await fetch(p);
+      if (!r.ok) throw new Error(`${p}: ${r.status}`);
+      return r.arrayBuffer();
+    };
+    const gunzip = async (ab) =>
+      new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    try {
+      const workerSrc = await (await fetch('tinyasr/tinyasr-worker.js')).text();
+      const workerUrl = URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' }));
+      const worker = new Worker(workerUrl);
+      const waitFor = (type, id) =>
+        new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error(`timeout ${type}`)), 90000);
+          const onMsg = (ev) => {
+            const d = ev.data || {};
+            if (d.type === 'error') {
+              clearTimeout(timer);
+              worker.removeEventListener('message', onMsg);
+              reject(new Error(String(d.text || 'worker error')));
+              return;
+            }
+            if (d.type === type && (id === undefined || d.id === id)) {
+              clearTimeout(timer);
+              worker.removeEventListener('message', onMsg);
+              resolve(d);
+            }
+          };
+          worker.addEventListener('message', onMsg);
+        });
+      try {
+        const wasmAb = await fetchBuf('tinyasr/tinyasr.wasm');
+        const vad = await gunzip(await fetchBuf('tinyasr/silero_vad.onnx.gz'));
+        const model = await gunzip(await fetchBuf('tinyasr/en-ru-uk.tzf.gz'));
+        const ready = waitFor('ready');
+        worker.postMessage({ type: 'init', wasm: wasmAb, vad }, [wasmAb, vad]);
+        await ready;
+        const loaded = waitFor('loaded');
+        worker.postMessage({ type: 'model', buf: model }, [model]);
+        await loaded;
+        const started = performance.now();
+        const result = waitFor('result', 1);
+        const pcm = new Float32Array(16000);
+        worker.postMessage({ type: 'transcribe', id: 1, pcm, lang: 'ru' }, [pcm.buffer]);
+        const res = await result;
+        return {
+          ok: true,
+          events: Array.isArray(res.events) ? res.events.length : -1,
+          ms: Math.round(performance.now() - started),
+        };
+      } finally {
+        worker.terminate();
+        URL.revokeObjectURL(workerUrl);
+      }
+    } catch (e) {
+      return { ok: false, error: String((e && e.message) || e) };
+    }
+  });
+  check(
+    tinyAsrRuntime.ok === true && tinyAsrRuntime.events >= 0,
+    `диктовка: tinyasr работает в Electron (${JSON.stringify(tinyAsrRuntime)})`,
   );
 
   // Блокировка Windows: seed localStorage с PBKDF2-хэшем PIN → reload → замок → неверный/верный PIN.
@@ -818,6 +1015,17 @@ try {
   console.log(
     '[windows-desktop-smoke] headless reminder',
     JSON.stringify({ headlessResult, reminderItemsAfterHeadless }),
+  );
+  let firedCacheIds = [];
+  try {
+    const firedCache = JSON.parse(readFileSync(join(userDataDir, 'fired-reminders.json'), 'utf8'));
+    firedCacheIds = Array.isArray(firedCache?.items) ? firedCache.items.map((i) => i.id) : [];
+  } catch {
+    /* проверит check ниже */
+  }
+  check(
+    firedCacheIds.includes(777),
+    `кэш сработавших напоминаний сохранён для «Отложить» (${JSON.stringify(firedCacheIds)})`,
   );
   check(
     headlessResult.code === 0 && reminderItemsAfterHeadless === 0,

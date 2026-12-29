@@ -3,7 +3,7 @@
  * карточке журнала боёв, честный статус планирования (web preview), выгрузка
  * .ics через apk-share и 44px тапы.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -15,6 +15,8 @@ import {
 } from '../../../../engines/combat/combat-reminders';
 import { COMBAT_FIGHTS_KEY } from '../../../../engines/combat/combat-fight-journal';
 import { localIsoDate, localIsoDateOffset } from '../../../../core/local-date';
+import { resetAppPlatformCache } from '../../../../core/app-platform';
+import { setLocale } from '../combat-i18n';
 import type { CombatPlan } from '../../../../engines/combat/combat.types';
 
 const share = vi.hoisted(() => ({ saveTextFileApk: vi.fn() }));
@@ -56,8 +58,15 @@ const noFightPlan = () =>
 
 const renderCard = () => render(<CbFightJournalCard plan={PLAN} />);
 
+const resetDesktopPlatform = () => {
+  delete (window as unknown as { heDesktop?: unknown }).heDesktop;
+  resetAppPlatformCache();
+};
+
 beforeEach(() => {
   cleanup();
+  resetDesktopPlatform();
+  setLocale('ru');
   try {
     localStorage.clear();
   } catch {
@@ -65,6 +74,12 @@ beforeEach(() => {
   }
   share.saveTextFileApk.mockReset();
   share.saveTextFileApk.mockResolvedValue('saved');
+});
+
+afterEach(() => {
+  cleanup();
+  resetDesktopPlatform();
+  setLocale('ru');
 });
 
 describe('P1-2: настройки окон напоминаний', () => {
@@ -188,6 +203,26 @@ describe('P1-2: настройки окон напоминаний', () => {
     expect(saved.settings).toEqual({ enabled: false, leadDays: [], hour: 9 });
     expect(container.querySelector('[data-cb="fight-reminder-hint"]')!.textContent).toContain('Напоминания выключены');
   }, 15000);
+
+  it('на Windows desktop подсказка про планировщик Windows вместо APK/веба (RU и EN)', () => {
+    (window as unknown as { heDesktop?: { isDesktop: boolean } }).heDesktop = { isDesktop: true };
+    resetAppPlatformCache();
+    const { container } = renderCard();
+    const hint = container.querySelector('[data-cb="fight-reminder-hint"]') as HTMLElement;
+    expect(hint.textContent).toContain('Будущих напоминаний:');
+    expect(hint.textContent).toContain('планировщик Windows');
+    expect(hint.textContent).not.toContain('В APK');
+    expect(hint.textContent).not.toContain('в вебе');
+    cleanup();
+
+    setLocale('en');
+    const en = renderCard();
+    const enHint = en.container.querySelector('[data-cb="fight-reminder-hint"]') as HTMLElement;
+    expect(enHint.textContent).toContain('Upcoming reminders:');
+    expect(enHint.textContent).toContain('Windows Task Scheduler');
+    expect(enHint.textContent).not.toContain('In APK');
+    expect(enHint.textContent).not.toContain('on the web');
+  });
 
   it('без событий: .ics disabled и 0 напоминаний; после добавления боя окна появляются', () => {
     const { container } = render(<CbFightJournalCard plan={noFightPlan()} />);

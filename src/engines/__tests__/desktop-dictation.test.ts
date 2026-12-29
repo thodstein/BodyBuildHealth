@@ -13,6 +13,22 @@ import {
   startDesktopDictation,
 } from '../desktop-dictation';
 
+const tiny = vi.hoisted(() => ({
+  supported: false,
+  calls: [] as Array<{ pcm: Float32Array; lang?: string; locale?: string }>,
+  result: { ok: true, text: '', error: '', engine: 'tinyasr' as const },
+  impl: null as null | ((pcm: Float32Array, lang?: string) => Promise<unknown>),
+}));
+
+vi.mock('../tinyasr-dictation', () => ({
+  isTinyAsrSupported: () => tiny.supported,
+  transcribeTinyAsrPcm: async (pcm: Float32Array, lang?: string, opts?: { locale?: 'ru' | 'en' }) => {
+    tiny.calls.push({ pcm, lang, locale: opts?.locale });
+    if (tiny.impl) return tiny.impl(pcm, lang);
+    return tiny.result;
+  },
+}));
+
 const flush = async () => {
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -123,6 +139,10 @@ beforeEach(() => {
   deleteMediaDevices();
   deleteBridge();
   vi.unstubAllGlobals();
+  tiny.supported = false;
+  tiny.calls = [];
+  tiny.impl = null;
+  tiny.result = { ok: true, text: '', error: '', engine: 'tinyasr' };
 });
 
 afterEach(() => {
@@ -219,6 +239,7 @@ describe('desktopDictationError', () => {
     'no-permission',
     'no-microphone',
     'too-short',
+    'no-speech',
     'recognition-failed',
     'timeout',
     'unavailable',
@@ -254,6 +275,10 @@ describe('desktopDictationError', () => {
     expect(desktopDictationError('timeout', 'ru')).toContain('не ответил');
     expect(desktopDictationError('unavailable', 'ru')).toContain('не подключён');
     expect(desktopDictationError('unavailable', 'en')).toContain('unavailable');
+    expect(desktopDictationError('no-speech', 'ru')).toBe(
+      'Ничего не расслышал. Попробуйте ещё раз, ближе к микрофону.',
+    );
+    expect(desktopDictationError('no-speech', 'en')).toBe('Nothing heard. Try again, closer to the microphone.');
   });
 
   it('неизвестный код — общий текст, а не пустая строка', () => {
@@ -300,6 +325,9 @@ describe('startDesktopDictation', () => {
     session?.stop();
     session?.stop();
     await flush();
+    // Повторный stop() уже после завершения тоже ничего не делает.
+    session?.stop();
+    await flush();
     expect(bridge.recognizeSpeech).toHaveBeenCalledTimes(1);
     expect(ended).toHaveBeenCalledTimes(1);
   });
@@ -314,18 +342,26 @@ describe('startDesktopDictation', () => {
     expect(run.ended).toHaveBeenCalledTimes(1);
   });
 
-  it('тишину мост не разобрал (пустой текст) — recognition-failed, onText не вызывается', async () => {
-    const run = await runSession({ ok: true, text: '   ', error: '' });
-    expect(run.codes).toEqual(['recognition-failed']);
-    expect(run.errors).toEqual([desktopDictationError('recognition-failed', 'ru')]);
-    expect(run.texts).toEqual([]);
-    expect(run.ended).toHaveBeenCalledTimes(1);
+  it('пустой текст распознавания — no-speech, onText не вызывается', async () => {
+    for (const text of ['', '   ']) {
+      const run = await runSession({ ok: true, text, error: '' });
+      expect(run.codes).toEqual(['no-speech']);
+      expect(run.errors).toEqual([desktopDictationError('no-speech', 'ru')]);
+      expect(run.texts).toEqual([]);
+      expect(run.ended).toHaveBeenCalledTimes(1);
+      vi.unstubAllGlobals();
+    }
+    const runEn = await runSession({ ok: true, text: '', error: '' }, { locale: 'en' });
+    expect(runEn.codes).toEqual(['no-speech']);
+    expect(runEn.errors).toEqual([desktopDictationError('no-speech', 'en')]);
+    expect(runEn.ended).toHaveBeenCalledTimes(1);
   });
 
   it('ошибки моста переводятся в понятные коды', async () => {
     const cases: Array<[string, string]> = [
       ['timeout', 'timeout'],
       ['no-recognizer', 'no-recognizer'],
+      ['no-speech', 'no-speech'],
       ['only-windows', 'unavailable'],
       ['recognition-failed', 'recognition-failed'],
     ];
@@ -418,5 +454,43 @@ describe('startDesktopDictation', () => {
       }),
     ).toBeNull();
     expect(codes2).toEqual(['unavailable']);
+  });
+});
+
+describe('desktop-dictation: встроенный tinyasr (офлайн WASM) и фолбэк на Windows', () => {
+  it('tinyasr доступен: текст берётся из него, системный мост не вызывается', async () => {
+    tiny.supported = true;
+    tiny.result = { ok: true, text: 'Привет мир', error: '', engine: 'tinyasr' };
+    const run = await runSession({ ok: true, text: 'системный' }, { samples: 48000, locale: 'ru' });
+    expect(tiny.calls).toHaveLength(1);
+    expect(tiny.calls[0].lang).toBe('ru-RU');
+    expect(tiny.calls[0].locale).toBe('ru');
+    expect(tiny.calls[0].pcm).toBeInstanceOf(Float32Array);
+    expect(tiny.calls[0].pcm.length).toBe(16000);
+    expect(run.recognize).not.toHaveBeenCalled();
+    expect(run.texts).toEqual([{ text: 'Привет мир', final: true }]);
+    expect(run.errors).toEqual([]);
+    expect(run.ended).toHaveBeenCalledTimes(1);
+  });
+
+  it('tinyasr вернул пустой текст — no-speech без обращения к Windows', async () => {
+    tiny.supported = true;
+    tiny.result = { ok: true, text: '   ', error: '', engine: 'tinyasr' };
+    const run = await runSession({ ok: true, text: 'системный' });
+    expect(run.recognize).not.toHaveBeenCalled();
+    expect(run.codes).toEqual(['no-speech']);
+    expect(run.errors[0]).toContain('Ничего не расслышал');
+    expect(run.texts).toEqual([]);
+  });
+
+  it('tinyasr недоступен/ошибка — откат на системный распознаватель Windows', async () => {
+    tiny.supported = true;
+    tiny.impl = async () => ({ ok: false, text: '', error: 'нет модели', engine: '' });
+    const run = await runSession({ ok: true, text: 'системный текст' });
+    expect(tiny.calls).toHaveLength(1);
+    expect(run.recognize).toHaveBeenCalledTimes(1);
+    expect(run.texts).toEqual([{ text: 'системный текст', final: true }]);
+    expect(run.errors).toEqual([]);
+    expect(run.ended).toHaveBeenCalledTimes(1);
   });
 });

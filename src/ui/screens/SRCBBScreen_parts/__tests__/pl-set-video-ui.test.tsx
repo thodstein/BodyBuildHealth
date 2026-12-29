@@ -11,18 +11,35 @@ import { fireEvent, render, screen } from '@testing-library/react';
 const native = {
   supported: false,
   record: null as { uri: string; persistent?: boolean } | null,
+  recordError: null as Error | null,
   play: true,
 };
 
 const platform = { desktop: false };
 
+const storageMock = vi.hoisted(() => ({
+  usage: { totalBytes: 0, count: 0, maxBytes: 600 * 1024 * 1024 },
+  getUsage: vi.fn(),
+}));
+
 vi.mock('../../../../core/native-bridge', () => ({
   isVideoCaptureSupported: () => native.supported,
-  recordSetVideo: async () => native.record,
+  recordSetVideo: async () => {
+    if (native.recordError) throw native.recordError;
+    return native.record;
+  },
   playSetVideo: vi.fn(async () => native.play),
   deleteSetVideoFile: vi.fn(async () => true),
   resolvePlayableVideoUrl: vi.fn(async (uri: string) => (uri.startsWith('idb:set-video/') ? 'blob:resolved-idb' : uri)),
 }));
+
+vi.mock('../../../../core/pl-set-video-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/pl-set-video-store')>();
+  return {
+    ...actual,
+    getSetVideoStorageUsage: () => storageMock.getUsage(),
+  };
+});
 
 vi.mock('../../../../core/app-platform', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/app-platform')>();
@@ -52,6 +69,7 @@ describe('PLSetVideoButton', () => {
   beforeEach(() => {
     native.supported = false;
     native.record = null;
+    native.recordError = null;
     native.play = true;
     platform.desktop = false;
     try {
@@ -60,6 +78,8 @@ describe('PLSetVideoButton', () => {
       /* ignore */
     }
     vi.clearAllMocks();
+    storageMock.usage = { totalBytes: 0, count: 0, maxBytes: 600 * 1024 * 1024 };
+    storageMock.getUsage.mockImplementation(async () => storageMock.usage);
   });
 
   it('в браузере запись не имитируется: честное сообщение, ничего не пишется', () => {
@@ -202,5 +222,46 @@ describe('PLSetVideoButton', () => {
     } finally {
       revoke.mockRestore();
     }
+  });
+
+  it('desktop: при заполнении хранилища > 80% показывает предупреждение о вытеснении старых видео', async () => {
+    platform.desktop = true;
+    storageMock.usage = { totalBytes: 480 * 1024 * 1024, count: 3, maxBytes: 600 * 1024 * 1024 };
+    const first = renderBtn();
+    await vi.waitFor(() => expect(storageMock.getUsage).toHaveBeenCalled());
+    // Ровно 80% — ещё не порог: предупреждения нет.
+    expect(document.querySelector('[data-pl="video-storage-warning"]')).toBeNull();
+    first.unmount();
+
+    storageMock.usage = { totalBytes: 500 * 1024 * 1024, count: 4, maxBytes: 600 * 1024 * 1024 };
+    renderBtn();
+    const warning = await screen.findByTestId('video-storage-warning');
+    expect(warning.getAttribute('data-pl')).toBe('video-storage-warning');
+    expect(warning.getAttribute('data-kind')).toBe('warn');
+    expect(warning.textContent).toBe('Видео занимают 500 из 600 МБ — старые записи удаляются автоматически');
+  });
+
+  it('desktop: ошибка сохранения из хранилища показывается текстом Error', async () => {
+    platform.desktop = true;
+    native.supported = true;
+    native.recordError = new Error(
+      'Хранилище видео заполнено: одно видео больше общего лимита 600 МБ — не сохранено на устройстве.',
+    );
+    const notes: string[] = [];
+    renderBtn(notes);
+    fireEvent.click(document.querySelector('[data-pl="set-video-record"]') as HTMLElement);
+    const warning = await screen.findByTestId('video-storage-warning');
+    expect(warning.getAttribute('data-kind')).toBe('error');
+    expect(warning.textContent).toContain('Хранилище видео заполнено');
+    expect(notes.join(' ')).toContain('Хранилище видео заполнено');
+    expect(localStorage.getItem(PL_SET_VIDEO_KEY)).toBeNull();
+  });
+
+  it('web/APK: предупреждение о хранилище не показывается и usage не читается', async () => {
+    storageMock.usage = { totalBytes: 590 * 1024 * 1024, count: 4, maxBytes: 600 * 1024 * 1024 };
+    renderBtn();
+    await Promise.resolve();
+    expect(storageMock.getUsage).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-pl="video-storage-warning"]')).toBeNull();
   });
 });

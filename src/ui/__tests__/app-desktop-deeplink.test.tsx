@@ -11,7 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 
 const h = vi.hoisted(() => {
-  type Launch = { target: string; dayIndex: number; exercise: string; summaryPeriod: string };
+  type Launch = {
+    target: string;
+    dayIndex: number;
+    exercise: string;
+    summaryPeriod: string;
+    reminderId?: number | null;
+  };
   const listeners = new Set<(launch: Launch) => void>();
   return {
     platform: { desktop: true, native: false },
@@ -113,6 +119,10 @@ vi.mock('../screens/NotesScreen', () => ({
   NotesScreen: () => React.createElement('div', { 'data-testid': 'screen-notes' }),
 }));
 vi.mock('../screens/CalendarScreen', () => ({ CalendarScreen: () => null }));
+vi.mock('../screens/ProfileScreen_v2/ProfileScreen_v2', () => ({
+  ProfileScreen_v2: ({ initialSubTab }: { initialSubTab?: string }) =>
+    React.createElement('div', { 'data-testid': 'screen-profile', 'data-subtab': initialSubTab ?? '' }),
+}));
 
 import App from '../../App';
 import {
@@ -172,6 +182,7 @@ describe('desktop-deep-link-target: нормализация', () => {
         dayIndex: -1,
         exercise: '',
         summaryPeriod: '',
+        reminderId: null,
       });
     }
     expect(
@@ -181,7 +192,48 @@ describe('desktop-deep-link-target: нормализация', () => {
         exercise: '  Жим лёжа  ',
         summaryPeriod: 'month',
       }),
-    ).toEqual({ target: 'training_summary', dayIndex: 3, exercise: 'Жим лёжа', summaryPeriod: 'month' });
+    ).toEqual({
+      target: 'training_summary',
+      dayIndex: 3,
+      exercise: 'Жим лёжа',
+      summaryPeriod: 'month',
+      reminderId: null,
+    });
+  });
+
+  it('desktop-цели settings/reminder и reminderId: валидный id сохраняется, битый → null', () => {
+    expect(DESKTOP_DEEP_LINK_TARGETS).toEqual(expect.arrayContaining(['settings', 'reminder']));
+    expect(normalizeDesktopDeepLink({ target: 'settings', dayIndex: -1, exercise: '', summaryPeriod: '' })).toEqual({
+      target: 'settings',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+      reminderId: null,
+    });
+    expect(
+      normalizeDesktopDeepLink({
+        target: 'reminder',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+        reminderId: 42,
+      }),
+    ).toEqual({ target: 'reminder', dayIndex: -1, exercise: '', summaryPeriod: '', reminderId: 42 });
+    expect(
+      normalizeDesktopDeepLink({ target: 'reminder', dayIndex: -1, exercise: '', summaryPeriod: '', reminderId: '7' })
+        ?.reminderId,
+    ).toBe(7);
+    for (const bad of [-1, 1.5, 1000000001, 'abc', '', null, undefined, NaN, true]) {
+      const normalized = normalizeDesktopDeepLink({
+        target: 'reminder',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+        reminderId: bad,
+      });
+      expect(normalized?.target).toBe('reminder');
+      expect(normalized?.reminderId).toBeNull();
+    }
   });
 
   it('неизвестная/пустая цель и не-объект → null', () => {
@@ -204,12 +256,20 @@ describe('desktop-deep-link-target: нормализация', () => {
     expect(normalized?.summaryPeriod).toBe('');
     expect(
       normalizeDesktopDeepLink({ target: 'training', dayIndex: 'abc', exercise: 7, summaryPeriod: 'all' }),
-    ).toEqual({ target: 'training', dayIndex: -1, exercise: '', summaryPeriod: 'all' });
+    ).toEqual({ target: 'training', dayIndex: -1, exercise: '', summaryPeriod: 'all', reminderId: null });
   });
 });
 
 describe('desktop-deep-link-target: дедупликация', () => {
-  const launch = (over: Partial<{ target: string; dayIndex: number; exercise: string; summaryPeriod: string }> = {}) =>
+  const launch = (
+    over: Partial<{
+      target: string;
+      dayIndex: number;
+      exercise: string;
+      summaryPeriod: string;
+      reminderId: number | null;
+    }> = {},
+  ) =>
     normalizeDesktopDeepLink({
       target: 'training_run',
       dayIndex: 1,
@@ -235,6 +295,16 @@ describe('desktop-deep-link-target: дедупликация', () => {
     expect(dedupe(launch({ target: 'training_quick' }), 1003)).toBe(true);
     expect(dedupe(launch({ summaryPeriod: 'week' }), 1004)).toBe(true);
     expect(dedupe(base, 1005)).toBe(true);
+  });
+
+  it('напоминания с разным reminderId не считаются дублем, с одинаковым — дубль', () => {
+    const dedupe = createDesktopDeepLinkDeduper();
+    const first = launch({ target: 'reminder', reminderId: 1 });
+    const second = launch({ target: 'reminder', reminderId: 2 });
+    expect(dedupe(first, 1000)).toBe(true);
+    expect(dedupe(first, 1001)).toBe(false);
+    expect(dedupe(second, 1002)).toBe(true);
+    expect(dedupe(second, 1003)).toBe(false);
   });
 });
 
@@ -349,6 +419,34 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
     } finally {
       window.removeEventListener('training-open-tab', onOpen);
     }
+  });
+
+  it('live-событие settings открывает «Профиль → Настройки»', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      h.emit({ target: 'settings', dayIndex: -1, exercise: '', summaryPeriod: '' });
+    });
+
+    await waitFor(() => expect(document.querySelector('[data-testid="screen-profile"]')).not.toBeNull());
+    expect(document.querySelector('[data-testid="screen-profile"]')?.getAttribute('data-subtab')).toBe('settings');
+    expect(document.querySelector('[data-testid="screen-notes"]')).toBeNull();
+    expect(h.syncAllWidgets).not.toHaveBeenCalled();
+  });
+
+  it('live-событие reminder (алиас notes) открывает «Заметки», reminderId не мешает навигации', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      h.emit({ target: 'reminder', dayIndex: -1, exercise: '', summaryPeriod: '', reminderId: 42 });
+    });
+
+    await waitFor(() => expect(document.querySelector('[data-testid="screen-notes"]')).not.toBeNull());
+    expect(document.querySelector('[data-testid="screen-profile"]')).toBeNull();
   });
 
   it('размонтирование снимает подписку onDeepLink', async () => {

@@ -16,6 +16,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const childProcess = require('node:child_process');
+const { parseBlockmap, planDifferential, applyPlan } = require('./blockmap.cjs');
 
 const DEFAULT_FEED_URL = 'https://api.github.com/repos/thodstein/BodyBuildHealth/releases?per_page=20';
 const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -23,7 +24,13 @@ const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 // поэтому лимит — 1,5 ГиБ: защита от вредоносного раздувания, но с запасом.
 const MAX_INSTALLER_BYTES = 1536 * 1024 * 1024;
 const INSTALLER_NAME_RE = /^HealthEngine-Setup-[0-9A-Za-z._-]+-windows-x64\.exe$/i;
+const BLOCKMAP_NAME_RE = /^HealthEngine-Setup-[0-9A-Za-z._-]+-windows-x64\.exe\.blockmap$/i;
 const CHECKSUM_ASSET_RE = /^SHA256SUMS-windows\.txt$/i;
+const MAX_BLOCKMAP_FETCH_BYTES = 8 * 1024 * 1024;
+const DIFFERENTIAL_RANGE_CHUNK_BYTES = 32 * 1024 * 1024;
+const DIFFERENTIAL_MAX_DOWNLOAD_RATIO = 0.9;
+const AUTHENTICODE_TIMEOUT_MS = 60000;
+const AUTHENTICODE_DEFAULT_RETRIES = 1;
 
 const RELEASE_OWNER = 'thodstein';
 const RELEASE_REPO = 'BodyBuildHealth';
@@ -324,6 +331,15 @@ function isAllowedChecksumUrl(rawUrl, { allowLoopback = false } = {}) {
   return false;
 }
 
+function isAllowedBlockmapUrl(rawUrl, options = {}) {
+  const url = parseHttpUrl(rawUrl);
+  if (!url || hasCredentials(url)) return false;
+  const allowLoopback = Boolean(options && options.allowLoopback === true);
+  if (isAllowedGithubReleaseAsset(rawUrl, BLOCKMAP_NAME_RE)) return true;
+  if (allowLoopback && isLoopbackHttp(url)) return true;
+  return false;
+}
+
 function isAllowedDownloadFinalUrl(rawUrl, { allowLoopback = false } = {}) {
   const url = parseHttpUrl(rawUrl);
   if (!url || hasCredentials(url)) return false;
@@ -403,6 +419,28 @@ function pickChecksumAsset(assets, options = {}) {
     const url = assetUrl(asset);
     if (!url || !isAllowedAssetUrl(url, allowLoopback)) continue;
     return { name, url };
+  }
+  return null;
+}
+
+/** Выбирает blockmap для того же установщика: `<installerName>.blockmap`. */
+function pickBlockmapAsset(assets, installerName, options = {}) {
+  if (!Array.isArray(assets) || typeof installerName !== 'string' || !installerName.trim()) return null;
+  const allowLoopback = Boolean(options && options.allowLoopback === true);
+  const expectedName = `${installerName.trim()}.blockmap`;
+  if (!BLOCKMAP_NAME_RE.test(expectedName)) return null;
+  const expectedLower = expectedName.toLowerCase();
+  for (const asset of assets) {
+    if (!asset || typeof asset !== 'object') continue;
+    const name = typeof asset.name === 'string' ? asset.name.trim() : '';
+    if (!name || name.toLowerCase() !== expectedLower) continue;
+    const url = assetUrl(asset);
+    if (!url || !isAllowedBlockmapUrl(url, { allowLoopback })) continue;
+    const candidate = { name, url, size: null };
+    if (typeof asset.size === 'number' && Number.isFinite(asset.size) && asset.size >= 0) {
+      candidate.size = asset.size;
+    }
+    return candidate;
   }
   return null;
 }
@@ -487,6 +525,8 @@ function parseReleasePayload(payload, options = {}) {
       checksums = { name: 'SHA256SUMS-windows.txt', url: payload.checksumUrl.trim() };
     }
 
+    const blockmap = pickBlockmapAsset(sourceAssets, picked.name, { allowLoopback });
+
     const explicitSha = extractSha256(payload.sha256);
     const digestSha = extractDigestSha256(picked.digest);
     const sha256 = explicitSha || digestSha || null;
@@ -503,6 +543,7 @@ function parseReleasePayload(payload, options = {}) {
         digest: typeof picked.digest === 'string' && picked.digest.trim() ? picked.digest.trim() : null,
       },
       checksums,
+      blockmap,
       sha256,
     };
   } catch {
@@ -983,6 +1024,377 @@ async function checkDiskSpace(dirPath, requiredBytes, options = {}) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Дифференциальная загрузка по blockmap                               */
+/* ------------------------------------------------------------------ */
+
+function createTimeoutController(timeoutMs, externalSignal) {
+  const controller = new AbortController();
+  let timedOut = false;
+  let timer = null;
+  const clearTimer = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  const armTimer = () => {
+    clearTimer();
+    if (typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+    }
+  };
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal && typeof externalSignal.addEventListener === 'function') {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  return {
+    controller,
+    armTimer,
+    isAborted: () => controller.signal.aborted || timedOut,
+    cleanup: () => {
+      clearTimer();
+      if (externalSignal && typeof externalSignal.removeEventListener === 'function') {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    },
+  };
+}
+
+async function readResponseBufferLimited(response, { maxBytes, expectedLength, signal, armTimer }) {
+  const reader = createBodyReader(response);
+  if (!reader) throw new Error('Ответ без тела');
+  const chunks = [];
+  let received = 0;
+  try {
+    for (;;) {
+      const result = await raceWithAbort(reader.read(), signal);
+      if (!result || result.done) break;
+      if (typeof armTimer === 'function') armTimer();
+      if (result.value === undefined || result.value === null) continue;
+      const chunk = Buffer.isBuffer(result.value) ? result.value : Buffer.from(result.value);
+      if (!chunk.length) continue;
+      received += chunk.length;
+      if (received > maxBytes) throw new Error('Ответ превышает допустимый размер');
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    try {
+      await reader.cancel();
+    } catch {
+      /* поток уже закрыт */
+    }
+    throw error;
+  }
+  if (typeof expectedLength === 'number' && received !== expectedLength) {
+    throw new Error(`Размер ответа не совпал: ожидалось ${expectedLength}, получено ${received}`);
+  }
+  return Buffer.concat(chunks, received);
+}
+
+async function fetchBlockmapBuffer(rawUrl, { fetchImpl, allowLoopback, timeoutMs, signal }) {
+  if (!isAllowedBlockmapUrl(rawUrl, { allowLoopback })) {
+    throw new Error('Недопустимый адрес blockmap');
+  }
+  if (typeof fetchImpl !== 'function') throw new Error('Недоступен сетевой клиент');
+  const url = rawUrl.trim();
+  const ctx = createTimeoutController(timeoutMs, signal);
+  ctx.armTimer();
+  try {
+    let response;
+    try {
+      response = await raceWithAbort(
+        Promise.resolve().then(() =>
+          fetchImpl(url, {
+            method: 'GET',
+            redirect: 'follow',
+            headers: { ...DOWNLOAD_HEADERS },
+            signal: ctx.controller.signal,
+          }),
+        ),
+        ctx.controller.signal,
+      );
+    } catch {
+      if (ctx.isAborted()) throw new Error('Загрузка blockmap превысила время ожидания');
+      throw new Error('Ошибка сети при загрузке blockmap');
+    }
+    ctx.armTimer();
+    if (ctx.isAborted()) {
+      await cancelBody(response);
+      throw new Error('Загрузка blockmap превысила время ожидания');
+    }
+    if (!response || isHttpErrorResponse(response)) {
+      await cancelBody(response);
+      const status = response && typeof response.status === 'number' ? response.status : '';
+      throw new Error(status ? `Сервис обновлений вернул HTTP ${status}` : 'Сервис обновлений не ответил');
+    }
+    const finalUrl = typeof response.url === 'string' && response.url ? response.url : url;
+    if (!isAllowedDownloadFinalUrl(finalUrl, { allowLoopback })) {
+      await cancelBody(response);
+      throw new Error('Blockmap перенаправлен на недопустимый адрес');
+    }
+    const contentLengthRaw = headerValue(response.headers, 'content-length');
+    const contentLengthNum = Number(contentLengthRaw);
+    const contentLength =
+      contentLengthRaw !== null && contentLengthRaw !== '' && Number.isFinite(contentLengthNum) && contentLengthNum > 0
+        ? Math.trunc(contentLengthNum)
+        : 0;
+    if (contentLength > MAX_BLOCKMAP_FETCH_BYTES) {
+      await cancelBody(response);
+      throw new Error('Файл blockmap превышает допустимый размер');
+    }
+    const buffer = await readResponseBufferLimited(response, {
+      maxBytes: MAX_BLOCKMAP_FETCH_BYTES,
+      signal: ctx.controller.signal,
+      armTimer: ctx.armTimer,
+    });
+    if (contentLength > 0 && buffer.length !== contentLength) {
+      throw new Error('Размер файла blockmap не совпал с Content-Length');
+    }
+    return buffer;
+  } finally {
+    ctx.cleanup();
+  }
+}
+
+async function fetchInstallerRangeBuffer({ url, start, end, totalBytes, fetchImpl, allowLoopback, timeoutMs, signal }) {
+  if (typeof fetchImpl !== 'function') throw new Error('Недоступен сетевой клиент');
+  const expectedLength = end - start + 1;
+  if (
+    !Number.isSafeInteger(start) ||
+    start < 0 ||
+    !Number.isSafeInteger(end) ||
+    end < start ||
+    !Number.isSafeInteger(totalBytes) ||
+    totalBytes <= 0 ||
+    end >= totalBytes ||
+    expectedLength <= 0
+  ) {
+    throw new Error('Некорректный диапазон загрузки');
+  }
+  const requestUrl = typeof url === 'string' ? url.trim() : '';
+  const ctx = createTimeoutController(timeoutMs, signal);
+  ctx.armTimer();
+  try {
+    let response;
+    try {
+      response = await raceWithAbort(
+        Promise.resolve().then(() =>
+          fetchImpl(requestUrl, {
+            method: 'GET',
+            redirect: 'follow',
+            headers: { ...DOWNLOAD_HEADERS, Range: `bytes=${start}-${end}` },
+            signal: ctx.controller.signal,
+          }),
+        ),
+        ctx.controller.signal,
+      );
+    } catch {
+      if (ctx.isAborted()) throw new Error('Загрузка диапазона превысила время ожидания');
+      throw new Error('Ошибка сети при загрузке диапазона');
+    }
+    ctx.armTimer();
+    if (ctx.isAborted()) {
+      await cancelBody(response);
+      throw new Error('Загрузка диапазона превысила время ожидания');
+    }
+    if (!response) throw new Error('Сервис обновлений не ответил');
+    const status = typeof response.status === 'number' ? response.status : 0;
+    if (response.ok === false || (status !== 200 && status !== 206)) {
+      await cancelBody(response);
+      throw new Error(status ? `Сервер обновлений вернул HTTP ${status}` : 'Сервер обновлений вернул ошибку');
+    }
+    const finalUrl = typeof response.url === 'string' && response.url ? response.url : requestUrl;
+    if (!isAllowedDownloadFinalUrl(finalUrl, { allowLoopback })) {
+      await cancelBody(response);
+      throw new Error('Установщик перенаправлен на недопустимый адрес');
+    }
+    if (status === 200) {
+      const fullRange = start === 0 && end === totalBytes - 1;
+      if (!fullRange) {
+        await cancelBody(response);
+        throw new Error('Сервер не поддерживает Range-запросы');
+      }
+    } else {
+      const contentRange = headerValue(response.headers, 'content-range');
+      const match =
+        typeof contentRange === 'string' ? /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(contentRange.trim()) : null;
+      if (!match) {
+        await cancelBody(response);
+        throw new Error('Ответ 206 без корректного Content-Range');
+      }
+      const rangeStart = Number(match[1]);
+      const rangeEnd = Number(match[2]);
+      const rangeTotal = match[3] === '*' ? totalBytes : Number(match[3]);
+      if (rangeStart !== start || rangeEnd !== end || rangeTotal !== totalBytes) {
+        await cancelBody(response);
+        throw new Error('Content-Range не совпал с запрошенным диапазоном');
+      }
+    }
+    const contentLengthRaw = headerValue(response.headers, 'content-length');
+    if (contentLengthRaw !== null && contentLengthRaw !== '') {
+      const contentLength = Number(contentLengthRaw);
+      if (!Number.isFinite(contentLength) || Math.trunc(contentLength) !== expectedLength) {
+        await cancelBody(response);
+        throw new Error('Content-Length не совпал с размером диапазона');
+      }
+    }
+    return await readResponseBufferLimited(response, {
+      maxBytes: expectedLength,
+      expectedLength,
+      signal: ctx.controller.signal,
+      armTimer: ctx.armTimer,
+    });
+  } finally {
+    ctx.cleanup();
+  }
+}
+
+async function tryDifferentialDownload({
+  url,
+  destPath,
+  expectedSha256,
+  allowLoopback,
+  fetchImpl,
+  onProgress,
+  maxBytes,
+  timeoutMs,
+  signal,
+  existingInstallerPath,
+  oldBlockmapUrl,
+  newBlockmapUrl,
+}) {
+  if (typeof existingInstallerPath !== 'string' || !existingInstallerPath.trim()) return null;
+  if (typeof oldBlockmapUrl !== 'string' || !oldBlockmapUrl.trim()) return null;
+  if (typeof newBlockmapUrl !== 'string' || !newBlockmapUrl.trim()) return null;
+  if (!isAllowedBlockmapUrl(oldBlockmapUrl, { allowLoopback })) return null;
+  if (!isAllowedBlockmapUrl(newBlockmapUrl, { allowLoopback })) return null;
+  if (typeof fetchImpl !== 'function') return null;
+  if (signal && signal.aborted) return null;
+  if (!isAllowedInstallerUrl(url, { allowLoopback })) return null;
+
+  let oldStat;
+  try {
+    oldStat = await fsp.stat(existingInstallerPath);
+  } catch {
+    return null;
+  }
+  if (!oldStat || typeof oldStat.isFile !== 'function' || !oldStat.isFile()) return null;
+
+  const partPath = `${destPath}.part`;
+  let succeeded = false;
+  try {
+    const [oldBuffer, newBuffer] = await Promise.all([
+      fetchBlockmapBuffer(oldBlockmapUrl, { fetchImpl, allowLoopback, timeoutMs, signal }),
+      fetchBlockmapBuffer(newBlockmapUrl, { fetchImpl, allowLoopback, timeoutMs, signal }),
+    ]);
+    const oldMap = parseBlockmap(oldBuffer);
+    const newMap = parseBlockmap(newBuffer);
+    const plan = planDifferential(oldMap, newMap);
+    const totalBytes = plan.totalBytes;
+    if (!Number.isSafeInteger(totalBytes) || totalBytes <= 0) return null;
+    if (totalBytes > maxBytes) return null;
+    if (!(plan.downloadBytes > 0)) return null;
+    if (plan.downloadBytes > totalBytes * DIFFERENTIAL_MAX_DOWNLOAD_RATIO) return null;
+
+    // Копируемые блоки должны помещаться в реальный старый установщик.
+    for (const action of plan.actions) {
+      if (action.type !== 'copy') continue;
+      const end = action.from + action.size;
+      if (
+        !Number.isSafeInteger(action.from) ||
+        action.from < 0 ||
+        !Number.isSafeInteger(action.size) ||
+        action.size <= 0 ||
+        end > oldStat.size
+      ) {
+        return null;
+      }
+    }
+
+    let downloadedSoFar = 0;
+    let lastProgressAt = 0;
+    const emitProgress = (force) => {
+      if (typeof onProgress !== 'function') return;
+      if (!force) {
+        const now = Date.now();
+        if (now - lastProgressAt < PROGRESS_INTERVAL_MS) return;
+        lastProgressAt = now;
+      }
+      try {
+        const received = Math.min(totalBytes, plan.copyBytes + downloadedSoFar);
+        const percent = totalBytes > 0 ? Math.max(0, Math.min(1, received / totalBytes)) : 0;
+        onProgress({ received, total: totalBytes, percent });
+      } catch {
+        /* ошибка обработчика прогресса не должна ломать загрузку */
+      }
+    };
+    const fetchRange = async (start, end) => {
+      const rangeLength = end - start + 1;
+      if (!Number.isSafeInteger(rangeLength) || rangeLength <= 0) {
+        throw new Error('Некорректный диапазон загрузки');
+      }
+      const chunks = [];
+      let cursor = start;
+      while (cursor <= end) {
+        const chunkEnd = Math.min(end, cursor + DIFFERENTIAL_RANGE_CHUNK_BYTES - 1);
+        const expected = chunkEnd - cursor + 1;
+        const buffer = await fetchInstallerRangeBuffer({
+          url,
+          start: cursor,
+          end: chunkEnd,
+          totalBytes,
+          fetchImpl,
+          allowLoopback,
+          timeoutMs,
+          signal,
+        });
+        if (buffer.length !== expected) {
+          throw new Error('Размер загруженного диапазона не совпал с запрошенным');
+        }
+        chunks.push(buffer);
+        downloadedSoFar += buffer.length;
+        emitProgress(false);
+        cursor = chunkEnd + 1;
+      }
+      return chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, rangeLength);
+    };
+
+    emitProgress(true);
+    await applyPlan({ oldPath: existingInstallerPath, destPath: partPath, plan, fetchRange });
+    const actualSha256 = await sha256File(partPath);
+    if (!verifyChecksum(expectedSha256, actualSha256)) {
+      throw new Error('Контрольная сумма дифференциально собранного установщика не совпала');
+    }
+    await fsp.rename(partPath, destPath);
+    succeeded = true;
+    emitProgress(true);
+    return {
+      ok: true,
+      filePath: destPath,
+      bytes: totalBytes,
+      sha256: actualSha256,
+      differential: true,
+      downloadedBytes: plan.downloadBytes,
+      copiedBytes: plan.copyBytes,
+    };
+  } catch {
+    return null;
+  } finally {
+    if (!succeeded) {
+      try {
+        await fsp.unlink(partPath);
+      } catch {
+        /* файл мог не создаваться */
+      }
+    }
+  }
+}
+
 async function downloadInstaller({
   url,
   destPath,
@@ -997,6 +1409,9 @@ async function downloadInstaller({
   minFreeBytes,
   statfsImpl,
   checkDiskSpace: checkDiskSpaceImpl = null,
+  existingInstallerPath,
+  oldBlockmapUrl,
+  newBlockmapUrl,
 } = {}) {
   if (!isAllowedInstallerUrl(url, { allowLoopback })) {
     return { ok: false, errorCode: 'url', error: 'Недопустимый адрес установщика' };
@@ -1041,6 +1456,29 @@ async function downloadInstaller({
     if (space && space.ok === false) {
       return { ok: false, errorCode: 'disk-space', error: 'Недостаточно места на диске для загрузки обновления' };
     }
+  }
+
+  // Пробуем дифференциальную сборку из уже проверенного установщика текущей
+  // версии. Любая ошибка/невыгодный план молча возвращает к полной загрузке.
+  if (!(signal && signal.aborted)) {
+    const differentialResult = await tryDifferentialDownload({
+      url,
+      destPath,
+      expectedSha256: expectedHash,
+      allowLoopback,
+      fetchImpl,
+      onProgress,
+      maxBytes: limit,
+      timeoutMs,
+      signal,
+      existingInstallerPath,
+      oldBlockmapUrl,
+      newBlockmapUrl,
+    });
+    if (differentialResult && differentialResult.ok) return differentialResult;
+  }
+  if (signal && signal.aborted) {
+    return { ok: false, errorCode: 'timeout', error: 'Загрузка обновления отменена' };
   }
 
   const partPath = `${destPath}.part`;
@@ -1236,7 +1674,7 @@ async function downloadInstaller({
       throw new UpdaterError('io', 'Не удалось сохранить установщик на диск');
     }
     succeeded = true;
-    return { ok: true, filePath: destPath, bytes: received, sha256: actualSha256 };
+    return { ok: true, filePath: destPath, bytes: received, sha256: actualSha256, differential: false };
   } catch (error) {
     if (error instanceof UpdaterError) {
       return { ok: false, errorCode: error.code, error: error.message };
@@ -1301,19 +1739,8 @@ function mapAuthenticodeStatus(status) {
   }
 }
 
-function verifyAuthenticode(filePath, options = {}) {
-  const timeoutMs = options && options.timeoutMs;
-  const platform = options && typeof options.platform === 'string' ? options.platform : process.platform;
-  const spawnImpl = options && typeof options.spawnImpl === 'function' ? options.spawnImpl : childProcess.spawn;
+function verifyAuthenticodeOnce(filePath, { timeoutMs, spawnImpl }) {
   const unknown = { status: 'unknown', subject: '' };
-
-  try {
-    if (platform !== 'win32') return Promise.resolve(unknown);
-    if (typeof filePath !== 'string' || !filePath.trim()) return Promise.resolve(unknown);
-    if (typeof spawnImpl !== 'function') return Promise.resolve(unknown);
-  } catch {
-    return Promise.resolve(unknown);
-  }
 
   return new Promise((resolve) => {
     let settled = false;
@@ -1379,7 +1806,10 @@ function verifyAuthenticode(filePath, options = {}) {
       });
 
       if (settled) return;
-      const limit = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 20000;
+      const limit =
+        typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0
+          ? timeoutMs
+          : AUTHENTICODE_TIMEOUT_MS;
       timer = setTimeout(() => {
         try {
           if (typeof child.kill === 'function') child.kill();
@@ -1392,6 +1822,31 @@ function verifyAuthenticode(filePath, options = {}) {
       finish(unknown);
     }
   });
+}
+
+async function verifyAuthenticode(filePath, options = {}) {
+  const timeoutMs = options && options.timeoutMs;
+  const platform = options && typeof options.platform === 'string' ? options.platform : process.platform;
+  const spawnImpl = options && typeof options.spawnImpl === 'function' ? options.spawnImpl : childProcess.spawn;
+  const unknown = { status: 'unknown', subject: '' };
+
+  try {
+    if (platform !== 'win32') return unknown;
+    if (typeof filePath !== 'string' || !filePath.trim()) return unknown;
+    if (typeof spawnImpl !== 'function') return unknown;
+  } catch {
+    return unknown;
+  }
+
+  // Повторяем попытку только при неопределённом результате (таймаут, сбой
+  // запуска PowerShell, ошибка разбора). Явный статус (valid/unsigned/invalid)
+  // не повторяем; options.retries === 0 отключает повтор.
+  const retries = options && options.retries === 0 ? 0 : AUTHENTICODE_DEFAULT_RETRIES;
+  let result = await verifyAuthenticodeOnce(filePath, { timeoutMs, spawnImpl });
+  for (let attempt = 0; attempt < retries && result && result.status === 'unknown'; attempt += 1) {
+    result = await verifyAuthenticodeOnce(filePath, { timeoutMs, spawnImpl });
+  }
+  return result;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1555,6 +2010,7 @@ module.exports = {
   MAX_INSTALLER_BYTES,
   INSTALLER_NAME_RE,
   CHECKSUM_ASSET_RE,
+  BLOCKMAP_NAME_RE,
   PUBLIC_ERROR_CODES,
   parseVersion,
   compareVersions,
@@ -1562,11 +2018,13 @@ module.exports = {
   parseChecksums,
   pickInstallerAsset,
   pickChecksumAsset,
+  pickBlockmapAsset,
   parseReleasePayload,
   selectUpdateRelease,
   validateReleaseFeedUrl,
   isAllowedInstallerUrl,
   isAllowedChecksumUrl,
+  isAllowedBlockmapUrl,
   isAllowedDownloadFinalUrl,
   verifyChecksum,
   sha256File,

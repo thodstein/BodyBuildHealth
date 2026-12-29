@@ -11,6 +11,7 @@ import { BbRemindersCard } from '../BbRemindersCard';
 import { BbWhySourcesCard } from '../BbWhySourcesCard';
 import { buildBBPlan } from '../../../../engines/bb/bb-builder.engine';
 import { localIsoDateOffset } from '../../../../core/local-date';
+import { resetAppPlatformCache } from '../../../../core/app-platform';
 
 const DIR = resolve(__dirname, '..');
 const read = (name: string) => readFileSync(resolve(DIR, name), 'utf8');
@@ -43,6 +44,8 @@ describe('D-10: BbRemindersCard', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => {
     cleanup();
+    delete (window as unknown as { heDesktop?: unknown }).heDesktop;
+    resetAppPlatformCache();
     localStorage.clear();
   });
 
@@ -82,6 +85,18 @@ describe('D-10: BbRemindersCard', () => {
     fireEvent.click(screen.getByText('Включить напоминания'));
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/веб|APK/));
     expect(localStorage.getItem('he_bb_reminder_ids_v1')).toBeNull();
+  });
+
+  it('на Windows desktop — копирайт про планировщик Windows вместо APK/превью', () => {
+    (window as unknown as { heDesktop?: { isDesktop: boolean } }).heDesktop = { isDesktop: true };
+    resetAppPlatformCache();
+    const { container } = render(<BbRemindersCard plan={samplePlan()} />);
+    const text = container.textContent || '';
+    expect(text).toContain('планировщик Windows');
+    expect(text).toContain('при закрытом приложении');
+    expect(text).not.toContain('APK');
+    expect(text).not.toContain('превью');
+    expect((screen.getByText('Включить напоминания') as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

@@ -13,6 +13,7 @@
  */
 
 import { desktopRecognizeSpeech } from '../core/desktop-bridge';
+import { isTinyAsrSupported, transcribeTinyAsrPcm } from './tinyasr-dictation';
 
 export type DesktopDictationLocale = 'ru' | 'en';
 
@@ -87,6 +88,10 @@ export function desktopDictationError(code: string, locale: DesktopDictationLoca
       return en
         ? 'Recording is too short: say a phrase and tap “Stop dictation”.'
         : 'Слишком короткая запись: скажите фразу и нажмите «Стоп диктовку».';
+    case 'no-speech':
+      return en
+        ? 'Nothing heard. Try again, closer to the microphone.'
+        : 'Ничего не расслышал. Попробуйте ещё раз, ближе к микрофону.';
     case 'recognition-failed':
       return en
         ? 'Could not recognize the speech. Try again, closer to the microphone, and speak clearly.'
@@ -240,6 +245,7 @@ function mapRecognitionError(raw: string): string {
     .trim()
     .toLowerCase();
   if (code === 'no-recognizer') return 'no-recognizer';
+  if (code === 'no-speech') return 'no-speech';
   if (code === 'timeout') return 'timeout';
   if (code === 'only-windows' || code === 'unavailable' || code === 'missing-path') return 'unavailable';
   return 'recognition-failed';
@@ -383,6 +389,30 @@ export async function startDesktopDictation(opts: DesktopDictationOptions): Prom
       return;
     }
 
+    // Основной путь — встроенный офлайн-движок tinyasr (WASM): не требует
+    // языкового пакета «Речь Windows» и сети. Если он недоступен/не смог
+    // загрузиться — откатываемся на системный распознаватель Windows (WAV).
+    if (isTinyAsrSupported()) {
+      const f32 = new Float32Array(pcm.length);
+      for (let i = 0; i < pcm.length; i += 1) f32[i] = pcm[i] / 32768;
+      let tiny: Awaited<ReturnType<typeof transcribeTinyAsrPcm>> | null = null;
+      try {
+        tiny = await transcribeTinyAsrPcm(f32, opts.lang ?? 'ru-RU', { locale });
+      } catch {
+        tiny = null;
+      }
+      if (tiny && tiny.ok) {
+        const text = String(tiny.text ?? '').trim();
+        if (!text) {
+          finishError('no-speech');
+          return;
+        }
+        opts.onText(text, true);
+        opts.onEnd();
+        return;
+      }
+    }
+
     const wav = encodeWavPcm16(pcm, TARGET_RATE);
     const base64 = bytesToBase64(wav);
     let result: Awaited<ReturnType<typeof desktopRecognizeSpeech>> = null;
@@ -401,7 +431,7 @@ export async function startDesktopDictation(opts: DesktopDictationOptions): Prom
     }
     const text = String(result.text ?? '').trim();
     if (!text) {
-      finishError('recognition-failed');
+      finishError('no-speech');
       return;
     }
     opts.onText(text, true);
