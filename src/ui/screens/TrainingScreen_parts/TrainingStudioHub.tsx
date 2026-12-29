@@ -129,6 +129,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
   studioId,
   initialSection,
   initialMode,
+  initialAnchor,
   requestId = 0,
   division,
   readinessRecovery = 70,
@@ -324,7 +325,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
   const renderSectionContent = (sectionId: StudioSectionId) => {
     switch (sectionId) {
       case 'intelligence':
-        return <UnifiedIntelligenceHub />;
+        return <UnifiedIntelligenceHub initialAnchor={initialAnchor as any} />;
       case 'strength':
         return <StrengthAnalysisHub initialMode={(initialMode as any) || '1rm'} />;
       case 'volume':

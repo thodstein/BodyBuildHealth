@@ -1,0 +1,312 @@
+/* StudioStrengthExtras.css — карточки студии силы («Профиль силы»,
+ * «История и рекорды») в направлении «Тренировочный журнал мастера».
+ * Только scoped-классы `.tstudio-strength-*` и токены темы из TrainingStudio.css.
+ */
+
+/* ── Профиль силы ─────────────────────────────────────────────────────── */
+
+.tstudio-strength-profile {
+  min-width: 0;
+}
+
+.tstudio-strength-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 4px 24px;
+  margin: 4px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ts-rule);
+}
+
+.tstudio-strength-ledger {
+  margin-top: 4px;
+}
+
+.tstudio-strength-none {
+  margin: 0;
+  color: var(--ts-dim);
+  font-size: 13.5px;
+}
+
+.tstudio-strength-weak-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.tstudio-strength-weak-item {
+  padding-left: 12px;
+  border-left: 2px solid var(--ts-signal);
+}
+
+.tstudio-strength-weak-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.tstudio-strength-weak-name {
+  font-weight: 700;
+  font-family: var(--ts-display);
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.tstudio-strength-weak-deficit {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ts-signal);
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-strength-weak-reason {
+  margin: 2px 0 0;
+  color: var(--ts-dim);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.tstudio-strength-weak-fixes {
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--ts-dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tstudio-strength-weak-fixes li {
+  margin-bottom: 2px;
+}
+
+.tstudio-strength-method {
+  margin-top: 8px;
+  border-top: 1px solid var(--ts-rule-strong);
+  border-bottom: 1px solid var(--ts-rule);
+}
+
+.tstudio-strength-method > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 0;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ts-text);
+  list-style: none;
+}
+
+.tstudio-strength-method > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tstudio-strength-method > summary::before {
+  content: '+';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border: 1px solid var(--ts-rule-strong);
+  border-radius: 4px;
+  color: var(--ts-signal);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tstudio-strength-method[open] > summary::before {
+  content: '−';
+}
+
+.tstudio-strength-method-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 12px;
+  color: var(--ts-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tstudio-strength-method-text {
+  margin: 0;
+  max-width: 72ch;
+}
+
+.tstudio-strength-method-sources {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.tstudio-strength-method-sources li {
+  margin-bottom: 2px;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-strength-disclaimer {
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--ts-rule);
+  color: var(--ts-dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* ── История и рекорды ────────────────────────────────────────────────── */
+
+.tstudio-strength-history {
+  min-width: 0;
+}
+
+.tstudio-strength-ex-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 2px 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ts-rule);
+}
+
+.tstudio-strength-ex-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--ts-radius-sm);
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  color: var(--ts-dim);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.tstudio-strength-ex-btn:hover {
+  color: var(--ts-text);
+  background: var(--ts-surface-2);
+}
+
+.tstudio-strength-ex-btn[aria-pressed='true'] {
+  color: var(--ts-text);
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+}
+
+.tstudio-strength-chart {
+  margin: 12px 0 14px;
+}
+
+.tstudio-strength-pr-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tstudio-strength-pr-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ts-rule);
+  font-size: 13.5px;
+}
+
+.tstudio-strength-pr-item:last-child {
+  border-bottom: 0;
+}
+
+.tstudio-strength-pr-name {
+  font-weight: 700;
+  font-family: var(--ts-display);
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.tstudio-strength-pr-meta {
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.tstudio-strength-pr-val {
+  margin-left: auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tstudio-strength-milestones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tstudio-strength-milestone {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ts-rule);
+  font-size: 13.5px;
+}
+
+.tstudio-strength-milestone:last-child {
+  border-bottom: 0;
+}
+
+.tstudio-strength-milestone-mark {
+  color: var(--ts-dim);
+  font-weight: 700;
+  text-align: center;
+}
+
+.tstudio-strength-milestone[data-achieved='true'] .tstudio-strength-milestone-mark {
+  color: var(--ts-signal);
+}
+
+.tstudio-strength-milestone-label {
+  min-width: 0;
+  font-weight: 650;
+}
+
+.tstudio-strength-milestone-val {
+  justify-self: end;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tstudio-strength-milestone-state {
+  grid-column: 2;
+  color: var(--ts-dim);
+  font-size: 12px;
+}
+
+@media (max-width: 860px) {
+  .tstudio-strength-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .tstudio-strength-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tstudio-strength-pr-val {
+    margin-left: 0;
+  }
+}

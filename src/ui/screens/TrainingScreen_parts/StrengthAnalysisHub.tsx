@@ -14,20 +14,43 @@ import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 import { copyOrShareText } from '../../../core/apk-share';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
-import { relativeStrengthFullReport, dotsScore, wilksScore, ipfGLPoints } from '../../../engines/pro/relative-strength.engine';
-import { buildStrengthReportText, buildStrengthPrintHtml, buildStrengthHistoryCsv, buildStrengthCoachJson, buildStrengthTestDayIcs } from '../../../engines/pro/strength-export.engine';
+import {
+  relativeStrengthFullReport,
+  dotsScore,
+  wilksScore,
+  ipfGLPoints,
+} from '../../../engines/pro/relative-strength.engine';
+import {
+  buildStrengthReportText,
+  buildStrengthPrintHtml,
+  buildStrengthHistoryCsv,
+  buildStrengthCoachJson,
+  buildStrengthTestDayIcs,
+} from '../../../engines/pro/strength-export.engine';
 import type { Sex } from '../../../engines/pro/relative-strength.engine';
+import { ActionRow, MetricRow, Note, Worksheet } from './StudioKit';
+import { ExplainButton, ExplainSheet } from './StudioExplainSheet';
+import { StrengthHistoryCard, StrengthProfileCard, buildStrengthScorecardText } from './StudioStrengthExtras';
+import { buildStrengthProfile } from '../../../engines/studios/strength-profile.engine';
+import { loadStrengthHistoryFromStorage } from '../../../engines/studios/strength-history.engine';
 
 function notifyToast(msg: string, kind: 'success' | 'warning' | 'info' = 'info') {
   try {
     (window as any).showToast?.(msg, kind);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 function downloadFile(name: string, content: string, mime: string) {
   if (isCapacitorNative()) {
     saveTextFile(name, content)
-      .then((ok) => notifyToast(ok ? `📥 ${name} сохранён / открыт Share` : '⚠️ Не удалось сохранить файл', ok ? 'success' : 'warning'))
+      .then((ok) =>
+        notifyToast(
+          ok ? `📥 ${name} сохранён / открыт Share` : '⚠️ Не удалось сохранить файл',
+          ok ? 'success' : 'warning',
+        ),
+      )
       .catch(() => notifyToast('⚠️ Не удалось сохранить файл', 'warning'));
     return;
   }
@@ -46,26 +69,50 @@ function downloadFile(name: string, content: string, mime: string) {
   }
 }
 
-const ACCENT = 'var(--accent, #00e68a)';
+const ACCENT = 'var(--ts-signal, var(--accent))';
 const CARD: React.CSSProperties = {
-  background: 'var(--surface-1, #12161d)',
-  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--ts-surface, var(--surface-1, #12161d))',
+  border: '1px solid var(--ts-rule, var(--border-subtle, rgba(255, 255, 255, 0.08)))',
+  borderRadius: 12,
   padding: 12,
   marginBottom: 10,
-  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
-  transition: 'border-color 0.18s ease, background-color 0.18s ease',
+  transition: 'border-color 0.14s ease',
 };
 
 type StrengthAnalysisHubMode = '1rm' | 'vbt' | 'relstrength' | 'norms' | 'analytics';
 
-export interface HubSnapshot { sex: Sex; bw: number; squat: number; bench: number; dead: number; ohp: number }
+export interface HubSnapshot {
+  sex: Sex;
+  bw: number;
+  squat: number;
+  bench: number;
+  dead: number;
+  ohp: number;
+}
 const MODE_DEFS: Array<{ m: StrengthAnalysisHubMode; label: string; icon: string; desc: string; accent: string }> = [
-  { m: '1rm', label: '1RM', icon: '🎯', desc: '7 формул, консенсус', accent: 'var(--accent, #00e68a)' },
-  { m: 'vbt', label: 'VBT', icon: '⚡', desc: 'Скорость штанги', accent: 'var(--info, #1e90ff)' },
-  { m: 'relstrength', label: 'Отн. сила', icon: '⚖️', desc: 'DOTS/Wilks/IPF GL сравнение', accent: 'var(--accent-purple, #a78bfa)' },
-  { m: 'norms', label: 'Нормативы', icon: '🏆', desc: 'Разряды + очки + попытки', accent: 'var(--warning, #ffa502)' },
-  { m: 'analytics', label: 'Аналитика', icon: '📊', desc: 'Процентили, соотношения, MEV', accent: 'var(--success, #2ed573)' },
+  { m: '1rm', label: '1RM', icon: '1rm', desc: '7 формул, консенсус', accent: 'var(--ts-signal, var(--accent))' },
+  { m: 'vbt', label: 'VBT', icon: 'vbt', desc: 'скорость штанги', accent: 'var(--info, #1e90ff)' },
+  {
+    m: 'relstrength',
+    label: 'Отн. сила',
+    icon: 'rel',
+    desc: 'DOTS/Wilks/IPF GL графически',
+    accent: 'var(--accent-purple, #a78bfa)',
+  },
+  {
+    m: 'norms',
+    label: 'Нормативы',
+    icon: 'norms',
+    desc: 'разряды + очки + попытки',
+    accent: 'var(--warning, #ffa502)',
+  },
+  {
+    m: 'analytics',
+    label: 'Аналитика',
+    icon: 'analytics',
+    desc: 'процентили, соотношения, MEV',
+    accent: 'var(--success, #2ed573)',
+  },
 ];
 
 const SNAP_KEY = 'he_strength_hub_snapshot_v1';
@@ -84,7 +131,9 @@ function readInitialSnapshot(): HubSnapshot {
         ohp: typeof s?.ohp === 'number' && s.ohp >= 0 ? s.ohp : 60,
       };
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   try {
     const p: any = getProfile()?.settings;
     return {
@@ -118,20 +167,42 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
     try {
       localStorage.setItem(SNAP_KEY, JSON.stringify({ sex, bw, squat, bench, dead, ohp }));
       notifyIntelUpdated();
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, [sex, bw, squat, bench, dead, ohp]);
 
   const autofillFromDiaryAndProfile = useCallback(() => {
     const updated: string[] = [];
     try {
       const p: any = getProfile()?.settings;
-      if (p?.personal?.sex) { setSex(p.personal.sex === 'female' ? 'female' : 'male'); updated.push('пол'); }
-      if (Number(p?.personal?.weight) > 0) { setBw(Number(p.personal.weight)); updated.push('вес'); }
-      if (Number(p?.strengthBaselines?.squat) > 0) { setSquat(Number(p.strengthBaselines.squat)); updated.push('присед'); }
-      if (Number(p?.strengthBaselines?.bench) > 0) { setBench(Number(p.strengthBaselines.bench)); updated.push('жим'); }
-      if (Number(p?.strengthBaselines?.dead) > 0) { setDead(Number(p.strengthBaselines.dead)); updated.push('тяга'); }
-      if (Number(p?.strengthBaselines?.ohp) > 0) { setOhp(Number(p.strengthBaselines.ohp)); updated.push('жим стоя'); }
-    } catch { /* ignore */ }
+      if (p?.personal?.sex) {
+        setSex(p.personal.sex === 'female' ? 'female' : 'male');
+        updated.push('пол');
+      }
+      if (Number(p?.personal?.weight) > 0) {
+        setBw(Number(p.personal.weight));
+        updated.push('вес');
+      }
+      if (Number(p?.strengthBaselines?.squat) > 0) {
+        setSquat(Number(p.strengthBaselines.squat));
+        updated.push('присед');
+      }
+      if (Number(p?.strengthBaselines?.bench) > 0) {
+        setBench(Number(p.strengthBaselines.bench));
+        updated.push('жим');
+      }
+      if (Number(p?.strengthBaselines?.dead) > 0) {
+        setDead(Number(p.strengthBaselines.dead));
+        updated.push('тяга');
+      }
+      if (Number(p?.strengthBaselines?.ohp) > 0) {
+        setOhp(Number(p.strengthBaselines.ohp));
+        updated.push('жим стоя');
+      }
+    } catch {
+      /* ignore */
+    }
     try {
       const histRaw = JSON.parse(localStorage.getItem('he_onerm_history_v1') || '[]');
       if (Array.isArray(histRaw)) {
@@ -143,20 +214,39 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
         const bn = bestBy(/bench|жим\s*л[её]ж/i);
         const dl = bestBy(/dead|станов|тяга/i);
         const op = bestBy(/ohp|жим\s*стоя|армейск/i);
-        if (sq > 0) { setSquat(Math.round(sq)); updated.push('присед (1RM)'); }
-        if (bn > 0) { setBench(Math.round(bn)); updated.push('жим (1RM)'); }
-        if (dl > 0) { setDead(Math.round(dl)); updated.push('тяга (1RM)'); }
-        if (op > 0) { setOhp(Math.round(op)); updated.push('жим стоя (1RM)'); }
+        if (sq > 0) {
+          setSquat(Math.round(sq));
+          updated.push('присед (1RM)');
+        }
+        if (bn > 0) {
+          setBench(Math.round(bn));
+          updated.push('жим (1RM)');
+        }
+        if (dl > 0) {
+          setDead(Math.round(dl));
+          updated.push('тяга (1RM)');
+        }
+        if (op > 0) {
+          setOhp(Math.round(op));
+          updated.push('жим стоя (1RM)');
+        }
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     notifyToast(
-      updated.length ? `📥 Подтянуто: ${Array.from(new Set(updated)).join(', ')}` : '📥 В профиле и истории 1RM нет данных',
+      updated.length
+        ? `📥 Подтянуто: ${Array.from(new Set(updated)).join(', ')}`
+        : '📥 В профиле и истории 1RM нет данных',
       updated.length ? 'success' : 'info',
     );
   }, []);
 
   const total = squat + bench + dead;
-  const snapshot: HubSnapshot = useMemo(() => ({ sex, bw, squat, bench, dead, ohp }), [sex, bw, squat, bench, dead, ohp]);
+  const snapshot: HubSnapshot = useMemo(
+    () => ({ sex, bw, squat, bench, dead, ohp }),
+    [sex, bw, squat, bench, dead, ohp],
+  );
   const patchHub = useCallback((patch: Partial<HubSnapshot>) => {
     if (patch.sex) setSex(patch.sex);
     if (typeof patch.bw === 'number') setBw(patch.bw);
@@ -169,6 +259,14 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
   const dots = useMemo(() => dotsScore(total, bw, sex), [total, bw, sex]);
   const wilks = useMemo(() => wilksScore(total, bw, sex), [total, bw, sex]);
   const ipfgl = useMemo(() => ipfGLPoints(total, bw, sex), [total, bw, sex]);
+  // L-S1/L-S6: Strength Score + Symmetry + Weak Points + структурные соотношения.
+  const strengthProfile = useMemo(
+    () => buildStrengthProfile({ sex, bw, squat, bench, dead, ohp }),
+    [sex, bw, squat, bench, dead, ohp],
+  );
+  // L-S2/L-S4: история e1RM/PR/вехи из дневника (пусто → честное состояние).
+  const strengthHistory = useMemo(() => loadStrengthHistoryFromStorage(), []);
+  const [explainTopic, setExplainTopic] = useState<string | null>(null);
 
   const ratioAlert = useMemo(() => {
     if (squat <= 0 || bench <= 0 || dead <= 0) return null;
@@ -183,7 +281,16 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
   }, [squat, bench, dead]);
 
   const exportPayload = () => ({
-    sex, bw, squat, bench, dead, ohp, total, dots, wilks, ipfgl,
+    sex,
+    bw,
+    squat,
+    bench,
+    dead,
+    ohp,
+    total,
+    dots,
+    wilks,
+    ipfgl,
     relative: report.relative,
     levelLabel: report.classification.label,
     lifts: {
@@ -207,118 +314,114 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
   };
 
   return (
-    <div className="train-strength ath-scope" style={{ padding: '10px 8px 18px', color: 'var(--text, #f8fafc)', maxWidth: 760, margin: '0 auto' }}>
-      {/* header */}
-      <div style={{ ...CARD, padding: '14px 14px 12px', border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 'var(--ath-radius-sm, 10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))', border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', color: ACCENT, fontWeight: 900, fontSize: 16 }}>🏋️</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.1 }}>Анализ силы — единый центр</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.35 }}>Один снапшот (пол/вес/присед/жим/тяга) → 1RM + VBT + отн. сила + нормативы + аналитика. Без дублей.</div>
-          </div>
-          <span style={{ fontSize: 10, padding: '4px 10px', borderRadius: 999, background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))', border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', color: ACCENT, fontWeight: 800, whiteSpace: 'nowrap' }}>без дублей</span>
-        </div>
-        <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '8px 10px', lineHeight: 1.45 }}>
-          <b style={{ color: 'var(--text, #f8fafc)' }}>Как работает:</b> вверху — единый ввод (пол/вес/3 движения). Он один раз питает все 5 секций ниже. <span style={{ color: ACCENT }}>1RM</span> — 7 формул + консенсус, <span style={{ color: 'var(--info, #1e90ff)' }}>VBT</span> — скорость, <span style={{ color: 'var(--accent-purple, #a78bfa)' }}>отн. сила</span> — DOTS/Wilks/IPF GL, <span style={{ color: 'var(--warning, #ffa502)' }}>нормативы</span> — разряды + попытки, <span style={{ color: 'var(--success, #2ed573)' }}>аналитика</span> — процентили. Переключение вкладок не сбрасывает ввод.
-        </div>
-      </div>
+    <div
+      className="train-strength tstudio"
+      data-studio="load"
+      style={{ padding: '4px 0 18px', color: 'var(--ts-text, var(--text, #f8fafc))', maxWidth: 820, margin: '0 auto' }}
+    >
+      <header className="tstudio-masthead" style={{ paddingTop: 0 }}>
+        <div className="tstudio-small tstudio-muted">Интеллект тренировки</div>
+        <h2 className="tstudio-stage-title" style={{ marginTop: 4 }}>
+          Анализ силы — единый центр
+        </h2>
+        <p className="tstudio-stage-sub">
+          Один снапшот (пол/вес/присед/жим/тяга) → 1RM + VBT + отн. сила + нормативы + аналитика. Без дублей.
+        </p>
+        <MetricRow
+          ariaLabel="Сводка силы"
+          items={[
+            { label: 'Тотал', value: total, unit: 'кг', hint: `${report.relative}×BW` },
+            { label: 'DOTS / Wilks', value: dots, hint: `Wilks ${wilks} · IPF GL ${ipfgl}` },
+            {
+              label: 'Уровень',
+              value: report.classification.label,
+              hint: `${report.lifts.squat.class} / ${report.lifts.bench.class} / ${report.lifts.deadlift.class}`,
+            },
+            { label: 'Присед / Жим / Тяга', value: `${squat} / ${bench} / ${dead}`, hint: `${ohp} стоя` },
+          ]}
+        />
+      </header>
 
       {/* единый снапшот */}
-      <div style={{ ...CARD, border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🎛 Единый снапшот — ваши данные</div>
-          <button
-            type="button"
-            onClick={autofillFromDiaryAndProfile}
-            style={{
-              minHeight: 44,
-              padding: '6px 12px',
-              borderRadius: 'var(--ath-radius-sm, 10px)',
-              border: '1px solid var(--info, #1e90ff)',
-              background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
-              color: 'var(--info, #1e90ff)',
-              fontSize: 11,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
+      <div
+        style={{
+          ...CARD,
+          borderTop: '1px solid var(--ts-rule-strong, var(--border-strong, rgba(255, 255, 255, 0.16)))',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 6,
+            flexWrap: 'wrap',
+            marginBottom: 8,
+          }}
+        >
+          <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'var(--ts-display, Georgia, serif)' }}>
+            Единый снапшот — ваши данные
+          </div>
+          <button type="button" className="tstudio-btn" onClick={autofillFromDiaryAndProfile}>
             📥 Из дневника / профиля
           </button>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: 6 }}>
-          <PopupSelect label="Пол" value={sex} options={[{ id: 'male', label: '♂ Мужчина' }, { id: 'female', label: '♀ Женщина' }]} onChange={(v) => setSex(v as Sex)} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
+          <PopupSelect
+            label="Пол"
+            value={sex}
+            options={[
+              { id: 'male', label: '♂ Мужчина' },
+              { id: 'female', label: '♀ Женщина' },
+            ]}
+            onChange={(v) => setSex(v as Sex)}
+          />
           <PopupNumber label="Вес тела, кг" value={bw} min={30} max={250} suffix=" кг" onChange={setBw} />
-          <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'center', paddingBottom: 2 }}>
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>Тотал</div>
-              <div style={{ fontSize: 18, fontWeight: 900, color: ACCENT }}>{total} <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>кг</span></div>
-            </div>
-          </div>
           <PopupNumber label="Присед, кг" value={squat} min={0} suffix=" кг" onChange={setSquat} />
           <PopupNumber label="Жим, кг" value={bench} min={0} suffix=" кг" onChange={setBench} />
           <PopupNumber label="Тяга, кг" value={dead} min={0} suffix=" кг" onChange={setDead} />
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6, marginTop: 8 }}>
           <PopupNumber label="Жим стоя, кг" value={ohp} min={0} suffix=" кг" onChange={setOhp} />
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))' }}>
-            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>DOTS</span><b style={{ color: ACCENT }}>{dots}</b>
-            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>· Wilks</span><b style={{ color: 'var(--text, #f8fafc)' }}>{wilks}</b>
-            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>· IPF GL</span><b style={{ color: 'var(--text, #f8fafc)' }}>{ipfgl}</b>
-          </div>
         </div>
-        <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', marginTop: 8, padding: '7px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', textAlign: 'center' }}>
-          Отн. сила: <b style={{ color: 'var(--accent-purple, #a78bfa)' }}>{report.relative}×BW</b> · класс <b style={{ color: ACCENT }}>{report.classification.label}</b> · {sex === 'male' ? '♂ мужские' : '♀ женские'} коэф. · Тотал {total} кг при {bw} кг
+        <div
+          style={{
+            fontSize: 12.5,
+            color: 'var(--ts-dim, var(--text-dim, rgba(248, 250, 252, 0.68)))',
+            marginTop: 10,
+            textAlign: 'center',
+          }}
+        >
+          Отн. сила: <b style={{ color: 'var(--accent-purple, #a78bfa)' }}>{report.relative}×BW</b> · класс{' '}
+          <b style={{ color: ACCENT }}>{report.classification.label}</b> · {sex === 'male' ? 'мужские' : 'женские'}{' '}
+          коэф. · Тотал {total} кг при {bw} кг
         </div>
-        {ratioAlert && (
-          <div style={{ fontSize: 10.5, color: 'var(--warning, #ffa502)', marginTop: 6, padding: '6px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--warn-soft, rgba(255, 165, 2, 0.14))', border: '1px solid var(--warn-soft, rgba(255, 165, 2, 0.14))', textAlign: 'center' }}>
-            ⚖️ {ratioAlert}
-          </div>
-        )}
-      </div>
-
-      {/* summary strip — адаптивная сетка для 320px+ */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6, marginBottom: 10 }}>
-        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: `3px solid ${ACCENT}`, minHeight: 68 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: ACCENT, letterSpacing: 0.4, textTransform: 'uppercase' }}>🎯 Тотал</div>
-          <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>{total} <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>кг</span></div>
-          <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{report.relative}×BW</div>
-        </div>
-        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: '3px solid var(--info, #1e90ff)', minHeight: 68 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--info, #1e90ff)', letterSpacing: 0.4, textTransform: 'uppercase' }}>🏆 DOTS / Wilks</div>
-          <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>{dots} <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>/ {wilks}</span></div>
-          <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>IPF GL {ipfgl}</div>
-        </div>
-        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: '3px solid var(--accent-purple, #a78bfa)', minHeight: 68 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', letterSpacing: 0.4, textTransform: 'uppercase' }}>📊 Уровень</div>
-          <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>{report.classification.label}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{report.lifts.squat.class} / {report.lifts.bench.class} / {report.lifts.deadlift.class}</div>
-        </div>
-        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: '3px solid var(--warning, #ffa502)', minHeight: 68 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--warning, #ffa502)', letterSpacing: 0.4, textTransform: 'uppercase' }}>⚖️ Присед / Жим / Тяга</div>
-          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{squat} / {bench} / {dead}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{ohp} стоя</div>
-        </div>
+        {ratioAlert && <Note tone="warn">{ratioAlert}</Note>}
       </div>
 
       {/* экспорт (Capacitor-safe) */}
-      <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+      <ActionRow>
         <button
           type="button"
+          className="tstudio-btn"
+          data-kind="primary"
           onClick={() => {
             const text = buildStrengthReportText(exportPayload());
             void copyOrShareText('Сводка силы', text).then((res) => {
               notifyToast(
-                res === 'copied' ? '📋 Сводка скопирована тренеру' : res === 'shared' ? '📤 Сводка отправлена' : '⚠️ Не удалось скопировать сводку',
+                res === 'copied'
+                  ? 'Сводка скопирована тренеру'
+                  : res === 'shared'
+                    ? 'Сводка отправлена'
+                    : 'Не удалось скопировать сводку',
                 res === 'failed' ? 'warning' : 'success',
               );
             });
           }}
-          style={{ ...btnStyle, flex: '1 1 160px', border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))', color: ACCENT, fontWeight: 800 }}
         >
-          📋 Копировать сводку тренеру
+          Копировать сводку тренеру
         </button>
         <button
           type="button"
+          className="tstudio-btn"
           onClick={() => {
             const html = buildStrengthPrintHtml(exportPayload());
             if (isCapacitorNative()) {
@@ -326,104 +429,148 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
               return;
             }
             const w = window.open('', '_blank');
-            if (!w) { notifyToast('⚠️ Разрешите всплывающие окна для печати', 'warning'); return; }
+            if (!w) {
+              notifyToast('Разрешите всплывающие окна для печати', 'warning');
+              return;
+            }
             w.document.write(html);
             w.document.close();
           }}
-          style={btnStyle}
         >
-          🖨 Печать / PDF
+          Печать / PDF
         </button>
         <button
           type="button"
+          className="tstudio-btn"
           onClick={() => {
             try {
               const raw = localStorage.getItem('he_onerm_history_v1') || '[]';
               const hist = JSON.parse(raw);
-              downloadFile('strength-e1rm-history.csv', buildStrengthHistoryCsv(Array.isArray(hist) ? hist : []), 'text/csv');
+              downloadFile(
+                'strength-e1rm-history.csv',
+                buildStrengthHistoryCsv(Array.isArray(hist) ? hist : []),
+                'text/csv',
+              );
             } catch {
-              notifyToast('⚠️ Нет истории e1RM', 'warning');
+              notifyToast('Нет истории e1RM', 'warning');
             }
           }}
-          style={btnStyle}
         >
-          📥 e1RM-история (CSV)
+          e1RM-история (CSV)
         </button>
         <button
           type="button"
+          className="tstudio-btn"
           onClick={() => {
             downloadFile('strength-coach.json', buildStrengthCoachJson(exportPayload()), 'application/json');
-            notifyToast('📥 JSON тренеру подготовлен', 'success');
+            notifyToast('JSON тренеру подготовлен', 'success');
           }}
-          style={btnStyle}
         >
-          📥 JSON тренеру
+          JSON тренеру
         </button>
         <button
           type="button"
+          className="tstudio-btn"
           onClick={() => {
-            const payload = { sex, bw, squat, bench, dead, ohp, total, dots, wilks, ipfgl, relative: report.relative, levelLabel: report.classification.label };
+            const payload = {
+              sex,
+              bw,
+              squat,
+              bench,
+              dead,
+              ohp,
+              total,
+              dots,
+              wilks,
+              ipfgl,
+              relative: report.relative,
+              levelLabel: report.classification.label,
+            };
             downloadFile('strength-test-day.ics', buildStrengthTestDayIcs(payload), 'text/calendar');
-            notifyToast('📅 Прикидка — ближайшая суббота', 'success');
+            notifyToast('Прикидка — ближайшая суббота', 'success');
           }}
-          style={btnStyle}
         >
-          📅 Прикидка (.ics)
+          Прикидка (.ics)
         </button>
         <button
           type="button"
+          className="tstudio-btn"
+          data-kind="ghost"
           onClick={() => {
             const fn = (window as any).__navigateToTrainingTab;
             if (typeof fn === 'function') fn('calc_plates');
-            else notifyToast('🧮 Блины: Тренировки → Объём-хаб → Блины', 'info');
+            else notifyToast('Блины: Тренировки → Объём-хаб → Блины', 'info');
           }}
-          style={{ ...btnStyle, border: '1px solid var(--info, #1e90ff)', background: 'var(--info-soft, rgba(56, 189, 248, 0.14))', color: 'var(--info, #1e90ff)' }}
         >
-          🧮 Раскладка блинов →
+          Раскладка блинов →
         </button>
-      </div>
+        <ExplainButton topic="e1rm" label="Как считается 1RM" />
+        <ExplainButton topic="dots" label="Как считается DOTS" />
+      </ActionRow>
+      <ExplainSheet open={explainTopic !== null} topic={explainTopic || ''} onClose={() => setExplainTopic(null)} />
 
       {/* навигация по блокам */}
-      <div style={{ position: 'static', margin: '-2px -8px 10px', padding: '8px', background: 'var(--surface-1, #12161d)', borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
-        {MODE_DEFS.map(({ m, label, icon, desc, accent }) => (
+      <div className="tstudio-seg" aria-label="Режимы анализа силы" style={{ marginTop: 14 }}>
+        {MODE_DEFS.map(({ m, label, desc }) => (
           <button
             key={m}
             type="button"
             onClick={() => setMode(m)}
             title={desc}
-            style={{
-              flex: '0 0 auto', minHeight: 44, display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 20, cursor: 'pointer', fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap',
-              border: mode === m ? `1px solid ${accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-              background: mode === m ? 'var(--surface-2, #181d26)' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
-              color: mode === m ? accent : 'var(--text, #f8fafc)', transition: 'all 0.16s',
-            }}
+            aria-pressed={mode === m}
+            className="tstudio-seg-tab"
           >
-            <span>{icon}</span> {label}
+            {label}
           </button>
         ))}
       </div>
 
       {/* content */}
-      <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
-        <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ width: 26, height: 26, borderRadius: 'var(--ath-radius-sm, 10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', fontSize: 14 }}>{MODE_DEFS.find((x) => x.m === mode)!.icon}</span>
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 900, color: MODE_DEFS.find((x) => x.m === mode)!.accent }}>{MODE_DEFS.find((x) => x.m === mode)!.label} · {MODE_DEFS.find((x) => x.m === mode)!.desc}</div>
-            <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{mode === '1rm' ? 'Вес×повторы → 1RM' : mode === 'vbt' ? 'Скорость штанги → %1RM/вес' : mode === 'relstrength' ? 'DOTS/Wilks/IPF GL вне категорий' : mode === 'norms' ? 'Разряды + очки + попытки' : 'Процентили и объём'}</div>
-          </div>
-        </div>
-        <div style={{ padding: 10 }}>
+      <div>
+        <Worksheet label={MODE_DEFS.find((x) => x.m === mode)!.label} desc={MODE_DEFS.find((x) => x.m === mode)!.desc}>
           {mode === '1rm' && <OneRmCalcTab snapshot={snapshot} onHubPatch={patchHub} />}
           {mode === 'vbt' && <VBTCalcTab snapshot={snapshot} onHubPatch={patchHub} />}
           {mode === 'relstrength' && <RelStrengthTab snapshot={snapshot} onHubPatch={patchHub} />}
           {mode === 'norms' && <PlNormsCalcTab snapshot={snapshot} onSnapshotChange={patchHub} />}
-          {mode === 'analytics' && <StrengthAnalyticsCard snapshot={snapshot} onHubPatch={patchHub} />}
-        </div>
+          {mode === 'analytics' && (
+            <>
+              <StrengthProfileCard
+                profile={strengthProfile}
+                onExplain={(topic) => setExplainTopic(topic)}
+                onShare={() => {
+                  const text = buildStrengthScorecardText(strengthProfile);
+                  void copyOrShareText('Карточка силы', text).then((res) => {
+                    notifyToast(
+                      res === 'copied'
+                        ? 'Карточка силы скопирована'
+                        : res === 'shared'
+                          ? 'Карточка силы отправлена'
+                          : 'Не удалось скопировать карточку',
+                      res === 'failed' ? 'warning' : 'success',
+                    );
+                  });
+                }}
+              />
+              <StrengthHistoryCard history={strengthHistory} />
+              <StrengthAnalyticsCard snapshot={snapshot} onHubPatch={patchHub} />
+            </>
+          )}
+        </Worksheet>
       </div>
 
-      <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', textAlign: 'center', marginTop: 10, lineHeight: 1.45 }}>
-        Единый хаб без дублей — ввод пол/вес/тотал один раз, все секции читают один снапшот. Формулы: Epley/Brzycki/Lander/Lombardi/Mayhew/O'Conner/Wathen (1RM), Gonzalez-Badillo VBT, DOTS (BVDK 2019)/Wilks (1994)/IPF GL (2020, classic/equipped/total/bench), Rippetoe/Kilgore + Israetel MEV/MAV/MRV.
-      </div>
+      <p
+        style={{
+          fontSize: 12,
+          color: 'var(--ts-dim, var(--text-dim, rgba(248, 250, 252, 0.68)))',
+          marginTop: 12,
+          lineHeight: 1.45,
+          maxWidth: '64ch',
+        }}
+      >
+        Единый хаб без дублей — ввод пол/вес/тотал один раз, все секции читают один снапшот. Формулы:
+        Epley/Brzycki/Lander/Lombardi/Mayhew/O'Conner/Wathen (1RM), Gonzalez-Badillo VBT, DOTS (BVDK 2019)/Wilks
+        (1994)/IPF GL (2020, classic/equipped/total/bench), Rippetoe/Kilgore + Israetel MEV/MAV/MRV.
+      </p>
     </div>
   );
 };

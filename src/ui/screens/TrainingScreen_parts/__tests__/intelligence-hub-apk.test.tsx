@@ -32,8 +32,8 @@ describe('E10 мобильный/АПК/a11y слой хаба Интеллек�
     expect(g3).toBeGreaterThan(8);
     expect(g4).toBeGreaterThanOrEqual(2);
     // каждая «сырая» 3/4-колоночная сетка должна иметь хук — иначе она не схлопнется
-    const raw3 = (SRC.match(/gridTemplateColumns:'1fr 1fr 1fr',/g) || []).length;
-    const raw4 = (SRC.match(/gridTemplateColumns:'1fr 1fr 1fr 1fr',/g) || []).length;
+    const raw3 = (SRC.match(/gridTemplateColumns:\s*'1fr 1fr 1fr',/g) || []).length;
+    const raw4 = (SRC.match(/gridTemplateColumns:\s*'1fr 1fr 1fr 1fr',/g) || []).length;
     expect(raw3).toBe(g3);
     expect(raw4).toBe(g4);
   });
@@ -41,7 +41,10 @@ describe('E10 мобильный/АПК/a11y слой хаба Интеллек�
   it('native-секция §119 покрывает 44px, focus-visible, 380px, reduced-motion', () => {
     const i = CSS.indexOf('§119');
     expect(i).toBeGreaterThan(0);
-    const sec = CSS.slice(i);
+    // Проверяем именно секцию §119 (до следующего блока стилей), а не весь
+    // хвост файла: ниже живут другие секции со своими литеральными цветами.
+    const nextSection = CSS.indexOf('\n/*', i + 5);
+    const sec = nextSection > i ? CSS.slice(i, nextSection) : CSS.slice(i);
     expect(sec).toContain('.hub-intel button');
     expect(sec).toContain('min-height: 44px');
     expect(sec).toContain(':focus-visible');
@@ -54,25 +57,20 @@ describe('E10 мобильный/АПК/a11y слой хаба Интеллек�
     expect(sec).not.toContain('rgb(');
   });
 
-  it('навигационные плитки — role=button + tabIndex + Enter (живой маунт)', () => {
+  it('навигационные вкладки — кнопки с aria-label, tabIndex и Enter (живой маунт)', () => {
     render(<UnifiedIntelligenceHub />);
-    const tile = screen.getByLabelText('Раздел: нагрузка') as HTMLElement;
-    expect(tile.getAttribute('role')).toBe('button');
-    expect(tile.getAttribute('tabindex')).toBe('0');
-    for (const label of [
-      'Раздел: нагрузка',
-      'Раздел: восстановление',
-      'Раздел: авторегуляция',
-      'Раздел: прогноз нагрузки',
-    ]) {
-      const el = screen.getByLabelText(label) as HTMLElement;
-      expect(el.getAttribute('role')).toBe('button');
-      expect(el.getAttribute('tabindex')).toBe('0');
+    const tiles = screen
+      .getAllByRole('button')
+      .filter((b) => (b.getAttribute('aria-label') || '').startsWith('Раздел: '));
+    expect(tiles.length).toBe(5);
+    for (const tile of tiles) {
+      expect(tile.tagName).toBe('BUTTON');
+      expect((tile as HTMLButtonElement).tabIndex).toBe(0);
     }
     // Enter не должен падать и должен вести себя как клик (страница не прыгает, ошибок нет)
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    fireEvent.keyDown(tile, { key: 'Enter' });
-    fireEvent.click(tile);
+    fireEvent.keyDown(tiles[0], { key: 'Enter' });
+    fireEvent.click(tiles[0]);
     expect(errSpy).not.toHaveBeenCalled();
     errSpy.mockRestore();
   });
