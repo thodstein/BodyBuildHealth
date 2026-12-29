@@ -77,6 +77,15 @@ export const EXPLAIN_LIBRARY: Record<string, ExplainFormula> = {
     limitations:
       'Практические ориентиры RP/Israetel, а не жёсткая физиология: индивидуальный отклик и восстановление варьируют.',
   },
+  quality: {
+    id: 'quality',
+    title: 'Качество программы — 0–100',
+    formula:
+      'Оценка = сумма баллов за объём по мышцам против MEV/MAV/MRV (Israetel), частоту, баланс push/pull, покрытие паттернов, SFR, ПЕД/лабораторные поправки; V2-скор собирает quality-score-v2, PRO-поправка добавляет паттерны/углы/растяжку',
+    source: 'plan-quality.engine.ts, quality-score-v2.engine.ts, volume-canonical.engine.ts',
+    limitations:
+      'Оценочная эвристика приложения на основе практических ориентиров, а не медицинская норма и не диагноз. Не заменяет индивидуальное восстановление и тренерскую оценку; вход ограничен выбранной программой и настройками.',
+  },
   strength_score: {
     id: 'strength_score',
     title: 'Оценка силы — агрегат перцентилей',

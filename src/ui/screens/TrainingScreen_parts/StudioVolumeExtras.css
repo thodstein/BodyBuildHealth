@@ -1,0 +1,263 @@
+/* StudioVolumeExtras.css — карточки и листы студии объёма: дробный объём,
+ * выбор рабочего веса, умная прогрессия и превью блинов.
+ * Только scoped-классы `.tstudio-volume-*` и токены темы TrainingStudio.css;
+ * без цветовых литералов, градиентов и размытия фона; цели ≥44px; адаптив 860/420px.
+ */
+
+/* ── Дробный объём ─────────────────────────────────────────────────────── */
+.tstudio-volume-card {
+  min-width: 0;
+}
+
+.tstudio-volume-hint {
+  margin: 0;
+  max-width: 66ch;
+  line-height: 1.45;
+}
+
+.tstudio-volume-source {
+  margin: 2px 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-volume-ledger {
+  margin-top: 4px;
+}
+
+.tstudio-volume-muscle {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-volume-value {
+  color: var(--ts-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-volume-value[data-mode='effective'] {
+  color: var(--ts-signal);
+}
+
+.tstudio-volume-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 150px;
+}
+
+.tstudio-volume-zone .tstudio-zonebar {
+  flex: 1 1 140px;
+  max-width: 220px;
+  margin: 0;
+}
+
+.tstudio-volume-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+  padding: 10px 0 4px;
+  border-top: 1px solid var(--ts-rule-strong);
+  font-size: 13.5px;
+}
+
+.tstudio-volume-total-label {
+  font-family: var(--ts-display);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.tstudio-volume-total-main,
+.tstudio-volume-total-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.tstudio-volume-total-k {
+  color: var(--ts-dim);
+  font-size: 12px;
+}
+
+.tstudio-volume-total-v {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-volume-total-main .tstudio-volume-total-v {
+  font-size: 17px;
+}
+
+/* ── Выбор рабочего веса ───────────────────────────────────────────────── */
+.tstudio-volume-picker {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tstudio-volume-picker-ex {
+  margin: 0;
+  font-family: var(--ts-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-volume-picker-meta {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-volume-picker-figure {
+  padding: 4px 0 2px;
+  border-bottom: 1px solid var(--ts-rule);
+}
+
+.tstudio-volume-picker-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.tstudio-volume-picker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tstudio-volume-chip {
+  padding: 6px 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-volume-picker-pick {
+  margin-left: auto;
+}
+
+.tstudio-volume-picker .tstudio-note {
+  margin: 2px 0 0;
+}
+
+/* ── Умная прогрессия ──────────────────────────────────────────────────── */
+.tstudio-volume-progression {
+  min-width: 0;
+}
+
+.tstudio-volume-prog-head {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) minmax(0, 1fr);
+  gap: 10px 22px;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ts-rule);
+}
+
+.tstudio-volume-prog-side {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tstudio-volume-prog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.tstudio-volume-prog-reason {
+  margin: 10px 0 4px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-volume-prog-rule {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-volume-prog-input {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── Превью блинов ─────────────────────────────────────────────────────── */
+.tstudio-volume-platepreview {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tstudio-volume-plates-svg {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+}
+
+.tstudio-volume-platebar {
+  fill: var(--ts-rule-strong);
+}
+
+.tstudio-volume-platesleeve {
+  fill: var(--ts-dim);
+}
+
+.tstudio-volume-plate {
+  fill: var(--ts-signal-soft);
+  stroke: var(--ts-signal);
+  stroke-width: 1.5;
+}
+
+.tstudio-volume-platepreview-text {
+  margin: 0;
+  color: var(--ts-dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* ── Адаптив ───────────────────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .tstudio-volume-ledger td .tstudio-volume-zone {
+    flex: 1 1 150px;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  .tstudio-volume-ledger td .tstudio-volume-zone .tstudio-zonebar {
+    max-width: none;
+  }
+
+  .tstudio-volume-total {
+    gap: 4px 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .tstudio-volume-prog-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .tstudio-volume-total {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .tstudio-volume-total-main,
+  .tstudio-volume-total-item {
+    justify-content: space-between;
+  }
+
+  .tstudio-volume-picker-pick {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+}

@@ -4,6 +4,7 @@ import {
   buildStrengthHistory,
   estimateSetE1rm,
   loadStrengthHistoryFromStorage,
+  type HistorySetInput,
   type HistoryWorkoutInput,
   type StrengthHistoryResult,
 } from '../strength-history.engine';
@@ -284,6 +285,34 @@ describe('buildStrengthHistory (L-S2)', () => {
       ['2026-05-01', null],
       ['2026-05-02', 116.6],
     ]);
+  });
+
+  it('rirMissing не считается RIR 0, но валидный RPE из записи используется', () => {
+    const res = buildStrengthHistory(
+      [
+        {
+          date: '2026-07-01',
+          exercises: [
+            {
+              exerciseId: 'bench',
+              sets: [{ weightKg: 100, reps: 5, rir: 0, rpe: 0, rirMissing: true } as unknown as HistorySetInput],
+            },
+          ],
+        },
+        {
+          date: '2026-07-02',
+          exercises: [
+            {
+              exerciseId: 'bench',
+              sets: [{ weightKg: 100, reps: 5, rir: 0, rpe: 8, rirMissing: true } as unknown as HistorySetInput],
+            },
+          ],
+        },
+      ],
+      { today: '2026-07-03' },
+    );
+
+    expect(res.exercises[0].points.map((p) => p.e1rm)).toEqual([116.6, 121.5]);
   });
 
   it('кап повторов движения из LIFT_REPS_CAP применяется в истории', () => {

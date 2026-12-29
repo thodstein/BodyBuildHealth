@@ -10,18 +10,35 @@ import { getExerciseById } from '../../../core/exercise-catalog';
 import type { ProExerciseRow } from '../../../engines/volume-optimizer-pro.engine';
 import { ruCount } from '../../../engines/ru-plural';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
+import { MetricRow, Worksheet, ActionRow, EmptyState } from './StudioKit';
+import {
+  FractionalVolumeCard,
+  PlatePreview,
+  ProgressionCard,
+  WeightPickerSheet,
+  roundToStep,
+} from './StudioVolumeExtras';
+import { ExplainSheet } from './StudioExplainSheet';
+import { effectiveVolumeByMuscle } from '../../../engines/volume-canonical.engine';
+import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
+import { activeGymProfile, weightStepForExercise } from '../../../engines/gym-profile.engine';
+import {
+  applyProgressionRules,
+  presetProgressionRules,
+  type ProgressionRule,
+} from '../../../engines/studios/progression-dsl.engine';
+import { getProfile } from '../../../core/profile-manager';
 
-const ACCENT = 'var(--accent, #00e68a)';
+const ACCENT = 'var(--ts-signal, var(--warning, #f59e0b))';
 const ROWS_KEY = 'he_volume_hub_rows_v1';
 const RU_ROWS: readonly [string, string, string] = ['строка', 'строки', 'строк'];
 const CARD: React.CSSProperties = {
-  background: 'var(--surface-1, #12161d)',
-  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--ts-surface, var(--surface-1, #12161d))',
+  border: '1px solid var(--ts-rule, var(--border-subtle, rgba(255, 255, 255, 0.08)))',
+  borderRadius: 12,
   padding: 12,
   marginBottom: 10,
-  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
-  transition: 'border-color 0.18s ease, background-color 0.18s ease',
+  transition: 'border-color 0.14s ease',
 };
 
 type HubMode = 'volume' | 'tonnage' | 'plates';
@@ -97,11 +114,19 @@ export const VolumeHub: React.FC<{
   const active = MODE_DEFS.find((d) => d.m === mode)!;
 
   const [hubRows, setHubRows] = useState<ProExerciseRow[]>(loadSavedRows);
+  const [explainTopic, setExplainTopic] = useState<string | null>(null);
+  const [progressPreset, setProgressPreset] = useState<'linear' | 'greyskull' | 'double' | 'triple' | 'add_time'>(
+    'double',
+  );
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerRowId, setPickerRowId] = useState<string | null>(null);
   useEffect(() => {
     try {
       localStorage.setItem(ROWS_KEY, JSON.stringify(hubRows));
       notifyIntelUpdated();
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, [hubRows]);
 
   const updateRows: React.Dispatch<React.SetStateAction<ProExerciseRow[]>> = (next) => {
@@ -111,7 +136,10 @@ export const VolumeHub: React.FC<{
 
   const totalSets = useMemo(() => hubRows.reduce((s, r) => s + (Number(r.sets) || 0), 0), [hubRows]);
   const totalTonnage = useMemo(
-    () => Math.round(hubRows.reduce((s, r) => s + (Number(r.weight) || 0) * (Number(r.reps) || 0) * (Number(r.sets) || 0), 0)),
+    () =>
+      Math.round(
+        hubRows.reduce((s, r) => s + (Number(r.weight) || 0) * (Number(r.reps) || 0) * (Number(r.sets) || 0), 0),
+      ),
     [hubRows],
   );
   const topWeight = useMemo(() => hubRows.reduce((m, r) => Math.max(m, r.weight || 0), 0), [hubRows]);
@@ -129,6 +157,79 @@ export const VolumeHub: React.FC<{
     updateRows((prev) => prev.map((r) => (r.id === exerciseId ? { ...r, weight: actualWeight } : r)));
   };
 
+  // L-V2: дробный объём (канон volume-canonical: direct + indirect-коэффициенты).
+  const fractionalRows = useMemo(() => {
+    try {
+      const level = String((getProfile() as any)?.settings?.training?.level || 'intermediate');
+      const ev = effectiveVolumeByMuscle(
+        hubRows.map((r) => ({
+          exerciseId: r.exerciseId,
+          day: Number(r.day) || 1,
+          sets: Number(r.sets) || 0,
+          weight: Number(r.weight) || 0,
+        })),
+      );
+      const keys = Array.from(new Set([...Object.keys(ev.direct), ...Object.keys(ev.indirect)]));
+      return keys
+        .map((k) => {
+          const lm = getVolumeLandmarks(level, k);
+          return {
+            muscle: k,
+            label: k,
+            directSets: Math.round((ev.direct[k] || 0) * 100) / 100,
+            secondarySets: Math.round((ev.indirect[k] || 0) * 100) / 100,
+            effectiveSets: Math.round((ev.effective[k] || 0) * 100) / 100,
+            mev: lm?.mev,
+            mav: lm?.mav,
+            mrv: lm?.mrv,
+          };
+        })
+        .filter((r) => r.directSets > 0 || (r.secondarySets || 0) > 0)
+        .sort((a, b) => (b.effectiveSets || 0) - (a.effectiveSets || 0));
+    } catch {
+      return [];
+    }
+  }, [hubRows]);
+
+  // L-V4: умная прогрессия по правилу (пресеты linear/Greyskull/double/triple/add_time).
+  const progressionRules: ProgressionRule[] = useMemo(() => presetProgressionRules(progressPreset), [progressPreset]);
+  const progressionRow = hubRows[0] || null;
+  const progressionDecision = useMemo(() => {
+    if (!progressionRow) return null;
+    const reps = Number(progressionRow.reps) || 0;
+    const sets = Math.max(1, Number(progressionRow.sets) || 1);
+    return applyProgressionRules(
+      {
+        weightKg: Number(progressionRow.weight) || 0,
+        repsTop: reps,
+        repsDone: Array.from({ length: sets }, () => reps),
+        sets,
+        rpe: progressionRow.rpe,
+        rir: progressionRow.rpe != null ? Math.max(0, 10 - Number(progressionRow.rpe)) : undefined,
+      },
+      progressionRules,
+    );
+  }, [progressionRow, progressionRules]);
+
+  const pickerRow = useMemo(() => hubRows.find((r) => r.id === pickerRowId) || null, [hubRows, pickerRowId]);
+  const pickerExerciseName = pickerRow
+    ? (getExerciseById(pickerRow.exerciseId) as { name?: string } | undefined)?.name || pickerRow.exerciseId
+    : '';
+  const gymProfile = useMemo(() => {
+    try {
+      return activeGymProfile();
+    } catch {
+      return null;
+    }
+  }, []);
+  const pickerStep = useMemo(() => {
+    try {
+      return weightStepForExercise(pickerExerciseName, gymProfile) || 2.5;
+    } catch {
+      return 2.5;
+    }
+  }, [pickerExerciseName, gymProfile]);
+
   const kpiText = (m: HubMode) =>
     m === 'volume'
       ? `${totalSets} сет. · ${hubRows.length} упр.`
@@ -140,284 +241,211 @@ export const VolumeHub: React.FC<{
 
   return (
     <div
-      className="train-volumehub ath-scope"
-      style={{ padding: '10px 8px 18px', color: 'var(--text, #f8fafc)', maxWidth: 760, margin: '0 auto' }}
+      className="train-volumehub tstudio"
+      data-studio="load"
+      style={{ padding: '4px 0 18px', color: 'var(--ts-text, var(--text, #f8fafc))', maxWidth: 820, margin: '0 auto' }}
     >
-      {/* header */}
-      <div
-        style={{
-          ...CARD,
-          padding: '14px 14px 12px',
-          border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <div
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 'var(--ath-radius-sm, 10px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
-              border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
-              color: ACCENT,
-              fontWeight: 900,
-              fontSize: 16,
-            }}
-          >
-            📐
-          </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.1 }}>Объём — единый хаб</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.35 }}>
-              MEV/MAV/MRV + тоннаж/КПШ + блины — один расчёт без дублей
-            </div>
-          </div>
-          <span
-            style={{
-              fontSize: 10,
-              padding: '4px 8px',
-              borderRadius: 20,
-              background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
-              border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
-              color: ACCENT,
-              fontWeight: 800,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            без дублей
-          </span>
-        </div>
-        <div
-          style={{
-            fontSize: 10,
-            color: 'var(--text-dim, rgba(248, 250, 252, 0.68))',
-            background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
-            border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-            borderRadius: 'var(--ath-radius-sm, 10px)',
-            padding: '8px 10px',
-            lineHeight: 1.45,
-          }}
-        >
-          <b style={{ color: 'var(--text, #f8fafc)' }}>Как читать:</b> «Объём» — по мышцам (сеты vs MEV/MAV/MRV, частота). «Тоннаж» —
-          вес×репы×сеты + INOL + зоны Прилепина. «Блины» — подбор блинов под гриф/вес, 1RM-% пресеты, SVG. Строки
-          сохраняются автоматически и общие для всех 3 вкладок. Источники: Israetel MEV/MAV/MRV, Helms 2019,
-          Schoenfeld 2017, Prilepin 1974 + Hristov INOL.
-        </div>
-      </div>
+      <header className="tstudio-masthead" style={{ paddingTop: 0 }}>
+        <div className="tstudio-small tstudio-muted">Интеллект тренировки</div>
+        <h2 className="tstudio-stage-title" style={{ marginTop: 4 }}>
+          Объём — единый хаб
+        </h2>
+        <p className="tstudio-stage-sub">
+          MEV/MAV/MRV + тоннаж/КПШ + блины — один расчёт без дублей. Строки общие для всех трёх режимов.
+        </p>
+        <MetricRow
+          ariaLabel="Сводка объёма"
+          items={[
+            { label: 'Подходы', value: totalSets },
+            { label: 'Упражнения', value: hubRows.length },
+            {
+              label: 'Тоннаж',
+              value: totalTonnage.toLocaleString('ru-RU'),
+              unit: 'кг',
+            },
+            {
+              label: 'Пик веса',
+              value: topWeight > 0 ? topWeight : '—',
+              unit: topWeight > 0 ? 'кг' : undefined,
+            },
+          ]}
+        />
+      </header>
 
-      {/* summary strip — семантические кнопки с живыми KPI */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 6, marginBottom: 10 }}>
-        {MODE_DEFS.map((d) => {
-          const isActive = mode === d.m;
-          return (
-            <button
-              key={d.m}
-              type="button"
-              onClick={() => setMode(d.m)}
-              aria-pressed={isActive}
-              style={{
-                ...CARD,
-                marginBottom: 0,
-                padding: 10,
-                textAlign: 'left',
-                cursor: 'pointer',
-                borderTop: isActive ? `1px solid ${d.accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-                borderRight: isActive ? `1px solid ${d.accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-                borderBottom: isActive ? `1px solid ${d.accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-                borderLeft: `3px solid ${d.accent}`,
-                background: isActive ? 'var(--surface-2, #181d26)' : 'var(--surface-1, #12161d)',
-                minHeight: 72,
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 10,
-                  fontWeight: 800,
-                  color: d.accent,
-                  letterSpacing: 0.4,
-                  textTransform: 'uppercase',
-                }}
-              >
-                {d.icon} {d.label}
-              </div>
-              <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.2, marginTop: 4 }}>
-                {kpiText(d.m)}
-              </div>
-              <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', marginTop: 4, lineHeight: 1.3 }}>{d.desc}</div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* навигация по блокам */}
-      <div
-        style={{
-          position: 'static',
-          margin: '-2px -8px 10px',
-          padding: '8px',
-          background: 'var(--surface-1, #12161d)',
-          borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-          display: 'flex',
-          gap: 6,
-          overflowX: 'auto',
-          scrollbarWidth: 'none',
-        }}
-      >
-        {MODE_DEFS.map(({ m, label, icon, desc }) => {
-          const isActive = mode === m;
-          const accent = MODE_DEFS.find((x) => x.m === m)!.accent;
-          return (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMode(m)}
-              title={desc}
-              style={{
-                flex: '0 0 auto',
-                minHeight: 44,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 12px',
-                borderRadius: 20,
-                cursor: 'pointer',
-                fontSize: 11,
-                fontWeight: 800,
-                whiteSpace: 'nowrap',
-                border: isActive ? `1px solid ${accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-                background: isActive ? 'var(--surface-2, #181d26)' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
-                color: isActive ? accent : 'var(--text, #f8fafc)',
-                transition: 'all 0.16s',
-              }}
-            >
-              <span>{icon}</span> {label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* content */}
-      <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
-        <div
-          style={{
-            padding: '8px 10px',
-            borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
-        >
-          <span
-            style={{
-              width: 26,
-              height: 26,
-              borderRadius: 8,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'var(--surface-2, #181d26)',
-              border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-              fontSize: 14,
-            }}
-          >
-            {active.icon}
-          </span>
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 900, color: active.accent }}>
-              {active.label} · {active.desc}
-            </div>
-            <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{active.hint}</div>
-          </div>
-        </div>
-        <div style={{ padding: 10 }}>
-          {mode === 'volume' && (
-            <VolumeOptimizerTab rows={hubRows} onRowsChange={updateRows} division={division} calVersion={calVersion} />
-          )}
-          {mode === 'tonnage' && <TonnageCalcTab sharedRows={hubRows} onSharedRowsChange={updateRows} />}
-          {mode === 'plates' && (
-            <PlateCalcTab
-              initialWeight={!rowsEdited && queryInit.weight ? queryInit.weight : topWeight > 0 ? topWeight : undefined}
-              exerciseOptions={plateExercises}
-              onApply={handlePlateApply}
-              applyLabel="✅ Вернуть вес в строки"
-            />
-          )}
-        </div>
-      </div>
-
-      {/* конвейер-навигация */}
-      <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
-        {mode !== 'volume' && (
+      <div className="tstudio-seg" aria-label="Режимы объёма" style={{ marginTop: 12 }}>
+        {MODE_DEFS.map(({ m, label, desc }) => (
           <button
+            key={m}
             type="button"
-            onClick={() => setMode('volume')}
-            style={{
-              flex: 1,
-              padding: 10,
-              borderRadius: 10,
-              border: '1px solid var(--success, #2ed573)',
-              background: 'var(--surface-2, #181d26)',
-              color: 'var(--success, #2ed573)',
-              fontWeight: 800,
-              fontSize: 11,
-              cursor: 'pointer',
-              minHeight: 44,
-            }}
+            onClick={() => setMode(m)}
+            title={desc}
+            aria-pressed={mode === m}
+            className="tstudio-seg-tab"
           >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <Worksheet label={active.label} desc={active.desc}>
+        {mode === 'volume' && (
+          <>
+            <VolumeOptimizerTab rows={hubRows} onRowsChange={updateRows} division={division} calVersion={calVersion} />
+            <Worksheet label="Дробный объём" desc="Канон volume-canonical: direct + indirect по коэффициентам движка">
+              <FractionalVolumeCard
+                rows={fractionalRows}
+                title="Дробный объём по мышцам"
+                initialMode="effective"
+                onExplain={() => setExplainTopic('mev')}
+              />
+            </Worksheet>
+            <Worksheet label="Умная прогрессия" desc="Правило → следующий вес, подходы и повторы">
+              <div className="tstudio-seg" aria-label="Пресет прогрессии">
+                {(
+                  [
+                    ['linear', 'Линейная'],
+                    ['greyskull', 'Greyskull'],
+                    ['double', 'Двойная'],
+                    ['triple', 'Тройная'],
+                    ['add_time', '+время'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setProgressPreset(id)}
+                    aria-pressed={progressPreset === id}
+                    className="tstudio-seg-tab"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {progressionDecision && progressionRow ? (
+                <ProgressionCard
+                  decision={{
+                    action: progressionDecision.action,
+                    weightKg: progressionDecision.weightKg,
+                    sets: progressionDecision.sets,
+                    reps: progressionDecision.reps,
+                    reason: progressionDecision.reason,
+                    matchedRuleName: progressionDecision.matchedRuleName,
+                  }}
+                  preset={progressPreset}
+                  onPresetChange={(p) => setProgressPreset(p)}
+                  onApply={() => {
+                    updateRows((prev) =>
+                      prev.map((r) =>
+                        r.id === progressionRow.id
+                          ? {
+                              ...r,
+                              weight: progressionDecision.weightKg,
+                              sets: progressionDecision.sets,
+                              reps: progressionDecision.reps,
+                            }
+                          : r,
+                      ),
+                    );
+                  }}
+                  inputSummary={`Строка: ${(getExerciseById(progressionRow.exerciseId) as { name?: string } | undefined)?.name || progressionRow.exerciseId} · ${progressionRow.weight} кг × ${progressionRow.reps} × ${progressionRow.sets}`}
+                />
+              ) : (
+                <EmptyState title="Нет строк для прогрессии" hint="Добавьте упражнение в таблицу объёма." />
+              )}
+            </Worksheet>
+            <Worksheet label="Выбор веса" desc="Weight picker под инвентарь активного зала">
+              <ActionRow>
+                <button
+                  type="button"
+                  className="tstudio-btn"
+                  onClick={() => {
+                    setPickerRowId(progressionRow?.id || hubRows[0]?.id || null);
+                    setPickerOpen(true);
+                  }}
+                >
+                  Подобрать вес
+                </button>
+                {gymProfile?.name ? (
+                  <span className="tstudio-small tstudio-muted">
+                    Зал: {gymProfile.name} · шаг {pickerStep} кг
+                  </span>
+                ) : null}
+              </ActionRow>
+              {progressionRow ? (
+                <PlatePreview
+                  weightKg={Number(progressionRow.weight) || 0}
+                  barKg={Number((gymProfile as any)?.barKg) || 20}
+                />
+              ) : null}
+            </Worksheet>
+          </>
+        )}
+        {mode === 'tonnage' && <TonnageCalcTab sharedRows={hubRows} onSharedRowsChange={updateRows} />}
+        {mode === 'plates' && (
+          <PlateCalcTab
+            initialWeight={!rowsEdited && queryInit.weight ? queryInit.weight : topWeight > 0 ? topWeight : undefined}
+            exerciseOptions={plateExercises}
+            onApply={handlePlateApply}
+            applyLabel="✅ Вернуть вес в строки"
+          />
+        )}
+      </Worksheet>
+
+      <div className="tstudio-actionrow">
+        {mode !== 'volume' && (
+          <button type="button" className="tstudio-btn" onClick={() => setMode('volume')}>
             ← Объём
           </button>
         )}
         {mode !== 'tonnage' && (
-          <button
-            type="button"
-            onClick={() => setMode('tonnage')}
-            style={{
-              flex: 1,
-              padding: 10,
-              borderRadius: 10,
-              border: '1px solid var(--info, #1e90ff)',
-              background: 'var(--surface-2, #181d26)',
-              color: 'var(--info, #1e90ff)',
-              fontWeight: 800,
-              fontSize: 11,
-              cursor: 'pointer',
-              minHeight: 44,
-            }}
-          >
+          <button type="button" className="tstudio-btn" onClick={() => setMode('tonnage')}>
             {mode === 'volume' ? 'Строки → Тоннаж' : '→ Тоннаж'}
           </button>
         )}
         {mode !== 'plates' && (
-          <button
-            type="button"
-            onClick={() => setMode('plates')}
-            style={{
-              flex: 1,
-              padding: 10,
-              borderRadius: 10,
-              border: '1px solid var(--warning, #ffa502)',
-              background: 'var(--surface-2, #181d26)',
-              color: 'var(--warning, #ffa502)',
-              fontWeight: 800,
-              fontSize: 11,
-              cursor: 'pointer',
-              minHeight: 44,
-            }}
-          >
+          <button type="button" className="tstudio-btn" onClick={() => setMode('plates')}>
             {mode === 'tonnage' ? 'Вес → Блины' : '→ Блины'}
           </button>
         )}
       </div>
 
-      <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', textAlign: 'center', marginTop: 10, lineHeight: 1.45 }}>
-        Строки общие: «Объём», «Тоннаж» и «Блины» — три проекции одного VolumeInput ({ruCount(hubRows.length, RU_ROWS)}). Deep-link:
-        ?volmode=volume|tonnage|plates&amp;weight=КГ.
-      </div>
+      <ExplainSheet open={explainTopic !== null} topic={explainTopic || ''} onClose={() => setExplainTopic(null)} />
+      <WeightPickerSheet
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        exerciseName={pickerExerciseName || 'Упражнение'}
+        currentKg={Number(pickerRow?.weight) || 0}
+        stepKg={pickerStep}
+        profileName={gymProfile?.name}
+        onPick={(kg) => {
+          if (!pickerRow) return;
+          const nextWeight = roundToStep(kg, pickerStep);
+          updateRows((prev) => prev.map((r) => (r.id === pickerRow.id ? { ...r, weight: nextWeight } : r)));
+          setPickerOpen(false);
+        }}
+        onOpenGymProfile={() => {
+          try {
+            window.dispatchEvent(new CustomEvent('he-open-gym-profile'));
+          } catch {
+            /* игнорируем в средах без window */
+          }
+        }}
+      />
+
+      <p
+        style={{
+          fontSize: 12,
+          color: 'var(--ts-dim, var(--text-dim, rgba(248, 250, 252, 0.68)))',
+          marginTop: 12,
+          lineHeight: 1.45,
+          maxWidth: '64ch',
+        }}
+      >
+        «Объём» — по мышцам (сеты vs MEV/MAV/MRV, частота). «Тоннаж» — вес×репы×сеты + INOL + зоны Прилепина. «Блины» —
+        подбор блинов под гриф/вес, 1RM-% пресеты. Строки сохраняются автоматически и общие для всех 3 вкладок.
+        Источники: Israetel MEV/MAV/MRV, Helms 2019, Schoenfeld 2017, Prilepin 1974 + Hristov INOL. Строк:{' '}
+        {ruCount(hubRows.length, RU_ROWS)}. Deep-link: ?volmode=volume|tonnage|plates&amp;weight=КГ.
+      </p>
     </div>
   );
 };
