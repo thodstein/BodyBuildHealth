@@ -4,8 +4,10 @@
   Local self-signed Authenticode code signing for the personal Windows PC.
 
 .DESCRIPTION
-  Local-only helper (not used by CI). The Windows CI signing gate still requires
-  a CA-issued certificate via WINDOWS_CERTIFICATE_BASE64 / WINDOWS_CERTIFICATE_PASSWORD.
+  Local-only helper (not used by CI). CI signs with the same self-signed
+  certificate uploaded as WINDOWS_CERTIFICATE_BASE64 / WINDOWS_CERTIFICATE_PASSWORD
+  (see docs/WINDOWS-APP.md §4); a CA-issued certificate is still needed for true
+  SmartScreen reputation on other PCs.
 
   Actions:
     create  Reuse a non-expired certificate with the same Subject in Cert:\CurrentUser\My
@@ -33,13 +35,14 @@
   create | sign | verify | remove | all. Default: sign.
 
 .PARAMETER PfxPath
-  Local PFX path. Default: <repo>\.signing-local\health-engine-local-codesign.pfx
+  Local PFX path. Default: <repo>\.signing-local\health-engine-codesign.pfx
 
 .PARAMETER PfxPassword
-  Password for the local PFX. Default: health-engine-local
+  Password for the local PFX. Default: content of pfx-password.txt next to the PFX
+  (or health-engine-local when that file is absent).
 
 .PARAMETER Subject
-  Certificate subject. Default: CN=Health Engine Local Code Signing
+  Certificate subject. Default: CN=Health Engine, O=BodyBuildHealth
 
 .PARAMETER Target
   File or directory to sign/verify. Required for sign and verify.
@@ -61,8 +64,8 @@ param(
   [ValidateSet('create', 'sign', 'verify', 'remove', 'all')]
   [string]$Action = 'sign',
   [string]$PfxPath = '',
-  [string]$PfxPassword = 'health-engine-local',
-  [string]$Subject = 'CN=Health Engine Local Code Signing',
+  [string]$PfxPassword = '',
+  [string]$Subject = 'CN=Health Engine, O=BodyBuildHealth',
   [string]$Target = '',
   [switch]$NoTrust,
   [string]$CertStore = 'Cert:\CurrentUser\My',
@@ -73,7 +76,16 @@ $ErrorActionPreference = 'Stop'
 
 $script:RepoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $PfxPath) {
-  $PfxPath = Join-Path (Join-Path $script:RepoRoot '.signing-local') 'health-engine-local-codesign.pfx'
+  $PfxPath = Join-Path (Join-Path $script:RepoRoot '.signing-local') 'health-engine-codesign.pfx'
+}
+if (-not $PfxPassword) {
+  $passwordFile = Join-Path (Split-Path -Parent $PfxPath) 'pfx-password.txt'
+  if (Test-Path -LiteralPath $passwordFile -PathType Leaf) {
+    $PfxPassword = (Get-Content -LiteralPath $passwordFile -Raw).Trim()
+  }
+}
+if (-not $PfxPassword) {
+  $PfxPassword = 'health-engine-local'
 }
 $script:TrustStores = @('Cert:\CurrentUser\Root', 'Cert:\CurrentUser\TrustedPublisher')
 

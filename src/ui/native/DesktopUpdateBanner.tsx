@@ -260,7 +260,13 @@ export const DesktopUpdateBanner: React.FC = () => {
   };
 
   return (
-    <div style={cardStyle} role="status" aria-label="desktop-update" data-testid="desktop-update">
+    <div
+      className="d-update-banner"
+      style={cardStyle}
+      role="status"
+      aria-label="desktop-update"
+      data-testid="desktop-update"
+    >
       <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>{title}</div>
       {sub ? <div style={subStyle}>{sub}</div> : null}
 

@@ -102,6 +102,7 @@ contextBridge.exposeInMainWorld('heDesktop', {
       patch && typeof patch === 'object' ? { closeToTray: patch.closeToTray, startAtLogin: patch.startAtLogin } : {},
     ),
   setWakeLock: (active) => ipcRenderer.invoke('he:set-wake-lock', { active: active === true }),
+  setTitleBarTheme: (theme) => ipcRenderer.invoke('he:set-titlebar-theme', { theme: String(theme ?? '') }),
   onWindowVisibility: (callback) => subscribe('he:window-visibility', callback),
   getIdleSeconds: () => ipcRenderer.invoke('he:get-idle-seconds'),
   onSystemLock: (callback) => subscribe('he:system-lock', callback),

@@ -53,6 +53,7 @@ const {
 } = require('./reminder-tasks.cjs');
 const reminderSyncLog = require('./reminder-sync-log.cjs');
 const notificationActions = require('./notification-actions.cjs');
+const windowsShell = require('./windows-shell.cjs');
 const updater = require('./updater.cjs');
 const updateHistory = require('./update-history.cjs');
 const speechCaps = require('./speech-caps.cjs');
@@ -814,10 +815,18 @@ function persistUpdateState(extra = {}) {
   }
 }
 
+let lastTaskbarProgressKey = '';
+
 function setUpdateStatus(patch) {
   const prev = updateStatus || baseUpdateStatus();
   updateStatus = { ...prev, currentVersion: app.getVersion(), mandatory: true, ...patch };
   updateStatus.canRestart = updateStatus.phase === 'ready' && updateStatus.checksumVerified === true;
+  // Прогресс обновления в панели задач Windows (0..1 / indeterminate / error).
+  const progressKey = `${updateStatus.phase}:${Math.round((updateStatus.percent || 0) * 100)}`;
+  if (progressKey !== lastTaskbarProgressKey) {
+    lastTaskbarProgressKey = progressKey;
+    windowsShell.applyTaskbarProgress(mainWindow, updateStatus);
+  }
   sendUpdateStatus();
   return updateStatus;
 }
@@ -2264,6 +2273,25 @@ function appInfo() {
   };
 }
 
+const TITLEBAR_THEMES = new Set(['dark', 'light', 'amoled']);
+let currentTitleBarTheme = 'dark';
+
+/** Цвета кнопок окна (Window Controls Overlay) под тему приложения. */
+function applyTitleBarTheme(rawTheme) {
+  const theme = String(rawTheme || '').toLowerCase();
+  if (!TITLEBAR_THEMES.has(theme)) return false;
+  currentTitleBarTheme = theme;
+  try {
+    if (mainWindow && !mainWindow.isDestroyed() && typeof mainWindow.setTitleBarOverlay === 'function') {
+      mainWindow.setTitleBarOverlay(windowsShell.titleBarOverlayForTheme(theme));
+      return true;
+    }
+  } catch {
+    /* старые версии Electron/не-Windows — просто нет overlay */
+  }
+  return false;
+}
+
 function registerIpc() {
   ipcMain.on('he:get-info-sync', (event) => {
     event.returnValue = appInfo();
@@ -2353,6 +2381,10 @@ function registerIpc() {
   ipcMain.handle('he:get-desktop-settings', () => getDesktopSettings());
   ipcMain.handle('he:set-desktop-settings', (_event, patch) => updateDesktopSettings(patch));
   ipcMain.handle('he:set-wake-lock', (_event, payload) => setWakeLock(payload?.active === true));
+  ipcMain.handle('he:set-titlebar-theme', (_event, payload) => {
+    const theme = payload && typeof payload === 'object' ? String(payload.theme || '') : '';
+    return applyTitleBarTheme(theme);
+  });
 
   ipcMain.handle('he:print-html', async (_event, payload) => {
     const html = typeof payload?.html === 'string' ? payload.html : '';
@@ -2713,9 +2745,18 @@ function createWindow() {
     minWidth: 420,
     minHeight: 520,
     show: false,
-    backgroundColor: '#050b16',
+    backgroundColor: '#060a11',
     title: APP_NAME,
     icon: iconPath(),
+    // Собственная строка заголовка (48px) с нативными кнопками окна через
+    // Window Controls Overlay: приложение рисует поиск/команды/историю, а
+    // свернуть/развернуть/закрыть остаются системными (Aero Snap и т.д.).
+    ...(process.platform === 'win32'
+      ? {
+          titleBarStyle: 'hidden',
+          titleBarOverlay: windowsShell.titleBarOverlayForTheme(currentTitleBarTheme),
+        }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -2904,6 +2945,8 @@ if (!gotLock) {
     }
     createTray();
     createWindow();
+    // Jump List Windows: правый клик по иконке в панели задач → быстрые переходы.
+    windowsShell.applyJumpList(app, { execPath: process.execPath, iconPath: process.execPath });
     restorePersistedReminders();
     loadFiredReminderCache();
     // Единый обработчик активаций тостов Windows регистрируем ПОСЛЕ

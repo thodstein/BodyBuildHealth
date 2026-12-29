@@ -38,6 +38,7 @@ module.exports = {
     'desktop/update-history.cjs',
     'desktop/speech-caps.cjs',
     'desktop/deep-links.cjs',
+    'desktop/windows-shell.cjs',
     'desktop/notification-actions.cjs',
     'desktop/build/icon.png',
     'package.json',

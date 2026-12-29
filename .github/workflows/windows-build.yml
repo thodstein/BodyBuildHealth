@@ -130,6 +130,26 @@ jobs:
             if (-not (Test-Path $certPath) -or (Get-Item $certPath).Length -lt 100) {
               throw 'Сертификат подписи Windows пуст или повреждён (WINDOWS_CERTIFICATE_BASE64).'
             }
+            if ([string]::IsNullOrEmpty($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+              throw 'Не задан пароль сертификата подписи Windows (WINDOWS_CERTIFICATE_PASSWORD).'
+            }
+            # Проверяем пароль и временно доверяем сертификату на одноразовом
+            # раннере: самоподписанный сертификат иначе даёт UnknownError на
+            # шаге проверки Get-AuthenticodeSignature (гейт требует Valid).
+            $secure = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $pfxCert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certPath, $secure)
+            $cerPath = Join-Path $env:RUNNER_TEMP 'he-windows-signing.cer'
+            [IO.File]::WriteAllBytes(
+              $cerPath,
+              $pfxCert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert)
+            )
+            foreach ($store in @('Root', 'TrustedPublisher')) {
+              $storeOut = & certutil.exe -addstore -f $store $cerPath 2>&1
+              if ($LASTEXITCODE -ne 0) {
+                throw ("Не удалось добавить сертификат подписи в LocalMachine\{0} (код {1}): {2}" -f $store, $LASTEXITCODE, ($storeOut -join ' '))
+              }
+            }
+            Write-Host ("Сертификат подписи проверен и добавлен в доверенные хранилища раннера: {0} ({1})" -f $pfxCert.Thumbprint, $pfxCert.Subject)
             "WINDOWS_SIGNING_PFX=$certPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             "WINDOWS_SIGNING=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
@@ -266,6 +286,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Upload public code-signing certificate
+        # Публичная часть сертификата подписи: пользователь может установить
+        # её в доверенные (см. docs/WINDOWS-APP.md §4), чтобы Windows не
+        # показывал «Неизвестный издатель» для самоподписанной сборки.
+        uses: actions/upload-artifact@v4
+        with:
+          name: he-windows-codesign-cert
+          path: scripts/health-engine-codesign.cer
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Summary
         if: always()
         shell: pwsh
@@ -274,7 +305,7 @@ jobs:
           @(
             "### Windows $env:VERSION"
             ""
-            "- Артефакты: ``he-windows-installer`` (NSIS Setup), ``he-windows-portable`` (ZIP), ``he-windows-checksums``, ``he-windows-blockmap``."
+            "- Артефакты: ``he-windows-installer`` (NSIS Setup), ``he-windows-portable`` (ZIP), ``he-windows-checksums``, ``he-windows-blockmap``, ``he-windows-codesign-cert`` (публичный сертификат подписи)."
             "- Подпись: **$signed**."
             "- Установка: запустить установщик или распаковать portable ZIP."
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
@@ -309,6 +340,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: he-windows-blockmap
+          path: ./artifacts
+
+      - name: Download public code-signing certificate
+        uses: actions/download-artifact@v4
+        with:
+          name: he-windows-codesign-cert
           path: ./artifacts
 
       - name: Verify Windows artifacts
@@ -348,6 +385,7 @@ jobs:
           INSTALLER=$(ls ./artifacts/HealthEngine-Setup-*-windows-x64.exe | head -n 1)
           ZIP=$(ls ./artifacts/HealthEngine-*-windows-x64.zip | head -n 1)
           BLOCKMAP=$(ls ./artifacts/HealthEngine-Setup-*-windows-x64.exe.blockmap | head -n 1)
+          CERT=$(ls ./artifacts/*.cer 2>/dev/null | head -n 1 || true)
           SUMS="./artifacts/SHA256SUMS-windows.txt"
           test -n "$INSTALLER" && test -n "$ZIP" && test -n "$BLOCKMAP" && test -f "$SUMS"
           if [ "$WINDOWS_SIGNED" = "true" ]; then
@@ -356,6 +394,11 @@ jobs:
             SIGN_NOTE="Подпись Authenticode отсутствует (секреты сертификата не заданы) — Windows покажет предупреждение SmartScreen."
           fi
           FILES="$INSTALLER $ZIP $SUMS $BLOCKMAP"
+          CERT_NOTE=""
+          if [ -n "$CERT" ]; then
+            FILES="$FILES $CERT"
+            CERT_NOTE="$(basename "$CERT")"
+          fi
 
           # Секция Windows в notes релиза. Маркер позволяет идемпотентно
           # заменить её при повторной публикации, не дублируя текст и не
@@ -369,6 +412,9 @@ jobs:
             printf -- '- Portable ZIP: `%s`\n' "$(basename "$ZIP")"
             printf -- '- Контрольные суммы: `SHA256SUMS-windows.txt` (установщик, ZIP, blockmap)\n'
             printf -- '- Blockmap (дифференциальное обновление): `%s`\n' "$(basename "$BLOCKMAP")"
+            if [ -n "$CERT_NOTE" ]; then
+              printf -- '- Публичный сертификат подписи: `%s` (установите в «Доверенные корневые центры» и «Доверенные издатели», чтобы Windows не показывал «Неизвестный издатель»; см. docs/WINDOWS-APP.md §4)\n' "$CERT_NOTE"
+            fi
             printf -- '- %s\n\n' "$SIGN_NOTE"
             printf 'Подробности: docs/WINDOWS-APP.md.\n'
             printf '<!-- /windows-assets -->\n'

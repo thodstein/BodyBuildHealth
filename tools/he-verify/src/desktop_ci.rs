@@ -78,6 +78,9 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         "he-windows-blockmap",
         ".exe.blockmap",
         "BLOCKMAP",
+        "he-windows-codesign-cert",
+        "scripts/health-engine-codesign.cer",
+        "certutil.exe -addstore",
         "actions/cache",
         "SHA256SUMS-windows.txt",
         "gh release create",
@@ -170,6 +173,23 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                 ctx.fail(format!("styles-desktop.css: сырой акцент {raw} вне var()"));
             }
         }
+        for needle in [
+            ".d-titlebar",
+            ".d-sidebar",
+            ".d-command-trigger",
+            ".d-nav-group-title",
+            ".d-palette",
+            ".d-dialog",
+            ".d-home",
+            ".d-kpi",
+            ".d-week-bars",
+        ] {
+            if !desktop_css.contains(needle) {
+                ctx.fail(format!(
+                    "styles-desktop.css: нет «{needle}» (оболочка Precision Console)"
+                ));
+            }
+        }
         let unscoped = desktop_css_unscoped_selectors(&desktop_css);
         if !unscoped.is_empty() {
             ctx.fail(format!(
@@ -177,6 +197,19 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                 unscoped.len(),
                 unscoped.join(" | ")
             ));
+        }
+    }
+    if let Some(app_tsx) = ctx.read("src/App.tsx") {
+        for needle in [
+            "DesktopChrome",
+            "desktop-nav-history",
+            "data-desktop-tab",
+            "desktopBack",
+            "desktopForward",
+        ] {
+            if !app_tsx.contains(needle) {
+                ctx.fail(format!("src/App.tsx: нет «{needle}» (Windows-оболочка)"));
+            }
         }
     }
     if let Some(main_tsx) = ctx.read("src/main.tsx") {
@@ -294,6 +327,50 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "тексты автообновлений Windows",
         ),
         ("desktop/desktop-settings.cjs", "настройки Windows-оболочки"),
+        (
+            "desktop/windows-shell.cjs",
+            "интеграция с оболочкой Windows (title bar overlay, Jump List, прогресс)",
+        ),
+        (
+            "scripts/health-engine-codesign.cer",
+            "публичный сертификат подписи Windows",
+        ),
+        (
+            "docs/WINDOWS-APP-MASTER-PLAN.md",
+            "мастер-план Windows-версии",
+        ),
+        (
+            "src/core/desktop-command-palette.ts",
+            "каталог и поиск команд Windows-палитры",
+        ),
+        (
+            "src/core/desktop-shortcuts.ts",
+            "горячие клавиши Windows-оболочки",
+        ),
+        (
+            "src/core/desktop-nav-history.ts",
+            "история навигации Windows-оболочки",
+        ),
+        ("src/core/desktop-home-data.ts", "данные «Пульта» Windows"),
+        (
+            "src/ui/desktop/DesktopChrome.tsx",
+            "оболочка Windows (chrome)",
+        ),
+        (
+            "src/ui/desktop/DesktopTitleBar.tsx",
+            "строка заголовка Windows",
+        ),
+        ("src/ui/desktop/DesktopSidebar.tsx", "сайдбар Windows"),
+        (
+            "src/ui/desktop/DesktopCommandPalette.tsx",
+            "командная палитра Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopShortcutsDialog.tsx",
+            "диалог горячих клавиш Windows",
+        ),
+        ("src/ui/desktop/DesktopHome.tsx", "«Пульт» Windows"),
+        ("src/ui/desktop/DesktopIcons.tsx", "иконки Windows-оболочки"),
         ("src/styles-desktop.css", "desktop-стили экранов"),
         ("desktop/main.cjs", "main-процесс Electron"),
         ("desktop/preload.cjs", "preload с мостом window.heDesktop"),
@@ -343,7 +420,14 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "he:get-desktop-settings",
             "he:set-desktop-settings",
             "he:set-wake-lock",
+            "he:set-titlebar-theme",
             "he:window-visibility",
+            "windows-shell.cjs",
+            "titleBarStyle: 'hidden'",
+            "titleBarOverlay",
+            "setTitleBarOverlay",
+            "applyJumpList",
+            "applyTaskbarProgress",
             "reminder-store.cjs",
             "reminder-tasks.cjs",
             "reminder-sync-log.cjs",
@@ -401,6 +485,7 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "getDesktopSettings",
             "setDesktopSettings",
             "setWakeLock",
+            "setTitleBarTheme",
             "onWindowVisibility",
             "getIdleSeconds",
             "onSystemLock",
@@ -434,6 +519,7 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "desktop/update-history.cjs",
             "desktop/speech-caps.cjs",
             "desktop/deep-links.cjs",
+            "desktop/windows-shell.cjs",
             "desktop/notification-actions.cjs",
             "desktop/desktop-settings.cjs",
             "electronLanguages",
@@ -684,14 +770,29 @@ mod tests {
             ".github/workflows/windows-build.yml",
             "src/styles-desktop.css",
             "src/main.tsx",
+            "src/App.tsx",
             "src/core/desktop-shell.ts",
             "src/core/desktop-lock.ts",
+            "src/core/desktop-command-palette.ts",
+            "src/core/desktop-shortcuts.ts",
+            "src/core/desktop-nav-history.ts",
+            "src/core/desktop-home-data.ts",
             "src/ui/desktop/DesktopWindowsCard.tsx",
             "src/ui/desktop/DesktopSecurityCard.tsx",
             "src/ui/desktop/DesktopUpdateCard.tsx",
             "src/ui/desktop/DesktopAppLock.tsx",
+            "src/ui/desktop/DesktopChrome.tsx",
+            "src/ui/desktop/DesktopTitleBar.tsx",
+            "src/ui/desktop/DesktopSidebar.tsx",
+            "src/ui/desktop/DesktopCommandPalette.tsx",
+            "src/ui/desktop/DesktopShortcutsDialog.tsx",
+            "src/ui/desktop/DesktopHome.tsx",
+            "src/ui/desktop/DesktopIcons.tsx",
             "desktop/main.cjs",
             "desktop/preload.cjs",
+            "desktop/windows-shell.cjs",
+            "scripts/health-engine-codesign.cer",
+            "docs/WINDOWS-APP-MASTER-PLAN.md",
             "desktop/schedule.cjs",
             "desktop/reminder-store.cjs",
             "desktop/reminder-tasks.cjs",

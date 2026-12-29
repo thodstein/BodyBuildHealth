@@ -30,6 +30,7 @@ import {
   type WidgetLaunchInput,
 } from './core/desktop-deep-link-target';
 import { isDesktopAutoLockDue, isDesktopLockEnabled, loadDesktopLock } from './core/desktop-lock';
+import { createNavHistory, type NavHistory } from './core/desktop-nav-history';
 import {
   setupNativeBackButton,
   runBackInterceptors,
@@ -102,6 +103,8 @@ const JournalScreen = lazyScreen(SCREEN_LOADERS.journal, 'JournalScreen');
 
 /** Экран блокировки Windows-версии — отдельный desktop-only чанк (APK/iOS/web его не грузят). */
 const DesktopAppLock = React.lazy(() => import('./ui/desktop/DesktopAppLock'));
+/** Оболочка Windows-версии (title bar, сайдбар, палитра, шорткаты) — отдельный desktop-only чанк. */
+const DesktopChrome = React.lazy(() => import('./ui/desktop/DesktopChrome'));
 
 const prefetchScreen = (tab: string) => {
   const loader = (SCREEN_LOADERS as Record<string, (() => Promise<any>) | undefined>)[tab];
@@ -227,6 +230,12 @@ const KNOWN_TABS: readonly Tab[] = [
   'notes',
   'journal',
 ];
+
+/** Снимок навигации Windows-оболочки для истории «назад/вперёд». */
+interface NavSnapshot {
+  tab: Tab;
+  subTab: string | null;
+}
 
 /** Возврат после смены пространства: только настоящая вкладка, иначе главная. */
 function restoredStart(): { tab: Tab; subTab: string | null } {
@@ -562,6 +571,15 @@ export default function App() {
   }, [tab, screenKey]);
   // touchRef removed
   const mainRef = useRef<HTMLElement>(null);
+  // Windows desktop: история переходов для кнопок «назад/вперёд» в строке
+  // заголовка и Alt+←/→ (web/APK её не используют — пушим только на desktop).
+  const navHistoryRef = useRef<NavHistory<NavSnapshot> | null>(null);
+  if (!navHistoryRef.current) {
+    navHistoryRef.current = createNavHistory<NavSnapshot>({
+      initial: { tab: BOOT_START.tab, subTab: BOOT_START.subTab },
+    });
+  }
+  const [, setHistoryTick] = useState(0);
 
   // App сообщает модулю возврата, где он: в момент перезагрузки (смена
   // пространства) этот экран станет точкой возврата.
@@ -799,10 +817,14 @@ export default function App() {
   const prevTabRef = useRef<Tab>('home');
 
   const go = useCallback(
-    (t: Tab, st: string | null = null) => {
+    (t: Tab, st: string | null = null, opts?: { fromHistory?: boolean }) => {
       // Чанк экрана тянем заранее: к моменту рендера он уже в памяти.
       prefetchScreen(t);
       if (tab !== t) prevTabRef.current = tab;
+      if (isDesktopApp() && !opts?.fromHistory) {
+        navHistoryRef.current?.push({ tab: t, subTab: st });
+        setHistoryTick((n) => n + 1);
+      }
       // Нижний дашборд: тап по разделу без subTab — всегда возврат на главную
       // раздела. SupportScreen персистит позицию в he_sup_nav_v1 и при ремаунте
       // восстанавливает глубокий каталог — чистим ключ, иначе кнопка «БАДы»
@@ -840,6 +862,22 @@ export default function App() {
   );
   const goRef = useRef(go);
   goRef.current = go;
+
+  // Кнопки «назад/вперёд» строки заголовка Windows-оболочки (Alt+←/→).
+  const desktopBack = useCallback(() => {
+    const prev = navHistoryRef.current?.back() ?? null;
+    if (!prev) return;
+    goRef.current(prev.tab, prev.subTab, { fromHistory: true });
+    setHistoryTick((n) => n + 1);
+  }, []);
+  const desktopForward = useCallback(() => {
+    const next = navHistoryRef.current?.forward() ?? null;
+    if (!next) return;
+    goRef.current(next.tab, next.subTab, { fromHistory: true });
+    setHistoryTick((n) => n + 1);
+  }, []);
+  const canGoBackDesktop = Boolean(navHistoryRef.current?.canBack);
+  const canGoForwardDesktop = Boolean(navHistoryRef.current?.canForward);
 
   // Свайпы между вкладками — ТОЛЬКО APK (порядок PRIMARY_NAV, с анимацией).
   // В Telegram ветка не монтируется вообще.
@@ -1161,6 +1199,10 @@ export default function App() {
           handleNavigateRef.current('profile-settings');
           return;
         }
+        if (launch.target === 'labs') {
+          handleNavigateRef.current('labs');
+          return;
+        }
         if (launch.target === 'reminder' && typeof launch.reminderId === 'number') {
           try {
             sessionStorage.setItem('he:reminder-focus', String(launch.reminderId));
@@ -1374,6 +1416,7 @@ export default function App() {
       <DarkBg />
       <main
         ref={mainRef}
+        data-desktop-tab={isDesktopApp() ? tab : undefined}
         style={{
           position: 'relative',
           // Без z-index: main не должен создавать stacking context, иначе
@@ -1411,20 +1454,23 @@ export default function App() {
             overflow: 'hidden',
           }}
         >
-          {/* Sync + locale toggles (top-right) */}
-          <div
-            style={{
-              position: 'absolute',
-              top: 'calc(var(--tg-safe-top, 0px) + 8px)',
-              right: 8,
-              zIndex: 1000,
-              display: 'flex',
-              gap: 6,
-            }}
-          >
-            <KvSyncButton />
-            <LocaleToggle />
-          </div>
+          {/* Sync + locale toggles (top-right). На Windows они живут в строке
+              заголовка DesktopChrome, поэтому плавающую пару не дублируем. */}
+          {!isDesktopApp() && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 'calc(var(--tg-safe-top, 0px) + 8px)',
+                right: 8,
+                zIndex: 1000,
+                display: 'flex',
+                gap: 6,
+              }}
+            >
+              <KvSyncButton />
+              <LocaleToggle />
+            </div>
+          )}
           {/* Пока открыто пространство атлета — полоса предупреждения сверху. */}
           <DataSpaceBanner />
           <KvErrorBanner />
@@ -1455,7 +1501,7 @@ export default function App() {
       {/* FAB быстрой записи «＋»: вода, тренировка, приём пищи, Календарь,
           Заметки, Журнал. Доступен на обеих платформах (стили — в styles-native
           для APK и в styles.css для web/TG). */}
-      {!appLocked && initialized && (
+      {!appLocked && initialized && !isDesktopApp() && (
         <NativeFab
           // Глобальный FAB не должен перекрывать модалки/футер/viewer и плитки
           // hero на профиле и самостоятельных экранах — там свои действия.
@@ -1481,28 +1527,50 @@ export default function App() {
       {!isNativeApp() && !appLocked && initialized && <WebOfflinePill />}
       {/* Режим тренера: угловая кнопка «в свой профиль» — пока режим включён.
           На самом экране тренера (и на hero профиля) она не нужна. */}
-      {!appLocked && initialized && (
+      {!appLocked && initialized && !isDesktopApp() && (
         <CoachCornerButton hidden={tab === 'coach' || tab === 'profile'} onOpenCoach={() => go('coach')} />
       )}
-      <nav className="tabs" aria-label="Основная навигация">
-        {PRIMARY_NAV.map((item) => (
-          <button
-            key={item.id}
-            data-tab={item.id}
-            data-badge={navBadges[item.id] ?? ''}
-            aria-label={item.label}
-            aria-current={tab === item.id ? 'page' : undefined}
-            className={'nav-btn' + (tab === item.id ? ' active' : '')}
-            onClick={() => go(item.id)}
-            onMouseEnter={() => prefetchScreen(item.id)}
-            onTouchStart={() => prefetchScreen(item.id)}
-            onFocus={() => prefetchScreen(item.id)}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
+      {isDesktopApp() ? (
+        initialized && !appLocked ? (
+          <Suspense fallback={null}>
+            <DesktopChrome
+              activeTab={tab}
+              navBadges={navBadges}
+              onNavigate={handleNavigate}
+              onBack={desktopBack}
+              onForward={desktopForward}
+              canBack={canGoBackDesktop}
+              canForward={canGoForwardDesktop}
+              rightSlot={
+                <>
+                  <KvSyncButton />
+                  <LocaleToggle />
+                </>
+              }
+            />
+          </Suspense>
+        ) : null
+      ) : (
+        <nav className="tabs" aria-label="Основная навигация">
+          {PRIMARY_NAV.map((item) => (
+            <button
+              key={item.id}
+              data-tab={item.id}
+              data-badge={navBadges[item.id] ?? ''}
+              aria-label={item.label}
+              aria-current={tab === item.id ? 'page' : undefined}
+              className={'nav-btn' + (tab === item.id ? ' active' : '')}
+              onClick={() => go(item.id)}
+              onMouseEnter={() => prefetchScreen(item.id)}
+              onTouchStart={() => prefetchScreen(item.id)}
+              onFocus={() => prefetchScreen(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

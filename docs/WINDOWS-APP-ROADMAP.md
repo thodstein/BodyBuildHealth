@@ -1,33 +1,34 @@
 # Windows-версия (Electron) — остатки и план развития
 
-Снимок состояния: **29.12.2026, 20:02 (Asia/Vladivostok)**. Документ дополняет
+Снимок состояния: **30.12.2026** (волна «Precision Console»). Документ дополняет
 [`docs/WINDOWS-APP.md`](WINDOWS-APP.md) (архитектура, подпись §4, проверки §6,
-версии и релиз §7). Здесь — что уже закрыто, что осталось (включая подпись) и
-поэтапный план доработок с критериями приёмки.
+версии и релиз §7) и [`docs/WINDOWS-APP-MASTER-PLAN.md`](WINDOWS-APP-MASTER-PLAN.md)
+(мастер-план продукта/дизайна/внедрения). Здесь — что уже закрыто, что осталось
+(включая подпись) и поэтапный план доработок с критериями приёмки.
 
-## 0. Фактическое состояние на 29.12.2026 20:02
+## 0. Фактическое состояние на 30.12.2026
 
 | Что | Состояние |
 |---|---|
-| Git | `HEAD == origin/main == 510317042` (`1b4e66272` — волна фич, `510317042` — фикс пустой синхронизации напоминаний на PowerShell 5.1) |
-| Релизы GitHub | `v3.0.55`, `v3.0.56`, `v3.0.57` (Latest); в каждом `HealthEngine-Setup-<ver>-windows-x64.exe`, `HealthEngine-<ver>-windows-x64.zip`, `SHA256SUMS-windows.txt`, Windows-секция `<!-- windows-assets -->` в notes |
+| Git | `origin/main` = последний чужой коммит (`dad89a8b7`, training-studios); наша предыдущая волна `27f2f89ad` (blockmap/откат/toast/tinyasr/локальная подпись) в истории; поверх — незакоммиченная волна Precision Console (в этом рабочем дереве) |
+| Релизы GitHub | `v3.0.55`, `v3.0.56`, `v3.0.57` (Latest, неподписанные); в каждом `HealthEngine-Setup-<ver>-windows-x64.exe`, `HealthEngine-<ver>-windows-x64.zip`, `SHA256SUMS-windows.txt`, Windows-секция `<!-- windows-assets -->` в notes. Следующий релиз (3.0.58) — первый с Authenticode (самоподписанный сертификат) и Precision Console |
 | CI | `windows-build` run `52459423117` (3.0.56) и `52466541371` (3.0.57) — success; `Run desktop smoke test` — обязательный гейт; publish сверяет `sha256sum -c` и имена с версией |
 | Установленное приложение | `C:\Users\thods\AppData\Local\Programs\Health Engine` — **3.0.57** (`Health Engine.exe` 3.0.57.0, реестр `DisplayVersion=3.0.57`), запущено; протокол `healthengine://` зарегистрирован в HKCU |
 | Живое автообновление | 3.0.54 → 3.0.55, 3.0.55 → 3.0.56, **3.0.56 → 3.0.57** (ready 80 с, SHA-256 из релиза совпал, установка при выходе `--updated /S --no-force-run`) |
 | userData (`%APPDATA%\Health Engine`) | `update-history.json` (цепочка `available → downloading → verifying → ready → installed 3.0.56→3.0.57 → up-to-date`), `reminder-tasks-status.json` = `{ok:true, expected:0, registered:0, missing:0, error:""}`, `updates/` — сохранены установщики 3.0.56 и 3.0.57 (~1,06 ГБ, копия для отката) |
 | Планировщик Windows | задачи `\HealthEngine\` — 0 (напоминаний нет); реальный сценарий «создано → приложение закрыто → задача сработала headless → запись снята, задача удалена» проверен 29.12 на основном профиле |
-| Подпись Authenticode | **секретов нет** (`gh secret list`: только `ANDROID_*`, `VITE_*`); установщик **неподписан**, SmartScreen предупреждает |
-| Локальные артефакты сборки | `dist-windows/` (1 991,4 МБ) и `dist/` (569,4 МБ) удалены 29.12.2026 20:02; освобождено ~2,50 ГБ на `D:` (`D:` свободно 79,74 ГБ, `C:` — 10,43 ГБ) |
-| Последние проверки | `npm run type-check` чисто; целевой vitest **53 файла / 780 тестов passed**; `cargo test` **40 passed**; `verify:windows-ci` OK; `verify:apk-design` OK; prettier clean; production Vite build + `build-windows.mjs --skip-web` OK; упакованный Electron smoke `PASS` (`console errors: 0`, `page errors: 0`) |
+| Подпись Authenticode | **самоподписанный сертификат заведён** 29.12: секреты `WINDOWS_CERTIFICATE_BASE64`/`WINDOWS_CERTIFICATE_PASSWORD` (CN=Health Engine, O=BodyBuildHealth; thumbprint `443FFDF739B306DF7EEFEDAC8AEF4B94E0DC188B`, до 2031-12-29), публичный `scripts/health-engine-codesign.cer`; CI временно доверяет сертификату на раннере и проверяет `Valid`; для SmartScreen на чужих ПК по-прежнему нужен сертификат УЦ (§2.1) |
+| Локальные артефакты сборки | `dist/` пересобран под Precision Console (30.12, `styles-desktop-*.css` 44,7 КБ, `DesktopChrome` 40,2 КБ raw / 12,3 КБ gzip, `DesktopHome` — отдельный чанк); `dist-windows/`: `HealthEngine-Setup-3.0.54-windows-x64.exe` 560 193 001 Б (без подписи локально), portable ZIP 607 276 599 Б, `.blockmap` 582 999 Б; в `app.asar` входит `desktop/windows-shell.cjs` |
+| Последние проверки | 30.12: `npm run type-check` чисто (exit 0); целевой vitest **78 файлов / 1132 теста passed** (включая 5 новых core- и 5 UI-наборов Precision Console); `cargo test` **40 passed**; `verify:windows-ci` OK; `verify:apk-design` OK; prettier clean; production Vite build + `build-windows.mjs --skip-web` OK; упакованный Electron smoke `PASS` (59 `ok`, 0 `FAIL`, `console errors: 0`, `page errors: 0`) |
 
 ## 0.1. Статус выполнения плана (волна 29.12.2026, вечер)
 
 | Пункт | Статус | Чем подтверждено / причина |
 |---|---|---|
-| 1.1 OV/EV сертификат → секреты | **Внешний блокер** | `gh secret list` — нет `WINDOWS_CERTIFICATE_*`; код/док готовы |
+| 1.1 OV/EV сертификат → секреты | **Внешний блокер (самоподписанный уже в CI)** | секреты `WINDOWS_CERTIFICATE_*` теперь заняты самоподписанным сертификатом; для доверия на чужих ПК/репутации SmartScreen нужен OV/EV или Azure Trusted Signing (§2.1) |
 | 1.2 Azure Trusted Signing | **Внешний блокер** | нет учётной записи Azure/сертификата; ветка не добавлялась |
-| 1.3 Самоподписанная подпись для личного ПК | **Сделано** | `scripts/sign-windows-local.ps1` + `npm run sign:windows:local`; проверено на ПК (`create`→`sign`→`verify` = `Valid`→`remove`, чистка хранилищ) |
-| 1.4 Документация подписи | **Сделано** | `docs/WINDOWS-APP.md` §4.0 (самоподписанный вариант) |
+| 1.3 Самоподписанная подпись (личный ПК + CI) | **Сделано** | `scripts/sign-windows-local.ps1` (`CN=Health Engine, O=BodyBuildHealth`, PFX в `.signing-local/`, пароль в `pfx-password.txt`); тот же PFX в GitHub Secrets; `Prepare signing certificate` импортирует публичную часть в `LocalMachine\Root`/`TrustedPublisher` раннера; публичный `.cer` в репо и в релизе; проверено на ПК (`create`→`sign`→`verify` = `Valid`→`remove`, чистка хранилищ) |
+| 1.4 Документация подписи | **Сделано** | `docs/WINDOWS-APP.md` §4.0/§4.2 (самоподписанный вариант, доверие на ПК, ротация) |
 | 2.1 Таймаут Authenticode 60 с + повтор | **Сделано** | `desktop/updater.cjs`, тесты `desktop-updater.test.ts` |
 | 2.2 Уменьшение размера | **Сделано (локали; сжатие оценено)** | `electronLanguages: ['ru','en-US']` (в `win-unpacked` только 2 локали). `compression: 'maximum'` проверен замером: NSIS 524,8 vs 531,0 МБ (−1,5%) при многократно большем времени сборки (zip 580→385 МБ — вторичный артефакт) → оставлен `normal`. Вынос медиапака отдельно не делался (риск потери офлайн-функций, 211 МБ `exercise-catalog-media` — основной кандидат на будущее) |
 | 2.3 Дифференциальные обновления | **Сделано** | `desktop/blockmap.cjs` + Range-загрузка в `updater.cjs`; e2e: 100 КиБ из 300 КиБ по Range, 0 полных GET; blockmap публикуется workflow |
@@ -45,6 +46,20 @@
 | 4.3 Релизный процесс | **Сделано** | blockmap в `SHA256SUMS`/ассетах/notes; чек-лист в §7 `docs/WINDOWS-APP.md` |
 | 4.4 Troubleshooting/документация | **Сделано** | `docs/WINDOWS-APP.md` обновлён (обновления/откат/blockmap/напоминания/диктовка/видео/подпись/проверки) |
 | 4.5 Мониторинг | **Отложено (осознанно)** | без внешнего бэкенда; локальные журналы (`update-history.json`, `reminder-tasks-log.json`, `diagnose:windows`) достаточны |
+
+## 0.2. Волна 30.12 — Precision Console (Windows-only редизайн и навигация ПК)
+
+| Пункт | Статус | Чем подтверждено |
+|---|---|---|
+| Своя строка заголовка 48px (titleBarOverlay, история назад/вперёд, Ctrl+K-триггер, быстрый ввод, тема) | **Сделано** | `desktop/main.cjs` (`titleBarStyle: 'hidden'` + `titleBarOverlay`), `DesktopTitleBar.tsx`, `App.tsx` (история `desktop-nav-history.ts`), IPC `he:set-titlebar-theme`; e2e smoke проверяет title bar 48px, историю, тему |
+| Сгруппированный сайдбар (Обзор/Тренировки/Здоровье/Личное + футер), адаптив 1008/721–1007/≤720 | **Сделано** | `DesktopSidebar.tsx`, `src/styles-desktop.css`; e2e: группы, рельс 68px, `Ctrl+B` |
+| Командная палитра Ctrl+K (37 команд, нечёткий поиск, недавние, быстрый ввод) | **Сделано** | `desktop-command-palette.ts` (14+14 тестов), `DesktopCommandPalette.tsx`; e2e: Ctrl+K → «анализ» → Enter → «Анализы» |
+| Горячие клавиши (Ctrl+1..7, Alt+←/→, Ctrl+, F1) | **Сделано** | `desktop-shortcuts.ts` (7 тестов), `DesktopShortcutsDialog.tsx`; e2e: Ctrl+1, F1 |
+| «Пульт» на Главной вместо мобильного hero | **Сделано** | `src/core/desktop-home-data.ts` (16 тестов), `DesktopHome.tsx` (21 тест), desktop-only чанк из `DashboardScreen.tsx` |
+| Hub-страницы без постеров (Тренинг/Питание/Анализы/Риски/Фарма/БАДы/Профиль) | **Сделано** | `src/styles-desktop.css` (скрыты постеры/подложки, сетка `auto-fit minmax(300px,1fr)`, выравнивание по верху) |
+| Windows-интеграции: Jump List, прогресс обновления в панели задач, overlay темы | **Сделано** | `desktop/windows-shell.cjs` (30 тестов), `desktop/main.cjs`; цель deep link `labs` |
+| Мастер-план (продукт, дизайн, фичи, фазы, QA) | **Сделано** | `docs/WINDOWS-APP-MASTER-PLAN.md` (416 строк, ссылки на Fluent/title bar/NavigationView/Electron/OSS) |
+| Phase 2–3 (глобальный поиск по данным, workspace-вкладки, кастомизация пульта, thumbar/overlay icon, Windows Hello, MSIX/WNS) | **Запланировано** | см. `docs/WINDOWS-APP-MASTER-PLAN.md` §6 (ID W2-*/W3-*, критерии приёмки) |
 
 ## 1. Что уже закрыто
 
@@ -91,26 +106,33 @@
 
 ## 2. Что осталось
 
-### 2.1. Подпись Authenticode (внешний блокер, P0)
+### 2.1. Подпись Authenticode (самоподписанный сертификат добавлен; для чужих ПК нужен УЦ)
 
-- В GitHub нет секретов `WINDOWS_CERTIFICATE_BASE64` / `WINDOWS_CERTIFICATE_PASSWORD`
-  (`gh secret list` содержит только `ANDROID_*` и `VITE_*`), поэтому все релизы
-  (v3.0.55–v3.0.57) собраны **неподписанными**. SmartScreen при ручном запуске
-  установщика из браузера показывает предупреждение; автообновление при этом
-  проверяет SHA-256 из `SHA256SUMS-windows.txt` и отклоняет `HashMismatch`/
-  `NotTrusted`, допуская `NotSigned` с пометкой в UI.
-- **Что уже готово**: workflow (`Guard Windows signing secrets`, `Prepare signing
-  certificate`, сборка signed/unsigned, `Verify Windows artifacts and Authenticode
-  signature` с обязательным `Valid` при подписи, пометка в notes), локальная
-  подпись через `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD`, `scripts/signing-setup.ps1`
-  / `scripts/signing-setup.cmd` для загрузки секретов, документация §4.
-- **Что нужно от пользователя**: выбрать вариант сертификата (см. план, этап 1) и
-  добавить секреты. Код для платного OV/EV-сертификата менять не нужно.
+- **Сделано 29.12:** в GitHub-секреты `WINDOWS_CERTIFICATE_BASE64` /
+  `WINDOWS_CERTIFICATE_PASSWORD` заведён самоподписанный Code Signing сертификат
+  `CN=Health Engine, O=BodyBuildHealth` (thumbprint
+  `443FFDF739B306DF7EEFEDAC8AEF4B94E0DC188B`, до 2031-12-29). Публичная часть —
+  `scripts/health-engine-codesign.cer` (прикладывается к релизу как
+  `HealthEngine-code-signing.cer`). `Prepare signing certificate` проверяет пароль
+  и временно импортирует сертификат в `LocalMachine\Root`/`TrustedPublisher`
+  раннера, поэтому гейт `Valid` проходит; установщик, `Health Engine.exe` и
+  portable ZIP-содержимое подписаны Authenticode. Релизы v3.0.55–v3.0.57 (и
+  локальная сборка 3.0.54) — ещё неподписанные; первый подписанный релиз — 3.0.58.
+- **Остаётся внешним блокером:** сертификат УЦ (OV/EV) или Azure Trusted Signing
+  для репутации SmartScreen и доверия на чужих ПК. Код и workflow готовы: нужно
+  заменить значения секретов `WINDOWS_CERTIFICATE_*` (и обновить `.cer`).
+- **Как убрать «Неизвестный издатель» на своём ПК:** установить
+  `scripts\health-engine-codesign.cer` в «Доверенные корневые центры» и
+  «Доверенные издатели» (`certutil -user -addstore Root ...` +
+  `-addstore TrustedPublisher ...`, см. `docs/WINDOWS-APP.md` §4.2). Автообновление
+  и без доверия работает: недоверенная подпись даёт `UnknownError` → `unknown`
+  (допускается), отклоняются только `HashMismatch`/`NotTrusted`.
 
 ### 2.2. Внешние и платформенные ограничения (актуально после волны 29.12)
 
-- **Подпись**: см. 2.1 — единственный внешний блокер релизного уровня (нет
-  сертификата/секретов). Локальная самоподписанная подпись: `scripts/sign-windows-local.ps1`.
+- **Подпись**: самоподписанный сертификат заведён в CI (§2.1); для SmartScreen на
+  чужих ПК по-прежнему нужен сертификат УЦ. Локальная подпись:
+  `scripts/sign-windows-local.ps1` (тот же сертификат, PFX в `.signing-local/`).
 - **Распознаватели речи Windows**: на этом ПК `System.Speech.Recognition` вернул 0
   распознавателей (нет языкового пакета «Речь Windows»); диктовка работает через
   встроенный офлайн-движок **tinyasr** (WASM + модель en-ru-uk, `public/tinyasr/`),

@@ -176,6 +176,7 @@ export interface DesktopApi {
   getDesktopSettings?(): Promise<DesktopSettings | null>;
   setDesktopSettings?(patch: Partial<DesktopSettings>): Promise<DesktopSettings | null>;
   setWakeLock?(active: boolean): Promise<boolean>;
+  setTitleBarTheme?(theme: string): Promise<boolean>;
   onWindowVisibility?(callback: (state: 'visible' | 'hidden') => void): () => void;
   getIdleSeconds?(): Promise<number>;
   onSystemLock?(callback: () => void): () => void;
@@ -533,6 +534,20 @@ export async function desktopSetWakeLock(active: boolean): Promise<boolean> {
   if (!api?.setWakeLock) return false;
   try {
     return (await api.setWakeLock(active === true)) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Цвета нативной Window Controls Overlay (кнопки окна в кастомной строке
+ * заголовка) под тему приложения. Main проверяет значение по белому списку.
+ */
+export async function desktopSetTitleBarTheme(theme: 'dark' | 'light' | 'amoled' | string): Promise<boolean> {
+  const api = readApi();
+  if (!api?.setTitleBarTheme) return false;
+  try {
+    return (await api.setTitleBarTheme(String(theme || 'dark'))) === true;
   } catch {
     return false;
   }

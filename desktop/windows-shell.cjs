@@ -1,0 +1,150 @@
+'use strict';
+
+/**
+ * windows-shell.cjs — интеграция Windows-версии с оболочкой ОС (desktop/main.cjs).
+ *
+ * Чистый CommonJS без внешних зависимостей: цветовая палитра кнопок окна
+ * (`titleBarOverlay` Electron), список задач Jump List (панель задач Windows,
+ * `app.setUserTasks`) и прогресс обновления на кнопке панели задач
+ * (`win.setProgressBar`). Ошибки оболочки не выбрасываются наружу: функции
+ * применения возвращают boolean и молча деградируют на других платформах.
+ *
+ * Цели Jump List сверены с `desktop/deep-links.cjs` (ALLOWED_TARGETS) и
+ * `src/core/desktop-deep-link-target.ts`: формат `healthengine://open?target=…`
+ * поддерживают `training`, `nutrition_add` (открывает «Питание» → «Добавить
+ * еду»), `labs` (дневник анализов) и `notes`.
+ */
+
+const TITLEBAR_HEIGHT = 48;
+
+const TITLEBAR_COLORS = Object.freeze({
+  dark: Object.freeze({ color: '#080d16', symbolColor: '#e8eff8' }),
+  light: Object.freeze({ color: '#f3f5f8', symbolColor: '#1b2430' }),
+});
+
+// Поля объекта Task для Electron `app.setUserTasks`: program/arguments/iconPath/
+// iconIndex/title/description. Цели arguments — см. комментарий в шапке файла.
+const JUMP_LIST_ENTRIES = Object.freeze([
+  Object.freeze({
+    title: 'Тренировка',
+    description: 'Открыть тренировки',
+    arguments: 'healthengine://open?target=training',
+  }),
+  Object.freeze({
+    title: 'Записать приём пищи',
+    description: 'Открыть дневник питания',
+    arguments: 'healthengine://open?target=nutrition_add',
+  }),
+  Object.freeze({
+    title: 'Анализы',
+    description: 'Открыть дневник анализов',
+    arguments: 'healthengine://open?target=labs',
+  }),
+  Object.freeze({
+    title: 'Заметки',
+    description: 'Открыть заметки',
+    arguments: 'healthengine://open?target=notes',
+  }),
+]);
+
+/**
+ * Палитра `titleBarOverlay` для темы окна. Светлая — только при `theme === 'light'`;
+ * тёмная/неизвестная/пустая тема дают тёмную палитру (та же, что фон окна `#080d16`).
+ */
+function titleBarOverlayForTheme(theme) {
+  const palette = theme === 'light' ? TITLEBAR_COLORS.light : TITLEBAR_COLORS.dark;
+  return { color: palette.color, symbolColor: palette.symbolColor, height: TITLEBAR_HEIGHT };
+}
+
+/**
+ * 4 задачи Jump List для `app.setUserTasks`. `program`/`iconPath` по умолчанию —
+ * текущий исполняемый файл (`process.execPath`); пути можно переопределить.
+ */
+function buildJumpListTasks(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const execPath = typeof opts.execPath === 'string' && opts.execPath.trim() ? opts.execPath : process.execPath;
+  const iconPath = typeof opts.iconPath === 'string' && opts.iconPath.trim() ? opts.iconPath : process.execPath;
+  return JUMP_LIST_ENTRIES.map((entry) => ({
+    program: execPath,
+    arguments: entry.arguments,
+    iconPath,
+    iconIndex: 0,
+    title: entry.title,
+    description: entry.description,
+  }));
+}
+
+/**
+ * Применяет Jump List в Windows. Возвращает true только при успешной записи
+ * задач; на не-win32, без `app.setUserTasks` и при ошибке — false.
+ */
+function applyJumpList(app, options = {}) {
+  try {
+    if (process.platform !== 'win32') return false;
+    if (!app || typeof app.setUserTasks !== 'function') return false;
+    return Boolean(app.setUserTasks(buildJumpListTasks(options)));
+  } catch {
+    return false;
+  }
+}
+
+function clampUnit(value) {
+  return Math.min(1, Math.max(0, value));
+}
+
+/**
+ * Прогресс обновления для панели задач по статусу main.cjs.
+ *
+ * `status.phase` принимает значения updater.cjs PUBLIC_PHASES: idle, checking,
+ * up-to-date, available, downloading, verifying, ready, installing, error
+ * (отдельной фазы `not-available` нет — «обновлений нет» это `up-to-date`).
+ * `status.percent` — доля 0..1 (updater.publicStatus и onProgress в main.cjs
+ * уже ограничивают её диапазоном 0..1), поэтому значение передаётся в
+ * `setProgressBar` как есть, с защитным клампом.
+ *
+ * null — прогресс не показывать (снять панель, `setProgressBar(-1)`).
+ */
+function taskbarProgressForUpdate(status) {
+  if (!status || typeof status !== 'object') return null;
+  const phase = typeof status.phase === 'string' ? status.phase : '';
+  if (phase === 'downloading') {
+    if (!Number.isFinite(status.percent)) return { value: 2, mode: 'indeterminate' };
+    return { value: clampUnit(status.percent), mode: 'normal' };
+  }
+  if (phase === 'verifying' || phase === 'installing') return { value: 1, mode: 'normal' };
+  if (phase === 'ready') return { value: 1, mode: 'paused' };
+  if (phase === 'error') return { value: 1, mode: 'error' };
+  return null;
+}
+
+/**
+ * Применяет прогресс обновления к окну (`win.setProgressBar`). Разрушенное или
+ * отсутствующее окно, а также ошибка вызова → false. Опции режима передаются
+ * только когда режим задан и не равен 'normal' (Electron принимает `mode` в
+ * объекте опций); для `normal` второй аргумент — undefined.
+ */
+function applyTaskbarProgress(win, status) {
+  if (!win) return false;
+  try {
+    if (typeof win.isDestroyed === 'function' && win.isDestroyed()) return false;
+    const progress = taskbarProgressForUpdate(status);
+    if (progress === null) {
+      win.setProgressBar(-1);
+      return true;
+    }
+    const options = progress.mode && progress.mode !== 'normal' ? { mode: progress.mode } : undefined;
+    win.setProgressBar(progress.value, options);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+module.exports = {
+  TITLEBAR_HEIGHT,
+  titleBarOverlayForTheme,
+  buildJumpListTasks,
+  applyJumpList,
+  taskbarProgressForUpdate,
+  applyTaskbarProgress,
+};

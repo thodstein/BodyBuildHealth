@@ -1,0 +1,102 @@
+/**
+ * DesktopTitleBar.tsx — верхняя панель Windows-версии (Precision Console).
+ *
+ * Слева: марка, история назад/вперёд и контекст активного раздела.
+ * Центр: триггер палитры команд (Ctrl+K). Справа: слот приложения, быстрое
+ * действие и распорка под системные кнопки окна.
+ */
+
+import React from 'react';
+import { pick, useLocale } from '../../data/interactions-labels';
+import { DesktopIcon } from './DesktopIcons';
+
+export interface DesktopTitleBarProps {
+  activeLabel: string;
+  activeLabelEn?: string;
+  onOpenPalette: () => void;
+  onBack: () => void;
+  onForward: () => void;
+  canBack: boolean;
+  canForward: boolean;
+  onQuickAdd: () => void;
+  rightSlot?: React.ReactNode;
+}
+
+export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
+  activeLabel,
+  activeLabelEn,
+  onOpenPalette,
+  onBack,
+  onForward,
+  canBack,
+  canForward,
+  onQuickAdd,
+  rightSlot,
+}) => {
+  const locale = useLocale();
+  const enActive = activeLabelEn && activeLabelEn.trim().length > 0 ? activeLabelEn : activeLabel;
+  const contextLabel = pick(locale, activeLabel, enActive);
+  const backLabel = pick(locale, 'Назад', 'Back');
+  const forwardLabel = pick(locale, 'Вперёд', 'Forward');
+  const paletteLabel = pick(locale, 'Поиск и команды', 'Search and commands');
+  const quickAddLabel = pick(locale, 'Быстрое действие', 'Quick action');
+
+  return (
+    <header className="d-titlebar" role="banner" data-desktop="titlebar">
+      <div className="d-titlebar-left">
+        <span className="d-titlebar-logo">
+          <DesktopIcon name="brand" size={20} />
+        </span>
+        <span className="d-titlebar-name">Health Engine</span>
+        <span className="d-titlebar-sep" aria-hidden="true" />
+        <button
+          type="button"
+          className="d-titlebar-btn"
+          onClick={onBack}
+          disabled={!canBack}
+          aria-label={backLabel}
+          title={`${backLabel} (Alt+←)`}
+        >
+          <DesktopIcon name="back" size={16} />
+        </button>
+        <button
+          type="button"
+          className="d-titlebar-btn"
+          onClick={onForward}
+          disabled={!canForward}
+          aria-label={forwardLabel}
+          title={`${forwardLabel} (Alt+→)`}
+        >
+          <DesktopIcon name="forward" size={16} />
+        </button>
+        <span className="d-titlebar-context">{contextLabel}</span>
+      </div>
+
+      <button
+        type="button"
+        className="d-command-trigger"
+        onClick={onOpenPalette}
+        aria-label={paletteLabel}
+        aria-keyshortcuts="Control+K"
+      >
+        <DesktopIcon name="search" size={16} />
+        <span className="d-command-trigger-label">{paletteLabel}</span>
+        <kbd className="d-command-trigger-kbd">Ctrl K</kbd>
+      </button>
+
+      <div className="d-titlebar-right">
+        {rightSlot}
+        <button
+          type="button"
+          className="d-titlebar-btn d-titlebar-add"
+          onClick={onQuickAdd}
+          aria-label={quickAddLabel}
+          title={quickAddLabel}
+        >
+          <DesktopIcon name="plus" size={16} />
+        </button>
+        <span className="d-titlebar-wc" aria-hidden="true" />
+      </div>
+    </header>
+  );
+};

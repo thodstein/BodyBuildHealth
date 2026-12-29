@@ -35,6 +35,7 @@ const ALLOWED_TARGETS = [
   'calendar',
   'notes',
   'home',
+  'labs',
   // Desktop-цели (уведомления/системные ссылки Windows):
   'settings',
   'reminder',

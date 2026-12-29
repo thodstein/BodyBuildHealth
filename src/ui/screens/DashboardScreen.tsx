@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { useProfileRefresh } from '../../core/profile-manager';
 import { getAppPlatform } from '../../core/app-platform';
 import { DashboardNative } from './DashboardScreen.native';
+
+/** Windows desktop: «Пульт» — отдельный desktop-only чанк (web/APK его не грузят). */
+const DesktopHome = React.lazy(() => import('../desktop/DesktopHome'));
 import { HeroImg } from '../HeroImg';
 import { getSymptomDiaryStats } from '../../engines/symptom-diary.engine';
 import { getAdherenceStats } from '../../engines/symptom-adherence.engine';
@@ -108,8 +111,16 @@ export const DashboardScreen: React.FC<Props> = ({ onNavigate }) => {
     } catch {}
   }, []);
 
-  // APK: PRO-домашний экран. Telegram/web — Athletic Precision hero.
-  const isNative = getAppPlatform() === 'native';
+  // APK: PRO-домашний экран. Windows: «Пульт» (DesktopHome). Telegram/web — Athletic Precision hero.
+  const platform = getAppPlatform();
+  if (platform === 'desktop') {
+    return (
+      <Suspense fallback={<div className="screen dashboard" data-desktop="home-loading" />}>
+        <DesktopHome onNavigate={(target) => onNavigate?.(target as ScreenId)} />
+      </Suspense>
+    );
+  }
+  const isNative = platform === 'native';
 
   return isNative ? (
     <DashboardNative onNavigate={onNavigate} />

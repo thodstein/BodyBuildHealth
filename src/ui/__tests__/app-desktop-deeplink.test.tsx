@@ -54,6 +54,9 @@ vi.mock('../../core/desktop-bridge', () => ({
   desktopOnLockNow: () => () => {},
   desktopOnSystemLock: () => () => {},
   desktopOnWindowVisibility: () => () => {},
+  desktopSetTitleBarTheme: async () => true,
+  desktopInfoSync: () => null,
+  desktopCheckUpdate: async () => null,
 }));
 
 vi.mock('../../core/desktop-lock', () => ({
@@ -89,7 +92,9 @@ vi.mock('../../core/notifications', () => ({
 
 vi.mock('../../data/interactions-labels', () => ({
   setLocale: () => {},
+  getLocale: () => 'ru',
   useLocale: () => 'ru',
+  pick: (_locale: string, ru: unknown) => ru,
 }));
 
 vi.mock('../screens/DashboardScreen', () => ({ DashboardScreen: () => null }));
@@ -378,7 +383,7 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
       await Promise.resolve();
     });
 
-    expect(activeTab()).toBe('home');
+    await waitFor(() => expect(activeTab()).toBe('home'));
     expect(h.syncAllWidgets).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(SUMMARY_PERIOD_KEY)).toBeNull();
   });

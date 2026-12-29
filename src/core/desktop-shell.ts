@@ -10,7 +10,7 @@
  * через preload (window.heDesktop.onToggleNav → IPC he:toggle-nav).
  */
 
-import { desktopOnToggleNav } from './desktop-bridge';
+import { desktopOnToggleNav, desktopSetTitleBarTheme } from './desktop-bridge';
 
 export const DESKTOP_NAV_STORAGE_KEY = 'he_desktop_nav_collapsed_v1';
 export const DESKTOP_NAV_COLLAPSED_CLASS = 'app-desktop-nav-collapsed';
@@ -32,6 +32,18 @@ function rootElement(): HTMLElement | null {
 /** Текущее состояние панели (класс на <html>). */
 export function isDesktopNavCollapsed(): boolean {
   return Boolean(rootElement()?.classList.contains(DESKTOP_NAV_COLLAPSED_CLASS));
+}
+
+/**
+ * Тема приложения для кнопок окна (Window Controls Overlay): 'light' только
+ * при data-theme="light", иначе тёмная палитра.
+ */
+export function desktopThemeForTitleBar(): 'dark' | 'light' {
+  try {
+    return rootElement()?.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
 }
 
 function readStoredCollapsed(): boolean {
@@ -107,6 +119,18 @@ export function initDesktopShell(): () => void {
     toggleDesktopNav();
   });
 
+  // Кнопки окна (свернуть/развернуть/закрыть) рисует Windows поверх нашей
+  // строки заголовка — синхронизируем их цвета с темой приложения.
+  const applyTitleBarTheme = () => {
+    void desktopSetTitleBarTheme(desktopThemeForTitleBar());
+  };
+  applyTitleBarTheme();
+  let themeObserver: MutationObserver | null = null;
+  if (typeof MutationObserver !== 'undefined') {
+    themeObserver = new MutationObserver(applyTitleBarTheme);
+    themeObserver.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
   // React монтирует nav.tabs уже после bootstrap: один раз проставляем id и
   // title (подсказки в свёрнутом иконочном рельсе), затем отключаем наблюдатель.
   let observer: MutationObserver | null = null;
@@ -116,7 +140,8 @@ export function initDesktopShell(): () => void {
     if (nav.id !== DESKTOP_NAV_ID) nav.id = DESKTOP_NAV_ID;
     nav.querySelectorAll<HTMLElement>('.nav-btn').forEach((item) => {
       const label = item.getAttribute('aria-label');
-      if (label && item.getAttribute('title') !== label) item.setAttribute('title', label);
+      // Свой title (с подсказкой шортката) не затираем — только если пустой.
+      if (label && !item.getAttribute('title')) item.setAttribute('title', label);
     });
     return true;
   };
@@ -136,6 +161,8 @@ export function initDesktopShell(): () => void {
     button?.remove();
     observer?.disconnect();
     observer = null;
+    themeObserver?.disconnect();
+    themeObserver = null;
     offMenu();
   };
 }

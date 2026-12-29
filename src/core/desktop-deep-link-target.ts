@@ -18,7 +18,7 @@ import type { WidgetTarget } from './widget-bridge';
 export type DesktopSummaryPeriod = 'week' | 'month' | 'year' | 'all' | '';
 
 /** Цели desktop deep-link: виджеты Android (WidgetTarget) + Windows-цели. */
-export type DesktopDeepLinkTarget = WidgetTarget | 'settings' | 'reminder';
+export type DesktopDeepLinkTarget = WidgetTarget | 'settings' | 'reminder' | 'labs';
 
 /** Запуск, который применяет App (общий формат виджетов APK и deep-link Windows). */
 export interface WidgetLaunchInput {
@@ -57,6 +57,7 @@ export const DESKTOP_DEEP_LINK_TARGETS: readonly DesktopDeepLinkTarget[] = [
   'calendar',
   'notes',
   'home',
+  'labs',
   'settings',
   'reminder',
 ];

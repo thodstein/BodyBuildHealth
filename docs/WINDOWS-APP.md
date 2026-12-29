@@ -112,47 +112,56 @@ Windows — отдельная платформа `desktop`.
 проверяет `npm run verify:windows-ci` (Rust guard: нет нескоупленных правил,
 нет статического импорта в `main.tsx`, нет сырых accent-hex).
 
-Что меняется только в Windows-версии (при ширине окна ≥ 900px):
+Направление **Precision Console** (полный план — `docs/WINDOWS-APP-MASTER-PLAN.md`):
+настольная оболочка вместо мобильного UI с CSS-надстройками. Windows-only
+компоненты лежат в `src/ui/desktop/` и подключаются лениво только при
+`platform === 'desktop'` (APK/iOS/web их не получают).
 
-- **Боковая навигация** 224px (240px на ≥ 1500px) вместо нижнего мобильного
-  дока: вертикальный список вкладок с брендом `HEALTH ENGINE` и подписью
-  `Windows desktop`, hover/active-состояния, бейджи; `main` получает
-  `transform: translateZ(0)`, поэтому все внутренние `position: fixed`
-  экраны/оверлеи приложения автоматически живут в контентной области справа
-  от сайдбара, а не перекрывают его.
-- **Сворачиваемая навигация (только Windows)**: кнопка `.desktop-nav-toggle`
-  вверху справа (или «Вид → Свернуть / развернуть навигацию», `Ctrl+B`)
-  сжимает сайдбар в иконочный рельс 64px — контентная область сразу
-  расширяется на +160px (при 1440px: 1216 → 1376px), подписи скрываются,
-  остаются иконки с `title`/`aria-label`, бейдж-точки; повторный клик/`Ctrl+B`
-  возвращает панель. Выбор запоминается в `localStorage`
-  (`he_desktop_nav_collapsed_v1`). Логика — в отдельном desktop-only чанке
-  `src/core/desktop-shell.ts` (динамический импорт из `main.tsx` только при
-  `platform === 'desktop'`), кнопка создаётся вне React-дерева; пункт меню
-  шлёт IPC `he:toggle-nav` через `window.heDesktop.onToggleNav`. При ширине
-  окна < 900px кнопка скрыта, работает штатный мобильный нижний док.
-- **Hero-экраны всех разделов** (Тренинг, Питание, Лаборатория, Риски,
-  Фарма, Поддержка, Главная, Профиль): полноразмерный постер вынесен
-  отдельным слоем справа (`object-fit: contain`, высота `calc(100% - 32px)`,
-  ничего не обрезается — портретные 9:16 и квадрат видны целиком),
-  а левая часть страницы под контентом заполняется размытой копией того же
-  постера (`::before`, `background-size: cover`, blur 46px, затемняющий
-  градиент слева) — фон в тон каждому разделу, без пустого чёрного поля;
-  контент выровнен по верху (не «висит посередине»);
-  карточки разделов — сетка 2×N, крупная типографика `clamp(32–44px)`,
-  читаемые описания без обрезки clamp'ом, hover карточек. На главной русский
-  заголовок/подзаголовок скрыт: как в APK, заголовок — английский
-  `Anabolic Insight / More information. Fewer mistakes.` с самого постера
-  (`hero-main.webp`), плюс быстрый доступ.
-- **Контентные экраны**: ограничена ширина контента (1320–1400px) и заданы
-  отступы 28/32/40px; увеличены заголовки/микро-лейблы; подняты шрифты
-  полей ввода; тонкие скроллбары; обновлены `.labs-bottomtabs` (плавающий
-  док), верхние панели разделов (резерв справа под Sync/EN), `pharma-head`,
-  `nutrition-tabs-head/body`, `labs-body`, `risk-body`, support- и
-  training-контент, статьи.
-- **Нативное меню/хоткеи** (`Ctrl+C/V`, масштаб, полный экран, F5) остаются
-  из Electron; при сужении окна < 900px включается штатная мобильная
-  web-раскладка, чтобы окно можно было использовать и в узком виде.
+- **Своя строка заголовка 48px** (`DesktopTitleBar`, Electron 45
+  `titleBarStyle: 'hidden'` + `titleBarOverlay` — нативные свернуть/развернуть/
+  закрыть рисует Windows поверх нашей строки, drag-region
+  `-webkit-app-region`). Слева: знак `Health Engine`, кнопки истории
+  «назад/вперёд» (стек `desktop-nav-history.ts`), контекст текущего раздела;
+  по центру — командный триггер «Поиск и команды · Ctrl K»; справа — синк,
+  переключатель языка, «+» (быстрый ввод). Цвета кнопок окна следуют теме
+  (`he:set-titlebar-theme` → `win.setTitleBarOverlay`, тёмная/светлая палитра).
+- **Сгруппированный сайдбар** (`DesktopSidebar`): «Обзор» (Главная),
+  «Тренировки» (Тренинг, Питание), «Здоровье» (Анализы, Риски, Фарма, БАДы),
+  «Личное» (Профиль, Заметки, Календарь, Журнал, AI-коуч), футер (Статьи,
+  Магазин, Настройки, версия/локальность). Ширина 244px; `Ctrl+B` или кнопка
+  `.desktop-nav-toggle` (меню «Вид») сжимает в иконочный рельс 68px
+  (`localStorage he_desktop_nav_collapsed_v1`); `main` получает
+  `margin-left`/`margin-top` + `transform: translateZ(0)`, поэтому все
+  внутренние `position: fixed` экраны/оверлеи автоматически живут в
+  контентной области под строкой заголовка и справа от сайдбара.
+  Адаптивность по Fluent NavigationView: ≥1008px — развёрнутый, 721–1007px —
+  автоматический рельс, ≤720px — горизонтальный нижний док.
+- **Командная палитра `Ctrl+K`** (`DesktopCommandPalette`): 37 команд
+  (`desktop-command-palette.ts`) — разделы, быстрые действия (приём пищи, вес,
+  давление, сон, инъекции, кардио, симптомы, БАДы, курс, отчёты), системные
+  (свернуть навигацию, тема, язык, горячие клавиши, проверка обновлений).
+  Нечёткий поиск (подпоследовательность в пределах слова), группы с лучшим
+  совпадением первыми, «Недавние» (localStorage `he_desktop_recent_commands_v1`),
+  клавиатура ↑↓/Enter/Esc, режим быстрого действия из «+» в заголовке.
+- **Горячие клавиши** (`F1` — диалог-шпаргалка): `Ctrl+1..7` — разделы,
+  `Ctrl+,` — настройки, `Alt+←/→` — история, `Ctrl+B` — сайдбар,
+  `Ctrl+K`/`Ctrl+P` — палитра, `F1` — список клавиш.
+- **«Пульт» на Главной** (`DesktopHome`, desktop-only чанк из
+  `DashboardScreen`): приветствие и дата, 6 KPI (калории, белок, вода,
+  тренировки за 7 дней, приверженность, симптомы), напоминания на сегодня,
+  столбчатый график питания за 7 дней, последняя тренировка, блок контроля
+  (симптомы/приверженность/серия/предупреждения взаимодействий) и быстрые
+  действия. Данные — `desktop-home-data.ts` (только чтение локальных
+  движков, честные нули и пустые состояния).
+- **Hub-страницы без постеров** (Тренинг, Питание, Анализы, Риски, Фарма,
+  БАДы, Профиль): полноразмерные картинки и градиентные подложки скрыты,
+  контент выровнен по верху, заголовок + подзаголовок + сетка карточек
+  `repeat(auto-fit, minmax(300px, 1fr))` на всю ширину (до 1240px),
+  hover-состояния, стрелки-аффордансы. Верхние панели разделов
+  (`tp-head`/`nutrition-tabs-head`/`labs-topnav`/`risk-topnav`/`pharma-head`/
+  `support-topbar`) — без мобильных отступов, с тонкой линией.
+- **Контентные экраны**: ширина 1320px, отступы 28–36px, тонкие скроллбары,
+  `labs-bottomtabs` как плавающий док, единая типографика.
 - **APK и iOS не затронуты**: их разметка/контент не менялись, мобильные
   стили (`styles-native*.css`) не переопределяются — desktop-правила не
   попадают в их бандлы и не матчатся без класса `html.app-desktop`.
@@ -340,7 +349,8 @@ Windows — отдельная платформа `desktop`.
   `healthengine://open?target=<цель>&day=<n>&exercise=<имя>&period=<week|month|year|all>`
   (также короткая форма `healthengine://<цель>`); цели те же, что у виджетов
   Android (`training`, `training_run`, `training_summary`, `training_exercise`,
-  `nutrition_add`, `nutrition_scan`, `support`, `calendar`, `notes`, `home` и др.).
+  `nutrition_add`, `nutrition_scan`, `support`, `calendar`, `notes`, `home`,
+  `labs` и др.).
   `desktop/deep-links.cjs` строго валидирует URL (схема, цели, границы `day`,
   длина `exercise`, без credentials/порта); установленное приложение
   регистрирует протокол в HKCU (`app.setAsDefaultProtocolClient`), холодный
@@ -368,6 +378,23 @@ Windows — отдельная платформа `desktop`.
   Планировщика и переживают закрытие приложения; web остаётся превью, APK/iOS —
   прежний Capacitor-путь. `rescheduleStoredReminderAlarms` в
   `src/core/notifications.ts` включает эти шаги и на desktop (без Capacitor).
+- **Интеграция с оболочкой Windows** (`desktop/windows-shell.cjs`):
+  - **Jump List** (`app.setUserTasks`): правый клик по иконке в панели задач →
+    «Тренировка», «Записать приём пищи», «Анализы», «Заметки»
+    (`healthengine://open?target=training|nutrition_add|labs|notes`), иконка —
+    exe приложения.
+  - **Прогресс обновления на панели задач** (`win.setProgressBar`): фазы
+    `downloading` (доля 0..1), `verifying`/`installing` (1), `ready` (пауза),
+    `error` (ошибка), остальные — снятие прогресса (`-1`); обновляется из
+    `setUpdateStatus` с троттлингом по фазе/проценту.
+  - **Кнопки окна под тему** (`win.setTitleBarOverlay`): тёмная
+    `#080d16/#e8eff8`, светлая `#f3f5f8/#1b2430`, высота 48px; IPC
+    `he:set-titlebar-theme` (валидация темы по белому списку), renderer
+    синхронизирует через `MutationObserver` на `data-theme`.
+  - **Тема приложения**: палитра из командной палитры (`Переключить тему`)
+    пишет `he_app_theme` и `data-theme` на `<html>` (тот же ключ, что у
+    `ThemeToggle` тренировок), CSS-переменные `--d-*` имеют тёмную и светлую
+    версии (контраст проверен: текст ≥ 4.5:1, UI ≥ 3:1).
 
 ## 3. Паритет с Android/iOS и честные ограничения
 
@@ -472,19 +499,22 @@ Windows — отдельная платформа `desktop`.
 - **CI:** без секретов `WINDOWS_CERTIFICATE_*` workflow `windows-build.yml` уже
   собирает и публикует неподписанный установщик + portable ZIP (в Release notes
   явно пишется, что подпись отсутствует). Для работы ничего добавлять не нужно.
-- **Локальная самоподписанная подпись (только этот ПК):**
+- **Локальная самоподписанная подпись (этот ПК):**
   `npm run sign:windows:local -- -Action all -Target dist-windows` (скрипт
   `scripts/sign-windows-local.ps1`, ASCII-safe PowerShell 5.1) создаёт/использует
-  самоподписанный Code Signing сертификат в `Cert:\CurrentUser\My`, экспортирует
-  локальный PFX в `.signing-local/` (в `.gitignore`), импортирует сертификат в
-  `CurrentUser\Root` и `TrustedPublisher` (Windows показывает диалог
-  подтверждения — нажать Yes), подписывает `HealthEngine-Setup-*-windows-x64.exe`
-  и `Health Engine.exe` (SHA-256) и проверяет `Get-AuthenticodeSignature` =
-  `Valid`. Действия: `create | sign | verify | remove | all`; флаги:
-  `-NoTrust` (без импорта доверия — подпись будет не `Valid`), `-TimestampServer
-  <url>`, `-Subject`, `-PfxPath`, `-PfxPassword`. Сертификат действует только на
-  этом ПК/пользователе (SmartScreen-репутации у самоподписанного нет); CI-гейт
-  `Valid` его не пропустит — для CI нужен сертификат УЦ (§4.1).
+  самоподписанный Code Signing сертификат `CN=Health Engine, O=BodyBuildHealth` в
+  `Cert:\CurrentUser\My`, экспортирует локальный PFX в
+  `.signing-local\health-engine-codesign.pfx` (в `.gitignore`, пароль — рядом в
+  `pfx-password.txt`), импортирует сертификат в `CurrentUser\Root` и
+  `TrustedPublisher` (Windows показывает диалог подтверждения — нажать Yes),
+  подписывает `HealthEngine-Setup-*-windows-x64.exe` и `Health Engine.exe`
+  (SHA-256) и проверяет `Get-AuthenticodeSignature` = `Valid`. Действия:
+  `create | sign | verify | remove | all`; флаги: `-NoTrust` (без импорта доверия
+  — подпись будет не `Valid`), `-TimestampServer <url>`, `-Subject`, `-PfxPath`,
+  `-PfxPassword`. Тот же сертификат уже заведён в CI-секреты (§4.2). Сертификат
+  самоподписанный: SmartScreen-репутации у него нет, «Неизвестный издатель»
+  исчезает только на ПК, где установлен доверенный публичный сертификат
+  (`scripts/health-engine-codesign.cer`).
 - **iOS без Apple Developer:** PWA (Safari → «Поделиться» → «На экран “Домой”»)
   или Sideloadly/AltStore с бесплатным Apple ID для unsigned IPA (см.
   [IOS-APP.md](IOS-APP.md) §2).
@@ -511,7 +541,11 @@ variables → Actions):
 - `Guard Windows signing secrets` — секреты только парой; частично заданные
   падают с понятной ошибкой;
 - `Prepare signing certificate` — декодирует `.pfx` во временный файл
-  `%RUNNER_TEMP%\he-windows-signing.pfx`, выставляет `WINDOWS_SIGNING=true`;
+  `%RUNNER_TEMP%\he-windows-signing.pfx`, проверяет пароль, экспортирует
+  публичную часть и временно добавляет её в `LocalMachine\Root` и
+  `LocalMachine\TrustedPublisher` одноразового раннера (без этого
+  самоподписанный сертификат дал бы `UnknownError` на шаге проверки),
+  выставляет `WINDOWS_SIGNING=true`;
 - сборка с `if: steps.signing.outputs.signed == 'true'` получает
   `WIN_CSC_LINK` и `WIN_CSC_KEY_PASSWORD`; electron-builder подписывает
   `Health Engine.exe` и NSIS-установщик через signtool: SHA-256 + RFC3161
@@ -520,10 +554,12 @@ variables → Actions):
   `Get-AuthenticodeSignature`: при включённой подписи статус обязан быть
   `Valid` (иначе job падает), иначе сборка неподписанная и это явно пишется в
   лог/Summary; считает SHA-256 (`SHA256SUMS-windows.txt`);
-- публикация (`publish: true`/тег `v*`) прикладывает установщик, ZIP и
-  контрольные суммы к GitHub Release (ждёт до 6 минут релиз от `android-apk`,
-  чтобы не создавать гонку; если релиза нет — создаёт с `--target "$GITHUB_SHA"`).
-  В notes релиза указывается, подписан установщик или нет.
+- публикация (`publish: true`/тег `v*`) прикладывает установщик, ZIP,
+  контрольные суммы, blockmap и публичный сертификат подписи
+  `HealthEngine-code-signing.cer` к GitHub Release (ждёт до 6 минут релиз от
+  `android-apk`, чтобы не создавать гонку; если релиза нет — создаёт с
+  `--target "$GITHUB_SHA"`). В notes релиза указывается, подписан установщик или
+  нет, и как установить доверие к самоподписанному сертификату.
 
 Локальная подпись (если сертификат есть на машине):
 
@@ -553,11 +589,48 @@ Windows-сертификат покупается у УЦ (Certum, SSL.com, Digi
 сертификаты с 2023 года часто выдают на токене/в облаке — тогда нужна
 облачная подпись, а не `WIN_CSC_LINK`).
 
-**Внешний блокер (честно):** в репозитории и в текущих секретах GitHub
-сертификата Windows нет, поэтому прямо сейчас workflow собирает и публикует
-**неподписанный** установщик (SmartScreen покажет предупреждение). Чтобы
-получать подписанный exe, достаточно добавить два секрета выше — код и
-пайплайн уже готовы, менять ничего не нужно.
+### 4.2. Самоподписанный сертификат (уже добавлен в CI и релизы)
+
+В GitHub-секретах `WINDOWS_CERTIFICATE_BASE64` / `WINDOWS_CERTIFICATE_PASSWORD`
+заведён самоподписанный Code Signing сертификат (RSA 2048, SHA-256, EKU Code
+Signing, срок до 2031-12-29):
+
+- Subject: `CN=Health Engine, O=BodyBuildHealth`
+- Thumbprint: `443FFDF739B306DF7EEFEDAC8AEF4B94E0DC188B`
+- Публичная часть в репозитории: `scripts/health-engine-codesign.cer` (и в
+  релизе как `HealthEngine-code-signing.cer`)
+- Закрытый ключ: только `.signing-local\health-engine-codesign.pfx` (в
+  `.gitignore`) и GitHub Secrets; в репозиторий не попадает.
+
+Что это даёт: установщик и `Health Engine.exe` подписаны Authenticode (в
+свойствах файла есть вкладка «Цифровые подписи», издатель «Health Engine»),
+CI-гейт `Valid` проходит (раннер временно доверяет сертификату), автообновление
+не отклоняет подпись (`UnknownError` при недоверии трактуется как `unknown`, а
+не `invalid`). Чего это **не** даёт: репутации SmartScreen на чужих ПК — для
+неё нужен сертификат УЦ/EV (§4.1).
+
+**Как убрать «Неизвестный издатель» на своём ПК** (один раз, без прав
+администратора; в Windows появится диалог подтверждения — Yes):
+
+```powershell
+certutil -user -addstore Root scripts\health-engine-codesign.cer
+certutil -user -addstore TrustedPublisher scripts\health-engine-codesign.cer
+Get-AuthenticodeSignature dist-windows\HealthEngine-Setup-*-windows-x64.exe | Format-List Status, SignerCertificate
+```
+
+После импорта `Status` = `Valid`, издатель отображается как `Health Engine`.
+Удалить доверие: `certutil -user -delstore Root 443FFDF739B306DF7EEFEDAC8AEF4B94E0DC188B`
+(и `-delstore TrustedPublisher` с тем же отпечатком). Заменить сертификат при
+ротации: создать новый (`scripts\sign-windows-local.ps1 -Action create` с новым
+`-Subject`/`-PfxPath`), обновить секреты `gh secret set
+WINDOWS_CERTIFICATE_BASE64 < file.b64` и `WINDOWS_CERTIFICATE_PASSWORD`,
+положить новый `.cer` в `scripts/health-engine-codesign.cer`; старый сертификат
+из доверенных на ПК удалить.
+
+**Что остаётся внешним блокером:** только сертификат УЦ (OV/EV) или Azure
+Trusted Signing для доверия на чужих ПК и репутации SmartScreen. Код, workflow
+и гейт для него уже готовы — достаточно заменить секреты `WINDOWS_CERTIFICATE_*`
+(при сертификате УЦ временный импорт в Root на раннере безвреден).
 
 ## 5. Подпись iOS
 
@@ -581,6 +654,11 @@ node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run `
   src/core/__tests__/desktop-bridge.test.ts `
   src/core/__tests__/desktop-updater.test.ts `
   src/core/__tests__/desktop-blockmap.test.ts `
+  src/core/__tests__/desktop-command-palette.test.ts `
+  src/core/__tests__/desktop-shortcuts.test.ts `
+  src/core/__tests__/desktop-nav-history.test.ts `
+  src/core/__tests__/desktop-home-data.test.ts `
+  src/core/__tests__/desktop-windows-shell.test.ts `
   src/core/__tests__/desktop-update-history.test.ts `
   src/core/__tests__/desktop-notification-actions.test.ts `
   src/core/__tests__/diagnose-windows.test.ts `
@@ -601,6 +679,11 @@ node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run `
   src/engines/__tests__/tinyasr-real.test.ts `
   src/ui/__tests__/desktop-update-banner.test.tsx `
   src/ui/__tests__/desktop-update-card.test.tsx `
+  src/ui/__tests__/desktop-home.test.tsx `
+  src/ui/__tests__/desktop-titlebar.test.tsx `
+  src/ui/__tests__/desktop-sidebar.test.tsx `
+  src/ui/__tests__/desktop-command-palette.test.tsx `
+  src/ui/__tests__/desktop-shortcuts-dialog.test.tsx `
   src/ui/__tests__/app-desktop-deeplink.test.tsx
 npm run verify:windows-ci
 npm run verify:ios-ci
@@ -616,7 +699,10 @@ npx prettier --check desktop/*.cjs electron-builder.cjs scripts/build-windows*.m
 `dist/` (или упакованный exe через `HE_DESKTOP_EXECUTABLE=...`), поднимает
 локальный фид обновлений (release 9.9.9 + установщик + `SHA256SUMS-windows.txt`,
 dry-run установки) и проверяет `data-platform=desktop`, `window.heDesktop`,
-сворачиваемую навигацию, настройки трея/автозапуска, закрытие в трей, wake
+строку заголовка 48px/группы сайдбара/«Пульт», командную палитру `Ctrl+K`
+(поиск «анализ» → Enter открывает «Анализы»), историю «назад/вперёд»,
+`Ctrl+1`, диалог `F1`, переключение темы title bar, сворачиваемую навигацию,
+настройки трея/автозапуска, закрытие в трей, wake
 lock, сохранение файла через подменённый системный диалог, backup-хранилище,
 планировщик уведомлений, статус фоновых задач, ручная пересинхронизация
 напоминаний, полный цикл автообновления (фид → дифференциальная загрузка через
@@ -662,6 +748,19 @@ HTTP Range с переиспользованием блоков старого �
 ## 8. Файлы этой волны
 
 - `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/schedule.cjs`, `desktop/build/icon.{ico,png}`;
+- **Precision Console (волна 30.12):** `src/ui/desktop/DesktopChrome.tsx`,
+  `DesktopTitleBar.tsx`, `DesktopSidebar.tsx`, `DesktopCommandPalette.tsx`,
+  `DesktopShortcutsDialog.tsx`, `DesktopHome.tsx`, `DesktopIcons.tsx`;
+  `src/core/desktop-command-palette.ts`, `desktop-shortcuts.ts`,
+  `desktop-nav-history.ts`, `desktop-home-data.ts`; `desktop/windows-shell.cjs`
+  (title bar overlay, Jump List, прогресс панели задач); `src/styles-desktop.css`
+  (переписан под Precision Console); `src/core/desktop-shell.ts` (тема overlay);
+  `src/App.tsx` (DesktopChrome, история, `data-desktop-tab`),
+  `src/ui/screens/DashboardScreen.tsx` (desktop-only чанк «Пульта»),
+  `src/ui/native/DesktopUpdateBanner.tsx` (класс `d-update-banner`),
+  `desktop/deep-links.cjs`/`src/core/desktop-deep-link-target.ts` (цель `labs`);
+  `scripts/health-engine-codesign.cer` (публичный сертификат),
+  `docs/WINDOWS-APP-MASTER-PLAN.md` (мастер-план), `docs/WINDOWS-APP-ROADMAP.md`;
 - `src/styles-desktop.css` (desktop-only чанк), `src/core/desktop-shell.ts`
   (desktop-only чанк сворачиваемой навигации), правки `src/main.tsx`
   (динамические импорты только для `platform === 'desktop'`);
@@ -700,7 +799,17 @@ HTTP Range с переиспользованием блоков старого �
   `src/ui/desktop/DesktopUpdateCard.tsx`, `src/ui/desktop/update-text.ts`;
   web/TG/APK-стили (`styles.css`, `styles-native*.css`) не менялись — только
   `src/styles-desktop.css`;
-- тесты: `src/core/__tests__/desktop-bridge.test.ts`,
+- тесты: `src/core/__tests__/desktop-command-palette.test.ts`,
+  `src/core/__tests__/desktop-shortcuts.test.ts`,
+  `src/core/__tests__/desktop-nav-history.test.ts`,
+  `src/core/__tests__/desktop-home-data.test.ts`,
+  `src/core/__tests__/desktop-windows-shell.test.ts`,
+  `src/ui/__tests__/desktop-home.test.tsx`,
+  `src/ui/__tests__/desktop-titlebar.test.tsx`,
+  `src/ui/__tests__/desktop-sidebar.test.tsx`,
+  `src/ui/__tests__/desktop-command-palette.test.tsx`,
+  `src/ui/__tests__/desktop-shortcuts-dialog.test.tsx`,
+  `src/core/__tests__/desktop-bridge.test.ts`,
   `src/core/__tests__/desktop-shell.test.ts`,
   `src/core/__tests__/desktop-lock.test.ts`,
   `src/core/__tests__/desktop-updater.test.ts`,

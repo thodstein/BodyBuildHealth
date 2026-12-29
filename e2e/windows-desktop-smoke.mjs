@@ -347,6 +347,139 @@ try {
     `меню «Вид» переключает навигацию (${JSON.stringify(afterMenu)})`,
   );
 
+  // Precision Console: собственная строка заголовка 48px, сгруппированный
+  // сайдбар, новый «Пульт» на Главной, командная палитра Ctrl+K, горячие
+  // клавиши и история «назад/вперёд».
+  const chrome = await window.evaluate(() => {
+    const titlebar = document.querySelector('.d-titlebar');
+    const tb = titlebar?.getBoundingClientRect();
+    const main = document.querySelector('main');
+    return {
+      hasTitlebar: Boolean(titlebar),
+      titlebarH: tb ? Math.round(tb.height) : 0,
+      hasTrigger: Boolean(document.querySelector('.d-command-trigger')),
+      groups: Array.from(document.querySelectorAll('.d-nav-group-title')).map((e) => (e.textContent || '').trim()),
+      home: Boolean(document.querySelector('.d-home')),
+      kpis: document.querySelectorAll('.d-kpi').length,
+      mainTop: Math.round(main?.getBoundingClientRect().y || 0),
+      fab: Boolean(document.querySelector('.native-fab-wrap')),
+    };
+  });
+  check(
+    chrome.hasTitlebar &&
+      chrome.titlebarH === 48 &&
+      chrome.hasTrigger &&
+      chrome.mainTop === 48 &&
+      chrome.groups.join(',') === 'Обзор,Тренировки,Здоровье,Личное' &&
+      chrome.home &&
+      chrome.kpis === 6 &&
+      chrome.fab === false,
+    `Windows-оболочка: title bar 48px, группы сайдбара, «Пульт» (${JSON.stringify(chrome)})`,
+  );
+
+  await window.keyboard.press('Control+K');
+  await window.waitForTimeout(450);
+  const paletteOpen = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-palette')),
+    focused: Boolean(document.activeElement && document.activeElement.classList.contains('d-palette-input')),
+  }));
+  check(
+    paletteOpen.open && paletteOpen.focused,
+    `палитра команд открывается по Ctrl+K (${JSON.stringify(paletteOpen)})`,
+  );
+  await window.keyboard.insertText('анализ');
+  await window.waitForTimeout(350);
+  const paletteTop = await window.evaluate(
+    () => document.querySelector('.d-palette-item.is-active .d-palette-item-title')?.textContent || '',
+  );
+  check(paletteTop === 'Анализы', `палитра: лучший результат запроса «анализ» первым (${paletteTop})`);
+  await window.keyboard.press('Enter');
+  await window.waitForTimeout(1100);
+  const afterPalette = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-palette')),
+    active: document.querySelector('nav.tabs [data-tab][aria-current="page"]')?.getAttribute('data-tab') || '',
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+  }));
+  check(
+    afterPalette.open === false && afterPalette.active === 'labs' && afterPalette.desktopTab === 'labs',
+    `палитра: Enter открывает «Анализы» (${JSON.stringify(afterPalette)})`,
+  );
+
+  // История: назад → Главная, вперёд → Анализы, затем Ctrl+1 возвращает домой.
+  const historyButtons = await window.evaluate(() => {
+    const buttons = Array.from(document.querySelectorAll('.d-titlebar-left .d-titlebar-btn'));
+    return {
+      count: buttons.length,
+      backDisabled: buttons[0]?.hasAttribute('disabled') === true,
+      forwardDisabled: buttons[1]?.hasAttribute('disabled') === true,
+    };
+  });
+  check(
+    historyButtons.count === 2 && historyButtons.backDisabled === false && historyButtons.forwardDisabled === true,
+    `история: кнопка «назад» активна после перехода (${JSON.stringify(historyButtons)})`,
+  );
+  await window.evaluate(() => {
+    const buttons = Array.from(document.querySelectorAll('.d-titlebar-left .d-titlebar-btn'));
+    buttons[0]?.click();
+  });
+  await window.waitForTimeout(900);
+  const afterBack = await window.evaluate(() => ({
+    home: Boolean(document.querySelector('.d-home')),
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+  }));
+  check(
+    afterBack.home && afterBack.desktopTab === 'home',
+    `история: «назад» возвращает на Главную (${JSON.stringify(afterBack)})`,
+  );
+  await window.evaluate(() => {
+    const buttons = Array.from(document.querySelectorAll('.d-titlebar-left .d-titlebar-btn'));
+    buttons[1]?.click();
+  });
+  await window.waitForTimeout(900);
+  const afterForward = await window.evaluate(
+    () => document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+  );
+  check(afterForward === 'labs', `история: «вперёд» возвращает в Анализы (${afterForward})`);
+
+  await window.keyboard.press('Control+1');
+  await window.waitForTimeout(900);
+  const afterHotkey = await window.evaluate(() => ({
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+    home: Boolean(document.querySelector('.d-home')),
+  }));
+  check(
+    afterHotkey.desktopTab === 'home' && afterHotkey.home,
+    `Ctrl+1 открывает Главную (${JSON.stringify(afterHotkey)})`,
+  );
+
+  await window.keyboard.press('F1');
+  await window.waitForTimeout(450);
+  const shortcutsOpen = await window.evaluate(() => ({
+    dialog: Boolean(document.querySelector('.d-dialog')),
+    title: document.querySelector('#d-shortcuts-title')?.textContent || '',
+  }));
+  check(
+    shortcutsOpen.dialog && /Горячие клавиши/i.test(shortcutsOpen.title),
+    `F1 открывает диалог горячих клавиш (${JSON.stringify(shortcutsOpen)})`,
+  );
+  await window.keyboard.press('Escape');
+  await window.waitForTimeout(350);
+  const shortcutsClosed = await window.evaluate(() => Boolean(document.querySelector('.d-dialog')));
+  check(shortcutsClosed === false, 'Escape закрывает диалог горячих клавиш');
+
+  // Цвета кнопок окна (titleBarOverlay) синхронизируются с темой; неизвестная
+  // тема отклоняется, а не ломает overlay.
+  const titleBarTheme = await window.evaluate(async () => {
+    const light = await window.heDesktop.setTitleBarTheme('light');
+    const dark = await window.heDesktop.setTitleBarTheme('dark');
+    const bogus = await window.heDesktop.setTitleBarTheme('neon');
+    return { light, dark, bogus };
+  });
+  check(
+    titleBarTheme.light === true && titleBarTheme.dark === true && titleBarTheme.bogus === false,
+    `title bar: тема переключается, мусор отклоняется (${JSON.stringify(titleBarTheme)})`,
+  );
+
   // Настройки Windows-оболочки: трей и автозапуск (в тестовом профиле main не пишет реестр).
   const settingsRoundTrip = await window.evaluate(async () => {
     const initial = await window.heDesktop.getDesktopSettings();
