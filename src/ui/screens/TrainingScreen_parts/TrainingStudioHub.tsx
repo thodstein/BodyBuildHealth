@@ -1,0 +1,584 @@
+/** TrainingStudioHub.tsx — оболочка 4 новых студий зоны «Интеллект тренировки».
+ *
+ * Каркас «Тренировочный журнал мастера» (§5): шапка с h1/линейкой показаний,
+ * оглавление разделов (desktop sticky / mobile underline-tabs), обзор только
+ * у «Студии нагрузки», ленивый монтаж и keep-alive разделов в сессии, память
+ * последнего раздела (`he_studio_nav_v1`), roving focus/ARIA.
+ *
+ * Внутренние экраны-хабы грузятся лениво; расчёты/ключи принадлежат им.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  firstSectionOf,
+  sectionsOfStudio,
+  studioById,
+  type StudioId,
+  type StudioSectionDef,
+  type StudioSectionId,
+} from './training-studios';
+import type { TrainingOpenTabDivision } from './training-open-tab';
+import { collectIntelSignals, readHubBadgeMap } from '../../../engines/pro/intel-signals.engine';
+import { InfoErrorBoundary } from '../../components/InfoErrorBoundary';
+import { SkeletonLines } from './StudioKit';
+import './TrainingStudio.css';
+
+const NAV_KEY = 'he_studio_nav_v1';
+
+const UnifiedIntelligenceHub = React.lazy(() =>
+  import('./UnifiedIntelligenceHub').then((m) => ({ default: m.UnifiedIntelligenceHub })),
+);
+const StrengthAnalysisHub = React.lazy(() =>
+  import('./StrengthAnalysisHub').then((m) => ({ default: m.StrengthAnalysisHub })),
+);
+const VolumeHub = React.lazy(() => import('./VolumeHub').then((m) => ({ default: m.VolumeHub })));
+const QualityHub = React.lazy(() => import('./QualityHub').then((m) => ({ default: m.QualityHub })));
+const PeriodizationHub = React.lazy(() => import('./PeriodizationHub').then((m) => ({ default: m.PeriodizationHub })));
+const ExerciseLabMerged = React.lazy(() => import('./ExerciseLabMerged'));
+const TempoTab = React.lazy(() => import('./TempoTab').then((m) => ({ default: m.TempoTab })));
+const JointMasterCard = React.lazy(() => import('./JointMasterCard').then((m) => ({ default: m.JointMasterCard })));
+const MetabolicHub = React.lazy(() => import('../Shared/MetabolicHub').then((m) => ({ default: m.MetabolicHub })));
+const ProteinKidneyPanel = React.lazy(() =>
+  import('../NutritionScreen_parts/ProteinKidneyPanel').then((m) => ({ default: m.ProteinKidneyPanel })),
+);
+const PeriWorkoutCard = React.lazy(() =>
+  import('../NutritionScreen_parts/PeriWorkoutCard').then((m) => ({ default: m.PeriWorkoutCard })),
+);
+const MixHub = React.lazy(() => import('./MixHub').then((m) => ({ default: m.MixHub })));
+
+type StudioSectionOrOverview = StudioSectionId | 'overview';
+
+function readNavMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(NAV_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeNavMap(studio: StudioId, section: string): void {
+  try {
+    const next = { ...readNavMap(), [studio]: section };
+    localStorage.setItem(NAV_KEY, JSON.stringify(next));
+  } catch {
+    /* приватный режим/квота — навигация продолжает работать в памяти */
+  }
+}
+
+function defaultSection(studioId: StudioId): StudioSectionOrOverview {
+  if (studioId === 'load') return 'overview';
+  return firstSectionOf(studioId) || 'overview';
+}
+
+function isNavigableSection(studioId: StudioId, section: string | undefined): section is StudioSectionId {
+  if (!section) return false;
+  return sectionsOfStudio(studioId).some((s) => s.id === section);
+}
+
+function resolveInitialSection(
+  studioId: StudioId,
+  explicit: string | undefined,
+  memory: Record<string, string>,
+): StudioSectionOrOverview {
+  if (isNavigableSection(studioId, explicit)) return explicit;
+  if (studioId === 'load' && explicit === 'overview') return 'overview';
+  const remembered = memory[studioId];
+  if (isNavigableSection(studioId, remembered)) return remembered;
+  if (studioId === 'load' && remembered === 'overview') return 'overview';
+  return defaultSection(studioId);
+}
+
+export interface TrainingStudioHubProps {
+  studioId: StudioId;
+  initialSection?: string;
+  initialMode?: string;
+  initialAnchor?: string;
+  focus?: string;
+  requestId?: number;
+  division?: TrainingOpenTabDivision;
+  readinessRecovery?: number;
+  onExit?: () => void;
+  onBuildPlan?: () => void;
+  onOpenTool?: (tab: string, opts?: { division?: TrainingOpenTabDivision }) => void;
+  onSectionChange?: (section: string) => void;
+  /** Тестовый/внешний override сигналов (иначе читаются локальные данные). */
+  initialTick?: number;
+}
+
+function Reading({ label, value, unit }: { label: string; value: React.ReactNode; unit?: string }) {
+  return (
+    <div className="tstudio-reading">
+      <div className="tstudio-reading-k">{label}</div>
+      <div className="tstudio-reading-v">
+        {value}
+        {unit ? <small>{unit}</small> : null}
+      </div>
+    </div>
+  );
+}
+
+function fmtNum(v: number | null | undefined, digits = 0): string {
+  if (v == null || !Number.isFinite(Number(v))) return '—';
+  const n = Number(v);
+  return digits > 0 ? n.toFixed(digits) : String(Math.round(n));
+}
+
+export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
+  studioId,
+  initialSection,
+  initialMode,
+  requestId = 0,
+  division,
+  readinessRecovery = 70,
+  onExit,
+  onBuildPlan,
+  onOpenTool,
+  onSectionChange,
+  initialTick,
+}) => {
+  const studio = studioById(studioId);
+  const sections = useMemo(() => sectionsOfStudio(studioId), [studioId]);
+  const hasOverview = studioId === 'load';
+  const singleSection = sections.length === 1;
+
+  const [active, setActive] = useState<StudioSectionOrOverview>(() =>
+    resolveInitialSection(studioId, initialSection, readNavMap()),
+  );
+  const [visited, setVisited] = useState<Set<string>>(() => new Set([String(active)]));
+  const [tick, setTick] = useState(0);
+  const panelRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const lastRequestId = useRef(requestId);
+  const lastStudio = useRef(studioId);
+
+  // Память раздела + явный deep-link сильнее памяти; повторный вызов с тем же
+  // разделом (новый requestId) перескроллит наверх.
+  useEffect(() => {
+    const studioChanged = lastStudio.current !== studioId;
+    const requestChanged = lastRequestId.current !== requestId;
+    if (!studioChanged && !requestChanged) return;
+    lastStudio.current = studioId;
+    lastRequestId.current = requestId;
+    const next = resolveInitialSection(studioId, studioChanged ? initialSection : initialSection, readNavMap());
+    if (studioChanged || initialSection) {
+      setActive(next);
+      setVisited((prev) => {
+        if (prev.has(String(next))) return prev;
+        const copy = new Set(prev);
+        copy.add(String(next));
+        return copy;
+      });
+      writeNavMap(studioId, String(next));
+    }
+    try {
+      const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+      if (isJsdom) return;
+      const screen = document.querySelector('.screen.training-screen');
+      const reduce =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (screen && typeof (screen as HTMLElement).scrollTo === 'function') {
+        (screen as HTMLElement).scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      } else if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      }
+    } catch {
+      /* среда без scrollTo (jsdom) */
+    }
+  }, [studioId, initialSection, requestId]);
+
+  // Живые сигналы для линейки показаний (без выдуманных чисел — прочерк).
+  useEffect(() => {
+    const bump = () => setTick((t) => t + 1);
+    const events = ['storage', 'focus', 'profile-updated', 'he-intel-updated', 'he-strength-sport-plan-saved'];
+    for (const ev of events) window.addEventListener(ev, bump);
+    return () => {
+      for (const ev of events) window.removeEventListener(ev, bump);
+    };
+  }, []);
+
+  const signals = useMemo(() => collectIntelSignals(readinessRecovery), [tick, initialTick, readinessRecovery]);
+  const badges = useMemo(() => readHubBadgeMap(signals), [signals]);
+
+  const readings = useMemo(() => {
+    switch (studioId) {
+      case 'load':
+        return [
+          { label: 'Готовность', value: fmtNum(signals.readinessRecovery), unit: '%' },
+          { label: 'ACWR', value: signals.acwrRatio != null ? fmtNum(signals.acwrRatio, 2) : '—' },
+          {
+            label: 'Тотал',
+            value: signals.strengthTotalKg != null ? fmtNum(signals.strengthTotalKg) : '—',
+            unit: signals.strengthTotalKg != null ? 'кг' : undefined,
+          },
+          {
+            label: 'Качество',
+            value: signals.qualityScore != null ? fmtNum(signals.qualityScore) : '—',
+            unit: signals.qualityScore != null ? '/100' : undefined,
+          },
+          { label: 'Режим', value: signals.periodMode || '—' },
+        ];
+      case 'exercise':
+        return [
+          { label: 'Выбрано', value: badges.exercise_lab?.text || '—' },
+          { label: 'Темп', value: signals.tempoLabel || '—' },
+          { label: 'Качество', value: signals.qualityScore != null ? `${Math.round(signals.qualityScore)}/100` : '—' },
+        ];
+      case 'joints':
+        return [
+          { label: 'Сустав', value: signals.jointName || '—' },
+          {
+            label: 'Боль',
+            value: signals.jointPainMax != null ? `${Math.round(signals.jointPainMax)}/10` : '—',
+          },
+          { label: 'Фаза', value: signals.jointPhase || '—' },
+        ];
+      case 'recovery':
+      default:
+        return [
+          {
+            label: 'Метаболика',
+            value: signals.metabolicKcal != null ? `${Math.round(signals.metabolicKcal)} ккал` : '—',
+          },
+          {
+            label: 'Вода',
+            value: signals.metabolicWaterMl != null ? `${(signals.metabolicWaterMl / 1000).toFixed(1)} л` : '—',
+          },
+          { label: 'Миксы', value: badges.mix_hub?.text || '—' },
+        ];
+    }
+  }, [studioId, signals, badges]);
+
+  const selectSection = useCallback(
+    (next: StudioSectionOrOverview, opts?: { focusPanel?: boolean }) => {
+      setActive(next);
+      setVisited((prev) => {
+        if (prev.has(String(next))) return prev;
+        const copy = new Set(prev);
+        copy.add(String(next));
+        return copy;
+      });
+      writeNavMap(studioId, String(next));
+      onSectionChange?.(String(next));
+      if (opts?.focusPanel) {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => {
+            panelRefs.current[String(next)]?.focus();
+          });
+        } else {
+          panelRefs.current[String(next)]?.focus();
+        }
+      }
+    },
+    [studioId, onSectionChange],
+  );
+
+  const navItems: Array<{ id: StudioSectionOrOverview; label: string; desc: string }> = useMemo(() => {
+    const base = hasOverview
+      ? [{ id: 'overview' as StudioSectionOrOverview, label: 'Обзор', desc: 'С чего начать и что где считается' }]
+      : [];
+    return [...base, ...sections.map((s) => ({ id: s.id as StudioSectionOrOverview, label: s.label, desc: s.desc }))];
+  }, [hasOverview, sections]);
+
+  const handleKeyNav = (e: React.KeyboardEvent, idx: number) => {
+    if (!navItems.length) return;
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (idx + 1) % navItems.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (idx - 1 + navItems.length) % navItems.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = navItems.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    const item = navItems[next];
+    selectSection(item.id);
+    const el = tabRefs.current[`${item.id}`];
+    if (el) el.focus();
+  };
+
+  const openExternal = useCallback(
+    (tab: string) => {
+      if (onOpenTool) {
+        onOpenTool(tab);
+        return;
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('training-open-tab', { detail: tab }));
+      } catch {
+        /* SSR/test */
+      }
+    },
+    [onOpenTool],
+  );
+
+  const badgeForSection = (sec: StudioSectionDef) => {
+    for (const key of sec.badgeKeys) {
+      const b = badges[key];
+      if (b) return b;
+    }
+    return undefined;
+  };
+
+  const renderSectionContent = (sectionId: StudioSectionId) => {
+    switch (sectionId) {
+      case 'intelligence':
+        return <UnifiedIntelligenceHub />;
+      case 'strength':
+        return <StrengthAnalysisHub initialMode={(initialMode as any) || '1rm'} />;
+      case 'volume':
+        return <VolumeHub initialMode={(initialMode as any) || 'volume'} division={division as any} />;
+      case 'quality':
+        return <QualityHub onBuildPlan={() => onBuildPlan?.()} />;
+      case 'periodization':
+        return <PeriodizationHub initialMode={(initialMode as any) || 'designer'} />;
+      case 'exercise':
+        return <ExerciseLabMerged />;
+      case 'tempo':
+        return <TempoTab />;
+      case 'joints':
+        return <JointMasterCard />;
+      case 'metabolic':
+        return <MetabolicHub />;
+      case 'protein_kidney':
+        return <ProteinKidneyPanel />;
+      case 'peri':
+        return <PeriWorkoutCard />;
+      case 'mix':
+        return <MixHub initialMode={(initialMode as any) || 'training'} />;
+      default:
+        return null;
+    }
+  };
+
+  if (!studio) {
+    return (
+      <div className="tstudio" data-studio="load">
+        <div className="tstudio-wrap">
+          <button type="button" className="tstudio-back" onClick={onExit}>
+            ← Все студии
+          </button>
+          <p className="tstudio-note">Студия не найдена.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const activeMeta = sections.find((s) => s.id === active);
+  const activeTitle = active === 'overview' ? 'Обзор студии' : activeMeta?.label || '';
+  const activeDesc =
+    active === 'overview'
+      ? 'Пять разделов студии: от пульта готовности до периодизации и тейпера.'
+      : activeMeta?.desc || '';
+
+  return (
+    <div className="tstudio" data-studio={studioId} data-studio-id={studio.id}>
+      <div className="tstudio-wrap">
+        <div className="tstudio-masthead">
+          <button type="button" className="tstudio-back" onClick={onExit}>
+            ← Все студии
+          </button>
+          <h1 className="tstudio-title">{studio.title}</h1>
+          <p className="tstudio-lede">{studio.typeLine}</p>
+          {studio.tagline ? <span className="tstudio-frozen-note">{studio.tagline}</span> : null}
+          <div className="tstudio-rail" role="group" aria-label="Живые показатели студии">
+            {readings.map((r) => (
+              <Reading key={r.label} label={r.label} value={r.value} unit={r.unit} />
+            ))}
+          </div>
+        </div>
+
+        {singleSection ? (
+          <div className="tstudio-grid" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+            <main className="tstudio-stage">
+              <div className="tstudio-stage-head">
+                <h2>{activeTitle}</h2>
+              </div>
+              <p className="tstudio-stage-sub">{activeDesc}</p>
+              <div
+                className="tstudio-stage-panel"
+                role="tabpanel"
+                id={`tstudio-panel-${studioId}-${active}`}
+                aria-labelledby={`tstudio-tab-${studioId}-${active}`}
+                tabIndex={-1}
+                ref={(el) => {
+                  panelRefs.current[String(active)] = el;
+                }}
+              >
+                <InfoErrorBoundary label={activeTitle || studio.title}>
+                  <React.Suspense fallback={<SkeletonLines />}>
+                    {isNavigableSection(studioId, active) ? renderSectionContent(active) : null}
+                  </React.Suspense>
+                </InfoErrorBoundary>
+                {studioId === 'joints' ? (
+                  <div className="tstudio-links-row">
+                    <button type="button" className="tstudio-link" onClick={() => openExternal('diagnostic_studio')}>
+                      Открыть в Студии диагностики
+                    </button>
+                    <button type="button" className="tstudio-link" onClick={() => openExternal('biomechanics_lab')}>
+                      Открыть в Биомеханике
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </main>
+          </div>
+        ) : (
+          <>
+            <div className="tstudio-mobile-toc">
+              <div
+                className="tstudio-mobile-tabs"
+                role="tablist"
+                aria-label={`Разделы студии: ${studio.title}`}
+                onKeyDown={(e) => {
+                  const idx = navItems.findIndex((it) => it.id === active);
+                  handleKeyNav(e, idx);
+                }}
+              >
+                {navItems.map((it) => (
+                  <button
+                    key={String(it.id)}
+                    ref={(el) => {
+                      tabRefs.current[`${it.id}`] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`tstudio-tab-${studioId}-${it.id}`}
+                    aria-selected={active === it.id}
+                    aria-controls={`tstudio-panel-${studioId}-${it.id}`}
+                    tabIndex={active === it.id ? 0 : -1}
+                    className="tstudio-mobile-tab"
+                    onClick={() => selectSection(it.id)}
+                  >
+                    {it.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="tstudio-grid">
+              <nav className="tstudio-toc" aria-label={`Оглавление студии: ${studio.title}`}>
+                <p className="tstudio-toc-label">Разделы</p>
+                <ul className="tstudio-toc-list" role="tablist" aria-orientation="vertical">
+                  {navItems.map((it) => (
+                    <li key={String(it.id)}>
+                      <button
+                        type="button"
+                        role="tab"
+                        id={`tstudio-tab-${studioId}-${it.id}`}
+                        aria-selected={active === it.id}
+                        aria-current={active === it.id ? 'page' : undefined}
+                        aria-controls={`tstudio-panel-${studioId}-${it.id}`}
+                        tabIndex={active === it.id ? 0 : -1}
+                        className="tstudio-toc-btn"
+                        onClick={() => selectSection(it.id)}
+                        onKeyDown={(e) => {
+                          const idx = navItems.findIndex((n) => n.id === it.id);
+                          handleKeyNav(e, idx);
+                        }}
+                      >
+                        <span className="tstudio-toc-title">{it.label}</span>
+                        <span className="tstudio-toc-desc">{it.desc}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+
+              <main className="tstudio-stage">
+                <div className="tstudio-stage-head">
+                  <h2>{activeTitle}</h2>
+                </div>
+                <p className="tstudio-stage-sub">{activeDesc}</p>
+
+                {hasOverview && (
+                  <div
+                    className="tstudio-stage-panel"
+                    role="tabpanel"
+                    id={`tstudio-panel-${studioId}-overview`}
+                    aria-labelledby={`tstudio-tab-${studioId}-overview`}
+                    tabIndex={-1}
+                    hidden={active !== 'overview'}
+                    ref={(el) => {
+                      panelRefs.current['overview'] = el;
+                    }}
+                  >
+                    {visited.has('overview') && (
+                      <>
+                        <div className="tstudio-overview">
+                          {sections.map((sec, i) => {
+                            const badge = badgeForSection(sec);
+                            return (
+                              <button
+                                key={sec.id}
+                                type="button"
+                                className="tstudio-seq-row"
+                                onClick={() => selectSection(sec.id, { focusPanel: true })}
+                              >
+                                <span className="tstudio-seq-num">{i + 1}</span>
+                                <span>
+                                  <span className="tstudio-seq-title">{sec.label}</span>
+                                  <span className="tstudio-seq-q" style={{ display: 'block' }}>
+                                    {sec.desc}
+                                  </span>
+                                  <span className="tstudio-seq-go" style={{ display: 'inline-block' }}>
+                                    Открыть
+                                  </span>
+                                </span>
+                                <span className="tstudio-seq-live">
+                                  {badge ? (
+                                    <>
+                                      <b>{badge.text}</b>
+                                    </>
+                                  ) : (
+                                    '—'
+                                  )}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="tstudio-overview-note">
+                          Порядок работы: Пульт → Сила → Объём → Качество → Периодизация. Начните с вердикта «Сегодня»
+                          на Пульте, затем проверьте силу и объём, при необходимости — качество программы и
+                          периодизацию.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {sections.map((sec) => {
+                  const sectionId = sec.id;
+                  if (!visited.has(String(sectionId))) return null;
+                  const isActive = active === sectionId;
+                  return (
+                    <div
+                      key={sectionId}
+                      className="tstudio-stage-panel"
+                      role="tabpanel"
+                      id={`tstudio-panel-${studioId}-${sectionId}`}
+                      aria-labelledby={`tstudio-tab-${studioId}-${sectionId}`}
+                      tabIndex={-1}
+                      hidden={!isActive}
+                      ref={(el) => {
+                        panelRefs.current[String(sectionId)] = el;
+                      }}
+                    >
+                      <InfoErrorBoundary label={sec.label}>
+                        <React.Suspense fallback={<SkeletonLines />}>{renderSectionContent(sectionId)}</React.Suspense>
+                      </InfoErrorBoundary>
+                    </div>
+                  );
+                })}
+              </main>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default TrainingStudioHub;

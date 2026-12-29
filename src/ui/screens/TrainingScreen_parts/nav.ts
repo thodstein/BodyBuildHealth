@@ -5,6 +5,7 @@
 import type { TrainingTab } from './shared';
 import type { NativeIconName } from '../../native/NativeIcons';
 import { makeAlpha } from '../../native/accent';
+import { allStudioLegacyTabs, studioZoneTabs } from './training-studios';
 
 export type TrainingZone = 'planner' | 'training' | 'diary' | 'calculators' | 'library';
 
@@ -66,32 +67,10 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
     title: 'Интеллект тренировки',
     icon: 'zap',
     color: '#3b82f6',
-    subtitle: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз (без дублей)',
-    tabs: [
-      'intelligence_hub',
-      'biomechanics_lab',
-      'strength_analysis',
-      'quality_hub',
-      'diagnostic_studio',
-      'joints_ortho',
-      'periodization_taper_hub',
-      'exercise_lab',
-      'volume_hub',
-      'tempo_hub',
-      'mix_hub',
-      'metabolic_hub',
-    ],
-    categories: [
-      { label: 'Показатели', icon: 'chart', tabs: ['intelligence_hub', 'strength_analysis', 'metabolic_hub'] },
-      {
-        label: 'Качество и диагностика',
-        icon: 'shield',
-        tabs: ['biomechanics_lab', 'quality_hub', 'diagnostic_studio', 'joints_ortho'],
-      },
-      { label: 'Инструменты сборки', icon: 'layers', tabs: ['volume_hub', 'exercise_lab', 'tempo_hub'] },
-      { label: 'Периодизация', icon: 'target', tabs: ['periodization_taper_hub'] },
-      { label: 'Подготовка', icon: 'zap', tabs: ['mix_hub'] },
-    ],
+    // 6 студий: 2 frozen (диагностика/биомеханика) + 4 новых (реестр training-studios.ts).
+    // Единственный реестр студий — дашборд; вторая лента категорий здесь не нужна.
+    subtitle: '6 студий: диагностика → биомеханика → нагрузка → упражнение → суставы → восстановление',
+    tabs: studioZoneTabs(),
   },
   library: {
     title: 'Библиотека',
@@ -160,53 +139,13 @@ for (const z of ZONE_ORDER) for (const t of ZONES[z].tabs) TAB_TO_ZONE[t] = z;
 // «Мои тренировки». Раньше алиас уводил вкладку в дневник, а guard TrainingScreen
 // сбрасывал её на «Сегодня» — клик из Библиотеки открывал дневник.
 (TAB_TO_ZONE as Record<string, TrainingZone>)['history'] = 'diary';
-// алиасы для депрекейтнутых дублей (удалены из ZONES.tabs, но должны резолвиться)
-// Старые диагностические вкладки ведут в единую «Студию диагностики» (TrainingScreen
-// нормализует их в diagnostic_studio и открывает нужное направление).
-(TAB_TO_ZONE as Record<string, TrainingZone>)['diagnostic_studio'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['diagnostics'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['diagnostics_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['quality_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['calc_quality'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['volume'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['tonnage'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['split_gen'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['calc_taper'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['taper_planner'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['periodization_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['peaking'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['periodization_taper_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['training_mix_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['mix_presets'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['mix_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['rir_calibration'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['readiness_forecast'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['rir_forecast_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['pri_reppat'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['calc_plates'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['tools_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['tempo'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['tempo_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['quality_diagnostics'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['joint_health'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['quality_joint_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['load_safety'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['load_management'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['intelligence_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['metabolic_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['arm_diagnostics'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['arm_diagnostics_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['arm_lifting_diagnostics'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['wl_diagnostics'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['wl_diagnostics_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['strongman_diagnostics'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['strongman_diagnostics_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['bb_diagnostics'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['bb_diagnostics_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['video_lab'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['video_lab_hub'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['biomechanics'] = 'calculators';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['biomechanics_lab'] = 'calculators';
+// Единый источник алиасов зоны «Интеллект тренировки» — training-studios.ts:
+// все легаси-вкладки/нутритивные алиасы + 4 новых студийных id резолвятся
+// в 'calculators' (включая ранее потерянный calc_vbt и load_safety/pri_reppat/
+// tools_hub/rir_forecast_hub — см. мастер-план §4.2).
+for (const t of allStudioLegacyTabs()) {
+  (TAB_TO_ZONE as Record<string, TrainingZone>)[t] = 'calculators';
+}
 
 export function zoneForTab(tab: TrainingTab): TrainingZone {
   return TAB_TO_ZONE[tab] ?? 'planner';

@@ -172,10 +172,10 @@ describe('TrainingScreen — division Объём-хаба по deep-link', () =>
     await waitFor(() => expect(chestCardText(container)).toContain('MRV 20'));
     expect(chestCardText(container)).not.toContain('MRV 16');
 
-    // Уход с вкладки прямым setTab («← К дашборду») и обычный возврат — контекст не «залипает».
+    // Уход со студии («← Все студии») и обычный возврат — контекст не «залипает».
     fireOpenTab({ tab: 'volume_hub', division: 'bb' });
     await waitFor(() => expect(chestCardText(container)).toContain('MRV 16'));
-    fireEvent.click(screen.getByText('← К дашборду'));
+    fireEvent.click(screen.getByText('← Все студии'));
     await waitFor(() => expect(container.querySelector('[data-v="per-muscle-card"]')).toBeNull());
     fireOpenTab('volume_hub');
     await waitFor(() => expect(container.querySelector('[data-v="per-muscle-card"]')).toBeTruthy());

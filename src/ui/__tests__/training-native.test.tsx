@@ -3,7 +3,7 @@
  * навигация зон цела на обеих платформах.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { TrainingScreen } from '../screens/TrainingScreen';
 
 function setCapacitorNative() {
@@ -95,36 +95,39 @@ describe('TrainingScreen native hero', () => {
     expect(container.querySelector('.train-inteldash')).not.toBeNull();
   });
 
-  it('7. волна 11: nav categories покрывают все 15 вкладок без дублей', async () => {
+  it('7. волна 1: ZONES.calculators = 6 студий, ленты категорий нет', async () => {
     const { ZONES } = await import('../screens/TrainingScreen_parts/nav');
     const calc = ZONES.calculators;
-    expect(calc.categories?.length).toBe(5);
-    const flat = (calc.categories ?? []).flatMap((c) => c.tabs);
-    expect(new Set(flat).size).toBe(flat.length);
-    expect(new Set(flat).size).toBe(calc.tabs.length);
-    for (const t of calc.tabs) expect(flat).toContain(t);
+    expect(calc.categories).toBeUndefined();
+    expect(calc.tabs).toEqual([
+      'diagnostic_studio',
+      'biomechanics_lab',
+      'load_studio',
+      'exercise_studio',
+      'joints_studio',
+      'recovery_studio',
+    ]);
   });
 
-  it('8. волна 11: поднав интеллекта с группами + «К дашборду» возвращается', async () => {
+  it('8. волна 1: «Анализ силы» из дашборда открывает Студию нагрузки, «← Все студии» возвращает', async () => {
     setCapacitorNative();
     await resetPlatform();
     const { container } = render(<TrainingScreen />);
     const intel = container.querySelector('.training-hero-zone[data-zone="calculators"]') as HTMLElement;
     fireEvent.click(intel);
-    // Группы поднава на месте (5 категорий).
-    expect(container.querySelectorAll('.training-subnav-card').length).toBeGreaterThanOrEqual(5);
-    expect(screen.getAllByText('Показатели').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Качество и диагностика').length).toBeGreaterThanOrEqual(1);
-    // Уход в инструмент и возврат назад. Инструменты грузятся отдельным чанком
-    // (React.lazy) — поэтому ждём появления кнопки возврата. Таймаут задан явно:
-    // дефолтная секунда — это ровно время трансформации чанка StrengthAnalysisHub
-    // на свободной машине (замер: 0.72–0.82 с), в полном прогоне ui-сьюта под
-    // нагрузкой оно переваливает за 1 с и тест падал не по делу.
-    const strengthBtn = screen.getAllByText(/Анализ силы/)[0] as HTMLElement;
-    fireEvent.click(strengthBtn);
-    const back = (await screen.findAllByText(/К дашборду/, {}, { timeout: 5000 }))[0] as HTMLElement;
-    expect(back).not.toBeNull();
-    fireEvent.click(back);
     expect(container.querySelector('.train-inteldash')).not.toBeNull();
+    // Двойной навигации нет: категорий-карточек зоны не рендерим.
+    expect(container.querySelector('.tp-tabs-cats')).toBeNull();
+    // Уход в инструмент (старый id → резолвер → Студия нагрузки) и возврат.
+    const strengthBtn = Array.from(container.querySelectorAll('.train-inteldash button')).find((b) =>
+      (b.textContent || '').includes('1RM, VBT'),
+    ) as HTMLElement | undefined;
+    expect(strengthBtn).not.toBeUndefined();
+    fireEvent.click(strengthBtn as HTMLElement);
+    const back = (await screen.findAllByText(/← Все студии/, {}, { timeout: 5000 }))[0] as HTMLElement;
+    expect(back).not.toBeNull();
+    expect(container.querySelector('.tstudio[data-studio="load"]')).not.toBeNull();
+    fireEvent.click(back);
+    await waitFor(() => expect(container.querySelector('.train-inteldash')).not.toBeNull(), { timeout: 5000 });
   });
 });
