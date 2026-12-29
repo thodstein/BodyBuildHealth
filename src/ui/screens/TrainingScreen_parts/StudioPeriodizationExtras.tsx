@@ -240,6 +240,8 @@ export const RuleBuilderStage: React.FC<{
                       <div className="tstudio-period-numbers">
                         <Stepper
                           label="Макс. RIR"
+                          // Поле условное: если условие не задано — показываем 0 (не задано),
+                          // но для RPE минимум 1, поэтому fallback не должен уходить ниже min.
                           value={when.maxRir ?? 0}
                           min={0}
                           max={10}
@@ -248,7 +250,7 @@ export const RuleBuilderStage: React.FC<{
                         />
                         <Stepper
                           label="Макс. RPE"
-                          value={when.maxRpe ?? 0}
+                          value={when.maxRpe ?? 1}
                           min={1}
                           max={10}
                           step={0.5}

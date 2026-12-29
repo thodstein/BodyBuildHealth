@@ -284,6 +284,12 @@ export const TrainingScreen: React.FC<{
     return () => onFabHiddenChange?.(false);
   }, [page, onFabHiddenChange]);
   const [zone, setZone] = useState<TrainingZone | null>(null);
+  // Маршрут студии живёт только внутри зоны «Интеллект тренировки»: уход из зоны
+  // (например «← На главную» в шапке) сбрасывает его, иначе при повторном входе
+  // в зону показывалась бы старая студия вместо реестра-дашборда.
+  useEffect(() => {
+    if (zone !== 'calculators') setStudioRoute(null);
+  }, [zone]);
   const switchPlanningTrack = (t: PlanningTrack | PlannerMode) => {
     setPlanningTrack(t as PlanningTrack);
     setPlanningTrackState(t as PlanningTrack);
@@ -2680,8 +2686,15 @@ export const TrainingScreen: React.FC<{
                   );
                 }
 
-                // 4 новые студии: единый резолвер training-studios.ts.
-                const route = studioRoute && isNewStudioTab(String(studioRoute.target.tab)) ? studioRoute : null;
+                // 4 новые студии: единый резолвер training-studios.ts. Маршрут
+                // применяется только если активная вкладка — та же студия (не
+                // «залипает» после возврата в зону через дашборд/другой алиас).
+                const route =
+                  studioRoute &&
+                  isNewStudioTab(String(studioRoute.target.tab)) &&
+                  String(studioRoute.target.tab) === String(tab)
+                    ? studioRoute
+                    : null;
                 const studioId: StudioId | null = route
                   ? route.target.studio
                   : isNewStudioTab(String(tab))
@@ -2732,7 +2745,15 @@ export const TrainingScreen: React.FC<{
                     readinessFatigue={readiness?.fatigue ?? 30}
                     mesoLength={mesoLength}
                     onBuildPlan={() => goPlannerManual()}
-                    onOpenTool={goTab as (tab: string) => void}
+                    onOpenTool={(tab) => {
+                      // «Открыть ПЛ-авто» из умных действий: pl_auto — не вкладка,
+                      // а вход в конструктор ПЛ-авто (иначе гость уходил в planning-хаб).
+                      if (String(tab) === 'pl_auto') {
+                        openConstructor('pl');
+                        return;
+                      }
+                      goTab(tab as TrainingTab);
+                    }}
                   />
                 );
               })()}

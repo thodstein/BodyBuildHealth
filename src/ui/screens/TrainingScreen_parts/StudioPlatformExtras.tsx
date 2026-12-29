@@ -5,14 +5,15 @@
 import React, { useMemo, useState } from 'react';
 import { ActionRow, EmptyState, Note, StatusTag, Worksheet } from './StudioKit';
 import {
-  detectWorkoutCsvSource,
   parseWorkoutCsv,
   mergeWorkoutsIntoDiary,
   undoImportedWorkouts,
   type WorkoutImportResult,
   type ImportedWorkout,
+  type ImportedWorkoutExercise,
 } from '../../../engines/studios/workout-import.engine';
 import { parseSetLines, type ParsedSetLine } from '../../../engines/studios/training-nl.engine';
+import { localIsoDate } from '../../../core/local-date';
 import './StudioPlatformExtras.css';
 
 const DIARY_KEY = 'he_workout_log_v2';
@@ -210,21 +211,57 @@ export const NaturalLanguageSetInput: React.FC<{
   );
 };
 
+/** Сгруппировать распознанные подходы в одну тренировку для дневника. */
+function parsedSetsToWorkout(sets: ParsedSetLine[]): ImportedWorkout {
+  const byName = new Map<string, ImportedWorkoutExercise>();
+  for (const s of sets) {
+    const name = (s.exerciseName || 'Упражнение').trim() || 'Упражнение';
+    let ex = byName.get(name);
+    if (!ex) {
+      ex = { exerciseName: name, sets: [] };
+      byName.set(name, ex);
+    }
+    const set: ImportedWorkoutExercise['sets'][number] = { weightKg: s.weightKg ?? 0, reps: s.reps };
+    if (s.rpe != null) set.rpe = s.rpe;
+    if (s.rir != null) set.rir = s.rir;
+    ex.sets.push(set);
+  }
+  return {
+    date: localIsoDate(),
+    name: 'Быстрый ввод',
+    source: 'nl',
+    exercises: Array.from(byName.values()),
+  };
+}
+
 export const PlatformExtrasSection: React.FC<{
   onImported?: (count: number) => void;
-}> = ({ onImported }) => (
-  <>
-    <Worksheet label="Импорт тренировок" desc="Strong / Hevy / FitNotes / CSV: предпросмотр, дедупликация, отмена">
-      <ImportWizard onImported={onImported} />
-    </Worksheet>
-    <Worksheet label="Быстрый ввод" desc="Shorthand-строка подходов без сети">
-      <NaturalLanguageSetInput
-        onAdd={() => {
-          notify('Подходы распознаны; используйте в своей строке объёма/дневника', 'info');
-        }}
-      />
-    </Worksheet>
-  </>
-);
+}> = ({ onImported }) => {
+  const addParsedSets = (sets: ParsedSetLine[]) => {
+    if (!sets.length) return;
+    try {
+      const res = mergeWorkoutsIntoDiary(readDiary(), [parsedSetsToWorkout(sets)]);
+      if (res.added.length === 0) {
+        notify('Такая тренировка уже есть в дневнике — дубль пропущен', 'info');
+        return;
+      }
+      localStorage.setItem(DIARY_KEY, JSON.stringify(res.merged));
+      notify(`Добавлено в дневник: ${sets.length} подходов за ${localIsoDate()}`, 'success');
+      onImported?.(res.added.length);
+    } catch {
+      notify('Не удалось сохранить быстрый ввод в дневник', 'warning');
+    }
+  };
+  return (
+    <>
+      <Worksheet label="Импорт тренировок" desc="Strong / Hevy / FitNotes / CSV: предпросмотр, дедупликация, отмена">
+        <ImportWizard onImported={onImported} />
+      </Worksheet>
+      <Worksheet label="Быстрый ввод" desc="Shorthand-строка подходов без сети → дневник за сегодня">
+        <NaturalLanguageSetInput onAdd={addParsedSets} />
+      </Worksheet>
+    </>
+  );
+};
 
 export default ImportWizard;

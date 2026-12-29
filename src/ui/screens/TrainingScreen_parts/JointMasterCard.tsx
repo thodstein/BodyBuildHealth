@@ -35,6 +35,7 @@ import {
   PROTOCOL_LIBRARY,
   buildWeeklyProtocolPlan,
   getProtocolsForJoint,
+  loadProtocolJournal,
   protocolAdherence,
   saveProtocolCompletion,
 } from '../../../engines/studios/protocol-scheduler.engine';
@@ -42,48 +43,46 @@ import { TEST_BATTERY, loadTestResults, saveTestResult } from '../../../engines/
 import { buildJointReportJson, buildJointReportText } from '../../../engines/studios/joint-report.engine';
 
 const PAIN_LOG_KEY = 'he_joint_pain_log_v1';
-type PainLogEntry = { date: string; pain: number };
-function readPainLog(): Record<string, PainLogEntry[]> {
-  try {
-    const raw = localStorage.getItem(PAIN_LOG_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') return parsed as Record<string, PainLogEntry[]>;
-    }
-  } catch {
-    /* ignore */
-  }
-  return {};
-}
 
-const JointPainTrendCard: React.FC<{ joint: JointId; jointLabel: string; onHighPain?: () => void }> = ({
+const JointPainTrendCard: React.FC<{ joint: JointId; jointLabel: string; tick?: number; onHighPain?: () => void }> = ({
   joint,
   jointLabel,
+  tick = 0,
   onHighPain,
 }) => {
-  const [logMap, setLogMap] = useState<Record<string, PainLogEntry[]>>(() => readPainLog());
+  // Единое хранилище симптомов — he_joint_symptom_log_v1 (дневник/отчёт/тренд);
+  // легаси-ключ he_joint_pain_log_v1 держим только как обратную проекцию.
+  const [symptomLog, setSymptomLog] = useState<JointSymptomEntry[]>(() => loadJointSymptomLog());
   const [draftPain, setDraftPain] = useState<number>(2);
+  useEffect(() => {
+    setSymptomLog(loadJointSymptomLog());
+  }, [tick]);
   const entries = useMemo(() => {
-    const arr = Array.isArray(logMap[joint]) ? logMap[joint] : [];
-    return [...arr].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
-  }, [logMap, joint]);
+    return symptomLog
+      .filter((e) => e.joint === joint)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-14)
+      .map((e) => ({ date: e.date, pain: e.pain }));
+  }, [symptomLog, joint]);
 
   const handleSavePain = () => {
     const today = localIsoDate();
-    const prev = Array.isArray(logMap[joint]) ? logMap[joint] : [];
-    const filtered = prev.filter((e) => e.date !== today);
-    const nextArr = [...filtered, { date: today, pain: draftPain }]
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-14);
-    const nextMap = { ...logMap, [joint]: nextArr };
-    setLogMap(nextMap);
+    const pain = Math.max(0, Math.min(10, Math.round(draftPain)));
+    const existing = symptomLog.find((e) => e.joint === joint && e.date === today);
+    const next = saveJointSymptomEntry({
+      ...(existing || {}),
+      date: today,
+      joint,
+      pain,
+    });
+    setSymptomLog(next);
     try {
-      localStorage.setItem(PAIN_LOG_KEY, JSON.stringify(nextMap));
+      localStorage.setItem(PAIN_LOG_KEY, JSON.stringify(buildPainLogMapFromSymptoms(next)));
       notifyIntelUpdated();
     } catch {
-      /* ignore */
+      /* private mode */
     }
-    if (draftPain >= 6 && onHighPain) onHighPain();
+    if (pain >= 6 && onHighPain) onHighPain();
   };
 
   const latest = entries[entries.length - 1] ?? null;
@@ -388,12 +387,31 @@ export const JointMasterCard: React.FC = () => {
 
   useEffect(() => {
     try {
-      localStorage.setItem(SNAP_KEY, JSON.stringify({ joint, lift, phasePain, weeklySessions }));
+      // Снапшот для Intel-сигналов: кроме выбора «Боль сейчас» (phasePain) кладём
+      // числовую боль и сустав из дневника симптомов — иначе читатель
+      // `he_joint_master_snap_v1` не видел ни pain, ни painByJoint и бейдж «Боль»
+      // в студиях оставался пустым.
+      const painJoint = phasePain || joint;
+      const entries = loadJointSymptomLog()
+        .filter((e) => e.joint === painJoint)
+        .sort((a, b) => a.date.localeCompare(b.date));
+      const latestPain = entries.length > 0 ? entries[entries.length - 1].pain : undefined;
+      localStorage.setItem(
+        SNAP_KEY,
+        JSON.stringify({
+          joint,
+          lift,
+          phasePain,
+          painJoint: phasePain || undefined,
+          pain: latestPain,
+          weeklySessions,
+        }),
+      );
       notifyIntelUpdated();
     } catch {
       /* ignore */
     }
-  }, [joint, lift, phasePain, weeklySessions]);
+  }, [joint, lift, phasePain, weeklySessions, jointTick]);
 
   // Сбрасываем выбранные коррекции при смене сустава/движения, чтобы не отправить пустой map
   useEffect(() => {
@@ -1505,7 +1523,12 @@ export const JointMasterCard: React.FC = () => {
           </div>
 
           {/* 4d Тренд боли за 14 дней (0–10) */}
-          <JointPainTrendCard joint={joint} jointLabel={diag.joint.label} onHighPain={() => setPhasePain(joint)} />
+          <JointPainTrendCard
+            joint={joint}
+            jointLabel={diag.joint.label}
+            tick={jointTick}
+            onHighPain={() => setPhasePain(joint)}
+          />
 
           {/* J-01/J-02/J-03/J-06: дневник симптомов, протоколы, тесты, отчёт */}
           <section
@@ -1553,7 +1576,7 @@ export const JointMasterCard: React.FC = () => {
                       key={p.id}
                       protocol={p}
                       adherence={adh}
-                      doneToday={false}
+                      doneToday={adh.lastDone === today}
                       onMarkDone={(id) => {
                         saveProtocolCompletion({ date: today, protocolId: id, done: true });
                         setJointTick((t) => t + 1);
@@ -1596,6 +1619,7 @@ export const JointMasterCard: React.FC = () => {
                   const text = buildJointReportText({
                     symptoms: loadJointSymptomLog(),
                     tests: loadTestResults(),
+                    protocols: { journal: loadProtocolJournal(), protocols: PROTOCOL_LIBRARY },
                   });
                   try {
                     void navigator.clipboard?.writeText(text);
@@ -1612,6 +1636,7 @@ export const JointMasterCard: React.FC = () => {
                   const json = buildJointReportJson({
                     symptoms: loadJointSymptomLog(),
                     tests: loadTestResults(),
+                    protocols: { journal: loadProtocolJournal(), protocols: PROTOCOL_LIBRARY },
                   });
                   try {
                     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
@@ -1628,6 +1653,7 @@ export const JointMasterCard: React.FC = () => {
                   const text = buildJointReportText({
                     symptoms: loadJointSymptomLog(),
                     tests: loadTestResults(),
+                    protocols: { journal: loadProtocolJournal(), protocols: PROTOCOL_LIBRARY },
                   });
                   try {
                     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
@@ -1645,10 +1671,14 @@ export const JointMasterCard: React.FC = () => {
                     const text = buildJointReportText({
                       symptoms: loadJointSymptomLog(),
                       tests: loadTestResults(),
+                      protocols: { journal: loadProtocolJournal(), protocols: PROTOCOL_LIBRARY },
                     });
                     const w = window.open('', '_blank');
                     if (w) {
-                      w.document.write(`<pre style="white-space:pre-wrap;font:14px/1.5 monospace">${text}</pre>`);
+                      // Текст отчёта содержит пользовательские заметки — экранируем
+                      // HTML-спецсимволы, чтобы print-окно не интерпретировало их как разметку.
+                      const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                      w.document.write(`<pre style="white-space:pre-wrap;font:14px/1.5 monospace">${escaped}</pre>`);
                       w.document.close();
                       w.print();
                     }

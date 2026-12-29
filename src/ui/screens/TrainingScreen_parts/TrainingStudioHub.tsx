@@ -292,7 +292,11 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
     e.preventDefault();
     const item = navItems[next];
     selectSection(item.id);
-    const el = tabRefs.current[`${item.id}`];
+    // Фокус ведём в том же таб-листе (мобильном или десктопном), из которого
+    // пришло событие: у двух списков один и тот же раздел.
+    const list = (e.currentTarget as HTMLElement).closest('[role="tablist"]');
+    const el =
+      list?.querySelector<HTMLButtonElement>(`[data-tab-id="${String(item.id)}"]`) || tabRefs.current[`${item.id}`];
     if (el) el.focus();
   };
 
@@ -319,18 +323,57 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
     return undefined;
   };
 
+  /**
+   * Режим маршрута (`initialMode`) принадлежит только тому разделу, который его
+   * задал: у каждого хаба свой словарь режимов, и передача чужого значения
+   * (например `volume` → StrengthAnalysisHub) роняла хаб на `MODE_DEFS.find(...)!`.
+   * Поэтому режим отдаётся лишь владельцу и только если он входит в его набор.
+   */
+  const ownMode = (
+    sectionId: StudioSectionId,
+    owner: StudioSectionId,
+    allowed: readonly string[],
+    fallback: string,
+  ) => {
+    if (sectionId !== owner) return fallback;
+    if (typeof initialMode === 'string' && allowed.includes(initialMode)) return initialMode;
+    return fallback;
+  };
+
   const renderSectionContent = (sectionId: StudioSectionId) => {
     switch (sectionId) {
       case 'intelligence':
         return <UnifiedIntelligenceHub initialAnchor={initialAnchor as any} />;
       case 'strength':
-        return <StrengthAnalysisHub initialMode={(initialMode as any) || '1rm'} />;
+        return (
+          <StrengthAnalysisHub
+            initialMode={
+              ownMode(sectionId, 'strength', ['1rm', 'vbt', 'relstrength', 'norms', 'analytics'], '1rm') as any
+            }
+          />
+        );
       case 'volume':
-        return <VolumeHub initialMode={(initialMode as any) || 'volume'} division={division as any} />;
+        return (
+          <VolumeHub
+            initialMode={ownMode(sectionId, 'volume', ['volume', 'tonnage', 'plates'], 'volume') as any}
+            division={division as any}
+          />
+        );
       case 'quality':
         return <QualityHub onBuildPlan={() => onBuildPlan?.()} />;
       case 'periodization':
-        return <PeriodizationHub initialMode={(initialMode as any) || 'designer'} />;
+        return (
+          <PeriodizationHub
+            initialMode={
+              ownMode(
+                sectionId,
+                'periodization',
+                ['designer', 'progression', 'tracker', 'micro', 'deload', 'taper', 'splits', 'history'],
+                'designer',
+              ) as any
+            }
+          />
+        );
       case 'exercise':
         return <ExerciseLabMerged />;
       case 'tempo':
@@ -344,7 +387,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
       case 'peri':
         return <StudioPeriMealSection focus={focus} />;
       case 'mix':
-        return <MixHub initialMode={(initialMode as any) || 'training'} />;
+        return <MixHub initialMode={ownMode(sectionId, 'mix', ['training', 'health'], 'training') as any} />;
       default:
         return null;
     }
@@ -398,7 +441,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                 className="tstudio-stage-panel"
                 role="tabpanel"
                 id={`tstudio-panel-${studioId}-${active}`}
-                aria-labelledby={`tstudio-tab-${studioId}-${active}`}
+                aria-label={activeTitle || studio.title}
                 tabIndex={-1}
                 ref={(el) => {
                   panelRefs.current[String(active)] = el;
@@ -442,7 +485,8 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                     }}
                     type="button"
                     role="tab"
-                    id={`tstudio-tab-${studioId}-${it.id}`}
+                    id={`tstudio-tab-m-${studioId}-${it.id}`}
+                    data-tab-id={String(it.id)}
                     aria-selected={active === it.id}
                     aria-controls={`tstudio-panel-${studioId}-${it.id}`}
                     tabIndex={active === it.id ? 0 : -1}
@@ -465,6 +509,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                         type="button"
                         role="tab"
                         id={`tstudio-tab-${studioId}-${it.id}`}
+                        data-tab-id={String(it.id)}
                         aria-selected={active === it.id}
                         aria-current={active === it.id ? 'page' : undefined}
                         aria-controls={`tstudio-panel-${studioId}-${it.id}`}
@@ -495,7 +540,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                     className="tstudio-stage-panel"
                     role="tabpanel"
                     id={`tstudio-panel-${studioId}-overview`}
-                    aria-labelledby={`tstudio-tab-${studioId}-overview`}
+                    aria-label="Обзор студии"
                     tabIndex={-1}
                     hidden={active !== 'overview'}
                     ref={(el) => {
@@ -557,7 +602,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                       className="tstudio-stage-panel"
                       role="tabpanel"
                       id={`tstudio-panel-${studioId}-${sectionId}`}
-                      aria-labelledby={`tstudio-tab-${studioId}-${sectionId}`}
+                      aria-label={sec.label}
                       tabIndex={-1}
                       hidden={!isActive}
                       ref={(el) => {

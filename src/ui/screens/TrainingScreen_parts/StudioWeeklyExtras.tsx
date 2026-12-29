@@ -203,7 +203,9 @@ export const TargetChangeCard: React.FC<TargetChangeCardProps> = ({
   return (
     <section className="tstudio-weekly-target-card" aria-label="Изменение цели по калориям">
       <div className="tstudio-weekly-target-head">
-        <span className="tstudio-weekly-target-title">Цель по калориям</span>
+        {/* Слева — факт (средние ккал из дневника), справа — предлагаемая цель:
+            не выдаём средний факт за текущую цель. */}
+        <span className="tstudio-weekly-target-title">Факт за неделю → новая цель</span>
         {actionText !== DASH ? <StatusTag tone={actionTone(action)}>{actionText}</StatusTag> : null}
       </div>
 
@@ -802,12 +804,14 @@ export interface ProgressPhoto {
   date: string;
   label?: string;
   src?: string;
+  /** Уникальный id записи: позволяет удалить одно фото, а не все за ту же дату. */
+  id?: string;
 }
 
 export interface PhotoTimelineProps {
   photos: ProgressPhoto[];
   onAdd?: () => void;
-  onDelete?: (date: string) => void;
+  onDelete?: (photo: ProgressPhoto, index: number) => void;
 }
 
 export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ photos, onAdd, onDelete }) => (
@@ -853,7 +857,7 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ photos, onAdd, onD
                   type="button"
                   className="tstudio-btn tstudio-weekly-photo-del"
                   data-kind="ghost"
-                  onClick={() => onDelete(photo.date)}
+                  onClick={() => onDelete(photo, index)}
                 >
                   Удалить
                 </button>

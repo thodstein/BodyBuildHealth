@@ -129,7 +129,20 @@ export function LedgerTable<T>({
                 key={key}
                 data-active={activeKey != null && activeKey === key ? 'true' : undefined}
                 data-clickable={onRowClick ? 'true' : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        // Срабатывает только на самой строке, не на вложенных кнопках/полях.
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onRowClick(row);
+                        }
+                      }
+                    : undefined
+                }
               >
                 {columns.map((c) => (
                   <td
@@ -333,14 +346,51 @@ export const InlineSheet: React.FC<{
   children: React.ReactNode;
   closeLabel?: string;
 }> = ({ open, onClose, title, children, closeLabel = 'Закрыть' }) => {
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  // Колбэк закрытия — через ref, чтобы эффект не перезапускался на каждый рендер
+  // (иначе фокус возвращался бы на первый элемент при вводе в поля).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
+    const prevActive = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const focusables = (): HTMLElement[] => {
+      const sheet = sheetRef.current;
+      if (!sheet) return [];
+      return Array.from(
+        sheet.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+      ).filter((el) => !el.hasAttribute('disabled'));
+    };
+    // Начальный фокус — на первом элементе листа; закрытие возвращает фокус туда,
+    // откуда лист открыли.
+    const first = focusables()[0];
+    if (first) first.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const list = focusables();
+        if (list.length === 0) return;
+        const idx = list.indexOf(document.activeElement as HTMLElement);
+        const nextIdx = e.shiftKey
+          ? idx <= 0
+            ? list.length - 1
+            : idx - 1
+          : idx === -1 || idx === list.length - 1
+            ? 0
+            : idx + 1;
+        e.preventDefault();
+        list[nextIdx]?.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      prevActive?.focus?.();
+    };
+  }, [open]);
   if (!open) return null;
   return (
     <div
@@ -350,6 +400,7 @@ export const InlineSheet: React.FC<{
       }}
     >
       <div
+        ref={sheetRef}
         className="tstudio-sheet"
         role="dialog"
         aria-modal="true"

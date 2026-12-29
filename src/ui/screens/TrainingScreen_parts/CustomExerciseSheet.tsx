@@ -9,6 +9,7 @@
  */
 import React, { useEffect, useId, useState } from 'react';
 import { ActionRow, Field, InlineSheet, Note } from './StudioKit';
+import { normalizeMediaDataUrl } from '../../../engines/studios/custom-exercise-store';
 import './TrainingStudio.css';
 import './StudioExerciseExtras.css';
 
@@ -142,12 +143,17 @@ export const CustomExerciseSheet: React.FC<{
       const reader = new FileReader();
       reader.onload = () => {
         const result = typeof reader.result === 'string' ? reader.result : '';
-        if (!isAllowedMediaDataUrl(result)) {
-          setMediaError('Поддерживаются изображения и видео MP4.');
+        // Тот же валидатор и лимит, что у хранилища (custom-exercise-store):
+        // PNG/JPEG/WebP/GIF/MP4 и не длиннее 2 000 000 символов data URL.
+        // Иначе лист принимал файл, а хранилище молча его отбрасывало.
+        const normalized = normalizeMediaDataUrl(result, kind);
+        if (!normalized) {
+          setMedia(null);
+          setMediaError('Файл не принят: PNG/JPEG/WebP/GIF/MP4 и не больше ~1,5 МБ.');
           return;
         }
         setMedia({
-          dataUrl: result,
+          dataUrl: normalized,
           kind,
           addedAt: new Date().toISOString(),
           fileName: file.name || 'файл',

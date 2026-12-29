@@ -265,20 +265,33 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
     [sex, bw, squat, bench, dead, ohp],
   );
   // L-S2/L-S4: история e1RM/PR/вехи из дневника (пусто → честное состояние).
-  const strengthHistory = useMemo(() => loadStrengthHistoryFromStorage(), []);
+  // Перечитываем при изменении дневника (storage/события Intel), а не только на маунте.
+  const [histTick, setHistTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setHistTick((t) => t + 1);
+    const events = ['storage', 'he-intel-updated', 'he-strength-sport-plan-saved'];
+    for (const ev of events) window.addEventListener(ev, bump);
+    return () => {
+      for (const ev of events) window.removeEventListener(ev, bump);
+    };
+  }, []);
+  const strengthHistory = useMemo(() => loadStrengthHistoryFromStorage(), [histTick]);
   const [explainTopic, setExplainTopic] = useState<string | null>(null);
 
+  // Предупреждение о дисбалансе — из того же analyzeRatios (через профиль силы),
+  // без дублирующих порогов: единый источник истины для экрана и движка.
   const ratioAlert = useMemo(() => {
-    if (squat <= 0 || bench <= 0 || dead <= 0) return null;
-    const benchToSquat = bench / squat;
-    const squatToDead = squat / dead;
-    const hints: string[] = [];
-    if (benchToSquat > 0.85) hints.push(`жим высокий к приседу (${Math.round(benchToSquat * 100)}%) — акцент на ноги`);
-    else if (benchToSquat < 0.55) hints.push(`жим отстаёт от приседа (${Math.round(benchToSquat * 100)}%)`);
-    if (squatToDead > 0.95) hints.push(`тяга близка/ниже приседа (${Math.round(squatToDead * 100)}%)`);
-    else if (squatToDead < 0.68) hints.push(`присед отстаёт от тяги (${Math.round(squatToDead * 100)}%)`);
-    return hints.length ? hints.join(' · ') : 'Баланс присед : жим : тяга в рабочем диапазоне';
-  }, [squat, bench, dead]);
+    const ratios = strengthProfile.ratios;
+    if (!ratios.length) return null;
+    const off = ratios.filter((r) => r.status !== 'ok');
+    if (!off.length) return 'Баланс присед : жим : тяга в целевом диапазоне';
+    return off
+      .map(
+        (r) =>
+          `${r.label} ${r.valuePct}% — ${r.status === 'low' ? 'ниже' : 'выше'} диапазона ${r.targetRange[0]}–${r.targetRange[1]}%`,
+      )
+      .join(' · ');
+  }, [strengthProfile]);
 
   const exportPayload = () => ({
     sex,

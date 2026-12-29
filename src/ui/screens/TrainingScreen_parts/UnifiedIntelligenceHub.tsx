@@ -640,6 +640,21 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
     return () => clearInterval(id);
   }, [today]);
 
+  // Восстановление сегодняшнего чек-ина из he_studio_checkin_v1: без него после
+  // перезахода в студию карточка снова показывала «чек-ин не пройден».
+  useEffect(() => {
+    if (checkInRec) return;
+    try {
+      const raw = localStorage.getItem('he_studio_checkin_v1');
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { date?: string; rec?: CheckInRecommendation };
+      if (!parsed || parsed.date !== today || !parsed.rec || typeof parsed.rec !== 'object') return;
+      setCheckInRec(parsed.rec);
+    } catch {
+      /* битый JSON или приватный режим — работаем без восстановления */
+    }
+  }, [today, checkInRec]);
+
   const dailyLoads: DayLoad[] = useMemo(() => toDailyLoads(sessions), [sessions]);
   const acwr = useMemo(
     () => acuteChronicRatio(dailyLoads, today, 7, 28, { method: 'ewma_uncoupled' }),

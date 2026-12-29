@@ -202,7 +202,9 @@ export const JointDiarySheet: React.FC<JointDiarySheetProps> = ({
     const draft: JointSymptomDraft = {
       date: dateTrim,
       joint,
-      pain: fields.pain,
+      // Движок принимает только целую боль (0–10) — округляем здесь, иначе запись
+      // с 2.5 молча отклонялась после закрытия листа.
+      pain: Math.max(0, Math.min(10, Math.round(fields.pain))),
       swelling: clampValue(finiteOr(fields.swelling, 0), 0, 10),
       stiffness: clampValue(finiteOr(fields.stiffness, 0), 0, 10),
       morningPain: clampValue(finiteOr(fields.morningPain, 0), 0, 10),
@@ -671,6 +673,10 @@ export const TestBatteryTable: React.FC<TestBatteryTableProps> = ({ tests, resul
     }
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       setError('Введите числовое значение');
+      return;
+    }
+    if (value < 0) {
+      setError('Значение теста не может быть отрицательным');
       return;
     }
     if (!onSaveResult) return;

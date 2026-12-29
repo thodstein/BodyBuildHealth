@@ -601,7 +601,8 @@ describe('PhotoTimeline — фото прогресса', () => {
     expect(rows.length).toBe(2);
     fireEvent.click(within(rows[0]).getByRole('button', { name: 'Удалить' }));
     expect(onDelete).toHaveBeenCalledTimes(1);
-    expect(onDelete).toHaveBeenCalledWith('2026-12-01');
+    // Удаляется конкретная запись (объект + индекс), а не все фото за дату.
+    expect(onDelete).toHaveBeenCalledWith({ date: '2026-12-01', label: 'Старт', src: 'data:image/png;base64,AAAA' }, 0);
   });
 
   it('не выполняет сетевых запросов и не подставляет удалённые URL', () => {

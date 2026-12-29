@@ -233,4 +233,43 @@ describe('TrainingScreen — deep-link в новые студии через tra
     expect(container.querySelector('.tp-tabs-cats')).toBeNull();
     expect(container.querySelector('.ds-root, .ds-shell')).toBeNull();
   });
+
+  it('режим маршрута не «протекает» в чужой раздел студии при переключении вкладок', async () => {
+    localStorage.removeItem('he_studio_nav_v1');
+    render(<TrainingScreen />);
+    // volume_hub → раздел «Объём» с режимом 'volume'.
+    openTab('volume_hub');
+    await expectSection('load', 'volume');
+    expect((await screen.findByTestId('mock-volume')).getAttribute('data-mode')).toBe('volume');
+
+    // Переход в «Силу» той же студии: у StrengthAnalysisHub свой словарь режимов —
+    // чужой 'volume' не должен туда попадать (иначе MODE_DEFS.find(...)! падал).
+    fireEvent.click(document.querySelector('#tstudio-tab-load-strength') as HTMLElement);
+    await expectSection('load', 'strength');
+    expect((await screen.findByTestId('mock-strength')).getAttribute('data-mode')).toBe('1rm');
+
+    // «Периодизация» — тоже дефолтный 'designer', а не 'volume'.
+    fireEvent.click(document.querySelector('#tstudio-tab-load-periodization') as HTMLElement);
+    await expectSection('load', 'periodization');
+    expect((await screen.findByTestId('mock-period')).getAttribute('data-mode')).toBe('designer');
+  });
+
+  it('выход из зоны и повторный вход показывают реестр студий, а не старую студию', async () => {
+    localStorage.removeItem('he_studio_nav_v1');
+    const { container } = render(<TrainingScreen />);
+    openTab('intelligence_hub');
+    await expectSection('load', 'intelligence');
+
+    // «← На главную» в шапке зоны → hero; затем снова зона «Интеллект тренировки».
+    fireEvent.click(container.querySelector('.tp-tabs-back') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('.training-hero-zone[data-zone="calculators"]')).not.toBeNull());
+    fireEvent.click(container.querySelector('.training-hero-zone[data-zone="calculators"]') as HTMLElement);
+    await waitFor(
+      () => {
+        expect(container.querySelector('[data-studio-row="load"]')).not.toBeNull();
+      },
+      { timeout: 5000 },
+    );
+    expect(container.querySelector('.tstudio-stage-panel')).toBeNull();
+  });
 });

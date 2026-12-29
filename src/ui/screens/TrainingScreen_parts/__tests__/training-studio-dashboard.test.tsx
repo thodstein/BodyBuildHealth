@@ -227,4 +227,17 @@ describe('TrainingIntelligenceDashboard — реестр 6 студий', () => 
     render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
     expect(screen.getByLabelText('Убрать Студия нагрузки из избранного')).toBeTruthy();
   });
+
+  it('пустой v2-список не воскрешает v1 после удаления всех закладок', () => {
+    localStorage.setItem('he_intel_dash_favorites_v1', JSON.stringify(['volume_hub']));
+    localStorage.setItem('he_intel_dash_favorites_v2', JSON.stringify([]));
+    localStorage.setItem('he_intel_dash_recent_v1', JSON.stringify(['tonnage']));
+    localStorage.setItem('he_intel_dash_recent_v2', JSON.stringify([]));
+    const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
+    // Наличие ключа v2 (даже с []) означает, что миграция уже была: блоки
+    // избранного/недавних пусты, v1-данные не импортированы.
+    expect(container.textContent || '').not.toContain('Студия нагрузки › Объём');
+    expect(container.textContent || '').not.toContain('Студия нагрузки › Сила');
+    expect(JSON.parse(localStorage.getItem('he_intel_dash_favorites_v2') || '[]')).toEqual([]);
+  });
 });

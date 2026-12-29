@@ -55,6 +55,10 @@ export interface IntelSignalsSnapshot {
   videoLastScore?: number | null;
   /** PL-Auto: недель до ближайшего соревнования (из he_pl_session.plMeetList). */
   plMeetWeeksLeft?: number | null;
+  /** «Белок и почки»: текущий белок рациона из сохранённого ввода панели. */
+  proteinKidneyText?: string | null;
+  /** Пери-воркаут: тоннаж/длительность последнего синка he_peri_sync. */
+  periSyncText?: string | null;
 }
 
 const JOINT_NAME_RU: Record<string, string> = {
@@ -164,7 +168,9 @@ export function collectIntelSignals(readinessRecovery: number): IntelSignalsSnap
   if (jSnap) {
     const painNum = Number(jSnap.pain ?? jSnap.painLevel);
     if (Number.isFinite(painNum) && painNum >= 0) jointPainMax = painNum;
-    if (typeof jSnap.joint === 'string') jointName = JOINT_NAME_RU[jSnap.joint] || jSnap.joint;
+    if (typeof jSnap.painJoint === 'string' && jSnap.painJoint) {
+      jointName = JOINT_NAME_RU[jSnap.painJoint] || jSnap.painJoint;
+    } else if (typeof jSnap.joint === 'string') jointName = JOINT_NAME_RU[jSnap.joint] || jSnap.joint;
     if (typeof jSnap.phase === 'string') {
       jointPhase = jSnap.phase;
     } else if (jSnap.phasePain && typeof jSnap.phasePain === 'object') {
@@ -276,6 +282,31 @@ export function collectIntelSignals(readinessRecovery: number): IntelSignalsSnap
   let mixSavedCount: number | null = null;
   const mixPresets = readJson<any[]>('he_mix_presets_v1');
   if (Array.isArray(mixPresets) && mixPresets.length > 0) mixSavedCount = mixPresets.length;
+  // Реальные сохранённые миксы живут в дневнике he_training_mixes (MixHub →
+  // «Сохранить в дневник»); he_mix_presets_v1 никем не пишется, поэтому без
+  // фолбэка бейдж «Миксы» всегда был пуст.
+  if (mixSavedCount == null) {
+    const mixDiary = readJson<any[]>('he_training_mixes');
+    if (Array.isArray(mixDiary) && mixDiary.length > 0) mixSavedCount = mixDiary.length;
+  }
+
+  let proteinKidneyText: string | null = null;
+  const pkInput = readJson<any>('he_protein_kidney_input_v1');
+  if (pkInput && typeof pkInput === 'object') {
+    const p = Number(pkInput.proteinGPerDay);
+    if (Number.isFinite(p) && p > 0) proteinKidneyText = `белок ${Math.round(p)} г/сут`;
+  }
+
+  let periSyncText: string | null = null;
+  const periSync = readJson<any>('he_peri_sync');
+  if (periSync && typeof periSync === 'object') {
+    const t = Number(periSync.tonnageKg);
+    const d = Number(periSync.durationMin);
+    const parts: string[] = [];
+    if (Number.isFinite(t) && t > 0) parts.push(`${Math.round(t).toLocaleString('ru-RU')} кг`);
+    if (Number.isFinite(d) && d > 0) parts.push(`${Math.round(d)} мин`);
+    if (parts.length > 0) periSyncText = parts.join(' · ');
+  }
 
   let videoSessionsCount = 0;
   let videoLastScore: number | null = null;
@@ -320,7 +351,11 @@ export function collectIntelSignals(readinessRecovery: number): IntelSignalsSnap
     smWeakCount,
     labSelectedCount,
     mixSavedCount,
+    videoSessionsCount,
+    videoLastScore,
     plMeetWeeksLeft,
+    proteinKidneyText,
+    periSyncText,
   };
 }
 
@@ -393,6 +428,8 @@ export function readHubBadgeMap(signals: IntelSignalsSnapshot): Record<string, H
       signals.mixSavedCount != null && signals.mixSavedCount > 0
         ? { text: `${signals.mixSavedCount} сохр.`, color: '#ec4899' }
         : undefined,
+    protein_kidney: signals.proteinKidneyText ? { text: signals.proteinKidneyText, color: '#38bdf8' } : undefined,
+    periSync: signals.periSyncText ? { text: signals.periSyncText, color: '#38bdf8' } : undefined,
     bb_diagnostics_hub:
       signals.bbWeakCount != null && signals.bbWeakCount > 0
         ? { text: ruCount(signals.bbWeakCount, ['слабая', 'слабые', 'слабых']), color: '#f59e0b' }

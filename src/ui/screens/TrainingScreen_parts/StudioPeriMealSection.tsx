@@ -235,7 +235,9 @@ export const StudioPeriMealSection: React.FC<{ focus?: string }> = ({ focus }) =
       }),
     [linked.profile, durationMin, planned, bw, hasSessionData],
   );
-  const caffeine = useMemo(() => periCaffeineNote({ bodyWeightKg: bw, timingHoursBefore: 1 }), [bw]);
+  // Тайминг приёма кофеина не задан в этой секции — не подставляем «за 1 ч»,
+  // иначе примечание печатало бы не указанный пользователем ориентир.
+  const caffeine = useMemo(() => periCaffeineNote({ bodyWeightKg: bw }), [bw]);
 
   const source =
     budget?.meta.source ||

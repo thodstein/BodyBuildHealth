@@ -37,42 +37,73 @@ function readSavedInput(): ProteinKidneyInput | null {
     if (!raw) return null;
     const s: any = JSON.parse(raw);
     if (!s || typeof s !== 'object') return null;
-    const weightKg = Number(s.weightKg);
-    const age = Number(s.age);
-    const proteinGPerDay = Number(s.proteinGPerDay);
-    if (!(weightKg > 0) || !(age > 0) || !(proteinGPerDay > 0)) return null;
+    const toNum = (v: unknown): number | undefined => {
+      if (v === null || v === undefined || v === '' || typeof v === 'boolean') return undefined;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const pos = (v: unknown): number | undefined => {
+      const n = toNum(v);
+      return n !== undefined && n > 0 ? n : undefined;
+    };
+    const nonNeg = (v: unknown): number | undefined => {
+      const n = toNum(v);
+      return n !== undefined && n >= 0 ? n : undefined;
+    };
+    const weightKg = pos(s.weightKg);
+    const age = pos(s.age);
+    const proteinGPerDay = pos(s.proteinGPerDay);
+    if (weightKg === undefined || age === undefined || proteinGPerDay === undefined) return null;
+    // Все поля ProteinKidneyInput переносятся без потерь: иначе расчёт студии
+    // расходился с ProteinKidneyPanel (белок/креатинин мочи, UACR, ОАМ, хлориды…).
     const input: ProteinKidneyInput = {
       weightKg,
-      heightCm: Number(s.heightCm) > 0 ? Number(s.heightCm) : undefined,
       age,
+      proteinGPerDay,
       sex: s.sex === 'female' ? 'female' : 'male',
       training: TRAININGS.includes(s.training) ? s.training : 'resistance',
       goal: GOALS.includes(s.goal) ? s.goal : 'maintain',
-      proteinGPerDay,
-      waterMlPerDay: Number(s.waterMlPerDay) > 0 ? Number(s.waterMlPerDay) : undefined,
-      bodyFatPct: Number(s.bodyFatPct) > 0 ? Number(s.bodyFatPct) : undefined,
+      heightCm: pos(s.heightCm),
+      waterMlPerDay: pos(s.waterMlPerDay),
+      bodyFatPct: pos(s.bodyFatPct),
       creatineUse: !!s.creatineUse,
       knownCkd: !!s.knownCkd,
       aasUse: s.aasUse === true ? true : undefined,
-      ureaMmolL: Number(s.ureaMmolL) > 0 ? Number(s.ureaMmolL) : undefined,
-      creatinineUmolL: Number(s.creatinineUmolL) > 0 ? Number(s.creatinineUmolL) : undefined,
-      egfrMeasured: Number(s.egfrMeasured) > 0 ? Number(s.egfrMeasured) : undefined,
-      cystatinCMgL: Number(s.cystatinCMgL) > 0 ? Number(s.cystatinCMgL) : undefined,
+      ureaMmolL: pos(s.ureaMmolL),
+      creatinineUmolL: pos(s.creatinineUmolL),
+      egfrMeasured: pos(s.egfrMeasured),
+      cystatinCMgL: pos(s.cystatinCMgL),
       hypertension: s.hypertension === true ? true : undefined,
       diabetes: s.diabetes === true ? true : undefined,
       nsaidUse: s.nsaidUse === true ? true : undefined,
-      dietarySodiumG: Number(s.dietarySodiumG) > 0 ? Number(s.dietarySodiumG) : undefined,
-      dietaryPotassiumG: Number(s.dietaryPotassiumG) > 0 ? Number(s.dietaryPotassiumG) : undefined,
-      urineSg: Number(s.urineSg) > 0 ? Number(s.urineSg) : undefined,
-      urinePh: Number(s.urinePh) > 0 ? Number(s.urinePh) : undefined,
-      urineProteinScore: Number(s.urineProteinScore) >= 0 ? Number(s.urineProteinScore) : undefined,
+      dietarySodiumG: pos(s.dietarySodiumG),
+      dietaryPotassiumG: pos(s.dietaryPotassiumG),
+      dietaryChlorideG: pos(s.dietaryChlorideG),
+      urineSg: pos(s.urineSg),
+      urinePh: pos(s.urinePh),
+      urineProteinScore: nonNeg(s.urineProteinScore),
+      urineProteinGL: nonNeg(s.urineProteinGL),
+      urineCreatinineMmolL: nonNeg(s.urineCreatinineMmolL),
+      microalbuminMgL: nonNeg(s.microalbuminMgL),
+      urineVolume24hMl: nonNeg(s.urineVolume24hMl),
+      urineLeuPerUl: nonNeg(s.urineLeuPerUl),
+      urineEryPerUl: nonNeg(s.urineEryPerUl),
+      urineNitriteScore: nonNeg(s.urineNitriteScore),
+      urineGlucoseScore: nonNeg(s.urineGlucoseScore),
+      urineKetonesScore: nonNeg(s.urineKetonesScore),
+      urineCastsPerUl: nonNeg(s.urineCastsPerUl),
+      plannedIncreaseGPerDay: nonNeg(s.plannedIncreaseGPerDay),
+      mealsPerDay: pos(s.mealsPerDay),
     };
-    if (Number(s.uacrValue) >= 0 && s.uacrValue != null) {
+    const uacrValue = nonNeg(s.uacrValue);
+    if (uacrValue !== undefined) {
       try {
-        input.uacrMgMmol = uacrToMgMmol(Number(s.uacrValue), String(s.uacrUnit || 'mg_g'));
+        input.uacrMgMmol = uacrToMgMmol(uacrValue, String(s.uacrUnit || 'mg_g'));
       } catch {
         /* ignore invalid unit */
       }
+    } else if (nonNeg(s.uacrMgMmol) !== undefined) {
+      input.uacrMgMmol = nonNeg(s.uacrMgMmol);
     }
     return input;
   } catch {
@@ -84,6 +115,7 @@ export const StudioProteinKidneySection: React.FC = () => {
   const [tick, setTick] = useState(0);
   const [whatIfProtein, setWhatIfProtein] = useState(160);
   const [whatIfWater, setWhatIfWater] = useState(2000);
+  const [whatIfTrainingDays, setWhatIfTrainingDays] = useState(4);
 
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
@@ -242,10 +274,10 @@ export const StudioProteinKidneySection: React.FC = () => {
           proteinGPerDay: whatIfProtein,
           waterMlPerDay: whatIfWater,
           weightKg: effective.weight,
-          trainingDays: 4,
+          trainingDays: whatIfTrainingDays,
         },
       ),
-    [savedResult, whatIfProtein, whatIfWater, effective.weight],
+    [savedResult, whatIfProtein, whatIfWater, whatIfTrainingDays, effective.weight],
   );
 
   return (
@@ -276,10 +308,11 @@ export const StudioProteinKidneySection: React.FC = () => {
           proteinGPerDay={whatIfProtein}
           waterMlPerDay={whatIfWater}
           weightKg={effective.weight}
-          trainingDays={4}
+          trainingDays={whatIfTrainingDays}
           onChange={(patch) => {
             if (patch.proteinGPerDay != null) setWhatIfProtein(patch.proteinGPerDay);
             if (patch.waterMlPerDay != null) setWhatIfWater(patch.waterMlPerDay);
+            if (patch.trainingDays != null) setWhatIfTrainingDays(patch.trainingDays);
           }}
           lines={whatIfLines}
         />

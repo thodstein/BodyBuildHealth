@@ -102,14 +102,23 @@ function readList(key: string): string[] {
 }
 
 function migrateList(primaryKey: string, legacyKey: string, limit: number): string[] {
-  const v2 = readList(primaryKey);
-  if (v2.length > 0) return v2.slice(0, limit);
+  // Наличие ключа v2 (пусть даже с пустым массивом) означает, что миграция уже
+  // была: иначе удалённое пользователем избранное «воскресало» из v1 при
+  // следующем монтировании дашборда.
+  let hasPrimary = false;
+  try {
+    hasPrimary = localStorage.getItem(primaryKey) !== null;
+  } catch {
+    hasPrimary = false;
+  }
+  const v2 = readList(primaryKey).filter((k) => parseStudioKey(k) !== null);
+  if (hasPrimary) return v2.slice(0, limit);
   const v1 = readList(legacyKey);
   if (v1.length === 0) return [];
   const mapped: string[] = [];
   for (const t of v1) {
     const k = legacyFavoriteToStudioKey(t);
-    if (k && !mapped.includes(k)) mapped.push(k);
+    if (k && parseStudioKey(k) !== null && !mapped.includes(k)) mapped.push(k);
   }
   return mapped.slice(0, limit);
 }
@@ -139,12 +148,13 @@ export default function TrainingIntelligenceDashboard(p: Props) {
   }, []);
 
   // Миграция v1→v2 при первом открытии (пишем сразу, чтобы не терять выбор).
+  // Пустой массив тоже пишем: он фиксирует, что миграция выполнена.
   useEffect(() => {
     try {
-      if (!localStorage.getItem(FAVORITES_KEY_V2) && favorites.length > 0) {
+      if (localStorage.getItem(FAVORITES_KEY_V2) === null) {
         localStorage.setItem(FAVORITES_KEY_V2, JSON.stringify(favorites));
       }
-      if (!localStorage.getItem(RECENT_KEY_V2) && recentKeys.length > 0) {
+      if (localStorage.getItem(RECENT_KEY_V2) === null) {
         localStorage.setItem(RECENT_KEY_V2, JSON.stringify(recentKeys));
       }
     } catch {

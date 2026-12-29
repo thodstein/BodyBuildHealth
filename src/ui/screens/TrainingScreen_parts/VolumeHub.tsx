@@ -375,7 +375,7 @@ export const VolumeHub: React.FC<{
               {progressionRow ? (
                 <PlatePreview
                   weightKg={Number(progressionRow.weight) || 0}
-                  barKg={Number((gymProfile as any)?.barKg) || 20}
+                  barKg={Number((gymProfile as any)?.barWeightKg ?? 20)}
                 />
               ) : null}
             </Worksheet>

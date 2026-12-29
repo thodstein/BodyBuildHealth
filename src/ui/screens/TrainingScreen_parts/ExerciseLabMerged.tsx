@@ -246,7 +246,7 @@ const ExerciseLabMerged: React.FC<{
         .map((x) => x.trim())
         .filter(Boolean);
     try {
-      saveCustomExercise({
+      const next = saveCustomExercise({
         name: draft.name,
         primaryMuscles: parseList(draft.primaryMuscles),
         secondaryMuscles: parseList(draft.secondaryMuscles),
@@ -257,7 +257,11 @@ const ExerciseLabMerged: React.FC<{
         media: draft.media || null,
       });
       setCustomOpen(false);
-      notifyLab('Своё упражнение сохранено', 'success');
+      // Медиа могло не пройти повторную нормализацию хранилища — не врём про успех.
+      const mediaLost =
+        !!draft.media && !next.some((e) => e.media && e.media.dataUrl === draft.media!.dataUrl.replace(/\s+/g, ''));
+      if (mediaLost) notifyLab('Упражнение сохранено, но медиа не принято хранилищем (формат/размер)', 'warning');
+      else notifyLab('Своё упражнение сохранено', 'success');
     } catch {
       notifyLab('Не удалось сохранить упражнение', 'warning');
     }

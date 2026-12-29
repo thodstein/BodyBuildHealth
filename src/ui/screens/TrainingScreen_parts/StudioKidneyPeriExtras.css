@@ -290,8 +290,10 @@
 
 .tstudio-peri-line-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 /* ── Подсказки продуктов к приёму ──────────────────────────────────────── */

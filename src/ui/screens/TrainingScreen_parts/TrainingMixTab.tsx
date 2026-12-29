@@ -633,7 +633,7 @@ export const TrainingMixTab: React.FC = () => {
             const under = isUnderdosed(sItem.id, sItem.mg);
             const ev = evidenceFor(sItem.id);
             return (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.04)', marginBottom: 3 }}>
+            <div key={i} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '7px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.04)', marginBottom: 3 }}>
               <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 12, fontWeight: 600, color: '#fff', wordBreak: 'break-word' }}>
                 {sItem.name}
                 {under && <span style={{ marginLeft: 6, fontSize: 10, color: '#f59e0b', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 6, padding: '1px 5px' }}>ниже эталона</span>}
@@ -641,7 +641,7 @@ export const TrainingMixTab: React.FC = () => {
                 {ev?.grade === 'WADA' && <span style={{ marginLeft: 6, fontSize: 10, color: '#ef4444', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 6, padding: '1px 5px' }}>WADA</span>}
               </span>
               <span style={{ flex: '0 0 auto', fontSize: 12, color: ACCENT, fontWeight: 700, whiteSpace: 'nowrap' }}>{sItem.dose} {sItem.unit}</span>
-              <span style={{ flex: '0 0 auto', fontSize: 12, color: '#fff', wordBreak: 'break-word' }}>{sItem.note}</span>
+              <span style={{ flex: '1 1 140px', minWidth: 0, fontSize: 12, color: '#fff', wordBreak: 'break-word' }}>{sItem.note}</span>
             </div>
             );
           })}

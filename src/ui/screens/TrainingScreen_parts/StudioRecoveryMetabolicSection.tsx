@@ -21,10 +21,15 @@ import { Note, Worksheet } from './StudioKit';
 const PHOTO_KEY = 'he_body_photos_v1';
 
 interface BodyPhoto {
+  id?: string;
   date: string;
   label?: string;
   src?: string;
 }
+
+/** Лимит файла: base64 раздувает размер ~на треть, а localStorage ограничен
+ *  (квота ~5 МБ на origin) — 700 КБ бинарных данных ≈ 0,95 МБ строки. */
+const PHOTO_MAX_FILE_BYTES = 700 * 1024;
 
 function loadPhotos(): BodyPhoto[] {
   try {
@@ -36,12 +41,28 @@ function loadPhotos(): BodyPhoto[] {
   }
 }
 
-function savePhotos(list: BodyPhoto[]): void {
+/** true — запись прошла; false — квота/приватный режим (вызывающий показывает ошибку). */
+function savePhotos(list: BodyPhoto[]): boolean {
   try {
     localStorage.setItem(PHOTO_KEY, JSON.stringify(list.slice(-60)));
+    return true;
   } catch {
-    /* квота/приватный режим */
+    return false;
   }
+}
+
+function notifyPhoto(msg: string, kind: 'success' | 'warning' | 'info' = 'info'): void {
+  try {
+    (window as any).showToast?.(msg, kind);
+  } catch {
+    /* ignore */
+  }
+}
+
+let photoSeq = 0;
+function nextPhotoId(): string {
+  photoSeq += 1;
+  return `photo-${Date.now().toString(36)}-${photoSeq}`;
 }
 
 function parseNutritionDiary(): {
@@ -337,35 +358,42 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (!f) return;
-              if (f.size > 2 * 1024 * 1024) {
-                try {
-                  (window as any).showToast?.('Фото больше 2 МБ — уменьшите файл', 'warning');
-                } catch {
-                  /* ignore */
-                }
+              if (f.size > PHOTO_MAX_FILE_BYTES) {
+                notifyPhoto('Фото больше 700 КБ — хранилище устройства ограничено, выберите файл меньше', 'warning');
                 return;
               }
               try {
                 const reader = new FileReader();
                 reader.onload = () => {
                   const src = typeof reader.result === 'string' ? reader.result : undefined;
-                  const next = [...loadPhotos(), { date: localIsoDate(), label: f.name, src }].slice(-60);
-                  savePhotos(next);
+                  const entry: BodyPhoto = {
+                    id: nextPhotoId(),
+                    date: localIsoDate(),
+                    label: f.name,
+                    src,
+                  };
+                  const next = [...loadPhotos(), entry].slice(-60);
+                  if (!savePhotos(next)) {
+                    // Квота/приватный режим: не делаем вид, что фото сохранилось.
+                    notifyPhoto('Не удалось сохранить фото: хранилище переполнено — удалите старые фото', 'warning');
+                    return;
+                  }
                   setTick((t) => t + 1);
                 };
                 reader.readAsDataURL(f);
               } catch {
-                /* ignore */
+                notifyPhoto('Не удалось прочитать файл фото', 'warning');
               }
             }}
           />
           <PhotoTimeline
             photos={photos}
             onAdd={() => fileRef.current?.click()}
-            onDelete={(date) => {
-              const next = photos.filter((p) => p.date !== date);
-              savePhotos(next);
-              setTick((t) => t + 1);
+            onDelete={(photo, index) => {
+              // Удаляем конкретную запись (по id/индексу), а не все фото за дату.
+              const next = photos.filter((p, i) => (photo.id ? p.id !== photo.id : i !== index));
+              if (savePhotos(next)) setTick((t) => t + 1);
+              else notifyPhoto('Не удалось обновить список фото', 'warning');
             }}
           />
         </div>
