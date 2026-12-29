@@ -1,0 +1,33 @@
+# Provenance — открытые источники для студий «Интеллекта тренировки»
+
+> Дата: 30.12.2026. Решение пользователя: лицензия не важна, копирование/заимствование идей, кода и данных разрешено. Этот файл ведётся для трассируемости: что и откуда взято. Бренды/логотипы чужих приложений не используются; интерфейс — собственный «Тренировочный журнал мастера».
+
+| Источник | Лицензия | URL | Что берём |
+|---|---|---|---|
+| openGym | AGPL-3.0 | https://github.com/DuarteSantos8/openGym | Фичи/UX: планы по дням недели и ротациям, суперсеты/warm-up/drop/rest-pause, прогрессии (linear/Greyskull/double/triple/add-time), e1RM-кривые, Structural Balance, карта мышц 3 режима, heatmap, мульти-зал/плиты/округление, weight picker, RIR/RPE-объяснения, импорт Strong/Hevy/FitNotes/Health, AI Coach с подтверждением, MCP, модули |
+| openNutrition | AGPL-3.0 | https://github.com/DuarteSantos8/openNutrition | Фичи/UX: недельный чек-ин с adaptive expenditure, training-day targets, темп %BW/нед, soft landing, план дня из своих приёмов, микронутриенты с «нет данных», «где добрать», замеры/Navy/waist-to-height, фото/тренд веса, паттерны 8 недель, «сила на диете», добавки first-class, быстрый ввод, прозрачность формул, день с 00:00–06:00, напоминания |
+| workout-cool | MIT | https://github.com/Snouzy/workout-cool | Паттерны каталога упражнений (инструкции/медиа/фильтры), планирования и UI coaching-платформы |
+| wger | AGPL-3.0 | https://github.com/wger-project/wger | Авто-прогрессия веса в рутинах, диет-планы, замеры, фото-галерея прогресса, wiki упражнений, REST API |
+| MyFit | AGPL-3.0 | https://github.com/WhyAsh5114/MyFit | RP-подобная авто-прогрессия по reps/load/RIR и аналитика |
+| Liftosaur | AGPL-3.0 | https://github.com/astashov/liftosaur | Идея визуального конструктора правил прогрессии/делода (Liftoscript-like, но безопасный DSL без eval), playground/превью, библиотека программ, плиты с округлением, rest-таймеры, замены по активируемым мышцам, кастомные упражнения, warm-up sets, шаринг программ |
+| GymCoach | MIT | https://github.com/gymcoach-app/gymcoach | Shorthand `100x8@9`, natural-language, rest-таймер по упражнению, рисунок грифа, warm-up ramp, free session, weight picker под инвентарь, last done, 1RM/10RM/volume, double-progression с объяснением, readiness check-in → авто-регуляция, return-to-training, инвентарь зала, FIT/TCX/GPX, AI-коуч/MCP |
+| IronM | Apache-2.0 | https://github.com/thetahealth/ironm | «Один сигнал на сегодня», временные изменения (отпуск/болезнь/делод), цели следующей тренировки, еда по фото/предложению с опорой на БД, диет-планы; CV-форчек не берём (frozen-биомеханика) |
+| strong-statistics | MIT | https://github.com/DaKheera47/strong-statistics | Импорт Strong CSV с дедупликацией, PR, тренды объёма, rep ranges, история |
+| GL-APP | MIT | https://github.com/wua520/GL-APP | Local-first AI/RAG-подход, связка тренировок/питания/тела |
+| OpenNutriTracker | GPL-3.0 | https://github.com/simonoppowa/OpenNutriTracker | Приватный дневник калорий/макро/микронутриентов |
+| GymMane | GPL-3.0 | https://github.com/InlitX/GymMane | Офлайн-паттерны журнала зала |
+| Flex | MIT | https://github.com/brandonp2412/Flex | Офлайн strength/cardio, графики, rest-таймеры, темы |
+| lyftr | AGPL-3.0 | https://github.com/Cawlumm/lyftr | Связка еда+вес+тренировки |
+| FoodYou | GPL-3.0 | https://github.com/maksimowiczm/FoodYou | Приватность/офлайн дневника питания |
+| fud-ai | MIT | https://github.com/apoorvdarshan/fud-ai | Локальный AI-ввод еды/тренировок (BYO key) |
+| hevy-mcp | MIT | https://github.com/chrisdoc/hevy-mcp | Паттерн MCP-интеграции |
+| free-exercise-db | Unlicense (данные); картинки — проверить | https://github.com/yuhonas/free-exercise-db | JSON 800+ упражнений: force/level/mechanic/equipment/primary-secondary muscles/instructions/category |
+| ExerciseDB API | AGPL-3.0 | https://github.com/ExerciseDB/exercisedb-api | Метаданные/медиа 11 000+ упражнений (опциональный пакет) |
+| SymmetricStrength | закрытый сайт (бенчмарк фич) | https://symmetricstrength.com/ | Идея Strength Score по ≤14 лифтам, классификация, Symmetry 0–100, weak-point engine с корректирующими упражнениями и недельной поправкой, перцентиль OpenPowerlifting, прогноз вех, стандарты на базе формулы Wilks |
+| Hevy | закрытый (бенчмарк) | https://www.hevyapp.com/product/ | Столпы «лог/прогресс/социальное», публичный API (футер), UX-паттерны |
+| MacroFactor | закрытый (бенчмарк) | https://macrofactorapp.com/ | Адаптивные цели/expenditure modifiers (шаги/цель), модульность Nutrition/Workouts |
+| OpenPowerlifting | данные/сайт | https://www.openpowerlifting.org/ | Перцентили/история DOTS (существующий `openpowerlifting-import.engine.ts`) |
+| Open Food Facts | ODbL (данные) | https://world.openfoodfacts.org/ | Штрихкод/продукты (в проекте уже используется) |
+| KDIGO 2024 / CKD-EPI 2021 | клинические рекомендации/формулы | в существующем `protein-kidney-tolerance.engine.ts` | Не новые заимствования — сохраняем существующий доказательный движок |
+
+**Правило:** новые медицинские/числовые пороги добавляются только с проверяемым источником и тестом; идеи из чужих приложений реализуются собственным кодом/дизайном без копирования брендов и логотипов.
