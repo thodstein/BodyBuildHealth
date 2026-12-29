@@ -39,6 +39,9 @@ import {
   type StudioSectionDef,
   type StudioSectionId,
 } from './training-studios';
+// Дашборд — тоже поверхность «Тренировочного журнала»: без этого импорта его
+// `.tstudio-*` классы оставались без стилей (CSS-чанк грузился только со студией).
+import './TrainingStudio.css';
 
 const FAVORITES_KEY_V2 = 'he_intel_dash_favorites_v2';
 const RECENT_KEY_V2 = 'he_intel_dash_recent_v2';

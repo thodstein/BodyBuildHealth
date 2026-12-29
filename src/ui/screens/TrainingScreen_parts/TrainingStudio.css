@@ -1015,13 +1015,6 @@
   .tstudio-grid-3 {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* Тач-цели внутри легаси-виджетов студий (фильтры недель, чипы амплитуды,
-     «Взять из хаба», «Свернуть», «сброс») — не ниже 44px на мобильном.
-     !important нужен, чтобы победить inline min-height: 36px легаси-кнопок. */
-  .tstudio-stage-panel button,
-  .tstudio-stage-panel [role='tab'] {
-    min-height: 44px !important;
-  }
   .tstudio-reading {
     flex: 0 0 auto;
     min-width: 128px;
