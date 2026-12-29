@@ -21,21 +21,22 @@ import type { TempoApplyMode } from './planner-bridge';
 import { useDataLink } from '../../../core/data-link';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
+import TempoPacerV2 from './TempoPacerV2';
 
-const ACCENT = '#00e68a';
+const ACCENT = 'var(--ts-signal, var(--accent, #00e68a))';
 const CARD: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.6)',
+  background: 'var(--ts-surface, var(--surface-1, #12161d))',
   borderRadius: 12,
-  border: '1px solid rgba(255,255,255,0.04)',
+  border: '1px solid var(--ts-rule, var(--border-subtle, rgba(255, 255, 255, 0.08)))',
   padding: '12px',
   margin: '6px 0',
 };
 
 const PHASE_COLORS = {
-  eccentric: '#a855f7',
-  bottomPause: '#3b82f6',
-  concentric: '#22c55e',
-  topPause: '#f59e0b',
+  eccentric: 'var(--accent-purple, #a855f7)',
+  bottomPause: 'var(--info, #3b82f6)',
+  concentric: 'var(--success, #22c55e)',
+  topPause: 'var(--warning, #f59e0b)',
 };
 
 const PHASE_NAMES: Record<string, string> = {
@@ -134,7 +135,10 @@ function mapLinkedGoal(raw: unknown): TempoGoal {
 export const TempoTab: React.FC = () => {
   const linked = useDataLink();
   const [selectedGoal, setSelectedGoal] = useState<TempoGoal>(() =>
-    mapLinkedGoal((linked as unknown as { goal?: string; trainingGoal?: string })?.trainingGoal ?? (linked as unknown as { goal?: string })?.goal),
+    mapLinkedGoal(
+      (linked as unknown as { goal?: string; trainingGoal?: string })?.trainingGoal ??
+        (linked as unknown as { goal?: string })?.goal,
+    ),
   );
   const [persisted] = useState<TempoHubPersist | null>(() => loadTempoHubPersist());
   const [customTempo, setCustomTempo] = useState<TempoPhase>(
@@ -164,7 +168,11 @@ export const TempoTab: React.FC = () => {
 
   React.useEffect(() => {
     return () => {
-      try { audioCtxRef.current?.close(); } catch { /* ignore */ }
+      try {
+        audioCtxRef.current?.close();
+      } catch {
+        /* ignore */
+      }
     };
   }, []);
 
@@ -172,7 +180,14 @@ export const TempoTab: React.FC = () => {
     try {
       localStorage.setItem(
         TEMPO_HUB_KEY,
-        JSON.stringify({ customTempo, explosive, filterGoal, tutReps, tutSets, mode: bridgeMode } satisfies TempoHubPersist),
+        JSON.stringify({
+          customTempo,
+          explosive,
+          filterGoal,
+          tutReps,
+          tutSets,
+          mode: bridgeMode,
+        } satisfies TempoHubPersist),
       );
       notifyIntelUpdated();
     } catch {
@@ -238,7 +253,9 @@ export const TempoTab: React.FC = () => {
           const gain = ctx.createGain();
           const freq =
             pacerState.phase === 'concentric'
-              ? explosive ? 660 : 587
+              ? explosive
+                ? 660
+                : 587
               : pacerState.phase === 'eccentric'
                 ? 330
                 : pacerState.phase === 'bottomPause'
@@ -251,12 +268,16 @@ export const TempoTab: React.FC = () => {
           osc.start();
           osc.stop(ctx.currentTime + 0.12);
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       try {
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
           navigator.vibrate(pacerState.phase === 'concentric' && explosive ? 60 : 30);
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
   }, [pacerRunning, pacerState, soundOn, explosive]);
 
@@ -309,7 +330,16 @@ export const TempoTab: React.FC = () => {
     : formatTempo(customTempo);
 
   return (
-    <div className="train-tempo" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: '#fff' }}>
+    <div
+      className="train-tempo tstudio"
+      data-studio="exercise"
+      style={{
+        maxWidth: 820,
+        margin: '0 auto',
+        padding: '4px 0 18px',
+        color: 'var(--ts-text, var(--text, #f8fafc))',
+      }}
+    >
       <div style={{ fontSize: 16, fontWeight: 800, color: ACCENT, marginBottom: 4 }}>⏱️ Темп повторений</div>
       <div style={{ fontSize: 10, color: '#fff', marginBottom: 12, lineHeight: 1.5 }}>
         Управление скоростью повторений. Формат <b>Эксцентрика–Пауза внизу–Концентрика–Пауза вверху</b> (сек). Каждая
@@ -358,7 +388,16 @@ export const TempoTab: React.FC = () => {
 
       {/* Визуальная схема темпа */}
       <div style={CARD}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 6,
+            marginBottom: 8,
+          }}
+        >
           <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
             🎨 Визуальная схема темпа:{' '}
             <span style={{ color: ACCENT, fontFamily: 'monospace', fontSize: 15 }}>{formatTempo(customTempo)}</span>
@@ -509,7 +548,8 @@ export const TempoTab: React.FC = () => {
             padding: 10,
             borderRadius: 10,
             background: 'rgba(255,255,255,0.03)',
-            border: '1px solid ' + (pacerRunning && pacerState ? PHASE_COLORS[pacerState.phase] : 'rgba(255,255,255,0.06)'),
+            border:
+              '1px solid ' + (pacerRunning && pacerState ? PHASE_COLORS[pacerState.phase] : 'rgba(255,255,255,0.06)'),
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -1016,7 +1056,7 @@ export const TempoTab: React.FC = () => {
             borderRadius: 10,
             border: 'none',
             cursor: totalRepTime === 0 ? 'default' : 'pointer',
-            background: totalRepTime === 0 ? 'rgba(255,255,255,0.1)' : 'linear-gradient(135deg,#00e68a,#00c853)',
+            background: totalRepTime === 0 ? 'rgba(255,255,255,0.1)' : 'var(--ts-signal, var(--accent))',
             color: totalRepTime === 0 ? 'rgba(255,255,255,0.4)' : '#000',
             fontWeight: 800,
             fontSize: 13,
@@ -1058,6 +1098,7 @@ export const TempoTab: React.FC = () => {
           </button>
         </div>
       </div>
+      <TempoPacerV2 phases={customTempo} reps={tutReps} />
     </div>
   );
 };

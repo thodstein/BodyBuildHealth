@@ -1,0 +1,460 @@
+/* StudioExerciseExtras.css — карточка упражнения, лист «Своё упражнение» и
+ * темпо-пейсер в направлении «Тренировочный журнал мастера».
+ * Только scoped-классы `.tstudio-exercise-*` и токены темы из TrainingStudio.css.
+ */
+
+/* ── Карточка упражнения ─────────────────────────────────────────────── */
+
+.tstudio-exercise-detail {
+  min-width: 0;
+}
+
+.tstudio-exercise-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--ts-dim);
+  font-size: 13.5px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: var(--ts-rule-strong);
+  text-underline-offset: 4px;
+}
+
+.tstudio-exercise-back:hover {
+  color: var(--ts-text);
+  text-decoration-color: currentColor;
+}
+
+.tstudio-exercise-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 8px 0 4px;
+}
+
+.tstudio-exercise-tag {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.tstudio-exercise-muscles {
+  display: grid;
+  gap: 10px;
+}
+
+.tstudio-exercise-muscle-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ts-rule);
+}
+
+.tstudio-exercise-muscle-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.tstudio-exercise-muscle-k {
+  color: var(--ts-dim);
+  font-size: 12.5px;
+}
+
+.tstudio-exercise-muscle-v {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.tstudio-exercise-muscle-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.tstudio-exercise-muscle-chip[data-role='primary'] {
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+  color: var(--ts-text);
+}
+
+.tstudio-exercise-none {
+  margin: 0;
+  color: var(--ts-dim);
+  font-size: 13.5px;
+}
+
+.tstudio-exercise-steps {
+  margin: 0;
+  padding: 0 0 0 22px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tstudio-exercise-steps li {
+  padding-left: 4px;
+}
+
+.tstudio-exercise-steps li::marker {
+  color: var(--ts-signal);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-exercise-chart {
+  margin: 12px 0 14px;
+}
+
+.tstudio-exercise-ledger {
+  margin-top: 4px;
+}
+
+.tstudio-exercise-alt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tstudio-exercise-alt-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ts-rule);
+}
+
+.tstudio-exercise-alt-item:last-child {
+  border-bottom: 0;
+}
+
+.tstudio-exercise-alt-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.tstudio-exercise-alt-name {
+  font-family: var(--ts-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-exercise-alt-meta {
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.tstudio-exercise-alt-btn {
+  flex: 0 0 auto;
+}
+
+/* ── Своё упражнение ─────────────────────────────────────────────────── */
+
+.tstudio-exercise-sheet {
+  display: grid;
+  gap: 14px;
+}
+
+.tstudio-exercise-sheet-intro {
+  margin: 0;
+}
+
+.tstudio-exercise-textarea {
+  min-height: 88px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.tstudio-exercise-mechanic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tstudio-exercise-mech-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--ts-radius-sm);
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  color: var(--ts-dim);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.tstudio-exercise-mech-btn:hover {
+  color: var(--ts-text);
+  background: var(--ts-surface-2);
+}
+
+.tstudio-exercise-mech-btn[aria-pressed='true'] {
+  color: var(--ts-text);
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+}
+
+.tstudio-exercise-media {
+  display: grid;
+  gap: 10px;
+}
+
+.tstudio-exercise-file-btn {
+  position: relative;
+  align-self: flex-start;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.tstudio-exercise-file-btn:focus-within {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+.tstudio-exercise-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tstudio-exercise-media-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px;
+  border: 1px solid var(--ts-rule-strong);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+}
+
+.tstudio-exercise-media-thumb {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--ts-rule);
+  background: var(--ts-surface-2);
+  flex: 0 0 auto;
+}
+
+.tstudio-exercise-media-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 140px;
+}
+
+.tstudio-exercise-media-name {
+  font-size: 13.5px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-exercise-media-kind {
+  color: var(--ts-dim);
+  font-size: 12px;
+}
+
+.tstudio-exercise-media-remove {
+  flex: 0 0 auto;
+}
+
+.tstudio-exercise-error {
+  margin: 0;
+  color: var(--danger, var(--ts-signal));
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* ── Темпо-пейсер ────────────────────────────────────────────────────── */
+
+.tstudio-exercise-tempo {
+  min-width: 0;
+}
+
+.tstudio-exercise-tempo-display {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ts-rule-strong);
+  border-left: 3px solid var(--ts-signal);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+}
+
+.tstudio-exercise-tempo-phase,
+.tstudio-exercise-tempo-left,
+.tstudio-exercise-tempo-rep {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  align-content: start;
+}
+
+.tstudio-exercise-tempo-k {
+  color: var(--ts-dim);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.tstudio-exercise-tempo-phase-name {
+  font-family: var(--ts-display);
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.tstudio-exercise-tempo-left-v,
+.tstudio-exercise-tempo-rep-v {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.tstudio-exercise-tempo-lane {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.tstudio-exercise-tempo-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ts-rule-strong);
+  color: var(--ts-dim);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.tstudio-exercise-tempo-chip[data-active='true'] {
+  color: var(--ts-text);
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+}
+
+.tstudio-exercise-tempo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.tstudio-exercise-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: var(--ts-radius-sm);
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  color: var(--ts-dim);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.tstudio-exercise-toggle:hover {
+  color: var(--ts-text);
+  background: var(--ts-surface-2);
+}
+
+.tstudio-exercise-toggle[aria-pressed='true'] {
+  color: var(--ts-text);
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+}
+
+.tstudio-exercise-tempo-start {
+  min-width: 96px;
+}
+
+@media (max-width: 860px) {
+  .tstudio-exercise-muscle-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .tstudio-exercise-tempo-display {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .tstudio-exercise-tempo-phase {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 420px) {
+  .tstudio-exercise-tempo-display {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tstudio-exercise-tempo-phase {
+    grid-column: auto;
+  }
+
+  .tstudio-exercise-alt-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tstudio-exercise-file-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tstudio-exercise-back,
+  .tstudio-exercise-muscle-chip,
+  .tstudio-exercise-alt-item,
+  .tstudio-exercise-mech-btn,
+  .tstudio-exercise-file-btn,
+  .tstudio-exercise-media-preview,
+  .tstudio-exercise-tempo-display,
+  .tstudio-exercise-tempo-chip,
+  .tstudio-exercise-toggle {
+    transition: none !important;
+    animation: none !important;
+  }
+}

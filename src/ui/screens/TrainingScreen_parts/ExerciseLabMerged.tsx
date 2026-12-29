@@ -23,6 +23,10 @@ import { saveTextFile } from '../../../core/native-bridge';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import type { Exercise } from '../../../core/types';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
+import ExerciseDetailPage from './ExerciseDetailPage';
+import CustomExerciseSheet from './CustomExerciseSheet';
+import { loadStrengthHistoryFromStorage } from '../../../engines/studios/strength-history.engine';
+import { saveCustomExercise } from '../../../engines/studios/custom-exercise-store';
 
 const LAB_STORE_KEY = 'he_exercise_lab_v1';
 
@@ -76,6 +80,8 @@ const ExerciseLabMerged: React.FC<{
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(() => loadLabSelected());
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
   const [smartSwapMode, setSmartSwapMode] = useState<
     'none' | 'shoulder' | 'knee' | 'spine' | 'dumbbells' | 'no_machine'
   >('none');
@@ -173,170 +179,177 @@ const ExerciseLabMerged: React.FC<{
 
   const stepIndex = useMemo(() => MODE_DEFS.findIndex((d) => d.m === mode), [mode]);
 
-  const GLASS: React.CSSProperties = {
-    background: 'rgba(24,24,27,0.42)',
-    border: '1px solid rgba(255,255,255,0.07)',
-    backdropFilter: 'blur(12px)',
-    transition: 'all 0.18s ease',
-  } as any;
+  const strengthHistory = useMemo(() => {
+    try {
+      return loadStrengthHistoryFromStorage();
+    } catch {
+      return null;
+    }
+  }, []);
+  const detailHistory = useMemo(() => {
+    if (!selectedEx || !strengthHistory) return null;
+    const name = String(selectedEx.name || '')
+      .toLowerCase()
+      .trim();
+    if (!name) return null;
+    const ex =
+      strengthHistory.exercises.find((e) => e.exerciseName.toLowerCase() === name) ||
+      strengthHistory.exercises.find(
+        (e) => name.includes(e.exerciseName.toLowerCase()) || e.exerciseName.toLowerCase().includes(name),
+      );
+    if (!ex) return null;
+    return {
+      bestE1rm: ex.bestE1rm,
+      bestDate: ex.bestDate,
+      latestE1rm: ex.latestE1rm,
+      lastDoneDate: ex.lastDoneDate,
+      daysSince: ex.daysSince,
+      points: ex.points.map((p) => ({ date: p.date, e1rm: p.e1rm })),
+      totalTonnage: ex.totalTonnage,
+      totalSets: ex.totalSets,
+      prCount: strengthHistory.prs.filter((pr) => pr.exerciseName === ex.exerciseName).length,
+    };
+  }, [selectedEx, strengthHistory]);
+  const detailAlternatives = useMemo(() => {
+    if (!selectedEx) return [];
+    const g = broadGroupOf(selectedEx.group);
+    return EXERCISE_LAB_CATALOG.filter((e) => e.id !== selectedEx.id && broadGroupOf(e.group) === g)
+      .slice(0, 6)
+      .map((e) => ({
+        id: e.id,
+        name: e.name,
+        equipment: equipmentListOf(e).join(', '),
+        primary: [String((e as any).group || '')].filter(Boolean),
+      }));
+  }, [selectedEx]);
+
   const CARD: React.CSSProperties = {
-    ...GLASS,
-    borderRadius: 14,
+    background: 'var(--ts-surface, var(--surface-1, #12161d))',
+    border: '1px solid var(--ts-rule, var(--border-subtle, rgba(248, 250, 252, 0.12)))',
+    borderRadius: 12,
     padding: 12,
     marginBottom: 10,
-    transition: 'all 0.18s ease',
-  } as any;
-  return (
-    <div
-      className="train-exlabmerged"
-      style={{ padding: '10px 8px 18px', color: '#fff', maxWidth: 760, margin: '0 auto' }}
-    >
+  };
+  const saveCustomDraft = (draft: {
+    name: string;
+    primaryMuscles: string;
+    secondaryMuscles: string;
+    equipment: string;
+    pattern?: string;
+    mechanic?: 'compound' | 'isolation';
+    notes?: string;
+    media?: { dataUrl: string; kind: 'image' | 'gif' | 'video'; addedAt: string } | null;
+  }) => {
+    const parseList = (s: string) =>
+      String(s || '')
+        .split(/[,\n;]/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+    try {
+      saveCustomExercise({
+        name: draft.name,
+        primaryMuscles: parseList(draft.primaryMuscles),
+        secondaryMuscles: parseList(draft.secondaryMuscles),
+        equipment: draft.equipment.trim(),
+        pattern: draft.pattern?.trim(),
+        mechanic: draft.mechanic,
+        notes: draft.notes?.trim(),
+        media: draft.media || null,
+      });
+      setCustomOpen(false);
+      notifyLab('Своё упражнение сохранено', 'success');
+    } catch {
+      notifyLab('Не удалось сохранить упражнение', 'warning');
+    }
+  };
+  if (detailOpen && selectedEx) {
+    return (
       <div
+        className="train-exlabmerged tstudio"
+        data-studio="exercise"
         style={{
-          ...CARD,
-          padding: '14px 14px 12px',
-          background: 'linear-gradient(135deg,rgba(0,230,138,0.10),rgba(96,165,250,0.07))',
-          border: '1px solid rgba(0,230,138,0.18)',
-          position: 'relative',
-          overflow: 'hidden',
+          padding: '4px 0 18px',
+          color: 'var(--ts-text, var(--text, #f8fafc))',
+          maxWidth: 840,
+          margin: '0 auto',
         }}
       >
-        <div
-          style={{
-            position: 'absolute',
-            top: -18,
-            right: -18,
-            width: 110,
-            height: 110,
-            borderRadius: 110,
-            background: 'radial-gradient(circle,rgba(0,230,138,0.16),transparent 70%)',
-            pointerEvents: 'none',
+        <ExerciseDetailPage
+          exercise={{
+            id: selectedEx.id,
+            name: selectedEx.name,
+            equipment: equipmentListOf(selectedEx).join(', ') || null,
+            primary: [String((selectedEx as any).group || '')].filter(Boolean),
+            secondary: [],
+            instructions: [],
+          }}
+          history={detailHistory}
+          alternatives={detailAlternatives}
+          onBack={() => setDetailOpen(false)}
+          onSubstitute={(id) => {
+            const ex = getLabExerciseById(id);
+            if (ex) {
+              handleSelectExercise(ex as Exercise);
+              setDetailOpen(false);
+            }
+          }}
+          onAddCustom={() => setCustomOpen(true)}
+          onOpenBiomechanics={() => {
+            try {
+              window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'biomechanics_lab' }));
+            } catch {
+              /* ignore */
+            }
           }}
         />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-          <div
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'linear-gradient(135deg,#00e68a,#00c853)',
-              color: '#000',
-              fontWeight: 900,
-              fontSize: 16,
-            }}
-          >
-            🧬
-          </div>
-          <div style={{ flex: 1, minWidth: 160 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: '#fff', lineHeight: 1 }}>
-              Лаборатория упражнений — единый центр
-            </div>
-            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>
-              Подбор → техника → PRO+замена → сравнение. Каталог — быстрый drawer с поиском, избранным и недавними.
-            </div>
-          </div>
-          <span
-            style={{
-              fontSize: 10,
-              padding: '4px 8px',
-              borderRadius: 20,
-              background: 'rgba(0,230,138,0.12)',
-              border: '1px solid rgba(0,230,138,0.22)',
-              color: ACCENT,
-              fontWeight: 800,
-              whiteSpace: 'nowrap',
-            }}
-          >
+        <CustomExerciseSheet open={customOpen} onClose={() => setCustomOpen(false)} onSave={saveCustomDraft} />
+      </div>
+    );
+  }
+  return (
+    <div
+      className="train-exlabmerged tstudio"
+      data-studio="exercise"
+      style={{
+        padding: '4px 0 18px',
+        color: 'var(--ts-text, var(--text, #f8fafc))',
+        maxWidth: 840,
+        margin: '0 auto',
+      }}
+    >
+      <header className="tstudio-masthead" style={{ paddingTop: 0 }}>
+        <div className="tstudio-small tstudio-muted">Интеллект тренировки</div>
+        <h2 className="tstudio-stage-title" style={{ marginTop: 4 }}>
+          Лаборатория упражнений — единый центр
+        </h2>
+        <p className="tstudio-stage-sub">
+          Подбор → техника → PRO+замена → сравнение. Каталог — быстрый drawer с поиском, избранным и недавними.
+        </p>
+        <div className="tstudio-row">
+          <span className="tstudio-status-tag" data-tone="signal">
             PRO · ЕДИНЫЙ
           </span>
-          {labAudit && (
-            <span
-              style={{
-                fontSize: 10,
-                padding: '4px 8px',
-                borderRadius: 20,
-                background: labAudit.labScore >= 70 ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                color: '#fff',
-                fontWeight: 800,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              Lab {labAudit.labScore}
-            </span>
-          )}
+          {labAudit && <span className="tstudio-status-tag">Lab {labAudit.labScore}</span>}
           {onSelectExercise && (
-            <span
-              style={{
-                fontSize: 10,
-                color: '#f59e0b',
-                background: 'rgba(245,158,11,0.12)',
-                padding: '4px 8px',
-                borderRadius: 20,
-                fontWeight: 800,
-                border: '1px solid rgba(245,158,11,0.22)',
-              }}
-            >
+            <span className="tstudio-status-tag" data-tone="warn">
               Режим выбора
             </span>
           )}
+          {selectedEx && (
+            <button type="button" className="tstudio-btn" onClick={() => setDetailOpen(true)}>
+              Досье упражнения
+            </button>
+          )}
+          <button type="button" className="tstudio-btn" onClick={() => setCustomOpen(true)}>
+            Своё упражнение
+          </button>
           {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                minHeight: 44,
-                padding: '8px 12px',
-                fontSize: 11,
-                borderRadius: 8,
-                border: '1px solid rgba(255,255,255,0.1)',
-                background: 'rgba(255,255,255,0.04)',
-                color: '#fff',
-                cursor: 'pointer',
-                fontWeight: 700,
-              }}
-            >
+            <button type="button" className="tstudio-btn" onClick={onClose}>
               ✕ Закрыть
             </button>
           )}
         </div>
-        <div
-          style={{
-            fontSize: 10,
-            color: '#fff',
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.06)',
-            borderRadius: 10,
-            padding: '8px 10px',
-            lineHeight: 1.45,
-          }}
-        >
-          <b style={{ color: '#fff' }}>Как работает:</b> <span style={{ color: ACCENT }}>Шаг 1</span> — подбор + блины +
-          тоннаж + 1RM + VBT + ББ-темп/техники внутри, <span style={{ color: '#60a5fa' }}>Шаг 2</span> — разбор техники
-          (биомеханика/подсказки/ошибки), <span style={{ color: '#a78bfa' }}>Шаг 3</span> — force-векторы + замены,{' '}
-          <span style={{ color: '#f59e0b' }}>Шаг 4</span> — сравнение.
-        </div>
-      </div>
-
-      {/* Прогресс-линия 4 шагов */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 10 }}>
-        {MODE_DEFS.map((d, i) => (
-          <div
-            key={d.m}
-            style={{
-              flex: 1,
-              height: 4,
-              borderRadius: 2,
-              background: i <= stepIndex ? `linear-gradient(90deg, ${ACCENT}, #00c853)` : 'rgba(255,255,255,0.08)',
-              boxShadow: i <= stepIndex ? `0 0 6px ${ACCENT}55` : 'none',
-              transition: 'all 0.2s',
-            }}
-          />
-        ))}
-      </div>
+      </header>
 
       {/* Единая шапка */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', ...CARD }}>
@@ -691,22 +704,9 @@ const ExerciseLabMerged: React.FC<{
         </div>
       )}
 
-      {/* 4 шага */}
-      <div
-        style={{
-          position: 'static',
-          margin: '-2px -8px 12px',
-          padding: '8px',
-          background: 'rgba(10,10,12,0.72)',
-          backdropFilter: 'blur(10px)',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
-          display: 'flex',
-          gap: 6,
-          overflowX: 'auto',
-          scrollbarWidth: 'none',
-        }}
-      >
-        {MODE_DEFS.map(({ m, label, icon, desc }) => {
+      {/* 4 шага — реальная последовательность (допустима нумерация) */}
+      <div className="tstudio-seg" aria-label="Шаги лаборатории упражнений" style={{ marginTop: 12 }}>
+        {MODE_DEFS.map(({ m, label, desc }) => {
           const active = mode === m;
           return (
             <button
@@ -714,40 +714,11 @@ const ExerciseLabMerged: React.FC<{
               type="button"
               onClick={() => setMode(m)}
               title={desc}
-              style={{
-                flex: '0 0 auto',
-                minHeight: 44,
-                padding: '8px 12px',
-                borderRadius: 20,
-                border: active ? `1px solid ${ACCENT}` : '1px solid rgba(255,255,255,0.08)',
-                background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
-                color: active ? ACCENT : '#fff',
-                cursor: 'pointer',
-                fontSize: 11,
-                fontWeight: 800,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                whiteSpace: 'nowrap',
-                transition: 'all 0.16s',
-              }}
+              aria-pressed={active}
+              className="tstudio-seg-tab"
             >
-              {icon} {label}
-              {m === 'compare' && compareIds.length > 0 && (
-                <span
-                  style={{
-                    background: ACCENT,
-                    color: '#000',
-                    borderRadius: 10,
-                    fontSize: 10,
-                    padding: '1px 6px',
-                    fontWeight: 800,
-                  }}
-                >
-                  {compareIds.length}
-                </span>
-              )}
+              {label}
+              {m === 'compare' && compareIds.length > 0 ? ` · ${compareIds.length}` : ''}
             </button>
           );
         })}
@@ -774,6 +745,8 @@ const ExerciseLabMerged: React.FC<{
             {compareIds.length}
           </div>
         ))}
+
+      <CustomExerciseSheet open={customOpen} onClose={() => setCustomOpen(false)} onSave={saveCustomDraft} />
 
       {/* Drawer каталога */}
       {catalogOpen && (
