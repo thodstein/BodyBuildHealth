@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   ARM_MUSCLE_BADGE_EN,
   ARM_MUSCLE_BADGE_RU,
@@ -68,7 +69,7 @@ const MUSCLE_DIM_HEX = '#7a3a33';
 const MUSCLE_HI_HEX = '#fbbf24';
 const MUSCLE_EMISSIVE_HEX = '#f59e0b';
 const BONE_BASE_HEX = '#d8c8a8';
-const CAMERA_DISTANCE = 0.95;
+const CAMERA_DISTANCE = 1.12;
 
 const UI_RU = {
   aria: '3D-модель мышц руки (детальная): отдельные мышцы плеча, предплечья и кисти; справочная анатомия, не диагноз',
@@ -142,7 +143,7 @@ function anchorFor(side: ArmMuscleSide): { target: THREE.Vector3; dir: THREE.Vec
   // Центр предплечья/кисти: чуть ниже середины shoulder–wrist, чтобы в кадр вошли пальцы.
   const target = new THREE.Vector3(
     (sh[0] + el[0] + wr[0]) / 3,
-    (sh[1] + el[1] + wr[1]) / 3 - 0.1,
+    (sh[1] + el[1] + wr[1]) / 3 - 0.04,
     (sh[2] + el[2] + wr[2]) / 3,
   );
   const sign = side === 'r' ? -1 : 1;
@@ -225,7 +226,24 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
     scene.background = new THREE.Color('#050b16');
     scene.fog = new THREE.Fog('#050b16', 2.4, 5.5);
 
-    const hemi = new THREE.HemisphereLight('#e8f1ff', '#0b1220', 0.9);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    let envRT: THREE.WebGLRenderTarget | null = null;
+    const envScene = new RoomEnvironment();
+    try {
+      envRT = pmrem.fromScene(envScene, 0.04);
+      scene.environment = envRT.texture;
+    } catch {
+      envRT = null;
+    } finally {
+      envScene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose?.();
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mm of mats) mm?.dispose?.();
+      });
+    }
+
+    const hemi = new THREE.HemisphereLight('#e8f1ff', '#0b1220', 0.85);
     scene.add(hemi);
     const keyLight = new THREE.DirectionalLight('#fff2df', 2.2);
     keyLight.position.set(2.6, 4.2, 3.4);
@@ -385,7 +403,8 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
           collectMaterialTextures(orig, originalTextures);
           const mat = orig.clone();
           mat.metalness = 0;
-          mat.roughness = mat.name === 'bone' ? 0.72 : 0.62;
+          mat.roughness = mat.name === 'bone' ? 0.52 : 0.42;
+          mat.envMapIntensity = 1.15;
           mesh.material = mat;
           materials.push(mat);
           if (mesh.geometry) geometries.push(mesh.geometry);
@@ -512,6 +531,13 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
       for (const t of originalTextures) t.dispose();
       originalTextures.clear();
       meshByName.clear();
+      scene.environment = null;
+      try {
+        envRT?.dispose();
+        pmrem.dispose();
+      } catch {
+        /* ignore */
+      }
       scene.clear();
       renderer.dispose();
       renderer.forceContextLoss();

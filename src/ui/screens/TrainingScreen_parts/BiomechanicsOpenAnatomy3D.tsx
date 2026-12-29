@@ -227,37 +227,110 @@ function formatTris(tris: number, locale: OpenAnatomyLocale = 'ru'): string {
   return locale === 'en' ? `${Math.round(tris / 1000)}k` : `${Math.round(tris / 1000)} тыс.`;
 }
 
-function makeMaterialFor(structure: OpenAnatomyStructure): THREE.MeshStandardMaterial {
+/** Детерминированная micro-normal карта мышечных волокон 128×128 для Open Anatomy PBR. */
+function buildMuscleMicroNormalTex(): THREE.DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  const inv = 1 / size;
+  const heightAt = (u: number, v: number) =>
+    Math.sin(2 * Math.PI * (u * 14 + Math.sin(2 * Math.PI * v * 2) * 0.03)) * 0.5 +
+    Math.sin(2 * Math.PI * (u * 31 + v * 0.5)) * 0.22 +
+    Math.sin(2 * Math.PI * v * 6) * 0.06;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x * inv;
+      const v = y * inv;
+      const hx = (heightAt(u + inv, v) - heightAt(u - inv, v)) / (2 * inv);
+      const hy = (heightAt(u, v + inv) - heightAt(u, v - inv)) / (2 * inv);
+      let nx = -hx * 0.032;
+      let ny = -hy * 0.032;
+      let nz = 1;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l;
+      ny /= l;
+      nz /= l;
+      const o = (y * size + x) * 4;
+      data[o] = Math.round((nx * 0.5 + 0.5) * 255);
+      data[o + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      data[o + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      data[o + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Быстрые цилиндрические UV для мешей мышц, у которых в GLB нет TEXCOORD_0. */
+function ensureCylindricalUvs(geometry: THREE.BufferGeometry): void {
+  if (geometry.getAttribute('uv')) return;
+  const pos = geometry.getAttribute('position');
+  if (!pos || pos.count <= 0) return;
+  geometry.computeBoundingBox();
+  const bb = geometry.boundingBox;
+  const cx = bb ? (bb.min.x + bb.max.x) * 0.5 : 0;
+  const cy = bb ? bb.min.y : 0;
+  const cz = bb ? (bb.min.z + bb.max.z) * 0.5 : 0;
+  const spanY = Math.max(0.05, bb ? bb.max.y - bb.min.y : 1);
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) - cx;
+    const y = pos.getY(i) - cy;
+    const z = pos.getZ(i) - cz;
+    uv[i * 2] = (Math.atan2(z, x) / (2 * Math.PI) + 0.5) * 2;
+    uv[i * 2 + 1] = (y / spanY) * 2.5;
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+function makeMaterialFor(
+  structure: OpenAnatomyStructure,
+  muscleNormalTex?: THREE.DataTexture | null,
+): THREE.MeshStandardMaterial {
   const system = structure.system;
   const catalogColor = /^#[0-9a-fA-F]{6}$/.test(structure.color || '') ? structure.color : FLESH_HEX;
   let baseHex = catalogColor;
-  const material = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(baseHex),
-    roughness: 0.6,
-    metalness: 0,
-  });
+  const material: THREE.MeshStandardMaterial =
+    system === 'muscles'
+      ? new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color(FLESH_HEX),
+          roughness: 0.44,
+          metalness: 0,
+          sheen: 0.25,
+          sheenColor: new THREE.Color('#ffd6cc'),
+          sheenRoughness: 0.55,
+          ...(muscleNormalTex ? { normalMap: muscleNormalTex, normalScale: new THREE.Vector2(0.45, 0.45) } : {}),
+        })
+      : new THREE.MeshStandardMaterial({
+          color: new THREE.Color(baseHex),
+          roughness: 0.6,
+          metalness: 0,
+        });
   if (system === 'skin') {
     baseHex = SKIN_HEX;
     material.transparent = true;
     material.opacity = SKIN_OPACITY;
     material.depthWrite = false;
     material.side = THREE.DoubleSide;
-    material.roughness = 0.38;
+    material.roughness = 0.42;
     material.metalness = 0;
     material.emissive = new THREE.Color('#2a1712');
     material.emissiveIntensity = 0.14;
     material.envMapIntensity = 1.1;
   } else if (system === 'skeleton') {
     baseHex = SKELETON_HEX;
-    material.roughness = 0.62;
+    material.roughness = 0.52;
     material.emissive = new THREE.Color('#241c10');
-    material.emissiveIntensity = 0.18;
+    material.emissiveIntensity = 0.12;
+    material.envMapIntensity = 1.05;
   } else if (system === 'muscles') {
     baseHex = FLESH_HEX;
-    material.roughness = 0.58;
+    material.roughness = 0.44;
     material.emissive = new THREE.Color('#000000');
     material.emissiveIntensity = 0;
-    material.envMapIntensity = 0.95;
+    material.envMapIntensity = 1.15;
   } else if (system === 'organs') {
     material.roughness = 0.66;
     material.emissive = new THREE.Color(baseHex);
@@ -461,12 +534,16 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     let envRT: THREE.WebGLRenderTarget | null = null;
+    const envScene = new RoomEnvironment();
     try {
-      envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      envRT = pmrem.fromScene(envScene, 0.04);
       scene.environment = envRT.texture;
     } catch {
       envRT = null;
+    } finally {
+      disposeObject(envScene);
     }
+    const muscleNormalTex = buildMuscleMicroNormalTex();
 
     // Свет: hemisphere + тёплый key + cyan fill + amber rim + мягкий задний.
     const hemi = new THREE.HemisphereLight('#e8f1ff', '#0b1220', 0.85);
@@ -497,6 +574,31 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
     gridMinorMat.depthWrite = false;
     gridGroup.add(gridMinor);
     scene.add(gridGroup);
+
+    // Студийная контактная тень под стопами.
+    const oaShadowCanvas = document.createElement('canvas');
+    oaShadowCanvas.width = 256;
+    oaShadowCanvas.height = 256;
+    const oaSCtx = oaShadowCanvas.getContext('2d');
+    if (oaSCtx) {
+      const grad = oaSCtx.createRadialGradient(128, 128, 10, 128, 128, 122);
+      grad.addColorStop(0, 'rgba(0,0,0,0.62)');
+      grad.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      oaSCtx.fillStyle = grad;
+      oaSCtx.fillRect(0, 0, 256, 256);
+    }
+    const oaShadowTex = new THREE.CanvasTexture(oaShadowCanvas);
+    oaShadowTex.colorSpace = THREE.SRGBColorSpace;
+    const oaShadowMat = new THREE.MeshBasicMaterial({
+      map: oaShadowTex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const oaShadowDisk = new THREE.Mesh(new THREE.CircleGeometry(0.68, 48), oaShadowMat);
+    oaShadowDisk.rotation.x = -Math.PI / 2;
+    oaShadowDisk.position.y = 0.002;
+    scene.add(oaShadowDisk);
 
     const camera = new THREE.PerspectiveCamera(38, viewWidth / viewHeight, 0.05, 40);
     const controls = new OrbitControls(camera, canvas);
@@ -686,8 +788,8 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
           const mix = clamp01((act - 0.1) / 0.35);
           material.color.copy(entry.baseColor).lerp(heat, mix);
           material.emissive.copy(heat);
-          material.emissiveIntensity = 0.25 + 0.9 * act;
-          material.roughness = 0.58;
+          material.emissiveIntensity = 0.08 + 0.72 * act;
+          material.roughness = 0.44;
           material.metalness = 0;
           if (hasSelection) {
             material.color.multiplyScalar(0.8);
@@ -748,12 +850,13 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
             for (const m of oldMats) {
               if (m && typeof m.dispose === 'function') m.dispose();
             }
-            const material = makeMaterialFor(structure);
+            const material = makeMaterialFor(structure, structure.system === 'muscles' ? muscleNormalTex : null);
             mesh.material = material;
             mesh.renderOrder = layerRenderOrder[structure.system] ?? 2;
             mesh.userData.anatomyKey = key;
             const geometry = mesh.geometry;
             if (geometry) {
+              if (structure.system === 'muscles') ensureCylindricalUvs(geometry);
               const count = geometry.index ? geometry.index.count : geometry.getAttribute('position')?.count || 0;
               tris += Math.floor(count / 3);
             }
@@ -1030,6 +1133,11 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
           /* ignore */
         }
         clearModel();
+        muscleNormalTex.dispose();
+        oaShadowDisk.geometry.dispose();
+        oaShadowMat.dispose();
+        oaShadowTex.dispose();
+        scene.remove(oaShadowDisk);
         disposeObject(gridGroup);
         scene.remove(gridGroup);
         disposeObject(comGroup);

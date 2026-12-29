@@ -392,6 +392,14 @@ export function poseArmMatchAthlete(rig: ArmAthleteRig, input: ArmAthletePoseInp
     forearmR.quaternion.multiply(twistQ);
     root.updateMatrixWorld(true);
     handR.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), (input.wristDeg ?? 10) * DEG);
+    const rf1 = bone('RightFingers1', rig);
+    if (rf1) rf1.rotation.set(-1.15, 0, 0);
+    const rf2 = bone('RightFingers2', rig);
+    if (rf2) rf2.rotation.set(-1.25, 0, 0);
+    const rt1 = bone('RightThumb1', rig);
+    if (rt1) rt1.rotation.set(-0.4, -0.65, -0.45);
+    const rt2 = bone('RightThumb2', rig);
+    if (rt2) rt2.rotation.set(-0.7, 0, 0);
     root.updateMatrixWorld(true);
     elbowR = worldPos(forearmR);
     handRPos = worldPos(handR);
@@ -409,6 +417,14 @@ export function poseArmMatchAthlete(rig: ArmAthleteRig, input: ArmAthletePoseInp
     braceElbow = res.elbow;
     root.updateMatrixWorld(true);
     handL.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0);
+    const lf1 = bone('LeftFingers1', rig);
+    if (lf1) lf1.rotation.set(-1.25, 0, 0);
+    const lf2 = bone('LeftFingers2', rig);
+    if (lf2) lf2.rotation.set(-1.3, 0, 0);
+    const lt1 = bone('LeftThumb1', rig);
+    if (lt1) lt1.rotation.set(-0.4, 0.65, 0.45);
+    const lt2 = bone('LeftThumb2', rig);
+    if (lt2) lt2.rotation.set(-0.7, 0, 0);
     root.updateMatrixWorld(true);
     braceHand = worldPos(handL);
   }

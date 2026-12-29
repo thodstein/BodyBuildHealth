@@ -632,9 +632,8 @@ const FULLBODY_CAMERA_PRESETS: Record<FullBodyViewMode, { pos: Vec3Tuple; target
 
 const CAMERA_MIN_DISTANCE = 0.9;
 const CAMERA_MAX_DISTANCE = 8;
-const SKIN_ALPHA = 0.13;
-const SKELETON_ALPHA = 0.16;
-const FLESH_HEX = '#9c5347';
+const SKIN_ALPHA = 0.14;
+const FLESH_HEX = '#a14238';
 const FLESH_COLOR = new THREE.Color(FLESH_HEX);
 const SELECTED_AMBER_HEX = '#fbbf24';
 const SELECTED_AMBER = new THREE.Color(SELECTED_AMBER_HEX);
@@ -879,31 +878,42 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
     const root = new THREE.Group();
     scene.add(root);
 
-    // Тумба/платформа как оборудование сцены (не анатомия): куб + рёбра + верхняя пластина.
-    // Размеры и перенос задаются пропом equipmentBox (см → метры), по умолчанию скрыта.
+    // Плиометрическая платформа (оборудование сцены, не анатомия): матовый корпус,
+    // резиновый верхний настил, угловые опоры и тонкий cyan-кант безопасности.
     const equipmentBoxGroup = new THREE.Group();
     equipmentBoxGroup.visible = false;
     scene.add(equipmentBoxGroup);
     const boxUnitGeom = new THREE.BoxGeometry(1, 1, 1);
     const boxBodyMat = new THREE.MeshStandardMaterial({
-      color: '#243550',
-      roughness: 0.72,
-      metalness: 0.08,
-      emissive: '#0b1a2e',
-      emissiveIntensity: 0.35,
+      color: '#1b2434',
+      roughness: 0.7,
+      metalness: 0.18,
+      emissive: '#07111e',
+      emissiveIntensity: 0.2,
     });
-    const boxTopMat = new THREE.MeshStandardMaterial({
+    const boxPadMat = new THREE.MeshStandardMaterial({
+      color: '#0d131d',
+      roughness: 0.88,
+      metalness: 0.04,
+    });
+    const boxTrimMat = new THREE.MeshStandardMaterial({
       color: '#38bdf8',
-      roughness: 0.5,
-      metalness: 0.1,
-      emissive: '#38bdf8',
-      emissiveIntensity: 0.35,
+      roughness: 0.34,
+      metalness: 0.42,
+      emissive: '#0c4a6e',
+      emissiveIntensity: 0.45,
     });
-    const boxEdgeMat = new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.65 });
     const boxBodyMesh = new THREE.Mesh(boxUnitGeom, boxBodyMat);
-    const boxTopMesh = new THREE.Mesh(boxUnitGeom, boxTopMat);
-    const boxEdgesLines = new THREE.LineSegments(new THREE.EdgesGeometry(boxUnitGeom), boxEdgeMat);
-    equipmentBoxGroup.add(boxBodyMesh, boxTopMesh, boxEdgesLines);
+    const boxTopMesh = new THREE.Mesh(boxUnitGeom, boxPadMat);
+    const boxTrimMesh = new THREE.Mesh(boxUnitGeom, boxTrimMat);
+    const boxFeet = [-1, 1].flatMap((sx) =>
+      [-1, 1].map((sz) => {
+        const foot = new THREE.Mesh(boxUnitGeom, boxPadMat);
+        foot.userData.footSign = [sx, sz];
+        return foot;
+      }),
+    );
+    equipmentBoxGroup.add(boxBodyMesh, boxTopMesh, boxTrimMesh, ...boxFeet);
 
     const applyEquipmentBox = (box: FullBody3DEquipmentBox | null | undefined) => {
       const heightCm = Number.isFinite(box?.heightCm) ? Number(box?.heightCm) : 0;
@@ -918,12 +928,23 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       const widthM = Math.max(0.2, Math.min(2, widthCm / 100));
       const depthM = Math.max(0.2, Math.min(2, depthCm / 100));
       const forwardM = Math.max(-2, Math.min(2, forwardCm / 100));
-      boxBodyMesh.scale.set(widthM, heightM, depthM);
-      boxBodyMesh.position.set(0, heightM / 2, forwardM);
-      boxEdgesLines.scale.copy(boxBodyMesh.scale);
-      boxEdgesLines.position.copy(boxBodyMesh.position);
-      boxTopMesh.scale.set(widthM, 0.012, depthM);
-      boxTopMesh.position.set(0, heightM + 0.006, forwardM);
+      const footH = Math.min(0.02, heightM * 0.12);
+      const padH = Math.min(0.022, heightM * 0.14);
+      const trimH = Math.min(0.012, heightM * 0.08);
+      const bodyH = Math.max(0.01, heightM - footH - padH);
+      boxBodyMesh.scale.set(widthM * 0.96, bodyH, depthM * 0.96);
+      boxBodyMesh.position.set(0, footH + bodyH * 0.5, forwardM);
+      boxTrimMesh.scale.set(widthM, trimH, depthM);
+      boxTrimMesh.position.set(0, heightM - padH - trimH * 0.25, forwardM);
+      boxTopMesh.scale.set(widthM * 0.99, padH, depthM * 0.99);
+      boxTopMesh.position.set(0, heightM - padH * 0.5, forwardM);
+      for (const foot of boxFeet) {
+        const [sx, sz] = foot.userData.footSign as [number, number];
+        const fw = Math.min(0.09, widthM * 0.22);
+        const fd = Math.min(0.09, depthM * 0.22);
+        foot.scale.set(fw, footH, fd);
+        foot.position.set(sx * (widthM * 0.48 - fw * 0.5), footH * 0.5, forwardM + sz * (depthM * 0.48 - fd * 0.5));
+      }
       equipmentBoxGroup.visible = true;
     };
 
@@ -1276,13 +1297,14 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
           const color = material.color as THREE.Color;
           color.copy(FLESH_COLOR).lerp(heat, mix);
           material.emissive.copy(heat);
-          material.emissiveIntensity = 0.25 + 0.9 * act;
+          material.emissiveIntensity = 0.08 + 0.72 * act;
           if (selectedId) {
             color.multiplyScalar(0.64);
             material.emissiveIntensity *= 0.6;
           }
-          material.roughness = 0.5;
+          material.roughness = 0.44;
           material.metalness = 0.02;
+          material.envMapIntensity = 1.15;
         }
       }
 
@@ -1584,25 +1606,26 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
             mat.transparent = true;
             mat.opacity = SKIN_ALPHA;
             mat.depthWrite = false;
-            mat.color.set('#8fb9e6');
-            mat.roughness = 0.22;
+            mat.color.set('#b8cde4');
+            mat.roughness = 0.46;
             mat.metalness = 0.0;
-            mat.envMapIntensity = 1.35;
+            mat.envMapIntensity = 1.25;
             if ('emissive' in mat) {
               mat.emissive.set('#0b1a2e');
-              mat.emissiveIntensity = 0.3;
+              mat.emissiveIntensity = 0.14;
             }
             skinMeshes.push(mesh);
           } else if (mesh.name === 'skeleton_frame') {
             mesh.renderOrder = 1;
-            mat.transparent = true;
-            mat.opacity = SKELETON_ALPHA;
-            mat.depthWrite = false;
-            mat.color.set('#cbd5e1');
-            mat.roughness = 0.45;
+            mat.transparent = false;
+            mat.opacity = 1;
+            mat.depthWrite = true;
+            mat.color.set('#dfd3ba');
+            mat.roughness = 0.52;
+            mat.envMapIntensity = 1.05;
             if ('emissive' in mat) {
-              mat.emissive.set('#38bdf8');
-              mat.emissiveIntensity = 0.18;
+              mat.emissive.set('#1e1912');
+              mat.emissiveIntensity = 0.04;
             }
             skeletonMeshes.push(mesh);
           }

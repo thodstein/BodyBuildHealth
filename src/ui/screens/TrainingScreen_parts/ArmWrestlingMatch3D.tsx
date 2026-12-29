@@ -21,6 +21,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { armLocalize, armPick, useArmLang } from '../../../data/arm-i18n';
 import { ARM_BIOMECH, angleJointForWeakPoint, type ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
@@ -73,7 +74,7 @@ const TABLE_Y = 0.74;
 const PAD_THICK = 0.03;
 const PAD_TOP_Y = TABLE_Y + PAD_THICK;
 /** Высота захвата кистей над столом (центр). */
-const GRIP_BASE_Y = TABLE_Y + 0.24;
+const GRIP_BASE_Y = TABLE_Y + 0.23;
 /** Высота сиденья стула (таз атлета). */
 const SEAT_Y = 0.57;
 /** Подушки: наша — зелёная (слева/ближе), соперника — красная (справа/дальше). */
@@ -117,8 +118,8 @@ interface SceneApi {
   dispose: () => void;
 }
 
-const OWN_MUSCLE_BASE = '#6b3732';
-const OPP_MUSCLE_BASE = '#3f4b63';
+const OWN_MUSCLE_BASE = '#9c3f36';
+const OPP_MUSCLE_BASE = '#475569';
 const OWN_SKIN = '#c9a184';
 const OPP_SKIN = '#8fa4bb';
 
@@ -230,14 +231,31 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     scene.background = new THREE.Color('#050b16');
     scene.fog = new THREE.Fog('#050b16', 6.5, 17);
 
-    scene.add(new THREE.HemisphereLight('#e8f1ff', '#0b1220', 1.0));
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    let envRT: THREE.WebGLRenderTarget | null = null;
+    const envScene = new RoomEnvironment();
+    try {
+      envRT = pmrem.fromScene(envScene, 0.04);
+      scene.environment = envRT.texture;
+    } catch {
+      envRT = null;
+    } finally {
+      envScene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose?.();
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mm of mats) mm?.dispose?.();
+      });
+    }
+
+    scene.add(new THREE.HemisphereLight('#e8f1ff', '#0b1220', 0.95));
     const key = new THREE.DirectionalLight('#fff2df', 2.4);
     key.position.set(2.2, 3.4, 2.8);
     scene.add(key);
-    const fill = new THREE.DirectionalLight('#38bdf8', 0.9);
+    const fill = new THREE.DirectionalLight('#38bdf8', 0.85);
     fill.position.set(-2.8, 1.8, 1.8);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight('#fbbf24', 0.7);
+    const rim = new THREE.DirectionalLight('#fbbf24', 0.85);
     rim.position.set(0, 2.8, -3.0);
     scene.add(rim);
 
@@ -249,7 +267,12 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     const lineMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.5, metalness: 0 });
     const ownPadMat = new THREE.MeshStandardMaterial({ color: '#14532d', roughness: 0.85, metalness: 0 });
     const oppPadMat = new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.85, metalness: 0 });
-    const floorMat = new THREE.MeshStandardMaterial({ color: '#0a1322', roughness: 0.95, metalness: 0 });
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: '#050b16',
+      roughness: 0.98,
+      metalness: 0,
+      envMapIntensity: 0.12,
+    });
     const seatMat = new THREE.MeshStandardMaterial({ color: '#1c2638', roughness: 0.8, metalness: 0 });
     const box = (w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh => {
       const geo = new THREE.BoxGeometry(w, h, d);
@@ -257,12 +280,42 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
       return new THREE.Mesh(geo, mat);
     };
 
+    // Контактная тень под столом и студией.
     const floorGeo = new THREE.CircleGeometry(3.2, 48);
     disposable.push(floorGeo);
     const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0;
     scene.add(floor);
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = 256;
+    shadowCanvas.height = 256;
+    const sCtx = shadowCanvas.getContext('2d');
+    if (sCtx) {
+      const grad = sCtx.createRadialGradient(128, 128, 12, 128, 128, 126);
+      grad.addColorStop(0, 'rgba(0,0,0,0.62)');
+      grad.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      sCtx.fillStyle = grad;
+      sCtx.fillRect(0, 0, 256, 256);
+    }
+    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+    shadowTex.colorSpace = THREE.SRGBColorSpace;
+    const shadowGeo = new THREE.CircleGeometry(1.15, 48);
+    disposable.push(shadowGeo);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const shadowDisk = new THREE.Mesh(shadowGeo, shadowMat);
+    shadowDisk.rotation.x = -Math.PI / 2;
+    shadowDisk.position.y = 0.002;
+    scene.add(shadowDisk);
+
+    // Запасная группа примитивов (скрывается сразу после загрузки armwrestling_table.glb).
+    const fallbackArena = new THREE.Group();
+    scene.add(fallbackArena);
 
     // Стол: столешница + 4 ножки.
     const tableGroup = new THREE.Group();
@@ -283,40 +336,40 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     const apron = box(TABLE_W * 0.84, 0.05, TABLE_D * 0.78, legMat);
     apron.position.set(0, TABLE_Y - TABLE_THICK - 0.025, 0);
     tableGroup.add(apron);
-    scene.add(tableGroup);
+    fallbackArena.add(tableGroup);
 
     // Подушки под локоть: наша — зелёная, соперника — красная; центральная линия захвата.
     const ownPad = box(0.16, PAD_THICK, 0.2, ownPadMat);
     ownPad.position.set(OWN_PAD.x, TABLE_Y + PAD_THICK / 2, OWN_PAD.z);
-    scene.add(ownPad);
+    fallbackArena.add(ownPad);
     const oppPad = box(0.16, PAD_THICK, 0.2, oppPadMat);
     oppPad.position.set(OPP_PAD.x, TABLE_Y + PAD_THICK / 2, OPP_PAD.z);
-    scene.add(oppPad);
+    fallbackArena.add(oppPad);
     const centreLine = box(0.012, 0.004, TABLE_D * 0.9, lineMat);
     centreLine.position.set(0, TABLE_Y + 0.002, 0);
-    scene.add(centreLine);
+    fallbackArena.add(centreLine);
 
     // Стулья под атлетами (сиденье + ножки): позиция по XZ совпадает с тазом атлета.
     const addStool = (cx: number, cz: number) => {
       const seatGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20);
       disposable.push(seatGeo);
       const seat = new THREE.Mesh(seatGeo, seatMat);
-      seat.position.set(cx, SEAT_Y - 0.04, cz);
-      scene.add(seat);
+      seat.position.set(cx, 0.48, cz);
+      fallbackArena.add(seat);
       for (const [dx, dz] of [
         [-0.11, -0.11],
         [0.11, -0.11],
         [-0.11, 0.11],
         [0.11, 0.11],
       ] as const) {
-        const l = box(0.03, SEAT_Y - 0.06, 0.03, legMat);
-        l.position.set(cx + dx, (SEAT_Y - 0.06) / 2, cz + dz);
-        scene.add(l);
+        const l = box(0.03, 0.46, 0.03, legMat);
+        l.position.set(cx + dx, 0.23, cz + dz);
+        fallbackArena.add(l);
       }
     };
-    // Приблизительные XZ таза (уточняются при первой постановке): вне угла стола по диагонали.
-    addStool(-0.4, -0.04);
-    addStool(0.4, 0.04);
+    // XZ таза сидящих атлетов (прямо под табуретами).
+    addStool(-0.5, -0.13);
+    addStool(0.5, 0.13);
 
     const camera = new THREE.PerspectiveCamera(40, viewWidth / viewHeight, 0.05, 40);
     const controls = new OrbitControls(camera, canvas);
@@ -457,25 +510,25 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
         yaw: OWN_YAW,
         seatY: SEAT_Y,
         drive: ownDrive,
-        shoulderTarget: new THREE.Vector3(-0.26, 1.0, -0.23),
-        elbowTarget: new THREE.Vector3(OWN_PAD.x, PAD_TOP_Y + 0.018, OWN_PAD.z),
-        handTarget: grip.clone().addScaledVector(MATCH_AXIS, 0.008),
+        shoulderTarget: new THREE.Vector3(-0.35, 0.96, -0.26),
+        elbowTarget: new THREE.Vector3(OWN_PAD.x, PAD_TOP_Y + 0.015, OWN_PAD.z),
+        handTarget: grip.clone().addScaledVector(MATCH_AXIS, -0.055),
         armTwistDeg: pose.own.twistDeg,
         wristDeg: pose.own.wristDeg,
-        braceHandTarget: new THREE.Vector3(-0.38, TABLE_Y + 0.03, -0.05),
-        bracePole: new THREE.Vector3(-0.85, 0.35, -0.65),
+        braceHandTarget: new THREE.Vector3(-0.435, TABLE_Y + 0.095, 0.025),
+        bracePole: new THREE.Vector3(-0.78, 0.58, 0.08),
       });
       poseArmMatchAthlete(visuals.opp.rig, {
         yaw: OPP_YAW,
         seatY: SEAT_Y,
         drive: oppDrive,
-        shoulderTarget: new THREE.Vector3(0.26, 1.0, 0.23),
-        elbowTarget: new THREE.Vector3(OPP_PAD.x, PAD_TOP_Y + 0.018, OPP_PAD.z),
-        handTarget: grip.clone().addScaledVector(MATCH_AXIS, -0.008),
+        shoulderTarget: new THREE.Vector3(0.35, 0.96, 0.26),
+        elbowTarget: new THREE.Vector3(OPP_PAD.x, PAD_TOP_Y + 0.015, OPP_PAD.z),
+        handTarget: grip.clone().addScaledVector(MATCH_AXIS, 0.055),
         armTwistDeg: pose.opp.twistDeg,
         wristDeg: pose.opp.wristDeg,
-        braceHandTarget: new THREE.Vector3(0.38, TABLE_Y + 0.03, 0.05),
-        bracePole: new THREE.Vector3(0.85, 0.35, 0.65),
+        braceHandTarget: new THREE.Vector3(0.435, TABLE_Y + 0.095, -0.025),
+        bracePole: new THREE.Vector3(0.78, 0.58, -0.08),
       });
       const bodyWorking = state.t > 0;
       paintMuscles(loadsRef.current, bodyWorking, energy);
@@ -495,14 +548,18 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
         mesh.material = mat;
         const name = mesh.name || '';
         if (name === 'skeleton_frame') {
-          mesh.visible = false;
+          mat.color.set('#ddd1b8');
+          mat.roughness = 0.52;
+          mat.envMapIntensity = 1.0;
+          mesh.visible = true;
           continue;
         }
         if (name === 'body_skin_surface') {
           mat.color.set(side === 'own' ? OWN_SKIN : OPP_SKIN);
-          mat.roughness = 0.62;
+          mat.roughness = 0.52;
+          mat.envMapIntensity = 1.1;
           mat.transparent = true;
-          mat.opacity = 0.13;
+          mat.opacity = 0.16;
           mat.depthWrite = false;
           mat.side = THREE.DoubleSide;
           mesh.renderOrder = 2;
@@ -513,7 +570,8 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
           mat.color.set(side === 'own' ? OWN_MUSCLE_BASE : OPP_MUSCLE_BASE);
           mat.emissive.set('#000000');
           mat.emissiveIntensity = 0;
-          mat.roughness = 0.52;
+          mat.roughness = side === 'own' ? 0.44 : 0.48;
+          mat.envMapIntensity = 1.15;
           const matArr = muscleMats.get(base) || [];
           matArr.push(mat);
           muscleMats.set(base, matArr);
@@ -523,6 +581,48 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     };
 
     const loader = new GLTFLoader();
+    loader.load(
+      assetUrl('models/armwrestling_table.glb'),
+      (gltf) => {
+        if (disposed) {
+          const lateTextures = new Set<THREE.Texture>();
+          gltf.scene.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (m.isMesh) {
+              m.geometry?.dispose();
+              const mats = Array.isArray(m.material) ? m.material : [m.material];
+              for (const mm of mats) {
+                collectMaterialTextures(mm, lateTextures);
+                mm?.dispose?.();
+              }
+            }
+          });
+          for (const t of lateTextures) t.dispose();
+          return;
+        }
+        gltf.scene.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mm of mats) {
+            const sm = mm as THREE.MeshStandardMaterial;
+            if (typeof sm.metalness === 'number' && 'envMapIntensity' in sm) {
+              sm.envMapIntensity = sm.metalness < 0.5 ? 0.35 : 1.25;
+              sm.needsUpdate = true;
+            }
+            collectMaterialTextures(mm, originalTextures);
+            originalMaterials.add(mm);
+          }
+        });
+        fallbackArena.visible = false;
+        scene.add(gltf.scene);
+        invalidate();
+      },
+      undefined,
+      () => {
+        /* запасная геометрия стола остаётся видимой */
+      },
+    );
     loader.load(
       assetUrl('models/anatomy_athlete.glb'),
       (gltf) => {
@@ -630,8 +730,17 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
         // Текстуры gltf общие для исходных материалов и клонов: освобождаем после всех материалов.
         for (const t of originalTextures) t.dispose();
         originalTextures.clear();
+        shadowTex.dispose();
+        shadowMat.dispose();
         for (const baseMat of [tableMat, legMat, padMat, lineMat, ownPadMat, oppPadMat, floorMat, seatMat]) {
           baseMat.dispose();
+        }
+        scene.environment = null;
+        try {
+          envRT?.dispose();
+          pmrem.dispose();
+        } catch {
+          /* ignore */
         }
         renderer.dispose();
         renderer.forceContextLoss();

@@ -514,6 +514,31 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
     gridGroup.add(gridMinor);
     scene.add(gridGroup);
 
+    // Студийная контактная тень под стопами.
+    const hmrShadowCanvas = document.createElement('canvas');
+    hmrShadowCanvas.width = 256;
+    hmrShadowCanvas.height = 256;
+    const hmrSCtx = hmrShadowCanvas.getContext('2d');
+    if (hmrSCtx) {
+      const grad = hmrSCtx.createRadialGradient(128, 128, 10, 128, 128, 122);
+      grad.addColorStop(0, 'rgba(0,0,0,0.62)');
+      grad.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      hmrSCtx.fillStyle = grad;
+      hmrSCtx.fillRect(0, 0, 256, 256);
+    }
+    const hmrShadowTex = new THREE.CanvasTexture(hmrShadowCanvas);
+    hmrShadowTex.colorSpace = THREE.SRGBColorSpace;
+    const hmrShadowMat = new THREE.MeshBasicMaterial({
+      map: hmrShadowTex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const hmrShadowDisk = new THREE.Mesh(new THREE.CircleGeometry(0.68, 48), hmrShadowMat);
+    hmrShadowDisk.rotation.x = -Math.PI / 2;
+    hmrShadowDisk.position.y = 0.002;
+    scene.add(hmrShadowDisk);
+
     const camera = new THREE.PerspectiveCamera(38, viewWidth / viewHeight, 0.05, 40);
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
@@ -771,7 +796,17 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
         shell: p.showShell === true,
       };
       for (const id of HMR_LAYER_IDS) {
-        for (const mesh of layerMeshes[id]) mesh.visible = show[id];
+        for (const mesh of layerMeshes[id]) {
+          mesh.visible = show[id];
+          if (id === 'shell') {
+            const shellMat = mesh.material as THREE.MeshStandardMaterial;
+            const soloShell = show.shell && !show.muscles && !show.bones && !show.connective;
+            shellMat.transparent = !soloShell;
+            shellMat.opacity = soloShell ? 1 : 0.22;
+            shellMat.depthWrite = soloShell;
+            shellMat.needsUpdate = true;
+          }
+        }
       }
       applyPalette();
       applyCamera();
@@ -798,6 +833,25 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
       const origBytes = readPaletteBytes(origImage);
       const expectedLen = HMR_PALETTE.width * HMR_PALETTE.height * 4;
       paletteBase = origBytes && origBytes.length === expectedLen ? origBytes : buildFallbackPalette();
+      // Слегка утепляем/насыщаем базовые приглушённые ячейки мышц, не трогая bones/connective/shell и Heatmap.
+      for (const s of HMR_STRUCTURES) {
+        if (s.layer !== 'muscles') continue;
+        for (let row = 0; row < HMR_PALETTE.rows; row++) {
+          for (let px = 0; px < HMR_PALETTE.cellPixels; px++) {
+            const idx = (row * HMR_PALETTE.width + s.cell * HMR_PALETTE.cellPixels + px) * 4;
+            const r = paletteBase[idx];
+            const gr = paletteBase[idx + 1];
+            const b = paletteBase[idx + 2];
+            const maxC = Math.max(r, gr, b);
+            const minC = Math.min(r, gr, b);
+            if (maxC > 20 && maxC - minC < 45) {
+              paletteBase[idx] = Math.min(255, Math.round(r * 1.18 + 14));
+              paletteBase[idx + 1] = Math.max(0, Math.round(gr * 0.72));
+              paletteBase[idx + 2] = Math.max(0, Math.round(b * 0.68));
+            }
+          }
+        }
+      }
       const paletteBuf = new ArrayBuffer(paletteBase.length);
       const paletteBytes = new Uint8Array(paletteBuf);
       paletteBytes.set(paletteBase);
@@ -842,9 +896,9 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
         if (oldMap && oldMap !== tex) origTextures.add(oldMap);
         mat.map = tex;
         mat.color.set('#ffffff');
-        mat.roughness = layer === 'bones' ? 0.66 : 0.74;
+        mat.roughness = layer === 'bones' ? 0.52 : layer === 'connective' ? 0.42 : layer === 'shell' ? 0.48 : 0.46;
         mat.metalness = 0;
-        mat.envMapIntensity = 0.9;
+        mat.envMapIntensity = layer === 'bones' ? 1.05 : layer === 'connective' ? 1.2 : layer === 'shell' ? 1.0 : 1.2;
         mat.needsUpdate = true;
         layerMeshes[layer].push(mesh);
         allModelMeshes.push(mesh);
@@ -1147,6 +1201,10 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
           /* ignore */
         }
         clearModel();
+        hmrShadowDisk.geometry.dispose();
+        hmrShadowMat.dispose();
+        hmrShadowTex.dispose();
+        scene.remove(hmrShadowDisk);
         disposeObject(gridGroup);
         scene.remove(gridGroup);
         scene.environment = null;

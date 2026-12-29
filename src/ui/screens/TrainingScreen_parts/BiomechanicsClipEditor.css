@@ -131,7 +131,7 @@
 .bce-stage-tag {
   position: absolute;
   left: 10px;
-  bottom: 10px;
+  bottom: 36px;
   z-index: 4;
   pointer-events: none;
   border: 1px solid var(--bce-line);

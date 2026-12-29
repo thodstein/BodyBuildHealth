@@ -78,6 +78,7 @@ interface SceneRefs {
   trajectoryLine: THREE.Line | null;
   equipmentRoot: THREE.Group | null;
   barbell: THREE.Object3D | null;
+  restHipsY: number;
   envRT: THREE.WebGLRenderTarget | null;
   pmrem: THREE.PMREMGenerator | null;
   raf: number;
@@ -308,7 +309,11 @@ const RIG_BONE_COUNT = Object.keys(RIG_PARENTS).length;
 const IDENTITY_Q: Q4 = { x: 0, y: 0, z: 0, w: 1 };
 
 /** Применяет мировые кватернионы ретаргетинга к костям .glb (локальные = inv(parentWorld) * world). */
-function applyRetarget(root: THREE.Object3D, retarget: NonNullable<Biomechanics3DViewProps['retarget']>): void {
+function applyRetarget(
+  root: THREE.Object3D,
+  retarget: NonNullable<Biomechanics3DViewProps['retarget']>,
+  restHipsY = 0.955,
+): void {
   const bones: Record<string, THREE.Object3D> = {};
   root.traverse((o) => {
     if (o.name) bones[o.name] = o;
@@ -324,11 +329,47 @@ function applyRetarget(root: THREE.Object3D, retarget: NonNullable<Biomechanics3
   }
   const hips = bones['Hips'];
   if (hips && retarget.rootOffset) {
-    hips.position.set(retarget.rootOffset.x ?? 0, 0.98 + (retarget.rootOffset.y ?? 0), retarget.rootOffset.z ?? 0);
+    hips.position.set(retarget.rootOffset.x ?? 0, restHipsY + (retarget.rootOffset.y ?? 0), retarget.rootOffset.z ?? 0);
   }
 }
 
-function applyPose(root: THREE.Object3D, frame: SimulationFrame): void {
+function aimBoneToward(bone: THREE.Object3D, localChildPos: THREE.Vector3, targetWorldDir: THREE.Vector3): void {
+  const parentQ = new THREE.Quaternion();
+  if (bone.parent) bone.parent.getWorldQuaternion(parentQ);
+  const localDir = targetWorldDir.clone().normalize().applyQuaternion(parentQ.clone().invert());
+  const restDir = localChildPos.clone().normalize();
+  bone.quaternion.setFromUnitVectors(restDir, localDir);
+  bone.updateMatrixWorld(true);
+}
+
+function solveTwoBoneElbowWorld(
+  shoulderW: THREE.Vector3,
+  targetW: THREE.Vector3,
+  L1: number,
+  L2: number,
+  poleDir: THREE.Vector3,
+): THREE.Vector3 {
+  const toTarget = targetW.clone().sub(shoulderW);
+  const maxD = Math.max(0.05, L1 + L2 - 0.005);
+  const minD = Math.abs(L1 - L2) + 0.02;
+  const d = Math.max(minD, Math.min(maxD, toTarget.length()));
+  const dir = toTarget.lengthSq() > 1e-6 ? toTarget.clone().normalize() : new THREE.Vector3(0, -1, 0);
+  const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  const bend = poleDir.clone().addScaledVector(dir, -poleDir.dot(dir));
+  if (bend.lengthSq() < 1e-6) bend.set(0, -1, 0);
+  bend.normalize();
+  return shoulderW
+    .clone()
+    .addScaledVector(dir, L1 * cosA)
+    .addScaledVector(bend, L1 * sinA);
+}
+
+function applyPose(
+  root: THREE.Object3D,
+  frame: SimulationFrame,
+  restHipsY = 0.955,
+): { barY: number; barZ: number } | null {
   const bones: Record<string, THREE.Object3D> = {};
   root.traverse((o) => {
     if ((o as THREE.Bone).isBone || o.name) bones[o.name] = o;
@@ -341,33 +382,86 @@ function applyPose(root: THREE.Object3D, frame: SimulationFrame): void {
       if (bone.name !== 'Hips') bone.rotation.set(0, 0, 0);
     }
   }
-  const thighForward = Math.atan2(p.knee.x - p.hip.x, Math.max(1e-4, p.hip.y - p.knee.y));
-  const shankForward = Math.atan2(p.ankle.x - p.knee.x, Math.max(1e-4, p.knee.y - p.ankle.y));
-  const kneeFlex = Math.max(0, degToRad(180 - frame.pose.angles.kneeDeg));
+  const thighAngle = Math.atan2(p.knee.x - p.hip.x, p.hip.y - p.knee.y);
+  const shankAngle = Math.atan2(p.ankle.x - p.knee.x, p.knee.y - p.ankle.y);
   const trunkLean = degToRad(frame.pose.angles.trunkFromVerticalDeg);
   const hipY = p.hip.y;
   const hips = bones['Hips'];
   if (hips) {
-    hips.position.set(0, 0.98 + (hipY - 0.95), 0);
-    hips.rotation.x = -trunkLean * 0.15;
+    hips.position.set(0, restHipsY + (hipY - 0.95), p.hip.x);
+    hips.rotation.x = trunkLean * 0.15;
   }
   const spine = bones['Spine'];
-  if (spine) spine.rotation.x = -trunkLean * 0.45;
+  if (spine) spine.rotation.x = trunkLean * 0.45;
   const chest = bones['Chest'];
-  if (chest) chest.rotation.x = -trunkLean * 0.4;
+  if (chest) chest.rotation.x = trunkLean * 0.4;
+  const neck = bones['Neck'];
+  if (neck) neck.rotation.x = -trunkLean * 0.55;
+  const isRackHold = Math.hypot(p.bar.x - p.shoulder.x, p.bar.y - p.shoulder.y) < 0.28;
+  const perpForward = (p.bar.x - p.shoulder.x) * Math.cos(trunkLean) - (p.bar.y - p.shoulder.y) * Math.sin(trunkLean);
+  const isFrontRack = perpForward > 0.05;
+  let rackBar: { barY: number; barZ: number } | null = null;
+  if (isRackHold) {
+    root.updateMatrixWorld(true);
+    const leftUA = bones['LeftUpperArm'];
+    const rightUA = bones['RightUpperArm'];
+    if (leftUA && rightUA) {
+      const ls = new THREE.Vector3();
+      const rs = new THREE.Vector3();
+      leftUA.getWorldPosition(ls);
+      rightUA.getWorldPosition(rs);
+      const midShoulderW = ls.add(rs).multiplyScalar(0.5);
+      rackBar = isFrontRack
+        ? { barY: midShoulderW.y + 0.02, barZ: midShoulderW.z + 0.095 }
+        : { barY: midShoulderW.y + 0.045, barZ: midShoulderW.z - 0.085 };
+    }
+  }
   for (const side of ['Left', 'Right']) {
     const upperLeg = bones[`${side}UpperLeg`];
-    if (upperLeg) upperLeg.rotation.x = -thighForward + (shankForward - thighForward) * 0.15;
+    if (upperLeg) upperLeg.rotation.x = -thighAngle - trunkLean * 0.15;
     const lowerLeg = bones[`${side}LowerLeg`];
-    if (lowerLeg) lowerLeg.rotation.x = kneeFlex;
+    if (lowerLeg) lowerLeg.rotation.x = thighAngle - shankAngle;
+    const foot = bones[`${side}Foot`];
+    if (foot) foot.rotation.x = shankAngle;
     const upperArm = bones[`${side}UpperArm`];
-    if (upperArm) {
-      const armAngle = Math.atan2(p.elbow.x - p.shoulder.x, Math.max(1e-4, p.shoulder.y - p.elbow.y));
-      upperArm.rotation.x = -armAngle * 0.7 - trunkLean;
-    }
     const forearm = bones[`${side}Forearm`];
-    if (forearm) forearm.rotation.x = Math.max(0, degToRad(180 - frame.pose.angles.elbowDeg)) * 0.6;
+    const hand = bones[`${side}Hand`];
+    if (isRackHold && rackBar && upperArm && forearm && hand) {
+      const L1 = forearm.position.length();
+      const L2 = hand.position.length();
+      if (L1 > 0.05 && L2 > 0.05) {
+        const sideSign = side === 'Left' ? -1 : 1;
+        const shoulderW = new THREE.Vector3();
+        upperArm.getWorldPosition(shoulderW);
+        const barGripW = new THREE.Vector3(
+          sideSign * 0.36,
+          rackBar.barY - 0.045,
+          rackBar.barZ + (isFrontRack ? 0.015 : -0.02),
+        );
+        const pole = isFrontRack
+          ? new THREE.Vector3(sideSign * 0.12, -0.3, 0.94).normalize()
+          : new THREE.Vector3(sideSign * 0.32, -0.84, -0.44).normalize();
+        const elbowW = solveTwoBoneElbowWorld(shoulderW, barGripW, L1, L2, pole);
+        aimBoneToward(upperArm, forearm.position, elbowW.clone().sub(shoulderW));
+        aimBoneToward(forearm, hand.position, barGripW.clone().sub(elbowW));
+        hand.rotation.set(-0.35, 0, 0);
+        const f1 = bones[`${side}Fingers1`];
+        if (f1) f1.rotation.set(-1.25, 0, 0);
+        const f2 = bones[`${side}Fingers2`];
+        if (f2) f2.rotation.set(-1.25, 0, 0);
+        const t1 = bones[`${side}Thumb1`];
+        if (t1) t1.rotation.set(-0.4, sideSign * -0.65, sideSign * -0.45);
+        const t2 = bones[`${side}Thumb2`];
+        if (t2) t2.rotation.set(-0.7, 0, 0);
+        continue;
+      }
+    }
+    const armAngle = Math.atan2(p.elbow.x - p.shoulder.x, p.shoulder.y - p.elbow.y);
+    const forearmAngle = Math.atan2(p.wrist.x - p.elbow.x, p.elbow.y - p.wrist.y);
+    if (upperArm) upperArm.rotation.x = -armAngle - trunkLean;
+    if (forearm) forearm.rotation.x = armAngle - forearmAngle;
   }
+  return rackBar;
 }
 
 export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
@@ -496,6 +590,7 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       trajectoryLine: null,
       equipmentRoot: null,
       barbell: null,
+      restHipsY: 0.955,
       envRT,
       pmrem,
       raf: 0,
@@ -515,8 +610,12 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
         }
         const model = gltf.scene;
         model.traverse((o) => {
+          if (o.name === 'Hips' && Number.isFinite(o.position.y) && o.position.y > 0.5) {
+            state.restHipsY = o.position.y;
+          }
           if (!(o as THREE.Mesh).isMesh) return;
           const mesh = o as THREE.Mesh;
+          mesh.frustumCulled = false;
           const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
           if (mat && 'emissive' in mat) {
             mesh.material = (mat as THREE.MeshStandardMaterial).clone();
@@ -545,6 +644,7 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
           ghost.traverse((o) => {
             if ((o as THREE.Mesh).isMesh) {
               const m = o as THREE.Mesh;
+              m.frustumCulled = false;
               m.material = ghostMat;
               m.userData.isGhost = true;
             }
@@ -557,7 +657,7 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
         }
         setModelReady(true);
         // Первичное применение текущего кадра.
-        applyPose(root, frameRef.current);
+        applyPose(root, frameRef.current, state.restHipsY);
       },
       undefined,
       () => {
@@ -582,12 +682,17 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
           eq.traverse((o) => {
             if (o.name === 'equip_barbell') barbell = o;
           });
+          // Скрываем весь атлас и включаем выбранный снаряд вместе со всеми его дочерними примитивами.
           eq.traverse((o) => {
-            if ((o as THREE.Mesh).isMesh) o.visible = o === barbell || o === barbell?.parent;
+            if ((o as THREE.Mesh).isMesh) o.visible = false;
           });
           if (barbell) {
-            (barbell as THREE.Object3D).rotation.z = Math.PI / 2;
-            state.barbell = barbell;
+            const barObj = barbell as THREE.Object3D;
+            barObj.traverse((o) => {
+              o.visible = true;
+            });
+            barObj.rotation.z = Math.PI / 2;
+            state.barbell = barObj;
           }
           eq.visible = true;
           scene.add(eq);
@@ -734,13 +839,13 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     const s = refs.current;
     if (!s || failed) return;
     const frame = simulation;
-    applyPose(s.root, frame);
+    const rackBar = applyPose(s.root, frame, s.restHipsY);
     if (retarget && retarget.quaternions && Object.keys(retarget.quaternions).length > 0) {
-      applyRetarget(s.root, retarget);
+      applyRetarget(s.root, retarget, s.restHipsY);
     }
     if (s.ghostRoot) {
       s.ghostRoot.visible = !!showGhost && !!ghostFrameRef.current;
-      if (ghostFrameRef.current) applyPose(s.ghostRoot, ghostFrameRef.current);
+      if (ghostFrameRef.current) applyPose(s.ghostRoot, ghostFrameRef.current, s.restHipsY);
     }
     const musclesVisible = renderMode === 'MUSCLES_3D_PBR' || renderMode === 'COMBINED_3D_FORCES';
     const depth = layerDepth;
@@ -757,18 +862,22 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
         fullBodyActivation.set(m.bundleId, Math.max(0, Math.min(1, raw)));
       }
     }
+    const fleshBase = new THREE.Color('#9a4138');
     for (const [id, mesh] of s.muscles) {
       const entry = frame.heatmap[id];
       const fullAct = fullBodyActivation.get(id);
       const act = fullAct !== undefined ? fullAct : (entry?.activation ?? 0);
-      const color = new THREE.Color(fullAct !== undefined ? heatmapColor(fullAct) : (entry?.color ?? '#334155'));
+      const heatCol = new THREE.Color(heatmapColor(act));
+      const mix = Math.max(0, Math.min(1, (act - 0.08) / 0.35));
+      const color = fleshBase.clone().lerp(heatCol, mix);
       const mat = mesh.material as THREE.MeshStandardMaterial;
       if (mat) {
         mat.color.copy(color);
-        mat.emissive.copy(color);
-        mat.emissiveIntensity = 0.25 + act * 0.9;
-        mat.roughness = 0.48;
+        mat.emissive.copy(heatCol);
+        mat.emissiveIntensity = 0.04 + act * 0.65;
+        mat.roughness = 0.44;
         mat.metalness = 0.02;
+        mat.envMapIntensity = 1.15;
       }
       // Слои: 0 — кожа; 1 — поверхностные; 2 — поверхностные+глубокие; 3 — скелет.
       let visible = musclesVisible && depth !== 0 && depth !== 3;
@@ -788,14 +897,16 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
           renderMode === 'SKELETON_3D' ? 0.1 : renderMode === 'CAD_SCHEMATIC' ? 0.16 : depth === 0 ? 0.55 : skinAlpha;
         mat.wireframe = renderMode === 'CAD_SCHEMATIC';
         mat.depthWrite = renderMode !== 'COMBINED_3D_FORCES' || mat.opacity > 0.3;
-        mat.roughness = 0.62;
+        mat.roughness = 0.5;
       }
       s.bodyMesh.visible = renderMode !== 'SKELETON_3D' || depth !== 3;
     }
     for (const sk of s.skeletonMeshes) {
-      sk.visible = renderMode === 'SKELETON_3D' || renderMode === 'CAD_SCHEMATIC' || depth === 3;
+      sk.visible = renderMode === 'SKELETON_3D' || renderMode === 'CAD_SCHEMATIC' || depth >= 1;
       const mat = sk.material as THREE.MeshStandardMaterial;
       if (mat) {
+        mat.color.set('#ddd1b8');
+        mat.roughness = 0.52;
         mat.emissive = new THREE.Color(renderMode === 'CAD_SCHEMATIC' ? '#0ea5e9' : '#000000');
         mat.emissiveIntensity = renderMode === 'CAD_SCHEMATIC' ? 0.4 : 0;
       }
@@ -866,7 +977,11 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       s.equipmentRoot.visible = renderMode !== 'SKELETON_3D' && renderMode !== 'CAD_SCHEMATIC';
     }
     if (s.barbell) {
-      s.barbell.position.set(0, frame.pose.points.bar.y, frame.pose.points.bar.x);
+      s.barbell.position.set(
+        0,
+        rackBar ? rackBar.barY : frame.pose.points.bar.y,
+        rackBar ? rackBar.barZ : frame.pose.points.bar.x,
+      );
       s.barbell.visible = renderMode === 'MUSCLES_3D_PBR' || renderMode === 'COMBINED_3D_FORCES';
     }
   }, [

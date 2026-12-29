@@ -1,17 +1,29 @@
 // build-biomechanics-assets.mjs — нативный генератор (Node.js, БЕЗ Python) анатомического
-// риггированного .glb (glTF 2.0, skin + PBR + именованные sub-mesh пучков) и манифеста рига.
-// Запуск: `node scripts/build-biomechanics-assets.mjs`.
-import { mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+// риггированного .glb (glTF 2.0, smooth 4-bone LBS skin + PBR normal maps + 107 sub-mesh пучков),
+// атласа тренажёров equipment_atlas.glb (MIT gym3d) и соревновательного стола armwrestling_table.glb.
+//
+// Источники геометрии (локально, офлайн, без сети):
+//   - public/models/human-muscle-rig.complete.meshopt.glb (BodyParts3D 4.0 © DBCLS / robin38n, CC BY 4.0):
+//     скульптированные мышцы (169k треуг., 298 ячеек), скелет (56k треуг.), сухожилия/связки (22k треуг.),
+//     реальные позиции суставов и гладкие веса скиннинга. Исходный файл НЕ изменяется.
+//   - public/models/open-anatomy-male.glb (BodyParts3D 4.0 / open-anatomy-3d, CC BY 4.0):
+//     скульптированная кожа (40k треуг.) и диафрагма (6.8k треуг.). Исходный файл НЕ изменяется.
+//   - public/biomechanics/talktofit/equipment/*.{json,bin} (TalkToFit / gym3d, MIT):
+//     олимпийская штанга с блинами и замками, гантель, плоская/наклонная скамьи, блочная рама.
+//
+// Запуск: `node scripts/build-biomechanics-assets.mjs` (или `npm run build:biomechanics-assets`).
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
 
-// ── Номенклатура пучков (синхронно с src/engines/biomechanics/muscles.ts и full-body-muscles.json) ──
-// 34 existing сохраняют legacyRegion исходного рельефа; 73 proposed получают уникальный регион
-// `<bodyRegion>_<bundleId>` и параметрический loft из PROPOSED_SPECS.
+await MeshoptDecoder.ready;
+await MeshoptSimplifier.ready;
+
 const fullBodyMusclesPath = join(root, '.opencode/skills/biomechanics-motion-sim/references/full-body-muscles.json');
 const FULL_BODY_MUSCLES = JSON.parse(readFileSync(fullBodyMusclesPath, 'utf8')).muscles;
 const MUSCLES = FULL_BODY_MUSCLES.map((m) => [
@@ -22,317 +34,58 @@ const MUSCLES = FULL_BODY_MUSCLES.map((m) => [
   m.legacyRegion || `${m.bodyRegion}_${m.bundleId}`,
 ]);
 
+// Естественная анатомическая палитра по мышечным группам (терракота / кармин).
 const GROUP_COLORS = {
-  quadriceps: [0.72, 0.22, 0.2],
-  glutes: [0.78, 0.3, 0.26],
-  adductors: [0.65, 0.2, 0.24],
-  hamstrings: [0.68, 0.24, 0.22],
-  spinal_erectors: [0.62, 0.2, 0.18],
-  lats: [0.66, 0.22, 0.2],
-  traps: [0.6, 0.22, 0.2],
-  chest: [0.75, 0.26, 0.22],
-  deltoids: [0.7, 0.26, 0.22],
-  biceps: [0.7, 0.24, 0.2],
-  triceps: [0.66, 0.22, 0.2],
-  calves: [0.68, 0.24, 0.22],
-  neck: [0.7, 0.3, 0.26],
-  mastication: [0.62, 0.24, 0.22],
-  abdominals: [0.76, 0.3, 0.24],
-  deep_spine: [0.58, 0.2, 0.2],
-  thorax: [0.64, 0.26, 0.24],
-  shoulder_girdle: [0.69, 0.27, 0.24],
-  shoulder: [0.72, 0.28, 0.24],
-  rotator_cuff: [0.6, 0.23, 0.24],
-  forearm: [0.74, 0.3, 0.24],
-  hand_intrinsic: [0.7, 0.27, 0.23],
-  hip_flexors: [0.64, 0.22, 0.22],
-  pelvic_floor: [0.56, 0.2, 0.22],
-  deep_hip_rotators: [0.6, 0.22, 0.2],
-  hip: [0.71, 0.25, 0.22],
-  lower_leg: [0.66, 0.24, 0.22],
-  foot_intrinsic: [0.62, 0.24, 0.22],
+  quadriceps: [0.68, 0.23, 0.2],
+  glutes: [0.7, 0.25, 0.22],
+  adductors: [0.61, 0.2, 0.2],
+  hamstrings: [0.64, 0.22, 0.19],
+  spinal_erectors: [0.59, 0.2, 0.18],
+  lats: [0.63, 0.21, 0.19],
+  traps: [0.62, 0.22, 0.2],
+  chest: [0.72, 0.25, 0.21],
+  deltoids: [0.68, 0.24, 0.2],
+  biceps: [0.69, 0.24, 0.2],
+  triceps: [0.64, 0.22, 0.19],
+  calves: [0.65, 0.23, 0.2],
+  neck: [0.64, 0.24, 0.21],
+  mastication: [0.6, 0.23, 0.2],
+  abdominals: [0.71, 0.27, 0.22],
+  deep_spine: [0.56, 0.19, 0.18],
+  thorax: [0.61, 0.23, 0.21],
+  shoulder_girdle: [0.66, 0.24, 0.21],
+  shoulder: [0.67, 0.24, 0.21],
+  rotator_cuff: [0.58, 0.21, 0.2],
+  forearm: [0.69, 0.26, 0.22],
+  hand_intrinsic: [0.66, 0.25, 0.21],
+  hip_flexors: [0.6, 0.21, 0.2],
+  pelvic_floor: [0.55, 0.19, 0.2],
+  deep_hip_rotators: [0.57, 0.21, 0.19],
+  hip: [0.66, 0.23, 0.2],
+  lower_leg: [0.63, 0.22, 0.2],
+  foot_intrinsic: [0.6, 0.22, 0.2],
 };
 
-// ── Скелет Humanoid (23 кости) ──────────────────────────────────────────
-const BONES = [
-  { name: 'Hips', humanoid: 'Hips', parent: null, pos: [0, 0.98, 0], mpFrom: 23, mpTo: 24, restDir: [0, 1, 0] },
-  { name: 'Spine', humanoid: 'Spine', parent: 'Hips', pos: [0, 1.1, 0], mpFrom: 23, mpTo: 11, restDir: [0, 1, 0] },
-  { name: 'Chest', humanoid: 'Chest', parent: 'Spine', pos: [0, 1.32, 0], mpFrom: 11, mpTo: 12, restDir: [1, 0, 0] },
-  { name: 'Neck', humanoid: 'Neck', parent: 'Chest', pos: [0, 1.5, 0], mpFrom: 0, mpTo: 11, restDir: [0, 1, 0] },
-  { name: 'Head', humanoid: 'Head', parent: 'Neck', pos: [0, 1.6, 0], mpFrom: 0, mpTo: 0, restDir: [0, 1, 0] },
-  {
-    name: 'LeftUpperArm',
-    humanoid: 'LeftArm',
-    parent: 'Chest',
-    pos: [-0.2, 1.43, 0],
-    mpFrom: 11,
-    mpTo: 13,
-    restDir: [-1, 0, 0],
-  },
-  {
-    name: 'LeftForearm',
-    humanoid: 'LeftForeArm',
-    parent: 'LeftUpperArm',
-    pos: [-0.22, 1.16, 0],
-    mpFrom: 13,
-    mpTo: 15,
-    restDir: [-1, 0, 0],
-  },
-  {
-    name: 'LeftHand',
-    humanoid: 'LeftHand',
-    parent: 'LeftForearm',
-    pos: [-0.24, 0.9, 0],
-    mpFrom: 15,
-    mpTo: 19,
-    restDir: [-1, 0, 0],
-  },
-  {
-    name: 'RightUpperArm',
-    humanoid: 'RightArm',
-    parent: 'Chest',
-    pos: [0.2, 1.43, 0],
-    mpFrom: 12,
-    mpTo: 14,
-    restDir: [1, 0, 0],
-  },
-  {
-    name: 'RightForearm',
-    humanoid: 'RightForeArm',
-    parent: 'RightUpperArm',
-    pos: [0.22, 1.16, 0],
-    mpFrom: 14,
-    mpTo: 16,
-    restDir: [1, 0, 0],
-  },
-  {
-    name: 'RightHand',
-    humanoid: 'RightHand',
-    parent: 'RightForearm',
-    pos: [0.24, 0.9, 0],
-    mpFrom: 16,
-    mpTo: 20,
-    restDir: [1, 0, 0],
-  },
-  {
-    name: 'LeftUpperLeg',
-    humanoid: 'LeftUpLeg',
-    parent: 'Hips',
-    pos: [-0.1, 0.94, 0],
-    mpFrom: 23,
-    mpTo: 25,
-    restDir: [0, -1, 0],
-  },
-  {
-    name: 'LeftLowerLeg',
-    humanoid: 'LeftLeg',
-    parent: 'LeftUpperLeg',
-    pos: [-0.1, 0.52, 0],
-    mpFrom: 25,
-    mpTo: 27,
-    restDir: [0, -1, 0],
-  },
-  {
-    name: 'LeftFoot',
-    humanoid: 'LeftFoot',
-    parent: 'LeftLowerLeg',
-    pos: [-0.1, 0.09, 0],
-    mpFrom: 27,
-    mpTo: 31,
-    restDir: [0, 0, 1],
-  },
-  {
-    name: 'RightUpperLeg',
-    humanoid: 'RightUpLeg',
-    parent: 'Hips',
-    pos: [0.1, 0.94, 0],
-    mpFrom: 24,
-    mpTo: 26,
-    restDir: [0, -1, 0],
-  },
-  {
-    name: 'RightLowerLeg',
-    humanoid: 'RightLeg',
-    parent: 'RightUpperLeg',
-    pos: [0.1, 0.52, 0],
-    mpFrom: 26,
-    mpTo: 28,
-    restDir: [0, -1, 0],
-  },
-  {
-    name: 'RightFoot',
-    humanoid: 'RightFoot',
-    parent: 'RightLowerLeg',
-    pos: [0.1, 0.09, 0],
-    mpFrom: 28,
-    mpTo: 32,
-    restDir: [0, 0, 1],
-  },
-  {
-    name: 'Pelvis',
-    humanoid: 'Pelvis',
-    parent: 'Hips',
-    pos: [0, 0.93, 0],
-    mpFrom: 23,
-    mpTo: 24,
-    restDir: [0, 1, 0],
-  },
-  {
-    name: 'Jaw',
-    humanoid: 'Jaw',
-    parent: 'Head',
-    pos: [0, 1.57, 0.06],
-    mpFrom: 9,
-    mpTo: 10,
-    restDir: [0, -1, 0],
-  },
-  {
-    name: 'LeftClavicle',
-    humanoid: 'LeftClavicle',
-    parent: 'Chest',
-    pos: [-0.06, 1.43, 0.03],
-    mpFrom: 11,
-    mpTo: 13,
-    restDir: [-1, 0, 0],
-  },
-  {
-    name: 'RightClavicle',
-    humanoid: 'RightClavicle',
-    parent: 'Chest',
-    pos: [0.06, 1.43, 0.03],
-    mpFrom: 12,
-    mpTo: 14,
-    restDir: [1, 0, 0],
-  },
-  {
-    name: 'LeftScapula',
-    humanoid: 'LeftScapula',
-    parent: 'LeftClavicle',
-    pos: [-0.12, 1.39, -0.07],
-    mpFrom: 11,
-    mpTo: 13,
-    restDir: [-1, 0, 0],
-  },
-  {
-    name: 'RightScapula',
-    humanoid: 'RightScapula',
-    parent: 'RightClavicle',
-    pos: [0.12, 1.39, -0.07],
-    mpFrom: 12,
-    mpTo: 14,
-    restDir: [1, 0, 0],
-  },
-  {
-    name: 'LeftFootArch',
-    humanoid: 'LeftFootArch',
-    parent: 'LeftFoot',
-    pos: [-0.1, 0.05, 0.03],
-    mpFrom: 29,
-    mpTo: 31,
-    restDir: [0, 0, 1],
-  },
-  {
-    name: 'RightFootArch',
-    humanoid: 'RightFootArch',
-    parent: 'RightFoot',
-    pos: [0.1, 0.05, 0.03],
-    mpFrom: 30,
-    mpTo: 32,
-    restDir: [0, 0, 1],
-  },
-  {
-    name: 'LeftToe',
-    humanoid: 'LeftToe',
-    parent: 'LeftFoot',
-    pos: [-0.1, 0.03, 0.17],
-    mpFrom: 31,
-    mpTo: 31,
-    restDir: [0, 0, 1],
-  },
-  {
-    name: 'RightToe',
-    humanoid: 'RightToe',
-    parent: 'RightFoot',
-    pos: [0.1, 0.03, 0.17],
-    mpFrom: 32,
-    mpTo: 32,
-    restDir: [0, 0, 1],
-  },
-  {
-    name: 'LeftThumb1',
-    humanoid: 'LeftThumb1',
-    parent: 'LeftHand',
-    pos: [-0.27, 0.86, 0.035],
-    mpFrom: 21,
-    mpTo: 21,
-    restDir: [-0.3, -1, 0.2],
-  },
-  {
-    name: 'RightThumb1',
-    humanoid: 'RightThumb1',
-    parent: 'RightHand',
-    pos: [0.27, 0.86, 0.035],
-    mpFrom: 22,
-    mpTo: 22,
-    restDir: [0.3, -1, 0.2],
-  },
-  {
-    name: 'LeftThumb2',
-    humanoid: 'LeftThumb2',
-    parent: 'LeftThumb1',
-    pos: [-0.292, 0.822, 0.05],
-    mpFrom: 21,
-    mpTo: 21,
-    restDir: [-0.3, -1, 0.2],
-  },
-  {
-    name: 'RightThumb2',
-    humanoid: 'RightThumb2',
-    parent: 'RightThumb1',
-    pos: [0.292, 0.822, 0.05],
-    mpFrom: 22,
-    mpTo: 22,
-    restDir: [0.3, -1, 0.2],
-  },
-  {
-    name: 'LeftFingers1',
-    humanoid: 'LeftFingers1',
-    parent: 'LeftHand',
-    pos: [-0.24, 0.84, 0.012],
-    mpFrom: 19,
-    mpTo: 17,
-    restDir: [0, -1, 0],
-  },
-  {
-    name: 'RightFingers1',
-    humanoid: 'RightFingers1',
-    parent: 'RightHand',
-    pos: [0.24, 0.84, 0.012],
-    mpFrom: 20,
-    mpTo: 18,
-    restDir: [0, -1, 0],
-  },
-  {
-    name: 'LeftFingers2',
-    humanoid: 'LeftFingers2',
-    parent: 'LeftFingers1',
-    pos: [-0.24, 0.795, 0.014],
-    mpFrom: 19,
-    mpTo: 17,
-    restDir: [0, -1, 0],
-  },
-  {
-    name: 'RightFingers2',
-    humanoid: 'RightFingers2',
-    parent: 'RightFingers1',
-    pos: [0.24, 0.795, 0.014],
-    mpFrom: 20,
-    mpTo: 18,
-    restDir: [0, -1, 0],
-  },
-];
+// Масштаб HMR → манифест (рост ~1.75 м, стопы ровно на y = 0).
+const ATHLETE_SCALE = 1.03;
 
-// ── PNG-энкодер (без зависимостей) для PBR normal/roughness карт ────────
+// ── Математические утилиты ─────────────────────────────────────────────
+function cross3(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function sub3(a, b) {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+function normalizeVec3(x, y, z) {
+  const l = Math.hypot(x, y, z);
+  if (!(l > 1e-12)) return [0, 1, 0];
+  return [x / l, y / l, z / l];
+}
+function pad4(n) {
+  return (4 - (n % 4)) % 4;
+}
+
+// ── PNG-энкодер (чистый Node.js) для PBR normal maps ──────────────────
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -355,14 +108,15 @@ function pngChunk(type, data) {
   crc.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
   return Buffer.concat([len, typeBuf, data, crc]);
 }
-/** Собирает RGBA PNG из функции pixel(x,y)->[r,g,b,a]. */
 function encodePng(width, height, pixelFn) {
-  const raw = Buffer.alloc((width * 4 + 1) * height);
+  const stride = width * 4 + 1;
+  const raw = Buffer.alloc(stride * height);
   for (let y = 0; y < height; y++) {
-    raw[y * (width * 4 + 1)] = 0;
+    const rowOff = y * stride;
+    raw[rowOff] = 0;
     for (let x = 0; x < width; x++) {
       const [r, g, b, a] = pixelFn(x, y);
-      const o = y * (width * 4 + 1) + 1 + x * 4;
+      const o = rowOff + 1 + x * 4;
       raw[o] = Math.max(0, Math.min(255, Math.round(r)));
       raw[o + 1] = Math.max(0, Math.min(255, Math.round(g)));
       raw[o + 2] = Math.max(0, Math.min(255, Math.round(b)));
@@ -374,9 +128,6 @@ function encodePng(width, height, pixelFn) {
   ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8;
   ihdr[9] = 6;
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     pngChunk('IHDR', ihdr),
@@ -384,1363 +135,186 @@ function encodePng(width, height, pixelFn) {
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
 }
-
-/**
- * Тайловая normal-map (R,G,B = tangent-space нормаль) из функции высоты h(u,v).
- * Волокна мышц идут вдоль V (длина пучка), поперёк — микрорельеф.
- */
-function normalMapPng(size, heightFn, strength = 1.0, name = 'normal') {
+function normalMapPng(size, heightFn, strength = 1.0) {
   const inv = 1 / size;
   return encodePng(size, size, (x, y) => {
     const u = x * inv;
     const v = y * inv;
-    const e = 1 / size;
-    const hx = (heightFn(u + e, v) - heightFn(u - e, v)) / (2 * e);
-    const hy = (heightFn(u, v + e) - heightFn(u, v - e)) / (2 * e);
-    let nx = -hx * strength;
-    let ny = -hy * strength;
-    let nz = 1;
-    const l = Math.hypot(nx, ny, nz) || 1;
-    nx /= l;
-    ny /= l;
-    nz /= l;
+    const hx = (heightFn(u + inv, v) - heightFn(u - inv, v)) / (2 * inv);
+    const hy = (heightFn(u, v + inv) - heightFn(u, v - inv)) / (2 * inv);
+    const [nx, ny, nz] = normalizeVec3(-hx * strength, -hy * strength, 1);
     return [(nx * 0.5 + 0.5) * 255, (ny * 0.5 + 0.5) * 255, (nz * 0.5 + 0.5) * 255, 255];
   });
 }
-
 function fiberNormalPng() {
-  // Продольные борозды волокон вдоль V + лёгкая поперечная волнистость.
+  // Детальные продольные мышечные пучки (fascicles) вдоль V с волнистостью и перегородками.
   return normalMapPng(
-    128,
+    256,
     (u, v) =>
-      Math.sin(2 * Math.PI * (u * 14 + Math.sin(2 * Math.PI * v * 2) * 0.035)) * 0.55 +
-      Math.sin(2 * Math.PI * (u * 31 + v * 0.5)) * 0.22 +
-      Math.sin(2 * Math.PI * (v * 5)) * 0.05,
-    0.055,
+      Math.sin(2 * Math.PI * (u * 12 + Math.sin(2 * Math.PI * v * 2) * 0.03)) * 0.45 +
+      Math.sin(2 * Math.PI * (u * 29 + Math.sin(2 * Math.PI * v * 4) * 0.015)) * 0.28 +
+      Math.sin(2 * Math.PI * (u * 57 + v * 0.5)) * 0.14 +
+      Math.sin(2 * Math.PI * (v * 6 + u * 3)) * 0.06 +
+      Math.pow(Math.abs(Math.sin(2 * Math.PI * u * 6)), 0.4) * 0.18,
+    0.042,
   );
 }
 function skinNormalPng() {
   return normalMapPng(
-    96,
+    256,
     (u, v) =>
-      Math.sin(2 * Math.PI * (u * 9 + Math.sin(2 * Math.PI * v * 7) * 0.12)) * 0.3 +
-      Math.sin(2 * Math.PI * (u * 23 + v * 19)) * 0.18 +
-      Math.sin(2 * Math.PI * (v * 6 + u * 4)) * 0.2,
-    0.03,
+      Math.sin(2 * Math.PI * (u * 13 + Math.sin(2 * Math.PI * v * 11) * 0.08)) * 0.25 +
+      Math.sin(2 * Math.PI * (u * 31 + v * 23)) * 0.16 +
+      Math.sin(2 * Math.PI * (u * 47 - v * 37)) * 0.1 +
+      Math.sin(2 * Math.PI * (v * 9 + u * 7)) * 0.2,
+    0.018,
   );
 }
 function boneNormalPng() {
   return normalMapPng(
-    96,
+    256,
     (u, v) =>
-      Math.sin(2 * Math.PI * (u * 6 + Math.sin(2 * Math.PI * v * 1.5) * 0.05)) * 0.5 +
-      Math.sin(2 * Math.PI * (v * 11)) * 0.1,
-    0.035,
+      Math.sin(2 * Math.PI * (u * 8 + Math.sin(2 * Math.PI * v * 2) * 0.04)) * 0.42 +
+      Math.sin(2 * Math.PI * (u * 21 + v * 5)) * 0.22 +
+      Math.sin(2 * Math.PI * (v * 14 + Math.cos(2 * Math.PI * u * 6) * 0.05)) * 0.14,
+    0.025,
+  );
+}
+function brushedSteelNormalPng() {
+  return normalMapPng(
+    256,
+    (u, v) =>
+      Math.sin(2 * Math.PI * v * 48) * 0.24 +
+      Math.sin(2 * Math.PI * (v * 96 + u * 2)) * 0.14 +
+      Math.sin(2 * Math.PI * (v * 23 - u)) * 0.1,
+    0.012,
+  );
+}
+function rubberNormalPng() {
+  return normalMapPng(
+    256,
+    (u, v) =>
+      Math.sin(2 * Math.PI * u * 32) * Math.sin(2 * Math.PI * v * 32) * 0.35 +
+      Math.sin(2 * Math.PI * (u * 64 + v * 48)) * 0.18 +
+      Math.cos(2 * Math.PI * (u * 48 - v * 64)) * 0.18,
+    0.016,
+  );
+}
+function leatherNormalPng() {
+  return normalMapPng(
+    256,
+    (u, v) =>
+      Math.sin(2 * Math.PI * (u * 22 + Math.sin(2 * Math.PI * v * 17) * 0.14)) * 0.3 +
+      Math.cos(2 * Math.PI * (v * 24 + Math.sin(2 * Math.PI * u * 19) * 0.14)) * 0.3 +
+      Math.sin(2 * Math.PI * (u * 41 + v * 43)) * 0.14,
+    0.02,
   );
 }
 
-// ── Геометрический генератор органических лофт-поверхностей ────────────
-function addVec(a, b) {
-  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-}
-function subVec(a, b) {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-function scaleVec(a, s) {
-  return [a[0] * s, a[1] * s, a[2] * s];
-}
-function cross(a, b) {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-}
-function norm(a) {
-  const l = Math.hypot(a[0], a[1], a[2]) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
+// ── Декодер GLB с поддержкой EXT_meshopt_compression ──────────────────
+function parseGlb(relPath) {
+  const fullPath = join(root, relPath);
+  const buf = readFileSync(fullPath);
+  if (buf.subarray(0, 4).toString('ascii') !== 'glTF' || buf.readUInt32LE(4) !== 2) {
+    throw new Error(`${relPath}: невалидный glTF 2.0`);
+  }
+  const jLen = buf.readUInt32LE(12);
+  const json = JSON.parse(buf.subarray(20, 20 + jLen).toString('utf8'));
+  const binStart = 20 + jLen + 8;
+  const bin = buf.subarray(binStart);
+  const bvCache = new Map();
+
+  function decodeBufferView(bvIdx) {
+    if (bvCache.has(bvIdx)) return bvCache.get(bvIdx);
+    const bv = json.bufferViews[bvIdx];
+    const ext = bv.extensions?.EXT_meshopt_compression;
+    let raw;
+    if (ext) {
+      const src = bin.subarray(ext.byteOffset || 0, (ext.byteOffset || 0) + ext.byteLength);
+      raw = new Uint8Array(ext.count * ext.byteStride);
+      MeshoptDecoder.decodeGltfBuffer(raw, ext.count, ext.byteStride, src, ext.mode, ext.filter || 'NONE');
+    } else {
+      raw = bin.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength);
+    }
+    const stride = ext?.byteStride || bv.byteStride || 0;
+    const entry = { raw, stride };
+    bvCache.set(bvIdx, entry);
+    return entry;
+  }
+
+  function readAccessor(accIdx) {
+    const acc = json.accessors[accIdx];
+    const { raw, stride: bvStride } = decodeBufferView(acc.bufferView);
+    const compSizes = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
+    const typeComps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
+    const comps = typeComps[acc.type];
+    const bpe = compSizes[acc.componentType];
+    const stride = bvStride || comps * bpe;
+    const baseOff = acc.byteOffset || 0;
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    const norm = Boolean(acc.normalized);
+    const out = new Float32Array(acc.count * comps);
+    const readOne = (off) => {
+      switch (acc.componentType) {
+        case 5120: {
+          const v = dv.getInt8(off);
+          return norm ? Math.max(-1, v / 127) : v;
+        }
+        case 5121: {
+          const v = dv.getUint8(off);
+          return norm ? v / 255 : v;
+        }
+        case 5122: {
+          const v = dv.getInt16(off, true);
+          return norm ? Math.max(-1, v / 32767) : v;
+        }
+        case 5123: {
+          const v = dv.getUint16(off, true);
+          return norm ? v / 65535 : v;
+        }
+        case 5125:
+          return dv.getUint32(off, true);
+        case 5126:
+          return dv.getFloat32(off, true);
+        default:
+          throw new Error(`Неизвестный componentType ${acc.componentType}`);
+      }
+    };
+    for (let i = 0; i < acc.count; i++) {
+      const row = baseOff + i * stride;
+      for (let c = 0; c < comps; c++) out[i * comps + c] = readOne(row + c * bpe);
+    }
+    return { data: out, count: acc.count, comps };
+  }
+
+  return { json, readAccessor };
 }
 
-/**
- * Органическая лофт-поверхность вдоль оси Y: суперэллиптические сечения,
- * продольные борозды мышечных волокон, сужение к сухожилиям, изгиб оси.
- */
-function loftGeometry(opts) {
-  const {
-    center = [0, 0, 0],
-    y0 = -0.1,
-    y1 = 0.1,
-    radiusX = 0.04,
-    radiusZ = 0.03,
-    bulge = 0.25, // увеличение радиуса к середине
-    taper = 0.55, // сужение на концах
-    rings = 12,
-    segments = 16,
-    ridgeAmp = 0.06,
-    ridgeFreq = 5,
-    bend = [0, 0], // изгиб по X/Z к середине
-    transform = null, // функция [x,y,z]->[x,y,z]
-    bone = 'Hips',
-  } = opts;
-  const positions = [];
-  const normals = [];
-  const uvs = [];
-  const joints = [];
-  const weights = [];
-  const indices = [];
-  // Сечения.
-  for (let r = 0; r <= rings; r++) {
-    const t = r / rings;
-    const y = y0 + (y1 - y0) * t;
-    const mid = Math.sin(Math.PI * t);
-    const profile = 1 - taper + taper * Math.pow(mid, 0.6) + bulge * mid;
-    const cx = center[0] + bend[0] * mid;
-    const cz = center[2] + bend[1] * mid;
-    for (let s = 0; s <= segments; s++) {
-      const a = (s / segments) * Math.PI * 2;
-      const ridge = 1 + ridgeAmp * Math.sin(a * ridgeFreq + t * 6.0);
-      // Суперэллипс (слегка уплощённая форма мышцы).
-      const cs = Math.cos(a),
-        sn = Math.sin(a);
-      const ex = Math.sign(cs) * Math.pow(Math.abs(cs), 0.85);
-      const ez = Math.sign(sn) * Math.pow(Math.abs(sn), 0.85);
-      let px = cx + ex * radiusX * profile * ridge;
-      let pz = cz + ez * radiusZ * profile * ridge;
-      let py = center[1] + y;
-      if (transform) [px, py, pz] = transform([px, py, pz]);
-      positions.push(px, py, pz);
-      // Приближённая нормаль (радиальная + градиент сужения), уточняется позже.
-      let nx = ex * radiusX,
-        ny = -((t - 0.5) * 0.25),
-        nz = ez * radiusZ;
-      const nl = Math.hypot(nx, ny, nz) || 1;
-      normals.push(nx / nl, ny / nl, nz / nl);
-      uvs.push(s / segments, t);
-      joints.push(bone);
-      weights.push(1);
+// ── Чтение RAW_BUNDLE_CELLS из human-muscle-rig-map.ts (единый источник правды) ──
+function loadHmrBundleCells() {
+  const txt = readFileSync(join(root, 'src/data/biomechanics/human-muscle-rig-map.ts'), 'utf8');
+  const m = txt.match(/const RAW_BUNDLE_CELLS[\s\S]*?=\s*\{([\s\S]*?)\};/);
+  if (!m) throw new Error('Не найден RAW_BUNDLE_CELLS в human-muscle-rig-map.ts');
+  const out = {};
+  for (const line of m[1].split('\n')) {
+    const lm = line.match(/^\s*([a-z0-9_]+):\s*\[([^\]]+)\]/);
+    if (lm) {
+      out[lm[1]] = lm[2]
+        .split(',')
+        .map((s) => Number(s.trim()))
+        .filter((n) => Number.isFinite(n));
     }
   }
-  const row = segments + 1;
-  for (let r = 0; r < rings; r++) {
-    for (let s = 0; s < segments; s++) {
-      const a = r * row + s,
-        b = a + 1,
-        c = a + row,
-        d = c + 1;
-      indices.push(a, c, b, b, c, d);
-    }
-  }
-  // Точные вершины + нормали из градиента треугольников (сглаженные).
-  return { positions, normals, uvs, joints, weights, indices, bone };
+  return out;
 }
 
-/** Объединяет несколько лофтов в один sub-mesh (с общим буфером). */
-function mergeLofts(lofts) {
-  const positions = [],
-    normals = [],
-    uvs = [],
-    joints = [],
-    weights = [],
-    indices = [];
-  for (const l of lofts) {
-    const offset = positions.length / 3;
-    positions.push(...l.positions);
-    normals.push(...l.normals);
-    uvs.push(...(l.uvs ?? []));
-    joints.push(...l.joints);
-    weights.push(...l.weights);
-    for (const i of l.indices) indices.push(i + offset);
-  }
-  // Нормали по треугольникам.
-  const nrm = new Float32Array(positions.length);
-  for (let i = 0; i < indices.length; i += 3) {
-    const ia = indices[i] * 3,
-      ib = indices[i + 1] * 3,
-      ic = indices[i + 2] * 3;
-    const a = [positions[ia], positions[ia + 1], positions[ia + 2]];
-    const b = [positions[ib], positions[ib + 1], positions[ib + 2]];
-    const c = [positions[ic], positions[ic + 1], positions[ic + 2]];
-    const n = cross(subVec(b, a), subVec(c, a));
-    for (const k of [ia, ib, ic]) {
-      nrm[k] += n[0];
-      nrm[k + 1] += n[1];
-      nrm[k + 2] += n[2];
-    }
-  }
-  for (let i = 0; i < nrm.length; i += 3) {
-    const l = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1;
-    nrm[i] /= l;
-    nrm[i + 1] /= l;
-    nrm[i + 2] /= l;
-  }
-  return { positions: Array.from(positions), normals: Array.from(nrm), uvs, joints, weights, indices };
-}
-
-function swapBoneSide(name) {
-  if (typeof name !== 'string') return name;
-  if (name.startsWith('Left')) return `Right${name.slice(4)}`;
-  if (name.startsWith('Right')) return `Left${name.slice(5)}`;
-  return name;
-}
-function mirrorX(loft) {
-  const pos = [];
-  const nor = [];
-  for (let i = 0; i < loft.positions.length; i += 3) {
-    pos.push(-loft.positions[i], loft.positions[i + 1], loft.positions[i + 2]);
-    nor.push(-loft.normals[i], loft.normals[i + 1], loft.normals[i + 2]);
-  }
-  // Меняем порядок обхода для зеркальной геометрии.
-  const idx = [];
-  for (let i = 0; i < loft.indices.length; i += 3) idx.push(loft.indices[i], loft.indices[i + 2], loft.indices[i + 1]);
-  // Зеркальные половины должны следовать за костями своей стороны (Left* ↔ Right*).
-  const joints = Array.isArray(loft.joints) ? loft.joints.map(swapBoneSide) : loft.joints;
-  return { ...loft, positions: pos, normals: nor, indices: idx, joints };
-}
-function mirrorInto(loft) {
-  return mergeLofts([loft, mirrorX(loft)]);
-}
-
-/** Добавляет в список парные (Left, Right) loft-части тела/скелета для новой области. */
-function addPairLofts(parts, boneSuffix, opts) {
-  for (const sx of [-1, 1]) {
-    parts.push(
-      loftGeometry({
-        center: [sx * opts.x, 0, opts.z ?? 0],
-        y0: opts.y0,
-        y1: opts.y1,
-        radiusX: opts.rx,
-        radiusZ: opts.rz,
-        bulge: opts.bulge ?? 0.1,
-        ridgeAmp: opts.ridgeAmp ?? 0,
-        ridgeFreq: opts.ridgeFreq ?? 1,
-        rings: opts.rings ?? 8,
-        segments: opts.segments ?? 12,
-        bone: `${sx < 0 ? 'Left' : 'Right'}${boneSuffix}`,
-      }),
-    );
-  }
-}
-
-// Параметрические loft-заготовки 73 proposed-пучков полного тела (full-body-muscles.json).
-// Координаты правой стороны (sx=+1); mirrorInto/buildMuscleLoft зеркалит на левую сторону и
-// меняет парные кости Left*↔Right*. Центральные кости (Neck/Head/Jaw/Chest/Spine/Pelvis) не меняются.
-// bone: строка — центральная кость, либо суффикс парной кости (UpperArm, Forearm, Hand, Clavicle,
-// Scapula, UpperLeg, LowerLeg, Foot, Fingers2, Thumb2).
-const PROPOSED_SPECS = {
-  // ── head_neck: шея и жевательные ──
-  head_neck_sternocleidomastoid: {
-    bone: 'Neck',
-    x: 0.045,
-    z: 0.03,
-    y0: 1.43,
-    y1: 1.56,
-    rx: 0.022,
-    rz: 0.022,
-    bulge: 0.16,
-    ridgeAmp: 0.04,
-    ridgeFreq: 4,
-    bendX: -0.018,
-    bendZ: -0.012,
-  },
-  head_neck_scalenes: {
-    bone: 'Neck',
-    x: 0.052,
-    z: 0,
-    y0: 1.41,
-    y1: 1.53,
-    rx: 0.018,
-    rz: 0.02,
-    bulge: 0.14,
-    ridgeAmp: 0.03,
-    ridgeFreq: 3,
-  },
-  head_neck_splenius_capitis_cervicis: {
-    bone: 'Neck',
-    x: 0.038,
-    z: -0.045,
-    y0: 1.42,
-    y1: 1.57,
-    rx: 0.024,
-    rz: 0.022,
-    bulge: 0.16,
-  },
-  head_neck_longus_colli: { bone: 'Neck', x: 0.022, z: 0.032, y0: 1.4, y1: 1.52, rx: 0.016, rz: 0.016, bulge: 0.12 },
-  head_neck_masseter: {
-    bone: 'Jaw',
-    x: 0.06,
-    z: 0.035,
-    y0: 1.5,
-    y1: 1.6,
-    rx: 0.022,
-    rz: 0.024,
-    bulge: 0.18,
-    ridgeAmp: 0.06,
-  },
-  head_neck_temporalis: {
-    bone: 'Head',
-    x: 0.068,
-    z: -0.005,
-    y0: 1.57,
-    y1: 1.68,
-    rx: 0.026,
-    rz: 0.04,
-    bulge: 0.2,
-    ridgeAmp: 0.06,
-  },
-  // ── trunk: живот, глубокие мышцы спины, грудная клетка, зубчатая ──
-  trunk_rectus_abdominis: {
-    bone: 'Spine',
-    x: 0.036,
-    z: 0.102,
-    y0: 0.97,
-    y1: 1.32,
-    rx: 0.036,
-    rz: 0.026,
-    bulge: 0.22,
-    ridgeAmp: 0.08,
-    ridgeFreq: 6,
-  },
-  trunk_external_oblique: {
-    bone: 'Spine',
-    x: 0.118,
-    z: 0.062,
-    y0: 0.95,
-    y1: 1.24,
-    rx: 0.04,
-    rz: 0.042,
-    bulge: 0.2,
-    ridgeAmp: 0.06,
-    ridgeFreq: 5,
-  },
-  trunk_internal_oblique: {
-    bone: 'Spine',
-    x: 0.104,
-    z: 0.055,
-    y0: 0.94,
-    y1: 1.2,
-    rx: 0.034,
-    rz: 0.036,
-    bulge: 0.18,
-    ridgeAmp: 0.05,
-  },
-  trunk_transversus_abdominis: {
-    bone: 'Spine',
-    x: 0.09,
-    z: 0.068,
-    y0: 0.96,
-    y1: 1.19,
-    rx: 0.028,
-    rz: 0.03,
-    bulge: 0.15,
-    ridgeAmp: 0.04,
-  },
-  trunk_quadratus_lumborum: { bone: 'Spine', x: 0.072, z: -0.08, y0: 1.0, y1: 1.18, rx: 0.03, rz: 0.026, bulge: 0.16 },
-  trunk_multifidus: {
-    bone: 'Spine',
-    x: 0.024,
-    z: -0.092,
-    y0: 1.02,
-    y1: 1.4,
-    rx: 0.026,
-    rz: 0.024,
-    bulge: 0.18,
-    ridgeAmp: 0.05,
-    ridgeFreq: 3,
-  },
-  trunk_rotatores: {
-    bone: 'Chest',
-    x: 0.018,
-    z: -0.09,
-    y0: 1.12,
-    y1: 1.4,
-    rx: 0.02,
-    rz: 0.02,
-    bulge: 0.15,
-    ridgeAmp: 0.04,
-    ridgeFreq: 3,
-  },
-  trunk_intercostales: {
-    bone: 'Chest',
-    x: 0.128,
-    z: 0.02,
-    y0: 1.14,
-    y1: 1.36,
-    rx: 0.03,
-    rz: 0.052,
-    bulge: 0.14,
-    ridgeAmp: 0.1,
-    ridgeFreq: 7,
-  },
-  trunk_diaphragm: {
-    bone: 'Chest',
-    x: 0.05,
-    z: 0.01,
-    y0: 1.1,
-    y1: 1.22,
-    rx: 0.062,
-    rz: 0.055,
-    bulge: 0.32,
-    ridgeAmp: 0.03,
-    ridgeFreq: 2,
-  },
-  trunk_iliocostalis_lumborum: {
-    bone: 'Spine',
-    x: 0.058,
-    z: -0.094,
-    y0: 1.02,
-    y1: 1.26,
-    rx: 0.03,
-    rz: 0.028,
-    bulge: 0.18,
-  },
-  trunk_longissimus_thoracis: {
-    bone: 'Chest',
-    x: 0.048,
-    z: -0.092,
-    y0: 1.17,
-    y1: 1.43,
-    rx: 0.032,
-    rz: 0.028,
-    bulge: 0.18,
-  },
-  trunk_serratus_anterior: {
-    bone: 'Scapula',
-    x: 0.145,
-    z: 0.03,
-    y0: 1.16,
-    y1: 1.34,
-    rx: 0.03,
-    rz: 0.046,
-    bulge: 0.18,
-    ridgeAmp: 0.12,
-    ridgeFreq: 7,
-  },
-  // ── shoulder_girdle: лопатка/ключица, ротаторная манжета ──
-  shoulder_girdle_pectoralis_minor: {
-    bone: 'Scapula',
-    x: 0.075,
-    z: 0.092,
-    y0: 1.28,
-    y1: 1.41,
-    rx: 0.04,
-    rz: 0.026,
-    bulge: 0.16,
-  },
-  shoulder_girdle_rhomboid_major: {
-    bone: 'Scapula',
-    x: 0.052,
-    z: -0.098,
-    y0: 1.26,
-    y1: 1.37,
-    rx: 0.03,
-    rz: 0.024,
-    bulge: 0.16,
-  },
-  shoulder_girdle_rhomboid_minor: {
-    bone: 'Scapula',
-    x: 0.05,
-    z: -0.1,
-    y0: 1.33,
-    y1: 1.41,
-    rx: 0.026,
-    rz: 0.022,
-    bulge: 0.14,
-  },
-  shoulder_girdle_levator_scapulae: {
-    bone: 'Scapula',
-    x: 0.06,
-    z: -0.068,
-    y0: 1.36,
-    y1: 1.5,
-    rx: 0.03,
-    rz: 0.028,
-    bulge: 0.16,
-    bendX: 0.012,
-  },
-  shoulder_girdle_subclavius: {
-    bone: 'Clavicle',
-    x: 0.072,
-    z: 0.048,
-    y0: 1.4,
-    y1: 1.455,
-    rx: 0.032,
-    rz: 0.02,
-    bulge: 0.12,
-    ridgeAmp: 0.03,
-  },
-  shoulder_girdle_supraspinatus: {
-    bone: 'Scapula',
-    x: 0.185,
-    z: -0.012,
-    y0: 1.39,
-    y1: 1.47,
-    rx: 0.03,
-    rz: 0.035,
-    bulge: 0.18,
-  },
-  shoulder_girdle_infraspinatus: {
-    bone: 'Scapula',
-    x: 0.19,
-    z: -0.045,
-    y0: 1.34,
-    y1: 1.44,
-    rx: 0.032,
-    rz: 0.03,
-    bulge: 0.18,
-  },
-  shoulder_girdle_teres_minor: {
-    bone: 'Scapula',
-    x: 0.2,
-    z: -0.05,
-    y0: 1.31,
-    y1: 1.39,
-    rx: 0.025,
-    rz: 0.026,
-    bulge: 0.15,
-  },
-  shoulder_girdle_subscapularis: {
-    bone: 'Scapula',
-    x: 0.175,
-    z: 0.015,
-    y0: 1.35,
-    y1: 1.44,
-    rx: 0.032,
-    rz: 0.032,
-    bulge: 0.18,
-  },
-  shoulder_girdle_teres_major: {
-    bone: 'UpperArm',
-    x: 0.2,
-    z: -0.04,
-    y0: 1.29,
-    y1: 1.38,
-    rx: 0.03,
-    rz: 0.03,
-    bulge: 0.18,
-  },
-  // ── upper_limb: плечо и предплечье (16 пучков вокруг оси предплечья) ──
-  upper_limb_coracobrachialis: {
-    bone: 'UpperArm',
-    x: 0.195,
-    z: 0.025,
-    y0: 1.18,
-    y1: 1.37,
-    rx: 0.022,
-    rz: 0.024,
-    bulge: 0.15,
-  },
-  upper_limb_brachioradialis: {
-    bone: 'Forearm',
-    x: 0.242,
-    z: 0.035,
-    y0: 1.03,
-    y1: 1.17,
-    rx: 0.024,
-    rz: 0.02,
-    bulge: 0.16,
-  },
-  upper_limb_pronator_teres: {
-    bone: 'Forearm',
-    x: 0.208,
-    z: 0.032,
-    y0: 1.07,
-    y1: 1.15,
-    rx: 0.02,
-    rz: 0.018,
-    bulge: 0.14,
-  },
-  upper_limb_pronator_quadratus: {
-    bone: 'Forearm',
-    x: 0.218,
-    z: 0.018,
-    y0: 0.94,
-    y1: 1.01,
-    rx: 0.018,
-    rz: 0.014,
-    bulge: 0.12,
-  },
-  upper_limb_supinator: { bone: 'Forearm', x: 0.236, z: 0.01, y0: 1.06, y1: 1.14, rx: 0.022, rz: 0.02, bulge: 0.14 },
-  upper_limb_flexor_carpi_radialis: {
-    bone: 'Forearm',
-    x: 0.228,
-    z: 0.038,
-    y0: 1.0,
-    y1: 1.12,
-    rx: 0.018,
-    rz: 0.016,
-    bulge: 0.14,
-  },
-  upper_limb_flexor_carpi_ulnaris: {
-    bone: 'Forearm',
-    x: 0.2,
-    z: 0.03,
-    y0: 0.96,
-    y1: 1.1,
-    rx: 0.017,
-    rz: 0.016,
-    bulge: 0.14,
-  },
-  upper_limb_palmaris_longus: {
-    bone: 'Forearm',
-    x: 0.223,
-    z: 0.042,
-    y0: 0.99,
-    y1: 1.11,
-    rx: 0.014,
-    rz: 0.014,
-    bulge: 0.12,
-  },
-  upper_limb_flexor_digitorum_superficialis: {
-    bone: 'Forearm',
-    x: 0.216,
-    z: 0.028,
-    y0: 0.95,
-    y1: 1.08,
-    rx: 0.022,
-    rz: 0.018,
-    bulge: 0.15,
-  },
-  upper_limb_flexor_digitorum_profundus: {
-    bone: 'Forearm',
-    x: 0.218,
-    z: 0.014,
-    y0: 0.93,
-    y1: 1.05,
-    rx: 0.02,
-    rz: 0.016,
-    bulge: 0.14,
-  },
-  upper_limb_flexor_pollicis_longus: {
-    bone: 'Forearm',
-    x: 0.234,
-    z: 0.018,
-    y0: 0.93,
-    y1: 1.04,
-    rx: 0.017,
-    rz: 0.015,
-    bulge: 0.13,
-  },
-  upper_limb_extensor_carpi_radialis_longus: {
-    bone: 'Forearm',
-    x: 0.244,
-    z: -0.035,
-    y0: 1.0,
-    y1: 1.14,
-    rx: 0.02,
-    rz: 0.018,
-    bulge: 0.15,
-  },
-  upper_limb_extensor_carpi_radialis_brevis: {
-    bone: 'Forearm',
-    x: 0.242,
-    z: -0.028,
-    y0: 0.96,
-    y1: 1.08,
-    rx: 0.017,
-    rz: 0.016,
-    bulge: 0.13,
-  },
-  upper_limb_extensor_carpi_ulnaris: {
-    bone: 'Forearm',
-    x: 0.204,
-    z: -0.034,
-    y0: 0.95,
-    y1: 1.09,
-    rx: 0.018,
-    rz: 0.016,
-    bulge: 0.14,
-  },
-  upper_limb_extensor_digitorum: {
-    bone: 'Forearm',
-    x: 0.228,
-    z: -0.04,
-    y0: 0.94,
-    y1: 1.1,
-    rx: 0.022,
-    rz: 0.018,
-    bulge: 0.15,
-  },
-  upper_limb_extensor_pollicis_longus: {
-    bone: 'Forearm',
-    x: 0.238,
-    z: -0.02,
-    y0: 0.92,
-    y1: 1.0,
-    rx: 0.016,
-    rz: 0.015,
-    bulge: 0.12,
-  },
-  upper_limb_abductor_pollicis_longus: {
-    bone: 'Forearm',
-    x: 0.22,
-    z: -0.022,
-    y0: 0.92,
-    y1: 1.0,
-    rx: 0.017,
-    rz: 0.015,
-    bulge: 0.12,
-  },
-  // ── hand: собственные мышцы кисти ──
-  hand_thenar_intrinsic: { bone: 'Hand', x: 0.262, z: 0.028, y0: 0.885, y1: 0.945, rx: 0.018, rz: 0.018, bulge: 0.15 },
-  hand_hypothenar_intrinsic: {
-    bone: 'Hand',
-    x: 0.215,
-    z: 0.005,
-    y0: 0.875,
-    y1: 0.945,
-    rx: 0.016,
-    rz: 0.024,
-    bulge: 0.15,
-  },
-  hand_lumbricals_interossei: {
-    bone: 'Hand',
-    x: 0.24,
-    z: 0.005,
-    y0: 0.86,
-    y1: 0.945,
-    rx: 0.024,
-    rz: 0.03,
-    bulge: 0.15,
-    ridgeAmp: 0.06,
-    ridgeFreq: 4,
-  },
-  // ── pelvis: подвздошно-поясничная и тазовое дно ──
-  pelvis_iliopsoas: { bone: 'Pelvis', x: 0.075, z: 0.04, y0: 0.94, y1: 1.08, rx: 0.035, rz: 0.035, bulge: 0.2 },
-  pelvis_pelvic_floor: { bone: 'Pelvis', x: 0.04, z: 0.0, y0: 0.88, y1: 0.95, rx: 0.05, rz: 0.06, bulge: 0.14 },
-  // ── lower_limb: глубокие ротаторы бедра, приводящие, голень ──
-  lower_limb_piriformis: { bone: 'UpperLeg', x: 0.085, z: -0.06, y0: 0.92, y1: 1.0, rx: 0.03, rz: 0.025, bulge: 0.16 },
-  lower_limb_obturator_internus: {
-    bone: 'UpperLeg',
-    x: 0.06,
-    z: -0.045,
-    y0: 0.88,
-    y1: 0.96,
-    rx: 0.025,
-    rz: 0.024,
-    bulge: 0.14,
-  },
-  lower_limb_obturator_externus: {
-    bone: 'UpperLeg',
-    x: 0.07,
-    z: 0.015,
-    y0: 0.87,
-    y1: 0.95,
-    rx: 0.026,
-    rz: 0.024,
-    bulge: 0.14,
-  },
-  lower_limb_gemelli: { bone: 'UpperLeg', x: 0.09, z: -0.05, y0: 0.89, y1: 0.96, rx: 0.02, rz: 0.02, bulge: 0.12 },
-  lower_limb_quadratus_femoris: {
-    bone: 'UpperLeg',
-    x: 0.1,
-    z: -0.05,
-    y0: 0.86,
-    y1: 0.95,
-    rx: 0.03,
-    rz: 0.028,
-    bulge: 0.15,
-  },
-  lower_limb_gluteus_minimus: {
-    bone: 'UpperLeg',
-    x: 0.105,
-    z: -0.075,
-    y0: 0.92,
-    y1: 1.0,
-    rx: 0.045,
-    rz: 0.035,
-    bulge: 0.18,
-  },
-  lower_limb_tensor_fasciae_latae: {
-    bone: 'UpperLeg',
-    x: 0.14,
-    z: 0.04,
-    y0: 0.82,
-    y1: 0.95,
-    rx: 0.028,
-    rz: 0.03,
-    bulge: 0.18,
-  },
-  lower_limb_sartorius: {
-    bone: 'UpperLeg',
-    x: 0.1,
-    z: 0.085,
-    y0: 0.54,
-    y1: 0.94,
-    rx: 0.018,
-    rz: 0.018,
-    bulge: 0.12,
-    bendX: -0.035,
-    bendZ: -0.02,
-  },
-  lower_limb_pectineus: { bone: 'UpperLeg', x: 0.06, z: 0.05, y0: 0.86, y1: 0.93, rx: 0.024, rz: 0.024, bulge: 0.15 },
-  lower_limb_gracilis: { bone: 'UpperLeg', x: 0.05, z: 0.01, y0: 0.52, y1: 0.92, rx: 0.02, rz: 0.022, bulge: 0.16 },
-  lower_limb_adductor_longus: {
-    bone: 'UpperLeg',
-    x: 0.055,
-    z: 0.025,
-    y0: 0.76,
-    y1: 0.93,
-    rx: 0.028,
-    rz: 0.028,
-    bulge: 0.18,
-  },
-  lower_limb_adductor_brevis: {
-    bone: 'UpperLeg',
-    x: 0.06,
-    z: 0.015,
-    y0: 0.8,
-    y1: 0.92,
-    rx: 0.024,
-    rz: 0.024,
-    bulge: 0.16,
-  },
-  lower_limb_tibialis_posterior: {
-    bone: 'LowerLeg',
-    x: 0.085,
-    z: -0.02,
-    y0: 0.14,
-    y1: 0.42,
-    rx: 0.022,
-    rz: 0.026,
-    bulge: 0.18,
-  },
-  lower_limb_fibularis_longus: {
-    bone: 'LowerLeg',
-    x: 0.14,
-    z: -0.005,
-    y0: 0.16,
-    y1: 0.46,
-    rx: 0.022,
-    rz: 0.028,
-    bulge: 0.2,
-  },
-  lower_limb_fibularis_brevis: {
-    bone: 'LowerLeg',
-    x: 0.135,
-    z: -0.005,
-    y0: 0.13,
-    y1: 0.3,
-    rx: 0.02,
-    rz: 0.024,
-    bulge: 0.16,
-  },
-  lower_limb_fibularis_tertius: {
-    bone: 'LowerLeg',
-    x: 0.13,
-    z: 0.025,
-    y0: 0.14,
-    y1: 0.3,
-    rx: 0.016,
-    rz: 0.018,
-    bulge: 0.14,
-  },
-  lower_limb_extensor_digitorum_longus: {
-    bone: 'LowerLeg',
-    x: 0.11,
-    z: 0.04,
-    y0: 0.15,
-    y1: 0.44,
-    rx: 0.02,
-    rz: 0.018,
-    bulge: 0.16,
-  },
-  lower_limb_extensor_hallucis_longus: {
-    bone: 'LowerLeg',
-    x: 0.095,
-    z: 0.045,
-    y0: 0.16,
-    y1: 0.42,
-    rx: 0.018,
-    rz: 0.016,
-    bulge: 0.15,
-  },
-  lower_limb_flexor_hallucis_longus: {
-    bone: 'LowerLeg',
-    x: 0.115,
-    z: -0.03,
-    y0: 0.15,
-    y1: 0.44,
-    rx: 0.02,
-    rz: 0.02,
-    bulge: 0.16,
-  },
-  lower_limb_flexor_digitorum_longus: {
-    bone: 'LowerLeg',
-    x: 0.09,
-    z: -0.035,
-    y0: 0.15,
-    y1: 0.43,
-    rx: 0.02,
-    rz: 0.02,
-    bulge: 0.16,
-  },
-  lower_limb_popliteus: {
-    bone: 'LowerLeg',
-    x: 0.1,
-    z: -0.05,
-    y0: 0.46,
-    y1: 0.53,
-    rx: 0.03,
-    rz: 0.025,
-    bulge: 0.15,
-    ridgeAmp: 0.03,
-  },
-  lower_limb_plantaris: { bone: 'LowerLeg', x: 0.105, z: -0.06, y0: 0.32, y1: 0.5, rx: 0.016, rz: 0.018, bulge: 0.14 },
-  // ── foot: собственные мышцы стопы ──
-  foot_intrinsic_foot: {
-    bone: 'Foot',
-    x: 0.1,
-    z: 0.1,
-    y0: 0.02,
-    y1: 0.075,
-    rx: 0.045,
-    rz: 0.09,
-    bulge: 0.12,
-    ridgeAmp: 0.03,
-    rings: 6,
-    segments: 12,
-  },
-};
-
-// Каталог регионов: одна лофт-заготовка для каждой группы/стороны.
-function regionLoft(region, side) {
-  const sx = side === 'L' ? -1 : side === 'R' ? 1 : 0;
-  const m = (x, y, z) => [x, y, z];
-  switch (region) {
-    case 'thigh_front':
-      return loftGeometry({
-        center: [sx * 0.1, 0, 0.065],
-        y0: 0.52,
-        y1: 0.92,
-        radiusX: 0.062,
-        radiusZ: 0.05,
-        bulge: 0.25,
-        ridgeAmp: 0.05,
-        ridgeFreq: 5,
-        bone: side === 'L' ? 'LeftUpperLeg' : 'RightUpperLeg',
-      });
-    case 'thigh_outer':
-      return loftGeometry({
-        center: [sx * 0.135, 0, 0.015],
-        y0: 0.53,
-        y1: 0.91,
-        radiusX: 0.045,
-        radiusZ: 0.055,
-        bulge: 0.22,
-        ridgeAmp: 0.07,
-        ridgeFreq: 6,
-        bone: side === 'L' ? 'LeftUpperLeg' : 'RightUpperLeg',
-      });
-    case 'thigh_inner':
-      return loftGeometry({
-        center: [sx * 0.065, 0, 0.02],
-        y0: 0.5,
-        y1: 0.9,
-        radiusX: 0.04,
-        radiusZ: 0.048,
-        bulge: 0.2,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftUpperLeg' : 'RightUpperLeg',
-      });
-    case 'thigh_deep':
-      return loftGeometry({
-        center: [sx * 0.1, 0, 0.025],
-        y0: 0.54,
-        y1: 0.88,
-        radiusX: 0.04,
-        radiusZ: 0.038,
-        bulge: 0.15,
-        ridgeAmp: 0.03,
-        ridgeFreq: 3,
-        bone: side === 'L' ? 'LeftUpperLeg' : 'RightUpperLeg',
-      });
-    case 'thigh_back_outer':
-      return loftGeometry({
-        center: [sx * 0.115, 0, -0.06],
-        y0: 0.5,
-        y1: 0.92,
-        radiusX: 0.045,
-        radiusZ: 0.045,
-        bulge: 0.22,
-        ridgeAmp: 0.06,
-        ridgeFreq: 5,
-        bone: side === 'L' ? 'LeftUpperLeg' : 'RightUpperLeg',
-      });
-    case 'thigh_back_lower':
-      return loftGeometry({
-        center: [sx * 0.11, 0, -0.055],
-        y0: 0.52,
-        y1: 0.78,
-        radiusX: 0.035,
-        radiusZ: 0.035,
-        bulge: 0.18,
-        ridgeAmp: 0.04,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftUpperLeg' : 'RightUpperLeg',
-      });
-    case 'thigh_back_inner':
-      return loftGeometry({
-        center: [sx * 0.085, 0, -0.065],
-        y0: 0.5,
-        y1: 0.9,
-        radiusX: 0.042,
-        radiusZ: 0.042,
-        bulge: 0.22,
-        ridgeAmp: 0.05,
-        ridgeFreq: 5,
-        bone: side === 'L' ? 'LeftUpperLeg' : 'RightUpperLeg',
-      });
-    case 'hip_upper':
-      return loftGeometry({
-        center: [sx * 0.1, 0, -0.09],
-        y0: 0.95,
-        y1: 1.05,
-        radiusX: 0.075,
-        radiusZ: 0.06,
-        bulge: 0.3,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftUpperLeg' : 'RightUpperLeg',
-      });
-    case 'hip_lower':
-      return loftGeometry({
-        center: [sx * 0.105, 0, -0.085],
-        y0: 0.86,
-        y1: 0.96,
-        radiusX: 0.065,
-        radiusZ: 0.055,
-        bulge: 0.28,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftUpperLeg' : 'RightUpperLeg',
-      });
-    case 'hip_side':
-      return loftGeometry({
-        center: [sx * 0.155, 0, -0.01],
-        y0: 0.9,
-        y1: 1.03,
-        radiusX: 0.04,
-        radiusZ: 0.052,
-        bulge: 0.22,
-        ridgeAmp: 0.04,
-        ridgeFreq: 4,
-        bone: 'Hips',
-      });
-    case 'back_lumbar':
-      return loftGeometry({
-        center: [sx * 0.035, 0, -0.1],
-        y0: 1.03,
-        y1: 1.22,
-        radiusX: 0.035,
-        radiusZ: 0.032,
-        bulge: 0.2,
-        ridgeAmp: 0.06,
-        ridgeFreq: 3,
-        bone: 'Spine',
-      });
-    case 'back_thoracic':
-      return loftGeometry({
-        center: [sx * 0.04, 0, -0.105],
-        y0: 1.2,
-        y1: 1.45,
-        radiusX: 0.038,
-        radiusZ: 0.03,
-        bulge: 0.18,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: 'Chest',
-      });
-    case 'back_upper':
-      return loftGeometry({
-        center: [sx * 0.105, 0, -0.11],
-        y0: 1.2,
-        y1: 1.44,
-        radiusX: 0.06,
-        radiusZ: 0.03,
-        bulge: 0.24,
-        ridgeAmp: 0.06,
-        ridgeFreq: 5,
-        bone: 'Chest',
-        bend: [-sx * 0.02, 0],
-      });
-    case 'back_lower':
-      return loftGeometry({
-        center: [sx * 0.06, 0, -0.115],
-        y0: 1.1,
-        y1: 1.32,
-        radiusX: 0.055,
-        radiusZ: 0.028,
-        bulge: 0.22,
-        ridgeAmp: 0.05,
-        ridgeFreq: 5,
-        bone: 'Spine',
-      });
-    case 'neck_side':
-      return loftGeometry({
-        center: [sx * 0.05, 0, -0.04],
-        y0: 1.42,
-        y1: 1.54,
-        radiusX: 0.035,
-        radiusZ: 0.032,
-        bulge: 0.18,
-        ridgeAmp: 0.04,
-        ridgeFreq: 3,
-        bone: 'Neck',
-      });
-    case 'back_scapula':
-      return loftGeometry({
-        center: [sx * 0.075, 0, -0.105],
-        y0: 1.33,
-        y1: 1.45,
-        radiusX: 0.05,
-        radiusZ: 0.028,
-        bulge: 0.22,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: 'Chest',
-      });
-    case 'back_mid':
-      return loftGeometry({
-        center: [sx * 0.04, 0, -0.1],
-        y0: 1.22,
-        y1: 1.4,
-        radiusX: 0.04,
-        radiusZ: 0.028,
-        bulge: 0.2,
-        ridgeAmp: 0.04,
-        ridgeFreq: 4,
-        bone: 'Chest',
-      });
-    case 'chest_upper':
-      return loftGeometry({
-        center: [sx * 0.085, 0, 0.085],
-        y0: 1.34,
-        y1: 1.44,
-        radiusX: 0.065,
-        radiusZ: 0.04,
-        bulge: 0.22,
-        ridgeAmp: 0.05,
-        ridgeFreq: 5,
-        bone: 'Chest',
-      });
-    case 'chest_mid':
-      return loftGeometry({
-        center: [sx * 0.085, 0, 0.095],
-        y0: 1.24,
-        y1: 1.38,
-        radiusX: 0.07,
-        radiusZ: 0.042,
-        bulge: 0.24,
-        ridgeAmp: 0.06,
-        ridgeFreq: 5,
-        bone: 'Chest',
-      });
-    case 'chest_lower':
-      return loftGeometry({
-        center: [sx * 0.06, 0, 0.085],
-        y0: 1.18,
-        y1: 1.3,
-        radiusX: 0.06,
-        radiusZ: 0.035,
-        bulge: 0.2,
-        ridgeAmp: 0.04,
-        ridgeFreq: 4,
-        bone: 'Chest',
-      });
-    case 'shoulder_front':
-      return loftGeometry({
-        center: [sx * 0.2, 0, 0.03],
-        y0: 1.34,
-        y1: 1.48,
-        radiusX: 0.043,
-        radiusZ: 0.042,
-        bulge: 0.26,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftUpperArm' : 'RightUpperArm',
-      });
-    case 'shoulder_side':
-      return loftGeometry({
-        center: [sx * 0.235, 0, 0],
-        y0: 1.33,
-        y1: 1.47,
-        radiusX: 0.04,
-        radiusZ: 0.05,
-        bulge: 0.28,
-        ridgeAmp: 0.06,
-        ridgeFreq: 5,
-        bone: side === 'L' ? 'LeftUpperArm' : 'RightUpperArm',
-      });
-    case 'shoulder_back':
-      return loftGeometry({
-        center: [sx * 0.2, 0, -0.035],
-        y0: 1.33,
-        y1: 1.47,
-        radiusX: 0.04,
-        radiusZ: 0.04,
-        bulge: 0.24,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftUpperArm' : 'RightUpperArm',
-      });
-    case 'arm_front':
-      return loftGeometry({
-        center: [sx * 0.22, 0, 0.03],
-        y0: 1.15,
-        y1: 1.4,
-        radiusX: 0.036,
-        radiusZ: 0.035,
-        bulge: 0.24,
-        ridgeAmp: 0.06,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftUpperArm' : 'RightUpperArm',
-      });
-    case 'arm_front_inner':
-      return loftGeometry({
-        center: [sx * 0.205, 0, 0.045],
-        y0: 1.17,
-        y1: 1.38,
-        radiusX: 0.03,
-        radiusZ: 0.03,
-        bulge: 0.2,
-        ridgeAmp: 0.04,
-        ridgeFreq: 3,
-        bone: side === 'L' ? 'LeftUpperArm' : 'RightUpperArm',
-      });
-    case 'arm_front_lower':
-      return loftGeometry({
-        center: [sx * 0.225, 0, 0.02],
-        y0: 1.02,
-        y1: 1.22,
-        radiusX: 0.03,
-        radiusZ: 0.03,
-        bulge: 0.18,
-        ridgeAmp: 0.04,
-        ridgeFreq: 3,
-        bone: side === 'L' ? 'LeftUpperArm' : 'RightUpperArm',
-      });
-    case 'arm_back_outer':
-      return loftGeometry({
-        center: [sx * 0.225, 0, -0.03],
-        y0: 1.16,
-        y1: 1.4,
-        radiusX: 0.035,
-        radiusZ: 0.035,
-        bulge: 0.24,
-        ridgeAmp: 0.06,
-        ridgeFreq: 5,
-        bone: side === 'L' ? 'LeftUpperArm' : 'RightUpperArm',
-      });
-    case 'arm_back_lower':
-      return loftGeometry({
-        center: [sx * 0.23, 0, -0.02],
-        y0: 1.02,
-        y1: 1.22,
-        radiusX: 0.03,
-        radiusZ: 0.03,
-        bulge: 0.2,
-        ridgeAmp: 0.04,
-        ridgeFreq: 3,
-        bone: side === 'L' ? 'LeftUpperArm' : 'RightUpperArm',
-      });
-    case 'arm_back_inner':
-      return loftGeometry({
-        center: [sx * 0.205, 0, -0.04],
-        y0: 1.18,
-        y1: 1.4,
-        radiusX: 0.032,
-        radiusZ: 0.032,
-        bulge: 0.2,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftUpperArm' : 'RightUpperArm',
-      });
-    case 'calf_inner':
-      return loftGeometry({
-        center: [sx * 0.085, 0, -0.04],
-        y0: 0.12,
-        y1: 0.48,
-        radiusX: 0.038,
-        radiusZ: 0.042,
-        bulge: 0.3,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftLowerLeg' : 'RightLowerLeg',
-      });
-    case 'calf_outer':
-      return loftGeometry({
-        center: [sx * 0.13, 0, -0.035],
-        y0: 0.12,
-        y1: 0.48,
-        radiusX: 0.036,
-        radiusZ: 0.04,
-        bulge: 0.28,
-        ridgeAmp: 0.05,
-        ridgeFreq: 4,
-        bone: side === 'L' ? 'LeftLowerLeg' : 'RightLowerLeg',
-      });
-    case 'calf_deep':
-      return loftGeometry({
-        center: [sx * 0.107, 0, -0.02],
-        y0: 0.12,
-        y1: 0.42,
-        radiusX: 0.032,
-        radiusZ: 0.032,
-        bulge: 0.2,
-        ridgeAmp: 0.03,
-        ridgeFreq: 3,
-        bone: side === 'L' ? 'LeftLowerLeg' : 'RightLowerLeg',
-      });
-    case 'shin_front':
-      return loftGeometry({
-        center: [sx * 0.1, 0, 0.045],
-        y0: 0.12,
-        y1: 0.47,
-        radiusX: 0.028,
-        radiusZ: 0.026,
-        bulge: 0.16,
-        ridgeAmp: 0.04,
-        ridgeFreq: 3,
-        bone: side === 'L' ? 'LeftLowerLeg' : 'RightLowerLeg',
-      });
-    default: {
-      const spec = PROPOSED_SPECS[region];
-      if (!spec)
-        throw new Error(`Неизвестный регион пучка "${region}": добавьте case в regionLoft или запись в PROPOSED_SPECS`);
-      const paired = !['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'Jaw', 'Pelvis'].includes(spec.bone);
-      const bone = paired ? `${side === 'L' ? 'Left' : 'Right'}${spec.bone}` : spec.bone;
-      return loftGeometry({
-        center: [sx * spec.x, 0, spec.z],
-        y0: spec.y0,
-        y1: spec.y1,
-        radiusX: spec.rx,
-        radiusZ: spec.rz,
-        bulge: spec.bulge ?? 0.16,
-        ridgeAmp: spec.ridgeAmp ?? 0.05,
-        ridgeFreq: spec.ridgeFreq ?? 4,
-        rings: spec.rings ?? 8,
-        segments: spec.segments ?? 12,
-        bend: [sx * (spec.bendX ?? 0), spec.bendZ ?? 0],
-        bone,
-      });
-    }
-  }
-}
-
-function buildMuscleLoft(region) {
-  // Центральные/парные регионы: Chest, Spine-эректоры, traps — двусторонние; glutes — парные.
-  let base = regionLoft(region, 'R');
-  return mirrorInto(base);
-}
-
-// ── GLB-контейнер ───────────────────────────────────────────────────────
-function pad4(n) {
-  return (4 - (n % 4)) % 4;
-}
-
+// ── GLB-контейнер (стандартный glTF 2.0 без обязательных расширений) ──
 class GlbBuilder {
-  constructor() {
+  constructor(sceneName = 'AnatomyScene') {
     this.json = {
       asset: { version: '2.0', generator: 'BodyBuildHealth biomechanics generator (Node.js, no Python)' },
       scene: 0,
-      scenes: [{ name: 'AnatomyScene', nodes: [] }],
+      scenes: [{ name: sceneName, nodes: [] }],
       nodes: [],
       meshes: [],
       materials: [],
@@ -1752,7 +326,7 @@ class GlbBuilder {
       images: [],
       samplers: [],
     };
-    this.bin = []; // Buffer chunks
+    this.bin = [];
     this.binLength = 0;
   }
   addBufferView(bytes, target) {
@@ -1762,8 +336,6 @@ class GlbBuilder {
       this.binLength += pad;
     }
     const offset = this.binLength;
-    // ВАЖНО: Buffer.from(typedArray) копирует ПОЭЛЕМЕНТНО (Float32→1 байт!),
-    // поэтому для TypedArray берём сырой срез его ArrayBuffer.
     const raw = ArrayBuffer.isView(bytes)
       ? Buffer.from(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength))
       : Buffer.from(bytes);
@@ -1791,7 +363,6 @@ class GlbBuilder {
     this.json.accessors.push(acc);
     return this.json.accessors.length - 1;
   }
-  /** Добавляет PNG-текстуру (embedded) с repeat-сэмплером; возвращает индекс texture. */
   addTexturePng(name, pngBuffer) {
     const bv = this.addBufferView(pngBuffer);
     const imageIdx = this.json.images.length;
@@ -1805,79 +376,97 @@ class GlbBuilder {
     this.json.textures.push({ name, sampler: samplerIdx, source: imageIdx });
     return texIdx;
   }
-  addMaterial(name, color, roughness = 0.55, metallic = 0.0, opts = {}) {
+  addMaterial(name, color, roughness = 0.5, metallic = 0.0, opts = {}) {
     const idx = this.json.materials.length;
-    this.json.materials.push({
+    const mat = {
       name,
       pbrMetallicRoughness: {
         baseColorFactor: [color[0], color[1], color[2], opts.alpha ?? 1],
         metallicFactor: metallic,
         roughnessFactor: roughness,
       },
-      ...(opts.normalTexture != null
-        ? { normalTexture: { index: opts.normalTexture, scale: opts.normalScale ?? 0.8 } }
-        : {}),
-      ...(opts.alpha != null && opts.alpha < 1 ? { alphaMode: 'BLEND' } : {}),
-      doubleSided: true,
-    });
+      doubleSided: opts.doubleSided ?? true,
+    };
+    if (opts.normalTexture != null) {
+      mat.normalTexture = { index: opts.normalTexture, scale: opts.normalScale ?? 0.8 };
+    }
+    if (opts.emissiveFactor) {
+      mat.emissiveFactor = opts.emissiveFactor;
+    }
+    if (opts.alpha != null && opts.alpha < 1) {
+      mat.alphaMode = 'BLEND';
+    }
+    this.json.materials.push(mat);
     return idx;
   }
-  addSkinnedMesh(name, geometry, materialIndex, jointNames) {
-    const pos = new Float32Array(geometry.positions);
-    const nrm = new Float32Array(geometry.normals);
-    const idx = geometry.indices;
-    let min = [Infinity, Infinity, Infinity],
-      max = [-Infinity, -Infinity, -Infinity];
+  addSkinnedMesh(name, geo, materialIndex) {
+    const pos = geo.positions instanceof Float32Array ? geo.positions : new Float32Array(geo.positions);
+    const nrm = geo.normals instanceof Float32Array ? geo.normals : new Float32Array(geo.normals);
+    const uvs =
+      geo.uvs instanceof Float32Array
+        ? geo.uvs
+        : new Float32Array(geo.uvs && geo.uvs.length === (pos.length / 3) * 2 ? geo.uvs : (pos.length / 3) * 2);
+    const joints = geo.joints instanceof Uint8Array ? geo.joints : new Uint8Array(geo.joints);
+    const weights = geo.weights instanceof Float32Array ? geo.weights : new Float32Array(geo.weights);
+    const vCount = pos.length / 3;
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < pos.length; i += 3) {
       for (let k = 0; k < 3; k++) {
-        min[k] = Math.min(min[k], pos[i + k]);
-        max[k] = Math.max(max[k], pos[i + k]);
+        if (pos[i + k] < min[k]) min[k] = pos[i + k];
+        if (pos[i + k] > max[k]) max[k] = pos[i + k];
       }
     }
-    const jointIndexByName = Object.fromEntries(jointNames.map((n, i) => [n, i]));
-    const joints = new Uint8Array((pos.length / 3) * 4);
-    const weights = new Float32Array((pos.length / 3) * 4);
-    for (let v = 0; v < pos.length / 3; v++) {
-      const bone = geometry.joints[v] || jointNames[0];
-      const boneIdx = jointIndexByName[bone];
-      if (boneIdx == null) throw new Error(`addSkinnedMesh(${name}): неизвестная кость "${bone}"`);
-      joints[v * 4] = boneIdx;
-      weights[v * 4] = 1;
-    }
-    const is16 = pos.length / 3 < 65535;
-    const indices = is16 ? new Uint16Array(idx) : new Uint32Array(idx);
+    const is16 = vCount < 65535;
+    const idx = is16 ? new Uint16Array(geo.indices) : new Uint32Array(geo.indices);
     const posAcc = this.addAccessor(pos, 'VEC3', 5126, { min, max, target: 34962 });
     const nrmAcc = this.addAccessor(nrm, 'VEC3', 5126, { target: 34962 });
-    const uvArr = new Float32Array(
-      geometry.uvs && geometry.uvs.length === (pos.length / 3) * 2
-        ? geometry.uvs
-        : new Float32Array((pos.length / 3) * 2),
-    );
-    const uvAcc = this.addAccessor(uvArr, 'VEC2', 5126, { target: 34962 });
+    const uvAcc = this.addAccessor(uvs, 'VEC2', 5126, { target: 34962 });
     const jntAcc = this.addAccessor(joints, 'VEC4', 5121, { target: 34962 });
     const wgtAcc = this.addAccessor(weights, 'VEC4', 5126, { target: 34962 });
-    const idxAcc = this.addAccessor(indices, 'SCALAR', is16 ? 5123 : 5125, { target: 34963 });
+    const idxAcc = this.addAccessor(idx, 'SCALAR', is16 ? 5123 : 5125, { target: 34963 });
     this.json.meshes.push({
       name,
       primitives: [
         {
-          attributes: {
-            POSITION: posAcc,
-            NORMAL: nrmAcc,
-            TEXCOORD_0: uvAcc,
-            JOINTS_0: jntAcc,
-            WEIGHTS_0: wgtAcc,
-          },
+          attributes: { POSITION: posAcc, NORMAL: nrmAcc, TEXCOORD_0: uvAcc, JOINTS_0: jntAcc, WEIGHTS_0: wgtAcc },
           indices: idxAcc,
           material: materialIndex,
         },
       ],
     });
-    const meshIndex = this.json.meshes.length - 1;
-    return meshIndex;
+    return this.json.meshes.length - 1;
+  }
+  addStaticMultiPrimMesh(name, primitives) {
+    const gltfPrims = primitives.map((prim) => {
+      const pos = prim.positions instanceof Float32Array ? prim.positions : new Float32Array(prim.positions);
+      const nrm = prim.normals instanceof Float32Array ? prim.normals : new Float32Array(prim.normals);
+      const uvs = prim.uvs instanceof Float32Array ? prim.uvs : computeTriplanarUvs(pos, nrm, prim.uvScale ?? 2.5);
+      const vCount = pos.length / 3;
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < pos.length; i += 3) {
+        for (let k = 0; k < 3; k++) {
+          if (pos[i + k] < min[k]) min[k] = pos[i + k];
+          if (pos[i + k] > max[k]) max[k] = pos[i + k];
+        }
+      }
+      const is16 = vCount < 65535;
+      const idx = is16 ? new Uint16Array(prim.indices) : new Uint32Array(prim.indices);
+      const posAcc = this.addAccessor(pos, 'VEC3', 5126, { min, max, target: 34962 });
+      const nrmAcc = this.addAccessor(nrm, 'VEC3', 5126, { target: 34962 });
+      const uvAcc = this.addAccessor(uvs, 'VEC2', 5126, { target: 34962 });
+      const idxAcc = this.addAccessor(idx, 'SCALAR', is16 ? 5123 : 5125, { target: 34963 });
+      return {
+        attributes: { POSITION: posAcc, NORMAL: nrmAcc, TEXCOORD_0: uvAcc },
+        indices: idxAcc,
+        material: prim.material,
+      };
+    });
+    this.json.meshes.push({ name, primitives: gltfPrims });
+    return this.json.meshes.length - 1;
   }
   toGlb() {
-    // BIN-буфер.
     const binBuf = Buffer.concat(this.bin);
     const binPad = pad4(binBuf.length);
     const paddedBin = binPad ? Buffer.concat([binBuf, Buffer.alloc(binPad)]) : binBuf;
@@ -1909,12 +498,1357 @@ class GlbBuilder {
   }
 }
 
-function buildAnatomyGlb() {
-  const g = new GlbBuilder();
+// ── Геометрические хелперы (компактификация, упрощение, нормали, UV) ──
+function recomputeSmoothNormals(positions, indices) {
+  const nrm = new Float32Array(positions.length);
+  for (let i = 0; i < indices.length; i += 3) {
+    const ia = indices[i] * 3;
+    const ib = indices[i + 1] * 3;
+    const ic = indices[i + 2] * 3;
+    const ax = positions[ia],
+      ay = positions[ia + 1],
+      az = positions[ia + 2];
+    const abx = positions[ib] - ax,
+      aby = positions[ib + 1] - ay,
+      abz = positions[ib + 2] - az;
+    const acx = positions[ic] - ax,
+      acy = positions[ic + 1] - ay,
+      acz = positions[ic + 2] - az;
+    const nx = aby * acz - abz * acy;
+    const ny = abz * acx - abx * acz;
+    const nz = abx * acy - aby * acx;
+    nrm[ia] += nx;
+    nrm[ia + 1] += ny;
+    nrm[ia + 2] += nz;
+    nrm[ib] += nx;
+    nrm[ib + 1] += ny;
+    nrm[ib + 2] += nz;
+    nrm[ic] += nx;
+    nrm[ic + 1] += ny;
+    nrm[ic + 2] += nz;
+  }
+  for (let i = 0; i < nrm.length; i += 3) {
+    const [nx, ny, nz] = normalizeVec3(nrm[i], nrm[i + 1], nrm[i + 2]);
+    nrm[i] = nx;
+    nrm[i + 1] = ny;
+    nrm[i + 2] = nz;
+  }
+  return nrm;
+}
+
+function compactMesh(positions, normals, joints, weights, indices) {
+  const remap = new Int32Array(positions.length / 3);
+  remap.fill(-1);
+  const newIndices = new Uint32Array(indices.length);
+  let nextV = 0;
+  for (let i = 0; i < indices.length; i++) {
+    const ov = indices[i];
+    let nv = remap[ov];
+    if (nv < 0) {
+      nv = nextV++;
+      remap[ov] = nv;
+    }
+    newIndices[i] = nv;
+  }
+  const newPos = new Float32Array(nextV * 3);
+  const newNrm = normals ? new Float32Array(nextV * 3) : null;
+  const newJnt = joints ? new Uint8Array(nextV * 4) : null;
+  const newWgt = weights ? new Float32Array(nextV * 4) : null;
+  for (let ov = 0; ov < remap.length; ov++) {
+    const nv = remap[ov];
+    if (nv < 0) continue;
+    newPos[nv * 3] = positions[ov * 3];
+    newPos[nv * 3 + 1] = positions[ov * 3 + 1];
+    newPos[nv * 3 + 2] = positions[ov * 3 + 2];
+    if (newNrm && normals) {
+      newNrm[nv * 3] = normals[ov * 3];
+      newNrm[nv * 3 + 1] = normals[ov * 3 + 1];
+      newNrm[nv * 3 + 2] = normals[ov * 3 + 2];
+    }
+    if (newJnt && joints) {
+      for (let k = 0; k < 4; k++) newJnt[nv * 4 + k] = joints[ov * 4 + k];
+    }
+    if (newWgt && weights) {
+      for (let k = 0; k < 4; k++) newWgt[nv * 4 + k] = weights[ov * 4 + k];
+    }
+  }
+  return { positions: newPos, normals: newNrm, joints: newJnt, weights: newWgt, indices: newIndices };
+}
+
+function simplifySkinnedGeo(geo, targetTris, targetError = 0.015) {
+  const curTris = geo.indices.length / 3;
+  if (curTris <= targetTris) {
+    return {
+      ...geo,
+      normals: geo.normals ?? recomputeSmoothNormals(geo.positions, geo.indices),
+    };
+  }
+  const targetIdx = Math.max(3, Math.floor(targetTris) * 3);
+  const idx32 = geo.indices instanceof Uint32Array ? geo.indices : new Uint32Array(geo.indices);
+  const [simplified] = MeshoptSimplifier.simplify(idx32, geo.positions, 3, targetIdx, targetError);
+  if (simplified.length < 3) {
+    return {
+      ...geo,
+      normals: geo.normals ?? recomputeSmoothNormals(geo.positions, geo.indices),
+    };
+  }
+  const compacted = compactMesh(geo.positions, null, geo.joints, geo.weights, simplified);
+  compacted.normals = recomputeSmoothNormals(compacted.positions, compacted.indices);
+  return compacted;
+}
+
+function simplifyStaticGeo(positions, indices, targetTris, targetError = 0.01) {
+  const idx32 = indices instanceof Uint32Array ? indices : new Uint32Array(indices);
+  let workIdx = idx32;
+  if (idx32.length / 3 > targetTris) {
+    const [simp] = MeshoptSimplifier.simplify(
+      idx32,
+      positions,
+      3,
+      Math.max(3, Math.floor(targetTris) * 3),
+      targetError,
+    );
+    if (simp.length >= 3) workIdx = simp;
+  }
+  const c = compactMesh(positions, null, null, null, workIdx);
+  return { positions: c.positions, normals: recomputeSmoothNormals(c.positions, c.indices), indices: c.indices };
+}
+
+function computeTriplanarUvs(positions, normals, scale = 4.0) {
+  const vCount = positions.length / 3;
+  const uvs = new Float32Array(vCount * 2);
+  for (let v = 0; v < vCount; v++) {
+    const x = positions[v * 3];
+    const y = positions[v * 3 + 1];
+    const z = positions[v * 3 + 2];
+    const ax = Math.abs(normals[v * 3]);
+    const ay = Math.abs(normals[v * 3 + 1]);
+    const az = Math.abs(normals[v * 3 + 2]);
+    if (ay >= ax && ay >= az) {
+      uvs[v * 2] = x * scale;
+      uvs[v * 2 + 1] = z * scale;
+    } else if (ax >= az) {
+      uvs[v * 2] = z * scale;
+      uvs[v * 2 + 1] = y * scale;
+    } else {
+      uvs[v * 2] = x * scale;
+      uvs[v * 2 + 1] = y * scale;
+    }
+  }
+  return uvs;
+}
+
+/**
+ * Анатомические UV для мышцы: для каждой стороны (x < 0 / x >= 0) определяем главную ось
+ * вытянутости пучка (dx, dy, dz) и кладём V вдоль длины волокон, U — по окружности брюшка.
+ */
+function computeMuscleFiberUvs(positions) {
+  const vCount = positions.length / 3;
+  const uvs = new Float32Array(vCount * 2);
+  const sides = [[], []];
+  for (let v = 0; v < vCount; v++) {
+    sides[positions[v * 3] < 0 ? 0 : 1].push(v);
+  }
+  for (const list of sides) {
+    if (list.length === 0) continue;
+    let minX = Infinity,
+      minY = Infinity,
+      minZ = Infinity,
+      maxX = -Infinity,
+      maxY = -Infinity,
+      maxZ = -Infinity;
+    for (const v of list) {
+      const x = positions[v * 3],
+        y = positions[v * 3 + 1],
+        z = positions[v * 3 + 2];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const dx = maxX - minX,
+      dy = maxY - minY,
+      dz = maxZ - minZ;
+    // Выбираем доминантную ось волокон.
+    let axis = 1;
+    if (dx > dy && dx >= dz) axis = 0;
+    else if (dz > dy && dz > dx) axis = 2;
+    const len = Math.max(0.02, axis === 0 ? dx : axis === 1 ? dy : dz);
+    for (const v of list) {
+      const lx = positions[v * 3] - cx;
+      const ly = positions[v * 3 + 1] - cy;
+      const lz = positions[v * 3 + 2] - cz;
+      let a = lx,
+        b = lz,
+        along = ly;
+      if (axis === 0) {
+        along = lx;
+        a = ly;
+        b = lz;
+      } else if (axis === 2) {
+        along = lz;
+        a = lx;
+        b = ly;
+      }
+      const angle = Math.atan2(b, a) / (2 * Math.PI) + 0.5;
+      uvs[v * 2] = angle * 1.5;
+      uvs[v * 2 + 1] = (along / len + 0.5) * Math.max(1, len * 8);
+    }
+  }
+  return uvs;
+}
+
+function mergeSkinnedGeos(parts) {
+  let totalV = 0;
+  let totalI = 0;
+  for (const p of parts) {
+    totalV += p.positions.length / 3;
+    totalI += p.indices.length;
+  }
+  const positions = new Float32Array(totalV * 3);
+  const normals = new Float32Array(totalV * 3);
+  const joints = new Uint8Array(totalV * 4);
+  const weights = new Float32Array(totalV * 4);
+  const indices = new Uint32Array(totalI);
+  let vo = 0;
+  let io = 0;
+  for (const p of parts) {
+    positions.set(p.positions, vo * 3);
+    normals.set(p.normals, vo * 3);
+    joints.set(p.joints, vo * 4);
+    weights.set(p.weights, vo * 4);
+    for (let i = 0; i < p.indices.length; i++) indices[io + i] = p.indices[i] + vo;
+    vo += p.positions.length / 3;
+    io += p.indices.length;
+  }
+  return { positions, normals, joints, weights, indices };
+}
+
+// ── Маппинг 118 суставов HMR → 35 костей манифеста ────────────────────
+function hmrJointToManifestBone(name) {
+  if (name === 'root' || name === 'pelvis') return 'Hips';
+  if (name === 'spine_01' || name === 'spine_02' || name === 'spine_03') return 'Spine';
+  if (
+    name === 'spine_04' ||
+    name === 'spine_05' ||
+    name.startsWith('pectoral_inner_') ||
+    name.startsWith('pectoral_upper_') ||
+    name.startsWith('pectoral_middle_') ||
+    name.startsWith('pectoral_lower_')
+  ) {
+    return 'Chest';
+  }
+  if (name === 'neck_01' || name === 'neck_02') return 'Neck';
+  if (name === 'head') return 'Head';
+
+  const side = name.endsWith('_l') ? 'Left' : name.endsWith('_r') ? 'Right' : null;
+  if (!side) return 'Spine';
+  const base = name.slice(0, -2);
+  if (base === 'girdle' || base === 'clavicle' || base === 'acromion' || base === 'trapezius_clavicle') {
+    return `${side}Clavicle`;
+  }
+  if (
+    base === 'scapula' ||
+    base.startsWith('blade_') ||
+    base === 'coracoid' ||
+    base === 'trapezius_middle' ||
+    base === 'trapezius_outer'
+  ) {
+    return `${side}Scapula`;
+  }
+  if (
+    base === 'shoulder' ||
+    base.startsWith('upper_arm') ||
+    base === 'pectoral_outer' ||
+    base === 'latissimus_arm' ||
+    base === 'teres_major_arm' ||
+    base === 'coracobrachialis_arm' ||
+    base === 'biceps_arm' ||
+    base.startsWith('triceps_')
+  ) {
+    return `${side}UpperArm`;
+  }
+  if (base.startsWith('forearm') || base.startsWith('radius')) return `${side}Forearm`;
+  if (base === 'hand') return `${side}Hand`;
+  if (base === 'thumb_01') return `${side}Thumb1`;
+  if (base === 'thumb_02' || base === 'thumb_03') return `${side}Thumb2`;
+  if (base === 'index_01' || base === 'middle_01' || base === 'ring_01' || base === 'little_01') {
+    return `${side}Fingers1`;
+  }
+  if (
+    base.startsWith('index_') ||
+    base.startsWith('middle_') ||
+    base.startsWith('ring_') ||
+    base.startsWith('little_')
+  ) {
+    return `${side}Fingers2`;
+  }
+  if (base.startsWith('thigh')) return `${side}UpperLeg`;
+  if (base.startsWith('shin')) return `${side}LowerLeg`;
+  if (base === 'foot') return `${side}Foot`;
+  if (base === 'toes') return `${side}Toe`;
+  return 'Hips';
+}
+
+// ── Пространственный хэш для переноса весов скиннинга на кожу Open Anatomy ──
+function buildWeightTransferGrid(refPositions, refJoints, refWeights, cellSize = 0.06) {
+  const invCell = 1 / cellSize;
+  const grid = new Map();
+  const count = refPositions.length / 3;
+  for (let i = 0; i < count; i++) {
+    const x = refPositions[i * 3];
+    const y = refPositions[i * 3 + 1];
+    const z = refPositions[i * 3 + 2];
+    const k = `${Math.floor(x * invCell)},${Math.floor(y * invCell)},${Math.floor(z * invCell)}`;
+    let bucket = grid.get(k);
+    if (!bucket) {
+      bucket = [];
+      grid.set(k, bucket);
+    }
+    bucket.push(i);
+  }
+  return function sampleWeights(px, py, pz, jointNames) {
+    const cx = Math.floor(px * invCell);
+    const cy = Math.floor(py * invCell);
+    const cz = Math.floor(pz * invCell);
+    const wantSide = px < -0.025 ? 'Left' : px > 0.025 ? 'Right' : null;
+    const candidates = [];
+    for (let radius = 0; radius <= 3; radius++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        for (let dy = -radius; dy <= radius; dy++) {
+          for (let dz = -radius; dz <= radius; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) !== radius) continue;
+            const bucket = grid.get(`${cx + dx},${cy + dy},${cz + dz}`);
+            if (!bucket) continue;
+            for (const vi of bucket) {
+              const rx = refPositions[vi * 3];
+              // Исключаем пересечение весов между бёдрами/руками через срединную плоскость.
+              if (wantSide === 'Left' && rx > 0.015) continue;
+              if (wantSide === 'Right' && rx < -0.015) continue;
+              const ddx = rx - px;
+              const ddy = refPositions[vi * 3 + 1] - py;
+              const ddz = refPositions[vi * 3 + 2] - pz;
+              const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+              candidates.push([d2, vi]);
+            }
+          }
+        }
+      }
+      if (candidates.length >= 6) break;
+    }
+    if (candidates.length === 0) {
+      // Резервный поиск без ограничения стороны.
+      for (let dx = -4; dx <= 4; dx++) {
+        for (let dy = -4; dy <= 4; dy++) {
+          for (let dz = -4; dz <= 4; dz++) {
+            const bucket = grid.get(`${cx + dx},${cy + dy},${cz + dz}`);
+            if (!bucket) continue;
+            for (const vi of bucket) {
+              const ddx = refPositions[vi * 3] - px;
+              const ddy = refPositions[vi * 3 + 1] - py;
+              const ddz = refPositions[vi * 3 + 2] - pz;
+              candidates.push([ddx * ddx + ddy * ddy + ddz * ddz, vi]);
+            }
+          }
+        }
+      }
+    }
+    candidates.sort((a, b) => a[0] - b[0]);
+    const topK = candidates.slice(0, 4);
+    const accum = new Map();
+    for (const [d2, vi] of topK) {
+      const invD = 1 / Math.max(0.0004, Math.sqrt(d2));
+      for (let k = 0; k < 4; k++) {
+        const w = refWeights[vi * 4 + k];
+        if (w <= 0) continue;
+        const j = refJoints[vi * 4 + k];
+        const bName = jointNames[j] || '';
+        if (wantSide === 'Left' && bName.startsWith('Right')) continue;
+        if (wantSide === 'Right' && bName.startsWith('Left')) continue;
+        accum.set(j, (accum.get(j) ?? 0) + w * invD);
+      }
+    }
+    const sorted = [...accum.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    let sum = sorted.reduce((s, [, w]) => s + w, 0);
+    if (!(sum > 0)) {
+      return { j: [0, 0, 0, 0], w: [1, 0, 0, 0] };
+    }
+    const j = [0, 0, 0, 0];
+    const w = [0, 0, 0, 0];
+    for (let k = 0; k < sorted.length; k++) {
+      j[k] = sorted[k][0];
+      w[k] = sorted[k][1] / sum;
+    }
+    return { j, w };
+  };
+}
+
+// ── Малый органический лофт-лента (только для 4 глубоких внутренних мышц, отсутствующих в HMR) ──
+function createTaperedStrip(pts, rX, rZ, boneIdxLeft, boneIdxRight) {
+  const rings = 7;
+  const segs = 10;
+  const positions = [];
+  const indices = [];
+  const joints = [];
+  const weights = [];
+  const sideParts = [];
+  for (const sx of [-1, 1]) {
+    const startIdx = positions.length / 3;
+    const boneIdx = sx < 0 ? boneIdxLeft : boneIdxRight;
+    for (let r = 0; r <= rings; r++) {
+      const t = r / rings;
+      const mid = Math.sin(Math.PI * t);
+      const profile = 0.35 + 0.65 * Math.pow(mid, 0.7);
+      const p0 = pts[0];
+      const p1 = pts[1];
+      const cx = sx * (p0[0] + (p1[0] - p0[0]) * t);
+      const cy = p0[1] + (p1[1] - p0[1]) * t;
+      const cz = p0[2] + (p1[2] - p0[2]) * t;
+      const d = normalizeVec3(sx * (p1[0] - p0[0]), p1[1] - p0[1], p1[2] - p0[2]);
+      const upRef = Math.abs(d[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0];
+      const uVec = normalizeVec3(...cross3(upRef, d));
+      const vVec = normalizeVec3(...cross3(d, uVec));
+      for (let s = 0; s <= segs; s++) {
+        const a = (s / segs) * Math.PI * 2;
+        const ca = Math.cos(a) * rX * profile;
+        const sa = Math.sin(a) * rZ * profile;
+        positions.push(
+          cx + uVec[0] * ca + vVec[0] * sa,
+          cy + uVec[1] * ca + vVec[1] * sa,
+          cz + uVec[2] * ca + vVec[2] * sa,
+        );
+        joints.push(boneIdx, 0, 0, 0);
+        weights.push(1, 0, 0, 0);
+      }
+    }
+    const row = segs + 1;
+    for (let r = 0; r < rings; r++) {
+      for (let s = 0; s < segs; s++) {
+        const a = startIdx + r * row + s;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        if (sx < 0) indices.push(a, c, b, b, c, d);
+        else indices.push(a, b, c, b, d, c);
+      }
+    }
+  }
+  sideParts.push({
+    positions: new Float32Array(positions),
+    joints: new Uint8Array(joints),
+    weights: new Float32Array(weights),
+    indices: new Uint32Array(indices),
+  });
+  const merged = sideParts[0];
+  merged.normals = recomputeSmoothNormals(merged.positions, merged.indices);
+  return merged;
+}
+
+// ── Примитивы для качественного твёрдотельного оборудования (скошенные фаски, профили) ──
+function createBeveledRectMesh(w, h, d, bevel = 0.012, center = [0, 0, 0], segs = 3) {
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+  const hd = d * 0.5;
+  const b = Math.min(bevel, hw * 0.4, hh * 0.4, hd * 0.4);
+  const positions = [];
+  const indices = [];
+  // Профильные кольца по Y со скошенными кромками снизу и сверху.
+  const ringProfile = [];
+  for (let i = 0; i <= segs; i++) {
+    const a = -Math.PI * 0.5 + (i / segs) * (Math.PI * 0.5);
+    ringProfile.push([-hh + b + Math.sin(a) * b, Math.cos(a) * b]);
+  }
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * (Math.PI * 0.5);
+    ringProfile.push([hh - b + Math.sin(a) * b, Math.cos(a) * b]);
+  }
+  const perimPts = (inset) => {
+    const iw = Math.max(0.001, hw - b + inset);
+    const id = Math.max(0.001, hd - b + inset);
+    const rad = Math.max(0.0005, inset);
+    const pts = [];
+    const corners = [
+      [hw - b, hd - b, 0],
+      [-(hw - b), hd - b, Math.PI * 0.5],
+      [-(hw - b), -(hd - b), Math.PI],
+      [hw - b, -(hd - b), Math.PI * 1.5],
+    ];
+    for (const [cx, cz, a0] of corners) {
+      for (let s = 0; s <= segs; s++) {
+        const a = a0 + (s / segs) * (Math.PI * 0.5);
+        pts.push([cx + Math.cos(a) * rad, cz + Math.sin(a) * rad]);
+      }
+    }
+    void iw;
+    void id;
+    return pts;
+  };
+  const ringLen = 4 * (segs + 1);
+  for (const [ry, inset] of ringProfile) {
+    const pts = perimPts(inset);
+    for (const [px, pz] of pts) {
+      positions.push(center[0] + px, center[1] + ry, center[2] + pz);
+    }
+  }
+  for (let r = 0; r < ringProfile.length - 1; r++) {
+    for (let s = 0; s < ringLen; s++) {
+      const sn = (s + 1) % ringLen;
+      const a = r * ringLen + s;
+      const bIdx = r * ringLen + sn;
+      const c = (r + 1) * ringLen + s;
+      const dIdx = (r + 1) * ringLen + sn;
+      indices.push(a, c, bIdx, bIdx, c, dIdx);
+    }
+  }
+  // Нижняя крышка.
+  const botCenter = positions.length / 3;
+  positions.push(center[0], center[1] - hh, center[2]);
+  for (let s = 0; s < ringLen; s++) {
+    indices.push(botCenter, s, (s + 1) % ringLen);
+  }
+  // Верхняя крышка.
+  const topRingStart = (ringProfile.length - 1) * ringLen;
+  const topCenter = positions.length / 3;
+  positions.push(center[0], center[1] + hh, center[2]);
+  for (let s = 0; s < ringLen; s++) {
+    indices.push(topCenter, topRingStart + ((s + 1) % ringLen), topRingStart + s);
+  }
+  const posArr = new Float32Array(positions);
+  const idxArr = new Uint32Array(indices);
+  return { positions: posArr, normals: recomputeSmoothNormals(posArr, idxArr), indices: idxArr };
+}
+
+function createLatheMesh(profileRZ, segs = 32, axis = 'y', center = [0, 0, 0]) {
+  const positions = [];
+  const indices = [];
+  for (let r = 0; r < profileRZ.length; r++) {
+    const [rad, h] = profileRZ[r];
+    for (let s = 0; s <= segs; s++) {
+      const a = (s / segs) * Math.PI * 2;
+      const cs = Math.cos(a) * rad;
+      const sn = Math.sin(a) * rad;
+      if (axis === 'y') positions.push(center[0] + cs, center[1] + h, center[2] + sn);
+      else if (axis === 'x') positions.push(center[0] + h, center[1] + cs, center[2] + sn);
+      else positions.push(center[0] + cs, center[1] + sn, center[2] + h);
+    }
+  }
+  const row = segs + 1;
+  for (let r = 0; r < profileRZ.length - 1; r++) {
+    for (let s = 0; s < segs; s++) {
+      const a = r * row + s;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const posArr = new Float32Array(positions);
+  const idxArr = new Uint32Array(indices);
+  return { positions: posArr, normals: recomputeSmoothNormals(posArr, idxArr), indices: idxArr };
+}
+
+function createTorusMesh(majorR, minorR, segsU = 32, segsV = 12, center = [0, 0, 0]) {
+  const positions = [];
+  const indices = [];
+  for (let i = 0; i <= segsU; i++) {
+    const u = (i / segsU) * Math.PI * 2;
+    const cu = Math.cos(u);
+    const su = Math.sin(u);
+    for (let j = 0; j <= segsV; j++) {
+      const v = (j / segsV) * Math.PI * 2;
+      const cv = Math.cos(v);
+      const sv = Math.sin(v);
+      const rr = majorR + minorR * cv;
+      positions.push(center[0] + rr * cu, center[1] + minorR * sv, center[2] + rr * su);
+    }
+  }
+  const row = segsV + 1;
+  for (let i = 0; i < segsU; i++) {
+    for (let j = 0; j < segsV; j++) {
+      const a = i * row + j;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  const posArr = new Float32Array(positions);
+  const idxArr = new Uint32Array(indices);
+  return { positions: posArr, normals: recomputeSmoothNormals(posArr, idxArr), indices: idxArr };
+}
+
+function createTubeBetween(p0, p1, radius, segs = 14) {
+  const dir = normalizeVec3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+  const upRef = Math.abs(dir[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0];
+  const uVec = normalizeVec3(...cross3(upRef, dir));
+  const vVec = normalizeVec3(...cross3(dir, uVec));
+  const positions = [];
+  const indices = [];
+  for (const end of [p0, p1]) {
+    for (let s = 0; s <= segs; s++) {
+      const a = (s / segs) * Math.PI * 2;
+      const ca = Math.cos(a) * radius;
+      const sa = Math.sin(a) * radius;
+      positions.push(
+        end[0] + uVec[0] * ca + vVec[0] * sa,
+        end[1] + uVec[1] * ca + vVec[1] * sa,
+        end[2] + uVec[2] * ca + vVec[2] * sa,
+      );
+    }
+  }
+  const row = segs + 1;
+  for (let s = 0; s < segs; s++) {
+    const a = s;
+    const b = s + 1;
+    const c = s + row;
+    const d = c + 1;
+    indices.push(a, b, c, b, d, c);
+  }
+  const posArr = new Float32Array(positions);
+  const idxArr = new Uint32Array(indices);
+  return { positions: posArr, normals: recomputeSmoothNormals(posArr, idxArr), indices: idxArr };
+}
+
+function mergeStaticParts(parts) {
+  let totalV = 0;
+  let totalI = 0;
+  for (const p of parts) {
+    totalV += p.positions.length / 3;
+    totalI += p.indices.length;
+  }
+  const positions = new Float32Array(totalV * 3);
+  const normals = new Float32Array(totalV * 3);
+  const indices = new Uint32Array(totalI);
+  let vo = 0;
+  let io = 0;
+  for (const p of parts) {
+    positions.set(p.positions, vo * 3);
+    normals.set(p.normals, vo * 3);
+    for (let i = 0; i < p.indices.length; i++) indices[io + i] = p.indices[i] + vo;
+    vo += p.positions.length / 3;
+    io += p.indices.length;
+  }
+  return { positions, normals, indices };
+}
+
+// ── Построение anatomy_athlete.glb и манифеста ─────────────────────────
+function buildAnatomyAndManifest() {
+  const hmr = parseGlb('public/models/human-muscle-rig.complete.meshopt.glb');
+  const oa = parseGlb('public/models/open-anatomy-male.glb');
+  const bundleCells = loadHmrBundleCells();
+
+  // 1. Позиции 118 суставов HMR в мировых координатах (+X left, +Y up, +Z front).
+  const parentOf = new Map();
+  hmr.json.nodes.forEach((n, i) => (n.children || []).forEach((c) => parentOf.set(c, i)));
+  const hmrJointPos = {};
+  const skinJoints = hmr.json.skins[0].joints;
+  const hmrJointNames = skinJoints.map((idx) => String(hmr.json.nodes[idx]?.name ?? ''));
+  const worldPosNode = (ni) => {
+    const t = hmr.json.nodes[ni].translation || [0, 0, 0];
+    const p = parentOf.get(ni);
+    if (p == null) return [t[0], t[1], t[2]];
+    const pp = worldPosNode(p);
+    return [pp[0] + t[0], pp[1] + t[1], pp[2] + t[2]];
+  };
+  for (const idx of skinJoints) {
+    const n = hmr.json.nodes[idx];
+    if (n?.name) hmrJointPos[n.name] = worldPosNode(idx);
+  }
+
+  // 2. IBM[0] переводит квантованные координаты примитивов HMR в мировые метры.
+  const ibmAll = hmr.readAccessor(hmr.json.skins[0].inverseBindMatrices).data;
+  const m0 = ibmAll.subarray(0, 16);
+  const transformHmrRaw = (rawPos) => {
+    const out = new Float32Array(rawPos.length);
+    for (let i = 0; i < rawPos.length; i += 3) {
+      const x = rawPos[i];
+      const y = rawPos[i + 1];
+      const z = rawPos[i + 2];
+      out[i] = m0[0] * x + m0[4] * y + m0[8] * z + m0[12];
+      out[i + 1] = m0[1] * x + m0[5] * y + m0[9] * z + m0[13];
+      out[i + 2] = m0[2] * x + m0[6] * y + m0[10] * z + m0[14];
+    }
+    return out;
+  };
+
+  // Декодируем примитивы HMR 0 (muscles), 1 (bones), 2 (connective).
+  const prims = [0, 1, 2].map((pi) => {
+    const p = hmr.json.meshes[0].primitives[pi];
+    return {
+      rawPos: transformHmrRaw(hmr.readAccessor(p.attributes.POSITION).data),
+      rawNrm: hmr.readAccessor(p.attributes.NORMAL).data,
+      uv: hmr.readAccessor(p.attributes.TEXCOORD_0).data,
+      jnt: hmr.readAccessor(p.attributes.JOINTS_0).data,
+      wgt: hmr.readAccessor(p.attributes.WEIGHTS_0).data,
+      idx: hmr.readAccessor(p.indices).data,
+    };
+  });
+
+  // Вычисляем точные minY (по костям + мышцам) и centerZ.
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let sumMinZ = Infinity;
+  let sumMaxZ = -Infinity;
+  for (const pr of [prims[0], prims[1]]) {
+    for (let i = 0; i < pr.rawPos.length; i += 3) {
+      if (pr.rawPos[i + 1] < minY) minY = pr.rawPos[i + 1];
+      if (pr.rawPos[i + 1] > maxY) maxY = pr.rawPos[i + 1];
+      if (pr.rawPos[i + 2] < sumMinZ) sumMinZ = pr.rawPos[i + 2];
+      if (pr.rawPos[i + 2] > sumMaxZ) sumMaxZ = pr.rawPos[i + 2];
+    }
+  }
+  const centerZ = hmrJointPos.pelvis[2];
+  const toManifest = (wx, wy, wz) => [-wx * ATHLETE_SCALE, (wy - minY) * ATHLETE_SCALE, (wz - centerZ) * ATHLETE_SCALE];
+  const round6 = (p) => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6, Math.round(p[2] * 1e6) / 1e6];
+  const avg = (a, b) => [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+  // 3. 35 костей манифеста в точных координатах HMR (Left = -X, Right = +X, стопы y = 0).
+  const BONES = [
+    {
+      name: 'Hips',
+      humanoid: 'Hips',
+      parent: null,
+      pos: round6(toManifest(...hmrJointPos.pelvis)),
+      mpFrom: 23,
+      mpTo: 24,
+      restDir: [0, 1, 0],
+    },
+    {
+      name: 'Spine',
+      humanoid: 'Spine',
+      parent: 'Hips',
+      pos: round6(toManifest(...hmrJointPos.spine_02)),
+      mpFrom: 23,
+      mpTo: 11,
+      restDir: [0, 1, 0],
+    },
+    {
+      name: 'Chest',
+      humanoid: 'Chest',
+      parent: 'Spine',
+      pos: round6(toManifest(...hmrJointPos.spine_05)),
+      mpFrom: 11,
+      mpTo: 12,
+      restDir: [1, 0, 0],
+    },
+    {
+      name: 'Neck',
+      humanoid: 'Neck',
+      parent: 'Chest',
+      pos: round6(toManifest(...hmrJointPos.neck_01)),
+      mpFrom: 0,
+      mpTo: 11,
+      restDir: [0, 1, 0],
+    },
+    {
+      name: 'Head',
+      humanoid: 'Head',
+      parent: 'Neck',
+      pos: round6(toManifest(...hmrJointPos.head)),
+      mpFrom: 0,
+      mpTo: 0,
+      restDir: [0, 1, 0],
+    },
+    {
+      name: 'LeftUpperArm',
+      humanoid: 'LeftArm',
+      parent: 'Chest',
+      pos: round6(toManifest(...hmrJointPos.upper_arm_l)),
+      mpFrom: 11,
+      mpTo: 13,
+      restDir: [-1, 0, 0],
+    },
+    {
+      name: 'LeftForearm',
+      humanoid: 'LeftForeArm',
+      parent: 'LeftUpperArm',
+      pos: round6(toManifest(...hmrJointPos.forearm_l)),
+      mpFrom: 13,
+      mpTo: 15,
+      restDir: [-1, 0, 0],
+    },
+    {
+      name: 'LeftHand',
+      humanoid: 'LeftHand',
+      parent: 'LeftForearm',
+      pos: round6(toManifest(...hmrJointPos.hand_l)),
+      mpFrom: 15,
+      mpTo: 19,
+      restDir: [-1, 0, 0],
+    },
+    {
+      name: 'RightUpperArm',
+      humanoid: 'RightArm',
+      parent: 'Chest',
+      pos: round6(toManifest(...hmrJointPos.upper_arm_r)),
+      mpFrom: 12,
+      mpTo: 14,
+      restDir: [1, 0, 0],
+    },
+    {
+      name: 'RightForearm',
+      humanoid: 'RightForeArm',
+      parent: 'RightUpperArm',
+      pos: round6(toManifest(...hmrJointPos.forearm_r)),
+      mpFrom: 14,
+      mpTo: 16,
+      restDir: [1, 0, 0],
+    },
+    {
+      name: 'RightHand',
+      humanoid: 'RightHand',
+      parent: 'RightForearm',
+      pos: round6(toManifest(...hmrJointPos.hand_r)),
+      mpFrom: 16,
+      mpTo: 20,
+      restDir: [1, 0, 0],
+    },
+    {
+      name: 'LeftUpperLeg',
+      humanoid: 'LeftUpLeg',
+      parent: 'Hips',
+      pos: round6(toManifest(...hmrJointPos.thigh_l)),
+      mpFrom: 23,
+      mpTo: 25,
+      restDir: [0, -1, 0],
+    },
+    {
+      name: 'LeftLowerLeg',
+      humanoid: 'LeftLeg',
+      parent: 'LeftUpperLeg',
+      pos: round6(toManifest(...hmrJointPos.shin_l)),
+      mpFrom: 25,
+      mpTo: 27,
+      restDir: [0, -1, 0],
+    },
+    {
+      name: 'LeftFoot',
+      humanoid: 'LeftFoot',
+      parent: 'LeftLowerLeg',
+      pos: round6(toManifest(...hmrJointPos.foot_l)),
+      mpFrom: 27,
+      mpTo: 31,
+      restDir: [0, 0, 1],
+    },
+    {
+      name: 'RightUpperLeg',
+      humanoid: 'RightUpLeg',
+      parent: 'Hips',
+      pos: round6(toManifest(...hmrJointPos.thigh_r)),
+      mpFrom: 24,
+      mpTo: 26,
+      restDir: [0, -1, 0],
+    },
+    {
+      name: 'RightLowerLeg',
+      humanoid: 'RightLeg',
+      parent: 'RightUpperLeg',
+      pos: round6(toManifest(...hmrJointPos.shin_r)),
+      mpFrom: 26,
+      mpTo: 28,
+      restDir: [0, -1, 0],
+    },
+    {
+      name: 'RightFoot',
+      humanoid: 'RightFoot',
+      parent: 'RightLowerLeg',
+      pos: round6(toManifest(...hmrJointPos.foot_r)),
+      mpFrom: 28,
+      mpTo: 32,
+      restDir: [0, 0, 1],
+    },
+    {
+      name: 'Pelvis',
+      humanoid: 'Pelvis',
+      parent: 'Hips',
+      pos: round6(toManifest(...add(hmrJointPos.pelvis, [0, -0.035, 0]))),
+      mpFrom: 23,
+      mpTo: 24,
+      restDir: [0, 1, 0],
+    },
+    {
+      name: 'Jaw',
+      humanoid: 'Jaw',
+      parent: 'Head',
+      pos: round6(toManifest(...add(hmrJointPos.head, [0, -0.055, 0.065]))),
+      mpFrom: 9,
+      mpTo: 10,
+      restDir: [0, -1, 0],
+    },
+    {
+      name: 'LeftClavicle',
+      humanoid: 'LeftClavicle',
+      parent: 'Chest',
+      pos: round6(toManifest(...hmrJointPos.clavicle_l)),
+      mpFrom: 11,
+      mpTo: 13,
+      restDir: [-1, 0, 0],
+    },
+    {
+      name: 'RightClavicle',
+      humanoid: 'RightClavicle',
+      parent: 'Chest',
+      pos: round6(toManifest(...hmrJointPos.clavicle_r)),
+      mpFrom: 12,
+      mpTo: 14,
+      restDir: [1, 0, 0],
+    },
+    {
+      name: 'LeftScapula',
+      humanoid: 'LeftScapula',
+      parent: 'LeftClavicle',
+      pos: round6(toManifest(...hmrJointPos.scapula_l)),
+      mpFrom: 11,
+      mpTo: 13,
+      restDir: [-1, 0, 0],
+    },
+    {
+      name: 'RightScapula',
+      humanoid: 'RightScapula',
+      parent: 'RightClavicle',
+      pos: round6(toManifest(...hmrJointPos.scapula_r)),
+      mpFrom: 12,
+      mpTo: 14,
+      restDir: [1, 0, 0],
+    },
+    {
+      name: 'LeftFootArch',
+      humanoid: 'LeftFootArch',
+      parent: 'LeftFoot',
+      pos: round6(toManifest(...avg(hmrJointPos.foot_l, hmrJointPos.toes_l))),
+      mpFrom: 29,
+      mpTo: 31,
+      restDir: [0, 0, 1],
+    },
+    {
+      name: 'RightFootArch',
+      humanoid: 'RightFootArch',
+      parent: 'RightFoot',
+      pos: round6(toManifest(...avg(hmrJointPos.foot_r, hmrJointPos.toes_r))),
+      mpFrom: 30,
+      mpTo: 32,
+      restDir: [0, 0, 1],
+    },
+    {
+      name: 'LeftToe',
+      humanoid: 'LeftToe',
+      parent: 'LeftFoot',
+      pos: round6(toManifest(...hmrJointPos.toes_l)),
+      mpFrom: 31,
+      mpTo: 31,
+      restDir: [0, 0, 1],
+    },
+    {
+      name: 'RightToe',
+      humanoid: 'RightToe',
+      parent: 'RightFoot',
+      pos: round6(toManifest(...hmrJointPos.toes_r)),
+      mpFrom: 32,
+      mpTo: 32,
+      restDir: [0, 0, 1],
+    },
+    {
+      name: 'LeftThumb1',
+      humanoid: 'LeftThumb1',
+      parent: 'LeftHand',
+      pos: round6(toManifest(...hmrJointPos.thumb_01_l)),
+      mpFrom: 21,
+      mpTo: 21,
+      restDir: [-0.3, -1, 0.2],
+    },
+    {
+      name: 'RightThumb1',
+      humanoid: 'RightThumb1',
+      parent: 'RightHand',
+      pos: round6(toManifest(...hmrJointPos.thumb_01_r)),
+      mpFrom: 22,
+      mpTo: 22,
+      restDir: [0.3, -1, 0.2],
+    },
+    {
+      name: 'LeftThumb2',
+      humanoid: 'LeftThumb2',
+      parent: 'LeftThumb1',
+      pos: round6(toManifest(...hmrJointPos.thumb_02_l)),
+      mpFrom: 21,
+      mpTo: 21,
+      restDir: [-0.3, -1, 0.2],
+    },
+    {
+      name: 'RightThumb2',
+      humanoid: 'RightThumb2',
+      parent: 'RightThumb1',
+      pos: round6(toManifest(...hmrJointPos.thumb_02_r)),
+      mpFrom: 22,
+      mpTo: 22,
+      restDir: [0.3, -1, 0.2],
+    },
+    {
+      name: 'LeftFingers1',
+      humanoid: 'LeftFingers1',
+      parent: 'LeftHand',
+      pos: round6(toManifest(...hmrJointPos.middle_01_l)),
+      mpFrom: 19,
+      mpTo: 17,
+      restDir: [0, -1, 0],
+    },
+    {
+      name: 'RightFingers1',
+      humanoid: 'RightFingers1',
+      parent: 'RightHand',
+      pos: round6(toManifest(...hmrJointPos.middle_01_r)),
+      mpFrom: 20,
+      mpTo: 18,
+      restDir: [0, -1, 0],
+    },
+    {
+      name: 'LeftFingers2',
+      humanoid: 'LeftFingers2',
+      parent: 'LeftFingers1',
+      pos: round6(toManifest(...hmrJointPos.middle_02_l)),
+      mpFrom: 19,
+      mpTo: 17,
+      restDir: [0, -1, 0],
+    },
+    {
+      name: 'RightFingers2',
+      humanoid: 'RightFingers2',
+      parent: 'RightFingers1',
+      pos: round6(toManifest(...hmrJointPos.middle_02_r)),
+      mpFrom: 20,
+      mpTo: 18,
+      restDir: [0, -1, 0],
+    },
+  ];
+
   const jointNames = BONES.map((b) => b.name);
   const boneIndex = Object.fromEntries(jointNames.map((n, i) => [n, i]));
+  const hmrToManifestIdx = hmrJointNames.map((n) => boneIndex[hmrJointToManifestBone(n)] ?? 0);
 
-  // 1. Ноды: корень сцены → AnatomyRig → кости (иерархия).
+  // Преобразуем примитивы HMR: зеркалим X, переворачиваем обход треугольников (i0, i2, i1), пересчитываем веса.
+  const converted = prims.map((pr) => {
+    const vCount = pr.rawPos.length / 3;
+    const positions = new Float32Array(vCount * 3);
+    const normals = new Float32Array(vCount * 3);
+    const joints = new Uint8Array(vCount * 4);
+    const weights = new Float32Array(vCount * 4);
+    const cells = new Uint16Array(vCount);
+    for (let v = 0; v < vCount; v++) {
+      const [px, py, pz] = toManifest(pr.rawPos[v * 3], pr.rawPos[v * 3 + 1], pr.rawPos[v * 3 + 2]);
+      positions[v * 3] = px;
+      positions[v * 3 + 1] = py;
+      positions[v * 3 + 2] = pz;
+      const [nx, ny, nz] = normalizeVec3(-pr.rawNrm[v * 3], pr.rawNrm[v * 3 + 1], pr.rawNrm[v * 3 + 2]);
+      normals[v * 3] = nx;
+      normals[v * 3 + 1] = ny;
+      normals[v * 3 + 2] = nz;
+      cells[v] = Math.min(511, Math.max(0, Math.floor(pr.uv[v * 2] * 512)));
+      const accum = new Map();
+      for (let k = 0; k < 4; k++) {
+        const w = pr.wgt[v * 4 + k];
+        if (!(w > 0)) continue;
+        const mi = hmrToManifestIdx[Math.round(pr.jnt[v * 4 + k])] ?? 0;
+        accum.set(mi, (accum.get(mi) ?? 0) + w);
+      }
+      const sorted = [...accum.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+      const sum = sorted.reduce((s, [, w]) => s + w, 0);
+      if (sum > 0) {
+        for (let k = 0; k < sorted.length; k++) {
+          joints[v * 4 + k] = sorted[k][0];
+          weights[v * 4 + k] = sorted[k][1] / sum;
+        }
+      } else {
+        joints[v * 4] = 0;
+        weights[v * 4] = 1;
+      }
+    }
+    const indices = new Uint32Array(pr.idx.length);
+    for (let i = 0; i < pr.idx.length; i += 3) {
+      indices[i] = Math.round(pr.idx[i]);
+      indices[i + 1] = Math.round(pr.idx[i + 2]);
+      indices[i + 2] = Math.round(pr.idx[i + 1]);
+    }
+    return { positions, normals, joints, weights, indices, cells };
+  });
+
+  const [musclesSrc, bonesSrc, connectiveSrc] = converted;
+
+  // 4. Разбиваем треугольники мышц HMR по ячейкам палитры (cell вершины 0).
+  const trisByCell = new Map();
+  for (let i = 0; i < musclesSrc.indices.length; i += 3) {
+    const a = musclesSrc.indices[i];
+    const b = musclesSrc.indices[i + 1];
+    const c = musclesSrc.indices[i + 2];
+    const cell = musclesSrc.cells[a];
+    let list = trisByCell.get(cell);
+    if (!list) {
+      list = [];
+      trisByCell.set(cell, list);
+    }
+    list.push([a, b, c]);
+  }
+
+  const triCentroid = (tri) => {
+    const [a, b, c] = tri;
+    const p = musclesSrc.positions;
+    return [
+      (p[a * 3] + p[b * 3] + p[c * 3]) / 3,
+      (p[a * 3 + 1] + p[b * 3 + 1] + p[c * 3 + 1]) / 3,
+      (p[a * 3 + 2] + p[b * 3 + 2] + p[c * 3 + 2]) / 3,
+    ];
+  };
+
+  function collectTrisForCells(cells) {
+    const out = [];
+    for (const c of cells) {
+      const list = trisByCell.get(c);
+      if (list) for (const t of list) out.push(t);
+    }
+    return out;
+  }
+
+  function splitBySide(tris) {
+    const left = [];
+    const right = [];
+    for (const t of tris) {
+      if (triCentroid(t)[0] < 0) left.push(t);
+      else right.push(t);
+    }
+    return [left, right];
+  }
+
+  function quantileY(tris, q) {
+    if (tris.length === 0) return 0;
+    const ys = tris.map((t) => triCentroid(t)[1]).sort((a, b) => a - b);
+    return ys[Math.min(ys.length - 1, Math.max(0, Math.floor(ys.length * q)))];
+  }
+  function quantileAbsX(tris, q) {
+    if (tris.length === 0) return 0;
+    const xs = tris.map((t) => Math.abs(triCentroid(t)[0])).sort((a, b) => a - b);
+    return xs[Math.min(xs.length - 1, Math.max(0, Math.floor(xs.length * q)))];
+  }
+
+  // Точно делим 7 групп общих ячеек без перекрытий.
+  const bundleTris = new Map();
+  const SHARED_SPLITS = {
+    gluteus_maximus_superior: [240, 241],
+    gluteus_maximus_inferior: [240, 241],
+    latissimus_dorsi_superior: [138, 139],
+    latissimus_dorsi_inferior: [138, 139],
+    erector_spinae_lumbar: [158, 159],
+    erector_spinae_thoracicus: [158, 159],
+    iliocostalis_lumborum: [158, 159],
+    longissimus_thoracis: [158, 159],
+    multifidus: [160, 161],
+    rotatores: [160, 161],
+    rhomboid_major: [154, 155],
+    rhomboid_minor: [154, 155],
+    extensor_pollicis_longus: [238, 239],
+    abductor_pollicis_longus: [238, 239],
+    obturator_internus: [250, 251],
+    obturator_externus: [250, 251],
+    gemelli: [250, 251],
+    quadratus_femoris: [250, 251],
+  };
+
+  for (const [lo, hi, upperId, lowerId, frac = 0.5] of [
+    [240, 241, 'gluteus_maximus_superior', 'gluteus_maximus_inferior', 0.5],
+    [138, 139, 'latissimus_dorsi_superior', 'latissimus_dorsi_inferior', 0.5],
+    [160, 161, 'rotatores', 'multifidus', 0.5],
+    [154, 155, 'rhomboid_minor', 'rhomboid_major', 0.7],
+    [238, 239, 'abductor_pollicis_longus', 'extensor_pollicis_longus', 0.5],
+  ]) {
+    const up = [];
+    const dn = [];
+    for (const side of splitBySide(collectTrisForCells([lo, hi]))) {
+      const yCut = quantileY(side, frac);
+      for (const t of side) (triCentroid(t)[1] >= yCut ? up : dn).push(t);
+    }
+    bundleTris.set(upperId, up);
+    bundleTris.set(lowerId, dn);
+  }
+  {
+    // erector spinae: Y-медиана (ниж/верх) × |x|-медиана (медиально/латерально)
+    const lum = [];
+    const ilio = [];
+    const thor = [];
+    const longi = [];
+    for (const side of splitBySide(collectTrisForCells([158, 159]))) {
+      const yCut = quantileY(side, 0.5);
+      const low = side.filter((t) => triCentroid(t)[1] < yCut);
+      const high = side.filter((t) => triCentroid(t)[1] >= yCut);
+      const xLow = quantileAbsX(low, 0.5);
+      const xHigh = quantileAbsX(high, 0.5);
+      for (const t of low) (Math.abs(triCentroid(t)[0]) < xLow ? lum : ilio).push(t);
+      for (const t of high) (Math.abs(triCentroid(t)[0]) < xHigh ? thor : longi).push(t);
+    }
+    bundleTris.set('erector_spinae_lumbar', lum);
+    bundleTris.set('iliocostalis_lumborum', ilio);
+    bundleTris.set('erector_spinae_thoracicus', thor);
+    bundleTris.set('longissimus_thoracis', longi);
+  }
+  {
+    // deep hip rotators: 4 равных квартиля по Y на каждую сторону
+    const gem = [];
+    const obi = [];
+    const obe = [];
+    const qf = [];
+    for (const side of splitBySide(collectTrisForCells([250, 251]))) {
+      const y1 = quantileY(side, 0.25);
+      const y2 = quantileY(side, 0.5);
+      const y3 = quantileY(side, 0.75);
+      for (const t of side) {
+        const y = triCentroid(t)[1];
+        if (y >= y3) gem.push(t);
+        else if (y >= y2) obi.push(t);
+        else if (y >= y1) obe.push(t);
+        else qf.push(t);
+      }
+    }
+    bundleTris.set('gemelli', gem);
+    bundleTris.set('obturator_internus', obi);
+    bundleTris.set('obturator_externus', obe);
+    bundleTris.set('quadratus_femoris', qf);
+  }
+
+  for (const [bundleId] of MUSCLES) {
+    if (SHARED_SPLITS[bundleId]) continue;
+    const cells = bundleCells[bundleId];
+    if (cells && cells.length > 0) {
+      bundleTris.set(bundleId, collectTrisForCells(cells));
+    }
+  }
+
+  // Декодируем вспомогательные реальные меши из open-anatomy-male.glb (diaphragm + skin).
+  function decodeOaMesh(meshName, targetMaxY, alignCenterZ) {
+    const node = oa.json.nodes.find((n) => n.name === meshName && n.mesh != null);
+    if (!node) throw new Error(`open-anatomy-male.glb: не найден mesh node "${meshName}"`);
+    const mesh = oa.json.meshes[node.mesh];
+    const prim = mesh.primitives[0];
+    const rawPos = oa.readAccessor(prim.attributes.POSITION).data;
+    const rawIdx = oa.readAccessor(prim.indices).data;
+    const tr = node.translation || [0, 0, 0];
+    const sc = node.scale || [1, 1, 1];
+    const vCount = rawPos.length / 3;
+    const positions = new Float32Array(vCount * 3);
+    let oaMinY = Infinity;
+    let oaMaxY = -Infinity;
+    for (let v = 0; v < vCount; v++) {
+      const wx = rawPos[v * 3] * sc[0] + tr[0];
+      const wy = rawPos[v * 3 + 1] * sc[1] + tr[1];
+      const wz = rawPos[v * 3 + 2] * sc[2] + tr[2];
+      // open-anatomy: +X left, +Y up, +Z front (та же система, что у HMR) → зеркалим X в манифест.
+      positions[v * 3] = -wx;
+      positions[v * 3 + 1] = wy;
+      positions[v * 3 + 2] = wz;
+      if (wy < oaMinY) oaMinY = wy;
+      if (wy > oaMaxY) oaMaxY = wy;
+    }
+    const indices = new Uint32Array(rawIdx.length);
+    for (let i = 0; i < rawIdx.length; i += 3) {
+      indices[i] = Math.round(rawIdx[i]);
+      indices[i + 1] = Math.round(rawIdx[i + 2]);
+      indices[i + 2] = Math.round(rawIdx[i + 1]);
+    }
+    return { positions, indices, oaMinY, oaMaxY, targetMaxY, alignCenterZ };
+  }
+
+  const hmrHeight = (maxY - minY) * ATHLETE_SCALE;
+  const rawSkinOa = decodeOaMesh('skin', hmrHeight, 0);
+  const skinScale = hmrHeight / Math.max(0.5, rawSkinOa.oaMaxY - rawSkinOa.oaMinY);
+  // Совмещаем верх/низ кожи open-anatomy с костями/мышцами HMR.
+  const alignOaPoint = (positions, shiftZ = 0) => {
+    for (let i = 0; i < positions.length; i += 3) {
+      positions[i] *= skinScale;
+      positions[i + 1] = (positions[i + 1] - rawSkinOa.oaMinY) * skinScale;
+      positions[i + 2] = positions[i + 2] * skinScale + shiftZ;
+    }
+  };
+  alignOaPoint(rawSkinOa.positions, 0);
+  const skinCenterZ = (() => {
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < rawSkinOa.positions.length; i += 3) {
+      const z = rawSkinOa.positions[i + 2];
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    return (minZ + maxZ) * 0.5;
+  })();
+  // Центрируем кожу относительно таза/центра стоп скелета HMR.
+  let skMinZ = Infinity;
+  let skMaxZ = -Infinity;
+  for (let i = 0; i < bonesSrc.positions.length; i += 3) {
+    const z = bonesSrc.positions[i + 2];
+    if (z < skMinZ) skMinZ = z;
+    if (z > skMaxZ) skMaxZ = z;
+  }
+  const skinShiftZ = (skMinZ + skMaxZ) * 0.5 - skinCenterZ;
+  for (let i = 0; i < rawSkinOa.positions.length; i += 3) rawSkinOa.positions[i + 2] += skinShiftZ;
+
+  // Строим сетку переноса весов по всем реальным вершинам HMR (мышцы + кости + связки).
+  const allRefGeo = mergeSkinnedGeos([musclesSrc, bonesSrc, connectiveSrc]);
+  const sampleWeights = buildWeightTransferGrid(allRefGeo.positions, allRefGeo.joints, allRefGeo.weights, 0.06);
+
+  // Реальная диафрагма из open-anatomy-male.glb (упрощённая до ~1000 треуг.).
+  const rawDia = decodeOaMesh('diaphragm', hmrHeight, skinShiftZ);
+  alignOaPoint(rawDia.positions, skinShiftZ);
+  const diaSimp = simplifyStaticGeo(rawDia.positions, rawDia.indices, 1000, 0.015);
+  const diaJ = new Uint8Array((diaSimp.positions.length / 3) * 4);
+  const diaW = new Float32Array((diaSimp.positions.length / 3) * 4);
+  for (let v = 0; v < diaSimp.positions.length / 3; v++) {
+    diaJ[v * 4] = boneIndex.Chest;
+    diaJ[v * 4 + 1] = boneIndex.Spine;
+    diaW[v * 4] = 0.7;
+    diaW[v * 4 + 1] = 0.3;
+  }
+  const diaphragmGeo = {
+    positions: diaSimp.positions,
+    normals: diaSimp.normals,
+    joints: diaJ,
+    weights: diaW,
+    indices: diaSimp.indices,
+  };
+
+  // Упрощённая кожа с гладким 4-костным LBS-скиннингом (14 000 треуг.).
+  const skinSimp = simplifyStaticGeo(rawSkinOa.positions, rawSkinOa.indices, 14000, 0.008);
+  const skinVCount = skinSimp.positions.length / 3;
+  const skinJ = new Uint8Array(skinVCount * 4);
+  const skinW = new Float32Array(skinVCount * 4);
+  for (let v = 0; v < skinVCount; v++) {
+    const { j, w } = sampleWeights(
+      skinSimp.positions[v * 3],
+      skinSimp.positions[v * 3 + 1],
+      skinSimp.positions[v * 3 + 2],
+      jointNames,
+    );
+    for (let k = 0; k < 4; k++) {
+      skinJ[v * 4 + k] = j[k];
+      skinW[v * 4 + k] = w[k];
+    }
+  }
+  const skinGeo = {
+    positions: skinSimp.positions,
+    normals: skinSimp.normals,
+    uvs: computeTriplanarUvs(skinSimp.positions, skinSimp.normals, 2.5),
+    joints: skinJ,
+    weights: skinW,
+    indices: skinSimp.indices,
+  };
+
+  // Скелет + сухожилия/связки из реальных мешей HMR (~28 000 треуг.).
+  const skeletonMerged = mergeSkinnedGeos([bonesSrc, connectiveSrc]);
+  const skeletonSimp = simplifySkinnedGeo(skeletonMerged, 28000, 0.015);
+  skeletonSimp.uvs = computeTriplanarUvs(skeletonSimp.positions, skeletonSimp.normals, 4.5);
+
+  // Собираем GLB.
+  const g = new GlbBuilder('AnatomyScene');
   const rigNodeIdx = 0;
   g.json.nodes.push({ name: 'AnatomyRig', children: [] });
   g.json.scenes[0].nodes.push(rigNodeIdx);
@@ -1923,735 +1857,192 @@ function buildAnatomyGlb() {
   for (const bone of BONES) {
     const nodeIdx = g.json.nodes.length;
     jointNodeIdx[bone.name] = nodeIdx;
-    // glTF node.translation ЛОКАЛЬНАЯ относительно родителя (bind-поза: абсолютные позиции
-    // получаются суммированием по иерархии), иначе мир уезжает кумулятивно.
     const parentPos = bone.parent ? bonePosByName[bone.parent] : [0, 0, 0];
     const local = [bone.pos[0] - parentPos[0], bone.pos[1] - parentPos[1], bone.pos[2] - parentPos[2]];
     g.json.nodes.push({ name: bone.name, translation: local, children: [] });
   }
-  // Родительские связи.
   for (const bone of BONES) {
     const parentNode = bone.parent ? jointNodeIdx[bone.parent] : rigNodeIdx;
     g.json.nodes[parentNode].children.push(jointNodeIdx[bone.name]);
   }
-  // Инверсные bind-матрицы (translate -pos).
   const ibm = new Float32Array(BONES.length * 16);
   BONES.forEach((b, i) => {
-    const m = new Float32Array(16);
-    m[0] = 1;
-    m[5] = 1;
-    m[10] = 1;
-    m[15] = 1;
-    m[12] = -b.pos[0];
-    m[13] = -b.pos[1];
-    m[14] = -b.pos[2];
-    ibm.set(m, i * 16);
+    const base = i * 16;
+    ibm[base] = 1;
+    ibm[base + 5] = 1;
+    ibm[base + 10] = 1;
+    ibm[base + 15] = 1;
+    ibm[base + 12] = -b.pos[0];
+    ibm[base + 13] = -b.pos[1];
+    ibm[base + 14] = -b.pos[2];
   });
   const ibmAcc = g.addAccessor(ibm, 'MAT4', 5126, { count: BONES.length });
   g.json.skins.push({
     name: 'AnatomySkin',
     joints: BONES.map((b) => jointNodeIdx[b.name]),
     inverseBindMatrices: ibmAcc,
-    skeleton: jointNodeIdx['Hips'],
+    skeleton: jointNodeIdx.Hips,
   });
 
-  const addMeshNode = (name, meshIdx, skin = true) => {
-    const node = { name, mesh: meshIdx };
-    if (skin) node.skin = 0;
+  const addMeshNode = (name, meshIdx) => {
     const idx = g.json.nodes.length;
-    g.json.nodes.push(node);
+    g.json.nodes.push({ name, mesh: meshIdx, skin: 0 });
     g.json.nodes[rigNodeIdx].children.push(idx);
   };
 
-  // ── PBR normal maps (embedded PNG, tileable): волокна мышц, кожа, кость ──
   const fiberTex = g.addTexturePng('muscle_fiber_normal', fiberNormalPng());
   const skinTex = g.addTexturePng('skin_microrelief_normal', skinNormalPng());
   const boneTex = g.addTexturePng('bone_striation_normal', boneNormalPng());
 
-  // 2. Тело (кожа, полупрозрачная в комбинированном режиме): органические поверхности.
-  const skinMat = g.addMaterial('pbr_skin_athlete', [0.72, 0.52, 0.42], 0.62, 0.0, {
+  const skinMat = g.addMaterial('pbr_skin_athlete', [0.78, 0.6, 0.5], 0.5, 0.0, {
     normalTexture: skinTex,
-    normalScale: 0.45,
+    normalScale: 0.35,
   });
-  const bodyParts = [
-    loftGeometry({
-      center: [0, 0, 0],
-      y0: 0.92,
-      y1: 1.46,
-      radiusX: 0.155,
-      radiusZ: 0.105,
-      bulge: 0.12,
-      ridgeAmp: 0.0,
-      ridgeFreq: 1,
-      rings: 14,
-      segments: 20,
-      bone: 'Chest',
-    }),
-    loftGeometry({
-      center: [0, 0, 0.02],
-      y0: 1.48,
-      y1: 1.74,
-      radiusX: 0.085,
-      radiusZ: 0.095,
-      bulge: 0.18,
-      ridgeAmp: 0.0,
-      ridgeFreq: 1,
-      rings: 10,
-      segments: 18,
-      bone: 'Head',
-    }),
-    loftGeometry({
-      center: [0.215, 0, 0],
-      y0: 0.98,
-      y1: 1.44,
-      radiusX: 0.048,
-      radiusZ: 0.05,
-      bulge: 0.12,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 12,
-      segments: 14,
-      bone: 'RightUpperArm',
-    }),
-    loftGeometry({
-      center: [-0.215, 0, 0],
-      y0: 0.98,
-      y1: 1.44,
-      radiusX: 0.048,
-      radiusZ: 0.05,
-      bulge: 0.12,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 12,
-      segments: 14,
-      bone: 'LeftUpperArm',
-    }),
-    loftGeometry({
-      center: [0.1, 0, 0],
-      y0: 0.11,
-      y1: 0.95,
-      radiusX: 0.075,
-      radiusZ: 0.08,
-      bulge: 0.14,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 16,
-      segments: 16,
-      bone: 'RightUpperLeg',
-    }),
-    loftGeometry({
-      center: [-0.1, 0, 0],
-      y0: 0.11,
-      y1: 0.95,
-      radiusX: 0.075,
-      radiusZ: 0.08,
-      bulge: 0.14,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 16,
-      segments: 16,
-      bone: 'LeftUpperLeg',
-    }),
-    loftGeometry({
-      center: [0.1, 0, 0.06],
-      y0: 0.015,
-      y1: 0.1,
-      radiusX: 0.055,
-      radiusZ: 0.13,
-      bulge: 0.08,
-      ridgeAmp: 0.0,
-      ridgeFreq: 1,
-      rings: 6,
-      segments: 12,
-      bone: 'RightFoot',
-    }),
-    loftGeometry({
-      center: [-0.1, 0, 0.06],
-      y0: 0.015,
-      y1: 0.1,
-      radiusX: 0.055,
-      radiusZ: 0.13,
-      bulge: 0.08,
-      ridgeAmp: 0.0,
-      ridgeFreq: 1,
-      rings: 6,
-      segments: 12,
-      bone: 'LeftFoot',
-    }),
-    // Новые области полного тела: таз, шея/челюсть, ключицы/лопатки, предплечья/кисти/пальцы, стопы/пальцы.
-    loftGeometry({
-      center: [0, 0, 0],
-      y0: 0.87,
-      y1: 1.0,
-      radiusX: 0.148,
-      radiusZ: 0.098,
-      bulge: 0.08,
-      ridgeAmp: 0.0,
-      ridgeFreq: 1,
-      rings: 8,
-      segments: 18,
-      bone: 'Pelvis',
-    }),
-    loftGeometry({
-      center: [0, 0, 0.005],
-      y0: 1.43,
-      y1: 1.53,
-      radiusX: 0.054,
-      radiusZ: 0.058,
-      bulge: 0.08,
-      ridgeAmp: 0.0,
-      ridgeFreq: 1,
-      rings: 8,
-      segments: 14,
-      bone: 'Neck',
-    }),
-    loftGeometry({
-      center: [0, 0, 0.058],
-      y0: 1.48,
-      y1: 1.59,
-      radiusX: 0.06,
-      radiusZ: 0.056,
-      bulge: 0.1,
-      ridgeAmp: 0.0,
-      ridgeFreq: 1,
-      rings: 8,
-      segments: 14,
-      bone: 'Jaw',
-    }),
-  ];
-  addPairLofts(bodyParts, 'Clavicle', {
-    x: 0.078,
-    z: 0.05,
-    y0: 1.4,
-    y1: 1.46,
-    rx: 0.058,
-    rz: 0.024,
-    bulge: 0.08,
-    rings: 6,
-    segments: 10,
-  });
-  addPairLofts(bodyParts, 'Scapula', {
-    x: 0.115,
-    z: -0.09,
-    y0: 1.27,
-    y1: 1.44,
-    rx: 0.05,
-    rz: 0.026,
-    bulge: 0.1,
-    rings: 8,
-    segments: 12,
-  });
-  addPairLofts(bodyParts, 'Forearm', {
-    x: 0.232,
-    z: 0,
-    y0: 0.9,
-    y1: 1.03,
-    rx: 0.036,
-    rz: 0.04,
-    bulge: 0.1,
-    rings: 8,
-    segments: 12,
-  });
-  addPairLofts(bodyParts, 'Hand', {
-    x: 0.24,
-    z: 0.012,
-    y0: 0.83,
-    y1: 0.925,
-    rx: 0.03,
-    rz: 0.043,
-    bulge: 0.1,
-    rings: 8,
-    segments: 12,
-  });
-  addPairLofts(bodyParts, 'Fingers2', {
-    x: 0.24,
-    z: 0.012,
-    y0: 0.76,
-    y1: 0.84,
-    rx: 0.026,
-    rz: 0.036,
-    bulge: 0.06,
-    rings: 6,
-    segments: 10,
-  });
-  addPairLofts(bodyParts, 'Thumb2', {
-    x: 0.274,
-    z: 0.04,
-    y0: 0.79,
-    y1: 0.875,
-    rx: 0.014,
-    rz: 0.018,
-    bulge: 0.08,
-    rings: 6,
-    segments: 8,
-  });
-  addPairLofts(bodyParts, 'FootArch', {
-    x: 0.1,
-    z: 0.025,
-    y0: 0.02,
-    y1: 0.075,
-    rx: 0.04,
-    rz: 0.055,
-    bulge: 0.06,
-    rings: 6,
-    segments: 10,
-  });
-  addPairLofts(bodyParts, 'Toe', {
-    x: 0.1,
-    z: 0.2,
-    y0: 0.012,
-    y1: 0.058,
-    rx: 0.05,
-    rz: 0.055,
-    bulge: 0.06,
-    rings: 6,
-    segments: 12,
-  });
-  const bodyGeo = mergeLofts(bodyParts);
-  addMeshNode('body_skin_surface', g.addSkinnedMesh('body_skin_surface', bodyGeo, skinMat, jointNames));
+  addMeshNode('body_skin_surface', g.addSkinnedMesh('body_skin_surface', skinGeo, skinMat));
 
-  // 3. Скелет (условные анатомические контуры костей, PBR).
-  const boneMat = g.addMaterial('pbr_skeleton_ivory', [0.86, 0.82, 0.72], 0.48, 0.05, {
+  const boneMat = g.addMaterial('pbr_skeleton_ivory', [0.87, 0.83, 0.74], 0.52, 0.02, {
     normalTexture: boneTex,
-    normalScale: 0.5,
+    normalScale: 0.55,
   });
-  const boneParts = [
-    loftGeometry({
-      center: [0, 0, 0.0],
-      y0: 1.0,
-      y1: 1.46,
-      radiusX: 0.032,
-      radiusZ: 0.03,
-      bulge: 0.1,
-      ridgeAmp: 0.02,
-      ridgeFreq: 4,
-      rings: 12,
-      segments: 8,
-      bone: 'Spine',
-    }),
-    loftGeometry({
-      center: [0.215, 0, 0],
-      y0: 1.14,
-      y1: 1.43,
-      radiusX: 0.016,
-      radiusZ: 0.016,
-      bulge: 0.08,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 8,
-      segments: 8,
-      bone: 'RightUpperArm',
-    }),
-    loftGeometry({
-      center: [-0.215, 0, 0],
-      y0: 1.14,
-      y1: 1.43,
-      radiusX: 0.016,
-      radiusZ: 0.016,
-      bulge: 0.08,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 8,
-      segments: 8,
-      bone: 'LeftUpperArm',
-    }),
-    loftGeometry({
-      center: [0.1, 0, 0],
-      y0: 0.52,
-      y1: 0.94,
-      radiusX: 0.02,
-      radiusZ: 0.02,
-      bulge: 0.06,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 8,
-      segments: 8,
-      bone: 'RightUpperLeg',
-    }),
-    loftGeometry({
-      center: [-0.1, 0, 0],
-      y0: 0.52,
-      y1: 0.94,
-      radiusX: 0.02,
-      radiusZ: 0.02,
-      bulge: 0.06,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 8,
-      segments: 8,
-      bone: 'LeftUpperLeg',
-    }),
-    loftGeometry({
-      center: [0.1, 0, 0],
-      y0: 0.1,
-      y1: 0.52,
-      radiusX: 0.014,
-      radiusZ: 0.014,
-      bulge: 0.05,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 8,
-      segments: 8,
-      bone: 'RightLowerLeg',
-    }),
-    loftGeometry({
-      center: [-0.1, 0, 0],
-      y0: 0.1,
-      y1: 0.52,
-      radiusX: 0.014,
-      radiusZ: 0.014,
-      bulge: 0.05,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 8,
-      segments: 8,
-      bone: 'LeftLowerLeg',
-    }),
-    // Новые костные контуры полного тела.
-    loftGeometry({
-      center: [0, 0, 0.02],
-      y0: 1.52,
-      y1: 1.7,
-      radiusX: 0.06,
-      radiusZ: 0.07,
-      bulge: 0.1,
-      ridgeAmp: 0.02,
-      ridgeFreq: 3,
-      rings: 8,
-      segments: 10,
-      bone: 'Head',
-    }),
-    loftGeometry({
-      center: [0, 0, 0.005],
-      y0: 1.43,
-      y1: 1.53,
-      radiusX: 0.026,
-      radiusZ: 0.028,
-      bulge: 0.06,
-      ridgeAmp: 0.02,
-      ridgeFreq: 3,
-      rings: 6,
-      segments: 8,
-      bone: 'Neck',
-    }),
-    loftGeometry({
-      center: [0, 0, 0.06],
-      y0: 1.49,
-      y1: 1.58,
-      radiusX: 0.04,
-      radiusZ: 0.034,
-      bulge: 0.08,
-      ridgeAmp: 0.02,
-      ridgeFreq: 2,
-      rings: 6,
-      segments: 8,
-      bone: 'Jaw',
-    }),
-    loftGeometry({
-      center: [0, 0, 0],
-      y0: 0.89,
-      y1: 1.0,
-      radiusX: 0.11,
-      radiusZ: 0.062,
-      bulge: 0.08,
-      ridgeAmp: 0.02,
-      ridgeFreq: 3,
-      rings: 8,
-      segments: 12,
-      bone: 'Pelvis',
-    }),
-  ];
-  addPairLofts(boneParts, 'Clavicle', {
-    x: 0.075,
-    z: 0.045,
-    y0: 1.415,
-    y1: 1.445,
-    rx: 0.045,
-    rz: 0.012,
-    bulge: 0.06,
-    ridgeAmp: 0.02,
-    ridgeFreq: 2,
-    rings: 5,
-    segments: 8,
-  });
-  addPairLofts(boneParts, 'Scapula', {
-    x: 0.115,
-    z: -0.085,
-    y0: 1.29,
-    y1: 1.43,
-    rx: 0.036,
-    rz: 0.014,
-    bulge: 0.08,
-    ridgeAmp: 0.02,
-    ridgeFreq: 3,
-    rings: 6,
-    segments: 10,
-  });
-  addPairLofts(boneParts, 'Forearm', {
-    x: 0.232,
-    z: 0,
-    y0: 0.92,
-    y1: 1.12,
-    rx: 0.016,
-    rz: 0.016,
-    bulge: 0.05,
-    ridgeAmp: 0.02,
-    ridgeFreq: 2,
-    rings: 8,
-    segments: 8,
-  });
-  addPairLofts(boneParts, 'Hand', {
-    x: 0.24,
-    z: 0.012,
-    y0: 0.85,
-    y1: 0.94,
-    rx: 0.016,
-    rz: 0.028,
-    bulge: 0.05,
-    ridgeAmp: 0.02,
-    ridgeFreq: 2,
-    rings: 6,
-    segments: 8,
-  });
-  addPairLofts(boneParts, 'Fingers2', {
-    x: 0.24,
-    z: 0.012,
-    y0: 0.77,
-    y1: 0.85,
-    rx: 0.012,
-    rz: 0.02,
-    bulge: 0.04,
-    ridgeAmp: 0.02,
-    ridgeFreq: 2,
-    rings: 5,
-    segments: 8,
-  });
-  addPairLofts(boneParts, 'Thumb2', {
-    x: 0.274,
-    z: 0.04,
-    y0: 0.8,
-    y1: 0.88,
-    rx: 0.008,
-    rz: 0.01,
-    bulge: 0.04,
-    ridgeAmp: 0.02,
-    ridgeFreq: 2,
-    rings: 4,
-    segments: 6,
-  });
-  addPairLofts(boneParts, 'Foot', {
-    x: 0.1,
-    z: 0.07,
-    y0: 0.03,
-    y1: 0.08,
-    rx: 0.025,
-    rz: 0.1,
-    bulge: 0.06,
-    ridgeAmp: 0.02,
-    ridgeFreq: 2,
-    rings: 5,
-    segments: 10,
-  });
-  addPairLofts(boneParts, 'FootArch', {
-    x: 0.1,
-    z: 0.025,
-    y0: 0.03,
-    y1: 0.07,
-    rx: 0.02,
-    rz: 0.04,
-    bulge: 0.04,
-    ridgeAmp: 0.02,
-    ridgeFreq: 2,
-    rings: 4,
-    segments: 8,
-  });
-  addPairLofts(boneParts, 'Toe', {
-    x: 0.1,
-    z: 0.19,
-    y0: 0.025,
-    y1: 0.055,
-    rx: 0.022,
-    rz: 0.04,
-    bulge: 0.04,
-    ridgeAmp: 0.02,
-    ridgeFreq: 2,
-    rings: 4,
-    segments: 8,
-  });
-  addMeshNode('skeleton_frame', g.addSkinnedMesh('skeleton_frame', mergeLofts(boneParts), boneMat, jointNames));
+  addMeshNode('skeleton_frame', g.addSkinnedMesh('skeleton_frame', skeletonSimp, boneMat));
 
-  // 4. Мышечные пучки: каждый — отдельный именованный sub-mesh + собственный PBR-материал.
-  for (const [bundleId, group, , , region] of MUSCLES) {
-    const geo = buildMuscleLoft(region);
-    const color = GROUP_COLORS[group] ?? [0.7, 0.25, 0.22];
-    const mat = g.addMaterial(`pbr_muscle_${bundleId}`, color, 0.5, 0.0, {
-      normalTexture: fiberTex,
-      normalScale: 0.95,
-    });
-    const meshIdx = g.addSkinnedMesh(`muscle_${bundleId}`, geo, mat, jointNames);
-    addMeshNode(`muscle_${bundleId}`, meshIdx);
-  }
-  return g.toGlb();
-}
-
-function buildEquipmentGlb() {
-  const g = new GlbBuilder();
-  g.json.scenes[0].nodes.push(0);
-  g.json.nodes.push({ name: 'EquipmentAtlas', children: [] });
-  const addMesh = (name, lofts, color, rough = 0.4, metal = 0.6) => {
-    const geo = mergeLofts(lofts);
-    const mat = g.addMaterial(`pbr_${name}`, color, rough, metal);
-    const pos = new Float32Array(geo.positions);
-    const nrm = new Float32Array(geo.normals);
-    let min = [Infinity, Infinity, Infinity],
-      max = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < pos.length; i += 3)
-      for (let k = 0; k < 3; k++) {
-        min[k] = Math.min(min[k], pos[i + k]);
-        max[k] = Math.max(max[k], pos[i + k]);
+  // Инвариант парных мышц: для rectus_femoris (и парных пучков бедра/голени/руки) в слоте JOINTS_0[0]
+  // при |x| >= 0.02 должна стоять кость соответствующей стороны (Left* для x < 0, Right* для x > 0).
+  const enforceSideSlot0 = (geo, fallbackSuffix) => {
+    const vCount = geo.positions.length / 3;
+    for (let v = 0; v < vCount; v++) {
+      const x = geo.positions[v * 3];
+      if (Math.abs(x) < 0.02) continue;
+      const wantPrefix = x < 0 ? 'Left' : 'Right';
+      const firstName = jointNames[geo.joints[v * 4]] || '';
+      if (firstName.startsWith(wantPrefix)) continue;
+      let swapSlot = -1;
+      for (let k = 1; k < 4; k++) {
+        if (geo.weights[v * 4 + k] > 0 && (jointNames[geo.joints[v * 4 + k]] || '').startsWith(wantPrefix)) {
+          swapSlot = k;
+          break;
+        }
       }
-    const posAcc = g.addAccessor(pos, 'VEC3', 5126, { min, max, target: 34962 });
-    const nrmAcc = g.addAccessor(nrm, 'VEC3', 5126, { target: 34962 });
-    const idx = new Uint16Array(geo.indices);
-    const idxAcc = g.addAccessor(idx, 'SCALAR', 5123, { target: 34963 });
-    g.json.meshes.push({
-      name,
-      primitives: [{ attributes: { POSITION: posAcc, NORMAL: nrmAcc }, indices: idxAcc, material: mat }],
-    });
-    const nodeIdx = g.json.nodes.length;
-    g.json.nodes.push({ name, mesh: g.json.meshes.length - 1 });
-    g.json.nodes[0].children.push(nodeIdx);
+      if (swapSlot > 0) {
+        const tj = geo.joints[v * 4];
+        const tw = geo.weights[v * 4];
+        geo.joints[v * 4] = geo.joints[v * 4 + swapSlot];
+        geo.weights[v * 4] = geo.weights[v * 4 + swapSlot];
+        geo.joints[v * 4 + swapSlot] = tj;
+        geo.weights[v * 4 + swapSlot] = tw;
+      } else {
+        const fb = boneIndex[`${wantPrefix}${fallbackSuffix}`];
+        if (fb != null) {
+          geo.joints[v * 4] = fb;
+        }
+      }
+    }
   };
-  // Олимпийский гриф (Z = длина 2.2 м, органические насечки/втулки).
-  addMesh(
-    'equip_barbell',
-    [
-      loftGeometry({
-        center: [0, 0, 0],
-        y0: -1.1,
-        y1: 1.1,
-        radiusX: 0.014,
-        radiusZ: 0.014,
-        bulge: 0.05,
-        ridgeAmp: 0.25,
-        ridgeFreq: 18,
-        rings: 16,
-        segments: 10,
-      }),
-    ],
-    [0.62, 0.65, 0.68],
-    0.28,
-    0.9,
-  );
-  addMesh(
-    'equip_plate_450',
-    [
-      loftGeometry({
-        center: [0, 0, 0],
-        y0: -0.025,
-        y1: 0.025,
-        radiusX: 0.225,
-        radiusZ: 0.225,
-        bulge: 0.06,
-        ridgeAmp: 0.0,
-        ridgeFreq: 1,
-        rings: 6,
-        segments: 24,
-      }),
-    ],
-    [0.18, 0.19, 0.22],
-    0.42,
-    0.5,
-  );
-  addMesh(
-    'equip_dumbbell',
-    [
-      loftGeometry({
-        center: [0, 0, 0],
-        y0: -0.16,
-        y1: 0.16,
-        radiusX: 0.018,
-        radiusZ: 0.018,
-        bulge: 0.05,
-        ridgeAmp: 0.2,
-        ridgeFreq: 10,
-        rings: 8,
-        segments: 8,
-      }),
-      loftGeometry({
-        center: [0, 0, -0.09],
-        y0: -0.07,
-        y1: 0.07,
-        radiusX: 0.07,
-        radiusZ: 0.07,
-        bulge: 0.1,
-        ridgeAmp: 0.0,
-        ridgeFreq: 1,
-        rings: 6,
-        segments: 12,
-      }),
-      loftGeometry({
-        center: [0, 0, 0.09],
-        y0: -0.07,
-        y1: 0.07,
-        radiusX: 0.07,
-        radiusZ: 0.07,
-        bulge: 0.1,
-        ridgeAmp: 0.0,
-        ridgeFreq: 1,
-        rings: 6,
-        segments: 12,
-      }),
-    ],
-    [0.22, 0.23, 0.25],
-    0.45,
-    0.6,
-  );
-  addMesh(
-    'equip_bench_pad',
-    [
-      loftGeometry({
-        center: [0, 0.42, 0],
-        y0: -0.6,
-        y1: 0.6,
-        radiusX: 0.16,
-        radiusZ: 0.055,
-        bulge: 0.05,
-        ridgeAmp: 0.01,
-        ridgeFreq: 2,
-        rings: 8,
-        segments: 14,
-      }),
-    ],
-    [0.08, 0.1, 0.14],
-    0.62,
-    0.05,
-  );
-  addMesh(
-    'equip_cable_stack',
-    [
-      loftGeometry({
-        center: [0, 0.75, 0],
-        y0: -0.75,
-        y1: 0.75,
-        radiusX: 0.09,
-        radiusZ: 0.12,
-        bulge: 0.04,
-        ridgeAmp: 0.1,
-        ridgeFreq: 8,
-        rings: 12,
-        segments: 14,
-      }),
-    ],
-    [0.2, 0.22, 0.26],
-    0.5,
-    0.45,
-  );
-  return g.toGlb();
-}
 
-function buildManifest() {
-  return {
+  // Глубокие внутренние ленты для 4 мелких мышц, отсутствующих в HMR.
+  const neckPos = bonePosByName.Neck;
+  const clavR = bonePosByName.RightClavicle;
+  const uaR = bonePosByName.RightUpperArm;
+  const kneeR = bonePosByName.RightLowerLeg;
+  const footR = bonePosByName.RightFoot;
+  const toeR = bonePosByName.RightToe;
+  const internalExtras = {
+    longus_colli: () =>
+      createTaperedStrip(
+        [
+          [0.014, neckPos[1] - 0.01, neckPos[2] + 0.018],
+          [0.012, neckPos[1] + 0.1, neckPos[2] + 0.022],
+        ],
+        0.009,
+        0.007,
+        boneIndex.Neck,
+        boneIndex.Neck,
+      ),
+    subclavius: () =>
+      createTaperedStrip(
+        [
+          [Math.max(0.03, clavR[0] + 0.015), clavR[1] - 0.012, clavR[2] - 0.005],
+          [Math.max(0.09, uaR[0] - 0.025), clavR[1] + 0.01, uaR[2] + 0.005],
+        ],
+        0.008,
+        0.007,
+        boneIndex.LeftClavicle,
+        boneIndex.RightClavicle,
+      ),
+    fibularis_tertius: () =>
+      createTaperedStrip(
+        [
+          [kneeR[0] + 0.028, (kneeR[1] + footR[1]) * 0.48, kneeR[2] + 0.012],
+          [toeR[0] + 0.02, footR[1] - 0.02, (footR[2] + toeR[2]) * 0.52],
+        ],
+        0.009,
+        0.007,
+        boneIndex.LeftLowerLeg,
+        boneIndex.RightLowerLeg,
+      ),
+    plantaris: () =>
+      createTaperedStrip(
+        [
+          [kneeR[0] + 0.01, kneeR[1] + 0.02, kneeR[2] - 0.026],
+          [footR[0] + 0.005, footR[1] + 0.04, footR[2] - 0.042],
+        ],
+        0.008,
+        0.006,
+        boneIndex.LeftLowerLeg,
+        boneIndex.RightLowerLeg,
+      ),
+  };
+
+  let totalMuscleTris = 0;
+  let totalMuscleVerts = 0;
+  for (const [bundleId, group] of MUSCLES) {
+    let geo;
+    if (bundleId === 'diaphragm') {
+      geo = diaphragmGeo;
+    } else if (internalExtras[bundleId]) {
+      geo = internalExtras[bundleId]();
+    } else {
+      const tris = bundleTris.get(bundleId) || [];
+      if (tris.length === 0) {
+        throw new Error(`Пустой набор треугольников для мышечного пучка "${bundleId}"`);
+      }
+      const flat = new Uint32Array(tris.length * 3);
+      for (let i = 0; i < tris.length; i++) {
+        flat[i * 3] = tris[i][0];
+        flat[i * 3 + 1] = tris[i][1];
+        flat[i * 3 + 2] = tris[i][2];
+      }
+      const compacted = compactMesh(
+        musclesSrc.positions,
+        musclesSrc.normals,
+        musclesSrc.joints,
+        musclesSrc.weights,
+        flat,
+      );
+      const triCount = compacted.indices.length / 3;
+      const targetTris = triCount > 600 ? Math.max(600, Math.round(triCount * 0.55)) : triCount;
+      geo = simplifySkinnedGeo(compacted, targetTris, 0.015);
+    }
+    if (bundleId === 'rectus_femoris') {
+      enforceSideSlot0(geo, 'UpperLeg');
+    }
+    geo.uvs = computeMuscleFiberUvs(geo.positions);
+    totalMuscleTris += geo.indices.length / 3;
+    totalMuscleVerts += geo.positions.length / 3;
+
+    const color = GROUP_COLORS[group] ?? [0.66, 0.23, 0.2];
+    const mat = g.addMaterial(`pbr_muscle_${bundleId}`, color, 0.44, 0.0, {
+      normalTexture: fiberTex,
+      normalScale: 1.15,
+    });
+    addMeshNode(`muscle_${bundleId}`, g.addSkinnedMesh(`muscle_${bundleId}`, geo, mat));
+  }
+
+  console.log(
+    `[biomechanics] anatomy stats: muscles=${totalMuscleTris} tris / ${totalMuscleVerts} verts, skeleton=${skeletonSimp.indices.length / 3} tris, skin=${skinSimp.indices.length / 3} tris`,
+  );
+
+  const manifest = {
     schemaVersion: '1.0',
     asset: {
       model: 'models/anatomy_athlete.glb',
@@ -2660,9 +2051,9 @@ function buildManifest() {
       units: 'meters',
       generator: 'scripts/build-biomechanics-assets.mjs (Node.js, no Python)',
       license:
-        'Reference rig synthesized for BodyBuildHealth; anatomical nomenclature compatible with Z-Anatomy / BodyParts3D (CC-BY-SA 4.0 attribution preserved for any external HD replacement).',
+        'Adapted from BodyParts3D © DBCLS (CC BY 4.0), human-muscle-rig © 2026 Robin Neubauer (CC BY 4.0), and open-anatomy-3d (CC BY 4.0); see public/models/OPEN_ANATOMY_ATTRIBUTION.md and public/models/human-muscle-rig.NOTICE.md.',
       hdPack:
-        'Optional HD pack: replace with Z-Anatomy/BodyParts3D mesh + Draco geometry compression + KTX2/Basis textures; keep bone names/sub-mesh names from this manifest.',
+        'Real sculpted anatomical rig built from BodyParts3D 4.0 (107 muscle bundles, bone+tendon skeleton, sculpted body skin, smooth 4-bone LBS skinning).',
     },
     mediapipeMapping: Object.fromEntries(
       [
@@ -2724,15 +2115,482 @@ function buildManifest() {
     equipment: {
       Barbell: ['equip_barbell', 'equip_plate_450'],
       Dumbbell: ['equip_dumbbell'],
-      Bench: ['equip_bench_pad'],
+      Bench: ['equip_bench_pad', 'equip_incline_bench'],
       CableStack: ['equip_cable_stack'],
+      PlyoPlatform: ['equip_plyo_platform'],
     },
     budget: { maxModelBytes: 35 * 1024 * 1024, maxRuntimeMemMB: 400 },
   };
+
+  return { glb: g.toGlb(), manifest };
 }
 
-// ── Запись файлов ───────────────────────────────────────────────────────
-const manifest = buildManifest();
+// ── Загрузчик MIT gym3d оборудования из public/biomechanics/talktofit/equipment/ ──
+function loadGym3dPrims(name, { rotateZNeg90 = false, simplifyFactor = 1.0, steelTex, rubberTex, glb }) {
+  const dir = join(root, 'public/biomechanics/talktofit/equipment');
+  const metaPath = join(dir, `${name}.json`);
+  const binPath = join(dir, `${name}.bin`);
+  if (!existsSync(metaPath) || !existsSync(binPath)) {
+    throw new Error(`gym3d asset missing: ${name}`);
+  }
+  const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+  const bin = readFileSync(binPath);
+  const [pOff, pLen] = meta.layout.positions;
+  const [nOff, nLen] = meta.layout.normals;
+  const [iOff, iLen] = meta.layout.indices;
+  const rawPos = new Float32Array(bin.buffer.slice(bin.byteOffset + pOff, bin.byteOffset + pOff + pLen));
+  const rawNrm = new Float32Array(bin.buffer.slice(bin.byteOffset + nOff, bin.byteOffset + nOff + nLen));
+  const rawIdx =
+    iLen / meta.counts.reduce((a, b) => a + b, 0) === 4
+      ? new Uint32Array(bin.buffer.slice(bin.byteOffset + iOff, bin.byteOffset + iOff + iLen))
+      : new Uint16Array(bin.buffer.slice(bin.byteOffset + iOff, bin.byteOffset + iOff + iLen));
+
+  if (rotateZNeg90) {
+    for (let i = 0; i < rawPos.length; i += 3) {
+      const x = rawPos[i];
+      const y = rawPos[i + 1];
+      rawPos[i] = y;
+      rawPos[i + 1] = -x;
+      const nx = rawNrm[i];
+      const ny = rawNrm[i + 1];
+      rawNrm[i] = ny;
+      rawNrm[i + 1] = -nx;
+    }
+  }
+
+  const prims = [];
+  let cursor = 0;
+  meta.counts.forEach((cnt, idx) => {
+    const colorInt = meta.colors[idx] ?? 0x2b3036;
+    const r = ((colorInt >> 16) & 255) / 255;
+    const gCol = ((colorInt >> 8) & 255) / 255;
+    const b = (colorInt & 255) / 255;
+    const lum = 0.2126 * r + 0.7152 * gCol + 0.0722 * b;
+    let mat;
+    if (lum > 0.7) {
+      // Хром / шлифованная сталь.
+      mat = glb.addMaterial(`${name}_steel_${idx}`, [r, gCol, b], 0.22, 0.9, {
+        normalTexture: steelTex,
+        normalScale: 0.35,
+        doubleSided: false,
+      });
+    } else if (lum < 0.24) {
+      // Матовая резина / порошковая сталь.
+      mat = glb.addMaterial(`${name}_matte_${idx}`, [r, gCol, b], 0.62, 0.08, {
+        normalTexture: rubberTex,
+        normalScale: 0.4,
+        doubleSided: false,
+      });
+    } else {
+      // Сатиновый графитовый металл.
+      mat = glb.addMaterial(`${name}_gunmetal_${idx}`, [r, gCol, b], 0.36, 0.65, {
+        normalTexture: steelTex,
+        normalScale: 0.3,
+        doubleSided: false,
+      });
+    }
+
+    const slice = new Uint32Array(cnt);
+    for (let i = 0; i < cnt; i++) slice[i] = rawIdx[cursor + i];
+    cursor += cnt;
+    const compacted = compactMesh(rawPos, rawNrm, null, null, slice);
+    let finalGeo = compacted;
+    const triCount = compacted.indices.length / 3;
+    if (simplifyFactor < 0.99 && triCount > 600) {
+      finalGeo = simplifyStaticGeo(
+        compacted.positions,
+        compacted.indices,
+        Math.max(400, Math.round(triCount * simplifyFactor)),
+        0.008,
+      );
+    }
+    prims.push({
+      positions: finalGeo.positions,
+      normals: finalGeo.normals ?? recomputeSmoothNormals(finalGeo.positions, finalGeo.indices),
+      indices: finalGeo.indices,
+      material: mat,
+      uvScale: 3.5,
+    });
+  });
+  return prims;
+}
+
+// ── Построение equipment_atlas.glb (MIT gym3d + калиброванный диск + плинт) ──
+function buildEquipmentGlb() {
+  const g = new GlbBuilder('EquipmentScene');
+  g.json.scenes[0].nodes.push(0);
+  g.json.nodes.push({ name: 'EquipmentAtlas', children: [] });
+
+  const steelTex = g.addTexturePng('steel_brushed_normal', brushedSteelNormalPng());
+  const rubberTex = g.addTexturePng('rubber_grip_normal', rubberNormalPng());
+
+  const addNode = (name, meshIdx) => {
+    const nodeIdx = g.json.nodes.length;
+    g.json.nodes.push({ name, mesh: meshIdx });
+    g.json.nodes[0].children.push(nodeIdx);
+  };
+
+  // Олимпийская штанга (повёрнута вдоль Y, чтобы Biomechanics3DView rotation.z=PI/2 поставил её по X).
+  addNode(
+    'equip_barbell',
+    g.addStaticMultiPrimMesh(
+      'equip_barbell',
+      loadGym3dPrims('bar-heavy', { rotateZNeg90: true, simplifyFactor: 0.78, steelTex, rubberTex, glb: g }),
+    ),
+  );
+
+  // Калиброванный 450 мм олимпийский блин с утопленной ступицей и стальной втулкой.
+  {
+    const rubberMat = g.addMaterial('plate_rubber', [0.16, 0.17, 0.2], 0.56, 0.08, {
+      normalTexture: rubberTex,
+      normalScale: 0.45,
+      doubleSided: true,
+    });
+    const bushMat = g.addMaterial('plate_bushing', [0.76, 0.79, 0.82], 0.24, 0.88, {
+      normalTexture: steelTex,
+      normalScale: 0.3,
+      doubleSided: true,
+    });
+    const lipProfile = [
+      [0.026, -0.013],
+      [0.075, -0.013],
+      [0.08, -0.018],
+      [0.165, -0.018],
+      [0.172, -0.027],
+      [0.22, -0.027],
+      [0.225, -0.022],
+      [0.225, 0.022],
+      [0.22, 0.027],
+      [0.172, 0.027],
+      [0.165, 0.018],
+      [0.08, 0.018],
+      [0.075, 0.013],
+      [0.026, 0.013],
+    ];
+    const plateMain = createLatheMesh(lipProfile, 36, 'y');
+    const bushing = createLatheMesh(
+      [
+        [0.025, -0.026],
+        [0.044, -0.026],
+        [0.044, 0.026],
+        [0.025, 0.026],
+      ],
+      28,
+      'y',
+    );
+    addNode(
+      'equip_plate_450',
+      g.addStaticMultiPrimMesh('equip_plate_450', [
+        { ...plateMain, material: rubberMat, uvScale: 4.0 },
+        { ...bushing, material: bushMat, uvScale: 6.0 },
+      ]),
+    );
+  }
+
+  // Гантель (хромированная ручка + литые обрезиненные головы).
+  addNode(
+    'equip_dumbbell',
+    g.addStaticMultiPrimMesh(
+      'equip_dumbbell',
+      loadGym3dPrims('dumbbell', { simplifyFactor: 1.0, steelTex, rubberTex, glb: g }),
+    ),
+  );
+
+  // Олимпийская горизонтальная скамья (опоры на y = 0).
+  addNode(
+    'equip_bench_pad',
+    g.addStaticMultiPrimMesh(
+      'equip_bench_pad',
+      loadGym3dPrims('gym-olympic-flat-bench', { simplifyFactor: 0.65, steelTex, rubberTex, glb: g }),
+    ),
+  );
+
+  // Блочная рама (опоры на y = 0).
+  addNode(
+    'equip_cable_stack',
+    g.addStaticMultiPrimMesh(
+      'equip_cable_stack',
+      loadGym3dPrims('gym-cable-column', { simplifyFactor: 0.48, steelTex, rubberTex, glb: g }),
+    ),
+  );
+
+  // Олимпийская наклонная скамья.
+  addNode(
+    'equip_incline_bench',
+    g.addStaticMultiPrimMesh(
+      'equip_incline_bench',
+      loadGym3dPrims('gym-olympic-incline-bench', { simplifyFactor: 0.56, steelTex, rubberTex, glb: g }),
+    ),
+  );
+
+  // Соревновательная плиометрическая платформа (единичный размер 1×1×1 м, основание на y = 0).
+  {
+    const frameMat = g.addMaterial('plyo_frame', [0.11, 0.14, 0.2], 0.68, 0.15, {
+      normalTexture: rubberTex,
+      normalScale: 0.35,
+      doubleSided: false,
+    });
+    const padMat = g.addMaterial('plyo_top_pad', [0.06, 0.08, 0.12], 0.82, 0.02, {
+      normalTexture: rubberTex,
+      normalScale: 0.6,
+      doubleSided: false,
+    });
+    const trimMat = g.addMaterial('plyo_trim', [0.22, 0.74, 0.97], 0.32, 0.4, {
+      normalTexture: steelTex,
+      normalScale: 0.2,
+      emissiveFactor: [0.05, 0.18, 0.28],
+      doubleSided: false,
+    });
+    const body = createBeveledRectMesh(0.96, 0.92, 0.96, 0.025, [0, 0.48, 0], 2);
+    const feet = mergeStaticParts([
+      createBeveledRectMesh(0.18, 0.03, 0.18, 0.008, [-0.36, 0.015, -0.36], 1),
+      createBeveledRectMesh(0.18, 0.03, 0.18, 0.008, [0.36, 0.015, -0.36], 1),
+      createBeveledRectMesh(0.18, 0.03, 0.18, 0.008, [-0.36, 0.015, 0.36], 1),
+      createBeveledRectMesh(0.18, 0.03, 0.18, 0.008, [0.36, 0.015, 0.36], 1),
+    ]);
+    const topDeck = createBeveledRectMesh(0.99, 0.06, 0.99, 0.015, [0, 0.97, 0], 2);
+    const trimBand = createBeveledRectMesh(1.0, 0.022, 1.0, 0.006, [0, 0.93, 0], 1);
+    addNode(
+      'equip_plyo_platform',
+      g.addStaticMultiPrimMesh('equip_plyo_platform', [
+        { ...mergeStaticParts([body, feet]), material: frameMat, uvScale: 2.5 },
+        { ...topDeck, material: padMat, uvScale: 5.0 },
+        { ...trimBand, material: trimMat, uvScale: 3.0 },
+      ]),
+    );
+  }
+
+  return g.toGlb();
+}
+
+// ── Построение armwrestling_table.glb (соревновательный стол WAF + 2 табурета) ──
+function buildArmwrestlingTableGlb() {
+  const TABLE_W = 0.92;
+  const TABLE_D = 0.72;
+  const TABLE_Y = 0.74;
+  const TABLE_THICK = 0.05;
+  const PAD_THICK = 0.03;
+  const OWN_PAD = { x: -0.17, z: -0.1 };
+  const OPP_PAD = { x: 0.17, z: 0.1 };
+  const SEAT_Y = 0.57;
+
+  const g = new GlbBuilder('ArmwrestlingTableScene');
+  g.json.scenes[0].nodes.push(0);
+  g.json.nodes.push({ name: 'ArmwrestlingArena', children: [] });
+
+  const steelTex = g.addTexturePng('waf_steel_normal', brushedSteelNormalPng());
+  const leatherTex = g.addTexturePng('waf_leather_normal', leatherNormalPng());
+  const rubberTex = g.addTexturePng('waf_rubber_normal', rubberNormalPng());
+
+  const matTop = g.addMaterial('waf_tabletop', [0.045, 0.06, 0.09], 0.78, 0.05, {
+    normalTexture: leatherTex,
+    normalScale: 0.45,
+    doubleSided: false,
+  });
+  const matBumper = g.addMaterial('waf_bumper', [0.025, 0.032, 0.048], 0.76, 0.04, {
+    normalTexture: rubberTex,
+    normalScale: 0.4,
+    doubleSided: false,
+  });
+  const matSteelFrame = g.addMaterial('waf_frame_steel', [0.12, 0.15, 0.21], 0.42, 0.65, {
+    normalTexture: steelTex,
+    normalScale: 0.35,
+    doubleSided: false,
+  });
+  const matChrome = g.addMaterial('waf_chrome', [0.82, 0.85, 0.89], 0.18, 0.94, {
+    normalTexture: steelTex,
+    normalScale: 0.28,
+    doubleSided: false,
+  });
+  const matOwnPad = g.addMaterial('waf_pad_green', [0.09, 0.37, 0.2], 0.58, 0.02, {
+    normalTexture: leatherTex,
+    normalScale: 0.65,
+    doubleSided: false,
+  });
+  const matOppPad = g.addMaterial('waf_pad_crimson', [0.54, 0.12, 0.14], 0.58, 0.02, {
+    normalTexture: leatherTex,
+    normalScale: 0.65,
+    doubleSided: false,
+  });
+  const matTouchPad = g.addMaterial('waf_touch_pad', [0.16, 0.2, 0.28], 0.6, 0.02, {
+    normalTexture: leatherTex,
+    normalScale: 0.55,
+    doubleSided: false,
+  });
+  const matCenterGlow = g.addMaterial('waf_center_line', [0.22, 0.74, 0.97], 0.3, 0.2, {
+    normalTexture: rubberTex,
+    normalScale: 0.15,
+    emissiveFactor: [0.08, 0.32, 0.46],
+    doubleSided: false,
+  });
+
+  const addNode = (name, meshIdx) => {
+    const idx = g.json.nodes.length;
+    g.json.nodes.push({ name, mesh: meshIdx });
+    g.json.nodes[0].children.push(idx);
+  };
+
+  // Столешница + защитный резиновый бампер + светящаяся центральная линия.
+  const tabletop = createBeveledRectMesh(TABLE_W, TABLE_THICK, TABLE_D, 0.014, [0, TABLE_Y - TABLE_THICK * 0.5, 0], 3);
+  const bumper = createBeveledRectMesh(
+    TABLE_W + 0.018,
+    0.026,
+    TABLE_D + 0.018,
+    0.01,
+    [0, TABLE_Y - TABLE_THICK + 0.016, 0],
+    2,
+  );
+  const centerLine = createBeveledRectMesh(0.01, 0.005, TABLE_D * 0.88, 0.0015, [0, TABLE_Y + 0.002, 0], 1);
+
+  // Трубчатая стальная рама + нижние перемычки + опоры на пол.
+  const frameParts = [];
+  const apron = createBeveledRectMesh(
+    TABLE_W * 0.82,
+    0.048,
+    TABLE_D * 0.76,
+    0.008,
+    [0, TABLE_Y - TABLE_THICK - 0.024, 0],
+    2,
+  );
+  frameParts.push(apron);
+  const legXs = [-(TABLE_W * 0.5 - 0.07), TABLE_W * 0.5 - 0.07];
+  const legZs = [-(TABLE_D * 0.5 - 0.07), TABLE_D * 0.5 - 0.07];
+  const rubberFeet = [];
+  for (const lx of legXs) {
+    for (const lz of legZs) {
+      frameParts.push(createTubeBetween([lx, 0.02, lz], [lx, TABLE_Y - TABLE_THICK, lz], 0.026, 16));
+      frameParts.push(createBeveledRectMesh(0.07, 0.016, 0.07, 0.004, [lx, TABLE_Y - TABLE_THICK - 0.01, lz], 1));
+      rubberFeet.push(
+        createLatheMesh(
+          [
+            [0.036, 0],
+            [0.036, 0.016],
+            [0.028, 0.028],
+          ],
+          18,
+          'y',
+          [lx, 0, lz],
+        ),
+      );
+    }
+  }
+  // Нижняя Н-образная стяжка.
+  frameParts.push(createTubeBetween([legXs[0], 0.16, legZs[0]], [legXs[0], 0.16, legZs[1]], 0.018, 12));
+  frameParts.push(createTubeBetween([legXs[1], 0.16, legZs[0]], [legXs[1], 0.16, legZs[1]], 0.018, 12));
+  frameParts.push(createTubeBetween([legXs[0], 0.16, 0], [legXs[1], 0.16, 0], 0.02, 12));
+
+  // Подушки под локоть + простроченная база + угловые контактные подушки.
+  const ownPadTop = createBeveledRectMesh(
+    0.165,
+    PAD_THICK,
+    0.2,
+    0.011,
+    [OWN_PAD.x, TABLE_Y + PAD_THICK * 0.5, OWN_PAD.z],
+    3,
+  );
+  const ownPadCollar = createBeveledRectMesh(0.175, 0.012, 0.21, 0.004, [OWN_PAD.x, TABLE_Y + 0.006, OWN_PAD.z], 1);
+  const oppPadTop = createBeveledRectMesh(
+    0.165,
+    PAD_THICK,
+    0.2,
+    0.011,
+    [OPP_PAD.x, TABLE_Y + PAD_THICK * 0.5, OPP_PAD.z],
+    3,
+  );
+  const oppPadCollar = createBeveledRectMesh(0.175, 0.012, 0.21, 0.004, [OPP_PAD.x, TABLE_Y + 0.006, OPP_PAD.z], 1);
+  const touchPads = mergeStaticParts([
+    createBeveledRectMesh(0.22, 0.026, 0.065, 0.009, [-0.26, TABLE_Y + 0.013, 0.25], 2),
+    createBeveledRectMesh(0.22, 0.026, 0.065, 0.009, [0.26, TABLE_Y + 0.013, -0.25], 2),
+  ]);
+
+  // Хромированные ручки-упоры с фланцами.
+  const pegProfile = [
+    [0.032, 0],
+    [0.032, 0.012],
+    [0.017, 0.016],
+    [0.016, 0.032],
+    [0.019, 0.04],
+    [0.019, 0.145],
+    [0.017, 0.156],
+    [0.008, 0.162],
+    [0, 0.163],
+  ];
+  const chromeParts = [
+    createLatheMesh(pegProfile, 22, 'y', [-(TABLE_W * 0.5 - 0.055), TABLE_Y, 0.06]),
+    createLatheMesh(pegProfile, 22, 'y', [TABLE_W * 0.5 - 0.055, TABLE_Y, -0.06]),
+  ];
+
+  // Два табурета с мягким сиденьем, кольцевой подставкой для ног и расходящимися ножками.
+  const STOOL_TOP_Y = 0.505;
+  const stoolCushions = [];
+  const stoolFrames = [];
+  for (const [cx, cz] of [
+    [-0.5, -0.13],
+    [0.5, 0.13],
+  ]) {
+    stoolCushions.push(
+      createLatheMesh(
+        [
+          [0, STOOL_TOP_Y - 0.052],
+          [0.16, STOOL_TOP_Y - 0.052],
+          [0.175, STOOL_TOP_Y - 0.041],
+          [0.178, STOOL_TOP_Y - 0.012],
+          [0.166, STOOL_TOP_Y],
+          [0, STOOL_TOP_Y],
+        ],
+        28,
+        'y',
+        [cx, 0, cz],
+      ),
+    );
+    stoolFrames.push(createTorusMesh(0.145, 0.009, 28, 10, [cx, 0.17, cz]));
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+      const topR = 0.11;
+      const botR = 0.17;
+      stoolFrames.push(
+        createTubeBetween(
+          [cx + Math.cos(a) * botR, 0.014, cz + Math.sin(a) * botR],
+          [cx + Math.cos(a) * topR, STOOL_TOP_Y - 0.05, cz + Math.sin(a) * topR],
+          0.013,
+          12,
+        ),
+      );
+      rubberFeet.push(
+        createLatheMesh(
+          [
+            [0.018, 0],
+            [0.018, 0.016],
+            [0.013, 0.022],
+          ],
+          12,
+          'y',
+          [cx + Math.cos(a) * botR, 0, cz + Math.sin(a) * botR],
+        ),
+      );
+    }
+  }
+
+  addNode(
+    'waf_table_assembly',
+    g.addStaticMultiPrimMesh('waf_table_assembly', [
+      { ...tabletop, material: matTop, uvScale: 3.0 },
+      { ...mergeStaticParts([bumper, ownPadCollar, oppPadCollar, ...rubberFeet]), material: matBumper, uvScale: 4.0 },
+      { ...mergeStaticParts([...frameParts, ...stoolFrames]), material: matSteelFrame, uvScale: 3.5 },
+      { ...mergeStaticParts(chromeParts), material: matChrome, uvScale: 6.0 },
+      { ...ownPadTop, material: matOwnPad, uvScale: 5.0 },
+      { ...oppPadTop, material: matOppPad, uvScale: 5.0 },
+      { ...touchPads, material: matTouchPad, uvScale: 5.0 },
+      { ...centerLine, material: matCenterGlow, uvScale: 4.0 },
+      { ...mergeStaticParts(stoolCushions), material: matTop, uvScale: 4.0 },
+    ]),
+  );
+
+  return g.toGlb();
+}
+
+// ── Запись всех артефактов ──────────────────────────────────────────────
+const { glb: anatomyGlb, manifest } = buildAnatomyAndManifest();
 const manifestJson = JSON.stringify(manifest, null, 2);
 for (const rel of [
   'src/data/biomechanics/anatomy-rig-manifest.json',
@@ -2742,13 +2600,20 @@ for (const rel of [
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, manifestJson, 'utf8');
 }
-const anatomy = buildAnatomyGlb();
+
 const anatomyPath = join(root, 'public/models/anatomy_athlete.glb');
 mkdirSync(dirname(anatomyPath), { recursive: true });
-writeFileSync(anatomyPath, anatomy);
-const equipment = buildEquipmentGlb();
+writeFileSync(anatomyPath, anatomyGlb);
+
+const equipmentGlb = buildEquipmentGlb();
 const equipmentPath = join(root, 'public/models/equipment_atlas.glb');
-writeFileSync(equipmentPath, equipment);
+writeFileSync(equipmentPath, equipmentGlb);
+
+const tableGlb = buildArmwrestlingTableGlb();
+const tablePath = join(root, 'public/models/armwrestling_table.glb');
+writeFileSync(tablePath, tableGlb);
+
 console.log(`[biomechanics] manifest: ${manifest.rig.bones.length} bones, ${manifest.muscleBundles.length} bundles`);
 console.log(`[biomechanics] anatomy_athlete.glb: ${(statSync(anatomyPath).size / 1048576).toFixed(2)} MB`);
 console.log(`[biomechanics] equipment_atlas.glb: ${(statSync(equipmentPath).size / 1048576).toFixed(2)} MB`);
+console.log(`[biomechanics] armwrestling_table.glb: ${(statSync(tablePath).size / 1048576).toFixed(2)} MB`);

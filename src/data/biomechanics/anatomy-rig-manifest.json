@@ -6,8 +6,8 @@
     "upAxis": "Y",
     "units": "meters",
     "generator": "scripts/build-biomechanics-assets.mjs (Node.js, no Python)",
-    "license": "Reference rig synthesized for BodyBuildHealth; anatomical nomenclature compatible with Z-Anatomy / BodyParts3D (CC-BY-SA 4.0 attribution preserved for any external HD replacement).",
-    "hdPack": "Optional HD pack: replace with Z-Anatomy/BodyParts3D mesh + Draco geometry compression + KTX2/Basis textures; keep bone names/sub-mesh names from this manifest."
+    "license": "Adapted from BodyParts3D © DBCLS (CC BY 4.0), human-muscle-rig © 2026 Robin Neubauer (CC BY 4.0), and open-anatomy-3d (CC BY 4.0); see public/models/OPEN_ANATOMY_ATTRIBUTION.md and public/models/human-muscle-rig.NOTICE.md.",
+    "hdPack": "Real sculpted anatomical rig built from BodyParts3D 4.0 (107 muscle bundles, bone+tendon skeleton, sculpted body skin, smooth 4-bone LBS skinning)."
   },
   "mediapipeMapping": {
     "0": "nose",
@@ -53,7 +53,7 @@
         "parent": null,
         "pos": [
           0,
-          0.98,
+          0.95637,
           0
         ],
         "mpFrom": 23,
@@ -70,8 +70,8 @@
         "parent": "Hips",
         "pos": [
           0,
-          1.1,
-          0
+          1.076862,
+          0.058344
         ],
         "mpFrom": 23,
         "mpTo": 11,
@@ -87,8 +87,8 @@
         "parent": "Spine",
         "pos": [
           0,
-          1.32,
-          0
+          1.34581,
+          0.011671
         ],
         "mpFrom": 11,
         "mpTo": 12,
@@ -104,8 +104,8 @@
         "parent": "Chest",
         "pos": [
           0,
-          1.5,
-          0
+          1.482578,
+          0.042871
         ],
         "mpFrom": 0,
         "mpTo": 11,
@@ -121,8 +121,8 @@
         "parent": "Neck",
         "pos": [
           0,
-          1.6,
-          0
+          1.599353,
+          0.035355
         ],
         "mpFrom": 0,
         "mpTo": 0,
@@ -137,9 +137,9 @@
         "humanoid": "LeftArm",
         "parent": "Chest",
         "pos": [
-          -0.2,
-          1.43,
-          0
+          -0.165898,
+          1.430251,
+          0.039067
         ],
         "mpFrom": 11,
         "mpTo": 13,
@@ -154,9 +154,9 @@
         "humanoid": "LeftForeArm",
         "parent": "LeftUpperArm",
         "pos": [
-          -0.22,
-          1.16,
-          0
+          -0.216543,
+          1.156119,
+          0.028802
         ],
         "mpFrom": 13,
         "mpTo": 15,
@@ -171,9 +171,9 @@
         "humanoid": "LeftHand",
         "parent": "LeftForearm",
         "pos": [
-          -0.24,
-          0.9,
-          0
+          -0.255891,
+          0.909942,
+          0.082455
         ],
         "mpFrom": 15,
         "mpTo": 19,
@@ -188,9 +188,9 @@
         "humanoid": "RightArm",
         "parent": "Chest",
         "pos": [
-          0.2,
-          1.43,
-          0
+          0.165898,
+          1.430251,
+          0.039067
         ],
         "mpFrom": 12,
         "mpTo": 14,
@@ -205,9 +205,9 @@
         "humanoid": "RightForeArm",
         "parent": "RightUpperArm",
         "pos": [
-          0.22,
-          1.16,
-          0
+          0.216543,
+          1.156119,
+          0.028802
         ],
         "mpFrom": 14,
         "mpTo": 16,
@@ -222,9 +222,9 @@
         "humanoid": "RightHand",
         "parent": "RightForearm",
         "pos": [
-          0.24,
-          0.9,
-          0
+          0.255891,
+          0.909942,
+          0.082455
         ],
         "mpFrom": 16,
         "mpTo": 20,
@@ -239,9 +239,9 @@
         "humanoid": "LeftUpLeg",
         "parent": "Hips",
         "pos": [
-          -0.1,
-          0.94,
-          0
+          -0.089884,
+          0.911539,
+          0.04314
         ],
         "mpFrom": 23,
         "mpTo": 25,
@@ -256,9 +256,9 @@
         "humanoid": "LeftLeg",
         "parent": "LeftUpperLeg",
         "pos": [
-          -0.1,
-          0.52,
-          0
+          -0.076582,
+          0.476742,
+          0.042305
         ],
         "mpFrom": 25,
         "mpTo": 27,
@@ -273,9 +273,9 @@
         "humanoid": "LeftFoot",
         "parent": "LeftLowerLeg",
         "pos": [
-          -0.1,
-          0.09,
-          0
+          -0.072452,
+          0.065329,
+          0.038276
         ],
         "mpFrom": 27,
         "mpTo": 31,
@@ -290,9 +290,9 @@
         "humanoid": "RightUpLeg",
         "parent": "Hips",
         "pos": [
-          0.1,
-          0.94,
-          0
+          0.089884,
+          0.911539,
+          0.04314
         ],
         "mpFrom": 24,
         "mpTo": 26,
@@ -307,9 +307,9 @@
         "humanoid": "RightLeg",
         "parent": "RightUpperLeg",
         "pos": [
-          0.1,
-          0.52,
-          0
+          0.076582,
+          0.476742,
+          0.042305
         ],
         "mpFrom": 26,
         "mpTo": 28,
@@ -324,9 +324,9 @@
         "humanoid": "RightFoot",
         "parent": "RightLowerLeg",
         "pos": [
-          0.1,
-          0.09,
-          0
+          0.072452,
+          0.065329,
+          0.038276
         ],
         "mpFrom": 28,
         "mpTo": 32,
@@ -342,7 +342,7 @@
         "parent": "Hips",
         "pos": [
           0,
-          0.93,
+          0.92032,
           0
         ],
         "mpFrom": 23,
@@ -359,8 +359,8 @@
         "parent": "Head",
         "pos": [
           0,
-          1.57,
-          0.06
+          1.542703,
+          0.102305
         ],
         "mpFrom": 9,
         "mpTo": 10,
@@ -375,9 +375,9 @@
         "humanoid": "LeftClavicle",
         "parent": "Chest",
         "pos": [
-          -0.06,
-          1.43,
-          0.03
+          -0.017623,
+          1.430344,
+          0.103498
         ],
         "mpFrom": 11,
         "mpTo": 13,
@@ -392,9 +392,9 @@
         "humanoid": "RightClavicle",
         "parent": "Chest",
         "pos": [
-          0.06,
-          1.43,
-          0.03
+          0.017623,
+          1.430344,
+          0.103498
         ],
         "mpFrom": 12,
         "mpTo": 14,
@@ -409,9 +409,9 @@
         "humanoid": "LeftScapula",
         "parent": "LeftClavicle",
         "pos": [
-          -0.12,
-          1.39,
-          -0.07
+          -0.040364,
+          1.36832,
+          0.061522
         ],
         "mpFrom": 11,
         "mpTo": 13,
@@ -426,9 +426,9 @@
         "humanoid": "RightScapula",
         "parent": "RightClavicle",
         "pos": [
-          0.12,
-          1.39,
-          -0.07
+          0.040364,
+          1.36832,
+          0.061522
         ],
         "mpFrom": 12,
         "mpTo": 14,
@@ -443,9 +443,9 @@
         "humanoid": "LeftFootArch",
         "parent": "LeftFoot",
         "pos": [
-          -0.1,
-          0.05,
-          0.03
+          -0.100182,
+          0.039302,
+          0.090409
         ],
         "mpFrom": 29,
         "mpTo": 31,
@@ -460,9 +460,9 @@
         "humanoid": "RightFootArch",
         "parent": "RightFoot",
         "pos": [
-          0.1,
-          0.05,
-          0.03
+          0.100182,
+          0.039302,
+          0.090409
         ],
         "mpFrom": 30,
         "mpTo": 32,
@@ -477,9 +477,9 @@
         "humanoid": "LeftToe",
         "parent": "LeftFoot",
         "pos": [
-          -0.1,
-          0.03,
-          0.17
+          -0.127913,
+          0.013275,
+          0.142542
         ],
         "mpFrom": 31,
         "mpTo": 31,
@@ -494,9 +494,9 @@
         "humanoid": "RightToe",
         "parent": "RightFoot",
         "pos": [
-          0.1,
-          0.03,
-          0.17
+          0.127913,
+          0.013275,
+          0.142542
         ],
         "mpFrom": 32,
         "mpTo": 32,
@@ -511,9 +511,9 @@
         "humanoid": "LeftThumb1",
         "parent": "LeftHand",
         "pos": [
-          -0.27,
-          0.86,
-          0.035
+          -0.284992,
+          0.891874,
+          0.094855
         ],
         "mpFrom": 21,
         "mpTo": 21,
@@ -528,9 +528,9 @@
         "humanoid": "RightThumb1",
         "parent": "RightHand",
         "pos": [
-          0.27,
-          0.86,
-          0.035
+          0.284992,
+          0.891874,
+          0.094855
         ],
         "mpFrom": 22,
         "mpTo": 22,
@@ -545,9 +545,9 @@
         "humanoid": "LeftThumb2",
         "parent": "LeftThumb1",
         "pos": [
-          -0.292,
-          0.822,
-          0.05
+          -0.312868,
+          0.862628,
+          0.114941
         ],
         "mpFrom": 21,
         "mpTo": 21,
@@ -562,9 +562,9 @@
         "humanoid": "RightThumb2",
         "parent": "RightThumb1",
         "pos": [
-          0.292,
-          0.822,
-          0.05
+          0.312868,
+          0.862628,
+          0.114941
         ],
         "mpFrom": 22,
         "mpTo": 22,
@@ -579,9 +579,9 @@
         "humanoid": "LeftFingers1",
         "parent": "LeftHand",
         "pos": [
-          -0.24,
-          0.84,
-          0.012
+          -0.273719,
+          0.819992,
+          0.104706
         ],
         "mpFrom": 19,
         "mpTo": 17,
@@ -596,9 +596,9 @@
         "humanoid": "RightFingers1",
         "parent": "RightHand",
         "pos": [
-          0.24,
-          0.84,
-          0.012
+          0.273719,
+          0.819992,
+          0.104706
         ],
         "mpFrom": 20,
         "mpTo": 18,
@@ -613,9 +613,9 @@
         "humanoid": "LeftFingers2",
         "parent": "LeftFingers1",
         "pos": [
-          -0.24,
-          0.795,
-          0.014
+          -0.280324,
+          0.782199,
+          0.128883
         ],
         "mpFrom": 19,
         "mpTo": 17,
@@ -630,9 +630,9 @@
         "humanoid": "RightFingers2",
         "parent": "RightFingers1",
         "pos": [
-          0.24,
-          0.795,
-          0.014
+          0.280324,
+          0.782199,
+          0.128883
         ],
         "mpFrom": 20,
         "mpTo": 18,
@@ -1789,10 +1789,14 @@
       "equip_dumbbell"
     ],
     "Bench": [
-      "equip_bench_pad"
+      "equip_bench_pad",
+      "equip_incline_bench"
     ],
     "CableStack": [
       "equip_cable_stack"
+    ],
+    "PlyoPlatform": [
+      "equip_plyo_platform"
     ]
   },
   "budget": {
