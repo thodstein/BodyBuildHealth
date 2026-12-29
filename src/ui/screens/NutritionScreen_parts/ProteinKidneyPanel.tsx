@@ -1423,7 +1423,12 @@ export const ProteinKidneyPanel: React.FC = () => {
     setOptional('uacrMgMmol', v == null ? undefined : uacrUnit === 'mg_g' ? v / UACR_MG_MMOL_TO_MG_G : v);
 
   return (
-    <div className="pk-panel" data-pk-root="1" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <div
+      className="pk-panel tstudio"
+      data-pk-root="1"
+      data-studio="recovery"
+      style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+    >
       {/* ── Шапка ─────────────────────────────────────────────────────────── */}
       <div
         style={{
@@ -1433,7 +1438,7 @@ export const ProteinKidneyPanel: React.FC = () => {
           padding: '10px 12px',
           borderRadius: 14,
           marginBottom: 8,
-          background: 'linear-gradient(135deg, rgba(var(--mh-sky-rgb), 0.14), rgba(var(--mh-success-rgb), 0.08))',
+          background: 'var(--ts-surface-2, var(--surface-2, rgba(var(--mh-sky-rgb), 0.14)))',
           border: '1px solid rgba(var(--mh-sky-rgb), 0.22)',
         }}
       >
@@ -2517,7 +2522,7 @@ export const ProteinKidneyPanel: React.FC = () => {
               cursor: 'pointer',
               fontSize: 10,
               fontWeight: 800,
-              background: 'linear-gradient(135deg,var(--mh-warning, #f59e0b),var(--mh-amber-deep, #d97706))',
+              background: 'var(--mh-warning, #f59e0b)',
               border: 'none',
               color: 'var(--mh-on-accent, #000)',
             }}

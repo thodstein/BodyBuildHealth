@@ -77,6 +77,24 @@ export const EXPLAIN_LIBRARY: Record<string, ExplainFormula> = {
     limitations:
       'Практические ориентиры RP/Israetel, а не жёсткая физиология: индивидуальный отклик и восстановление варьируют.',
   },
+  micronutrients: {
+    id: 'micronutrients',
+    title: 'Микронутриенты — средние против ориентиров',
+    formula:
+      'Среднее по дням, где нутриент записан (пропуски не считаются нулём): avg = Σ(значения) / N дней с данными; статус: ниже нормы, если avg < RDA, выше верхней границы, если avg > UL; ориентиры — NIH ODS / EU NRV 2019 по полу и возрасту',
+    source: 'NIH ODS / EU NRV 2019; micronutrient-report.engine.ts',
+    limitations:
+      'Ориентиры для здоровых взрослых, не индивидуальная норма и не диагноз. Дневник может не содержать микронутриентов блюда — такие дни не учитываются; цели врача приоритетнее.',
+  },
+  bodymeasure: {
+    id: 'bodymeasure',
+    title: 'Замеры, Navy %жира и waist-to-height',
+    formula:
+      'waist-to-height = талия (см) / рост (см); Navy %жира — формула ВМФ США по обхватам (шея, талия, бёдра; пол); FFMI = тощая масса (кг) / рост (м)²; тренд веса — по датам замеров',
+    source: 'body-composition.engine.ts; US Navy circumference method; body-composition.engine.ts',
+    limitations:
+      'Антропометрические оценки имеют погрешность (несколько % жира) и не заменяют DEXA/врача; вода и еда меняют обхваты. FFMI — ориентация, не норма.',
+  },
   quality: {
     id: 'quality',
     title: 'Качество программы — 0–100',

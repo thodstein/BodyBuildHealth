@@ -70,14 +70,14 @@ vi.mock('../TempoTab', () => ({
 vi.mock('../JointMasterCard', () => ({
   JointMasterCard: () => <div data-testid="mock-joints">mock-joints</div>,
 }));
-vi.mock('../../Shared/MetabolicHub', () => ({
-  MetabolicHub: () => <div data-testid="mock-metabolic">mock-metabolic</div>,
+vi.mock('../StudioRecoveryMetabolicSection', () => ({
+  default: () => <div data-testid="mock-metabolic">mock-metabolic</div>,
 }));
-vi.mock('../../NutritionScreen_parts/ProteinKidneyPanel', () => ({
-  ProteinKidneyPanel: () => <div data-testid="mock-kidney">mock-kidney</div>,
+vi.mock('../StudioProteinKidneySection', () => ({
+  default: () => <div data-testid="mock-kidney">mock-kidney</div>,
 }));
-vi.mock('../../NutritionScreen_parts/PeriWorkoutCard', () => ({
-  PeriWorkoutCard: () => <div data-testid="mock-peri">mock-peri</div>,
+vi.mock('../StudioPeriMealSection', () => ({
+  default: () => <div data-testid="mock-peri">mock-peri</div>,
 }));
 vi.mock('../MixHub', () => ({
   MixHub: ({ initialMode }: { initialMode?: string }) => (

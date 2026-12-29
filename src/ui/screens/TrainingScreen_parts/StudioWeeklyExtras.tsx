@@ -1,0 +1,871 @@
+/** StudioWeeklyExtras.tsx — карточки студии восстановления: недельный чек-ин
+ * с адаптивной целью, микронутриенты, замеры и лента фото прогресса.
+ *
+ * Только представление: движки и расчёты приходят готовыми пропсами
+ * (структурные типы ниже), импортов студийных движков здесь нет.
+ * Направление «Тренировочный журнал мастера»: примитивы StudioKit,
+ * классы `.tstudio-weekly-*`, токены темы, 44px-цели, без нативных select/checkbox,
+ * недостающие данные честно показываются прочерком.
+ */
+import React, { useId, useState } from 'react';
+import {
+  ActionRow,
+  EmptyState,
+  Field,
+  InlineSheet,
+  MetricRow,
+  Note,
+  StageTitle,
+  StatusTag,
+  type MetricItem,
+} from './StudioKit';
+import './TrainingStudio.css';
+import './StudioWeeklyExtras.css';
+
+const DASH = '—';
+
+/* ── Форматирование (детерминированное, русская локаль) ─────────────────── */
+
+function fmtNum(v: number | null | undefined, digits = 1): string {
+  if (v == null || typeof v !== 'number' || !Number.isFinite(v)) return DASH;
+  const factor = 10 ** digits;
+  const rounded = Math.round(v * factor) / factor;
+  const raw = Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(digits).replace(/0+$/, '').replace(/\.$/, '');
+  return raw.replace('.', ',');
+}
+
+function fmtInt(v: number | null | undefined): string {
+  if (v == null || typeof v !== 'number' || !Number.isFinite(v)) return DASH;
+  return String(Math.round(v));
+}
+
+function fmtSigned(v: number | null | undefined, digits = 1): string {
+  if (v == null || typeof v !== 'number' || !Number.isFinite(v)) return DASH;
+  const factor = 10 ** digits;
+  const rounded = Math.round(v * factor) / factor;
+  if (rounded === 0) return '0';
+  const abs = fmtNum(Math.abs(rounded), digits);
+  return rounded > 0 ? `+${abs}` : `−${abs}`;
+}
+
+function fmtWithUnit(v: number | null | undefined, unit: string, digits = 2): string {
+  if (v == null || typeof v !== 'number' || !Number.isFinite(v)) return DASH;
+  const num = fmtNum(v, digits);
+  return unit ? `${num} ${unit}` : num;
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function isValidIsoDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+function fmtDateFull(iso: string | null | undefined): string {
+  if (!iso) return DASH;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+}
+
+function kcalOf(v: number | null | undefined): number | null {
+  if (v == null || typeof v !== 'number' || !Number.isFinite(v)) return null;
+  return Math.round(v);
+}
+
+/* ── Недельный чек-ин и смена цели ─────────────────────────────────────── */
+
+export type WeeklyCheckInAction = 'decrease' | 'increase' | 'hold' | 'insufficient_data';
+export type WeeklyCheckInConfidence = 'low' | 'medium' | 'high';
+export type WeeklyCheckInFlagTone = 'ok' | 'warn' | 'danger' | 'info';
+
+export interface WeeklyCheckInFlag {
+  id: string;
+  text: string;
+  tone: WeeklyCheckInFlagTone;
+}
+
+export interface WeeklyCheckInSuggestion {
+  id: string;
+  text: string;
+}
+
+export interface WeeklyCheckInResult {
+  hasData: boolean;
+  weightTrendKgPerWeek: number | null;
+  avgKcal: number | null;
+  avgProteinG: number | null;
+  energyBalanceKcalPerDay: number | null;
+  suggestedTargetKcal: number | null;
+  action: WeeklyCheckInAction;
+  etaWeeks: number | null;
+  confidence: WeeklyCheckInConfidence;
+  trainingDayKcal: number | null;
+  restDayKcal: number | null;
+  flags: WeeklyCheckInFlag[];
+  suggestions: WeeklyCheckInSuggestion[];
+  reason: string;
+}
+
+export interface WeeklyCheckInSheetProps {
+  open: boolean;
+  onClose: () => void;
+  result: WeeklyCheckInResult;
+  onApplyTarget?: (kcal: number) => void;
+  onDismiss?: () => void;
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  decrease: 'снизить цель',
+  increase: 'повысить цель',
+  hold: 'оставить',
+  insufficient_data: 'мало данных',
+};
+
+function actionLabel(action: string | null | undefined): string {
+  if (!action) return DASH;
+  return ACTION_LABEL[action] || action;
+}
+
+type TagTone = 'neutral' | 'ok' | 'warn' | 'danger' | 'signal';
+
+function actionTone(action: string | null | undefined): TagTone {
+  if (action === 'decrease' || action === 'increase' || action === 'снизить цель' || action === 'повысить цель') {
+    return 'signal';
+  }
+  if (action === 'hold' || action === 'оставить' || action === 'insufficient_data' || action === 'мало данных') {
+    return 'neutral';
+  }
+  return 'signal';
+}
+
+const CONFIDENCE_META: Record<string, { label: string; tone: TagTone }> = {
+  low: { label: 'низкая', tone: 'warn' },
+  medium: { label: 'средняя', tone: 'signal' },
+  high: { label: 'высокая', tone: 'ok' },
+};
+
+function confidenceMeta(confidence: string | null | undefined): { label: string; tone: TagTone } {
+  if (!confidence) return { label: DASH, tone: 'neutral' };
+  return CONFIDENCE_META[confidence] || { label: confidence, tone: 'neutral' };
+}
+
+const FLAG_META: Record<string, { label: string; tone: TagTone }> = {
+  ok: { label: 'ОК', tone: 'ok' },
+  warn: { label: 'Внимание', tone: 'warn' },
+  danger: { label: 'Риск', tone: 'danger' },
+  info: { label: 'Инфо', tone: 'signal' },
+};
+
+function flagMeta(tone: string | null | undefined): { label: string; tone: TagTone } {
+  if (!tone) return { label: 'Инфо', tone: 'signal' };
+  return FLAG_META[tone] || { label: 'Инфо', tone: 'signal' };
+}
+
+export interface TargetChangeCardProps {
+  currentKcal: number | null;
+  suggestedKcal: number | null;
+  action: string;
+  reason: string;
+  onApply: () => void;
+  onKeep: () => void;
+  canApply?: boolean;
+}
+
+export const TargetChangeCard: React.FC<TargetChangeCardProps> = ({
+  currentKcal,
+  suggestedKcal,
+  action,
+  reason,
+  onApply,
+  onKeep,
+  canApply,
+}) => {
+  const current = kcalOf(currentKcal);
+  const suggested = kcalOf(suggestedKcal);
+  const actionText = actionLabel(action);
+  const reasonText = reason && reason.trim() ? reason : DASH;
+
+  return (
+    <section className="tstudio-weekly-target-card" aria-label="Изменение цели по калориям">
+      <div className="tstudio-weekly-target-head">
+        <span className="tstudio-weekly-target-title">Цель по калориям</span>
+        {actionText !== DASH ? <StatusTag tone={actionTone(action)}>{actionText}</StatusTag> : null}
+      </div>
+
+      <div className="tstudio-weekly-target-flow">
+        <span className="tstudio-weekly-target-current">
+          {current != null ? current : DASH}
+          {current != null ? <small className="tstudio-weekly-target-unit">ккал</small> : null}
+        </span>
+        <span className="tstudio-weekly-target-arrow" aria-hidden="true">
+          →
+        </span>
+        <strong className="tstudio-weekly-target-suggested">
+          {suggested != null ? suggested : DASH}
+          {suggested != null ? <small className="tstudio-weekly-target-unit">ккал</small> : null}
+        </strong>
+      </div>
+
+      <p className="tstudio-weekly-target-reason">{reasonText}</p>
+
+      <ActionRow align="right">
+        <button type="button" className="tstudio-btn" data-kind="ghost" onClick={onKeep}>
+          Оставить
+        </button>
+        <button type="button" className="tstudio-btn" data-kind="primary" disabled={!canApply} onClick={onApply}>
+          Применить
+        </button>
+      </ActionRow>
+    </section>
+  );
+};
+
+export const WeeklyCheckInSheet: React.FC<WeeklyCheckInSheetProps> = ({
+  open,
+  onClose,
+  result,
+  onApplyTarget,
+  onDismiss,
+}) => {
+  const hasData = !!result.hasData;
+  const confidence = confidenceMeta(result.confidence);
+  const suggested = kcalOf(result.suggestedTargetKcal);
+  const current = hasData ? kcalOf(result.avgKcal) : null;
+
+  const trendText = hasData ? fmtSigned(result.weightTrendKgPerWeek, 2) : DASH;
+  const avgKcalText = hasData ? fmtInt(result.avgKcal) : DASH;
+  const avgProteinText = hasData ? fmtInt(result.avgProteinG) : DASH;
+  const balanceText = hasData ? fmtSigned(result.energyBalanceKcalPerDay, 0) : DASH;
+  const etaText = hasData ? fmtNum(result.etaWeeks, 1) : DASH;
+
+  const trainingText = hasData ? fmtWithUnit(kcalOf(result.trainingDayKcal), 'ккал', 0) : DASH;
+  const restText = hasData ? fmtWithUnit(kcalOf(result.restDayKcal), 'ккал', 0) : DASH;
+
+  const metrics: MetricItem[] = [
+    { label: 'Тренд веса', value: trendText, unit: trendText !== DASH ? 'кг/нед' : undefined, hint: 'за неделю' },
+    {
+      label: 'Средние ккал',
+      value: avgKcalText,
+      unit: avgKcalText !== DASH ? 'ккал' : undefined,
+      hint: 'в день',
+    },
+    {
+      label: 'Белок',
+      value: avgProteinText,
+      unit: avgProteinText !== DASH ? 'г' : undefined,
+      hint: 'в день',
+    },
+    {
+      label: 'Энергобаланс',
+      value: balanceText,
+      unit: balanceText !== DASH ? 'ккал/день' : undefined,
+    },
+    { label: 'ETA', value: etaText, unit: etaText !== DASH ? 'нед' : undefined, hint: 'недель до цели' },
+  ];
+
+  const flags = Array.isArray(result.flags) ? result.flags : [];
+  const suggestions = Array.isArray(result.suggestions) ? result.suggestions : [];
+  const reasonText = result.reason && result.reason.trim() ? result.reason : DASH;
+
+  return (
+    <InlineSheet open={open} onClose={onClose} title="Недельный чек-ин" closeLabel="Закрыть">
+      <div className="tstudio-weekly-sheet">
+        <div className="tstudio-weekly-meta">
+          <span className="tstudio-weekly-meta-item">
+            <span className="tstudio-weekly-meta-k">Уверенность</span>
+            <StatusTag tone={confidence.tone}>{confidence.label}</StatusTag>
+          </span>
+          {!hasData ? (
+            <span className="tstudio-weekly-meta-item">
+              <span className="tstudio-weekly-meta-k">Рекомендация</span>
+              <StatusTag tone={actionTone(result.action)}>{actionLabel(result.action)}</StatusTag>
+            </span>
+          ) : null}
+        </div>
+
+        <MetricRow items={metrics} ariaLabel="Показатели недельного чек-ина" />
+
+        {!hasData ? (
+          <>
+            <EmptyState
+              title="Недостаточно данных для чек-ина"
+              hint="Заполняйте дневник питания и вес несколько дней — энергобаланс и новая цель появятся, когда данных станет достаточно."
+            />
+            <p className="tstudio-weekly-reason">{reasonText}</p>
+          </>
+        ) : (
+          <>
+            <TargetChangeCard
+              currentKcal={current}
+              suggestedKcal={suggested}
+              action={result.action}
+              reason={reasonText}
+              onApply={() => {
+                if (suggested != null) onApplyTarget?.(suggested);
+              }}
+              onKeep={() => onDismiss?.()}
+              canApply={suggested != null && !!onApplyTarget}
+            />
+            <div className="tstudio-weekly-split" role="group" aria-label="Цели по дням">
+              <div className="tstudio-weekly-split-item">
+                <span className="tstudio-weekly-split-k">Тренировочный день</span>
+                <span className="tstudio-weekly-split-v">{trainingText}</span>
+              </div>
+              <div className="tstudio-weekly-split-item">
+                <span className="tstudio-weekly-split-k">День отдыха</span>
+                <span className="tstudio-weekly-split-v">{restText}</span>
+              </div>
+            </div>
+          </>
+        )}
+
+        {flags.length > 0 ? (
+          <div className="tstudio-weekly-section">
+            <h4 className="tstudio-weekly-subtitle">Флаги</h4>
+            <ul className="tstudio-weekly-flags">
+              {flags.map((flag) => {
+                const meta = flagMeta(flag.tone);
+                return (
+                  <li key={flag.id} className="tstudio-weekly-flag" data-tone={flag.tone}>
+                    <StatusTag tone={meta.tone}>{meta.label}</StatusTag>
+                    <span className="tstudio-weekly-flag-text">{flag.text}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+
+        {suggestions.length > 0 ? (
+          <div className="tstudio-weekly-section">
+            <h4 className="tstudio-weekly-subtitle">Подсказки</h4>
+            <ul className="tstudio-weekly-suggestions">
+              {suggestions.map((suggestion) => (
+                <li key={suggestion.id}>{suggestion.text}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <ActionRow align="right">
+          {suggested != null && onApplyTarget ? (
+            <button type="button" className="tstudio-btn" data-kind="primary" onClick={() => onApplyTarget(suggested)}>
+              Применить цель
+            </button>
+          ) : null}
+          {onDismiss ? (
+            <button type="button" className="tstudio-btn" onClick={onDismiss}>
+              Оставить как есть
+            </button>
+          ) : null}
+        </ActionRow>
+      </div>
+    </InlineSheet>
+  );
+};
+
+/* ── Микронутриенты ────────────────────────────────────────────────────── */
+
+export type MicronutrientStatus = 'low' | 'ok' | 'high' | 'no_data';
+
+export interface MicronutrientItem {
+  id: string;
+  label: string;
+  unit: string;
+  avg: number;
+  norm: number;
+  pct: number;
+  status: MicronutrientStatus;
+  gap: number;
+  source: string;
+  foods: string[];
+}
+
+export interface MicronutrientReportData {
+  hasData: boolean;
+  days: number;
+  items: MicronutrientItem[];
+  missingData: string[];
+  notes: string[];
+}
+
+export interface MicronutrientReportProps {
+  report: MicronutrientReportData | null;
+  onExplain?: () => void;
+}
+
+const MICRO_STATUS: Record<string, { label: string; tone: TagTone }> = {
+  low: { label: 'ниже нормы', tone: 'warn' },
+  ok: { label: 'норма', tone: 'ok' },
+  high: { label: 'выше верхней границы', tone: 'warn' },
+  no_data: { label: 'нет данных', tone: 'neutral' },
+};
+
+function microStatusMeta(status: string | null | undefined): { label: string; tone: TagTone } {
+  if (!status) return { label: 'нет данных', tone: 'neutral' };
+  return MICRO_STATUS[status] || { label: 'нет данных', tone: 'neutral' };
+}
+
+export const MicronutrientReport: React.FC<MicronutrientReportProps> = ({ report, onExplain }) => {
+  const data = report && report.hasData ? report : null;
+  const missing = report && Array.isArray(report.missingData) ? report.missingData.filter(Boolean) : [];
+  const notes = data && Array.isArray(data.notes) ? data.notes.filter(Boolean) : [];
+  const items = data && Array.isArray(data.items) ? data.items : [];
+  const emptyHint =
+    missing.length > 0
+      ? `Нет данных: ${missing.join(', ')}`
+      : 'Заполните дневник питания — отчёт по витаминам и минералам появится, когда наберутся дни с известным составом.';
+
+  return (
+    <section className="tstudio-weekly-micro" aria-label="Микронутриенты">
+      <StageTitle
+        title="Микронутриенты"
+        hint={data ? `Дней в отчёте: ${data.days}` : 'Витамины и минералы из еды и добавок против норм.'}
+      />
+
+      {!data ? (
+        <EmptyState title="Недостаточно данных по микронутриентам" hint={emptyHint} />
+      ) : (
+        <>
+          {items.length === 0 ? (
+            <EmptyState
+              title="Показателей пока нет"
+              hint="Заполните дневник питания за несколько дней — показатели появятся в отчёте."
+            />
+          ) : (
+            <ul className="tstudio-weekly-micro-list" aria-label="Микронутриенты по показателям">
+              {items.map((item) => {
+                const meta = microStatusMeta(item.status);
+                const noData = item.status === 'no_data';
+                const avgText = noData ? DASH : fmtWithUnit(item.avg, item.unit, 2);
+                const normText = fmtWithUnit(item.norm, item.unit, 2);
+                const pctText = noData ? DASH : `${fmtNum(item.pct, 1)}%`;
+                const gapText = noData ? DASH : fmtWithUnit(item.gap, item.unit, 2);
+                const foods = Array.isArray(item.foods) ? item.foods.filter(Boolean) : [];
+                const sourceText = item.source && item.source.trim() ? item.source : DASH;
+                return (
+                  <li key={item.id} className="tstudio-weekly-micro-item" data-status={item.status}>
+                    <div className="tstudio-weekly-micro-head">
+                      <span className="tstudio-weekly-micro-label">{item.label}</span>
+                      <StatusTag tone={meta.tone}>{meta.label}</StatusTag>
+                    </div>
+
+                    <div className="tstudio-weekly-micro-values">
+                      <div className="tstudio-weekly-micro-cell">
+                        <span className="tstudio-weekly-micro-k">среднее</span>
+                        <span className="tstudio-weekly-micro-v">{avgText}</span>
+                      </div>
+                      <div className="tstudio-weekly-micro-cell">
+                        <span className="tstudio-weekly-micro-k">целевая норма</span>
+                        <span className="tstudio-weekly-micro-v">{normText}</span>
+                      </div>
+                      <div className="tstudio-weekly-micro-cell">
+                        <span className="tstudio-weekly-micro-k">% нормы</span>
+                        <span className="tstudio-weekly-micro-v">{pctText}</span>
+                      </div>
+                    </div>
+
+                    <div className="tstudio-weekly-micro-line">
+                      <span className="tstudio-weekly-micro-k">Разница с нормой</span>
+                      <span className="tstudio-weekly-micro-gap">{gapText}</span>
+                    </div>
+                    <div className="tstudio-weekly-micro-source">Источник: {sourceText}</div>
+                    <div className="tstudio-weekly-micro-foods">
+                      Чем закрыть: {foods.length > 0 ? foods.join(', ') : 'нет подсказок'}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {missing.length > 0 ? <p className="tstudio-weekly-missing">Нет данных: {missing.join(', ')}</p> : null}
+
+          {notes.length > 0 ? (
+            <ul className="tstudio-weekly-notes" aria-label="Примечания к отчёту">
+              {notes.map((note, i) => (
+                <li key={`note-${i}`}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      )}
+
+      {onExplain ? (
+        <ActionRow>
+          <button type="button" className="tstudio-btn" onClick={onExplain}>
+            Как считаются нормы
+          </button>
+        </ActionRow>
+      ) : null}
+    </section>
+  );
+};
+
+/* ── Замеры и прогресс ─────────────────────────────────────────────────── */
+
+export interface MeasurementEntry {
+  date: string;
+  weightKg?: number;
+  waistCm?: number;
+  hipsCm?: number;
+  chestCm?: number;
+  neckCm?: number;
+  armCm?: number;
+  thighCm?: number;
+  bfPercent?: number;
+  photoCount?: number;
+}
+
+export interface MeasurementDraft {
+  date: string;
+  weightKg?: number;
+  waistCm?: number;
+  hipsCm?: number;
+  chestCm?: number;
+  neckCm?: number;
+  armCm?: number;
+  thighCm?: number;
+}
+
+export interface MeasurementsDiaryProps {
+  entries: MeasurementEntry[];
+  heightCm?: number;
+  onAdd?: (entry: MeasurementDraft) => void;
+  onDelete?: (date: string) => void;
+  onExplain?: () => void;
+}
+
+type MeasureField = 'weightKg' | 'waistCm' | 'hipsCm' | 'chestCm' | 'neckCm' | 'armCm' | 'thighCm';
+
+const MEASURE_FIELDS: Array<{ key: MeasureField; label: string; unit: string }> = [
+  { key: 'weightKg', label: 'Вес', unit: 'кг' },
+  { key: 'waistCm', label: 'Талия', unit: 'см' },
+  { key: 'hipsCm', label: 'Бёдра', unit: 'см' },
+  { key: 'chestCm', label: 'Грудь', unit: 'см' },
+  { key: 'neckCm', label: 'Шея', unit: 'см' },
+  { key: 'armCm', label: 'Рука', unit: 'см' },
+  { key: 'thighCm', label: 'Бедро', unit: 'см' },
+];
+
+const EMPTY_MEASURE_VALUES: Record<MeasureField, string> = {
+  weightKg: '',
+  waistCm: '',
+  hipsCm: '',
+  chestCm: '',
+  neckCm: '',
+  armCm: '',
+  thighCm: '',
+};
+
+function finiteMeasure(v: number | undefined): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0;
+}
+
+function waistHeightRatioText(entry: MeasurementEntry, heightCm?: number): string {
+  if (!finiteMeasure(entry.waistCm) || !finiteMeasure(heightCm)) return DASH;
+  const ratio = entry.waistCm / heightCm;
+  return (Math.round(ratio * 100) / 100).toFixed(2).replace('.', ',');
+}
+
+function navyPercentText(entry: MeasurementEntry): string {
+  if (entry.bfPercent == null || typeof entry.bfPercent !== 'number' || !Number.isFinite(entry.bfPercent)) {
+    return DASH;
+  }
+  return `${fmtNum(entry.bfPercent, 1)}%`;
+}
+
+function weightTrendText(entries: MeasurementEntry[]): string | null {
+  const withWeight = entries
+    .filter((entry) => finiteMeasure(entry.weightKg))
+    .slice()
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  if (withWeight.length < 2) return null;
+  const first = withWeight[0].weightKg as number;
+  const last = withWeight[withWeight.length - 1].weightKg as number;
+  return `${fmtSigned(last - first, 2)} кг`;
+}
+
+export const MeasurementsDiary: React.FC<MeasurementsDiaryProps> = ({
+  entries,
+  heightCm,
+  onAdd,
+  onDelete,
+  onExplain,
+}) => {
+  const uid = useId();
+  const dateId = `${uid}-date`;
+  const [date, setDate] = useState<string>(() => todayIso());
+  const [values, setValues] = useState<Record<MeasureField, string>>(() => ({ ...EMPTY_MEASURE_VALUES }));
+  const [error, setError] = useState<string | null>(null);
+
+  const trend = weightTrendText(entries);
+
+  const updateValue = (key: MeasureField, value: string) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+    if (error) setError(null);
+  };
+
+  const handleAdd = () => {
+    const dateTrim = date.trim();
+    if (!isValidIsoDate(dateTrim)) {
+      setError('Укажите корректную дату');
+      return;
+    }
+    const numeric: Partial<Record<MeasureField, number>> = {};
+    let filled = 0;
+    for (const field of MEASURE_FIELDS) {
+      const raw = values[field.key].trim();
+      if (!raw) continue;
+      const parsed = Number(raw.replace(',', '.'));
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        setError('Введите корректное число');
+        return;
+      }
+      numeric[field.key] = parsed;
+      filled += 1;
+    }
+    if (filled === 0) {
+      setError('Добавьте хотя бы один замер');
+      return;
+    }
+    setError(null);
+    const draft: MeasurementDraft = { date: dateTrim, ...numeric };
+    onAdd?.(draft);
+    setValues({ ...EMPTY_MEASURE_VALUES });
+  };
+
+  return (
+    <section className="tstudio-weekly-measures" aria-label="Замеры и прогресс">
+      <StageTitle
+        title="Замеры и прогресс"
+        hint="Вес, обхваты, отношение талии к росту и оценка % жира по Navy — динамика по датам."
+      />
+
+      {entries.length === 0 ? (
+        <EmptyState
+          title="Замеров пока нет"
+          hint="Добавьте первый замер — динамика веса, талия/рост и Navy % появятся здесь."
+        />
+      ) : (
+        <>
+          {trend ? (
+            <p className="tstudio-weekly-measure-trend">
+              <span className="tstudio-weekly-measure-trend-k">Динамика веса</span>
+              <span className="tstudio-weekly-measure-trend-v">{trend}</span>
+            </p>
+          ) : null}
+
+          <ul className="tstudio-weekly-measure-list" aria-label="Записи замеров">
+            {entries.map((entry, index) => {
+              const ratioText = waistHeightRatioText(entry, heightCm);
+              const bfText = navyPercentText(entry);
+              return (
+                <li key={`${entry.date}-${index}`} className="tstudio-weekly-measure-row">
+                  <div className="tstudio-weekly-measure-head">
+                    <time className="tstudio-weekly-measure-date" dateTime={entry.date}>
+                      {fmtDateFull(entry.date)}
+                    </time>
+                    {typeof entry.photoCount === 'number' && entry.photoCount > 0 ? (
+                      <span className="tstudio-weekly-measure-photos">Фото: {entry.photoCount}</span>
+                    ) : null}
+                    {onDelete ? (
+                      <button
+                        type="button"
+                        className="tstudio-btn tstudio-weekly-measure-del"
+                        data-kind="ghost"
+                        onClick={() => onDelete(entry.date)}
+                      >
+                        Удалить
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="tstudio-weekly-measure-grid">
+                    {MEASURE_FIELDS.map((field) => {
+                      const value = entry[field.key];
+                      const has = finiteMeasure(value);
+                      return (
+                        <div key={field.key} className="tstudio-weekly-measure-cell">
+                          <span className="tstudio-weekly-measure-k">{field.label}</span>
+                          <span className="tstudio-weekly-measure-v">{has ? fmtNum(value, 2) : DASH}</span>
+                          {has ? <span className="tstudio-weekly-measure-u">{field.unit}</span> : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="tstudio-weekly-measure-derived">
+                    <div className="tstudio-weekly-measure-derived-item">
+                      <span className="tstudio-weekly-measure-k">Талия/рост</span>
+                      <span className="tstudio-weekly-measure-v">{ratioText}</span>
+                    </div>
+                    <div className="tstudio-weekly-measure-derived-item">
+                      <span className="tstudio-weekly-measure-k">Navy %</span>
+                      <span className="tstudio-weekly-measure-v">{bfText}</span>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
+      {onExplain ? (
+        <ActionRow>
+          <button type="button" className="tstudio-btn" onClick={onExplain}>
+            Как считается?
+          </button>
+        </ActionRow>
+      ) : null}
+
+      {onAdd ? (
+        <div className="tstudio-weekly-measure-form-section">
+          <h4 className="tstudio-weekly-subtitle">Новый замер</h4>
+          <div className="tstudio-weekly-measure-form">
+            <Field label="Дата" htmlFor={dateId}>
+              <input
+                id={dateId}
+                type="date"
+                className="tstudio-input tstudio-weekly-measure-date-input"
+                value={date}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  if (error) setError(null);
+                }}
+              />
+            </Field>
+
+            <div className="tstudio-weekly-measure-form-grid">
+              {MEASURE_FIELDS.map((field) => {
+                const inputId = `${uid}-${field.key}`;
+                return (
+                  <Field key={field.key} label={field.label} htmlFor={inputId}>
+                    <div className="tstudio-weekly-measure-input-wrap">
+                      <input
+                        id={inputId}
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="0.1"
+                        className="tstudio-input tstudio-weekly-measure-input"
+                        value={values[field.key]}
+                        placeholder="—"
+                        onChange={(e) => updateValue(field.key, e.target.value)}
+                      />
+                      <span className="tstudio-weekly-measure-input-unit" aria-hidden="true">
+                        {field.unit}
+                      </span>
+                    </div>
+                  </Field>
+                );
+              })}
+            </div>
+
+            {error ? (
+              <p className="tstudio-weekly-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <ActionRow>
+              <button type="button" className="tstudio-btn" data-kind="primary" onClick={handleAdd}>
+                Добавить замер
+              </button>
+            </ActionRow>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+};
+
+/* ── Фото прогресса ────────────────────────────────────────────────────── */
+
+export interface ProgressPhoto {
+  date: string;
+  label?: string;
+  src?: string;
+}
+
+export interface PhotoTimelineProps {
+  photos: ProgressPhoto[];
+  onAdd?: () => void;
+  onDelete?: (date: string) => void;
+}
+
+export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ photos, onAdd, onDelete }) => (
+  <section className="tstudio-weekly-photos" aria-label="Фото прогресса">
+    <StageTitle title="Фото прогресса" hint="Таймлайн «до/после»: даты, подписи и приватное хранение на устройстве." />
+
+    {onAdd ? (
+      <ActionRow>
+        <button type="button" className="tstudio-btn" data-kind="primary" onClick={onAdd}>
+          Добавить фото
+        </button>
+      </ActionRow>
+    ) : null}
+
+    {photos.length === 0 ? (
+      <EmptyState
+        title="Фото прогресса пока нет"
+        hint="Добавьте первое фото — лента прогресса появится здесь и останется на устройстве."
+      />
+    ) : (
+      <ul className="tstudio-weekly-photo-grid" aria-label="Лента фото прогресса">
+        {photos.map((photo, index) => (
+          <li key={`${photo.date}-${index}`} className="tstudio-weekly-photo-card">
+            {photo.src ? (
+              <img
+                className="tstudio-weekly-photo-img"
+                src={photo.src}
+                alt={photo.label ? `Фото прогресса: ${photo.label}` : `Фото прогресса за ${fmtDateFull(photo.date)}`}
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <div className="tstudio-weekly-photo-placeholder">Фото на устройстве</div>
+            )}
+
+            <div className="tstudio-weekly-photo-meta">
+              <time className="tstudio-weekly-photo-date" dateTime={photo.date}>
+                {fmtDateFull(photo.date)}
+              </time>
+              {photo.label ? <span className="tstudio-weekly-photo-label">{photo.label}</span> : null}
+              {onDelete ? (
+                <button
+                  type="button"
+                  className="tstudio-btn tstudio-weekly-photo-del"
+                  data-kind="ghost"
+                  onClick={() => onDelete(photo.date)}
+                >
+                  Удалить
+                </button>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    )}
+
+    <Note>Фото остаются на устройстве и не отправляются в сеть</Note>
+  </section>
+);
+
+export default WeeklyCheckInSheet;

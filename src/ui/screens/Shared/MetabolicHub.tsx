@@ -85,7 +85,6 @@ import { ruCount, RU_OBSERVATIONS, RU_FORECASTS } from '../../../engines/ru-plur
 import { toDailyLoads, acuteChronicRatio } from '../../../engines/pro/training-load.engine';
 import { mhAlpha, mhColor } from './metabolic-palette';
 import { PopupSelect, PopupNumber } from '../SRCBBScreen_parts/TrainingPopups';
-import { ModernHero } from '../NutritionScreen_parts/nutrition-modern-kit';
 import {
   printPlanHtml,
   shareOrCopyText,
@@ -1156,7 +1155,12 @@ export const MetabolicHub: React.FC = () => {
     };
   }, [hct, hgb, ferritin, gfr, hdlMgDl, ast, alt, plt, tgMgDl2, glucoseMgDl, insulinMuMl, tsh, ft4]);
   const aliveRef = useRef(true);
-  useEffect(() => { aliveRef.current = true; return () => { aliveRef.current = false; }; }, []);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
   const refreshLabs = useCallback(() => {
     const apply = (key: string, setter: (v: number) => void, val?: number) => {
       if (val == null || !Number.isFinite(val)) return;
@@ -1716,7 +1720,10 @@ export const MetabolicHub: React.FC = () => {
   );
   const snapReadyRef = useRef(false);
   useEffect(() => {
-    if (!snapReadyRef.current) { snapReadyRef.current = true; return; }
+    if (!snapReadyRef.current) {
+      snapReadyRef.current = true;
+      return;
+    }
     try {
       localStorage.setItem(SNAP_KEY, JSON.stringify(snapshot));
     } catch {}
@@ -2842,8 +2849,9 @@ export const MetabolicHub: React.FC = () => {
 
   return (
     <div
-      className="nut-metabolic ath-scope"
-      style={{ padding: '10px 8px 18px', color: 'var(--mh-text, #fff)', maxWidth: 780, margin: '0 auto' }}
+      className="nut-metabolic ath-scope tstudio"
+      data-studio="recovery"
+      style={{ padding: '4px 0 18px', color: 'var(--ts-text, var(--mh-text))', maxWidth: 880, margin: '0 auto' }}
     >
       {toast && (
         <div
@@ -2870,11 +2878,16 @@ export const MetabolicHub: React.FC = () => {
           {toast}
         </div>
       )}
-      <ModernHero
-        icon="⚖️"
-        title="Метаболика Pro"
-        subtitle="PRO v4 · Adaptive v3 rolling-28д EMA · MET-60 · CAT2 traffic-light · Пот estimated/BHI · TG/HDL/LAP/VAI · DIAAS · NEAT-профессия · AT-range · DLW ±12%"
-      />
+      <header className="tstudio-masthead" style={{ paddingTop: 0 }}>
+        <div className="tstudio-small tstudio-muted">Интеллект тренировки</div>
+        <h2 className="tstudio-stage-title" style={{ marginTop: 4 }}>
+          Метаболика Pro — {MODE_DEFS.length} калькуляторов
+        </h2>
+        <p className="tstudio-stage-sub">
+          PRO v4 · Adaptive v3 rolling-28д EMA · MET-60 · CAT2 traffic-light · Пот estimated/BHI · TG/HDL/LAP/VAI ·
+          DIAAS · NEAT-профессия · AT-range · DLW ±12%
+        </p>
+      </header>
       <div
         style={{
           ...CARD,
@@ -3194,7 +3207,8 @@ export const MetabolicHub: React.FC = () => {
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6 }}>
           {STEP_DEFS.map((s) => (
-            <button type="button"
+            <button
+              type="button"
               key={s.n}
               onClick={() => goStep(s.n)}
               aria-current={wizardStep === s.n}
@@ -3224,7 +3238,8 @@ export const MetabolicHub: React.FC = () => {
           ))}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => goStep((wizardStep > 1 ? wizardStep - 1 : 1) as 1 | 2 | 3 | 4)}
             disabled={wizardStep === 1}
             className="mh-act"
@@ -3245,7 +3260,8 @@ export const MetabolicHub: React.FC = () => {
           <div style={{ flex: 1, fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.55)', lineHeight: 1.3 }}>
             Шаг {wizardStep} из {STEP_DEFS.length} · {STEP_DEFS[wizardStep - 1].hint}
           </div>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => goStep((wizardStep < 4 ? wizardStep + 1 : 4) as 1 | 2 | 3 | 4)}
             disabled={wizardStep === 4}
             className="mh-act"
@@ -3269,7 +3285,8 @@ export const MetabolicHub: React.FC = () => {
       {/* Натурал / ААС — один переключатель на весь хаб */}
       <div style={{ ...CARD, border: '1px solid rgba(var(--mh-text-rgb), 0.07)', padding: 10 }}>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => setOnAAS(false)}
             aria-pressed={!onAAS}
             className="mh-seg"
@@ -3287,7 +3304,8 @@ export const MetabolicHub: React.FC = () => {
           >
             🌿 Без ААС
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => setOnAAS(true)}
             aria-pressed={onAAS}
             className="mh-seg"
@@ -3481,7 +3499,8 @@ export const MetabolicHub: React.FC = () => {
               ⚡ Пресеты
             </span>
             {MH_PRESETS.map((p) => (
-              <button type="button"
+              <button
+                type="button"
                 key={p.label}
                 onClick={() => applyPreset(p)}
                 className="mh-preset"
@@ -3646,7 +3665,8 @@ export const MetabolicHub: React.FC = () => {
               <div style={{ fontSize: 10, color: 'var(--mh-success, #22c55e)', marginTop: 4 }}>
                 Распознано: {parsedSchedule.map((s) => `${s.key} ${s.hours}ч`).join(', ')} → {scheduleMetHours}{' '}
                 MET-ч/нед → PAL +{(scheduleMetHours * 0.0067).toFixed(2)}{' '}
-                <button type="button"
+                <button
+                  type="button"
                   onClick={() => setMetHoursPerWeek(scheduleMetHours)}
                   className="mh-mini"
                   style={{
@@ -4009,7 +4029,8 @@ export const MetabolicHub: React.FC = () => {
           💦 Пот-тест PRO — ② Активность
         </div>
         <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => setUseMeasuredSweat(true)}
             style={{
               flex: 1,
@@ -4027,7 +4048,8 @@ export const MetabolicHub: React.FC = () => {
           >
             ⚖️ Взвешивание (точно)
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => setUseMeasuredSweat(false)}
             style={{
               flex: 1,
@@ -5080,7 +5102,8 @@ export const MetabolicHub: React.FC = () => {
           </div>
         </div>
         <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button type="button"
+          <button
+            type="button"
             onClick={resetLabs}
             className="mh-act"
             style={{
@@ -5097,7 +5120,8 @@ export const MetabolicHub: React.FC = () => {
           >
             ⟲ Сброс лаб
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={recordHct}
             className="mh-act"
             style={{
@@ -5114,7 +5138,8 @@ export const MetabolicHub: React.FC = () => {
           >
             📌 Записать HCT
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={recordDonation}
             className="mh-act"
             style={{
@@ -5132,7 +5157,8 @@ export const MetabolicHub: React.FC = () => {
             🩸 Донация сегодня
           </button>
           {hctHistory.length > 0 && (
-            <button type="button"
+            <button
+              type="button"
               onClick={removeLastHct}
               className="mh-act"
               aria-label="Удалить последнюю запись HCT"
@@ -5152,7 +5178,8 @@ export const MetabolicHub: React.FC = () => {
             </button>
           )}
           {donationLog.length > 0 && (
-            <button type="button"
+            <button
+              type="button"
               onClick={removeLastDonation}
               className="mh-act"
               aria-label="Удалить последнюю донацию"
@@ -6597,7 +6624,8 @@ export const MetabolicHub: React.FC = () => {
                 </div>
               )}
               <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
-                <button type="button"
+                <button
+                  type="button"
                   onClick={applyKBJU}
                   className="mh-act"
                   style={{
@@ -6615,7 +6643,8 @@ export const MetabolicHub: React.FC = () => {
                 >
                   🍽 Применить к плану питания
                 </button>
-                <button type="button"
+                <button
+                  type="button"
                   onClick={() => {
                     const s = onAAS ? kbju.aas : kbju.nat;
                     const t = `КБЖУ ${s.kcal} Б${s.p} Ж${s.f} У${s.c} (P${s.protPerKg})`;
@@ -7283,7 +7312,8 @@ export const MetabolicHub: React.FC = () => {
                 ))}
               </div>
               <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
-                <button type="button"
+                <button
+                  type="button"
                   onClick={() => {
                     const txt = `HCT ${hematology.hct}% — ${hematology.zoneLabel}. Вода ${hematology.waterTargetMl}мл (${hematology.mlPerKg}мл/кг), ${hematology.ironRecLabel}, ${hematology.donation.text}${donationGuard?.blocked ? ` — повторная сдача не раньше ${donationGuard.readyOn} (прошло ${donationGuard.days} из ${donationGuard.minDays} дн)` : ''}`;
                     void shareOrCopyText('HCT-сводка', txt).then((ok) => showToast(ok ? 'Скопировано: ' + txt : txt));
@@ -7304,7 +7334,8 @@ export const MetabolicHub: React.FC = () => {
                 >
                   ⎘ Копировать сводку
                 </button>
-                <button type="button"
+                <button
+                  type="button"
                   onClick={() => {
                     const payload = {
                       hct: hematology.hct,
@@ -7341,7 +7372,8 @@ export const MetabolicHub: React.FC = () => {
                 </button>
               </div>
               <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
-                <button type="button"
+                <button
+                  type="button"
                   onClick={() => {
                     try {
                       const html = `<!doctype html><html><head><meta charset="utf-8"><title>Гематология — ${hematology.hct ?? '—'}%</title><style>body{font-family:system-ui;padding:24px;color:#111}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:6px 8px;font-size:12px}th{background:#f5f5f5;text-align:left}.badge{padding:2px 6px;border-radius:6px;color:#fff;font-weight:700;font-size:11px}</style></head><body><h1>🩸 Гематокрит — сводка PRO</h1><p>Дата: ${new Date().toLocaleString('ru-RU')} · Вес ${weight}кг · Пол ${sex} · ААС ${onAAS ? aasDose + 'мг' : 'нет'}</p><table><tr><th>Показатель</th><th>Значение</th></tr><tr><td>HCT</td><td><span class="badge" style="background:${hematology.color}">${hematology.hct ?? '—'}% — ${hematology.zoneLabel}</span></td></tr><tr><td>HGB (оценка)</td><td>${hematology.hgbEstimated ?? '—'} г/л</td></tr><tr><td>Вода цель</td><td>${hematology.waterTargetMl} мл (${hematology.mlPerKg} мл/кг) ${hematology.waterAdjMl ? `+${hematology.waterAdjMl} к базе` : ''} · факт ${waterL != null ? `${waterL}л${waterOriginRef.current === 'profile' ? ' (профиль)' : ''}` : 'не задано'}</td></tr><tr><td>Железо</td><td>${hematology.ironRecLabel}</td></tr><tr><td>Донация</td><td>${hematology.donation.text} k=${hematology.donation.k}</td></tr><tr><td>Вязкость</td><td>${hematology.viscosityFlag ? '⚠ гипервязкость' : viscosityNeedsWater ? 'нужна вода (HCT>51)' : 'OK'} · GFR ${gfr ?? '—'} ${hematology.gfrFlag ? '⚠ &lt;60' : ''} · ферритин ${ferritin ?? '—'} ${hematology.ferritinFlag ? '⚠ &lt;30' : ''}</td></tr><tr><td>Питание×гематология</td><td>×${hematology.nutritionMult} · PRAL ${hematology.pralNote}</td></tr></table><h3>Рекомендации</h3><ul>${hematology.recommendations.map((r) => `<li>${r}</li>`).join('')}</ul><p style="font-size:10px;color:#666">Источники: ESC 2023 эритроцитоз &gt;52% (м)/48% (ж), ASA флеботомия &gt;54%, lab-tier-recommendations, PROCEDURE_DB k0.30/0.45. Дисклеймер: не назначение — к гематологу + JAK2 при HCT&gt;52%.</p></body></html>`;
@@ -7370,7 +7402,8 @@ export const MetabolicHub: React.FC = () => {
                 >
                   🖨 Печать / PDF
                 </button>
-                <button type="button"
+                <button
+                  type="button"
                   onClick={() => {
                     try {
                       const data = {

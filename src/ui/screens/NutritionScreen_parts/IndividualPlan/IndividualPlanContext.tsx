@@ -807,8 +807,17 @@ const _DEFAULT_CTX: any = {
   contestPrepPeakOverride: false,
   setContestPrepPeakOverride: () => {},
 };
-const PlanContext = createContext<PlanCtx>(_DEFAULT_CTX as PlanCtx);
+export const PlanContext = createContext<PlanCtx>(_DEFAULT_CTX as PlanCtx);
 export const usePlanCtx = (): PlanCtx => useContext(PlanContext);
+
+/**
+ * Аддитивная фабрика для студийных разделов вне `NutritionPlanScope`:
+ * берёт дефолты панели и переопределяет только нужные поля (профиль/цели).
+ * Поведение `IndividualPlanProvider`/`NutritionPlanScope` не меняется.
+ */
+export function createStandalonePlanCtx(partial: Partial<PlanCtx> = {}): PlanCtx {
+  return { ...(_DEFAULT_CTX as PlanCtx), ...partial } as PlanCtx;
+}
 
 /**
  * P4a: явное решение о втором рецепте (чистая функция, тестируется).

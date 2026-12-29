@@ -36,13 +36,9 @@ const PeriodizationHub = React.lazy(() => import('./PeriodizationHub').then((m) 
 const ExerciseLabMerged = React.lazy(() => import('./ExerciseLabMerged'));
 const TempoTab = React.lazy(() => import('./TempoTab').then((m) => ({ default: m.TempoTab })));
 const JointMasterCard = React.lazy(() => import('./JointMasterCard').then((m) => ({ default: m.JointMasterCard })));
-const MetabolicHub = React.lazy(() => import('../Shared/MetabolicHub').then((m) => ({ default: m.MetabolicHub })));
-const ProteinKidneyPanel = React.lazy(() =>
-  import('../NutritionScreen_parts/ProteinKidneyPanel').then((m) => ({ default: m.ProteinKidneyPanel })),
-);
-const PeriWorkoutCard = React.lazy(() =>
-  import('../NutritionScreen_parts/PeriWorkoutCard').then((m) => ({ default: m.PeriWorkoutCard })),
-);
+const StudioRecoveryMetabolicSection = React.lazy(() => import('./StudioRecoveryMetabolicSection'));
+const StudioProteinKidneySection = React.lazy(() => import('./StudioProteinKidneySection'));
+const StudioPeriMealSection = React.lazy(() => import('./StudioPeriMealSection'));
 const MixHub = React.lazy(() => import('./MixHub').then((m) => ({ default: m.MixHub })));
 
 type StudioSectionOrOverview = StudioSectionId | 'overview';
@@ -130,6 +126,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
   initialSection,
   initialMode,
   initialAnchor,
+  focus,
   requestId = 0,
   division,
   readinessRecovery = 70,
@@ -341,11 +338,11 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
       case 'joints':
         return <JointMasterCard />;
       case 'metabolic':
-        return <MetabolicHub />;
+        return <StudioRecoveryMetabolicSection />;
       case 'protein_kidney':
-        return <ProteinKidneyPanel />;
+        return <StudioProteinKidneySection />;
       case 'peri':
-        return <PeriWorkoutCard />;
+        return <StudioPeriMealSection focus={focus} />;
       case 'mix':
         return <MixHub initialMode={(initialMode as any) || 'training'} />;
       default:
