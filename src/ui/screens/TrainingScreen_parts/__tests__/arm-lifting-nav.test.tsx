@@ -3,6 +3,7 @@ import { render, screen, fireEvent, cleanup, within, waitFor, act } from '@testi
 import { TrainingScreen } from '../../TrainingScreen';
 import { ZONES, zoneForTab } from '../nav';
 import { TAB_LABELS } from '../shared';
+import { allStudioLegacyTabs } from '../training-studios';
 
 afterEach(() => {
   cleanup();
@@ -11,10 +12,12 @@ afterEach(() => {
 describe('diagnostic studio nav: единый вход вместо шести пилюль', () => {
   it('регистрация: Студия в calculators, легаси-вкладки остаются алиасами', () => {
     expect(ZONES.calculators.tabs).toContain('diagnostic_studio');
-    const flat = (ZONES.calculators.categories ?? []).flatMap((c) => c.tabs);
-    expect(flat).toContain('diagnostic_studio');
-    expect(flat).not.toContain('arm_lifting_diagnostics');
-    expect(flat).not.toContain('bb_diagnostics_hub');
+    expect(ZONES.calculators.tabs).toHaveLength(6);
+    expect(ZONES.calculators.categories).toBeUndefined();
+    const all = allStudioLegacyTabs();
+    expect(all).toContain('diagnostic_studio');
+    expect(all).toContain('arm_lifting_diagnostics');
+    expect(all).toContain('bb_diagnostics_hub');
     expect(zoneForTab('diagnostic_studio')).toBe('calculators');
     expect(zoneForTab('arm_lifting_diagnostics')).toBe('calculators');
     expect(zoneForTab('wl_diagnostics_hub')).toBe('calculators');
@@ -30,19 +33,12 @@ describe('diagnostic studio nav: единый вход вместо шести �
     }
     render(<TrainingScreen />);
     fireEvent.click(document.querySelector('.training-hero-zone[data-zone="calculators"]')!);
-    expect(screen.getAllByText('🧭 Студия диагностики').length).toBeGreaterThan(0);
-    const subnavs = Array.from(document.querySelectorAll('.training-subnav'));
-    const pill = subnavs
-      .map((s) => {
-        try {
-          return within(s as HTMLElement).getByText('🧭 Студия диагностики');
-        } catch {
-          return null;
-        }
-      })
-      .find(Boolean);
-    expect(pill).toBeTruthy();
-    fireEvent.click(pill!);
+    // Дашборд — реестр студий; frozen-строка «Студия диагностики» ведёт в студию.
+    const diagRow = document.querySelector('[data-studio-row="diagnostic"]') as HTMLElement | null;
+    expect(diagRow).not.toBeNull();
+    expect(diagRow!.textContent).toContain('Студия диагностики');
+    const openBtn = diagRow!.querySelector('button') as HTMLElement;
+    fireEvent.click(openBtn);
     await waitFor(
       () => {
         expect(document.body.textContent).toContain('Маршрут: от факта к действию');

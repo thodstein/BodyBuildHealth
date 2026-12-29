@@ -31,3 +31,10 @@
 | KDIGO 2024 / CKD-EPI 2021 | клинические рекомендации/формулы | в существующем `protein-kidney-tolerance.engine.ts` | Не новые заимствования — сохраняем существующий доказательный движок |
 
 **Правило:** новые медицинские/числовые пороги добавляются только с проверяемым источником и тестом; идеи из чужих приложений реализуются собственным кодом/дизайном без копирования брендов и логотипов.
+
+## Что реально скопировано в проект (30.12.2026)
+
+- **free-exercise-db** (Unlicense): компактный датасет 897 упражнений перенесён в `src/data/exercise-catalog-v2.json` (поля id/name/force/level/mechanic/equipment/primary/secondary/category/instructions). Картинки/видео источника НЕ копировались; водяных знаков и чужих логотипов нет. Движок: `src/engines/studios/exercise-catalog-v2.engine.ts` (санитизация, дедуп, поиск с RU-алиасами, фильтры, альтернативы).
+- **Собственный код** (написан по идеям open-source, без копирования чужого кода): `src/engines/studios/*` — Strength Profile (агрегат существующих перцентилей приложения, не внешняя норма), e1RM-история/PR, return-to-training (эвристика приложения), weekly-review, load-heatmap, progression-dsl (без eval), quality-diff, workout-import (CSV Strong/Hevy/FitNotes), weekly-checkin (энергобаланс 7700 ккал/кг — стандартное приближение, не медицинская норма), micronutrient-report (NIH ODS / EU NRV 2019), kidney-view-model (KDIGO 2024, PMID 38490803; только представление поверх существующего движка), peri-suggestions (FOOD_DB; ISSN 2021 caffeine 3–6 мг/кг, кап 400 мг/сут), supplement-timeline (mix-evidence-doses/mix-safety-gates), training-nl (shorthand).
+- **UI** новых студий — собственный «Тренировочный журнал мастера» (`TrainingStudio.css`, `StudioKit.tsx`), без брендов/логотипов/строк чужих приложений.
+- **Медицинские/числовые пороги:** используются только существующие доказательные движки/константы либо явно указанные источники (KDIGO 2024, ISSN 2021, NIH ODS/EU NRV 2019); там, где источника нет — честное «нет данных»/«—».

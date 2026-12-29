@@ -154,7 +154,7 @@ export const ImportWizard: React.FC<{ onClose?: () => void; onImported?: (count:
         </div>
       )}
       {imported && (
-        <Note tone="ok">
+        <Note tone="signal">
           Импортировано: {imported.added.length} · дублей пропущено: {imported.duplicates}. Можно отменить кнопкой выше.
         </Note>
       )}
