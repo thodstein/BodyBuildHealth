@@ -7,6 +7,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { setLocale } from '../../../../data/interactions-labels';
+import { clearArmLang, setArmLang } from '../../../../data/arm-i18n';
 import { BiomechanicsArmwrestlingPanel } from '../BiomechanicsArmwrestlingPanel';
 
 vi.mock('three', async () => {
@@ -172,5 +173,71 @@ describe('BiomechanicsArmwrestlingPanel: вкладка «Борьба за ст
     expect(root.textContent).not.toMatch(CYR);
     expect(root.textContent).not.toMatch(/https?:\/\//i);
     expect(root.textContent).not.toMatch(/Open Anatomy|BodyParts3D|CC BY|TalkToFit/i);
+  });
+
+  it('5 про-матчапов, скраббер 0–100%, скорость, тумблер векторов, безопасность плеча и сводка моментов', async () => {
+    const { container } = await openMatch();
+    // 5 пресетов присутствуют и конфигурируют технику/углы.
+    for (const id of [
+      'hook_vs_toproll',
+      'toproll_vs_hook',
+      'open_toproll_kings',
+      'shoulder_press',
+      'flop_wrist_press',
+    ]) {
+      expect(screen.getByTestId(`armw-match-preset-${id}`)).toBeTruthy();
+    }
+    fireEvent.click(screen.getByTestId('armw-match-preset-flop_wrist_press'));
+    expect(screen.getByTestId('armw-match-preset-flop_wrist_press').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('armw-match-preset-summary').textContent).toContain('Флоп-пресс');
+    expect((screen.getByTestId('armw-match-wrist') as HTMLInputElement).value).toBe('-18');
+    expect((screen.getByTestId('armw-match-elbow') as HTMLInputElement).value).toBe('86');
+
+    // Скраббер 0–100% детерминированно перемещает поединок.
+    const scrubber = screen.getByTestId('armw-match-scrubber') as HTMLInputElement;
+    fireEvent.change(scrubber, { target: { value: '60' } });
+    expect(screen.getByTestId('armw-match-status').getAttribute('data-phase')).not.toBe('ready');
+
+    // Выбор скорости 0.25x / 0.5x / 1.0x.
+    fireEvent.click(screen.getByTestId('armw-match-speed-0.25'));
+    expect(screen.getByTestId('armw-match-speed-0.25').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('armw-match-speed-1').getAttribute('aria-pressed')).toBe('false');
+
+    // Тумблер 3D-векторов сил показывает/скрывает легенду векторов.
+    expect(screen.getByTestId('armw-match-vectors-hud')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('armw-match-toggle-vectors'));
+    expect(screen.getByTestId('armw-match-toggle-vectors').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByTestId('armw-match-vectors-hud')).toBeNull();
+    fireEvent.click(screen.getByTestId('armw-match-toggle-vectors'));
+    expect(screen.getByTestId('armw-match-vectors-hud')).toBeTruthy();
+
+    // Индикатор безопасной зоны плечевой кости и дисклеймер.
+    const safety = screen.getByTestId('armw-match-humerus-safety');
+    expect(safety.getAttribute('data-level')).toMatch(/^(safe|caution|danger)$/);
+    expect(safety.textContent).toContain('не медицинский диагноз');
+
+    // Сводка моментов и выравнивания локтя.
+    expect(screen.getByTestId('armw-match-torque-hud')).toBeTruthy();
+    expect(screen.getByTestId('armw-match-pad-status')).toBeTruthy();
+    for (const k of ['back_pressure', 'side_pressure', 'pronators', 'wrist_flexors', 'core_anchor']) {
+      expect(screen.getByTestId(`armw-match-torque-${k}`)).toBeTruthy();
+    }
+
+    // Все кнопки ≥44px.
+    for (const btn of Array.from(container.querySelectorAll('[data-testid="armw-match"] button'))) {
+      const minH = parseFloat((btn as HTMLElement).style.minHeight);
+      if (!Number.isNaN(minH)) expect(minH).toBeGreaterThanOrEqual(44);
+    }
+
+    // EN и ES с активным пресетом, скраббером и зоной риска плечевой кости — 0 кириллицы.
+    setArmLang('en');
+    await waitFor(() => expect(screen.getByTestId('armw-match-presets').textContent).toContain('5 Pro Table Matchups'));
+    expect(screen.getByTestId('armw-match').textContent).not.toMatch(CYR);
+    setArmLang('es');
+    await waitFor(() =>
+      expect(screen.getByTestId('armw-match-presets').textContent).toContain('5 Enfrentamientos Pro de Mesa'),
+    );
+    expect(screen.getByTestId('armw-match').textContent).not.toMatch(CYR);
+    clearArmLang();
   });
 });

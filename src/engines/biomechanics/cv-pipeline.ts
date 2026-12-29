@@ -47,12 +47,13 @@ import {
   type TechniqueSample,
   type TechniqueScore,
 } from './scoring';
-import { torsoLeanDeg } from './simulator';
+import { computeSixPointFootCop, torsoLeanDeg } from './simulator';
 import type {
   Anthropometry,
   DisciplineProfile,
   EquipmentConfig,
   ExerciseBiomechanicsConfig,
+  FootCop6Point,
   InverseDynamicsResult,
   JointKey,
   Plane,
@@ -216,7 +217,13 @@ export interface CvAnalysisResult {
     barTiltMaxDeg: number;
     loadSplit: { leftPct: number; rightPct: number };
   };
-  cop: { alongFootPct: number; heelLoadPct: number; toeLoadPct: number; toeDiveWarning: boolean };
+  cop: {
+    alongFootPct: number;
+    heelLoadPct: number;
+    toeLoadPct: number;
+    toeDiveWarning: boolean;
+    sixPoint: FootCop6Point;
+  };
   warnings: string[];
   telemetryRows: CvTelemetryRow[];
   frameTimestampsMode: 'PTS_VFR';
@@ -1720,11 +1727,21 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
   }
   const meanAlong = copBalances.length ? copBalances.reduce((s, c) => s + c.along, 0) / copBalances.length : 0.5;
   const maxAlong = copBalances.length ? Math.max(...copBalances.map((c) => c.along)) : 0.5;
+  const maxValgusCop = telemetry.reduce((m, fr) => Math.max(m, fr.kneeValgusDeg ?? 0), 0);
+  const maxHeelCop = telemetry.reduce((m, fr) => Math.max(m, fr.heelLiftCm ?? 0), 0);
+  const sixPoint = computeSixPointFootCop({
+    alongFoot01: meanAlong,
+    leftLoadPct: bilateral.loadSplit.leftPct,
+    kneeValgusDeg: maxValgusCop,
+    heelLiftCm: maxHeelCop,
+    stanceWidthM: (a.hipWidthCm ?? 34) / 100,
+  });
   const cop = {
     alongFootPct: round1(meanAlong * 100),
     heelLoadPct: round1((1 - maxAlong) * 100),
     toeLoadPct: round1(maxAlong * 100),
     toeDiveWarning: maxAlong > 0.85,
+    sixPoint,
   };
 
   // 16. Телеметрия CSV-строк.

@@ -37,18 +37,32 @@ import {
   armMatchPose,
   armMatchPower,
   parseArmMatchAngles,
-  stepArmMatch,
   type ArmMatchAngles,
   type ArmMatchLoad,
   type ArmMatchPhase,
   type ArmMatchState,
 } from '../../../engines/arm/arm-table-match.engine';
 import {
+  ARM_FORCE_VECTOR_COLORS,
   ARM_KEY_TO_ATHLETE_MUSCLES,
+  ARM_MATCH_DURATION_SEC,
+  ARM_MATCH_PRESETS,
+  ARM_MATCH_SPEEDS,
   armMatchAthleteDrive,
+  armMatchPresetById,
+  armMatchStateAtTimelinePct,
+  assessArmMatchHumerusSafety,
+  computeArmForceVectors,
+  computeArmTorqueSummary,
   poseArmMatchAthlete,
   prepareArmAthlete,
+  stepArmMatchWithPreset,
   type ArmAthleteRig,
+  type ArmForceVectorKey,
+  type ArmMatchPresetDef,
+  type ArmMatchPresetId,
+  type ArmMatchSpeed,
+  type ArmTorqueGroupKey,
 } from './arm-match-athlete';
 import { ARM_BTN, ARM_BTN_ON, ARM_CARD, ARM_H, ARM_ROW, ARM_SMALL, ARM_TAG } from './BiomechanicsArmPanelShared';
 import './ArmMuscles3D.css';
@@ -106,13 +120,35 @@ const PHASES_EN: Record<ArmMatchPhase, string> = {
   pin_loss: 'Loss (we are pinned)',
 };
 
+const FORCE_VECTOR_LABELS: Record<ArmForceVectorKey, { ru: string; en: string; es: string }> = {
+  back_pressure: { ru: 'Back Pressure (тяга на себя)', en: 'Back Pressure', es: 'Presión atrás (Back Pressure)' },
+  side_pressure: { ru: 'Side Pressure (боковое)', en: 'Side Pressure', es: 'Presión lateral (Side Pressure)' },
+  pronation: { ru: 'Pronation (пронация)', en: 'Pronation', es: 'Pronación' },
+  cupping: { ru: 'Cupping (сгибание кисти)', en: 'Cupping', es: 'Flexión de muñeca (Cupping)' },
+  rising: { ru: 'Rising (подъём костяшек)', en: 'Rising', es: 'Elevación de nudillos (Rising)' },
+};
+
+const TORQUE_GROUP_LABELS: Record<ArmTorqueGroupKey, { ru: string; en: string; es: string }> = {
+  back_pressure: { ru: 'Спина / тяга на себя', en: 'Back pressure / lats', es: 'Espalda / tracción atrás' },
+  side_pressure: { ru: 'Плечо / боковое давление', en: 'Side pressure / shoulder', es: 'Hombro / presión lateral' },
+  pronators: { ru: 'Пронаторы предплечья', en: 'Forearm pronators', es: 'Pronadores del antebrazo' },
+  wrist_flexors: { ru: 'Сгибатели кисти (cup)', en: 'Wrist flexors (cup)', es: 'Flexores de muñeca (cup)' },
+  core_anchor: { ru: 'Кор и якорь корпуса', en: 'Core anchor / trunk', es: 'Core y anclaje del tronco' },
+};
+
 interface AthleteVisual {
   rig: ArmAthleteRig;
   muscleMats: Map<string, THREE.MeshStandardMaterial[]>;
 }
 
 interface SceneApi {
-  applyPose: (state: ArmMatchState, angles: ArmMatchAngles, technique: string) => void;
+  applyPose: (
+    state: ArmMatchState,
+    angles: ArmMatchAngles,
+    technique: string,
+    presetId: ArmMatchPresetId | null,
+    showVectors: boolean,
+  ) => void;
   applyLoads: (loads: readonly ArmMatchLoad[]) => void;
   setActive: (active: boolean) => void;
   dispose: () => void;
@@ -152,6 +188,8 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
   const locale = useArmLang();
   const t = <T,>(ru: T, enVal: T): T => armPick(locale, ru, enVal);
   const loc = (ru: string, enVal: string): string => armLocalize(locale, ru, enVal);
+  const tri = (ru: string, enVal: string, esVal: string): string =>
+    locale === 'es' ? esVal : locale === 'en' ? enVal : ru;
 
   const angles = useMemo(() => parseArmMatchAngles(wristStr, elbowStr, forearmStr), [wristStr, elbowStr, forearmStr]);
   const loads = useMemo(() => armMatchLoads(techniqueId, angles, weakPointId), [techniqueId, angles, weakPointId]);
@@ -160,6 +198,9 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
 
   const [playing, setPlaying] = useState(false);
   const [display, setDisplay] = useState<ArmMatchState>(() => armMatchInitialState());
+  const [speed, setSpeed] = useState<ArmMatchSpeed>(1);
+  const [activePresetId, setActivePresetId] = useState<ArmMatchPresetId | null>(null);
+  const [showVectors, setShowVectors] = useState(true);
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
@@ -171,15 +212,27 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
   const anglesRef = useRef(angles);
   const techniqueRef = useRef(techniqueId);
   const loadsRef = useRef(loads);
+  const speedRef = useRef<ArmMatchSpeed>(speed);
+  const presetRef = useRef<ArmMatchPresetId | null>(activePresetId);
+  const showVectorsRef = useRef(showVectors);
   const lastPaintRef = useRef(0);
 
   powerRef.current = power;
   anglesRef.current = angles;
   techniqueRef.current = techniqueId;
   loadsRef.current = loads;
+  speedRef.current = speed;
+  presetRef.current = activePresetId;
+  showVectorsRef.current = showVectors;
 
   const applyNow = () => {
-    apiRef.current?.applyPose(stateRef.current, anglesRef.current, techniqueRef.current);
+    apiRef.current?.applyPose(
+      stateRef.current,
+      anglesRef.current,
+      techniqueRef.current,
+      presetRef.current,
+      showVectorsRef.current,
+    );
   };
 
   // ── Сцена: стол, стулья, два полных атлета (anatomy_athlete.glb), свет, орбита ─────────────
@@ -433,6 +486,48 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
       danger: { color: '#ef4444', emissive: '#b91c1c' },
     };
 
+    // ── 3D-векторы сил (ArrowHelper, без примитивов тела) и индикатор безопасной зоны плеча ──
+    const vectorGroup = new THREE.Group();
+    scene.add(vectorGroup);
+    const arrowMap = new Map<ArmForceVectorKey, THREE.ArrowHelper>();
+    const VECTOR_KEYS: ArmForceVectorKey[] = ['back_pressure', 'side_pressure', 'pronation', 'cupping', 'rising'];
+    for (const k of VECTOR_KEYS) {
+      const arrow = new THREE.ArrowHelper(
+        new THREE.Vector3(0, 1, 0),
+        new THREE.Vector3(0, GRIP_BASE_Y, 0),
+        0.2,
+        new THREE.Color(ARM_FORCE_VECTOR_COLORS[k]).getHex(),
+        0.055,
+        0.032,
+      );
+      arrowMap.set(k, arrow);
+      vectorGroup.add(arrow);
+    }
+
+    const safetyGroup = new THREE.Group();
+    scene.add(safetyGroup);
+    const haloPts: THREE.Vector3[] = [];
+    const HALO_SEGMENTS = 32;
+    const HALO_RADIUS = 0.125;
+    for (let i = 0; i < HALO_SEGMENTS; i++) {
+      const ang = (i / HALO_SEGMENTS) * Math.PI * 2;
+      haloPts.push(new THREE.Vector3(Math.cos(ang) * HALO_RADIUS, 0, Math.sin(ang) * HALO_RADIUS));
+    }
+    const safetyHaloGeo = new THREE.BufferGeometry().setFromPoints(haloPts);
+    const safetyHaloMat = new THREE.LineBasicMaterial({ color: '#22c55e' });
+    const safetyHalo = new THREE.LineLoop(safetyHaloGeo, safetyHaloMat);
+    safetyHalo.position.set(OWN_PAD.x, PAD_TOP_Y + 0.006, OWN_PAD.z);
+    safetyGroup.add(safetyHalo);
+
+    const safetyAxisGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-0.35, 0.96, -0.26),
+      new THREE.Vector3(OWN_PAD.x, PAD_TOP_Y + 0.015, OWN_PAD.z),
+      new THREE.Vector3(0, GRIP_BASE_Y, 0),
+    ]);
+    const safetyAxisMat = new THREE.LineBasicMaterial({ color: '#22c55e' });
+    const safetyAxisLine = new THREE.Line(safetyAxisGeo, safetyAxisMat);
+    safetyGroup.add(safetyAxisLine);
+
     /**
      * Подсветка мышц (только свой атлет; соперник — нейтральный сине-серый тон):
      *  - слабые точки техники → их мышцы (рука + КОРПУС: back_pressure/core_anchor/side_pressure/
@@ -497,16 +592,31 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     };
 
     /** Цели рук/корпуса для атлета по прогрессу: захват идёт к проигрывающей стороне и вниз. */
-    const applyPoseToScene = (state: ArmMatchState, a: ArmMatchAngles, technique: string) => {
+    const applyPoseToScene = (
+      state: ArmMatchState,
+      a: ArmMatchAngles,
+      technique: string,
+      presetId: ArmMatchPresetId | null,
+      vectorsVisible: boolean,
+    ) => {
       if (!visuals) return;
+      const preset = armMatchPresetById(presetId);
       const pose = armMatchPose(technique, a, state.progress, state.t);
       const p = Math.max(-1, Math.min(1, state.progress));
       const grip = new THREE.Vector3(MATCH_AXIS.x * p * 0.1, GRIP_BASE_Y - Math.abs(p) * 0.15, MATCH_AXIS.z * p * 0.1);
       const energy = Math.max(0, Math.min(1, powerRef.current));
-      const ownDrive = armMatchAthleteDrive(p, pose.wobbleDeg);
+      const baseOwnDrive = armMatchAthleteDrive(p, pose.wobbleDeg);
+      const ownDrive = preset
+        ? {
+            leanDeg: Math.max(4, baseOwnDrive.leanDeg + preset.driveBias.leanDeg),
+            sideBendDeg: Math.max(-8, baseOwnDrive.sideBendDeg + preset.driveBias.sideBendDeg),
+            twistDeg: baseOwnDrive.twistDeg + preset.driveBias.twistDeg,
+            headDeg: baseOwnDrive.headDeg,
+          }
+        : baseOwnDrive;
       const oppDrive = armMatchAthleteDrive(-p, -pose.wobbleDeg);
 
-      poseArmMatchAthlete(visuals.own.rig, {
+      const ownPoseRes = poseArmMatchAthlete(visuals.own.rig, {
         yaw: OWN_YAW,
         seatY: SEAT_Y,
         drive: ownDrive,
@@ -525,11 +635,50 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
         shoulderTarget: new THREE.Vector3(0.35, 0.96, 0.26),
         elbowTarget: new THREE.Vector3(OPP_PAD.x, PAD_TOP_Y + 0.015, OPP_PAD.z),
         handTarget: grip.clone().addScaledVector(MATCH_AXIS, 0.055),
-        armTwistDeg: pose.opp.twistDeg,
-        wristDeg: pose.opp.wristDeg,
+        armTwistDeg: pose.opp.twistDeg + (preset?.oppTwistBiasDeg ?? 0),
+        wristDeg: pose.opp.wristDeg + (preset?.oppWristBiasDeg ?? 0),
         braceHandTarget: new THREE.Vector3(0.435, TABLE_Y + 0.095, -0.025),
         bracePole: new THREE.Vector3(0.78, 0.58, -0.08),
       });
+
+      // Обновление 3D-векторов сил, привязанных к реальным координатам руки.
+      vectorGroup.visible = vectorsVisible;
+      if (vectorsVisible) {
+        const vecs = computeArmForceVectors({
+          techniqueId: technique,
+          angles: a,
+          progress: p,
+          pose: ownPoseRes,
+          presetId,
+        });
+        for (const v of vecs) {
+          const arrow = arrowMap.get(v.key);
+          if (!arrow) continue;
+          arrow.position.set(v.origin[0], v.origin[1], v.origin[2]);
+          arrow.setDirection(new THREE.Vector3(v.dir[0], v.dir[1], v.dir[2]).normalize());
+          arrow.setLength(v.lengthM, Math.min(0.06, v.lengthM * 0.28), 0.032);
+        }
+      }
+
+      // Обновление 3D-индикатора безопасной зоны плечевой кости (educational biomechanics heuristic).
+      const safety = assessArmMatchHumerusSafety({
+        angles: a,
+        progress: p,
+        techniqueId: technique,
+        pose: ownPoseRes,
+        presetId,
+      });
+      const safetyColor = safety.level === 'danger' ? '#ef4444' : safety.level === 'caution' ? '#fbbf24' : '#22c55e';
+      safetyHaloMat.color.set(safetyColor);
+      safetyAxisMat.color.set(safetyColor);
+      const posAttr = safetyAxisGeo.getAttribute('position') as THREE.BufferAttribute;
+      if (posAttr && posAttr.count >= 3) {
+        posAttr.setXYZ(0, ownPoseRes.shoulder[0], ownPoseRes.shoulder[1], ownPoseRes.shoulder[2]);
+        posAttr.setXYZ(1, ownPoseRes.elbow[0], ownPoseRes.elbow[1], ownPoseRes.elbow[2]);
+        posAttr.setXYZ(2, ownPoseRes.hand[0], ownPoseRes.hand[1], ownPoseRes.hand[2]);
+        posAttr.needsUpdate = true;
+      }
+
       const bodyWorking = state.t > 0;
       paintMuscles(loadsRef.current, bodyWorking, energy);
       invalidate();
@@ -654,7 +803,13 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
         for (const orig of originalMaterials) orig.dispose();
         visuals = { own: ownVisual, opp: oppVisual };
 
-        applyPoseToScene(stateRef.current, anglesRef.current, techniqueRef.current);
+        applyPoseToScene(
+          stateRef.current,
+          anglesRef.current,
+          techniqueRef.current,
+          presetRef.current,
+          showVectorsRef.current,
+        );
         setStatus('ready');
       },
       undefined,
@@ -724,6 +879,17 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
           const mats = Array.isArray(m.material) ? m.material : [m.material];
           for (const mm of mats) mm?.dispose?.();
         });
+        for (const arrow of arrowMap.values()) {
+          arrow.line?.geometry?.dispose?.();
+          (arrow.line?.material as THREE.Material | undefined)?.dispose?.();
+          arrow.cone?.geometry?.dispose?.();
+          (arrow.cone?.material as THREE.Material | undefined)?.dispose?.();
+        }
+        arrowMap.clear();
+        safetyHaloGeo.dispose();
+        safetyHaloMat.dispose();
+        safetyAxisGeo.dispose();
+        safetyAxisMat.dispose();
         for (const g of disposable) g.dispose();
         for (const m of materials) m.dispose();
         for (const orig of originalMaterials) orig.dispose();
@@ -755,11 +921,11 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     };
   }, []);
 
-  // Перерисовка позы при смене углов/техники; подсветка нагрузок при смене списка.
+  // Перерисовка позы при смене углов/техники/пресета/векторов; подсветка нагрузок при смене списка.
   useEffect(() => {
     applyNow();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [angles.wrist, angles.elbow, angles.forearm, techniqueId]);
+  }, [angles.wrist, angles.elbow, angles.forearm, techniqueId, activePresetId, showVectors]);
   useEffect(() => {
     apiRef.current?.applyLoads(loads);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -768,7 +934,7 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     apiRef.current?.setActive(active !== false);
   }, [active]);
 
-  // Игровой цикл: детерминированные шаги stepArmMatch по rAF-времени (без Date.now/Math.random).
+  // Игровой цикл: детерминированные шаги stepArmMatchWithPreset по rAF-времени (без Date.now/Math.random).
   useEffect(() => {
     if (!playing) return undefined;
     let raf = 0;
@@ -777,11 +943,17 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     const loop = (ts: number) => {
       if (stopped) return;
       if (last == null) last = ts;
-      const dt = Math.min(0.05, Math.max(0, (ts - last) / 1000));
+      const dt = Math.min(0.05, Math.max(0, (ts - last) / 1000)) * speedRef.current;
       last = ts;
-      const next = stepArmMatch(stateRef.current, dt, powerRef.current);
+      const next = stepArmMatchWithPreset(stateRef.current, dt, powerRef.current, presetRef.current);
       stateRef.current = next;
-      apiRef.current?.applyPose(next, anglesRef.current, techniqueRef.current);
+      apiRef.current?.applyPose(
+        next,
+        anglesRef.current,
+        techniqueRef.current,
+        presetRef.current,
+        showVectorsRef.current,
+      );
       if (ts - lastPaintRef.current >= 80) {
         lastPaintRef.current = ts;
         setDisplay(next);
@@ -831,21 +1003,89 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     applyNow();
   };
 
+  const applyPreset = (preset: ArmMatchPresetDef) => {
+    setPlaying(false);
+    setActivePresetId(preset.id);
+    presetRef.current = preset.id;
+    onTechniqueChange(preset.techniqueId);
+    onWeakPointChange(preset.weakPointId);
+    onAngleChange('wrist', String(preset.angles.wrist));
+    onAngleChange('elbow', String(preset.angles.elbow));
+    onAngleChange('forearm', String(preset.angles.forearm));
+    stateRef.current = armMatchInitialState();
+    setDisplay(stateRef.current);
+  };
+
+  const onScrub = (rawPct: number) => {
+    setPlaying(false);
+    const next = armMatchStateAtTimelinePct(rawPct, powerRef.current, presetRef.current);
+    stateRef.current = next;
+    setDisplay(next);
+    apiRef.current?.applyPose(next, anglesRef.current, techniqueRef.current, presetRef.current, showVectorsRef.current);
+  };
+
   const phaseLabel = (phase: ArmMatchPhase): string => loc(PHASES_RU[phase], PHASES_EN[phase]);
   const techniqueLabel = (id: ArmWrestlingTechniqueId): string =>
     loc(ARM_TECHNIQUE_LABEL[id] ?? id, ARM_TECHNIQUE_LABELS_EN[id] ?? id);
   const weakPointLabel = (wp: ArmWeakPoint): string =>
     loc(ARM_BIOMECH[wp]?.label || wp, ARM_WEAK_POINT_LABELS_EN[wp] || wp);
+  const presetLabel = (p: ArmMatchPresetDef): string => tri(p.labelRu, p.labelEn, p.labelEs);
+  const presetSummary = (p: ArmMatchPresetDef): string => tri(p.summaryRu, p.summaryEn, p.summaryEs);
   const progressPct = Math.round(((display.progress + 1) / 2) * 100);
+  const timelinePct =
+    display.phase === 'pin_win' || display.phase === 'pin_loss'
+      ? 100
+      : Math.max(0, Math.min(100, Math.round((display.t / ARM_MATCH_DURATION_SEC) * 100)));
   const rawJoint = angleJointForWeakPoint(weakPointId);
   const selectedJoint = rawJoint === 'wrist' || rawJoint === 'elbow' || rawJoint === 'forearm' ? rawJoint : null;
   const selectedRange = ARM_BIOMECH[weakPointId]?.angleRangeDeg;
   const fixTarget = selectedJoint && selectedRange ? Math.round((selectedRange[0] + selectedRange[1]) / 2) : null;
 
   // Поза корпуса для HUD (та же детерминированная функция, что и в 3D): корпус работает в борьбе.
+  const activePreset = armMatchPresetById(activePresetId);
   const wobble = Math.sin(display.t * 5.2) * 3.5 * (1 - Math.min(1, Math.abs(display.progress)));
-  const ownDrive = armMatchAthleteDrive(display.progress, wobble);
+  const baseOwnDrive = armMatchAthleteDrive(display.progress, wobble);
+  const ownDrive = activePreset
+    ? {
+        leanDeg: Math.max(4, baseOwnDrive.leanDeg + activePreset.driveBias.leanDeg),
+        sideBendDeg: Math.max(-8, baseOwnDrive.sideBendDeg + activePreset.driveBias.sideBendDeg),
+        twistDeg: baseOwnDrive.twistDeg + activePreset.driveBias.twistDeg,
+        headDeg: baseOwnDrive.headDeg,
+      }
+    : baseOwnDrive;
   const oppDrive = armMatchAthleteDrive(-display.progress, -wobble);
+
+  const forceVectors = useMemo(
+    () =>
+      computeArmForceVectors({
+        techniqueId,
+        angles,
+        progress: display.progress,
+        presetId: activePresetId,
+      }),
+    [techniqueId, angles, display.progress, activePresetId],
+  );
+  const humerusSafety = useMemo(
+    () =>
+      assessArmMatchHumerusSafety({
+        angles,
+        progress: display.progress,
+        techniqueId,
+        presetId: activePresetId,
+      }),
+    [angles, display.progress, techniqueId, activePresetId],
+  );
+  const torqueSummary = useMemo(
+    () =>
+      computeArmTorqueSummary({
+        techniqueId,
+        angles,
+        progress: display.progress,
+        loads,
+        presetId: activePresetId,
+      }),
+    [techniqueId, angles, display.progress, loads, activePresetId],
+  );
 
   const fallbackReason = loc(
     unavailable === 'webgl_missing'
@@ -930,6 +1170,225 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
         </div>
       </div>
 
+      {/* ── 5 Pro Matchup Presets ──────────────────────────────────────────────── */}
+      <div style={{ marginTop: 8 }} data-testid="armw-match-presets">
+        <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
+          {tri('⚡ 5 Про-матчапов стола', '⚡ 5 Pro Table Matchups', '⚡ 5 Enfrentamientos Pro de Mesa')}
+        </div>
+        <div
+          style={ARM_ROW}
+          role="group"
+          aria-label={tri('Про-матчапы армрестлинга', 'Armwrestling pro matchups', 'Enfrentamientos pro de pulso')}
+        >
+          {ARM_MATCH_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              data-testid={`armw-match-preset-${preset.id}`}
+              aria-pressed={activePresetId === preset.id}
+              style={activePresetId === preset.id ? ARM_BTN_ON : ARM_BTN}
+              onClick={() => applyPreset(preset)}
+            >
+              {presetLabel(preset)}
+            </button>
+          ))}
+        </div>
+        {activePreset && (
+          <div data-testid="armw-match-preset-summary" style={{ ...ARM_SMALL, marginTop: 4 }}>
+            <b>{presetLabel(activePreset)}:</b> {presetSummary(activePreset)}
+          </div>
+        )}
+      </div>
+
+      {/* ── 3D-векторы сил и зона безопасности плечевой кости (HUD) ────────────── */}
+      <div style={{ ...ARM_ROW, marginTop: 8 }}>
+        <button
+          type="button"
+          data-testid="armw-match-toggle-vectors"
+          aria-pressed={showVectors}
+          style={showVectors ? ARM_BTN_ON : ARM_BTN}
+          onClick={() => setShowVectors((v) => !v)}
+        >
+          {showVectors
+            ? tri('↗ 3D-векторы сил: вкл', '↗ 3D Force Vectors: ON', '↗ Vectores de fuerza 3D: SÍ')
+            : tri('↗ 3D-векторы сил: выкл', '↗ 3D Force Vectors: OFF', '↗ Vectores de fuerza 3D: NO')}
+        </button>
+      </div>
+      {showVectors && (
+        <div
+          data-testid="armw-match-vectors-hud"
+          style={{
+            ...ARM_ROW,
+            marginTop: 6,
+            padding: '6px 8px',
+            borderRadius: 10,
+            background: 'var(--surface-2, rgba(255,255,255,0.04))',
+          }}
+        >
+          {forceVectors.map((vec) => (
+            <span
+              key={vec.key}
+              data-testid={`armw-match-vec-${vec.key}`}
+              data-magnitude={Math.round(vec.magnitude * 100)}
+              style={{ ...ARM_TAG, borderColor: vec.colorHex, color: 'var(--text, #f8fafc)' }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  display: 'inline-block',
+                  width: 8,
+                  height: 8,
+                  borderRadius: 999,
+                  background: vec.colorHex,
+                  marginRight: 5,
+                }}
+              />
+              {tri(FORCE_VECTOR_LABELS[vec.key].ru, FORCE_VECTOR_LABELS[vec.key].en, FORCE_VECTOR_LABELS[vec.key].es)} ·{' '}
+              {Math.round(vec.magnitude * 100)}%
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* ── Humerus Safety Zone Indicator (educational biomechanics heuristic) ── */}
+      <div
+        data-testid="armw-match-humerus-safety"
+        data-level={humerusSafety.level}
+        data-risk={humerusSafety.riskScore}
+        aria-live="polite"
+        style={{
+          ...ARM_SMALL,
+          marginTop: 8,
+          padding: '8px 10px',
+          borderRadius: 10,
+          border: `1px solid ${
+            humerusSafety.level === 'danger' ? '#ef4444' : humerusSafety.level === 'caution' ? '#fbbf24' : '#22c55e'
+          }`,
+          background: 'var(--surface-2, rgba(255,255,255,0.04))',
+        }}
+      >
+        <div style={{ ...ARM_ROW, justifyContent: 'space-between' }}>
+          <b
+            style={{
+              color:
+                humerusSafety.level === 'danger'
+                  ? '#ef4444'
+                  : humerusSafety.level === 'caution'
+                    ? '#fbbf24'
+                    : '#22c55e',
+            }}
+          >
+            {humerusSafety.level === 'danger'
+              ? tri(
+                  '⚠ Зона риска плечевой кости (break-arm plane)',
+                  '⚠ Humerus Danger Zone (break-arm plane)',
+                  '⚠ Zona de riesgo humeral (plano break-arm)',
+                )
+              : humerusSafety.level === 'caution'
+                ? tri(
+                    '△ Зона внимания оси плечевой кости',
+                    '△ Humerus Axis Caution Zone',
+                    '△ Zona de precaución del eje humeral',
+                  )
+                : tri(
+                    '✓ Безопасная зона оси плечевой кости',
+                    '✓ Safe Humerus Axis Zone',
+                    '✓ Zona segura del eje humeral',
+                  )}
+          </b>
+          <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
+            {tri('индекс риска', 'risk index', 'índice de riesgo')} {humerusSafety.riskScore}/100 ·{' '}
+            {tri('локоть', 'elbow', 'codo')} {humerusSafety.elbowAngleDeg}°
+          </span>
+        </div>
+        <div style={{ marginTop: 3 }}>
+          {(locale === 'es'
+            ? humerusSafety.reasonsEs
+            : locale === 'en'
+              ? humerusSafety.reasonsEn
+              : humerusSafety.reasonsRu
+          ).join(' · ')}
+        </div>
+        <div style={{ marginTop: 2, opacity: 0.85 }}>
+          {tri(
+            'Учебная биомеханическая эвристика, не медицинский диагноз.',
+            'Educational biomechanics heuristic, not a medical diagnosis.',
+            'Heurística biomecánica educativa, no es diagnóstico médico.',
+          )}
+        </div>
+      </div>
+
+      {/* ── Live Biomechanics Torque & Leverage Summary HUD ──────────────────── */}
+      <div
+        data-testid="armw-match-torque-hud"
+        data-leverage={torqueSummary.leverageIndex.toFixed(2)}
+        style={{
+          ...ARM_SMALL,
+          marginTop: 8,
+          padding: '8px 10px',
+          borderRadius: 10,
+          background: 'var(--surface-2, rgba(255,255,255,0.04))',
+        }}
+      >
+        <div style={{ ...ARM_ROW, justifyContent: 'space-between', marginBottom: 4 }}>
+          <b style={{ color: 'var(--text, #f8fafc)' }}>
+            {tri(
+              '⚙ Сводка моментов и рычага (корпус / рука)',
+              '⚙ Torque & Leverage Summary (trunk / arm)',
+              '⚙ Resumen de torque y palanca (tronco / brazo)',
+            )}
+          </b>
+          <span
+            data-testid="armw-match-pad-status"
+            data-aligned={torqueSummary.elbowPadAligned ? 'true' : 'false'}
+            style={{ color: torqueSummary.elbowPadAligned ? '#22c55e' : '#f59e0b', fontWeight: 700 }}
+          >
+            {torqueSummary.elbowPadAligned
+              ? tri(
+                  `✓ Локоть на подушке (дрейф ${torqueSummary.elbowPadDriftCm} см)`,
+                  `✓ Elbow aligned on pad (drift ${torqueSummary.elbowPadDriftCm} cm)`,
+                  `✓ Codo alineado en almohadilla (deriva ${torqueSummary.elbowPadDriftCm} cm)`,
+                )
+              : tri(
+                  `⚠ Смещение локтя (${torqueSummary.elbowPadDriftCm} см)`,
+                  `⚠ Elbow off pad (${torqueSummary.elbowPadDriftCm} cm)`,
+                  `⚠ Codo fuera de almohadilla (${torqueSummary.elbowPadDriftCm} cm)`,
+                )}{' '}
+            · {tri('рычаг', 'leverage', 'palanca')} {torqueSummary.leverageIndex.toFixed(2)}×
+          </span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 6 }}>
+          {torqueSummary.groups.map((g) => {
+            const barColor = g.level === 'danger' ? '#ef4444' : g.level === 'warn' ? '#fbbf24' : '#22c55e';
+            return (
+              <div
+                key={g.key}
+                data-testid={`armw-match-torque-${g.key}`}
+                data-load={g.loadPct}
+                style={{
+                  padding: '5px 7px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.1))',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
+                  <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
+                    {tri(TORQUE_GROUP_LABELS[g.key].ru, TORQUE_GROUP_LABELS[g.key].en, TORQUE_GROUP_LABELS[g.key].es)}
+                  </span>
+                  <span style={{ color: barColor, fontWeight: 800 }}>{g.loadPct}%</span>
+                </div>
+                <div
+                  aria-hidden="true"
+                  style={{ height: 5, borderRadius: 999, background: 'rgba(148,163,184,0.25)', marginTop: 4 }}
+                >
+                  <div style={{ height: 5, borderRadius: 999, width: `${g.loadPct}%`, background: barColor }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* ── Техника и слабая точка ─────────────────────────────────────────────── */}
       <div style={{ ...ARM_ROW, marginTop: 8 }} role="group" aria-label={t('Техника борьбы', 'Match technique')}>
         {TECH_ORDER.map((id) => (
@@ -939,7 +1398,11 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
             data-testid={`armw-match-tech-${id}`}
             aria-pressed={techniqueId === id}
             style={techniqueId === id ? ARM_BTN_ON : ARM_BTN}
-            onClick={() => onTechniqueChange(id)}
+            onClick={() => {
+              setActivePresetId(null);
+              presetRef.current = null;
+              onTechniqueChange(id);
+            }}
           >
             {techniqueLabel(id)}
           </button>
@@ -1022,6 +1485,54 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
           <button type="button" data-testid="armw-match-reset" style={ARM_BTN} onClick={resetMatch}>
             {t('Сброс', 'Reset')}
           </button>
+        </div>
+
+        {/* ── Интерактивный таймлайн-скраббер (0–100%) и скорость (0.25x | 0.5x | 1.0x) ── */}
+        <div style={{ marginTop: 8 }} data-testid="armw-match-timeline-controls">
+          <label style={{ display: 'block' }}>
+            <span style={ARM_SMALL}>
+              {tri(
+                'Таймлайн поединка (0–100%)',
+                'Match timeline scrubber (0–100%)',
+                'Línea de tiempo del combate (0–100%)',
+              )}
+              : <b>{timelinePct}%</b> · {display.t.toFixed(1)} {tri('с', 's', 's')}
+            </span>
+            <input
+              type="range"
+              data-testid="armw-match-scrubber"
+              aria-label={tri(
+                'Таймлайн поединка, %',
+                'Match timeline scrubber, %',
+                'Control de línea de tiempo del combate, %',
+              )}
+              min={0}
+              max={100}
+              step={1}
+              value={timelinePct}
+              onChange={(e) => onScrub(Number(e.target.value))}
+              style={{ width: '100%', minHeight: 44, accentColor: '#38bdf8' }}
+            />
+          </label>
+          <div
+            style={{ ...ARM_ROW, marginTop: 4 }}
+            role="group"
+            aria-label={tri('Скорость симуляции', 'Simulation speed', 'Velocidad de simulación')}
+          >
+            <span style={ARM_SMALL}>{tri('Скорость:', 'Speed:', 'Velocidad:')}</span>
+            {ARM_MATCH_SPEEDS.map((sp) => (
+              <button
+                key={sp}
+                type="button"
+                data-testid={`armw-match-speed-${sp}`}
+                aria-pressed={speed === sp}
+                style={speed === sp ? ARM_BTN_ON : ARM_BTN}
+                onClick={() => setSpeed(sp)}
+              >
+                {sp === 1 ? '1.0x' : `${sp}x`}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

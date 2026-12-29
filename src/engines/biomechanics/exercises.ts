@@ -4,6 +4,7 @@
  * (сохранение пользовательских пресетов в локальный JSON-ключ).
  */
 import raw from '../../data/biomechanics/exercises.json';
+import { resolveAnyExerciseToBiomechConfig, resolveKnownCatalogExerciseToBiomechConfig } from './catalog-3d-adapter';
 import type { DisciplineProfile, ExerciseBiomechanicsConfig, JointKey, LoadSourceType, Plane } from './types';
 
 const CATALOG_KEY = 'he_biomech_custom_exercises_v1';
@@ -94,7 +95,14 @@ export function getExerciseCatalog(): ExerciseBiomechanicsConfig[] {
 }
 
 export function getExerciseBySlug(slug: string): ExerciseBiomechanicsConfig | undefined {
-  return getExerciseCatalog().find((e) => e.slug === slug);
+  const direct = getExerciseCatalog().find((e) => e.slug === slug);
+  if (direct) return direct;
+  return resolveKnownCatalogExerciseToBiomechConfig(slug);
+}
+
+/** Возвращает конфигурацию из каталога или гарантированно синтезирует её для любого slug/catalogId. */
+export function getExerciseOrSynthesizeBySlug(slug: string): ExerciseBiomechanicsConfig {
+  return getExerciseBySlug(slug) ?? resolveAnyExerciseToBiomechConfig(slug);
 }
 
 export function getExerciseById(id: string): ExerciseBiomechanicsConfig | undefined {

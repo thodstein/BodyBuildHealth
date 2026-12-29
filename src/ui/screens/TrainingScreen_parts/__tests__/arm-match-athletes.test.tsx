@@ -15,14 +15,22 @@ import { clearArmLang, setArmLang } from '../../../../data/arm-i18n';
 import { setLocale } from '../../../../data/interactions-labels';
 import {
   ARM_KEY_TO_ATHLETE_MUSCLES,
+  ARM_MATCH_PRESETS,
   ARM_TRUNK_MUSCLE_KEYS,
   armAthleteMusclesForKey,
   armAthleteMusclesForKeys,
   armMatchAthleteDrive,
+  armMatchPresetById,
+  armMatchStateAtTimelinePct,
+  assessArmMatchHumerusSafety,
+  computeArmForceVectors,
+  computeArmTorqueSummary,
   poseArmMatchAthlete,
   prepareArmAthlete,
+  stepArmMatchWithPreset,
   type ArmAthleteRig,
 } from '../arm-match-athlete';
+import { armMatchInitialState, armMatchLoads } from '../../../../engines/arm/arm-table-match.engine';
 import { ArmWrestlingMatch3D } from '../ArmWrestlingMatch3D';
 
 vi.mock('three', async () => {
@@ -325,5 +333,118 @@ describe('ArmWrestlingMatch3D: HUD корпуса, RU/EN/ES', () => {
     expect(container.querySelector('[data-testid="armw-match"]')?.textContent).not.toMatch(CYR);
     expect(container.querySelector('[data-testid="armw-match"]')?.textContent).toContain('LUCHA 3D NO DISPONIBLE');
     unmount();
+  });
+});
+
+describe('Pro Matchup Presets, Scrubber, 3D Force Vectors, Humerus Safety & Torque HUD', () => {
+  it('5 про-пресетов детерминированы, без кириллицы в EN/ES и дают реалистичную динамику скраббера', () => {
+    expect(ARM_MATCH_PRESETS.map((p) => p.id)).toEqual([
+      'hook_vs_toproll',
+      'toproll_vs_hook',
+      'open_toproll_kings',
+      'shoulder_press',
+      'flop_wrist_press',
+    ]);
+    for (const preset of ARM_MATCH_PRESETS) {
+      expect(armMatchPresetById(preset.id)).toEqual(preset);
+      expect(preset.labelEn).not.toMatch(CYR);
+      expect(preset.labelEs).not.toMatch(CYR);
+      expect(preset.summaryEn).not.toMatch(CYR);
+      expect(preset.summaryEs).not.toMatch(CYR);
+      const s0 = armMatchStateAtTimelinePct(0, 0.7, preset.id);
+      const s50a = armMatchStateAtTimelinePct(50, 0.7, preset.id);
+      const s50b = armMatchStateAtTimelinePct(50, 0.7, preset.id);
+      expect(s0).toEqual(armMatchInitialState());
+      expect(s50a).toEqual(s50b);
+      expect(s50a.t).toBeGreaterThan(0);
+      expect(s50a.phase).not.toBe('ready');
+      const stepped = stepArmMatchWithPreset(s0, 0.05, 0.7, preset.id);
+      expect(stepped.t).toBeCloseTo(0.05, 5);
+    }
+    expect(armMatchPresetById(null)).toBeNull();
+  });
+
+  it('computeArmForceVectors: 5 векторов привязаны к позе, нормированы и реагируют на технику', () => {
+    const pose = {
+      shoulder: [-0.35, 0.96, -0.26] as [number, number, number],
+      elbow: [-0.17, 0.785, -0.1] as [number, number, number],
+      hand: [0, 0.97, 0] as [number, number, number],
+    };
+    const top = computeArmForceVectors({
+      techniqueId: 'toproll',
+      angles: { wrist: 5, elbow: 108, forearm: 120 },
+      progress: 0.2,
+      pose,
+      presetId: 'toproll_vs_hook',
+    });
+    const press = computeArmForceVectors({
+      techniqueId: 'press',
+      angles: { wrist: 16, elbow: 90, forearm: 104 },
+      progress: 0.3,
+      pose,
+      presetId: 'shoulder_press',
+    });
+    expect(top.map((v) => v.key)).toEqual(['back_pressure', 'side_pressure', 'pronation', 'cupping', 'rising']);
+    for (const v of [...top, ...press]) {
+      expect(v.magnitude).toBeGreaterThanOrEqual(0);
+      expect(v.magnitude).toBeLessThanOrEqual(1);
+      expect(v.lengthM).toBeGreaterThan(0.1);
+      const dirLen = Math.hypot(v.dir[0], v.dir[1], v.dir[2]);
+      expect(dirLen).toBeCloseTo(1, 2);
+    }
+    const topPron = top.find((v) => v.key === 'pronation')!.magnitude;
+    const pressSide = press.find((v) => v.key === 'side_pressure')!.magnitude;
+    expect(topPron).toBeGreaterThan(0.6);
+    expect(pressSide).toBeGreaterThan(0.75);
+  });
+
+  it('assessArmMatchHumerusSafety: отличает безопасную ось от опасной break-arm плоскости', () => {
+    const safe = assessArmMatchHumerusSafety({
+      angles: { wrist: 12, elbow: 105, forearm: 95 },
+      progress: 0.2,
+      techniqueId: 'hook',
+    });
+    expect(safe.level).toBe('safe');
+    expect(safe.elbowOnPad).toBe(true);
+    expect(safe.reasonsEn.join(' ')).not.toMatch(CYR);
+    expect(safe.reasonsEs.join(' ')).not.toMatch(CYR);
+
+    const danger = assessArmMatchHumerusSafety({
+      angles: { wrist: -20, elbow: 75, forearm: 120 },
+      progress: -0.65,
+      techniqueId: 'press',
+      presetId: 'flop_wrist_press',
+    });
+    expect(danger.level).toBe('danger');
+    expect(danger.riskScore).toBeGreaterThanOrEqual(65);
+    expect(danger.reasonsRu.length).toBeGreaterThanOrEqual(2);
+    expect(danger.reasonsEn.join(' ')).not.toMatch(CYR);
+    expect(danger.reasonsEs.join(' ')).not.toMatch(CYR);
+  });
+
+  it('computeArmTorqueSummary: возвращает 5 звеньев, статус подушки и индекс рычага', () => {
+    const angles = { wrist: 15, elbow: 100, forearm: 80 };
+    const loads = armMatchLoads('hook', angles, 'cup_start');
+    const summary = computeArmTorqueSummary({
+      techniqueId: 'hook',
+      angles,
+      progress: 0.3,
+      loads,
+      presetId: 'hook_vs_toproll',
+    });
+    expect(summary.groups.map((g) => g.key)).toEqual([
+      'back_pressure',
+      'side_pressure',
+      'pronators',
+      'wrist_flexors',
+      'core_anchor',
+    ]);
+    for (const g of summary.groups) {
+      expect(g.loadPct).toBeGreaterThanOrEqual(0);
+      expect(g.loadPct).toBeLessThanOrEqual(100);
+    }
+    expect(summary.leverageIndex).toBeGreaterThanOrEqual(0.5);
+    expect(summary.leverageIndex).toBeLessThanOrEqual(1.5);
+    expect(typeof summary.elbowPadAligned).toBe('boolean');
   });
 });

@@ -1332,6 +1332,12 @@ describe('BiomechanicsMotionSim — библиотека MovementSimSpec (сел
     'barbell_curl_standing',
     'snatch',
     'clean_and_jerk',
+    'leg_press_45',
+    'hip_thrust_barbell',
+    'cable_crossover_fly',
+    'triceps_pushdown_cable',
+    'armwrestling_toproll_right',
+    'armwrestling_hook_right',
   ] as const;
   const STRAIGHT_PUNCH_TITLE = 'Прямой удар правой рукой (cross) — полная кинематическая цепь';
   const SQUAT_TITLE = 'Приседание со штангой на спине (High-Bar) — полная кинематическая цепь';
@@ -1501,11 +1507,11 @@ describe('BiomechanicsMotionSim — библиотека MovementSimSpec (сел
     fireEvent.keyDown(listbox, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(option('step_up_right'));
     fireEvent.keyDown(listbox, { key: 'End' });
-    expect(document.activeElement).toBe(option('clean_and_jerk'));
+    expect(document.activeElement).toBe(option('armwrestling_hook_right'));
     fireEvent.keyDown(listbox, { key: 'Home' });
     expect(document.activeElement).toBe(option('straight_punch_right'));
     fireEvent.keyDown(listbox, { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(option('clean_and_jerk'));
+    expect(document.activeElement).toBe(option('armwrestling_hook_right'));
 
     // Escape закрывает список и возвращает фокус на trigger.
     fireEvent.keyDown(listbox, { key: 'Escape' });
@@ -1893,7 +1899,7 @@ describe('BiomechanicsMotionSim — RU/EN итерации 17 (методика,
 const MOTION_SPEC_DIR = path.resolve(__dirname, '..', '..', '..', '..', 'data', 'biomechanics', 'motion-sim');
 const CYRILLIC_RE = /[А-Яа-яЁё]/;
 
-describe('BiomechanicsMotionSim — EN примечаний пучков, ошибок симуляции и 18 спек (итерация 18)', () => {
+describe('BiomechanicsMotionSim — EN примечаний пучков, ошибок симуляции и 24 спек (итерация 18)', () => {
   beforeEach(() => {
     setLocale('ru');
   });
@@ -1902,9 +1908,9 @@ describe('BiomechanicsMotionSim — EN примечаний пучков, оши
     setLocale('ru');
   });
 
-  it('MOTION_MUSCLE_NOTE_EN покрывает все уникальные muscles[].note из 18 JSON-спек: EN без кириллицы, proposed-суффикс, RU passthrough, unknown/prototype → fallback', () => {
+  it('MOTION_MUSCLE_NOTE_EN покрывает все уникальные muscles[].note из 24 JSON-спек: EN без кириллицы, proposed-суффикс, RU passthrough, unknown/prototype → fallback', () => {
     const files = fs.readdirSync(MOTION_SPEC_DIR).filter((f) => f.endsWith('.spec.json'));
-    expect(files.length).toBeGreaterThanOrEqual(18);
+    expect(files.length).toBeGreaterThanOrEqual(24);
     const notes: string[] = [];
     for (const file of files) {
       const raw = JSON.parse(fs.readFileSync(path.join(MOTION_SPEC_DIR, file), 'utf8')) as {
@@ -2004,10 +2010,10 @@ describe('BiomechanicsMotionSim — EN примечаний пучков, оши
     unmount();
   });
 
-  it('EN: все 18 спек библиотеки без кириллицы в titleEn/фазах/modelNote/phaseLabel/method и note пучков', () => {
+  it('EN: все 24 спеки библиотеки без кириллицы в titleEn/фазах/modelNote/phaseLabel/method и note пучков', () => {
     setLocale('en');
     const files = fs.readdirSync(MOTION_SPEC_DIR).filter((f) => f.endsWith('.spec.json'));
-    expect(files.length).toBeGreaterThanOrEqual(18);
+    expect(files.length).toBeGreaterThanOrEqual(24);
     const { container } = render(<BiomechanicsMotionSim />);
 
     for (const file of files) {

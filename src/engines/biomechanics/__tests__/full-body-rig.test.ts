@@ -207,7 +207,7 @@ describe('full-body rig: 35 bones / 107 muscle bundles (anatomy_athlete.glb + ma
     }
   });
 
-  it('equipment_atlas.glb is a valid glTF 2.0 with all 17 apparatus nodes, zero primitives, and <= 8 MB', () => {
+  it('equipment_atlas.glb is a valid glTF 2.0 with all 28 apparatus nodes, zero primitives, 0 flipped rigid tris, and <= 11 MB', () => {
     const equipmentGlb = new Uint8Array(readFileSync(EQUIPMENT_PATH));
     expect(validateGlbBufferLayout(equipmentGlb)).toEqual([]);
     const summary = readGlbSummary(equipmentGlb);
@@ -232,6 +232,17 @@ describe('full-body rig: 35 bones / 107 muscle bundles (anatomy_athlete.glb + ma
       'equip_board_press_pad',
       'equip_deficit_platform',
       'equip_split_squat_stand',
+      'equip_leg_press',
+      'equip_smith_hack',
+      'equip_preacher_bench',
+      'equip_ez_bar',
+      'equip_kettlebell',
+      'equip_pec_deck',
+      'equip_hyperextension',
+      'equip_calf_block',
+      'equip_arm_implement',
+      'equip_strongman_log',
+      'equip_atlas_stone',
     ];
     for (const nodeName of expectedNodes) {
       expect(summary!.meshNames, `mesh ${nodeName}`).toContain(nodeName);
@@ -245,7 +256,7 @@ describe('full-body rig: 35 bones / 107 muscle bundles (anatomy_athlete.glb + ma
       }
     }
     expect(summary!.primitiveNames).toEqual([]);
-    expect(equipmentGlb.byteLength).toBeLessThanOrEqual(8 * 1024 * 1024);
+    expect(equipmentGlb.byteLength).toBeLessThanOrEqual(11 * 1024 * 1024);
     // Проверяем согласованность обхода треугольников (winding) на жёстких/неупрощённых снарядах.
     const binStart =
       20 + equipmentGlb[12] + (equipmentGlb[13] << 8) + (equipmentGlb[14] << 16) + (equipmentGlb[15] << 24) + 8;
@@ -287,6 +298,17 @@ describe('full-body rig: 35 bones / 107 muscle bundles (anatomy_athlete.glb + ma
       'equip_board_press_pad',
       'equip_deficit_platform',
       'equip_split_squat_stand',
+      'equip_leg_press',
+      'equip_smith_hack',
+      'equip_preacher_bench',
+      'equip_ez_bar',
+      'equip_kettlebell',
+      'equip_pec_deck',
+      'equip_hyperextension',
+      'equip_calf_block',
+      'equip_arm_implement',
+      'equip_strongman_log',
+      'equip_atlas_stone',
     ]);
     for (const mesh of json.meshes) {
       if (!strictWindingMeshes.has(String(mesh.name))) continue;

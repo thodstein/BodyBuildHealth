@@ -27,6 +27,7 @@ import {
   armAnatomyFocus,
   armAnatomyGroupLabel,
   armAnatomyVisibleKeys,
+  armMuscleAnatomyKeys,
   armTechniqueAnatomyKeys,
   type ArmAnatomySide,
 } from '../../../data/biomechanics/arm-anatomy-map';
@@ -51,13 +52,26 @@ import { ARM_MUSCLE_RU, ARM_TECHNIQUE_LABEL } from '../../../engines/arm/arm-typ
 import { ARM_TECHNIQUE_LABELS_EN } from '../../../engines/arm/arm-technique-advisor.engine';
 import { ARM_BTN, ARM_BTN_ON, ARM_CARD, ARM_H, ARM_ROW, ARM_SMALL, ARM_TAG } from './BiomechanicsArmPanelShared';
 import { BiomechanicsOpenAnatomy3D } from './BiomechanicsOpenAnatomy3D';
-import { ArmMuscles3D, type ArmMusclesPicked } from './ArmMuscles3D';
+import {
+  ArmMuscles3D,
+  resolveArmMuscleLabelsForKeys,
+  resolveArmMuscleMeshesForKeys,
+  type ArmMusclesPicked,
+} from './ArmMuscles3D';
 import './BiomechanicsArmAnatomy3D.css';
 
 export interface BiomechanicsArmAnatomy3DProps {
   side?: ArmAnatomySide;
   sex?: AnatomySex;
   initialTechnique?: ArmWrestlingTechniqueId;
+  /** Режим по умолчанию ('groups' для армрестлинга, 'muscles' для детальной визуализации хвата армлифтинга). */
+  initialViewMode?: 'groups' | 'muscles';
+  /** Произвольный набор ключей ARM-мышц (напр. активные мышцы выбранного снаряда армлифтинга). */
+  customMuscleKeys?: readonly string[];
+  /** Подпись активного снаряда/профиля при использовании `customMuscleKeys`. */
+  customLabel?: string;
+  /** Кикер карточки в кастомном режиме (напр. «АРМЛИФТИНГ · 3D-ХВАТ»). */
+  customKicker?: string;
   active?: boolean;
   className?: string;
 }
@@ -72,33 +86,66 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
   side: sideProp,
   sex: sexProp,
   initialTechnique,
+  initialViewMode,
+  customMuscleKeys,
+  customLabel,
+  customKicker,
   active = true,
   className,
 }) => {
   const lang = useArmLang();
   const t = (ru: string, en: string): string => armLocalize(lang, ru, en);
   const dataLocale: 'ru' | 'en' = lang === 'ru' ? 'ru' : 'en';
+  const isCustom = Array.isArray(customMuscleKeys) && customMuscleKeys.length > 0;
 
   const [techniqueId, setTechniqueId] = useState<ArmWrestlingTechniqueId>(initialTechnique ?? 'hook');
   const [side, setSide] = useState<ArmAnatomySide>(sideProp ?? 'r');
   const [sex, setSex] = useState<AnatomySex>(sexProp ?? 'male');
-  const [viewMode, setViewMode] = useState<'groups' | 'muscles'>('groups');
+  const [viewMode, setViewMode] = useState<'groups' | 'muscles'>(initialViewMode ?? 'groups');
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const [pickedMuscle, setPickedMuscle] = useState<ArmMusclesPicked | null>(null);
 
-  const techKeys = useMemo(() => armTechniqueAnatomyKeys(techniqueId, side), [techniqueId, side]);
+  const techKeys = useMemo(() => {
+    if (!isCustom) return armTechniqueAnatomyKeys(techniqueId, side);
+    const armKeys: string[] = [];
+    const torsoKeys: string[] = [];
+    const unmappedMuscles: string[] = [];
+    for (const rawKey of customMuscleKeys ?? []) {
+      const normalized = rawKey === 'finger_flexors' ? 'grip_support' : rawKey;
+      const resolved = armMuscleAnatomyKeys(normalized, side);
+      if (resolved.length === 0) {
+        if (!unmappedMuscles.includes(rawKey)) unmappedMuscles.push(rawKey);
+        continue;
+      }
+      for (const k of resolved) {
+        if (k === 'abdominal_muscles') {
+          if (!torsoKeys.includes(k)) torsoKeys.push(k);
+        } else if (!armKeys.includes(k)) {
+          armKeys.push(k);
+        }
+      }
+    }
+    return { anatomyKeys: [...armKeys, ...torsoKeys], armKeys, torsoKeys, unmappedMuscles };
+  }, [isCustom, customMuscleKeys, techniqueId, side]);
   const visibleKeys = useMemo(() => armAnatomyVisibleKeys(side, techKeys.armKeys), [side, techKeys]);
   const focus = useMemo(() => armAnatomyFocus(side, sex), [side, sex]);
   const muscleLabels = useMemo(() => {
-    const ru = armTechniqueMuscleLabels(techniqueId, side, 'ru');
+    const ru = isCustom
+      ? resolveArmMuscleLabelsForKeys(customMuscleKeys ?? [], side, 'ru')
+      : armTechniqueMuscleLabels(techniqueId, side, 'ru');
     if (lang === 'ru') return ru;
-    const en = armTechniqueMuscleLabels(techniqueId, side, 'en');
+    const en = isCustom
+      ? resolveArmMuscleLabelsForKeys(customMuscleKeys ?? [], side, 'en')
+      : armTechniqueMuscleLabels(techniqueId, side, 'en');
     if (lang === 'en') return en;
     return ru.map((label, i) => armLocalize('es', label, en[i] ?? label));
-  }, [techniqueId, side, lang]);
+  }, [isCustom, customMuscleKeys, techniqueId, side, lang]);
   const musclesOutside = useMemo(
-    () => armTechniqueMuscleMeshes(techniqueId, side).unmappedArmKeys,
-    [techniqueId, side],
+    () =>
+      isCustom
+        ? resolveArmMuscleMeshesForKeys(customMuscleKeys ?? [], side).unmappedArmKeys
+        : armTechniqueMuscleMeshes(techniqueId, side).unmappedArmKeys,
+    [isCustom, customMuscleKeys, techniqueId, side],
   );
 
   const techniqueLabel = (id: ArmWrestlingTechniqueId): string =>
@@ -138,9 +185,13 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
     >
       <div className="bia-head">
         <div style={{ ...ARM_SMALL, fontWeight: 800, letterSpacing: 0.5 }}>
-          {t('АРМРЕСТЛИНГ · 3D-АНАТОМИЯ', 'ARMWRESTLING · 3D ANATOMY')}
+          {customKicker ?? t('АРМРЕСТЛИНГ · 3D-АНАТОМИЯ', 'ARMWRESTLING · 3D ANATOMY')}
         </div>
-        <h4 style={ARM_H}>{t('3D-анатомия руки', 'Arm 3D anatomy')}</h4>
+        <h4 style={ARM_H}>
+          {customLabel
+            ? `${t('3D-анатомия руки', 'Arm 3D anatomy')} · ${customLabel}`
+            : t('3D-анатомия руки', 'Arm 3D anatomy')}
+        </h4>
         <div style={ARM_SMALL}>
           {viewMode === 'muscles'
             ? t(
@@ -180,25 +231,27 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
             {t('Мышцы (детально)', 'Muscles (detailed)')}
           </button>
         </div>
-        <div
-          className="bia-row"
-          role="group"
-          aria-label={t('Техника', 'Technique')}
-          data-arm="arm-anatomy-3d-technique"
-        >
-          {ARM_WRESTLING_TECHNIQUES.map((tech) => (
-            <button
-              key={tech.id}
-              type="button"
-              data-technique={tech.id}
-              aria-pressed={techniqueId === tech.id}
-              style={techniqueId === tech.id ? CHIP_BTN_ON : CHIP_BTN}
-              onClick={() => chooseTechnique(tech.id)}
-            >
-              {techniqueLabel(tech.id)}
-            </button>
-          ))}
-        </div>
+        {!isCustom && (
+          <div
+            className="bia-row"
+            role="group"
+            aria-label={t('Техника', 'Technique')}
+            data-arm="arm-anatomy-3d-technique"
+          >
+            {ARM_WRESTLING_TECHNIQUES.map((tech) => (
+              <button
+                key={tech.id}
+                type="button"
+                data-technique={tech.id}
+                aria-pressed={techniqueId === tech.id}
+                style={techniqueId === tech.id ? CHIP_BTN_ON : CHIP_BTN}
+                onClick={() => chooseTechnique(tech.id)}
+              >
+                {techniqueLabel(tech.id)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="bia-row">
           <div className="bia-chip-row" role="group" aria-label={t('Сторона', 'Side')} data-arm="arm-anatomy-3d-side">
             {SIDES.map((s) => (
@@ -243,6 +296,7 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
           <ArmMuscles3D
             side={side}
             techniqueId={techniqueId}
+            highlightMuscleKeys={isCustom ? customMuscleKeys : undefined}
             locale={dataLocale}
             active={active}
             fallbackText={t(ARM_MUSCLE_FALLBACK_RU, ARM_MUSCLE_FALLBACK_EN)}
@@ -282,7 +336,8 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
       {viewMode === 'muscles' ? (
         <div data-arm="arm-anatomy-3d-muscles" className="bia-groups">
           <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-            {t('Подсвеченные мышцы', 'Highlighted muscles')} · {techniqueLabel(techniqueId)} · {sideLabel(side)}
+            {t('Подсвеченные мышцы', 'Highlighted muscles')} · {customLabel ?? techniqueLabel(techniqueId)} ·{' '}
+            {sideLabel(side)}
           </div>
           <ul className="bia-groups-list">
             {muscleLabels.map((label) => (
@@ -307,7 +362,8 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
       ) : (
         <div data-arm="arm-anatomy-3d-groups" className="bia-groups">
           <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-            {t('Подсвеченные группы', 'Highlighted groups')} · {techniqueLabel(techniqueId)} · {sideLabel(side)}
+            {t('Подсвеченные группы', 'Highlighted groups')} · {customLabel ?? techniqueLabel(techniqueId)} ·{' '}
+            {sideLabel(side)}
           </div>
           <ul className="bia-groups-list">
             {techKeys.armKeys.map((key) => (

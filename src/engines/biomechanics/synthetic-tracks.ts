@@ -861,6 +861,248 @@ export function generateRowTrack(opts: SyntheticRowTrackOptions = {}): Synthetic
   };
 }
 
+export interface SyntheticSnatchTrackOptions {
+  variant?: 'ideal' | 'bar_loop' | 'catch_drop' | 'early_arm_bend';
+  fps?: number;
+  loadKg?: number;
+  width?: number;
+  height?: number;
+}
+
+/**
+ * Детерминированный трек олимпийского рывка (Snatch) с S-траекторией грифа, 5 фазами ТА,
+ * 33 точками MediaPipe + 3D worldLandmarks + гриф (для ТА-аналитики и оверлея S-кривой).
+ */
+export function generateSnatchTrack(opts: SyntheticSnatchTrackOptions = {}): SyntheticTrackResult {
+  const variant = opts.variant ?? 'ideal';
+  const fps = opts.fps ?? 30;
+  const width = opts.width ?? SYNTH_WIDTH;
+  const height = opts.height ?? SYNTH_HEIGHT;
+  const mapping = defaultMapping(width, height);
+  const a = syntheticAnthropometry();
+  const Lsh = a.shankCm / 100;
+  const Lth = a.thighCm / 100;
+  const Ltor = a.torsoCm / 100;
+  const Lupper = a.upperArmCm / 100;
+  const Lfore = a.forearmCm / 100;
+  const dt = 1000 / fps;
+  const totalMs = 2000;
+
+  const frames: CvFrameInput[] = [];
+  const truth: Array<{ tMs: number; xCm: number; yCm: number }> = [];
+  const times: number[] = [];
+
+  for (let t = 0; t <= totalMs + 1e-6; t += dt) {
+    const tMs = Math.round(t * 1000) / 1000;
+    const p = t / totalMs; // 0..0.28 first pull, 0.28..0.50 second pull, 0.50..0.70 turnover, 0.70..1.0 fixation
+
+    let barX = 0.05;
+    let barY = 0.225;
+    let squatDepth = 0.75; // 1 = глубокий сед, 0 = стоя
+    let torsoDeg = 52;
+
+    if (p <= 0.28) {
+      const u = smooth(p / 0.28);
+      barY = 0.225 + 0.32 * u;
+      barX = 0.05 - 0.03 * Math.sin(Math.PI * u); // тяга на себя к коленям
+      squatDepth = 0.75 - 0.35 * u;
+      torsoDeg = 52 - 8 * u;
+    } else if (p <= 0.5) {
+      const u = smooth((p - 0.28) / 0.22);
+      barY = 0.545 + 0.72 * u;
+      // Scoop + взрывной контакт у паха
+      barX = 0.02 - 0.025 * Math.sin(Math.PI * u) + (variant === 'bar_loop' ? 0.095 * u : 0.02 * u);
+      squatDepth = 0.4 - 0.38 * u;
+      torsoDeg = 44 - 40 * u;
+    } else if (p <= 0.72) {
+      const u = smooth((p - 0.5) / 0.22);
+      const peakY = variant === 'catch_drop' ? 1.56 : 1.52;
+      const catchY = variant === 'catch_drop' ? 1.38 : 1.46;
+      barY =
+        1.265 +
+        (peakY - 1.265) * Math.sin((Math.PI * u) / 2) -
+        (peakY - catchY) * smooth(clamp((u - 0.45) / 0.55, 0, 1));
+      barX = variant === 'bar_loop' ? 0.115 * (1 - u * 0.5) : 0.04 * (1 - u * 0.6);
+      squatDepth = 0.02 + 0.72 * u; // быстрый уход в подсед
+      torsoDeg = 4 + 14 * u;
+    } else {
+      const u = smooth((p - 0.72) / 0.28);
+      const catchY = variant === 'catch_drop' ? 1.38 : 1.46;
+      barY = catchY + (1.82 - catchY) * u; // вставание с фиксацией над головой
+      barX = 0.015 * (1 - u);
+      squatDepth = 0.74 * (1 - u);
+      torsoDeg = 18 * (1 - u);
+    }
+
+    const ankle: Vec2 = { x: 0, y: 0.08 };
+    const shinRad = degToRad(6 + 22 * squatDepth);
+    const knee: Vec2 = { x: ankle.x + Lsh * Math.sin(shinRad), y: ankle.y + Lsh * Math.cos(shinRad) };
+    const thighRad = degToRad(8 + 64 * squatDepth);
+    const hip: Vec2 = { x: knee.x - Lth * Math.sin(thighRad), y: Math.max(0.18, knee.y + Lth * Math.cos(thighRad)) };
+    const leanRad = degToRad(torsoDeg);
+    const shoulder: Vec2 = { x: hip.x + Ltor * Math.sin(leanRad), y: hip.y + Ltor * Math.cos(leanRad) };
+
+    const wrist: Vec2 = { x: barX, y: barY };
+    let elbow: Vec2;
+    if (p < 0.5) {
+      // Прямые руки до подрыва (или раннее сгибание в варианте early_arm_bend).
+      if (variant === 'early_arm_bend' && p > 0.2) {
+        elbow = solveArm2D(shoulder, { x: barX, y: Math.min(shoulder.y - 0.12, barY + 0.08) }, Lupper, Lfore, true);
+      } else {
+        elbow = { x: (shoulder.x + wrist.x) / 2, y: (shoulder.y + wrist.y) / 2 };
+      }
+    } else {
+      elbow = solveArm2D(shoulder, wrist, Lupper, Lfore, false);
+    }
+
+    const pose = buildMathPoseFromJoints(ankle, knee, hip, shoulder, elbow, wrist, (a.footLengthCm ?? 27) / 100);
+    const lm = landmarksFromMathPose(pose, mapping);
+    const wlm = worldFromMathPose(pose, 0, mapping);
+    const barPx = toPx(wrist, mapping);
+    frames.push({
+      tMs,
+      width,
+      height,
+      landmarks: lm,
+      worldLandmarks: wlm,
+      barPx: { x: barPx.x, y: barPx.y, confidence: 0.95 },
+    });
+    truth.push({ tMs, xCm: wrist.x * 100, yCm: wrist.y * 100 });
+    times.push(tMs);
+  }
+
+  return {
+    frames,
+    barCmTruth: truth,
+    framePts: times,
+    meta: { variant: `snatch_${variant}`, width, height, diagonalAzimuthDeg: 0, loadKg: opts.loadKg ?? 90 },
+  };
+}
+
+export interface SyntheticCableCurlTrackOptions {
+  variant?: 'ideal' | 'bounce' | 'momentum';
+  reps?: number;
+  fps?: number;
+  loadKg?: number;
+  width?: number;
+  height?: number;
+}
+
+/**
+ * Детерминированный многоповторный трек сгибаний рук на бицепс в блоке (Cable Curl)
+ * для демонстрации ББ-профиля: SMH в растяжении (плечо слегка отведено назад),
+ * чистая пауза vs отбив (`bounce`) и читинг/инерция корпусом (`momentum`).
+ */
+export function generateCableCurlTrack(opts: SyntheticCableCurlTrackOptions = {}): SyntheticTrackResult {
+  const variant = opts.variant ?? 'ideal';
+  const reps = Math.max(1, Math.min(6, Math.round(opts.reps ?? 3)));
+  const fps = opts.fps ?? 30;
+  const width = opts.width ?? SYNTH_WIDTH;
+  const height = opts.height ?? SYNTH_HEIGHT;
+  const mapping = defaultMapping(width, height);
+  const a = syntheticAnthropometry();
+  const Lsh = a.shankCm / 100;
+  const Lth = a.thighCm / 100;
+  const Ltor = a.torsoCm / 100;
+  const Lupper = a.upperArmCm / 100;
+  const Lfore = a.forearmCm / 100;
+  const dt = 1000 / fps;
+
+  const eccMs = variant === 'bounce' ? 650 : 2100;
+  const pauseMs = variant === 'ideal' ? 600 : variant === 'momentum' ? 200 : 0;
+  const concBaseMs = variant === 'bounce' ? 500 : 950;
+  const squeezeTopMs = 300;
+  const leadMs = 150;
+
+  const windows: Array<{ start: number; eccEnd: number; pauseEnd: number; concEnd: number; end: number }> = [];
+  let cursor = leadMs;
+  for (let i = 0; i < reps; i++) {
+    const start = cursor;
+    const eccEnd = start + eccMs;
+    const pauseEnd = eccEnd + pauseMs;
+    const concEnd = pauseEnd + Math.round(concBaseMs + i * 90);
+    const end = concEnd + squeezeTopMs;
+    windows.push({ start, eccEnd, pauseEnd, concEnd, end });
+    cursor = end;
+  }
+  const totalMs = cursor;
+
+  const frames: CvFrameInput[] = [];
+  const truth: Array<{ tMs: number; xCm: number; yCm: number }> = [];
+  const times: number[] = [];
+
+  for (let t = 0; t <= totalMs + 1e-6; t += dt) {
+    const tMs = Math.round(t * 1000) / 1000;
+    // u = 1 наверху (пиковое сгибание), u = 0 внизу (глубокое растяжение SMH).
+    let u = 1;
+    for (const w of windows) {
+      if (t < w.start) {
+        u = 1;
+        break;
+      }
+      if (t <= w.eccEnd) {
+        u = 1 - smooth((t - w.start) / Math.max(1, w.eccEnd - w.start));
+        break;
+      }
+      if (t <= w.pauseEnd) {
+        u = 0;
+        break;
+      }
+      if (t <= w.concEnd) {
+        u = smooth((t - w.pauseEnd) / Math.max(1, w.concEnd - w.pauseEnd));
+        break;
+      }
+      if (t <= w.end) {
+        u = 1;
+        break;
+      }
+    }
+
+    const ankle: Vec2 = { x: 0, y: 0.08 };
+    const knee: Vec2 = { x: 0.015, y: 0.08 + Lsh };
+    const hip: Vec2 = { x: 0, y: knee.y + Lth };
+    // При momentum корпус раскачивается назад при старте концентрики.
+    const trunkSwingDeg = variant === 'momentum' ? 14 * Math.sin(Math.PI * u) - 10 * u : 2 * (1 - u);
+    const leanRad = degToRad(trunkSwingDeg);
+    const shoulder: Vec2 = { x: hip.x + Ltor * Math.sin(leanRad), y: hip.y + Ltor * Math.cos(leanRad) };
+
+    // Плечо слегка отведено назад (−14°) для растяжения длинной головки бицепса (SMH).
+    const upperAngleRad = degToRad(-14 + (variant === 'momentum' ? 18 * u : 4 * u));
+    const elbow: Vec2 = {
+      x: shoulder.x + Lupper * Math.sin(upperAngleRad),
+      y: shoulder.y - Lupper * Math.cos(upperAngleRad),
+    };
+    // Угол предплечья: от ~162° (растяжение) до ~42° (пиковое сгибание).
+    const foreFromDownRad = degToRad(8 + 122 * u);
+    const wrist: Vec2 = {
+      x: elbow.x + Lfore * Math.sin(foreFromDownRad),
+      y: elbow.y - Lfore * Math.cos(foreFromDownRad),
+    };
+
+    const pose = buildMathPoseFromJoints(ankle, knee, hip, shoulder, elbow, wrist, (a.footLengthCm ?? 27) / 100);
+    const lm = landmarksFromMathPose(pose, mapping);
+    const wlm = worldFromMathPose(pose, 0, mapping);
+    const barPx = toPx(wrist, mapping);
+    frames.push({
+      tMs,
+      width,
+      height,
+      landmarks: lm,
+      worldLandmarks: wlm,
+      barPx: { x: barPx.x, y: barPx.y, confidence: 0.95 },
+    });
+    truth.push({ tMs, xCm: wrist.x * 100, yCm: wrist.y * 100 });
+    times.push(tMs);
+  }
+
+  return {
+    frames,
+    barCmTruth: truth,
+    framePts: times,
+    meta: { variant: `cable_curl_${variant}`, width, height, diagonalAzimuthDeg: 0, loadKg: opts.loadKg ?? 25 },
+  };
+}
+
 // ── Синтетические треки для судейства ПЛ и анализа ТА ───────────────────
 
 /** Сэмплы для виртуального судьи ПЛ (squat depth / bench pause / deadlift hitch). */

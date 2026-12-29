@@ -57,6 +57,18 @@ import {
   ArmNumField,
   ArmPanelHeader,
 } from './BiomechanicsArmPanelShared';
+import { dispatchTrainingOpenTab } from './training-open-tab';
+
+export interface BiomechanicsArmwrestlingPanelProps {
+  /** Опциональный коллбек перехода к полнотелому 3D-разбору упражнения. */
+  onOpen3D?: (slug: string) => void;
+}
+
+const ARMW_3D_SLUG: Record<ArmWrestlingTechniqueId, string> = {
+  hook: 'armwrestling_hook',
+  toproll: 'armwrestling_toproll',
+  press: 'armwrestling_press',
+};
 
 type HumerusMark = 'pass' | 'fail' | undefined;
 
@@ -87,10 +99,11 @@ function uniqueStrings(values: string[]): string[] {
   return Array.from(new Set(values));
 }
 
-export const BiomechanicsArmwrestlingPanel: React.FC = () => {
+export const BiomechanicsArmwrestlingPanel: React.FC<BiomechanicsArmwrestlingPanelProps> = ({ onOpen3D }) => {
   const lang = useArmLang();
   /** Строка UI с явным EN-аргументом: RU → ru, EN → en, ES → ES-словарь[ru] ?? en. */
   const L = (ru: string, en?: string): string => armLocalize(lang, ru, en);
+  const tri = (ru: string, en: string, es: string): string => (lang === 'es' ? es : lang === 'en' ? en : ru);
   /** Строка движка/данных: RU как есть, EN — словарь ARM, ES — ES-словарь ?? EN (честный fallback). */
   const tr = (ru: string): string => armLocalize(lang, ru);
   const [mode, setMode] = useState<'guide' | '3d' | 'match'>('guide');
@@ -145,6 +158,20 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
 
   const markHumerus = (id: string, mark: Exclude<HumerusMark, undefined>) => {
     setHumerusMarks((prev) => ({ ...prev, [id]: prev[id] === mark ? undefined : mark }));
+  };
+
+  const openExercise3D = () => {
+    const slug = ARMW_3D_SLUG[techniqueId] ?? 'armwrestling_hook';
+    if (onOpen3D) {
+      onOpen3D(slug);
+      return;
+    }
+    dispatchTrainingOpenTab('biomechanics_lab');
+    try {
+      window.dispatchEvent(new CustomEvent('biomech-open-exercise', { detail: { slug } }));
+    } catch {
+      /* среда без window */
+    }
   };
 
   const angleJoint = angleJointForWeakPoint(weakPointId);
@@ -380,6 +407,11 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                       {tr(ex.name)}
                     </span>
                   ))}
+                </div>
+                <div style={{ ...ARM_ROW, marginTop: 8 }}>
+                  <button type="button" data-testid="armw-open-3d-btn" style={ARM_BTN} onClick={openExercise3D}>
+                    {tri('🧬 3D-разбор упражнения', '🧬 3D exercise breakdown', '🧬 Análisis 3D del ejercicio')}
+                  </button>
                 </div>
               </div>
             </div>
@@ -653,11 +685,15 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
             >
               {stopLineText() ??
                 (humerusResult.ok
-                  ? tr(
+                  ? tri(
                       `✓ Чек-лист пройден: ${humerusResult.assessed}/${humerusResult.total} — ось и позиция в порядке.`,
+                      `✓ Checklist passed: ${humerusResult.assessed}/${humerusResult.total} — axis and position are in order.`,
+                      `✓ Lista superada: ${humerusResult.assessed}/${humerusResult.total} — eje y postura en orden.`,
                     )
-                  : tr(
+                  : tri(
                       `Оценено ${humerusResult.assessed}/${humerusResult.total} — отметь все ${humerusResult.total} пунктов (Ок/Проблема).`,
+                      `Assessed ${humerusResult.assessed}/${humerusResult.total} — mark all ${humerusResult.total} items (OK/Issue).`,
+                      `Evaluados ${humerusResult.assessed}/${humerusResult.total} — marca los ${humerusResult.total} puntos (OK/Problema).`,
                     ))}
             </div>
 

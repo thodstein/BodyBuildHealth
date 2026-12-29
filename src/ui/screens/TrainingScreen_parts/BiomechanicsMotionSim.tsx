@@ -60,6 +60,12 @@ import rawBulgarianSplitSquatSpec from '../../../data/biomechanics/motion-sim/bu
 import rawSnatchSpec from '../../../data/biomechanics/motion-sim/snatch.spec.json';
 import rawCleanAndJerkSpec from '../../../data/biomechanics/motion-sim/clean-and-jerk.spec.json';
 import rawBarbellCurlSpec from '../../../data/biomechanics/motion-sim/barbell-curl.spec.json';
+import rawLegPressSpec from '../../../data/biomechanics/motion-sim/leg-press.spec.json';
+import rawHipThrustSpec from '../../../data/biomechanics/motion-sim/hip-thrust.spec.json';
+import rawCableFlySpec from '../../../data/biomechanics/motion-sim/cable-fly.spec.json';
+import rawTricepsPushdownSpec from '../../../data/biomechanics/motion-sim/triceps-pushdown.spec.json';
+import rawArmwrestlingToprollSpec from '../../../data/biomechanics/motion-sim/armwrestling-toproll.spec.json';
+import rawArmwrestlingHookSpec from '../../../data/biomechanics/motion-sim/armwrestling-hook.spec.json';
 import { representativeBundleIdForAnatomyKey, type AnatomySex } from '../../../data/biomechanics/open-anatomy-map';
 import { getProfile } from '../../../core/profile-manager';
 import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
@@ -188,7 +194,7 @@ function buildMotionSpecEntry(raw: RawSimSpec, fallbackSlug: string): MotionSpec
 }
 
 /**
- * Библиотека MovementSimSpec для Motion Studio: 18 валидированных FULL_BODY-спек из
+ * Библиотека MovementSimSpec для Motion Studio: 24 валидированных FULL_BODY-спеки из
  * `src/data/biomechanics/motion-sim/`. Дефолт — `straight-punch` (первый элемент, slug
  * `straight_punch_right`): счётчики 35/107/8, 31 пучок, 6 фаз и все прежние сводки сохраняются.
  */
@@ -211,6 +217,12 @@ const MOTION_SPEC_LIBRARY: MotionSpecEntry[] = [
   buildMotionSpecEntry(rawBarbellCurlSpec as unknown as RawSimSpec, 'barbell_curl_standing'),
   buildMotionSpecEntry(rawSnatchSpec as unknown as RawSimSpec, 'snatch'),
   buildMotionSpecEntry(rawCleanAndJerkSpec as unknown as RawSimSpec, 'clean_and_jerk'),
+  buildMotionSpecEntry(rawLegPressSpec as unknown as RawSimSpec, 'leg_press_45'),
+  buildMotionSpecEntry(rawHipThrustSpec as unknown as RawSimSpec, 'hip_thrust_barbell'),
+  buildMotionSpecEntry(rawCableFlySpec as unknown as RawSimSpec, 'cable_crossover_fly'),
+  buildMotionSpecEntry(rawTricepsPushdownSpec as unknown as RawSimSpec, 'triceps_pushdown_cable'),
+  buildMotionSpecEntry(rawArmwrestlingToprollSpec as unknown as RawSimSpec, 'armwrestling_toproll_right'),
+  buildMotionSpecEntry(rawArmwrestlingHookSpec as unknown as RawSimSpec, 'armwrestling_hook_right'),
 ];
 const DEFAULT_MOTION_SPEC_SLUG = MOTION_SPEC_LIBRARY[0]?.slug ?? 'straight_punch_right';
 const DEFAULT_MOTION_SPEC_ENTRY = MOTION_SPEC_LIBRARY[0];

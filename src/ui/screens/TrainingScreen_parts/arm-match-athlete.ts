@@ -20,6 +20,16 @@
  * измерения силы); подсветка мышц — эвристика по слабым точкам техники.
  */
 import * as THREE from 'three';
+import type { ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
+import type { ArmWrestlingTechniqueId } from '../../../data/arm-biomechanics-wrestling';
+import {
+  armMatchInitialState,
+  armMatchPhaseFor,
+  stepArmMatch,
+  type ArmMatchAngles,
+  type ArmMatchLoad,
+  type ArmMatchState,
+} from '../../../engines/arm/arm-table-match.engine';
 
 const DEG = Math.PI / 180;
 
@@ -442,5 +452,527 @@ export function poseArmMatchAthlete(rig: ArmAthleteRig, input: ArmAthletePoseInp
     footR: p(bone('RightFoot', rig)),
     footL: p(bone('LeftFoot', rig)),
     armReachDelta: Math.round(Math.abs(armReachDelta) * 1000) / 1000,
+  };
+}
+
+// ── 5 Pro Matchup Presets, Timeline Scrubber, Force Vectors, Humerus Safety & Torque HUD ──
+
+export type ArmMatchPresetId =
+  'hook_vs_toproll' | 'toproll_vs_hook' | 'open_toproll_kings' | 'shoulder_press' | 'flop_wrist_press';
+
+export type ArmForceVectorKey = 'back_pressure' | 'side_pressure' | 'pronation' | 'cupping' | 'rising';
+
+export type ArmTorqueGroupKey = 'back_pressure' | 'side_pressure' | 'pronators' | 'wrist_flexors' | 'core_anchor';
+
+export interface ArmMatchPresetDef {
+  id: ArmMatchPresetId;
+  labelRu: string;
+  labelEn: string;
+  labelEs: string;
+  summaryRu: string;
+  summaryEn: string;
+  summaryEs: string;
+  techniqueId: ArmWrestlingTechniqueId;
+  weakPointId: ArmWeakPoint;
+  angles: ArmMatchAngles;
+  /** Смещение сопротивления соперника (отрицательное — соперник слабее в центре, положительное — давит). */
+  oppBaseBias: number;
+  /** Амплитуда и частота волн соперника для реалистичной динамики пресета. */
+  oppWaveAmp: number;
+  oppWaveFreq: number;
+  /** Дополнительный наклон/скрутка корпуса пресета (градусы). */
+  driveBias: { leanDeg: number; sideBendDeg: number; twistDeg: number };
+  /** Сдвиг позы соперника (градусы). */
+  oppTwistBiasDeg: number;
+  oppWristBiasDeg: number;
+  /** Базовые веса 5 векторов силы (0..1) для данного стиля поединка. */
+  forceWeights: Record<ArmForceVectorKey, number>;
+}
+
+export const ARM_MATCH_PRESETS: readonly ArmMatchPresetDef[] = [
+  {
+    id: 'hook_vs_toproll',
+    labelRu: 'Крюк vs Топролл',
+    labelEn: 'Hook vs Toproll',
+    labelEs: 'Gancho vs Volteo',
+    summaryRu:
+      'Внутренний зацеп: супинация и плотный cup втягивают соперника в крюк, локоть идёт к бедру с тягой корпуса.',
+    summaryEn:
+      'Inside control: supination and tight cupping pull the opponent into a hook, elbow tight to the hip with torso drag.',
+    summaryEs:
+      'Control interno: supinación y flexión cerrada de muñeca arrastran al rival al gancho con empuje de tronco.',
+    techniqueId: 'hook',
+    weakPointId: 'sup_cup',
+    angles: { wrist: 15, elbow: 98, forearm: 70 },
+    oppBaseBias: -0.02,
+    oppWaveAmp: 0.24,
+    oppWaveFreq: 1.7,
+    driveBias: { leanDeg: 4, sideBendDeg: 3, twistDeg: 6 },
+    oppTwistBiasDeg: 22,
+    oppWristBiasDeg: -6,
+    forceWeights: {
+      back_pressure: 0.85,
+      side_pressure: 0.65,
+      pronation: 0.25,
+      cupping: 0.95,
+      rising: 0.45,
+    },
+  },
+  {
+    id: 'toproll_vs_hook',
+    labelRu: 'Топролл vs Крюк',
+    labelEn: 'Toproll vs Hook',
+    labelEs: 'Volteo vs Gancho',
+    summaryRu: 'Наружный рычаг: пронация и подъём костяшек (rising) раскрывают пальцы соперника и уводят кисть выше.',
+    summaryEn: 'Outside leverage: pronation and knuckle rising open the opponent’s fingers and elevate hand control.',
+    summaryEs:
+      'Palanca externa: pronación y elevación de nudillos (rising) abren los dedos del rival y dominan la mano.',
+    techniqueId: 'toproll',
+    weakPointId: 'pron_open',
+    angles: { wrist: 4, elbow: 108, forearm: 112 },
+    oppBaseBias: -0.03,
+    oppWaveAmp: 0.22,
+    oppWaveFreq: 1.85,
+    driveBias: { leanDeg: -2, sideBendDeg: 2, twistDeg: 4 },
+    oppTwistBiasDeg: -20,
+    oppWristBiasDeg: 18,
+    forceWeights: {
+      back_pressure: 0.9,
+      side_pressure: 0.4,
+      pronation: 0.95,
+      cupping: 0.55,
+      rising: 0.92,
+    },
+  },
+  {
+    id: 'open_toproll_kings',
+    labelRu: "Открытый топролл / King's Move",
+    labelEn: "Open Toproll / King's Move",
+    labelEs: "Volteo abierto / King's Move",
+    summaryRu:
+      'Глубокая защита на раскрытом угле локтя с удержанием замка пронации и тягой назад для истощения атаки соперника.',
+    summaryEn:
+      'Deep defensive open-elbow angle holding the pronation lock and back pressure to bleed the opponent’s attack.',
+    summaryEs:
+      'Defensa profunda con codo abierto manteniendo el bloqueo de pronación y presión atrás para agotar el ataque rival.',
+    techniqueId: 'toproll',
+    weakPointId: 'pron_lock',
+    angles: { wrist: -6, elbow: 136, forearm: 138 },
+    oppBaseBias: 0.14,
+    oppWaveAmp: 0.2,
+    oppWaveFreq: 1.4,
+    driveBias: { leanDeg: -6, sideBendDeg: -4, twistDeg: -5 },
+    oppTwistBiasDeg: 10,
+    oppWristBiasDeg: 14,
+    forceWeights: {
+      back_pressure: 0.95,
+      side_pressure: 0.25,
+      pronation: 0.92,
+      cupping: 0.35,
+      rising: 0.78,
+    },
+  },
+  {
+    id: 'shoulder_press',
+    labelRu: 'Плечевой пресс',
+    labelEn: 'Shoulder Press',
+    labelEs: 'Presión de hombro',
+    summaryRu:
+      'Плечо выходит строго за кисть и предплечье: мощный вектор вниз и вбок при сохранённой оси кисть–локоть–плечо.',
+    summaryEn:
+      'Shoulder commits directly behind hand and forearm: strong downward-lateral drive while preserving the wrist-elbow-shoulder axis.',
+    summaryEs:
+      'El hombro se coloca detrás de la mano y el antebrazo: empuje descendente y lateral preservando el eje muñeca-codo-hombro.',
+    techniqueId: 'press',
+    weakPointId: 'side_mid',
+    angles: { wrist: 16, elbow: 92, forearm: 104 },
+    oppBaseBias: -0.05,
+    oppWaveAmp: 0.18,
+    oppWaveFreq: 1.5,
+    driveBias: { leanDeg: 8, sideBendDeg: 6, twistDeg: 8 },
+    oppTwistBiasDeg: -10,
+    oppWristBiasDeg: 6,
+    forceWeights: {
+      back_pressure: 0.4,
+      side_pressure: 0.96,
+      pronation: 0.55,
+      cupping: 0.7,
+      rising: 0.3,
+    },
+  },
+  {
+    id: 'flop_wrist_press',
+    labelRu: 'Флоп-пресс (отданная кисть)',
+    labelEn: 'Flop Wrist Press',
+    labelEs: 'Presión con muñeca cedida (Flop)',
+    summaryRu:
+      'Кисть сознательно отдана назад, плечо и трицепс давят вдоль лучевой кости; высокий риск потери оси плеча при срыве.',
+    summaryEn:
+      'Wrist intentionally given back while shoulder and triceps drive behind the forearm; high humerus-axis risk if alignment breaks.',
+    summaryEs:
+      'Muñeca cedida intencionadamente mientras hombro y tríceps empujan detrás del antebrazo; alto riesgo de eje humeral si se pierde la alineación.',
+    techniqueId: 'press',
+    weakPointId: 'side_pin',
+    angles: { wrist: -18, elbow: 86, forearm: 118 },
+    oppBaseBias: 0.04,
+    oppWaveAmp: 0.25,
+    oppWaveFreq: 1.65,
+    driveBias: { leanDeg: 10, sideBendDeg: 8, twistDeg: 10 },
+    oppTwistBiasDeg: 18,
+    oppWristBiasDeg: 22,
+    forceWeights: {
+      back_pressure: 0.32,
+      side_pressure: 0.98,
+      pronation: 0.62,
+      cupping: 0.18,
+      rising: 0.25,
+    },
+  },
+];
+
+export const ARM_MATCH_DURATION_SEC = 8;
+export const ARM_MATCH_SPEEDS = [0.25, 0.5, 1] as const;
+export type ArmMatchSpeed = (typeof ARM_MATCH_SPEEDS)[number];
+
+export function armMatchPresetById(id: ArmMatchPresetId | null | undefined): ArmMatchPresetDef | null {
+  if (!id) return null;
+  return ARM_MATCH_PRESETS.find((p) => p.id === id) ?? null;
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+}
+
+function clampUnit(v: number): number {
+  return Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
+}
+
+/**
+ * Детерминированный шаг с учётом пресета (при presetId == null — точный `stepArmMatch`).
+ */
+export function stepArmMatchWithPreset(
+  state: ArmMatchState,
+  dtSec: number,
+  power: number,
+  presetId?: ArmMatchPresetId | null,
+): ArmMatchState {
+  const preset = armMatchPresetById(presetId);
+  if (!preset) return stepArmMatch(state, dtSec, power);
+  const dt = Math.max(0, Math.min(0.1, Number.isFinite(dtSec) ? dtSec : 0));
+  if (dt <= 0) return state;
+  if (state.phase === 'pin_win' || state.phase === 'pin_loss') {
+    return { t: state.t + dt, progress: state.progress, phase: state.phase };
+  }
+  const t = state.t + dt;
+  const p = clamp01(power);
+  const opponent = 0.5 + preset.oppBaseBias + preset.oppWaveAmp * Math.sin(t * preset.oppWaveFreq);
+  const velocity = (p - opponent) * 0.58;
+  const progress = clampUnit(state.progress + velocity * dt);
+  return { t, progress, phase: armMatchPhaseFor(progress, t, true) };
+}
+
+/**
+ * Детерминированная оценка состояния поединка в любой момент таймлайна `0..100%`
+ * для интерактивного скраббера (интегрирует фиксированным шагом 0.05 с без случайности).
+ */
+export function armMatchStateAtTimelinePct(
+  pct: number,
+  power: number,
+  presetId?: ArmMatchPresetId | null,
+): ArmMatchState {
+  const clamped = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
+  if (clamped <= 0) return armMatchInitialState();
+  const targetSec = (clamped / 100) * ARM_MATCH_DURATION_SEC;
+  const fixedDt = 0.05;
+  let state = armMatchInitialState();
+  const steps = Math.max(1, Math.round(targetSec / fixedDt));
+  for (let i = 0; i < steps; i++) {
+    state = stepArmMatchWithPreset(state, fixedDt, power, presetId);
+  }
+  return state;
+}
+
+export interface ArmForceVectorSpec {
+  key: ArmForceVectorKey;
+  /** Нормированная величина вектора (0..1) — учебная биомеханическая оценка. */
+  magnitude: number;
+  colorHex: string;
+  origin: [number, number, number];
+  dir: [number, number, number];
+  lengthM: number;
+}
+
+export const ARM_FORCE_VECTOR_COLORS: Readonly<Record<ArmForceVectorKey, string>> = {
+  back_pressure: '#38bdf8',
+  side_pressure: '#f97316',
+  pronation: '#a855f7',
+  cupping: '#22c55e',
+  rising: '#eab308',
+};
+
+function normalizeTuple(x: number, y: number, z: number): [number, number, number] {
+  const len = Math.hypot(x, y, z);
+  if (len < 1e-6) return [0, 1, 0];
+  return [
+    Math.round((x / len) * 1000) / 1000,
+    Math.round((y / len) * 1000) / 1000,
+    Math.round((z / len) * 1000) / 1000,
+  ];
+}
+
+/**
+ * 5 3D-векторов сил (Back Pressure, Side Pressure, Pronation, Cupping, Rising),
+ * привязанных к реальным мировым координатам кисти/локтя/плеча в позе атлета.
+ */
+export function computeArmForceVectors(input: {
+  techniqueId: string;
+  angles: ArmMatchAngles;
+  progress: number;
+  pose?: Pick<ArmAthletePoseResult, 'shoulder' | 'elbow' | 'hand'> | null;
+  presetId?: ArmMatchPresetId | null;
+}): ArmForceVectorSpec[] {
+  const preset = armMatchPresetById(input.presetId);
+  const p = clampUnit(input.progress);
+  const a = input.angles;
+  const hand: [number, number, number] = input.pose?.hand ?? [0, 0.96, 0];
+  const shoulder: [number, number, number] = input.pose?.shoulder ?? [-0.35, 0.96, -0.26];
+  const elbow: [number, number, number] = input.pose?.elbow ?? [-0.17, 0.785, -0.1];
+
+  // Базовые веса по технике (если пресет не задан).
+  const base: Record<ArmForceVectorKey, number> = preset
+    ? { ...preset.forceWeights }
+    : input.techniqueId === 'toproll'
+      ? { back_pressure: 0.85, side_pressure: 0.42, pronation: 0.92, cupping: 0.55, rising: 0.88 }
+      : input.techniqueId === 'press'
+        ? { back_pressure: 0.38, side_pressure: 0.94, pronation: 0.55, cupping: 0.65, rising: 0.32 }
+        : { back_pressure: 0.82, side_pressure: 0.64, pronation: 0.3, cupping: 0.92, rising: 0.45 };
+
+  // Модуляция углами и прогрессом (детерминированно, 0.15..1.0).
+  const wristCupFactor = clamp01((a.wrist + 25) / 60);
+  const pronFactor = clamp01((a.forearm - 60) / 100);
+  const tightElbowFactor = clamp01((140 - a.elbow) / 70);
+  const attackBoost = 0.82 + 0.18 * Math.max(0, p);
+
+  const mags: Record<ArmForceVectorKey, number> = {
+    back_pressure: clamp01(base.back_pressure * (0.72 + 0.28 * tightElbowFactor) * (1 - 0.12 * Math.max(0, -p))),
+    side_pressure: clamp01(base.side_pressure * attackBoost * (0.75 + 0.25 * tightElbowFactor)),
+    pronation: clamp01(base.pronation * (0.55 + 0.45 * pronFactor)),
+    cupping: clamp01(base.cupping * (0.45 + 0.55 * wristCupFactor)),
+    rising: clamp01(base.rising * (0.65 + 0.35 * (1 - Math.abs(p) * 0.5))),
+  };
+
+  // Направления в мировых координатах стола (ось матча: +0.86 X, +0.51 Z; вбок к подушке прижатия: перпендикуляр).
+  const backDir = normalizeTuple(shoulder[0] - hand[0], (shoulder[1] - hand[1]) * 0.25 + 0.04, shoulder[2] - hand[2]);
+  // Боковое давление: перпендикулярно к предплечью, в сторону прижатия соперника.
+  const sideDir = normalizeTuple(0.51, -0.18 - Math.max(0, p) * 0.2, -0.86);
+  // Пронация: вращательный тангенциальный вектор на лучевой стороне кисти.
+  const pronDir = normalizeTuple(-0.35, 0.45, -0.82);
+  // Cupping: сгибание кисти к себе и к мизинцу (к локтю/корпусу).
+  const cupDir = normalizeTuple(elbow[0] - hand[0] - 0.12, -0.22, elbow[2] - hand[2] + 0.18);
+  // Rising: вверх по костяшкам (+Y с лёгкой тягой на себя).
+  const riseDir = normalizeTuple(-0.18, 0.96, -0.12);
+
+  const dirs: Record<ArmForceVectorKey, [number, number, number]> = {
+    back_pressure: backDir,
+    side_pressure: sideDir,
+    pronation: pronDir,
+    cupping: cupDir,
+    rising: riseDir,
+  };
+  const origins: Record<ArmForceVectorKey, [number, number, number]> = {
+    back_pressure: hand,
+    side_pressure: [
+      roundNum3((hand[0] + elbow[0]) * 0.5),
+      roundNum3((hand[1] + elbow[1]) * 0.5 + 0.02),
+      roundNum3((hand[2] + elbow[2]) * 0.5),
+    ],
+    pronation: [hand[0], roundNum3(hand[1] + 0.03), hand[2]],
+    cupping: [hand[0], roundNum3(hand[1] - 0.015), hand[2]],
+    rising: [hand[0], roundNum3(hand[1] + 0.04), hand[2]],
+  };
+
+  const keys: ArmForceVectorKey[] = ['back_pressure', 'side_pressure', 'pronation', 'cupping', 'rising'];
+  return keys.map((key) => ({
+    key,
+    magnitude: Math.round(mags[key] * 100) / 100,
+    colorHex: ARM_FORCE_VECTOR_COLORS[key],
+    origin: origins[key],
+    dir: dirs[key],
+    lengthM: Math.round((0.12 + mags[key] * 0.22) * 1000) / 1000,
+  }));
+}
+
+function roundNum3(n: number): number {
+  return Math.round(n * 1000) / 1000;
+}
+
+export type HumerusSafetyLevel = 'safe' | 'caution' | 'danger';
+
+export interface HumerusSafetyAssessment {
+  level: HumerusSafetyLevel;
+  /** 0..100 — учебная оценка риска спиральной нагрузки на плечевую кость (не диагноз). */
+  riskScore: number;
+  elbowAngleDeg: number;
+  elbowOnPad: boolean;
+  elbowPadDriftCm: number;
+  reasonsRu: string[];
+  reasonsEn: string[];
+  reasonsEs: string[];
+}
+
+/**
+ * Учебная биомеханическая эвристика безопасной зоны плечевой кости (break-arm plane).
+ * Проверяет защитную позицию, острый угол локтя (<90°), провал кисти, боковое давление в защите
+ * и смещение локтя относительно подушки. НЕ является медицинским диагнозом.
+ */
+export function assessArmMatchHumerusSafety(input: {
+  angles: ArmMatchAngles;
+  progress: number;
+  techniqueId: string;
+  pose?: Pick<ArmAthletePoseResult, 'shoulder' | 'elbow' | 'hand'> | null;
+  presetId?: ArmMatchPresetId | null;
+}): HumerusSafetyAssessment {
+  const a = input.angles;
+  const p = clampUnit(input.progress);
+  let risk = 10;
+  const reasonsRu: string[] = [];
+  const reasonsEn: string[] = [];
+  const reasonsEs: string[] = [];
+
+  // 1. Защитная позиция + боковое давление / пресс.
+  if (p < -0.25) {
+    const defAdd = Math.round(Math.min(35, Math.abs(p) * 38));
+    risk += defAdd;
+    reasonsRu.push('Защитная позиция за центром: повышенный торсионный момент на плечевую кость');
+    reasonsEn.push('Defensive position past center: elevated torsional moment on the humerus');
+    reasonsEs.push('Posición defensiva detrás del centro: mayor momento torsional en el húmero');
+  }
+
+  // 2. Острый угол локтя (<90°) под нагрузкой или чрезмерно раскрытый угол (>135°).
+  if (a.elbow < 90) {
+    const acuteAdd = a.elbow < 80 ? 34 : 24;
+    risk += acuteAdd;
+    reasonsRu.push(`Острый угол локтя (${a.elbow}° < 90°): риск ухода в плоскость break-arm`);
+    reasonsEn.push(`Acute elbow angle (${a.elbow}° < 90°): risk of entering the break-arm plane`);
+    reasonsEs.push(`Ángulo agudo del codo (${a.elbow}° < 90°): riesgo de entrar en el plano break-arm`);
+  } else if (a.elbow > 135 && p < -0.1) {
+    risk += 18;
+    reasonsRu.push(`Раскрытый локоть (${a.elbow}°) в защите: контролируйте связки локтя и ось плеча`);
+    reasonsEn.push(`Open elbow (${a.elbow}°) in defense: monitor elbow ligaments and shoulder axis`);
+    reasonsEs.push(`Codo abierto (${a.elbow}°) en defensa: controla los ligamentos del codo y el eje del hombro`);
+  }
+
+  // 3. Отданная/разогнутая кисть с боковым давлением или прессом.
+  if (a.wrist < -10 && (input.techniqueId === 'press' || input.presetId === 'flop_wrist_press' || p < -0.15)) {
+    risk += 24;
+    reasonsRu.push(`Кисть разогнута (${a.wrist}°) при боковом векторе: следите, чтобы плечо оставалось за кистью`);
+    reasonsEn.push(`Extended wrist (${a.wrist}°) with lateral drive: keep the shoulder strictly behind the hand`);
+    reasonsEs.push(`Muñeca extendida (${a.wrist}°) con empuje lateral: mantén el hombro detrás de la mano`);
+  }
+
+  // 4. Пресс / боковое давление в защите (break-arm сценарий).
+  if (input.techniqueId === 'press' && p < -0.15) {
+    risk += 22;
+    reasonsRu.push('Боковое давление в проигрышной позиции: сдайте угол или уйдите в защиту корпусом');
+    reasonsEn.push('Side pressure in a losing position: reset the angle or bring the torso behind the arm');
+    reasonsEs.push('Presión lateral en posición perdedora: corrige el ángulo o alinea el tronco detrás del brazo');
+  }
+
+  // 5. Смещение локтя относительно подушки (своя подушка: x=-0.17, y=0.785, z=-0.10).
+  const elbowPadDriftCm = input.pose
+    ? Math.round(
+        Math.hypot(input.pose.elbow[0] - -0.17, input.pose.elbow[1] - 0.785, input.pose.elbow[2] - -0.1) * 1000,
+      ) / 10
+    : Math.round((Math.abs(p) * 8.5 + Math.max(0, 95 - a.elbow) * 0.12) * 10) / 10;
+  const elbowOnPad = elbowPadDriftCm <= 14;
+  if (!elbowOnPad) {
+    risk += 16;
+    reasonsRu.push(`Локоть сместился от центра подушки (${elbowPadDriftCm} см): верните опору`);
+    reasonsEn.push(`Elbow drifted off pad center (${elbowPadDriftCm} cm): re-anchor on the pad`);
+    reasonsEs.push(`El codo se desplazó del centro de la almohadilla (${elbowPadDriftCm} cm): reancla el apoyo`);
+  }
+
+  const riskScore = Math.max(0, Math.min(100, Math.round(risk)));
+  const level: HumerusSafetyLevel = riskScore >= 65 ? 'danger' : riskScore >= 35 ? 'caution' : 'safe';
+
+  if (reasonsRu.length === 0) {
+    reasonsRu.push('Ось кисть–локоть–плечо в безопасной зоне: держите плечо в линии с кистью');
+    reasonsEn.push('Wrist-elbow-shoulder axis is in the safe zone: keep the shoulder aligned with the hand');
+    reasonsEs.push('Eje muñeca-codo-hombro en zona segura: mantén el hombro alineado con la mano');
+  }
+
+  return {
+    level,
+    riskScore,
+    elbowAngleDeg: a.elbow,
+    elbowOnPad,
+    elbowPadDriftCm,
+    reasonsRu,
+    reasonsEn,
+    reasonsEs,
+  };
+}
+
+export interface ArmTorqueGroupLoad {
+  key: ArmTorqueGroupKey;
+  loadPct: number;
+  level: 'ok' | 'warn' | 'danger';
+}
+
+export interface ArmTorqueSummary {
+  groups: ArmTorqueGroupLoad[];
+  elbowPadAligned: boolean;
+  elbowPadDriftCm: number;
+  /** Индекс рычага (0.50..1.50; выше 1.0 — выгодный рычаг). */
+  leverageIndex: number;
+}
+
+/**
+ * Сводка нагрузки 5 ключевых звеньев корпуса/руки и выравнивания локтя на подушке
+ * для Biomechanics Torque & Leverage Summary HUD.
+ */
+export function computeArmTorqueSummary(input: {
+  techniqueId: string;
+  angles: ArmMatchAngles;
+  progress: number;
+  loads: readonly ArmMatchLoad[];
+  pose?: Pick<ArmAthletePoseResult, 'shoulder' | 'elbow' | 'hand'> | null;
+  presetId?: ArmMatchPresetId | null;
+}): ArmTorqueSummary {
+  const vectors = computeArmForceVectors(input);
+  const vecMap = new Map(vectors.map((v) => [v.key, v.magnitude]));
+  const safety = assessArmMatchHumerusSafety(input);
+  const p = clampUnit(input.progress);
+  const maxWeakLoad = input.loads.reduce((m, l) => Math.max(m, l.loadPct), 30);
+
+  const levelFor = (pct: number): 'ok' | 'warn' | 'danger' => (pct >= 80 ? 'danger' : pct >= 58 ? 'warn' : 'ok');
+
+  const bp = Math.round(clamp01((vecMap.get('back_pressure') ?? 0.5) * 0.85 + Math.abs(p) * 0.15) * 100);
+  const sp = Math.round(
+    clamp01((vecMap.get('side_pressure') ?? 0.5) * 0.82 + (safety.level === 'danger' ? 0.18 : 0.05)) * 100,
+  );
+  const pr = Math.round(clamp01((vecMap.get('pronation') ?? 0.5) * 0.88 + 0.08) * 100);
+  const wf = Math.round(clamp01((vecMap.get('cupping') ?? 0.5) * 0.78 + (maxWeakLoad / 100) * 0.22) * 100);
+  const ca = Math.round(clamp01(0.42 + Math.abs(p) * 0.36 + (input.techniqueId === 'press' ? 0.16 : 0.08)) * 100);
+
+  const groups: ArmTorqueGroupLoad[] = [
+    { key: 'back_pressure', loadPct: bp, level: levelFor(bp) },
+    { key: 'side_pressure', loadPct: sp, level: levelFor(sp) },
+    { key: 'pronators', loadPct: pr, level: levelFor(pr) },
+    { key: 'wrist_flexors', loadPct: wf, level: levelFor(wf) },
+    { key: 'core_anchor', loadPct: ca, level: levelFor(ca) },
+  ];
+
+  const wristBonus = clampUnit(input.angles.wrist / 35) * 0.18;
+  const elbowBonus = input.angles.elbow >= 90 && input.angles.elbow <= 120 ? 0.14 : -0.1;
+  const progressBonus = p * 0.22;
+  const leverageIndex =
+    Math.round(Math.max(0.5, Math.min(1.5, 1.0 + wristBonus + elbowBonus + progressBonus)) * 100) / 100;
+
+  return {
+    groups,
+    elbowPadAligned: safety.elbowOnPad,
+    elbowPadDriftCm: safety.elbowPadDriftCm,
+    leverageIndex,
   };
 }

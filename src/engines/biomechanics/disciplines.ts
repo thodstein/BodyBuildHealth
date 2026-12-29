@@ -5,8 +5,19 @@
  *  - ТА (5 фаз, Bar Loop, Scoop, early arm bend, Catch Drop, Power W/kg, Split Jerk Dip/Press-Out).
  */
 import { GRAVITY } from './anthropometry';
+import type { CvAnalysisResult } from './cv-pipeline';
+import type { MuscleLoadRankingRow } from './muscles';
+import type { BottomToTopProfile, SimulationCurve } from './simulator';
 import type { DisciplineProfile } from './types';
-import type { VbtRep } from './vbt';
+import {
+  estimateOneRmFromVelocity,
+  fitLoadVelocityRegression,
+  planCompetitionAttempts,
+  sfrIndex,
+  stimulatingReps,
+  type LvpPoint,
+  type VbtRep,
+} from './vbt';
 
 // ────────────────────────────── ББ ──────────────────────────────
 
@@ -532,9 +543,21 @@ export interface WlSample {
   frontFootRatio?: number;
 }
 
+export type WlPhaseName = 'FIRST_PULL' | 'KNEE_PASS' | 'SECOND_PULL' | 'TURNOVER' | 'FIXATION';
+
+export interface WlCurvePoint {
+  tMs: number;
+  phasePct: number;
+  xCm: number;
+  yCm: number;
+  vyMps: number;
+  powerW: number;
+  phaseName: WlPhaseName;
+}
+
 export interface WlPhaseSegmentation {
   phases: Array<{
-    name: 'FIRST_PULL' | 'KNEE_PASS' | 'SECOND_PULL' | 'TURNOVER' | 'FIXATION';
+    name: WlPhaseName;
     startMs: number;
     endMs: number;
   }>;
@@ -546,7 +569,15 @@ export interface WlPhaseSegmentation {
   catchDropCm: number;
   turnoverMs: number;
   barLoopCm: number;
+  /** Индекс кадра максимального вылета вперёд (для 2D-стрелки Bar Loop на видео). */
+  barLoopFrameIdx?: number;
   firstPullOnSelfCm: number;
+  /** Двойное сгибание колен (Scoop / transition) перед подрывом. */
+  scoopDetected?: boolean;
+  scoopKneeRebendDeg?: number;
+  /** Опережающий подъём таза в 1-й тяге (Stripper Pull), градусы нарастания наклона корпуса. */
+  stripperPullDeg?: number;
+  stripperPullViolation?: boolean;
   earlyArmBendDeg: number;
   earlyArmBendViolation: boolean;
   pressOutDeg: number;
@@ -565,9 +596,12 @@ export interface WlAnalysis extends WlPhaseSegmentation {
   };
   /** Фазы по фазам 0..100 для синхронизации. */
   phaseBoundariesPct: number[];
+  /** 5-фазная S-кривая траектории и мощности (для графика и оверлея). */
+  sCurvePoints?: WlCurvePoint[];
   violations: Array<{
-    code: 'EARLY_ARM_BEND' | 'BAR_LOOP' | 'CATCH_DROP' | 'PRESS_OUT' | 'ASYMMETRIC_CATCH';
+    code: 'EARLY_ARM_BEND' | 'BAR_LOOP' | 'CATCH_DROP' | 'PRESS_OUT' | 'ASYMMETRIC_CATCH' | 'STRIPPER_PULL';
     label: string;
+    labelEn?: string;
     timeMs: number;
   }>;
   splitJerk?: {
@@ -603,7 +637,12 @@ export function analyzeWeightliftingLift(input: {
       catchDropCm: 0,
       turnoverMs: 0,
       barLoopCm: 0,
+      barLoopFrameIdx: 0,
       firstPullOnSelfCm: 0,
+      scoopDetected: false,
+      scoopKneeRebendDeg: 0,
+      stripperPullDeg: 0,
+      stripperPullViolation: false,
       earlyArmBendDeg: 0,
       earlyArmBendViolation: false,
       pressOutDeg: 0,
@@ -617,6 +656,7 @@ export function analyzeWeightliftingLift(input: {
         secondPullPeakPowerWkg: 0,
       },
       phaseBoundariesPct: [],
+      sCurvePoints: [],
       violations: [],
     };
   }
@@ -666,11 +706,38 @@ export function analyzeWeightliftingLift(input: {
   if (kneeIdx < 0) kneeIdx = Math.max(1, Math.floor(n * 0.35));
   // Bar Loop: максимальный вылет вперёд (x) после контакта (между kneeIdx и catchIdx) относительно старта.
   let barLoopCm = 0;
+  let barLoopFrameIdx = kneeIdx;
   const startX = samples[0].xCm;
   const contactIdx = Math.max(kneeIdx, peakVelIdx);
   for (let i = contactIdx; i <= Math.min(n - 1, catchIdx); i++) {
-    barLoopCm = Math.max(barLoopCm, samples[i].xCm - startX);
+    const loop = samples[i].xCm - startX;
+    if (loop > barLoopCm) {
+      barLoopCm = loop;
+      barLoopFrameIdx = i;
+    }
   }
+  // Scoop (двойное сгибание колена при подведении под гриф перед подрывом).
+  let maxKneeBeforePeak = 0;
+  let scoopKneeRebendDeg = 0;
+  for (let i = 0; i <= peakVelIdx; i++) {
+    const k = samples[i].kneeDeg;
+    if (typeof k !== 'number' || !Number.isFinite(k)) continue;
+    if (k > maxKneeBeforePeak) maxKneeBeforePeak = k;
+    else if (i >= kneeIdx) scoopKneeRebendDeg = Math.max(scoopKneeRebendDeg, maxKneeBeforePeak - k);
+  }
+  const scoopDetected = scoopKneeRebendDeg >= 5;
+  // Stripper Pull: нарастание наклона корпуса вперёд > 10° в первой тяге (таз поднимается быстрее плеч).
+  const startTorso = samples[0].torsoLeanDeg;
+  let stripperPullDeg = 0;
+  if (typeof startTorso === 'number' && Number.isFinite(startTorso)) {
+    for (let i = 1; i <= kneeIdx; i++) {
+      const tl = samples[i].torsoLeanDeg;
+      if (typeof tl === 'number' && Number.isFinite(tl)) {
+        stripperPullDeg = Math.max(stripperPullDeg, tl - startTorso);
+      }
+    }
+  }
+  const stripperPullViolation = stripperPullDeg > 10;
   // First pull on self: смещение грифа на себя (назад) к моменту прохождения колен.
   const firstPullOnSelfCm = samples[0].xCm - samples[kneeIdx].xCm;
   // Early arm bend: минимальный угол локтя до пика скорости.
@@ -728,20 +795,31 @@ export function analyzeWeightliftingLift(input: {
     violations.push({
       code: 'EARLY_ARM_BEND',
       label: `Раннее сгибание рук ${Math.round(earlyArmBendDeg)}° (>${maxEarly}°)`,
+      labelEn: `Early arm bend ${Math.round(earlyArmBendDeg)}° (>${maxEarly}°)`,
       timeMs: peakVelocityMs,
+    });
+  }
+  if (stripperPullViolation) {
+    violations.push({
+      code: 'STRIPPER_PULL',
+      label: `Опережающий подъём таза Stripper Pull (+${round1(stripperPullDeg)}° наклона)`,
+      labelEn: `Stripper pull: hips rose early (+${round1(stripperPullDeg)}° torso lean)`,
+      timeMs: samples[kneeIdx].tMs,
     });
   }
   if (barLoopCm > maxLoop) {
     violations.push({
       code: 'BAR_LOOP',
       label: `Петля грифа вперёд ${barLoopCm.toFixed(1)} см (>${maxLoop} см)`,
-      timeMs: samples[contactIdx].tMs,
+      labelEn: `Bar loop forward ${barLoopCm.toFixed(1)} cm (>${maxLoop} cm)`,
+      timeMs: samples[barLoopFrameIdx]?.tMs ?? samples[contactIdx].tMs,
     });
   }
   if (catchDropCm > maxDrop) {
     violations.push({
       code: 'CATCH_DROP',
       label: `Провал штанги Catch Drop ${catchDropCm.toFixed(1)} см (>${maxDrop} см)`,
+      labelEn: `Catch drop ${catchDropCm.toFixed(1)} cm (>${maxDrop} cm)`,
       timeMs: catchMs,
     });
   }
@@ -749,6 +827,7 @@ export function analyzeWeightliftingLift(input: {
     violations.push({
       code: 'PRESS_OUT',
       label: `Дожим локтей Press-Out ${Math.round(pressOutDeg)}°`,
+      labelEn: `Elbow press-out ${Math.round(pressOutDeg)}°`,
       timeMs: catchMs,
     });
   }
@@ -763,9 +842,26 @@ export function analyzeWeightliftingLift(input: {
     violations.push({
       code: 'ASYMMETRIC_CATCH',
       label: 'Асимметричная разножка (>70 см между стопами)',
+      labelEn: 'Asymmetric split catch (>70 cm stance)',
       timeMs: catchMs,
     });
   }
+
+  const phaseForMs = (ms: number): WlPhaseName => {
+    if (ms <= samples[kneeIdx].tMs) return 'FIRST_PULL';
+    if (ms <= peakVelocityMs) return 'SECOND_PULL';
+    if (ms <= catchMs) return 'TURNOVER';
+    return 'FIXATION';
+  };
+  const sCurvePoints: WlCurvePoint[] = samples.map((s, i) => ({
+    tMs: s.tMs,
+    phasePct: Math.round(((s.tMs - t0) / span) * 1000) / 10,
+    xCm: round1(s.xCm),
+    yCm: round1(s.yCm),
+    vyMps: round2(vy[i]),
+    powerW: Math.round(m * (GRAVITY + ay[i]) * vy[i]),
+    phaseName: i === kneeIdx ? 'KNEE_PASS' : phaseForMs(s.tMs),
+  }));
 
   let splitJerk: WlAnalysis['splitJerk'];
   if (input.lift === 'split_jerk') {
@@ -805,7 +901,12 @@ export function analyzeWeightliftingLift(input: {
     catchDropCm: round1(catchDropCm),
     turnoverMs,
     barLoopCm: round1(barLoopCm),
+    barLoopFrameIdx,
     firstPullOnSelfCm: round1(firstPullOnSelfCm),
+    scoopDetected,
+    scoopKneeRebendDeg: round1(scoopKneeRebendDeg),
+    stripperPullDeg: round1(stripperPullDeg),
+    stripperPullViolation,
     earlyArmBendDeg: Math.round(earlyArmBendDeg * 10) / 10,
     earlyArmBendViolation,
     pressOutDeg: Math.round(pressOutDeg * 10) / 10,
@@ -819,9 +920,542 @@ export function analyzeWeightliftingLift(input: {
       secondPullPeakPowerWkg: round2(secondPullPower / bw),
     },
     phaseBoundariesPct,
+    sCurvePoints,
     violations,
     splitJerk,
   };
+}
+
+// ── Единые UI-ready отчёты дисциплин (ББ / ПЛ / ТА; Wave 2) ────────────────
+
+export interface BbResistanceCurvePoint {
+  phasePct: number;
+  romPct: number;
+  resistancePct: number;
+  lengthNorm: number;
+  activationPct: number;
+  inStretchZone: boolean;
+}
+
+export interface BbSessionReport {
+  targetBundleId: string;
+  smh: SmhResult;
+  stretchZonePhaseRange: [number, number];
+  resistanceVsLengthCurve: BbResistanceCurvePoint[];
+  turnaround: TurnaroundResult;
+  momentumRatioPct: number;
+  momentumWarning: boolean;
+  effectiveTutSec: number;
+  deadZoneSec: number;
+  totalDurationSec: number;
+  sfr: number;
+  stimulatingRepsCount: number;
+  lengthenedPartials: ReturnType<typeof evaluateLengthenedPartials> & { enabled: boolean };
+  rankedMuscles: MuscleLoadRankingRow[];
+  bottomToTop: BottomToTopProfile | null;
+  summaryRu: string;
+  summaryEn: string;
+}
+
+export interface BbSessionReportInput {
+  curve?: SimulationCurve | null;
+  cvResult?: CvAnalysisResult | null;
+  targetBundleId?: string;
+  loadKg?: number;
+  bodyWeightKg?: number;
+  lengthenedPartials?: boolean;
+  minPauseMs?: number;
+  bounceThresholdMps2?: number;
+}
+
+/**
+ * Единый отчёт бодибилдинга (ТЗ §10.2): SMH + двойная кривая «сопротивление vs длина волокна»,
+ * пауза vs отбив, Momentum Ratio %, Effective TUT, SFR, Stimulating Reps, Lengthened Partials
+ * и таблица ранжирования пучков Σ = 100% («Больше → Меньше»).
+ */
+export function computeBbSessionReport(input: BbSessionReportInput): BbSessionReport {
+  const curve = input.curve ?? null;
+  const cv = input.cvResult ?? null;
+  const rankedMuscles = curve?.bottomToTopProfile?.rankedMuscles ?? [];
+  const defaultTarget =
+    input.targetBundleId ??
+    rankedMuscles[0]?.bundleId ??
+    curve?.peakActivation?.bundleId ??
+    (cv?.frames[0] ? Object.keys(cv.frames[0].activations)[0] : undefined) ??
+    'vastus_lateralis';
+
+  const smhSamples: SmhInput[] = [];
+  const tutSamples: EffectiveTutInput[] = [];
+  let maxMoment = 1;
+  let maxPeakL4 = 1;
+  const rawCurvePts: Array<{ phasePct: number; momentNm: number; lengthNorm: number; activation: number }> = [];
+
+  if (curve && curve.frames.length > 0) {
+    for (const f of curve.frames) {
+      const b = f.activations.bundles[defaultTarget] ?? f.activations.ordered[0];
+      const act = b?.activation ?? 0;
+      const normLen = b?.normLength ?? 1;
+      const mom = b?.contributionNm ?? Math.max(f.dynamics.joints.KNEE.momentNm, f.dynamics.joints.HIP.momentNm);
+      maxMoment = Math.max(maxMoment, mom);
+      maxPeakL4 = Math.max(maxPeakL4, f.dynamics.l4l5.compressionN + f.dynamics.l4l5.shearN);
+      smhSamples.push({
+        phasePct: f.phasePct,
+        timestampMs: Math.round(f.tSec * 1000),
+        activation: act,
+        normLength: normLen,
+        momentNm: mom,
+      });
+      tutSamples.push({
+        phasePct: f.phasePct,
+        timestampMs: Math.round(f.tSec * 1000),
+        activation: act,
+        jointAngleDeg: b?.primaryAngleDeg ?? f.pose.angles.kneeDeg,
+      });
+      rawCurvePts.push({ phasePct: f.phasePct, momentNm: mom, lengthNorm: normLen, activation: act });
+    }
+  } else if (cv && cv.frames.length > 0) {
+    for (const f of cv.frames) {
+      const act = f.activations[defaultTarget] ?? Math.max(0, ...Object.values(f.activations));
+      const normLen = f.bundleNormLengths?.[defaultTarget] ?? 1 + (1 - Math.abs(f.phasePct - 50) / 50) * 0.25;
+      const mom = Math.max(f.dynamics.joints.KNEE.momentNm, f.dynamics.joints.HIP.momentNm, f.dynamics.l4l5.momentNm);
+      maxMoment = Math.max(maxMoment, mom);
+      maxPeakL4 = Math.max(maxPeakL4, f.dynamics.l4l5.compressionN + f.dynamics.l4l5.shearN);
+      smhSamples.push({
+        phasePct: f.phasePct,
+        timestampMs: f.tMs,
+        activation: act,
+        normLength: normLen,
+        momentNm: mom,
+      });
+      tutSamples.push({
+        phasePct: f.phasePct,
+        timestampMs: f.tMs,
+        activation: act,
+        jointAngleDeg: f.angles.KNEE ?? f.angles.ELBOW ?? 110,
+      });
+      rawCurvePts.push({ phasePct: f.phasePct, momentNm: mom, lengthNorm: normLen, activation: act });
+    }
+  }
+
+  const smh = computeSmhIndex(smhSamples, 0.7);
+  const tut = computeEffectiveTut(tutSamples, 0.45);
+  const stretchMin = smh.stretchThresholdNorm;
+
+  let stretchLo = 50;
+  let stretchHi = 50;
+  let foundStretch = false;
+  const resistanceVsLengthCurve: BbResistanceCurvePoint[] = rawCurvePts.map((pt) => {
+    const inStretch = pt.lengthNorm >= stretchMin;
+    if (inStretch) {
+      if (!foundStretch) {
+        stretchLo = pt.phasePct;
+        stretchHi = pt.phasePct;
+        foundStretch = true;
+      } else {
+        stretchLo = Math.min(stretchLo, pt.phasePct);
+        stretchHi = Math.max(stretchHi, pt.phasePct);
+      }
+    }
+    return {
+      phasePct: round1(pt.phasePct),
+      romPct: round1(Math.abs(pt.phasePct - 50) * 2),
+      resistancePct: round1((pt.momentNm / Math.max(1e-6, maxMoment)) * 100),
+      lengthNorm: round2(pt.lengthNorm),
+      activationPct: round1(pt.activation * 100),
+      inStretchZone: inStretch,
+    };
+  });
+  const stretchZonePhaseRange: [number, number] = foundStretch ? [round1(stretchLo), round1(stretchHi)] : [35, 65];
+
+  const firstRep = cv?.vbt.reps[0];
+  let bounceAccel = 1.2;
+  let pauseBottomMs = firstRep ? firstRep.pauseBottomMs : 550;
+  if (cv && cv.frames.length > 2) {
+    const bottomFrames = cv.frames.filter((f) => f.phasePct >= 40 && f.phasePct <= 60);
+    if (bottomFrames.length) bounceAccel = Math.max(...bottomFrames.map((f) => Math.abs(f.barAyMps2)));
+  } else if (curve && curve.frames.length > 2) {
+    const bottomFrames = curve.frames.filter((f) => f.phasePct >= 42 && f.phasePct <= 58);
+    if (bottomFrames.length) bounceAccel = Math.max(...bottomFrames.map((f) => Math.abs(f.bar.ay)));
+  }
+  const turnaround = classifyTurnaround({
+    pauseBottomMs,
+    bounceAccelMps2: round1(bounceAccel),
+    minPauseMs: input.minPauseMs ?? 500,
+    bounceThresholdMps2: input.bounceThresholdMps2 ?? 4.5,
+  });
+
+  const momWarn = firstRep
+    ? momentumWarningFromVbt(firstRep, 20)
+    : {
+        ratioPct: round1(Math.min(100, Math.max(0, (bounceAccel / 12) * 25))),
+        warning: bounceAccel > 6,
+      };
+  const peakTargetAct = rawCurvePts.length ? Math.max(...rawCurvePts.map((p) => p.activation)) : 0;
+  const sfr = sfrIndex(peakTargetAct * 100, maxPeakL4);
+  const stimCount = cv && cv.vbt.reps.length ? stimulatingReps(cv.vbt.reps, 20) : peakTargetAct >= 0.7 ? 1 : 0;
+
+  const bottomPts = rawCurvePts.filter((p) => p.phasePct >= 35 && p.phasePct <= 65);
+  const bottomAct = bottomPts.length ? Math.max(...bottomPts.map((p) => p.activation)) : peakTargetAct;
+  const bottomStretch = bottomPts.length ? Math.max(...bottomPts.map((p) => p.lengthNorm)) : 1.0;
+  const lpEval = evaluateLengthenedPartials({
+    bottomThirdActivation: bottomAct,
+    bottomStretchNorm: bottomStretch,
+    pauseMs: pauseBottomMs,
+    bounceAccelMps2: bounceAccel,
+    tempoContinuous: turnaround.type !== 'BOUNCE',
+  });
+
+  const summaryRu = `ББ-профиль: SMH ${smh.smhIndex}/100 (${smh.stretchSec} с в растяжении), Effective TUT ${tut.effectiveTutSec} с, SFR ${sfr}, инерция ${momWarn.ratioPct}%.`;
+  const summaryEn = `BB profile: SMH ${smh.smhIndex}/100 (${smh.stretchSec} s stretched), Effective TUT ${tut.effectiveTutSec} s, SFR ${sfr}, momentum ${momWarn.ratioPct}%.`;
+
+  return {
+    targetBundleId: defaultTarget,
+    smh,
+    stretchZonePhaseRange,
+    resistanceVsLengthCurve,
+    turnaround,
+    momentumRatioPct: momWarn.ratioPct,
+    momentumWarning: momWarn.warning,
+    effectiveTutSec: tut.effectiveTutSec,
+    deadZoneSec: tut.deadZoneSec,
+    totalDurationSec: tut.totalSec,
+    sfr,
+    stimulatingRepsCount: stimCount,
+    lengthenedPartials: { ...lpEval, enabled: input.lengthenedPartials === true },
+    rankedMuscles,
+    bottomToTop: curve?.bottomToTopProfile ?? null,
+    summaryRu,
+    summaryEn,
+  };
+}
+
+export interface PlAccessoryRecommendation {
+  slug: string;
+  titleRu: string;
+  titleEn: string;
+  reasonRu: string;
+  reasonEn: string;
+}
+
+export interface PlJudgeLightsReport {
+  lift: PlLift;
+  verdict: 'GOOD_LIFT' | 'NO_LIFT';
+  lights: [boolean, boolean, boolean];
+  lightDetails: Array<{ position: 'LEFT' | 'CENTER' | 'RIGHT'; white: boolean; labelRu: string; labelEn: string }>;
+  violations: Array<PlViolation & { labelEn: string }>;
+  depthCm?: number;
+  pauseMs?: number;
+  stickingPoint: {
+    detected: boolean;
+    phasePct: number;
+    frameIndex: number;
+    barHeightCm: number;
+    minVelocityMps: number;
+    timeMs: number;
+    zone: 'BOTTOM' | 'MID' | 'LOCKOUT';
+    labelRu: string;
+    labelEn: string;
+  } | null;
+  accessoryRecommendations: PlAccessoryRecommendation[];
+  lvp: {
+    points: LvpPoint[];
+    regression: ReturnType<typeof fitLoadVelocityRegression>;
+    oneRmDayKg: number;
+    method: 'LVP' | 'VELOCITY_SINGLE' | 'NONE';
+    attempts: ReturnType<typeof planCompetitionAttempts>;
+  };
+  commandTimeline: Array<{ command: string; atMs: number }>;
+  summaryRu: string;
+  summaryEn: string;
+}
+
+const PL_VIOLATION_EN: Record<PlViolation['code'], string> = {
+  NO_DEPTH: 'Depth below parallel not reached',
+  DOUBLE_MOVEMENT: 'Double movement during ascent',
+  NO_PAUSE: 'Insufficient pause on chest',
+  CHEST_BOUNCE: 'Bar bounced off chest',
+  GLUTE_LIFT: 'Glutes lifted off bench',
+  HEEL_LIFT: 'Heels lifted off floor',
+  DOWNWARD_MOTION: 'Downward bar motion during press/pull',
+  NO_LOCKOUT: 'Incomplete lockout at finish',
+  HITCHING: 'Hitching / ramping along thighs',
+  INSUFFICIENT_SIGNAL: 'Insufficient frames for judging',
+};
+
+function plLiftFromSlugOrDefault(slug?: string, explicit?: PlLift): PlLift {
+  if (explicit) return explicit;
+  const s = String(slug ?? '').toLowerCase();
+  if (/bench|board/.test(s)) return 'bench';
+  if (/deadlift|rdl|sumo|block_pull/.test(s)) return 'deadlift';
+  return 'squat';
+}
+
+function plAccessoriesFor(
+  lift: PlLift,
+  zone: 'BOTTOM' | 'MID' | 'LOCKOUT',
+  violations: ReadonlyArray<PlViolation>,
+): PlAccessoryRecommendation[] {
+  const recs: PlAccessoryRecommendation[] = [];
+  if (lift === 'squat') {
+    if (zone === 'BOTTOM' || violations.some((v) => v.code === 'NO_DEPTH')) {
+      recs.push({
+        slug: 'paused_back_squat',
+        titleRu: 'Присед с паузой внизу',
+        titleEn: 'Paused back squat',
+        reasonRu: 'Усиливает старт из ямы и контроль глубины ниже параллели',
+        reasonEn: 'Builds strength out of the hole and depth consistency',
+      });
+    }
+    recs.push({
+      slug: 'front_squat',
+      titleRu: 'Фронтальный присед',
+      titleEn: 'Front squat',
+      reasonRu: 'Укрепляет квадрицепс и вертикальность корпуса в мёртвой точке',
+      reasonEn: 'Reinforces quads and upright torso through the sticking zone',
+    });
+  } else if (lift === 'bench') {
+    if (zone === 'BOTTOM' || violations.some((v) => v.code === 'NO_PAUSE')) {
+      recs.push({
+        slug: 'competition_bench_press',
+        titleRu: 'Соревновательный жим с паузой',
+        titleEn: 'Competition paused bench press',
+        reasonRu: 'Отрабатывает срыв с груди после чёткой паузы 0.5–1 с',
+        reasonEn: 'Builds explosive drive off the chest after a clean pause',
+      });
+    }
+    if (zone === 'LOCKOUT' || zone === 'MID' || violations.some((v) => v.code === 'NO_LOCKOUT')) {
+      recs.push({
+        slug: 'board_press',
+        titleRu: 'Жим с бруска (Board Press)',
+        titleEn: 'Board press',
+        reasonRu: 'Перегружает верхнюю половину амплитуды и локаут',
+        reasonEn: 'Overloads mid-range and lockout strength',
+      });
+      recs.push({
+        slug: 'triceps_pushdown_cable',
+        titleRu: 'Разгибания на трицепс в блоке',
+        titleEn: 'Cable triceps pushdown',
+        reasonRu: 'Изолированно усиливает дожим локтей в верхней точке',
+        reasonEn: 'Targets triceps lockout strength',
+      });
+    }
+  } else {
+    if (zone === 'BOTTOM') {
+      recs.push({
+        slug: 'deficit_deadlift',
+        titleRu: 'Становая тяга из ямы (дефицит)',
+        titleEn: 'Deficit deadlift',
+        reasonRu: 'Усиливает стартовый срыв штанги с помоста',
+        reasonEn: 'Strengthens initial pull off the floor',
+      });
+    } else {
+      recs.push({
+        slug: 'block_pull_deadlift',
+        titleRu: 'Становая тяга с плинтов',
+        titleEn: 'Block pull deadlift',
+        reasonRu: 'Укрепляет дотяжку и локаут выше колен без протяжки',
+        reasonEn: 'Builds lockout strength above the knee without hitching',
+      });
+    }
+    recs.push({
+      slug: 'romanian_deadlift',
+      titleRu: 'Румынская тяга',
+      titleEn: 'Romanian deadlift',
+      reasonRu: 'Укрепляет заднюю цепь и стабильность поясницы',
+      reasonEn: 'Builds posterior chain rigidity through the hinge',
+    });
+  }
+  return recs.slice(0, 3);
+}
+
+/**
+ * UI-ready судейский отчёт ПЛ (IPF/WRPF, ТЗ §10.3):
+ * 3 белых/красных огня, точные таймкоды нарушений, Sticking Point с кликабельными
+ * подсобными упражнениями каталога, LVP-регрессия «1ПМ дня» и план 3 соревновательных попыток.
+ */
+export function evaluatePlJudgeLights(input: {
+  lift?: PlLift;
+  exerciseSlug?: string;
+  samples?: PlFrameSample[];
+  cvResult?: CvAnalysisResult | null;
+  curve?: SimulationCurve | null;
+  federation?: 'IPF' | 'WRPF' | 'FPR';
+  minBenchPauseMs?: number;
+  requireParallelDepth?: boolean;
+  lvpPoints?: LvpPoint[];
+  loadKg?: number;
+  bodyWeightKg?: number;
+  mcvMps?: number;
+}): PlJudgeLightsReport {
+  const lift = plLiftFromSlugOrDefault(input.exerciseSlug, input.lift);
+  let samples: PlFrameSample[] = Array.isArray(input.samples) ? input.samples : [];
+  if (!samples.length && input.cvResult?.frames.length) {
+    samples = input.cvResult.frames.map((f) => ({
+      tMs: f.tMs,
+      phasePct: f.phasePct,
+      barYCm: f.barYCm,
+      barVyMps: f.barVyMps,
+      kneeDeg: f.angles.KNEE,
+      hipDeg: f.angles.HIP,
+      elbowDeg: f.angles.ELBOW,
+      heelLiftCm: f.heelLiftCm,
+    }));
+  } else if (!samples.length && input.curve?.frames.length) {
+    samples = input.curve.frames.map((f) => ({
+      tMs: Math.round(f.tSec * 1000),
+      phasePct: f.phasePct,
+      barYCm: f.bar.heightCm,
+      barVyMps: f.bar.vy,
+      kneeDeg: f.pose.angles.kneeDeg,
+      hipDeg: f.pose.angles.hipDeg,
+      elbowDeg: f.pose.angles.elbowDeg,
+      hipYCm: f.pose.points.hip.y * 100,
+      kneeYCm: f.pose.points.knee.y * 100,
+      heelLiftCm: 0,
+    }));
+  }
+
+  const judged = judgePowerliftingLift({
+    lift,
+    samples,
+    federation: input.federation ?? 'IPF',
+    minBenchPauseMs: input.minBenchPauseMs ?? 500,
+    requireParallelDepth: input.requireParallelDepth,
+  });
+
+  // Поиск мёртвой точки (Sticking Point): минимум скорости на концентрике после разворота.
+  let stickingPoint: PlJudgeLightsReport['stickingPoint'] = null;
+  if (samples.length >= 4) {
+    let bottomIdx = 0;
+    for (let i = 1; i < samples.length; i++) {
+      if ((samples[i].barYCm ?? Infinity) < (samples[bottomIdx].barYCm ?? Infinity)) bottomIdx = i;
+    }
+    const concStart = lift === 'deadlift' ? 1 : Math.min(samples.length - 2, bottomIdx + 1);
+    const concEnd = Math.max(concStart, samples.length - 2);
+    let bestIdx = -1;
+    let minPosVy = Infinity;
+    for (let i = concStart; i <= concEnd; i++) {
+      const vy = samples[i].barVyMps ?? 0;
+      if (vy > 0.01 && vy < minPosVy) {
+        minPosVy = vy;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) {
+      const sp = samples[bestIdx];
+      const ph = sp.phasePct ?? Math.round((bestIdx / Math.max(1, samples.length - 1)) * 100);
+      const zone: 'BOTTOM' | 'MID' | 'LOCKOUT' = ph < 65 ? 'BOTTOM' : ph < 85 ? 'MID' : 'LOCKOUT';
+      stickingPoint = {
+        detected: true,
+        phasePct: round1(ph),
+        frameIndex: bestIdx,
+        barHeightCm: round1(sp.barYCm ?? 0),
+        minVelocityMps: round2(minPosVy),
+        timeMs: Math.round(sp.tMs),
+        zone,
+        labelRu:
+          zone === 'BOTTOM'
+            ? 'Мёртвая точка на старте из ямы'
+            : zone === 'MID'
+              ? 'Мёртвая точка в середине подъёма'
+              : 'Мёртвая точка на дожиме/локауте',
+        labelEn:
+          zone === 'BOTTOM'
+            ? 'Sticking point out of the bottom'
+            : zone === 'MID'
+              ? 'Sticking point in mid-range'
+              : 'Sticking point near lockout',
+      };
+    }
+  }
+
+  const lvpPts = Array.isArray(input.lvpPoints) ? input.lvpPoints : [];
+  const regression = fitLoadVelocityRegression(lvpPts);
+  const loadKg = input.loadKg ?? input.curve?.frames[0]?.bar.massKg ?? 100;
+  const mcvMps = input.mcvMps ?? (input.cvResult?.vbt.meanConcentricVelocityMps || 0.45);
+  const est = estimateOneRmFromVelocity(
+    loadKg,
+    mcvMps,
+    lift === 'bench' ? 0.17 : 0.25,
+    lvpPts.length >= 2 ? { points: lvpPts, bodyWeightKg: input.bodyWeightKg } : undefined,
+  );
+  const attempts = planCompetitionAttempts(est.oneRmKg);
+
+  const lightLabels: Array<{ position: 'LEFT' | 'CENTER' | 'RIGHT'; labelRu: string; labelEn: string }> = [
+    {
+      position: 'LEFT',
+      labelRu: lift === 'bench' ? 'Пауза на груди' : lift === 'squat' ? 'Глубина ниже параллели' : 'Старт и отрыв',
+      labelEn: lift === 'bench' ? 'Chest pause' : lift === 'squat' ? 'Parallel depth' : 'Floor drive',
+    },
+    {
+      position: 'CENTER',
+      labelRu: lift === 'deadlift' ? 'Чистота без протяжки' : 'Положение стоп / таза',
+      labelEn: lift === 'deadlift' ? 'No hitching/ramping' : 'Foot / glute stability',
+    },
+    {
+      position: 'RIGHT',
+      labelRu: 'Фиксация и локаут',
+      labelEn: 'Lockout & completion',
+    },
+  ];
+  const lightDetails = lightLabels.map((meta, i) => ({
+    ...meta,
+    white: judged.lights[i],
+  }));
+
+  const violations = judged.violations.map((v) => ({
+    ...v,
+    labelEn: PL_VIOLATION_EN[v.code] ?? v.label,
+  }));
+  const whiteCount = judged.lights.filter(Boolean).length;
+  const zone = stickingPoint?.zone ?? 'BOTTOM';
+  const accessoryRecommendations = plAccessoriesFor(lift, zone, judged.violations);
+
+  return {
+    lift,
+    verdict: judged.verdict,
+    lights: judged.lights,
+    lightDetails,
+    violations,
+    depthCm: judged.depthCm,
+    pauseMs: judged.pauseMs,
+    stickingPoint,
+    accessoryRecommendations,
+    lvp: {
+      points: lvpPts,
+      regression,
+      oneRmDayKg: est.oneRmKg,
+      method: est.method,
+      attempts,
+    },
+    commandTimeline: judged.commandTimeline,
+    summaryRu: `${judged.verdict === 'GOOD_LIFT' ? 'ЗАЧЁТ' : 'НЕ ЗАЧЁТ'} (${whiteCount}/3 белых огня) · 1ПМ дня ~${est.oneRmKg} кг (${attempts.attemptsKg.join(' / ')} кг).`,
+    summaryEn: `${judged.verdict === 'GOOD_LIFT' ? 'GOOD LIFT' : 'NO LIFT'} (${whiteCount}/3 white lights) · e1RM ~${est.oneRmKg} kg (${attempts.attemptsKg.join(' / ')} kg).`,
+  };
+}
+
+/** Обёртка: запускает 5-фазный ТА-анализ напрямую из `CvAnalysisResult`. */
+export function analyzeWeightliftingFromCv(
+  cvResult: CvAnalysisResult,
+  opts: { lift?: WlLift; loadKg: number; bodyWeightKg: number; heightCm: number },
+): WlAnalysis {
+  const samples: WlSample[] = cvResult.frames.map((f) => ({
+    tMs: f.tMs,
+    xCm: f.barXCm,
+    yCm: f.barYCm,
+    elbowDeg: f.angles.ELBOW,
+    kneeDeg: f.angles.KNEE,
+    hipDeg: f.angles.HIP,
+    shoulderDeg: f.angles.SHOULDER,
+    torsoLeanDeg: f.trunkFromVerticalDeg,
+  }));
+  return analyzeWeightliftingLift({
+    lift: opts.lift ?? 'snatch',
+    samples,
+    loadKg: opts.loadKg,
+    bodyWeightKg: opts.bodyWeightKg,
+    heightCm: opts.heightCm,
+  });
 }
 
 /** Сводка дисциплины для UI/отчёта. */

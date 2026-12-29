@@ -90,13 +90,33 @@ import {
   shareBiomechFile,
   type ReportSummary,
 } from '../../../engines/biomechanics/export';
+import {
+  getEquipmentArchetypeForExercise,
+  listAll3DBiomechExercises,
+  resolveAnyExerciseToBiomechConfig,
+  type Catalog3DDiscipline,
+  type EquipmentArchetype3D,
+} from '../../../engines/biomechanics/catalog-3d-adapter';
+import {
+  analyzeWeightliftingLift,
+  computeBbSessionReport,
+  evaluatePlJudgeLights,
+} from '../../../engines/biomechanics/disciplines';
+import { planPlCompetitionCommands, speakCueQueue } from '../../../engines/biomechanics/live';
 import { Biomechanics3DView, type CameraPreset3D, type RenderMode3D } from './Biomechanics3DView';
 
 // 3D-анимация TalkToFit (MIT) — ленивый чанк: грузится только при переключении источника 3D упражнения.
 const BiomechanicsTalkToFit3D = React.lazy(() =>
   import('./BiomechanicsTalkToFit3D').then((m) => ({ default: m.BiomechanicsTalkToFit3D })),
 );
-import { BiomechanicsVideoPanel } from './BiomechanicsVideoPanel';
+import {
+  BbProDashboard,
+  BiomechanicsVideoPanel,
+  FootCop6Card,
+  PlProDashboard,
+  WlProDashboard,
+} from './BiomechanicsVideoPanel';
+import { liveCueSpeakLang } from './biomechanics-cv-en';
 import { BiomechanicsMotionSim } from './BiomechanicsMotionSim';
 import { BiomechanicsClipEditor } from './BiomechanicsClipEditor';
 import { BiomechanicsPosesPanel } from './BiomechanicsPosesPanel';
@@ -376,6 +396,13 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
 
   // ── Симулятор: состояние ──
   const [exerciseSlug, setExerciseSlug] = useState('barbell_back_squat_high_bar');
+  const [browserSearch, setBrowserSearch] = useState('');
+  const [browserDisc, setBrowserDisc] = useState<'flagship' | 'all' | Catalog3DDiscipline>('flagship');
+  const [browserMuscle, setBrowserMuscle] = useState<'all' | 'chest' | 'back' | 'shoulders' | 'legs' | 'arms' | 'core'>(
+    'all',
+  );
+  const [browserLimit, setBrowserLimit] = useState(80);
+  const [lengthenedPartials, setLengthenedPartials] = useState(false);
   const [simMode, setSimMode] = useState<'fullbody' | 'exercise'>('fullbody');
   // Источник 3D упражнения: наш риггированный симулятор (legacy SimulationFrame) или живая 3D-анимация TalkToFit (MIT).
   const [exercise3dSource, setExercise3dSource] = useState<'own' | 'talktofit'>('own');
@@ -490,20 +517,70 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
     return () => clearInterval(id);
   }, [playing, speed, section]);
 
-  // ── Каталог и текущее упражнение ──
+  // ── Каталог (64+ базовых + 627+ универсальных 3D упражнений) и текущее упражнение ──
   const catalog = useMemo(() => {
     void customVersion;
     return getExerciseCatalog();
   }, [customVersion]);
-  const exercise = useMemo(
-    () =>
-      catalog.find((e) => e.slug === exerciseSlug) ?? getExerciseBySlug('barbell_back_squat_high_bar') ?? catalog[0],
-    [catalog, exerciseSlug],
+  const all3dExercises = useMemo(() => {
+    void customVersion;
+    return listAll3DBiomechExercises();
+  }, [customVersion]);
+  const exercise = useMemo(() => {
+    const direct = catalog.find((e) => e.slug === exerciseSlug);
+    if (direct) return direct;
+    try {
+      return resolveAnyExerciseToBiomechConfig(exerciseSlug);
+    } catch {
+      return getExerciseBySlug('barbell_back_squat_high_bar') ?? catalog[0];
+    }
+  }, [catalog, exerciseSlug]);
+  const activeEquipmentArchetype = useMemo<EquipmentArchetype3D>(
+    () => getEquipmentArchetypeForExercise(exercise),
+    [exercise],
   );
+  // При смене упражнения подставляем его штатную точку ролика (если задана), не ломая последующий drag слайдера.
+  const prevPulleySlugRef = useRef(exercise.slug);
+  useEffect(() => {
+    if (prevPulleySlugRef.current === exercise.slug) return;
+    prevPulleySlugRef.current = exercise.slug;
+    if (exercise.load_source.pulley_origin_cm) {
+      setPulleyOrigin(exercise.load_source.pulley_origin_cm);
+    }
+  }, [exercise]);
   const customExercises = useMemo(() => {
     void customVersion;
     return loadCustomExercises();
   }, [customVersion]);
+
+  const filtered3dEntries = useMemo(() => {
+    const q = browserSearch.trim().toLowerCase();
+    const customEntries = customExercises.map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      nameRu: c.name_ru,
+      nameEn: c.name_en ?? c.name_ru,
+      discipline: 'BODYBUILDING' as Catalog3DDiscipline,
+      pattern: c.kinematic_model.pattern,
+      muscleGroup: 'legs',
+      equipmentArchetype: getEquipmentArchetypeForExercise(c),
+      isFlagship: true,
+      isUnilateral: c.kinematic_model.bilateral === false,
+    }));
+    const seen = new Set(customEntries.map((c) => c.slug));
+    const merged = [...customEntries, ...all3dExercises.filter((e) => !seen.has(e.slug))];
+    return merged.filter((e) => {
+      if (q) {
+        const hay = `${e.nameRu} ${e.nameEn} ${e.slug} ${e.equipmentArchetype} ${e.pattern}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      } else if (browserDisc === 'flagship' && !e.isFlagship) {
+        return false;
+      }
+      if (browserDisc !== 'flagship' && browserDisc !== 'all' && e.discipline !== browserDisc) return false;
+      if (browserMuscle !== 'all' && e.muscleGroup !== browserMuscle) return false;
+      return true;
+    });
+  }, [all3dExercises, browserDisc, browserMuscle, browserSearch, customExercises]);
 
   // ── Симуляция ──
   const simExercise = useMemo(() => {
@@ -582,6 +659,83 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   const safeLimits = useMemo(() => resolveSafeZoneLimits(simExercise, rehab), [simExercise, rehab]);
   const simVerdict = useMemo(() => translateCoachVerdict(simScore.verdict, locale), [simScore, locale]);
   const safeView = useMemo(() => translateSafeZone(safeEval, locale), [safeEval, locale]);
+
+  // ── Wave 2: Единые Pro-дашборды дисциплин (ББ / ПЛ / ТА) для 3D-симулятора ──
+  const simBbReport = useMemo(() => {
+    if (discipline !== 'BODYBUILDING') return null;
+    try {
+      return computeBbSessionReport({
+        curve,
+        loadKg,
+        bodyWeightKg: anthropometry.bodyWeightKg,
+        lengthenedPartials,
+      });
+    } catch {
+      return null;
+    }
+  }, [anthropometry.bodyWeightKg, curve, discipline, lengthenedPartials, loadKg]);
+
+  const simPlReport = useMemo(() => {
+    if (discipline !== 'POWERLIFTING') return null;
+    try {
+      return evaluatePlJudgeLights({
+        exerciseSlug: exercise.slug,
+        curve,
+        loadKg,
+        bodyWeightKg: anthropometry.bodyWeightKg,
+        mcvMps: curve.peakBarVelocityMps > 0 ? curve.peakBarVelocityMps * 0.72 : 0.45,
+      });
+    } catch {
+      return null;
+    }
+  }, [anthropometry.bodyWeightKg, curve, discipline, exercise.slug, loadKg]);
+
+  const simWlReport = useMemo(() => {
+    if (discipline !== 'WEIGHTLIFTING') return null;
+    try {
+      const slug = exercise.slug.toLowerCase();
+      const lift = slug.includes('jerk')
+        ? 'split_jerk'
+        : slug.includes('push_press')
+          ? 'push_press'
+          : slug.includes('clean')
+            ? 'clean'
+            : 'snatch';
+      const samples = curve.frames.map((f, idx) => ({
+        tMs: idx * 120,
+        xCm: f.bar.driftCm,
+        yCm: f.bar.heightCm,
+        elbowDeg: f.pose.angles.elbowDeg,
+        kneeDeg: f.pose.angles.kneeDeg,
+        hipDeg: f.pose.angles.hipDeg,
+        shoulderDeg: f.pose.angles.shoulderDeg,
+        torsoLeanDeg: f.pose.angles.trunkFromVerticalDeg,
+      }));
+      return analyzeWeightliftingLift({
+        lift,
+        samples,
+        loadKg,
+        bodyWeightKg: anthropometry.bodyWeightKg,
+        heightCm: anthropometry.heightCm,
+      });
+    } catch {
+      return null;
+    }
+  }, [anthropometry.bodyWeightKg, anthropometry.heightCm, curve.frames, discipline, exercise.slug, loadKg]);
+
+  const speakSimPlCommands = useCallback(() => {
+    const plan = planPlCompetitionCommands(
+      exercise.slug,
+      phase < 10 ? 'HOLD_START' : phase < 55 ? 'PAUSE' : 'LOCKOUT',
+      {
+        barVyMps: Math.abs(simFrame.bar.vy),
+        locale,
+      },
+    );
+    if (plan.speakQueue.length > 0) {
+      speakCueQueue(plan.speakQueue, { lang: liveCueSpeakLang(locale) });
+    }
+  }, [exercise.slug, locale, phase, simFrame.bar.vy]);
 
   const targetKneeFlexDeg = useMemo(() => {
     const k = exercise.kinematic_model.jointCurves.find((c) => c.joint === 'KNEE');
@@ -1208,10 +1362,11 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
     [exitNativeFullscreen, refreshDiary],
   );
 
-  /** Переход из медиатеки к 3D-разбору выбранного упражнения (секция sim, режим «Упражнение · 3D-симулятор»). */
+  /** Переход из медиатеки к 3D-разбору любого из 627+ упражнений (секция sim, режим «Упражнение · 3D-симулятор»). */
   const openExercise3D = useCallback(
     (slug: string) => {
-      if (getExerciseBySlug(slug) != null) setExerciseSlug(slug);
+      if (slug.trim()) setExerciseSlug(slug);
+      setLoadType(null);
       setExercise3dSource('own');
       changeSimMode('exercise');
       selectTab('sim');
@@ -1219,18 +1374,9 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
     [changeSimMode, selectTab],
   );
 
-  const groupedCatalog = useMemo(() => {
-    const groups = new Map<string, typeof catalog>();
-    for (const e of catalog) {
-      const arr = groups.get(e.category) ?? [];
-      arr.push(e);
-      groups.set(e.category, arr);
-    }
-    return Array.from(groups.entries());
-  }, [catalog]);
   const activeExerciseIndex = Math.max(
     0,
-    catalog.findIndex((e) => e.slug === exercise.slug),
+    all3dExercises.findIndex((e) => e.slug === exercise.slug),
   );
 
   const loopPreview = useMemo(() => {
@@ -1268,9 +1414,9 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               {L('🧬 Биомеханика · пучки мышц · видеоанализ')}
             </div>
             <div style={SMALL}>
-              Offline-First · {L('32 упражнения')} · {L('3D-анатомия (147 структур / 41 группа мышц)')} ·{' '}
-              {L('CV на устройстве')} · {anthropometry.heightCm} {L('см')} / {anthropometry.bodyWeightKg} {L('кг')} /{' '}
-              {anthropometry.sex === 'FEMALE' ? L('Ж') : L('М')}
+              Offline-First · {all3dExercises.length}+ {L('упражнений в 3D', '3D exercises')} ·{' '}
+              {L('3D-анатомия (147 структур / 41 группа мышц)')} · {L('CV на устройстве')} · {anthropometry.heightCm}{' '}
+              {L('см')} / {anthropometry.bodyWeightKg} {L('кг')} / {anthropometry.sex === 'FEMALE' ? L('Ж') : L('М')}
             </div>
           </div>
           <div style={{ ...ROW, gap: 4 }} role="group" aria-label={L('Профиль дисциплины')}>
@@ -1375,7 +1521,8 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     {t('3D-сцена Dark Blueprint')} · {exerciseDisplayName(locale, exercise)}
                   </div>
                   <div style={{ ...SMALL }}>
-                    {activeExerciseIndex + 1} {t('из')} {catalog.length} ·{' '}
+                    {activeExerciseIndex + 1} {t('из')} {all3dExercises.length} ·{' '}
+                    <span data-testid="biomech-active-equipment">{activeEquipmentArchetype}</span> ·{' '}
                     {discipline === 'BODYBUILDING'
                       ? t('Бодибилдинг')
                       : discipline === 'POWERLIFTING'
@@ -1414,10 +1561,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     equipment={equipment}
                     exerciseSlug={exercise.slug}
                     exercisePattern={exercise.kinematic_model.pattern}
+                    equipmentArchetype={activeEquipmentArchetype}
                     stanceWidth={equipment.stanceWidth}
                     loadSourceType={loadType ?? exercise.load_source.type}
-                    pulleyOriginCm={exercise.load_source.pulley_origin_cm ?? pulleyOrigin}
+                    pulleyOriginCm={pulleyOrigin}
                     benchInclineDeg={equipment.benchInclineDeg}
+                    footCop6={simFrame.cop.sixPoint?.weights01 ?? null}
                     active={section === 'sim'}
                     renderMode={renderMode}
                     layerDepth={layerDepth}
@@ -1614,38 +1763,131 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
             </>
           )}
 
-          {/* Селектор упражнений */}
-          <div style={CARD}>
+          {/* Универсальный 3D-браузер упражнений (64+ базовых + 627+ из всего каталога) */}
+          <div style={CARD} data-testid="biomech-exercise-browser">
             <div style={SLIDER_LABEL}>
               <span style={{ fontWeight: 700 }}>{t('Селектор упражнений (офлайн-каталог)')}</span>
               <span>
-                {catalog.length} {t('конфигураций · 15 базовых + ББ-блоки + ПЛ-вариации + ТА')}
+                {filtered3dEntries.length} / {all3dExercises.length}{' '}
+                {L('в 3D · поиск RU/EN по всей базе', 'in 3D · RU/EN full-catalog search')}
               </span>
             </div>
-            <div style={{ maxHeight: 150, overflowY: 'auto', marginTop: 6 }}>
-              {groupedCatalog.map(([cat, list]) => (
-                <div key={cat} style={{ marginBottom: 4 }}>
-                  <div style={{ ...SMALL, textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 9 }}>{cat}</div>
-                  <div style={ROW}>
-                    {list.map((e) => (
-                      <button
-                        key={e.id}
-                        type="button"
-                        data-biomech-exercise={e.slug}
-                        aria-pressed={exercise.slug === e.slug}
-                        style={exercise.slug === e.slug ? BTN_ON : BTN}
-                        onClick={() => {
-                          setExerciseSlug(e.slug);
-                          setWhatIfResult(null);
-                          setSelectedBundle(null);
-                        }}
-                      >
-                        {exerciseDisplayName(locale, e)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+            <div style={{ ...ROW, marginTop: 6 }}>
+              <input
+                type="search"
+                data-testid="biomech-exercise-search"
+                value={browserSearch}
+                onChange={(e) => {
+                  setBrowserSearch(e.target.value);
+                  setBrowserLimit(80);
+                }}
+                placeholder={L('Поиск по 627+ упражнениям (RU / EN)…', 'Search 627+ exercises (RU / EN)…')}
+                aria-label={L('Поиск упражнений 3D', 'Search 3D exercises')}
+                style={{ ...INPUT, flex: '1 1 200px', minHeight: 44 }}
+              />
+              {browserSearch && (
+                <button type="button" style={BTN} onClick={() => setBrowserSearch('')}>
+                  {L('Сброс', 'Clear')}
+                </button>
+              )}
+            </div>
+            <div
+              style={{ ...ROW, marginTop: 6 }}
+              role="group"
+              aria-label={L('Фильтр дисциплины 3D', '3D discipline filter')}
+            >
+              {(
+                [
+                  ['flagship', L('Базовые', 'Flagship')],
+                  ['all', L('Все', 'All')],
+                  ['BODYBUILDING', L('ББ', 'BB')],
+                  ['POWERLIFTING', L('ПЛ', 'PL')],
+                  ['WEIGHTLIFTING', L('ТА', 'WL')],
+                  ['STRONGMAN', L('Стронгмен', 'Strongman')],
+                  ['ARM', L('Арм', 'Arm')],
+                  ['REHAB', L('Реаб', 'Rehab')],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-biomech-browser-disc={id}
+                  aria-pressed={browserDisc === id}
+                  style={browserDisc === id ? BTN_ON : BTN}
+                  onClick={() => {
+                    setBrowserDisc(id);
+                    setBrowserLimit(80);
+                  }}
+                >
+                  {label}
+                </button>
               ))}
+            </div>
+            <div
+              style={{ ...ROW, marginTop: 4 }}
+              role="group"
+              aria-label={L('Фильтр мышечной группы', 'Muscle group filter')}
+            >
+              {(
+                [
+                  ['all', L('Все группы', 'All groups')],
+                  ['chest', L('Грудь', 'Chest')],
+                  ['back', L('Спина', 'Back')],
+                  ['shoulders', L('Плечи', 'Shoulders')],
+                  ['legs', L('Ноги', 'Legs')],
+                  ['arms', L('Руки', 'Arms')],
+                  ['core', L('Кор', 'Core')],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-biomech-browser-muscle={id}
+                  aria-pressed={browserMuscle === id}
+                  style={browserMuscle === id ? BTN_ON : BTN}
+                  onClick={() => {
+                    setBrowserMuscle(id);
+                    setBrowserLimit(80);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div style={{ maxHeight: 200, overflowY: 'auto', marginTop: 6 }}>
+              <div style={ROW}>
+                {filtered3dEntries.slice(0, browserLimit).map((e) => (
+                  <button
+                    key={e.slug}
+                    type="button"
+                    data-biomech-exercise={e.slug}
+                    data-equipment={e.equipmentArchetype}
+                    aria-pressed={exercise.slug === e.slug}
+                    style={exercise.slug === e.slug ? BTN_ON : BTN}
+                    onClick={() => {
+                      setExerciseSlug(e.slug);
+                      setLoadType(null);
+                      setWhatIfResult(null);
+                      setSelectedBundle(null);
+                    }}
+                  >
+                    {locale === 'en' ? e.nameEn : e.nameRu}
+                  </button>
+                ))}
+              </div>
+              {filtered3dEntries.length > browserLimit && (
+                <button
+                  type="button"
+                  data-testid="biomech-browser-more"
+                  style={{ ...BTN, marginTop: 6 }}
+                  onClick={() => setBrowserLimit((n) => n + 64)}
+                >
+                  {L(
+                    `Показать ещё (${filtered3dEntries.length - browserLimit})`,
+                    `Show more (${filtered3dEntries.length - browserLimit})`,
+                  )}
+                </button>
+              )}
             </div>
           </div>
 
@@ -1885,6 +2127,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   </div>
                   <div style={SMALL}>
                     {t('Вектор силы направлен строго по линии троса к точке ролика; плечи и Heatmap пересчитаны.')}
+                    {simBbReport ? ` · SMH ${Math.round(simBbReport.smh.smhIndex)}/100` : ''}
                   </div>
                 </>
               )}
@@ -2047,6 +2290,29 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   {pdfMsg && <span style={SMALL}>{translateLabhubMessage(pdfMsg, locale)}</span>}
                 </div>
               </div>
+
+              {/* Wave 2: 6-точечный CoP стоп + Pro-дашборд выбранной дисциплины (ББ / ПЛ / ТА) */}
+              {simFrame.cop.sixPoint && <FootCop6Card cop={simFrame.cop.sixPoint} />}
+              {simBbReport && (
+                <BbProDashboard
+                  report={simBbReport}
+                  lengthenedPartials={lengthenedPartials}
+                  onToggleLengthened={() => setLengthenedPartials((v) => !v)}
+                />
+              )}
+              {simPlReport && (
+                <PlProDashboard
+                  report={simPlReport}
+                  onOpenAccessory={(slug) => {
+                    setExerciseSlug(slug);
+                    setLoadType(null);
+                    setWhatIfResult(null);
+                    setSelectedBundle(null);
+                  }}
+                  onSpeakCommands={speakSimPlCommands}
+                />
+              )}
+              {simWlReport && <WlProDashboard report={simWlReport} />}
 
               {/* Heatmap пучков */}
               <div style={CARD}>
@@ -2292,10 +2558,16 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
           discipline={discipline}
           exercise={exercise}
           equipment={equipment}
-          pulleyOriginCm={exercise.load_source.pulley_origin_cm ?? pulleyOrigin}
+          pulleyOriginCm={pulleyOrigin}
+          equipmentArchetype={activeEquipmentArchetype}
           rehab={rehab}
           active={section === 'video' && videoMode === 'cv'}
           onExerciseChange={(slug) => setExerciseSlug(slug)}
+          onOpenAccessory3D={(slug) => {
+            setExerciseSlug(slug);
+            setSection('sim');
+            setSimMode('exercise');
+          }}
           onSaved={() => refreshDiary()}
         />
       </div>

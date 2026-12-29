@@ -1,0 +1,767 @@
+{
+  "schemaVersion": 1,
+  "id": "motion_armwrestling_hook_right_001",
+  "slug": "armwrestling_hook_right",
+  "titleRu": "Армрестлинг · Борьба в крюк правой рукой (Hook) — полное тело",
+  "titleEn": "Armwrestling · right-arm hook — full-body kinetic chain",
+  "sourceText": "Техника борьбы в крюк (Hook) правой рукой за столом армрестлинга: резкое сгибание запястья внутрь (cupping) с супинацией предплечья, приведение плеча к корпусу в безопасной плоскости, мощное боковое давление (side pressure) за счёт внутренней ротации плеча, бицепса и ротации корпуса к подушке; мышцы только тянут.",
+  "sourceTextEn": "Right-arm hook technique at the armwrestling table: sharp wrist cupping with forearm supination, locking the upper arm tight to the torso in a safe shoulder-aligned plane, driving side pressure via shoulder internal rotation, biceps lock, and coordinated trunk rotation toward the pin pad; muscles only pull.",
+  "status": "example",
+  "modelScope": "FULL_BODY",
+  "bodyCoverage": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
+  "discipline": "GENERAL",
+  "plane": "3D_APPROX",
+  "primaryPlane": "SAGITTAL",
+  "durationSec": 2.6,
+  "pullOnly": true,
+  "phases": [
+    {
+      "id": "setup",
+      "labelRu": "Старт · плотный захват",
+      "labelEn": "Setup · tight center grip",
+      "phasePct": 0
+    },
+    {
+      "id": "cup_supinate",
+      "labelRu": "Закрутка кисти (Cupping) и супинация",
+      "labelEn": "Wrist cupping & supination",
+      "phasePct": 24
+    },
+    {
+      "id": "hook_lock",
+      "labelRu": "Фиксация в крюке · плечо за кистью",
+      "labelEn": "Deep hook lock · shoulder aligned",
+      "phasePct": 50
+    },
+    {
+      "id": "side_pin",
+      "labelRu": "Боковой дожим корпусом в подушку",
+      "labelEn": "Side-pressure finish to pad",
+      "phasePct": 78
+    },
+    {
+      "id": "recover",
+      "labelRu": "Возврат в центр",
+      "labelEn": "Return to center",
+      "phasePct": 100
+    }
+  ],
+  "timeline": {
+    "durationSec": 2.6,
+    "playPause": true,
+    "scrub": true,
+    "jointAngleHud": true,
+    "phaseLabels": true
+  },
+  "kineticChain": [
+    "feet",
+    "knees",
+    "hips",
+    "pelvis",
+    "lumbar_spine",
+    "thoracic_spine",
+    "right_scapula",
+    "right_shoulder",
+    "right_elbow",
+    "right_forearm",
+    "right_wrist",
+    "fingers"
+  ],
+  "contacts": [
+    {
+      "segment": "right_elbow_on_pad",
+      "type": "support",
+      "side": "RIGHT"
+    },
+    {
+      "segment": "left_hand_on_peg",
+      "type": "support",
+      "side": "LEFT"
+    },
+    {
+      "segment": "right_hand_opponent",
+      "type": "load",
+      "side": "RIGHT"
+    },
+    {
+      "segment": "foot_plant",
+      "type": "ground",
+      "side": "BILATERAL"
+    }
+  ],
+  "joints": [
+    {
+      "joint": "WRIST",
+      "dof": "flexion_extension",
+      "role": "deep_hook_wrist_cupping",
+      "minDeg": -15,
+      "maxDeg": 75,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 6
+          },
+          {
+            "phasePct": 24,
+            "deg": 42
+          },
+          {
+            "phasePct": 50,
+            "deg": 58
+          },
+          {
+            "phasePct": 78,
+            "deg": 62
+          },
+          {
+            "phasePct": 100,
+            "deg": 6
+          }
+        ]
+      },
+      "side": "RIGHT"
+    },
+    {
+      "joint": "PROXIMAL_RADIOULNAR",
+      "dof": "pronation_supination",
+      "role": "hook_supination_set",
+      "minDeg": -85,
+      "maxDeg": 25,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": -6
+          },
+          {
+            "phasePct": 24,
+            "deg": -46
+          },
+          {
+            "phasePct": 50,
+            "deg": -62
+          },
+          {
+            "phasePct": 78,
+            "deg": -56
+          },
+          {
+            "phasePct": 100,
+            "deg": -6
+          }
+        ]
+      },
+      "side": "RIGHT"
+    },
+    {
+      "joint": "ELBOW",
+      "dof": "flexion_extension",
+      "role": "tight_biceps_hook_angle",
+      "minDeg": 40,
+      "maxDeg": 125,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 90
+          },
+          {
+            "phasePct": 24,
+            "deg": 74
+          },
+          {
+            "phasePct": 50,
+            "deg": 62
+          },
+          {
+            "phasePct": 78,
+            "deg": 68
+          },
+          {
+            "phasePct": 100,
+            "deg": 90
+          }
+        ]
+      },
+      "side": "RIGHT"
+    },
+    {
+      "joint": "ELBOW",
+      "dof": "flexion_extension",
+      "role": "left_arm_peg_anchor",
+      "minDeg": 60,
+      "maxDeg": 150,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 108
+          },
+          {
+            "phasePct": 50,
+            "deg": 96
+          },
+          {
+            "phasePct": 100,
+            "deg": 108
+          }
+        ]
+      },
+      "side": "LEFT"
+    },
+    {
+      "joint": "SHOULDER",
+      "dof": "internal_external_rotation",
+      "role": "side_pressure_internal_rotation",
+      "minDeg": -15,
+      "maxDeg": 90,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 10
+          },
+          {
+            "phasePct": 24,
+            "deg": 34
+          },
+          {
+            "phasePct": 50,
+            "deg": 54
+          },
+          {
+            "phasePct": 78,
+            "deg": 76
+          },
+          {
+            "phasePct": 100,
+            "deg": 10
+          }
+        ]
+      },
+      "side": "RIGHT"
+    },
+    {
+      "joint": "SHOULDER",
+      "dof": "flexion_extension",
+      "role": "shoulder_tucked_behind_hand",
+      "minDeg": 5,
+      "maxDeg": 80,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 48
+          },
+          {
+            "phasePct": 50,
+            "deg": 38
+          },
+          {
+            "phasePct": 78,
+            "deg": 34
+          },
+          {
+            "phasePct": 100,
+            "deg": 48
+          }
+        ]
+      },
+      "side": "RIGHT"
+    },
+    {
+      "joint": "SCAPULOTHORACIC",
+      "dof": "protraction_retraction",
+      "role": "scapular_tight_pack",
+      "minDeg": -15,
+      "maxDeg": 25,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 4
+          },
+          {
+            "phasePct": 50,
+            "deg": 10
+          },
+          {
+            "phasePct": 78,
+            "deg": 12
+          },
+          {
+            "phasePct": 100,
+            "deg": 4
+          }
+        ]
+      },
+      "side": "RIGHT"
+    },
+    {
+      "joint": "FINGER_MCP",
+      "dof": "flexion_extension",
+      "role": "crushing_hook_containment",
+      "minDeg": 45,
+      "maxDeg": 100,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 82
+          },
+          {
+            "phasePct": 24,
+            "deg": 92
+          },
+          {
+            "phasePct": 78,
+            "deg": 94
+          },
+          {
+            "phasePct": 100,
+            "deg": 82
+          }
+        ]
+      },
+      "side": "RIGHT"
+    },
+    {
+      "joint": "THORACIC_SPINE",
+      "dof": "axial_rotation",
+      "role": "shoulder_aligned_trunk_drive",
+      "minDeg": -40,
+      "maxDeg": 35,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 24,
+            "deg": -12
+          },
+          {
+            "phasePct": 50,
+            "deg": -24
+          },
+          {
+            "phasePct": 78,
+            "deg": -34
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "LUMBAR_L4_L5",
+      "dof": "flexion_extension",
+      "role": "core_brace_table_anchor",
+      "minDeg": 155,
+      "maxDeg": 185,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 174
+          },
+          {
+            "phasePct": 50,
+            "deg": 170
+          },
+          {
+            "phasePct": 100,
+            "deg": 174
+          }
+        ]
+      }
+    },
+    {
+      "joint": "CERVICAL_SPINE",
+      "dof": "axial_rotation",
+      "role": "gaze_locked_on_hand",
+      "minDeg": -30,
+      "maxDeg": 30,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 50,
+            "deg": 16
+          },
+          {
+            "phasePct": 78,
+            "deg": 22
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "SACROILIAC",
+      "dof": "nutation_counternutation",
+      "role": "pelvic_drive_transfer",
+      "minDeg": -10,
+      "maxDeg": 10,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 50,
+            "deg": 3
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "HIP",
+      "dof": "flexion_extension",
+      "role": "hip_drop_pin_weight",
+      "minDeg": 110,
+      "maxDeg": 180,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 162
+          },
+          {
+            "phasePct": 50,
+            "deg": 146
+          },
+          {
+            "phasePct": 78,
+            "deg": 136
+          },
+          {
+            "phasePct": 100,
+            "deg": 162
+          }
+        ]
+      }
+    },
+    {
+      "joint": "KNEE",
+      "dof": "flexion_extension",
+      "role": "stance_base_drive",
+      "minDeg": 115,
+      "maxDeg": 180,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 164
+          },
+          {
+            "phasePct": 50,
+            "deg": 150
+          },
+          {
+            "phasePct": 78,
+            "deg": 144
+          },
+          {
+            "phasePct": 100,
+            "deg": 164
+          }
+        ]
+      }
+    },
+    {
+      "joint": "ANKLE",
+      "dof": "dorsiflexion_plantarflexion",
+      "role": "ankle_table_brace",
+      "minDeg": 85,
+      "maxDeg": 125,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 108
+          },
+          {
+            "phasePct": 50,
+            "deg": 102
+          },
+          {
+            "phasePct": 100,
+            "deg": 108
+          }
+        ]
+      }
+    },
+    {
+      "joint": "SUBTALAR",
+      "dof": "inversion_eversion",
+      "role": "foot_grip_stability",
+      "minDeg": -15,
+      "maxDeg": 15,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 50,
+            "deg": 2
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    }
+  ],
+  "engineExtensions": {
+    "joints": [
+      "PROXIMAL_RADIOULNAR",
+      "SCAPULOTHORACIC",
+      "FINGER_MCP",
+      "THORACIC_SPINE",
+      "CERVICAL_SPINE",
+      "SACROILIAC",
+      "SUBTALAR"
+    ],
+    "dofs": ["SHOULDER.internal_external_rotation"],
+    "muscleBundles": [
+      "flexor_carpi_radialis",
+      "flexor_carpi_ulnaris",
+      "flexor_digitorum_superficialis",
+      "supinator",
+      "subscapularis",
+      "serratus_anterior",
+      "external_oblique",
+      "transversus_abdominis",
+      "sternocleidomastoid"
+    ],
+    "notes": "Физическое ядро (обратная динамика) поддерживает 7 legacy-суставов и их основные DOF/34 пучка; слой полного тела full-body.ts даёт кинематику 35 суставов и нормированную модельную оценку 107 пучков (0..1, PULL, не Ньютоны). Перечисленные суставы/DOF/пучки — честная пометка requiresEngineExtension: до расширения физического ядра/каталога и тестов это спецификация и упрощённая модельная демонстрация, а не готовая 3D-динамика."
+  },
+  "muscles": [
+    {
+      "bundleId": "biceps_brachii_longum",
+      "role": "agonist",
+      "joints": ["ELBOW", "SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "мощная супинация и удержание угла в крюке"
+    },
+    {
+      "bundleId": "biceps_brachii_breve",
+      "role": "agonist",
+      "joints": ["ELBOW", "SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "удержание острого угла локтя в крюке"
+    },
+    {
+      "bundleId": "brachialis",
+      "role": "synergist",
+      "joints": ["ELBOW"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "жёсткое сгибание локтя"
+    },
+    {
+      "bundleId": "pectoralis_major_sternocostalis",
+      "role": "agonist",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "боковое давление (side pressure) при приведённом плече"
+    },
+    {
+      "bundleId": "latissimus_dorsi_superior",
+      "role": "agonist",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "удержание плеча у корпуса и натяг на себя"
+    },
+    {
+      "bundleId": "deltoideus_anterior",
+      "role": "synergist",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация плеча за кистью"
+    },
+    {
+      "bundleId": "erector_spinae_lumbar",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "передача усилия корпуса за столом"
+    },
+    {
+      "bundleId": "gluteus_maximus_superior",
+      "role": "stabilizer",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация таза"
+    },
+    {
+      "bundleId": "vastus_lateralis",
+      "role": "stabilizer",
+      "joints": ["KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "упор ногами в пол"
+    },
+    {
+      "bundleId": "soleus",
+      "role": "stabilizer",
+      "joints": ["ANKLE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация голеностопа, упор стопы"
+    },
+    {
+      "bundleId": "flexor_carpi_radialis",
+      "role": "agonist",
+      "joints": ["WRIST"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "ключевая закрутка запястья (cupping)"
+    },
+    {
+      "bundleId": "flexor_carpi_ulnaris",
+      "role": "agonist",
+      "joints": ["WRIST"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "силовое сгибание кисти в крюк"
+    },
+    {
+      "bundleId": "flexor_digitorum_superficialis",
+      "role": "agonist",
+      "joints": ["WRIST", "FINGER_MCP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "глубокий захват пальцами"
+    },
+    {
+      "bundleId": "supinator",
+      "role": "agonist",
+      "joints": ["PROXIMAL_RADIOULNAR"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "супинация предплечья на входе в крюк"
+    },
+    {
+      "bundleId": "subscapularis",
+      "role": "agonist",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "ведущая внутренняя ротация плеча (side pressure)"
+    },
+    {
+      "bundleId": "serratus_anterior",
+      "role": "stabilizer",
+      "joints": ["SCAPULOTHORACIC"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "фиксация лопатки в боковом давлении"
+    },
+    {
+      "bundleId": "external_oblique",
+      "role": "agonist",
+      "joints": ["THORACIC_SPINE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "синхронный поворот корпуса за кистью"
+    },
+    {
+      "bundleId": "transversus_abdominis",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5", "SACROILIAC"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "внутрибрюшное давление и стабилизация корпуса"
+    },
+    {
+      "bundleId": "sternocleidomastoid",
+      "role": "stabilizer",
+      "joints": ["CERVICAL_SPINE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "удержание взгляда на кисти"
+    }
+  ],
+  "assumptions": [
+    "Углы суставов — иллюстративная биомеханическая модель для демонстрации фаз (борьбы в крюк в армрестлинге (Hook)), а не измерение, не физиологическая норма и не норматив техники; minDeg/maxDeg — границы модели для валидатора, а не клинические нормы ROM.",
+    "Основная плоскость — 3D_APPROX; внешний вес/снаряд, реальные контактные силы и динамометрия не моделируются; tensionNorm/activationNorm — безразмерная модельная оценка 0..1, не Ньютоны и не физиологическая сила.",
+    "Фазы 0–50% — закрутка кисти (cupping), супинация и вход в крюк, 50–78% — боковой дожим, 78–100% — возврат. Мышцы только тянут (PULL, tensionSign NONNEGATIVE): ни одна мышца не толкает; противоположное движение создаётся вращением суставов, антагонистами, инерцией или внешней нагрузкой.",
+    "Спека покрывает все 8 регионов тела (голова/шея, корпус, таз, плечевой пояс, верхняя конечность, кисть, нижняя конечность, стопа), включая стабилизаторы."
+  ],
+  "assumptionsEn": [
+    "Joint angles are an illustrative biomechanical model demonstrating the phases of the armwrestling hook, not a measurement, physiological norm, or technique standard; minDeg/maxDeg are model bounds for the validator, not clinical ROM norms.",
+    "Primary plane is 3D_APPROX; external load/apparatus weight, real contact forces, and dynamometry are not modeled; tensionNorm/activationNorm are dimensionless 0..1 model estimates, not Newtons or physiological force.",
+    "Phases 0–50% wrist cupping, supination and hook lock, 50–78% side-pressure finish, 78–100% return. Muscles only pull (PULL, tensionSign NONNEGATIVE): no muscle pushes; opposing movement comes from joint rotation, antagonists, inertia, or external load.",
+    "The spec covers all 8 body regions (head/neck, trunk, pelvis, shoulder girdle, upper limb, hand, lower limb, foot), including stabilizers."
+  ],
+  "limitations": [
+    "Физическое ядро (обратная динамика) поддерживает 7 legacy-суставов (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) и их основные DOF; остальные суставы, DOF и proposed-пучки объявлены в engineExtensions — для них доступен кинематико-нормированный слой full-body.ts.",
+    "Полный 3D-перенос сил, контактная задача со снарядом/опорой и упругие деформации не моделируются.",
+    "Спека не является инструкцией по технике, тренировочным нормативом или медицинской рекомендацией; при боли или травме обратитесь к специалисту."
+  ],
+  "limitationsEn": [
+    "The physics core (inverse dynamics) supports 7 legacy joints (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) and their primary DOFs; remaining joints, DOFs, and proposed bundles are declared in engineExtensions and evaluated by the kinematic-normalized full-body.ts layer.",
+    "Full 3D force transfer, apparatus/support contact solving, and elastic deformations are not modeled.",
+    "This spec is not a technique prescription, training standard, or medical recommendation; consult a specialist if pain or injury occurs."
+  ],
+  "viewer": {
+    "cameraPresets": ["SAGITTAL_LEFT", "FRONTAL", "THREE_QUARTER", "POSTERIOR"],
+    "layers": ["skin", "superficial", "deep", "skeleton"],
+    "heatmap": true,
+    "pullVectors": true,
+    "ghostOverlay": true,
+    "trajectory": true
+  }
+}

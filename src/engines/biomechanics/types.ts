@@ -168,6 +168,47 @@ export interface ErrorRules {
   knee_valgus_max_deg: number;
   max_shear_force_newtons: number;
   max_shear_force_rehab_newtons?: number;
+  elbow_flare_max_deg?: number;
+  forearm_stack_max_deg?: number;
+  wrist_extension_max_deg?: number;
+  thoracic_kyphosis_max_delta_deg?: number;
+  pelvic_tilt_max_delta_deg?: number;
+  cervical_hyperextension_max_deg?: number;
+  scapular_elevation_max_cm?: number;
+  ankle_pronation_max_deg?: number;
+}
+
+/** 6-точечная модель центра давления стоп (ТЗ §6.2): пятки, 1-я и 5-я плюсневые кости × 2 ноги. */
+export interface FootCop6Point {
+  heelLeftPct: number;
+  meta1LeftPct: number;
+  meta5LeftPct: number;
+  heelRightPct: number;
+  meta1RightPct: number;
+  meta5RightPct: number;
+  /** Индекс пронации/супинации (−100 супинация .. 0 нейтраль .. +100 пронация). */
+  pronationIndex: number;
+  /** Расчётный угол пронации голеностопа/стопы (градусы; скрининговая модель). */
+  anklePronationDeg: number;
+  balanceStatus: 'NEUTRAL' | 'PRONATED' | 'SUPINATED' | 'TOE_DIVE' | 'HEEL_HEAVY';
+  /** Нормированные веса 0..1 для 3D-маркеров `Biomechanics3DView.footCop6`. */
+  weights01: {
+    heelL: number;
+    heelR: number;
+    meta1L: number;
+    meta1R: number;
+    meta5L: number;
+    meta5R: number;
+  };
+  /** Позиции 6 опорных точек на полу (м) и доля нагрузки (%) — для 3D-маркеров CoP. */
+  pointsM: {
+    heelL: { x: number; z: number; loadPct: number };
+    meta1L: { x: number; z: number; loadPct: number };
+    meta5L: { x: number; z: number; loadPct: number };
+    heelR: { x: number; z: number; loadPct: number };
+    meta1R: { x: number; z: number; loadPct: number };
+    meta5R: { x: number; z: number; loadPct: number };
+  };
 }
 
 export interface GeometryModifiers {

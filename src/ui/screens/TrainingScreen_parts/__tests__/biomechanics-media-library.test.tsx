@@ -9,7 +9,7 @@ import {
 } from '../BiomechanicsMediaLibrary';
 import { EXERCISE_CATALOG_FULL } from '../../../../core/exercise-catalog';
 import { EXERCISE_CATALOG_MEDIA_MAP } from '../../../../data/exercise-catalog-media';
-import { EXERCISE_BIOMECH_3D_MAP } from '../../../../data/exercise-biomech-3d-map';
+import { EXERCISE_BIOMECH_3D_MAP, resolveBiomech3DSlugForCatalog } from '../../../../data/exercise-biomech-3d-map';
 
 const cardCount = (container: HTMLElement) => container.querySelectorAll('[data-testid^="biomech-media-card-"]').length;
 const countText = () => (screen.getByTestId('biomech-media-count').textContent || '').replace(/\s+/g, ' ').trim();
@@ -48,7 +48,7 @@ describe('BiomechanicsMediaLibrary — медиатека упражнений (
     expect(screen.getByTestId('biomech-media-fav-bench_bar').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByTestId('biomech-media-compare-bench_bar').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByTestId('biomech-media-open-3d-bench_bar')).toBeTruthy();
-    expect(screen.queryByTestId('biomech-media-open-3d-decline_bar')).toBeNull();
+    expect(screen.getByTestId('biomech-media-open-3d-decline_bar')).toBeTruthy();
     expect(container.innerHTML).not.toMatch(/https?:\/\//i);
 
     // Все кнопки/поля ≥44px (inline minHeight, как в остальных панелях хаба).
@@ -123,15 +123,16 @@ describe('BiomechanicsMediaLibrary — медиатека упражнений (
     );
     expect(screen.getByTestId('biomech-media-card-pullup')).toBeTruthy();
 
-    // Тип: 3D-разбор — только упражнения с маппингом в 3D-каталог.
+    // Тип: 3D-разбор — 100% покрытие каталога (каждое упражнение резолвится в валидный 3D-slug).
     fireEvent.click(screen.getByTestId('biomech-media-kind-3d'));
-    const expected3d = MEDIA_LIBRARY_ITEMS.filter((it) => Boolean(EXERCISE_BIOMECH_3D_MAP[it.id])).length;
-    expect(expected3d).toBeGreaterThan(0);
+    const expected3d = MEDIA_LIBRARY_ITEMS.filter((it) => Boolean(resolveBiomech3DSlugForCatalog(it.id))).length;
+    expect(expected3d).toBe(MEDIA_LIBRARY_ITEMS.length);
     expect(countText()).toBe(`${expected3d} из ${MEDIA_LIBRARY_ITEMS.length}`);
     expect(screen.getByTestId('biomech-media-open-3d-bench_bar')).toBeTruthy();
+    expect(screen.getByTestId('biomech-media-open-3d-decline_bar')).toBeTruthy();
     for (const card of cards(container)) {
       const id = (card.getAttribute('data-testid') || '').replace('biomech-media-card-', '');
-      expect(EXERCISE_BIOMECH_3D_MAP[id], id).toBeTruthy();
+      expect(resolveBiomech3DSlugForCatalog(id), id).toBeTruthy();
     }
 
     // Возврат «Все» + группа мышц «Грудь».
@@ -286,10 +287,13 @@ describe('BiomechanicsMediaLibrary — медиатека упражнений (
       render(<BiomechanicsMediaLibrary onOpen3D={onOpen3D} />);
       fireEvent.click(screen.getByTestId('biomech-media-open-3d-bench_bar'));
       expect(onOpen3D).toHaveBeenCalledWith(EXERCISE_BIOMECH_3D_MAP.bench_bar);
+      // Любое не-флагманское упражнение тоже открывает свой 3D-slug.
+      fireEvent.click(screen.getByTestId('biomech-media-open-3d-decline_bar'));
+      expect(onOpen3D).toHaveBeenCalledWith(resolveBiomech3DSlugForCatalog('decline_bar'));
       // Кнопка «3D-разбор» в панели сравнения тоже передаёт slug в onOpen3D (без события).
       fireEvent.click(screen.getByTestId('biomech-media-compare-bench_bar'));
       fireEvent.click(screen.getByTestId('biomech-media-compare-open-3d-bench_bar'));
-      expect(onOpen3D).toHaveBeenCalledTimes(2);
+      expect(onOpen3D).toHaveBeenCalledTimes(3);
       expect(onOpen3D).toHaveBeenLastCalledWith(EXERCISE_BIOMECH_3D_MAP.bench_bar);
       expect(events.filter((t) => t === 'biomechanics_lab')).toEqual([]);
     } finally {

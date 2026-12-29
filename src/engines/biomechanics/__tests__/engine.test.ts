@@ -6,6 +6,7 @@ import {
   buildBundleCard,
   bundleVisibleInLayer,
   computeMuscleActivations,
+  computeRelativeSharePct,
   geometryMultiplier,
   heatmapColor,
   heatmapRgb,
@@ -21,7 +22,7 @@ import {
   deleteCustomExercise,
   validateExerciseConfig,
 } from '../exercises';
-import { simulateExercise, simulateExerciseCurve, barTrajectoryCm } from '../simulator';
+import { simulateExercise, simulateExerciseCurve, barTrajectoryCm, computeSixPointFootCop } from '../simulator';
 import {
   buildCoachVerdict,
   computeTechniqueScore,
@@ -31,11 +32,14 @@ import {
   targetJointForJoint,
 } from '../scoring';
 import {
+  analyzeWeightliftingFromCv,
   analyzeWeightliftingLift,
   classifyTurnaround,
+  computeBbSessionReport,
   computeEffectiveTut,
   computeSmhIndex,
   evaluateLengthenedPartials,
+  evaluatePlJudgeLights,
   generateRefereeCommands,
   judgePowerliftingLift,
 } from '../disciplines';
@@ -147,10 +151,10 @@ function parseCsvLine(line: string): string[] {
 }
 
 describe('exercise catalog & JSON schema (ТЗ 8.3, 10.1)', () => {
-  it('bundles 24+ (32) deterministic offline configs, all valid', () => {
+  it('bundles 64+ (69) deterministic offline configs, all valid', () => {
     const info = getBuiltinCatalogInfo();
-    expect(info.count).toBeGreaterThanOrEqual(24);
-    expect(getBuiltinExercises().length).toBe(32);
+    expect(info.count).toBeGreaterThanOrEqual(64);
+    expect(getBuiltinExercises().length).toBe(69);
     const slugs = getBuiltinExercises().map((e) => e.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
     for (const ex of getBuiltinExercises()) {
@@ -1667,5 +1671,136 @@ describe('kinetic chain leak detector (ТЗ §6.2 п.10) & PL competition comman
       expect(nonPl.speakQueue).toEqual([]);
       expect(nonPl.nextExpected).toBeNull();
     }
+  });
+});
+
+describe('Wave 2: RelativeSharePct, BottomToTopProfile, 14 ErrorRules, 6-point CoP, BB/PL/WL reports', () => {
+  const squat = getExerciseBySlug('barbell_back_squat_high_bar')!;
+  const bench = getExerciseBySlug('barbell_bench_press_flat')!;
+  const a = defaultAnthropometry({ heightCm: 178, bodyWeightKg: 82, sex: 'MALE' });
+
+  it('simulateExerciseCurve returns RelativeSharePct (Σ=100±0.1) and BottomToTopProfile zones + romCurvePoints', () => {
+    const curve = simulateExerciseCurve({ exercise: squat, anthropometry: a, loadKg: 120, stepPct: 5 });
+    const shareSum = Object.values(curve.relativeSharesPct).reduce((s, v) => s + v, 0);
+    expect(shareSum).toBeGreaterThan(99.9);
+    expect(shareSum).toBeLessThan(100.1);
+    const prof = curve.bottomToTopProfile;
+    expect(prof.totalSharePct).toBeCloseTo(100, 1);
+    expect(prof.romCurvePoints.length).toBeGreaterThanOrEqual(10);
+    expect(prof.romCurvePoints[0].romPct).toBe(0);
+    expect(prof.romCurvePoints[prof.romCurvePoints.length - 1].romPct).toBe(100);
+    for (const zone of [prof.zones.bottom, prof.zones.mid, prof.zones.top]) {
+      const s = Object.values(zone).reduce((acc, v) => acc + v, 0);
+      expect(s).toBeGreaterThan(99.9);
+      expect(s).toBeLessThan(100.1);
+    }
+    expect(prof.rankedMuscles.length).toBeGreaterThan(3);
+    for (let i = 1; i < prof.rankedMuscles.length; i++) {
+      expect(prof.rankedMuscles[i - 1].relativeSharePct).toBeGreaterThanOrEqual(prof.rankedMuscles[i].relativeSharePct);
+    }
+    // Single-frame computeRelativeSharePct also sums to 100.0%.
+    const f50 = curve.frames.find((f) => f.phasePct === 50)!;
+    const fSum = Object.values(computeRelativeSharePct(f50.activations.bundles)).reduce((s, v) => s + v, 0);
+    expect(fSum).toBeCloseTo(100, 1);
+  });
+
+  it('14 ErrorRules: detects SCAPULAR_ELEVATION and ANKLE_PRONATION and links into kinetic chain leaks', () => {
+    const samples = [
+      {
+        phasePct: 20,
+        barDriftCm: 1,
+        barVyMps: -0.2,
+        scapularElevationCm: 4.5,
+        anklePronationDeg: 11,
+        kneeValgusDeg: 7,
+      },
+      {
+        phasePct: 50,
+        barDriftCm: 5.5,
+        barVyMps: 0,
+        scapularElevationCm: 5.2,
+        anklePronationDeg: 12.5,
+        kneeValgusDeg: 8,
+      },
+    ];
+    const defects = detectTechniqueDefects(squat, samples, { planeView: 'SIDE_FRONT' });
+    expect(defects.map((d) => d.code)).toContain('SCAPULAR_ELEVATION');
+    expect(defects.map((d) => d.code)).toContain('ANKLE_PRONATION');
+    const leaks = detectKineticChainLeaks(samples, defects, squat);
+    expect(leaks.some((l) => l.direction === 'ASCENDING')).toBe(true);
+    expect(leaks.some((l) => l.direction === 'DESCENDING')).toBe(true);
+  });
+
+  it('6-point Foot CoP sums to 100.0%, provides 0..1 weights and flags pronation / toe dive', () => {
+    const neutral = computeSixPointFootCop({ alongFoot01: 0.5, leftLoadPct: 50, kneeValgusDeg: 0 });
+    const sum =
+      neutral.heelLeftPct +
+      neutral.meta1LeftPct +
+      neutral.meta5LeftPct +
+      neutral.heelRightPct +
+      neutral.meta1RightPct +
+      neutral.meta5RightPct;
+    expect(sum).toBeCloseTo(100, 1);
+    expect(neutral.balanceStatus).toBe('NEUTRAL');
+    const wSum = Object.values(neutral.weights01).reduce((s, v) => s + v, 0);
+    expect(wSum).toBeCloseTo(1, 2);
+
+    const pronated = computeSixPointFootCop({ alongFoot01: 0.55, leftLoadPct: 50, kneeValgusDeg: 12 });
+    expect(pronated.balanceStatus).toBe('PRONATED');
+    expect(pronated.anklePronationDeg).toBeGreaterThan(8);
+
+    const dive = computeSixPointFootCop({ alongFoot01: 0.88, leftLoadPct: 50 });
+    expect(dive.balanceStatus).toBe('TOE_DIVE');
+
+    const simFrame = simulateExercise({ exercise: squat, anthropometry: a, phasePct: 50, loadKg: 100 });
+    expect(simFrame.cop.sixPoint.weights01.heelL).toBeGreaterThan(0);
+  });
+
+  it('BB/PL/WL discipline reports produce complete deterministic UI-ready summaries', () => {
+    const curve = simulateExerciseCurve({ exercise: squat, anthropometry: a, loadKg: 120, stepPct: 5 });
+    const bb = computeBbSessionReport({ curve, lengthenedPartials: true });
+    expect(bb.smh.smhIndex).toBeGreaterThanOrEqual(0);
+    expect(bb.resistanceVsLengthCurve.length).toBe(curve.frames.length);
+    expect(bb.rankedMuscles.length).toBeGreaterThan(3);
+    expect(bb.lengthenedPartials.enabled).toBe(true);
+    expect(bb.summaryRu.length).toBeGreaterThan(10);
+    expect(bb.summaryEn.length).toBeGreaterThan(10);
+
+    const pl = evaluatePlJudgeLights({
+      lift: 'bench',
+      exerciseSlug: bench.slug,
+      samples: generatePowerliftingJudgeSamples('bench', 'good'),
+      loadKg: 110,
+      mcvMps: 0.42,
+      lvpPoints: [
+        { loadKg: 70, velocityMps: 0.78 },
+        { loadKg: 95, velocityMps: 0.52 },
+        { loadKg: 110, velocityMps: 0.36 },
+      ],
+    });
+    expect(pl.verdict).toBe('GOOD_LIFT');
+    expect(pl.lights).toEqual([true, true, true]);
+    expect(pl.lightDetails).toHaveLength(3);
+    expect(pl.lvp.method).toBe('LVP');
+    expect(pl.lvp.oneRmDayKg).toBeGreaterThan(110);
+    expect(pl.lvp.attempts.attemptsKg).toHaveLength(3);
+    expect(pl.accessoryRecommendations.length).toBeGreaterThan(0);
+
+    const wlSamples = generateWeightliftingSamples('bar_loop').map((s, idx) => ({
+      ...s,
+      torsoLeanDeg: idx < 25 ? 10 + idx * 0.65 : 12,
+    }));
+    const wl = analyzeWeightliftingLift({
+      lift: 'snatch',
+      samples: wlSamples,
+      loadKg: 100,
+      bodyWeightKg: 82,
+      heightCm: 178,
+    });
+    expect(wl.sCurvePoints?.length).toBe(wlSamples.length);
+    expect(wl.stripperPullViolation).toBe(true);
+    expect(wl.violations.some((v) => v.code === 'STRIPPER_PULL')).toBe(true);
+    expect(typeof wl.barLoopFrameIdx).toBe('number');
+    expect(typeof analyzeWeightliftingFromCv).toBe('function');
   });
 });

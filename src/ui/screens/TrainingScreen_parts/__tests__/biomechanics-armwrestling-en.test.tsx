@@ -9,8 +9,8 @@
  * (`src/data/arm-i18n/*`) теперь покрывают весь контент панели и её данных.
  */
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { setLocale } from '../../../../data/interactions-labels';
 import { clearArmLang, setArmLang } from '../../../../data/arm-i18n';
 import { BiomechanicsArmwrestlingPanel } from '../BiomechanicsArmwrestlingPanel';
@@ -71,5 +71,31 @@ describe('BiomechanicsArmwrestlingPanel — RU/EN/ES', () => {
     expect(CYR.test(container.innerHTML)).toBe(false);
     act(() => setLocale('ru'));
     expect(container.textContent || '').toContain('АРМРЕСТЛИНГ · БИОМЕХАНИКА СТОЛА');
+  });
+
+  it('кнопка 3D-разбора упражнения вызывает onOpen3D или training-open-tab, и EN/ES при частичном чек-листе без кириллицы', () => {
+    const onOpen3D = vi.fn();
+    const { unmount } = render(<BiomechanicsArmwrestlingPanel onOpen3D={onOpen3D} />);
+    fireEvent.click(screen.getByTestId('armw-technique-toproll'));
+    fireEvent.click(screen.getByTestId('armw-open-3d-btn'));
+    expect(onOpen3D).toHaveBeenCalledWith('armwrestling_toproll');
+    unmount();
+
+    const received: unknown[] = [];
+    const onTab = (e: Event) => received.push((e as CustomEvent).detail);
+    window.addEventListener('training-open-tab', onTab);
+    try {
+      setLocale('en');
+      const { container } = render(<BiomechanicsArmwrestlingPanel />);
+      fireEvent.click(screen.getByTestId('armw-open-3d-btn'));
+      expect(received).toContain('biomechanics_lab');
+      // Частичный чек-лист (1/5) и невалидный угол — 0 кириллицы в EN и ES.
+      fireEvent.click(screen.getByTestId('armw-humerus-axis-pass'));
+      expect(cyrWords(container.textContent || '')).toEqual([]);
+      act(() => setArmLang('es'));
+      expect(cyrWords(container.textContent || '')).toEqual([]);
+    } finally {
+      window.removeEventListener('training-open-tab', onTab);
+    }
   });
 });

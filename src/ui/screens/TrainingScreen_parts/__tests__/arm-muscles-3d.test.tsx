@@ -34,7 +34,7 @@ import {
 import armMusclesMeta from '../../../../data/biomechanics/arm-muscles-meta.json';
 import { setLocale } from '../../../../data/interactions-labels';
 import { BiomechanicsArmAnatomy3D } from '../BiomechanicsArmAnatomy3D';
-import { ArmMuscles3D } from '../ArmMuscles3D';
+import { ArmMuscles3D, resolveArmMuscleLabelsForKeys, resolveArmMuscleMeshesForKeys } from '../ArmMuscles3D';
 
 // В jsdom нет WebGL: сцена обязана деградировать в честный fallback (как в biomechanics-open-anatomy.test.tsx).
 vi.mock('three', async () => {
@@ -405,5 +405,39 @@ describe('BiomechanicsArmAnatomy3D: переключатель «Группы | 
       setLocale('ru');
     });
     expect(container.querySelector('[data-arm="arm-anatomy-3d"]')?.textContent).toContain('Двуглавая плеча');
+  });
+
+  it('resolveArmMuscleMeshesForKeys и кастомный режим для снарядов армлифтинга', () => {
+    const resolved = resolveArmMuscleMeshesForKeys(
+      ['grip_support', 'finger_flexors', 'brachioradialis', 'pronators', 'thenar_intrinsic'],
+      'r',
+    );
+    expect(resolved.meshNames).toContain('flexor_digitorum_profundus_r');
+    expect(resolved.meshNames).toContain('brachioradialis_r');
+    expect(resolved.meshNames).toContain('pronator_teres_humeral_r');
+    expect(resolved.meshNames).toContain('abductor_pollicis_brevis_r');
+    expect(resolved.unmappedArmKeys).toEqual([]);
+
+    const enLabels = resolveArmMuscleLabelsForKeys(['finger_flexors', 'brachioradialis'], 'l', 'en');
+    expect(enLabels).toContain('Flexor digitorum profundus');
+    expect(enLabels).toContain('Brachioradialis');
+    for (const s of enLabels) expect(s).not.toMatch(CYRILLIC_RE);
+
+    setLocale('en');
+    const { container } = render(
+      <BiomechanicsArmAnatomy3D
+        initialViewMode="muscles"
+        customMuscleKeys={['grip_support', 'finger_flexors', 'brachioradialis', 'pronators']}
+        customLabel="Rolling Thunder (60 mm)"
+        customKicker="ARMLIFTING · 3D GRIP"
+      />,
+    );
+    const root = container.querySelector('[data-arm="arm-anatomy-3d"]') as HTMLElement;
+    expect(root.textContent).toContain('ARMLIFTING · 3D GRIP');
+    expect(root.textContent).toContain('Rolling Thunder (60 mm)');
+    expect(root.textContent).toContain('Flexor digitorum profundus');
+    expect(root.textContent).toContain('Brachioradialis');
+    expect(root.textContent).toContain('Pronator teres — humeral head');
+    expect(root.textContent).not.toMatch(CYRILLIC_RE);
   });
 });

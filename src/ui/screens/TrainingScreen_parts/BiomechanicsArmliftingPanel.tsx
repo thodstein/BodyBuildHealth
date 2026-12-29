@@ -73,11 +73,32 @@ import {
   ArmNumField,
   ArmPanelHeader,
 } from './BiomechanicsArmPanelShared';
+import { dispatchTrainingOpenTab } from './training-open-tab';
+
+const BiomechanicsArmAnatomy3D = React.lazy(() =>
+  import('./BiomechanicsArmAnatomy3D').then((m) => ({ default: m.BiomechanicsArmAnatomy3D })),
+);
 
 export interface BiomechanicsArmliftingPanelProps {
   /** Пол из антропометрии профиля (для % WR/ориентира). */
   sex?: 'MALE' | 'FEMALE';
+  /** Опциональный коллбек перехода к полнотелому 3D-разбору упражнения. */
+  onOpen3D?: (slug: string) => void;
 }
+
+const ARMLIFT_3D_SLUG: Partial<Record<ArmliftDisciplineId, string>> = {
+  rolling_thunder: 'rolling_thunder_lift',
+  apollon_axle: 'apollon_axle_deadlift',
+  thick_bar_deadlift: 'apollon_axle_deadlift',
+  wrist_roller: 'barbell_wrist_curl',
+};
+
+const ROTATING_OR_WRIST_DISCS: ReadonlySet<ArmliftDisciplineId> = new Set([
+  'rolling_thunder',
+  'excalibur',
+  'grandfather_clock',
+  'wrist_roller',
+]);
 
 const CATEGORY_ORDER: ArmliftCategory[] = ['support', 'pinch', 'hub', 'crush', 'wrist'];
 
@@ -133,9 +154,10 @@ function esArmliftTemplate(ru: string): string | undefined {
   return esArmliftParts(ru);
 }
 
-export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelProps> = ({ sex }) => {
+export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelProps> = ({ sex, onOpen3D }) => {
   const lang = useArmLang();
   const L = (ru: string, en?: string): string => armLocalize(lang, ru, en);
+  const tri = (ru: string, en: string, es: string): string => (lang === 'es' ? es : lang === 'en' ? en : ru);
   /** Строка движка/данных ARM: RU — как есть; EN — словарь armliftEn; ES — ES-словарь ?? EN. */
   const armT = (ru: string): string => {
     if (lang === 'ru') return ru;
@@ -151,6 +173,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
   };
   const sexParam = sex === 'FEMALE' ? 'female' : 'male';
   const [discId, setDiscId] = useState<ArmliftDisciplineId>('rolling_thunder');
+  const [show3dGrip, setShow3dGrip] = useState(false);
   const [weightStr, setWeightStr] = useState('');
   const [holdStr, setHoldStr] = useState('');
   const [subHoldStr, setSubHoldStr] = useState('');
@@ -165,6 +188,28 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
 
   const disc = useMemo(() => armliftDiscipline(discId), [discId]);
   const engineId = disc.engineId;
+
+  const activeGripMuscleKeys = useMemo(() => {
+    const keys = [...disc.muscles];
+    if (ROTATING_OR_WRIST_DISCS.has(disc.id) && !keys.includes('pronators')) {
+      keys.push('pronators');
+    }
+    return keys;
+  }, [disc]);
+
+  const openExercise3D = () => {
+    const slug = ARMLIFT_3D_SLUG[disc.id] ?? disc.catalogExerciseIds[0] ?? disc.id;
+    if (onOpen3D) {
+      onOpen3D(slug);
+      return;
+    }
+    dispatchTrainingOpenTab('biomechanics_lab');
+    try {
+      window.dispatchEvent(new CustomEvent('biomech-open-exercise', { detail: { slug } }));
+    } catch {
+      /* среда без window */
+    }
+  };
 
   const engineData = useMemo(() => {
     if (!engineId) {
@@ -464,6 +509,52 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
               ))}
             </div>
           </div>
+
+          <div style={{ ...ARM_ROW, marginTop: 10 }}>
+            <button
+              type="button"
+              data-testid="armlift-3d-toggle"
+              aria-pressed={show3dGrip}
+              style={show3dGrip ? ARM_BTN_ON : ARM_BTN}
+              onClick={() => setShow3dGrip((v) => !v)}
+            >
+              {show3dGrip
+                ? tri('🧊 Скрыть 3D-мышцы хвата', '🧊 Hide 3D grip muscles', '🧊 Ocultar músculos 3D del agarre')
+                : tri(
+                    '🧊 3D-визуализатор мышц хвата',
+                    '🧊 3D Grip Muscle Visualizer',
+                    '🧊 Visualizador 3D de músculos del agarre',
+                  )}
+            </button>
+            <button type="button" data-testid="armlift-open-3d-btn" style={ARM_BTN} onClick={openExercise3D}>
+              {tri('🧬 3D-разбор упражнения', '🧬 3D exercise breakdown', '🧬 Análisis 3D del ejercicio')}
+            </button>
+          </div>
+
+          {show3dGrip && (
+            <div data-testid="armlift-3d-visualizer" style={{ marginTop: 8 }}>
+              <React.Suspense
+                fallback={
+                  <div className="av2-hint" data-testid="armlift-3d-lazy-fallback">
+                    {tri(
+                      'Загрузка 3D-визуализатора мышц хвата…',
+                      'Loading 3D grip muscle visualizer…',
+                      'Cargando visualizador 3D de músculos del agarre…',
+                    )}
+                  </div>
+                }
+              >
+                <BiomechanicsArmAnatomy3D
+                  initialViewMode="muscles"
+                  sex={sex === 'FEMALE' ? 'female' : 'male'}
+                  customMuscleKeys={activeGripMuscleKeys}
+                  customLabel={armT(disc.nameRu)}
+                  customKicker={tri('АРМЛИФТИНГ · 3D-ХВАТ', 'ARMLIFTING · 3D GRIP', 'ARMLIFTING · AGARRE 3D')}
+                  active
+                />
+              </React.Suspense>
+            </div>
+          )}
         </div>
       </div>
 

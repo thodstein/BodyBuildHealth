@@ -26,12 +26,20 @@ import {
   angleAt,
   type TwoBoneIKResult,
 } from './kinematics';
-import { computeMuscleActivations, heatmapColor, type ActivationResult } from './muscles';
+import {
+  computeMuscleActivations,
+  computeRelativeSharePct,
+  getBundleDef,
+  heatmapColor,
+  type ActivationResult,
+  type MuscleLoadRankingRow,
+} from './muscles';
 import type {
   Anthropometry,
   DisciplineProfile,
   EquipmentConfig,
   ExerciseBiomechanicsConfig,
+  FootCop6Point,
   InverseDynamicsResult,
   JointKey,
   MobilityLimits,
@@ -98,7 +106,13 @@ export interface SimulationFrame {
   activations: ActivationResult;
   heatmap: Record<string, { activation: number; color: string; mode: MuscleMode }>;
   com: { x: number; y: number; bodyX: number; bodyY: number; totalMassKg: number; offsetFromFootMidCm: number };
-  cop: { xCm: number; alongFootPct: number; heelLoadPct: number; toeLoadPct: number };
+  cop: {
+    xCm: number;
+    alongFootPct: number;
+    heelLoadPct: number;
+    toeLoadPct: number;
+    sixPoint: FootCop6Point;
+  };
   bar: {
     massKg: number;
     x: number;
@@ -792,6 +806,14 @@ export function simulateExercise(params: SimulationParams): SimulationFrame {
   pointsCm.cop = { x: copX * 100, y: 0 };
 
   const tSec = (phase / 100) * cycleSec;
+  const stanceM = eq.stanceWidth === 'WIDE' ? 0.56 : eq.stanceWidth === 'NARROW' ? 0.24 : (a.hipWidthCm ?? 34) / 100;
+  const sixPoint = computeSixPointFootCop({
+    alongFoot01: along,
+    leftLoadPct: 50,
+    footFlareDeg: eq.footFlareDeg ?? 15,
+    stanceWidthM: stanceM,
+    heelLiftCm: eq.heelElevationCm ?? 0,
+  });
   return {
     phasePct: phase,
     tSec,
@@ -814,6 +836,7 @@ export function simulateExercise(params: SimulationParams): SimulationFrame {
       alongFootPct: along * 100,
       heelLoadPct: heelLoad,
       toeLoadPct: 100 - heelLoad,
+      sixPoint,
     },
     bar: {
       massKg,
@@ -838,15 +861,47 @@ export interface MusclePeakSummary {
   peakAngleDeg: number;
   modeAtPeak: MuscleMode;
   meanActivation: number;
+  /** Средняя относительная доля вклада пучка за повторение (%, Σ = 100.0 ± 0.1; ТЗ §6.3). */
+  relativeSharePct: number;
   /** Время работы выше порога (сек), Effective TUT. */
   effectiveTutSec: number;
   /** Доля времени в глубоком растяжении (нормированная длина > 1.15). */
   stretchTimeSec: number;
 }
 
+export interface BottomToTopRomZones {
+  /** Нижняя треть амплитуды (0–33% от нижней точки, Σ = 100.0 ± 0.1). */
+  bottom: Record<string, number>;
+  /** Средняя треть амплитуды (34–66%, Σ = 100.0 ± 0.1). */
+  mid: Record<string, number>;
+  /** Верхняя треть амплитуды (67–100% у локаута, Σ = 100.0 ± 0.1). */
+  top: Record<string, number>;
+}
+
+export interface BottomToTopCurvePoint {
+  /** Позиция по амплитуде Bottom (0%) → Top (100%). */
+  romPct: number;
+  phasePct: number;
+  sharesPct: Record<string, number>;
+  activationsPct: Record<string, number>;
+  resistanceNm: number;
+  normLengthByBundle: Record<string, number>;
+}
+
+export interface BottomToTopProfile {
+  zones: BottomToTopRomZones;
+  romCurvePoints: BottomToTopCurvePoint[];
+  rankedMuscles: MuscleLoadRankingRow[];
+  totalSharePct: number;
+}
+
 export interface SimulationCurve {
   frames: SimulationFrame[];
   muscleSummaries: Record<string, MusclePeakSummary>;
+  /** Итоговые относительные доли вклада пучков за повторение (%, Σ = 100.0 ± 0.1). */
+  relativeSharesPct: Record<string, number>;
+  /** Профиль нагрузки по зонам ROM Bottom → Mid → Top и ранжирование пучков (ТЗ §6.3). */
+  bottomToTopProfile: BottomToTopProfile;
   peakKneeMomentNm: number;
   peakHipMomentNm: number;
   peakL4l5MomentNm: number;
@@ -862,6 +917,116 @@ export interface SimulationCurve {
   peakActivation: { bundleId: string; activation: number; phasePct: number; angleDeg: number } | null;
 }
 
+/**
+ * Детерминированная 6-точечная модель центра давления стоп (ТЗ §6.2):
+ * пятка + 1-я плюсневая (медиально) + 5-я плюсневая (латерально) для левой и правой стопы.
+ * Сумма всех 6 долей = 100.0%.
+ */
+export function computeSixPointFootCop(opts: {
+  alongFoot01: number;
+  leftLoadPct?: number;
+  kneeValgusDeg?: number;
+  footFlareDeg?: number;
+  stanceWidthM?: number;
+  heelLiftCm?: number;
+}): FootCop6Point {
+  const along = clamp(Number.isFinite(opts.alongFoot01) ? opts.alongFoot01 : 0.5, 0, 1);
+  const leftFrac = clamp(Number.isFinite(opts.leftLoadPct) ? (opts.leftLoadPct as number) / 100 : 0.5, 0.2, 0.8);
+  const rightFrac = 1 - leftFrac;
+  const valgus = Number.isFinite(opts.kneeValgusDeg) ? (opts.kneeValgusDeg as number) : 0;
+  const heelLift = Math.max(0, Number.isFinite(opts.heelLiftCm) ? (opts.heelLiftCm as number) : 0);
+  const flare = Number.isFinite(opts.footFlareDeg) ? (opts.footFlareDeg as number) : 15;
+  const halfStance = clamp(Number.isFinite(opts.stanceWidthM) ? (opts.stanceWidthM as number) / 2 : 0.17, 0.1, 0.45);
+
+  // Отрыв пятки переносит давление вперёд на плюсневые кости.
+  const effAlong = clamp(along + Math.min(0.45, heelLift * 0.12), 0, 1);
+  const heelShare = clamp(1 - effAlong, 0.02, 0.96);
+  const forefootShare = 1 - heelShare;
+
+  // Вальгус колена и широкий разворот носков смещают нагрузку медиально (на 1-ю плюсневую → пронация).
+  const medialBias = clamp(0.55 + valgus * 0.025 + Math.max(0, flare - 25) * 0.003, 0.2, 0.88);
+  const meta1Share = forefootShare * medialBias;
+  const meta5Share = forefootShare * (1 - medialBias);
+
+  const raw = {
+    heelLeftPct: Math.round(leftFrac * heelShare * 1000) / 10,
+    meta1LeftPct: Math.round(leftFrac * meta1Share * 1000) / 10,
+    meta5LeftPct: Math.round(leftFrac * meta5Share * 1000) / 10,
+    heelRightPct: Math.round(rightFrac * heelShare * 1000) / 10,
+    meta1RightPct: Math.round(rightFrac * meta1Share * 1000) / 10,
+    meta5RightPct: Math.round(rightFrac * meta5Share * 1000) / 10,
+  };
+  const sum =
+    raw.heelLeftPct + raw.meta1LeftPct + raw.meta5LeftPct + raw.heelRightPct + raw.meta1RightPct + raw.meta5RightPct;
+  const res = Math.round((100 - sum) * 10) / 10;
+  if (Math.abs(res) >= 0.05) {
+    raw.meta1LeftPct = Math.round((raw.meta1LeftPct + res) * 10) / 10;
+  }
+
+  const pronationIndex = Math.round(clamp((medialBias - 0.55) * 240, -100, 100));
+  const anklePronationDeg = Math.round(Math.max(0, valgus * 0.75 + Math.max(0, medialBias - 0.55) * 18) * 10) / 10;
+  let balanceStatus: FootCop6Point['balanceStatus'] = 'NEUTRAL';
+  if (effAlong > 0.8) balanceStatus = 'TOE_DIVE';
+  else if (effAlong < 0.22) balanceStatus = 'HEEL_HEAVY';
+  else if (anklePronationDeg > 8 || pronationIndex > 25) balanceStatus = 'PRONATED';
+  else if (pronationIndex < -25) balanceStatus = 'SUPINATED';
+
+  return {
+    ...raw,
+    pronationIndex,
+    anklePronationDeg,
+    balanceStatus,
+    weights01: {
+      heelL: Math.round(raw.heelLeftPct * 10) / 1000,
+      heelR: Math.round(raw.heelRightPct * 10) / 1000,
+      meta1L: Math.round(raw.meta1LeftPct * 10) / 1000,
+      meta1R: Math.round(raw.meta1RightPct * 10) / 1000,
+      meta5L: Math.round(raw.meta5LeftPct * 10) / 1000,
+      meta5R: Math.round(raw.meta5RightPct * 10) / 1000,
+    },
+    pointsM: {
+      heelL: { x: round2(-halfStance), z: -0.06, loadPct: raw.heelLeftPct },
+      meta1L: { x: round2(-halfStance + 0.035), z: 0.14, loadPct: raw.meta1LeftPct },
+      meta5L: { x: round2(-halfStance - 0.04), z: 0.12, loadPct: raw.meta5LeftPct },
+      heelR: { x: round2(halfStance), z: -0.06, loadPct: raw.heelRightPct },
+      meta1R: { x: round2(halfStance - 0.035), z: 0.14, loadPct: raw.meta1RightPct },
+      meta5R: { x: round2(halfStance + 0.04), z: 0.12, loadPct: raw.meta5RightPct },
+    },
+  };
+}
+
+function normalizeZoneSharesMap(sums: Map<string, number>, count: number): Record<string, number> {
+  if (count <= 0 || sums.size === 0) return {};
+  const avg: Array<[string, number]> = [];
+  let total = 0;
+  for (const [id, sum] of sums) {
+    const v = sum / count;
+    if (v > 0) {
+      avg.push([id, v]);
+      total += v;
+    }
+  }
+  if (total <= 1e-9) return {};
+  const out: Record<string, number> = {};
+  let sumPct = 0;
+  let topId = avg[0][0];
+  let topVal = -1;
+  for (const [id, v] of avg) {
+    const pct = Math.round((v / total) * 1000) / 10;
+    out[id] = pct;
+    sumPct += pct;
+    if (v > topVal || (v === topVal && id < topId)) {
+      topVal = v;
+      topId = id;
+    }
+  }
+  const residual = Math.round((100 - sumPct) * 10) / 10;
+  if (Math.abs(residual) >= 0.05 && topId in out) {
+    out[topId] = Math.round((out[topId] + residual) * 10) / 10;
+  }
+  return out;
+}
+
 /** Прогон всей амплитуды упражнения (шаг по умолчанию 2%) с агрегатами для UI/оценки. */
 export function simulateExerciseCurve(
   params: Omit<SimulationParams, 'phasePct'> & { stepPct?: number },
@@ -875,6 +1040,7 @@ export function simulateExerciseCurve(
   const dtFrame = (step / 100) * cycleSec;
 
   const summaries: Record<string, MusclePeakSummary> = {};
+  const meanContribById: Record<string, number> = {};
   const ids = new Set<string>();
   for (const f of frames) for (const id of Object.keys(f.activations.bundles)) ids.add(id);
   for (const id of ids) {
@@ -883,6 +1049,7 @@ export function simulateExerciseCurve(
     let peakAngle = 0;
     let peakMode: MuscleMode = 'ISOMETRIC';
     let sum = 0;
+    let contribSum = 0;
     let count = 0;
     let tut = 0;
     let stretch = 0;
@@ -890,6 +1057,7 @@ export function simulateExerciseCurve(
       const b = f.activations.bundles[id];
       if (!b) continue;
       sum += b.activation;
+      contribSum += b.contributionNm;
       count++;
       if (b.activation > 0.02) tut += dtFrame;
       // Глубокое растяжение: нормированная длина > 1.15 (порог ~70% по ТЗ интерпретируется через FL-кривую).
@@ -901,6 +1069,7 @@ export function simulateExerciseCurve(
         peakMode = b.mode;
       }
     }
+    meanContribById[id] = count ? contribSum / count : 0;
     summaries[id] = {
       bundleId: id,
       peakActivation: peak,
@@ -908,10 +1077,103 @@ export function simulateExerciseCurve(
       peakAngleDeg: peakAngle,
       modeAtPeak: peakMode,
       meanActivation: count ? sum / count : 0,
+      relativeSharePct: 0,
       effectiveTutSec: tut,
       stretchTimeSec: stretch,
     };
   }
+
+  // Итоговые относительные доли вклада пучков за повторение (Σ = 100.0% ± 0.1).
+  const relativeSharesPct = computeRelativeSharePct(
+    Object.fromEntries(
+      Object.values(summaries).map((s) => [
+        s.bundleId,
+        { bundleId: s.bundleId, activation: s.meanActivation, contributionNm: meanContribById[s.bundleId] ?? 0 },
+      ]),
+    ),
+  );
+  for (const [id, s] of Object.entries(summaries)) {
+    s.relativeSharePct = relativeSharesPct[id] ?? 0;
+  }
+
+  // Профиль Bottom (0–33%) / Mid (34–66%) / Top (67–100%) по глубине ROM от нижней точки (phase=50%).
+  const zoneSums = {
+    bottom: new Map<string, number>(),
+    mid: new Map<string, number>(),
+    top: new Map<string, number>(),
+  };
+  const zoneCounts = { bottom: 0, mid: 0, top: 0 };
+  const romCurvePoints: BottomToTopCurvePoint[] = [];
+  for (const f of frames) {
+    const romPct = Math.round(clamp(Math.abs(f.phasePct - 50) * 2, 0, 100) * 10) / 10;
+    const bucket: 'bottom' | 'mid' | 'top' = romPct <= 33 ? 'bottom' : romPct <= 66 ? 'mid' : 'top';
+    zoneCounts[bucket] += 1;
+    const sharesPct: Record<string, number> = {};
+    const activationsPct: Record<string, number> = {};
+    const normLengthByBundle: Record<string, number> = {};
+    for (const [id, b] of Object.entries(f.activations.bundles)) {
+      sharesPct[id] = b.relativeSharePct;
+      activationsPct[id] = Math.round(b.activation * 1000) / 10;
+      normLengthByBundle[id] = round2(b.normLength);
+      zoneSums[bucket].set(id, (zoneSums[bucket].get(id) ?? 0) + b.relativeSharePct);
+    }
+    // Кривая Bottom → Top строится по концентрической ветке (phasePct 50..100).
+    if (f.phasePct >= 50 - 1e-6) {
+      const resistanceNm = Math.max(
+        f.dynamics.joints.KNEE.momentNm,
+        f.dynamics.joints.HIP.momentNm,
+        f.dynamics.l4l5.momentNm,
+        ...Object.values(f.activations.bundles).map((b) => b.contributionNm),
+      );
+      romCurvePoints.push({
+        romPct,
+        phasePct: f.phasePct,
+        sharesPct,
+        activationsPct,
+        resistanceNm: Math.round(resistanceNm * 10) / 10,
+        normLengthByBundle,
+      });
+    }
+  }
+  romCurvePoints.sort((a, b) => a.romPct - b.romPct);
+  const zones: BottomToTopRomZones = {
+    bottom: normalizeZoneSharesMap(zoneSums.bottom, zoneCounts.bottom),
+    mid: normalizeZoneSharesMap(zoneSums.mid, zoneCounts.mid),
+    top: normalizeZoneSharesMap(zoneSums.top, zoneCounts.top),
+  };
+  const rankedMuscles: MuscleLoadRankingRow[] = Object.values(summaries)
+    .map((s) => {
+      const def = getBundleDef(s.bundleId);
+      return {
+        bundleId: s.bundleId,
+        nameRu: def?.nameRu ?? s.bundleId,
+        nameLatin: def?.nameLatin ?? s.bundleId,
+        groupId: def?.groupId ?? 'other',
+        relativeSharePct: s.relativeSharePct,
+        peakActivationPct: Math.round(s.peakActivation * 1000) / 10,
+        meanActivationPct: Math.round(s.meanActivation * 1000) / 10,
+        peakAngleDeg: Math.round(s.peakAngleDeg),
+        peakPhasePct: Math.round(s.peakPhasePct),
+        bottomSharePct: zones.bottom[s.bundleId] ?? 0,
+        midSharePct: zones.mid[s.bundleId] ?? 0,
+        topSharePct: zones.top[s.bundleId] ?? 0,
+        contributionNm: Math.round((meanContribById[s.bundleId] ?? 0) * 10) / 10,
+        color: heatmapColor(s.peakActivation),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.relativeSharePct - a.relativeSharePct ||
+        b.peakActivationPct - a.peakActivationPct ||
+        (a.bundleId < b.bundleId ? -1 : 1),
+    );
+  const totalSharePct = Math.round(rankedMuscles.reduce((acc, r) => acc + r.relativeSharePct, 0) * 10) / 10;
+  const bottomToTopProfile: BottomToTopProfile = {
+    zones,
+    romCurvePoints,
+    rankedMuscles,
+    totalSharePct,
+  };
 
   let peakKnee = 0,
     peakHip = 0,
@@ -952,6 +1214,8 @@ export function simulateExerciseCurve(
   return {
     frames,
     muscleSummaries: summaries,
+    relativeSharesPct,
+    bottomToTopProfile,
     peakKneeMomentNm: peakKnee,
     peakHipMomentNm: peakHip,
     peakL4l5MomentNm: peakL4,

@@ -121,6 +121,187 @@ export interface SparklinePoint {
   velocityMps: number;
 }
 
+export type WlPhaseKey = 'first_pull' | 'transition' | 'second_pull' | 'turnover' | 'catch';
+
+export interface WlPhaseSegment {
+  name: WlPhaseKey;
+  startFrameIdx: number;
+  endFrameIdx: number;
+}
+
+export const WL_PHASE_COLORS: Readonly<Record<WlPhaseKey, string>> = {
+  first_pull: '#38bdf8',
+  transition: '#a78bfa',
+  second_pull: '#f5b942',
+  turnover: '#f472b6',
+  catch: '#34d399',
+};
+
+export interface WlSegmentedPath {
+  name: WlPhaseKey;
+  color: string;
+  path: string;
+  pointCount: number;
+}
+
+/**
+ * Разбивает траекторию грифа на 5 цветных фаз тяжёлой атлетики (S-кривая):
+ * 1st Pull → Transition/Scoop → 2nd Pull → Turnover → Catch.
+ * Если фазы не переданы явно, применяет детерминированную пропорциональную разбивку по индексам.
+ */
+export function segmentBarPathByWlPhases(
+  points: ReadonlyArray<OverlayPoint | null | undefined>,
+  phases?: ReadonlyArray<WlPhaseSegment> | null,
+): WlSegmentedPath[] {
+  const n = points.length;
+  if (n < 2) return [];
+  const defaultSpans: WlPhaseSegment[] = [
+    { name: 'first_pull', startFrameIdx: 0, endFrameIdx: Math.max(1, Math.round((n - 1) * 0.25)) },
+    {
+      name: 'transition',
+      startFrameIdx: Math.max(0, Math.round((n - 1) * 0.25)),
+      endFrameIdx: Math.max(1, Math.round((n - 1) * 0.42)),
+    },
+    {
+      name: 'second_pull',
+      startFrameIdx: Math.max(0, Math.round((n - 1) * 0.42)),
+      endFrameIdx: Math.max(1, Math.round((n - 1) * 0.65)),
+    },
+    {
+      name: 'turnover',
+      startFrameIdx: Math.max(0, Math.round((n - 1) * 0.65)),
+      endFrameIdx: Math.max(1, Math.round((n - 1) * 0.82)),
+    },
+    { name: 'catch', startFrameIdx: Math.max(0, Math.round((n - 1) * 0.82)), endFrameIdx: n - 1 },
+  ];
+  const spans = phases && phases.length > 0 ? phases : defaultSpans;
+  const out: WlSegmentedPath[] = [];
+  for (const sp of spans) {
+    const start = Math.max(0, Math.min(n - 1, Math.floor(sp.startFrameIdx)));
+    const end = Math.max(start, Math.min(n - 1, Math.ceil(sp.endFrameIdx)));
+    let d = '';
+    let count = 0;
+    for (let i = start; i <= end; i += 1) {
+      const p = points[i];
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      d += `${d ? ' L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+      count += 1;
+    }
+    if (count >= 2) {
+      out.push({
+        name: sp.name,
+        color: WL_PHASE_COLORS[sp.name] ?? '#38bdf8',
+        path: d,
+        pointCount: count,
+      });
+    }
+  }
+  return out;
+}
+
+export type CameraFramingStatusKind = 'ok' | 'too_close' | 'too_far' | 'off_center' | 'no_pose';
+
+export interface CameraFramingStatus {
+  status: CameraFramingStatusKind;
+  heightRatio: number;
+  centerOffsetPct: number;
+}
+
+/**
+ * Оценивает кадрирование силуэта атлета для Smart Camera Level & Framing Guide (ТЗ §5.1).
+ */
+export function computeCameraFramingStatus(
+  landmarks: ReadonlyArray<OverlayLandmark | null | undefined> | null | undefined,
+): CameraFramingStatus {
+  if (!Array.isArray(landmarks) || landmarks.length < 29) {
+    return { status: 'no_pose', heightRatio: 0, centerOffsetPct: 0 };
+  }
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let visible = 0;
+  for (const idx of [0, 11, 12, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]) {
+    const p = validLandmarkAt(landmarks, idx);
+    if (!p) continue;
+    visible += 1;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+  }
+  if (visible < 4 || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
+    return { status: 'no_pose', heightRatio: 0, centerOffsetPct: 0 };
+  }
+  const heightRatio = Math.max(0, Math.min(1, maxY - minY));
+  const midX = (minX + maxX) / 2;
+  const centerOffsetPct = Math.round((midX - 0.5) * 100);
+  if (heightRatio > 0.9 || minY < 0.04 || maxY > 0.97) {
+    return { status: 'too_close', heightRatio, centerOffsetPct };
+  }
+  if (heightRatio < 0.42) {
+    return { status: 'too_far', heightRatio, centerOffsetPct };
+  }
+  if (Math.abs(centerOffsetPct) > 22) {
+    return { status: 'off_center', heightRatio, centerOffsetPct };
+  }
+  return { status: 'ok', heightRatio, centerOffsetPct };
+}
+
+/**
+ * Отрисовка Smart Camera Level & Framing Guide на Canvas 2D (live/burn-in).
+ */
+export function drawCameraGuideOverlay(
+  ctx: CanvasRenderingContext2D,
+  opts: {
+    width: number;
+    height: number;
+    tiltDeg?: number;
+    framing?: CameraFramingStatus;
+    locale?: Locale;
+    uiScale?: number;
+  },
+): void {
+  const width = Number.isFinite(opts.width) && opts.width > 0 ? opts.width : 640;
+  const height = Number.isFinite(opts.height) && opts.height > 0 ? opts.height : 360;
+  const ui =
+    typeof opts.uiScale === 'number' && Number.isFinite(opts.uiScale) && opts.uiScale > 0
+      ? opts.uiScale
+      : Math.max(1, Math.min(1.6, Math.max(width, height) / 720));
+  const tilt = typeof opts.tiltDeg === 'number' && Number.isFinite(opts.tiltDeg) ? clamp(opts.tiltDeg, -25, 25) : 0;
+  const tone =
+    Math.abs(tilt) <= 2 ? OVERLAY_COLORS.good : Math.abs(tilt) <= 5 ? OVERLAY_COLORS.warn : OVERLAY_COLORS.danger;
+  const boxW = Math.round(width * 0.42);
+  const boxH = Math.round(height * 0.82);
+  const bx = Math.round((width - boxW) / 2);
+  const by = Math.round((height - boxH) / 2);
+
+  ctx.save();
+  setDash(ctx, [Math.round(8 * ui), Math.round(6 * ui)]);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+  ctx.lineWidth = Math.max(1.5, 1.8 * ui);
+  roundRectPath(ctx, bx, by, boxW, boxH, Math.round(12 * ui));
+  ctx.stroke();
+  setDash(ctx, []);
+
+  // Горизонтальный уровень инклинометра.
+  const cx = width / 2;
+  const cy = height / 2;
+  const halfLen = Math.round(Math.min(width * 0.16, 86 * ui));
+  const rad = (tilt * Math.PI) / 180;
+  ctx.strokeStyle = tone;
+  ctx.lineWidth = Math.max(2, 2.4 * ui);
+  ctx.beginPath();
+  ctx.moveTo(cx - Math.cos(rad) * halfLen, cy - Math.sin(rad) * halfLen);
+  ctx.lineTo(cx + Math.cos(rad) * halfLen, cy + Math.sin(rad) * halfLen);
+  ctx.stroke();
+  ctx.fillStyle = tone;
+  ctx.beginPath();
+  ctx.arc(cx, cy, Math.max(4, 4.5 * ui), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /**
  * Геометрия сектора угла A–B–C (внутренний угол 0..180°): подходит и для SVG, и для Canvas.
  * Возвращает `null` при вырожденных лучах.

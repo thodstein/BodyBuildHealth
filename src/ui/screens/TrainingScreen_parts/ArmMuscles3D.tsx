@@ -24,6 +24,10 @@ import {
   ARM_MUSCLE_FALLBACK_RU,
   ARM_MUSCLE_HINT_EN,
   ARM_MUSCLE_HINT_RU,
+  ARM_MUSCLE_MESH_LABELS,
+  armKeyMuscleMeshNames,
+  armMuscleMeshLabel,
+  armMuscleMeshName,
   armTechniqueMuscleMeshes,
   parseArmMuscleMeshName,
   type ArmMuscleLocale,
@@ -45,6 +49,8 @@ export interface ArmMusclesPicked {
 export interface ArmMuscles3DProps {
   side: ArmMuscleSide;
   techniqueId: ArmWrestlingTechniqueId;
+  /** Опциональный список ключей ARM-мышц (или имён мешей) для подсветки вместо техники (напр. 17 снарядов армлифтинга). */
+  highlightMuscleKeys?: readonly string[];
   locale?: ArmMuscleLocale;
   active?: boolean;
   className?: string;
@@ -54,6 +60,71 @@ export interface ArmMuscles3DProps {
   badgeText?: string;
   hintText?: string;
   onPickMuscle?: (info: ArmMusclesPicked | null) => void;
+}
+
+/** Алиасы ключей армлифтинга/анатомии → меши `arm-muscles.glb` (без суффикса стороны). */
+const EXTRA_ARM_KEY_TO_MESHES: Readonly<Record<string, readonly string[]>> = {
+  finger_flexors: [
+    'flexor_digitorum_profundus',
+    'flexor_digitorum_superficialis_1',
+    'flexor_digitorum_superficialis_2',
+    'flexor_pollicis_longus',
+  ],
+  pronator_teres: ['pronator_teres_humeral', 'pronator_teres_ulnar'],
+  thenar_intrinsic: [
+    'abductor_pollicis_brevis',
+    'flexor_pollicis_brevis',
+    'flexor_pollicis_brevis_superficial',
+    'opponens_pollicis',
+    'adductor_pollicis_oblique',
+    'adductor_pollicis_transverse',
+  ],
+  hypothenar_intrinsic: ['abductor_digiti_minimi', 'flexor_digiti_minimi_brevis', 'opponens_digiti_minimi'],
+  lumbricals_interossei: ['lumbricals', 'dorsal_interossei', 'palmar_interossei'],
+};
+
+/** Резолвер списка ключей ARM-мышц / армлифтинга в имена мешей выбранной стороны. */
+export function resolveArmMuscleMeshesForKeys(
+  armKeys: readonly string[],
+  side: ArmMuscleSide,
+): { meshNames: string[]; mappedArmKeys: string[]; unmappedArmKeys: string[] } {
+  const meshNames: string[] = [];
+  const mappedArmKeys: string[] = [];
+  const unmappedArmKeys: string[] = [];
+  for (const key of armKeys) {
+    let names = armKeyMuscleMeshNames(key, side);
+    if (names.length === 0 && Object.prototype.hasOwnProperty.call(EXTRA_ARM_KEY_TO_MESHES, key)) {
+      names = EXTRA_ARM_KEY_TO_MESHES[key].map((b) => armMuscleMeshName(b, side));
+    }
+    if (names.length === 0 && Object.prototype.hasOwnProperty.call(ARM_MUSCLE_MESH_LABELS, key)) {
+      names = [armMuscleMeshName(key, side)];
+    }
+    if (names.length === 0) {
+      if (!unmappedArmKeys.includes(key)) unmappedArmKeys.push(key);
+      continue;
+    }
+    if (!mappedArmKeys.includes(key)) mappedArmKeys.push(key);
+    for (const n of names) {
+      if (!meshNames.includes(n)) meshNames.push(n);
+    }
+  }
+  return { meshNames, mappedArmKeys, unmappedArmKeys };
+}
+
+/** Локализованные подписи мешей, подсвеченных для произвольного набора ключей (армлифтинг / хват). */
+export function resolveArmMuscleLabelsForKeys(
+  armKeys: readonly string[],
+  side: ArmMuscleSide,
+  locale: ArmMuscleLocale = 'ru',
+): string[] {
+  const { meshNames } = resolveArmMuscleMeshesForKeys(armKeys, side);
+  const out: string[] = [];
+  for (const name of meshNames) {
+    const parsed = parseArmMuscleMeshName(name);
+    const label = parsed ? armMuscleMeshLabel(parsed.base, locale) : name;
+    if (!out.includes(label)) out.push(label);
+  }
+  return out;
 }
 
 interface ArmMusclesMeta {
@@ -160,6 +231,7 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
   const {
     side,
     techniqueId,
+    highlightMuscleKeys,
     locale = 'ru',
     active = true,
     className,
@@ -168,6 +240,7 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
     badgeText,
     hintText,
   } = props;
+  const highlightSig = highlightMuscleKeys ? highlightMuscleKeys.join('|') : '';
   const ui = locale === 'en' ? UI_EN : UI_RU;
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -328,7 +401,9 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
     const applyHighlight = () => {
       const p = propsRef.current;
       const s: ArmMuscleSide = p.side === 'l' ? 'l' : 'r';
-      const tech = armTechniqueMuscleMeshes(p.techniqueId, s);
+      const tech = p.highlightMuscleKeys
+        ? resolveArmMuscleMeshesForKeys(p.highlightMuscleKeys, s)
+        : armTechniqueMuscleMeshes(p.techniqueId, s);
       const hi = new Set(tech.meshNames);
       const anyHi = hi.size > 0;
       for (const [name, list] of meshByName) {
@@ -547,7 +622,7 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
 
   useEffect(() => {
     controllerRef.current?.applyHighlight();
-  }, [side, techniqueId]);
+  }, [side, techniqueId, highlightSig]);
 
   useEffect(() => {
     controllerRef.current?.setActive(active !== false);

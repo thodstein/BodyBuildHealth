@@ -20,7 +20,7 @@ import {
   type CatalogExerciseMediaRef,
 } from '../../../data/exercise-catalog-media';
 import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
-import { EXERCISE_BIOMECH_3D_MAP } from '../../../data/exercise-biomech-3d-map';
+import { resolveBiomech3DSlugForCatalog } from '../../../data/exercise-biomech-3d-map';
 import { ExerciseMedia } from './ExerciseMedia';
 import { dispatchTrainingOpenTab } from './training-open-tab';
 import { useBiomechT, type Locale } from './BiomechanicsI18n';
@@ -164,7 +164,7 @@ function buildMediaLibraryItems(): MediaLibraryItem[] {
     seen.add(id);
     const broad = mediaBroadGroupOf(group);
     const { mediaClass, kindLabel } = classifyMedia(ref);
-    const biomechSlug = EXERCISE_BIOMECH_3D_MAP[id] ?? null;
+    const biomechSlug = resolveBiomech3DSlugForCatalog(id);
     const search = normalizeMediaQuery(
       [name, id, ref.ref || '', ref.note || '', ref.noteEn || '', targetMuscle || '', groupLabelRu(broad)].join(' '),
     );

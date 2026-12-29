@@ -322,7 +322,7 @@ describe('BiomechanicsLabHub: RU/EN', () => {
 
     const head = screen.getByTestId('biomechanics-lab-hub').textContent ?? '';
     expect(head).toContain('🧬 Biomechanics · muscle bundles · video analysis');
-    expect(head).toContain('32 exercises');
+    expect(head).toMatch(/\d+\+ 3D exercises/);
     expect(head).toContain('on-device CV');
     expect(screen.getByTestId('biomech-sim-mode-fullbody').textContent).toBe('Full body · Motion Studio');
     expect(screen.getByTestId('biomech-sim-mode-exercise').textContent).toBe('Exercise · 3D simulator');

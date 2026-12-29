@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { setLocale } from '../../../../data/interactions-labels';
 import { clearArmLang, setArmLang } from '../../../../data/arm-i18n';
 import { ARMLIFT_DISCIPLINES } from '../../../../data/arm-biomechanics-armlift';
@@ -139,6 +139,39 @@ describe('BiomechanicsArmliftingPanel: ARM-язык RU/EN/ES', () => {
     expect(container.textContent ?? '').toContain('АРМЛИФТИНГ · ХВАТ И СНАРЯДЫ');
     expect(container.textContent ?? '').toContain('Дисциплины, хваты и метрики');
     expect(container.textContent ?? '').not.toContain('Disciplines, grips and metrics');
+  });
+
+  it('интерактивный 3D-визуализатор хвата армлифтинга и кнопка 3D-разбора упражнения (RU/EN/ES)', async () => {
+    const onOpen3D = vi.fn();
+    const { container } = render(<BiomechanicsArmliftingPanel sex="MALE" onOpen3D={onOpen3D} />);
+    expect(screen.queryByTestId('armlift-3d-visualizer')).toBeNull();
+
+    // Кнопка 1-tap deep-link вызывает onOpen3D со слагом выбранного снаряда.
+    fireEvent.click(screen.getByTestId('armlift-open-3d-btn'));
+    expect(onOpen3D).toHaveBeenCalledWith('rolling_thunder_lift');
+
+    // Тумблер 3D-визуализатора лениво монтирует BiomechanicsArmAnatomy3D в детальном режиме.
+    fireEvent.click(screen.getByTestId('armlift-3d-toggle'));
+    await waitFor(() => expect(screen.getByTestId('armlift-3d-visualizer')).toBeTruthy(), { timeout: 10000 });
+    await waitFor(() => expect(screen.getByTestId('arm-muscles-fallback')).toBeTruthy(), { timeout: 10000 });
+    expect(container.querySelector('[data-arm="arm-anatomy-3d-muscles"]')?.textContent).toContain(
+      'Глубокий сгибатель пальцев',
+    );
+    expect(container.querySelector('[data-arm="arm-anatomy-3d-muscles"]')?.textContent).toContain('Плечелучевая');
+
+    // Переключение снаряда (Hub) обновляет подсвеченные мышцы хвата.
+    fireEvent.click(screen.getByTestId('armlift-disc-hub'));
+    expect(container.querySelector('[data-arm="arm-anatomy-3d-muscles"]')?.textContent).toContain('IronMind Hub');
+
+    // EN и ES с открытым 3D-визуализатором — 0 кириллицы!
+    act(() => setArmLang('en'));
+    expect(container.textContent ?? '').not.toMatch(CYR);
+    act(() => setArmLang('es'));
+    expect(container.textContent ?? '').not.toMatch(CYR);
+
+    // Закрытие размонтирует 3D-визуализатор (один WebGL-контекст).
+    fireEvent.click(screen.getByTestId('armlift-3d-toggle'));
+    expect(screen.queryByTestId('armlift-3d-visualizer')).toBeNull();
   });
 });
 

@@ -731,10 +731,14 @@ const FULLBODY_EQUIP_NODES = [
   'equip_dumbbell',
   'equip_bench_pad',
   'equip_incline_bench',
+  'equip_cable_stack',
   'equip_pullup_rig',
   'equip_dip_station',
   'equip_plyo_platform',
   'equip_split_squat_stand',
+  'equip_leg_press',
+  'equip_pec_deck',
+  'equip_arm_implement',
 ] as const;
 
 function longestAxisFB(size: THREE.Vector3): 'x' | 'y' | 'z' {
@@ -1336,15 +1340,20 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
         const isPullUp = slug.includes('pull_up') || slug.includes('pullup');
         const isDip = slug.includes('dip');
         const isBench = slug.includes('bench');
+        const isHipThrust = slug.includes('hip_thrust');
+        const isLegPress = slug.includes('leg_press');
+        const isCable = slug.includes('cable') || slug.includes('pushdown');
         const isStepUp = slug.includes('step_up');
-        // Note: FullBodyFrame models bench specs in an upright kinematic frame, so bench rack + barbell
-        // are omitted here to avoid clipping the rack/bar through the pelvis (full supine IK + bench
-        // rack render accurately in Biomechanics3DView).
+        // Note: FullBodyFrame models supine/reclined specs in an upright kinematic frame, so bench/leg-press
+        // racks that would clip an upright pelvis are omitted here (full supine/reclined IK renders in Biomechanics3DView).
         const isBarbell =
           !isDumbbell &&
           !isPullUp &&
           !isDip &&
           !isBench &&
+          !isHipThrust &&
+          !isLegPress &&
+          !isCable &&
           (slug.includes('barbell') ||
             slug.includes('squat') ||
             slug.includes('deadlift') ||
@@ -1358,6 +1367,16 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
           const plat = equipNodes.get('equip_plyo_platform');
           const sy = plat && plat.size.y > 0.01 ? 0.4 / plat.size.y : 1;
           showEquipNode('equip_plyo_platform', 0, 0, 0.52, 0, sy);
+        }
+        if (isCable && equipNodes.has('equip_cable_stack')) {
+          showEquipNode(
+            'equip_cable_stack',
+            0,
+            0,
+            slug.includes('fly') ? -1.1 : 1.15,
+            slug.includes('fly') ? 0 : Math.PI,
+            1,
+          );
         }
         if (slug.includes('bulgarian')) {
           showEquipNode('equip_split_squat_stand', 0, 0, 0, 0, 1);

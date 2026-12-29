@@ -28,16 +28,22 @@ import {
   SYNTH_HEIGHT,
   SYNTH_WIDTH,
   generateBenchTrack,
+  generateCableCurlTrack,
   generateDeadliftTrack,
   generateFrontalSquatTrack,
   generateOhpTrack,
   generateRowTrack,
   generateSmartSetSamples,
+  generateSnatchTrack,
   generateSquatTrack,
   makeDiscFrames,
   makeDiscImageData,
 } from '../synthetic-tracks';
-import { smartSetDetector as smartSetDetectorFromIndex } from '../index';
+import {
+  analyzeWeightliftingFromCv,
+  computeBbSessionReport,
+  smartSetDetector as smartSetDetectorFromIndex,
+} from '../index';
 import { getExerciseBySlug } from '../exercises';
 import { computeJointAngles } from '../kinematics';
 import { defaultAnthropometry } from '../anthropometry';
@@ -275,6 +281,56 @@ describe('new deterministic demo tracks: Deadlift, OHP, multi-rep Row (docs/2)',
     });
     expect(fastRes.repAnalysis?.reps.length).toBeGreaterThanOrEqual(1);
     expect(fastRes.repAnalysis?.mainRecurringError?.ruleId).toBe('loweringMs');
+  });
+
+  it('generateSnatchTrack: deterministic Olympic Snatch with 5-phase S-curve, Bar Loop & 6-point CoP', () => {
+    const ideal = generateSnatchTrack({ variant: 'ideal', fps: 30 });
+    const loop = generateSnatchTrack({ variant: 'bar_loop', fps: 30 });
+    expect(ideal.frames.length).toBeGreaterThan(50);
+    expect(ideal.frames[0].worldLandmarks?.length).toBe(33);
+    const snatchEx = getExerciseBySlug('snatch')!;
+    const cv = analyzeVideoSamples(loop.frames, {
+      exercise: snatchEx,
+      anthropometry: ANTHRO,
+      loadKg: 90,
+      discipline: 'WEIGHTLIFTING',
+      plane: 'SAGITTAL',
+      calibration: { mode: 'height', pixelHeight: 400 },
+    });
+    expect(
+      cv.cop.sixPoint.heelLeftPct +
+        cv.cop.sixPoint.meta1LeftPct +
+        cv.cop.sixPoint.meta5LeftPct +
+        cv.cop.sixPoint.heelRightPct +
+        cv.cop.sixPoint.meta1RightPct +
+        cv.cop.sixPoint.meta5RightPct,
+    ).toBeCloseTo(100, 1);
+    const wl = analyzeWeightliftingFromCv(cv, { lift: 'snatch', loadKg: 90, bodyWeightKg: 82, heightCm: 178 });
+    expect(wl.phases).toHaveLength(5);
+    expect(wl.sCurvePoints?.length).toBe(cv.frames.length);
+    expect(wl.peakHeightCm).toBeGreaterThan(100);
+    expect(wl.barLoopCm).toBeGreaterThan(4);
+  });
+
+  it('generateCableCurlTrack: deterministic 3-rep Cable Curl feeds BB session report (SMH, pause vs bounce)', () => {
+    const ideal = generateCableCurlTrack({ variant: 'ideal', reps: 3, fps: 30 });
+    const bounce = generateCableCurlTrack({ variant: 'bounce', reps: 2, fps: 30 });
+    expect(ideal.frames.length).toBeGreaterThan(150);
+    expect(bounce.frames.length).toBeGreaterThan(50);
+    const curlEx = getExerciseBySlug('barbell_curl_standing') ?? BENCH;
+    const cvIdeal = analyzeVideoSamples(ideal.frames, {
+      exercise: curlEx,
+      anthropometry: ANTHRO,
+      loadKg: 25,
+      discipline: 'BODYBUILDING',
+      plane: 'SAGITTAL',
+      calibration: { mode: 'height', pixelHeight: 400 },
+    });
+    expect(cvIdeal.vbt.reps.length).toBeGreaterThanOrEqual(2);
+    const report = computeBbSessionReport({ cvResult: cvIdeal, targetBundleId: 'biceps_brachii_longum' });
+    expect(report.smh.smhIndex).toBeGreaterThanOrEqual(0);
+    expect(report.resistanceVsLengthCurve.length).toBe(cvIdeal.frames.length);
+    expect(report.turnaround.pauseMs).toBeGreaterThanOrEqual(300);
   });
 });
 

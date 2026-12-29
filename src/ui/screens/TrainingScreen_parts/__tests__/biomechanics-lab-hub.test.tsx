@@ -162,10 +162,10 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     expect(container.querySelector('[data-biomech-section="wrestling"]')?.textContent).toMatch(/Армрестлинг/);
     expect(container.querySelector('[data-biomech-section="armlift"]')?.textContent).toMatch(/Армлифтинг/);
     expect(container.querySelector('[data-biomech-section="clip"]')?.textContent).toMatch(/3D-ролик/);
-    // 32 упражнения в каталоге-селекторе
+    // 69 базовых + 627+ универсальных упражнений в 3D-браузере
     const exButtons = container.querySelectorAll('[data-biomech-exercise]');
-    expect(exButtons.length).toBe(32);
-    expect(screen.getByText(/32 конфигураций/)).toBeTruthy();
+    expect(exButtons.length).toBeGreaterThanOrEqual(69);
+    expect(screen.getByTestId('biomech-exercise-browser').textContent).toMatch(/в 3D/);
     expect(screen.getByText(/Offline-First/)).toBeTruthy();
 
     // Режим по умолчанию — «Полное тело · Motion Studio»: в jsdom WebGL недоступен, поэтому
@@ -207,13 +207,13 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     expect(screen.getAllByText(/Рывок классический/).length).toBeGreaterThan(0);
 
     // Обратно на полное тело: 3D-вьюер размонтирован, Motion Studio снова активен;
-    // каталог 32 упражнений и блок «Точки настройки» доступны в обоих режимах.
+    // каталог упражнений и блок «Точки настройки» доступны в обоих режимах.
     fireEvent.click(fullBtn);
     expect(fullBtn.getAttribute('aria-pressed')).toBe('true');
     expect(exBtn.getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
     expect(screen.queryByTestId('biomech-3d-fallback')).toBeNull();
-    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBe(32);
+    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBeGreaterThanOrEqual(69);
     expect(container.textContent).toMatch(/Точки настройки и антропометрия/);
     expect(screen.getByText(/⚙ Точки настройки/)).toBeTruthy();
   });
@@ -336,12 +336,13 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     const { container } = render(<BiomechanicsLabHub />);
     // Конструктор и таймлайн упражнения — в режиме «Упражнение · 3D-симулятор».
     fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
+    const baseCount = container.querySelectorAll('[data-biomech-exercise]').length;
     const nameInput = screen.getByLabelText('Название пресета') as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: 'Гакк-машина 45 тест' } });
     fireEvent.click(screen.getByTestId('biomech-custom-save'));
     expect(screen.getByText(/Пользовательский пресет сохранён локально/)).toBeTruthy();
     expect(localStorage.getItem('he_biomech_custom_exercises_v1')).toContain('Гакк-машина 45 тест');
-    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBe(33);
+    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBe(baseCount + 1);
     const play = screen.getByTestId('biomech-play');
     fireEvent.click(play);
     expect(play.textContent).toContain('Пауза');
@@ -664,13 +665,14 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     expect(anchorClick).toHaveBeenCalled();
 
     // Конструктор: сохранение и удаление пользовательского пресета.
+    const countBefore = container.querySelectorAll('[data-biomech-exercise]').length;
     const nameInput = screen.getByLabelText('Название пресета') as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: 'Тестовый пресет WS-E2' } });
     fireEvent.click(screen.getByTestId('biomech-custom-save'));
     expect(screen.getByText(/Пользовательский пресет сохранён локально/)).toBeTruthy();
-    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBe(33);
+    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBe(countBefore + 1);
     fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
-    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBe(32);
+    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBe(countBefore);
     expect(localStorage.getItem('he_biomech_custom_exercises_v1') ?? '').not.toContain('Тестовый пресет WS-E2');
   });
 
@@ -1582,6 +1584,39 @@ describe('BiomechanicsLabHub — вкладки «Армрестлинг» и «
       document.querySelector('[data-testid="biomech-3d-view"]') ||
         document.querySelector('[data-testid="biomech-3d-fallback"]'),
     ).toBeTruthy();
+  });
+
+  it('Wave 2: 627+ 3D-браузер (поиск/фильтры), 6-точечный CoP и Pro-дашборды ББ / ПЛ / ТА', () => {
+    const { container } = render(<BiomechanicsLabHub />);
+    fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
+
+    // Поиск по полной базе 627+ упражнений (RU/EN) и переключение на новое упражнение.
+    const search = screen.getByTestId('biomech-exercise-search') as HTMLInputElement;
+    fireEvent.change(search, { target: { value: 'leg_press' } });
+    const legPressBtn = container.querySelector('[data-biomech-exercise="leg_press_45"]') as HTMLButtonElement | null;
+    expect(legPressBtn).toBeTruthy();
+    fireEvent.click(legPressBtn!);
+    expect(screen.getByTestId('biomech-active-equipment').textContent).toBe('leg_press');
+
+    // 6-точечный CoP и ББ Pro-дашборд (SMH, ранжирование 100%, Lengthened Partials).
+    expect(screen.getByTestId('biomech-foot-cop6-card')).toBeTruthy();
+    expect(screen.getByTestId('biomech-bb-pro-dashboard')).toBeTruthy();
+    expect(screen.getByTestId('biomech-bb-ranked-muscles')).toBeTruthy();
+    const lpBtn = screen.getByTestId('biomech-bb-lengthened-toggle');
+    expect(lpBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(lpBtn);
+    expect(lpBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // Переключение на ПЛ: 3 судейских огня IPF + LVP 1ПМ дня + команды судьи.
+    fireEvent.click(container.querySelector('[data-biomech-discipline="POWERLIFTING"]')!);
+    expect(screen.getByTestId('biomech-pl-pro-dashboard')).toBeTruthy();
+    expect(screen.getByTestId('biomech-pl-lights')).toBeTruthy();
+    expect(screen.getByTestId('biomech-pl-lvp')).toBeTruthy();
+
+    // Переключение на ТА: 5 фаз, S-траектория и график мощности.
+    fireEvent.click(container.querySelector('[data-biomech-discipline="WEIGHTLIFTING"]')!);
+    expect(screen.getByTestId('biomech-wl-pro-dashboard')).toBeTruthy();
+    expect(screen.getByTestId('biomech-wl-phases')).toBeTruthy();
   });
 });
 

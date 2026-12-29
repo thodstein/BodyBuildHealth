@@ -20,20 +20,74 @@ import type { DetectedDefect } from '../../../engines/biomechanics/scoring';
 import type { VideoWhatIfEdits, WhatIfPosePoint } from '../../../engines/biomechanics/video-whatif';
 import {
   computeAngleArcGeometry,
+  computeCameraFramingStatus,
   computeOverlayAngles,
   computeSparklineSeries,
   sampleSplinePoints2D,
+  segmentBarPathByWlPhases,
+  WL_PHASE_COLORS,
   type OverlayPoint,
   type SparklinePoint,
+  type WlPhaseKey,
+  type WlPhaseSegment,
 } from './BiomechanicsVideoOverlay';
 import { useBiomechT } from './BiomechanicsI18n';
 
-export type VideoDemoVariant = 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'deadlift' | 'ohp' | 'row';
+export type VideoDemoVariant =
+  'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'deadlift' | 'ohp' | 'row' | 'snatch' | 'cable_curl';
 
 /** Суставы и элементы, доступные для drag-правки прямо на видео. */
 export type WhatIfJointDragKind = 'elbow' | 'knee' | 'hip' | 'shoulder' | 'wrist' | 'ankle' | 'torso' | 'bar';
 
 export type StageToolMode = 'whatif' | 'goniometer' | 'ruler' | 'floor';
+
+export type StageCompareMode = 'rep_vs_rep' | 'fact_vs_ref' | 'fact_vs_whatif';
+
+/** Про-оверлей бодибилдинга (SMH Stretch Zone, Bounce vs Pause, Momentum %). */
+export interface StageBbOverlay {
+  smhIndex?: number | null;
+  stretchZonePhaseRange?: readonly [number, number] | null;
+  turnaroundMode?: 'PAUSE' | 'BOUNCE' | 'CONTROLLED' | string | null;
+  momentumPct?: number | null;
+  effectiveTutSec?: number | null;
+  sfr?: number | null;
+  stimulatingReps?: number | null;
+  lengthenedPartials?: boolean;
+}
+
+/** Про-оверлей пауэрлифтинга (3 судейских огня IPF/WRPF, линия параллели, мёртвая точка). */
+export interface StagePlOverlay {
+  lights: readonly [boolean, boolean, boolean];
+  verdict?: 'GOOD_LIFT' | 'NO_LIFT' | string | null;
+  violationRu?: string | null;
+  violationEn?: string | null;
+  belowParallel?: boolean | null;
+  showParallelLine?: boolean;
+  stickingPointFrameIdx?: number | null;
+  stickingPointVelocityMps?: number | null;
+  stickingPointPhasePct?: number | null;
+}
+
+/** Про-оверлей тяжёлой атлетики (5-фазная S-кривая, Bar Loop, Peak Height, Catch Drop, W/kg). */
+export interface StageWlOverlay {
+  phases?: ReadonlyArray<WlPhaseSegment> | null;
+  barLoopCm?: number | null;
+  barLoopFrameIdx?: number | null;
+  peakHeightPct?: number | null;
+  catchDropCm?: number | null;
+  turnoverMs?: number | null;
+  powerW?: number | null;
+  powerWPerKg?: number | null;
+  flags?: ReadonlyArray<{ code: string; labelRu: string; labelEn: string }> | null;
+}
+
+/** Эталонный кадр для Side-by-Side сравнения «Факт vs Эталон». */
+export interface StageCompareReference {
+  raw: CvFrameInput;
+  telemetry?: CvTelemetryFrame | null;
+  labelRu?: string;
+  labelEn?: string;
+}
 
 export interface StageRepCheckItem {
   ruleId: string;
@@ -126,6 +180,16 @@ export interface BiomechanicsVideoStageProps {
   onFloorLineChange?: (floorLineYPx: number) => void;
   /** Показывать плавающую панель инструментов тренера (по умолчанию true при готовом result). */
   showCoachToolbar?: boolean;
+  /** Наклон камеры в градусах для Smart Camera Level & Framing Guide (ТЗ §5.1, опционально). */
+  cameraTiltDeg?: number | null;
+  /** Про-оверлей ББ: SMH stretch zone, Bounce/Pause, Momentum %. Опционально. */
+  bbOverlay?: StageBbOverlay | null;
+  /** Про-оверлей ПЛ: 3 судейских огня IPF/WRPF, параллель, мёртвая точка. Опционально. */
+  plOverlay?: StagePlOverlay | null;
+  /** Про-оверлей ТА: 5-фазная S-кривая, Bar Loop, Peak Height / Catch Drop / W/kg. Опционально. */
+  wlOverlay?: StageWlOverlay | null;
+  /** Эталонный кадр для Side-by-Side сравнения «Факт vs Эталон». Опционально. */
+  compareReferenceFrame?: StageCompareReference | null;
 }
 
 const SCENE_W = 640;
@@ -182,7 +246,51 @@ const EXTRA_DEMOS: Array<{ variant: VideoDemoVariant; suffix: string; label: str
   { variant: 'deadlift', suffix: 'deadlift', label: 'Становая тяга', labelEn: 'Deadlift' },
   { variant: 'ohp', suffix: 'ohp', label: 'Жим стоя (OHP)', labelEn: 'Overhead press' },
   { variant: 'row', suffix: 'row', label: 'Тяга (T-Bar Row)', labelEn: 'Barbell / T-Bar row' },
+  { variant: 'snatch', suffix: 'snatch', label: 'Рывок (ТА · S-кривая)', labelEn: 'Snatch (WL · S-curve)' },
+  { variant: 'cable_curl', suffix: 'cable-curl', label: 'Сгибание на блоке (ББ)', labelEn: 'Cable curl (BB · SMH)' },
 ];
+
+const WL_PHASE_LABELS: Readonly<Record<WlPhaseKey, { ru: string; en: string }>> = {
+  first_pull: { ru: '1-я тяга', en: '1st Pull' },
+  transition: { ru: 'Подрыв / Scoop', en: 'Scoop' },
+  second_pull: { ru: '2-я тяга', en: '2nd Pull' },
+  turnover: { ru: 'Уход', en: 'Turnover' },
+  catch: { ru: 'Подсед', en: 'Catch' },
+};
+
+/** Строит мини-скелет для Side-by-Side сравнения из 33 точек MediaPipe (нормированных 0..1). */
+function buildMiniPoseGeometry(
+  landmarks: ReadonlyArray<WhatIfPosePoint | { x: number; y: number; visibility?: number }> | null | undefined,
+  barPx: { x: number; y: number } | null | undefined,
+  fw: number,
+  fh: number,
+  boxW = 320,
+  boxH = 200,
+): { links: Array<{ x1: number; y1: number; x2: number; y2: number }>; bar: OverlayPoint | null } {
+  const safeW = fw > 0 ? fw : boxW;
+  const safeH = fh > 0 ? fh : boxH;
+  const scale = Math.min(boxW / safeW, boxH / safeH);
+  const offX = (boxW - safeW * scale) / 2;
+  const offY = (boxH - safeH * scale) / 2;
+  const mapX = (nx: number) => offX + nx * safeW * scale;
+  const mapY = (ny: number) => offY + ny * safeH * scale;
+  const links: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+  if (Array.isArray(landmarks) && landmarks.length >= 33) {
+    for (const [a, b] of POSE_LINKS) {
+      const p1 = landmarks[a];
+      const p2 = landmarks[b];
+      if (!p1 || !p2) continue;
+      if (!Number.isFinite(p1.x) || !Number.isFinite(p1.y) || !Number.isFinite(p2.x) || !Number.isFinite(p2.y)) {
+        continue;
+      }
+      if ((p1.visibility ?? 1) < 0.5 || (p2.visibility ?? 1) < 0.5) continue;
+      links.push({ x1: mapX(p1.x), y1: mapY(p1.y), x2: mapX(p2.x), y2: mapY(p2.y) });
+    }
+  }
+  const bar =
+    barPx && Number.isFinite(barPx.x) && Number.isFinite(barPx.y) ? { x: mapX(barPx.x), y: mapY(barPx.y) } : null;
+  return { links, bar };
+}
 
 interface JointHandleSpec {
   joint: WhatIfJointDragKind;
@@ -583,6 +691,11 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   heightVelocitySeries = null,
   onFloorLineChange,
   showCoachToolbar = true,
+  cameraTiltDeg = null,
+  bbOverlay = null,
+  plOverlay = null,
+  wlOverlay = null,
+  compareReferenceFrame = null,
 }) => {
   const { locale, L } = useBiomechT();
   const clipId = `bv-loupe-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -597,7 +710,10 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   const [toolMode, setToolMode] = useState<StageToolMode>('whatif');
   const [showGhost, setShowGhost] = useState(true);
   const [showGrid, setShowGrid] = useState(false);
+  const [showCameraGuide, setShowCameraGuide] = useState(false);
   const [showSparklines, setShowSparklines] = useState(false);
+  const [showCompare, setShowCompare] = useState(false);
+  const [compareMode, setCompareMode] = useState<StageCompareMode>('rep_vs_rep');
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [gonioPts, setGonioPts] = useState<OverlayPoint[]>([]);
   const [rulerPts, setRulerPts] = useState<OverlayPoint[]>([]);
@@ -1355,6 +1471,285 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     return { lx, ly, r, tx: loupeState.x, ty: loupeState.y };
   }, [loupeState]);
 
+  // ── Smart Camera Level & Framing Guide (ТЗ §5.1) ──
+  const cameraGuide = useMemo(() => {
+    const tiltRaw =
+      typeof cameraTiltDeg === 'number' && Number.isFinite(cameraTiltDeg)
+        ? cameraTiltDeg
+        : typeof result?.bilateral?.barTiltMaxDeg === 'number' && Number.isFinite(result.bilateral.barTiltMaxDeg)
+          ? Math.min(15, result.bilateral.barTiltMaxDeg * 0.35)
+          : 0;
+    const tilt = clampScene(Math.round(tiltRaw * 10) / 10, -25, 25);
+    const tiltTone: 'good' | 'warn' | 'danger' = Math.abs(tilt) <= 2 ? 'good' : Math.abs(tilt) <= 5 ? 'warn' : 'danger';
+    const framing = computeCameraFramingStatus(raw?.landmarks);
+    const framingText =
+      framing.status === 'ok'
+        ? L('Кадр ок', 'Frame OK')
+        : framing.status === 'too_close'
+          ? L('Отойдите дальше', 'Step back')
+          : framing.status === 'too_far'
+            ? L('Подойдите ближе', 'Move closer')
+            : framing.status === 'off_center'
+              ? L('Выровняйте по центру', 'Center athlete')
+              : L('Встаньте в рамку', 'Step inside frame');
+    return { tilt, tiltTone, framing, framingText };
+  }, [cameraTiltDeg, result?.bilateral?.barTiltMaxDeg, raw?.landmarks, L]);
+
+  // ── Про-оверлеи дисциплин поверх SVG (ББ / ПЛ / ТА) ──
+  const disciplineSvg = useMemo(() => {
+    const barPts: Array<OverlayPoint | null> = rawFrames.map((rf) => {
+      const b = rf?.barPx;
+      return b && Number.isFinite(b.x) && Number.isFinite(b.y) ? normToScene(b.x, b.y, rawFit) : null;
+    });
+    const validBars = barPts.filter((p): p is OverlayPoint => p !== null);
+
+    // BB: нижняя stretch-зона SMH + точка разворота (Bounce vs Pause).
+    let bbZone: { topY: number; bottomY: number; turnaround: OverlayPoint | null } | null = null;
+    if (bbOverlay && validBars.length >= 2) {
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let bottomPt: OverlayPoint = validBars[0];
+      for (const pt of validBars) {
+        if (pt.y < minY) minY = pt.y;
+        if (pt.y > maxY) {
+          maxY = pt.y;
+          bottomPt = pt;
+        }
+      }
+      const span = Math.max(18, maxY - minY);
+      const zoneTop = clampScene(maxY - span * 0.35, 16, SCENE_H - 26);
+      const zoneBottom = clampScene(maxY + 8, zoneTop + 14, SCENE_H - 8);
+      bbZone = { topY: zoneTop, bottomY: zoneBottom, turnaround: bottomPt };
+    }
+
+    // PL: линия параллели приседа (высота колена vs ТБС) + маркер мёртвой точки.
+    let plParallel: { kneeY: number; hipPt: OverlayPoint; below: boolean } | null = null;
+    if (plOverlay && plOverlay.showParallelLine !== false && raw?.landmarks && raw.landmarks.length >= 29) {
+      const hipPt = midPoint(
+        whatIfPointToScene(raw.landmarks, 23, rawFit),
+        whatIfPointToScene(raw.landmarks, 24, rawFit),
+      );
+      const kneePt = midPoint(
+        whatIfPointToScene(raw.landmarks, 25, rawFit),
+        whatIfPointToScene(raw.landmarks, 26, rawFit),
+      );
+      if (hipPt && kneePt) {
+        const below = plOverlay.belowParallel != null ? plOverlay.belowParallel : hipPt.y >= kneePt.y - 2;
+        plParallel = { kneeY: kneePt.y, hipPt, below };
+      }
+    }
+    let plSticking: { pt: OverlayPoint; velMps: number | null } | null = null;
+    if (plOverlay && validBars.length > 0) {
+      let sIdx: number | null =
+        typeof plOverlay.stickingPointFrameIdx === 'number' && Number.isFinite(plOverlay.stickingPointFrameIdx)
+          ? Math.max(0, Math.min(rawFrames.length - 1, Math.round(plOverlay.stickingPointFrameIdx)))
+          : null;
+      if (sIdx == null && typeof plOverlay.stickingPointPhasePct === 'number' && result?.frames?.length) {
+        let best = Infinity;
+        result.frames.forEach((fr, idx) => {
+          const diff = Math.abs(fr.phasePct - (plOverlay.stickingPointPhasePct as number));
+          if (diff < best) {
+            best = diff;
+            sIdx = idx;
+          }
+        });
+      }
+      const pt = sIdx != null ? (barPts[sIdx] ?? validBars[Math.floor(validBars.length / 2)]) : null;
+      if (pt) {
+        plSticking = {
+          pt,
+          velMps:
+            typeof plOverlay.stickingPointVelocityMps === 'number' &&
+            Number.isFinite(plOverlay.stickingPointVelocityMps)
+              ? plOverlay.stickingPointVelocityMps
+              : null,
+        };
+      }
+    }
+
+    // WL: 5-фазная цветная S-кривая + горизонтальная стрелка Bar Loop.
+    let wlSCurve: {
+      segments: ReturnType<typeof segmentBarPathByWlPhases>;
+      startPlumbX: number;
+      loopArrow: { x1: number; x2: number; y: number; cm: number | null } | null;
+    } | null = null;
+    if (wlOverlay && validBars.length >= 2) {
+      const segments = segmentBarPathByWlPhases(barPts, wlOverlay.phases);
+      const startPlumbX = validBars[0].x;
+      let loopPt: OverlayPoint | null = null;
+      if (typeof wlOverlay.barLoopFrameIdx === 'number' && Number.isFinite(wlOverlay.barLoopFrameIdx)) {
+        const idx = Math.max(0, Math.min(barPts.length - 1, Math.round(wlOverlay.barLoopFrameIdx)));
+        loopPt = barPts[idx] ?? null;
+      }
+      if (!loopPt) {
+        let maxDx = 0;
+        for (const p of validBars) {
+          const dx = Math.abs(p.x - startPlumbX);
+          if (dx > maxDx) {
+            maxDx = dx;
+            loopPt = p;
+          }
+        }
+      }
+      const loopArrow =
+        loopPt && (Math.abs(loopPt.x - startPlumbX) >= 3 || (wlOverlay.barLoopCm ?? 0) > 0)
+          ? {
+              x1: startPlumbX,
+              x2: Math.abs(loopPt.x - startPlumbX) >= 3 ? loopPt.x : startPlumbX + 22,
+              y: loopPt.y,
+              cm:
+                typeof wlOverlay.barLoopCm === 'number' && Number.isFinite(wlOverlay.barLoopCm)
+                  ? wlOverlay.barLoopCm
+                  : null,
+            }
+          : null;
+      wlSCurve = { segments, startPlumbX, loopArrow };
+    }
+
+    return { bbZone, plParallel, plSticking, wlSCurve };
+  }, [rawFrames, rawFit, raw?.landmarks, bbOverlay, plOverlay, wlOverlay, result?.frames]);
+
+  // ── Данные Side-by-Side сравнения (Rep 1 vs Rep N / Факт vs Эталон / Факт vs What-If) ──
+  const compareModel = useMemo(() => {
+    if (!showCompare || !result || !frame || !rawFrames.length) return null;
+    const pickFrameAtMs = (targetMs: number): number => {
+      let bestIdx = 0;
+      let bestDiff = Infinity;
+      result.frames.forEach((fr, idx) => {
+        const diff = Math.abs(fr.tMs - targetMs);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    };
+    const reps = result.vbt?.reps ?? [];
+    if (compareMode === 'fact_vs_whatif') {
+      const leftPose = whatIf?.ghostPose ?? raw?.landmarks ?? null;
+      const rightPose = whatIf?.editedPose ?? raw?.landmarks ?? null;
+      return {
+        leftTitle: L('Факт (оригинал)', 'Fact (original)'),
+        rightTitle: L('Правка (What-If)', 'Edited (What-If)'),
+        leftGeo: buildMiniPoseGeometry(leftPose, raw?.barPx, wiDims.fw, wiDims.fh),
+        rightGeo: buildMiniPoseGeometry(rightPose, raw?.barPx, wiDims.fw, wiDims.fh),
+        leftTone: 'cyan' as const,
+        rightTone: 'amber' as const,
+        leftMeta: `${L('Колено', 'Knee')} ${degText(frame.angles.KNEE)} · ${L('ТБС', 'Hip')} ${degText(frame.angles.HIP)}`,
+        rightMeta: whatIf?.active
+          ? L('Живой слой правок активен', 'Live What-If edit layer active')
+          : L('Откройте вкладку What-If для правок', 'Open What-If tab to edit angles'),
+        deltaSummary: whatIf?.active
+          ? L('Сравнение оригинальной и правленой позы на текущем кадре', 'Original vs edited pose on current frame')
+          : L('Без активных правок — позы совпадают', 'No active edits — poses match'),
+      };
+    }
+
+    if (compareMode === 'fact_vs_ref') {
+      const refIdx = reps.length > 0 ? pickFrameAtMs(reps[0].bottomMs) : 0;
+      const refRaw = compareReferenceFrame?.raw ?? rawFrames[refIdx] ?? raw;
+      const refTel = compareReferenceFrame?.telemetry ?? result.frames[refIdx] ?? frame;
+      const refLabel = compareReferenceFrame
+        ? locale === 'en'
+          ? (compareReferenceFrame.labelEn ?? 'Reference')
+          : (compareReferenceFrame.labelRu ?? 'Эталон')
+        : L('Эталон (повтор 1)', 'Reference (Rep 1)');
+      const dKnee =
+        typeof frame.angles.KNEE === 'number' && typeof refTel?.angles?.KNEE === 'number'
+          ? frame.angles.KNEE - refTel.angles.KNEE
+          : null;
+      const dSpeed =
+        typeof frame.barVyMps === 'number' && typeof refTel?.barVyMps === 'number'
+          ? Math.abs(frame.barVyMps) - Math.abs(refTel.barVyMps)
+          : null;
+      return {
+        leftTitle: L(`Текущий кадр #${frameIdx + 1}`, `Current frame #${frameIdx + 1}`),
+        rightTitle: refLabel,
+        leftGeo: buildMiniPoseGeometry(raw?.landmarks, raw?.barPx, rawDims.fw, rawDims.fh),
+        rightGeo: buildMiniPoseGeometry(
+          refRaw?.landmarks,
+          refRaw?.barPx,
+          refRaw?.width || rawDims.fw,
+          refRaw?.height || rawDims.fh,
+        ),
+        leftTone: 'cyan' as const,
+        rightTone: 'green' as const,
+        leftMeta: `${L('Колено', 'Knee')} ${degText(frame.angles.KNEE)} · ${numText(Math.abs(frame.barVyMps))} ${L('м/с', 'm/s')}`,
+        rightMeta: `${L('Колено', 'Knee')} ${degText(refTel?.angles?.KNEE)} · ${numText(Math.abs(refTel?.barVyMps ?? 0))} ${L('м/с', 'm/s')}`,
+        deltaSummary: [
+          dKnee != null ? `${L('Δ Колено', 'Δ Knee')} ${signedDegText(dKnee)}` : null,
+          dSpeed != null
+            ? `${L('Δ Скорость', 'Δ Speed')} ${dSpeed >= 0 ? '+' : '−'}${Math.abs(dSpeed).toFixed(2)} ${L('м/с', 'm/s')}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
+
+    // По умолчанию: Повтор 1 vs Повтор N (если повторов < 2 — старт vs нижняя точка).
+    const idxA = reps.length >= 2 ? pickFrameAtMs(reps[0].bottomMs) : 0;
+    const idxB = reps.length >= 2 ? pickFrameAtMs(reps[reps.length - 1].bottomMs) : Math.floor(rawFrames.length / 2);
+    const rawA = rawFrames[idxA] ?? raw;
+    const rawB = rawFrames[idxB] ?? raw;
+    const telA = result.frames[idxA] ?? frame;
+    const telB = result.frames[idxB] ?? frame;
+    const dKnee =
+      typeof telB?.angles?.KNEE === 'number' && typeof telA?.angles?.KNEE === 'number'
+        ? telB.angles.KNEE - telA.angles.KNEE
+        : null;
+    const dTrunk =
+      typeof telB?.trunkFromVerticalDeg === 'number' && typeof telA?.trunkFromVerticalDeg === 'number'
+        ? telB.trunkFromVerticalDeg - telA.trunkFromVerticalDeg
+        : null;
+    return {
+      leftTitle: reps.length >= 2 ? L('Повтор 1 (низ)', 'Rep 1 (bottom)') : L('Начало подхода', 'Set start'),
+      rightTitle:
+        reps.length >= 2 ? L(`Повтор ${reps.length} (низ)`, `Rep ${reps.length} (bottom)`) : L('Середина', 'Mid-set'),
+      leftGeo: buildMiniPoseGeometry(
+        rawA?.landmarks,
+        rawA?.barPx,
+        rawA?.width || rawDims.fw,
+        rawA?.height || rawDims.fh,
+      ),
+      rightGeo: buildMiniPoseGeometry(
+        rawB?.landmarks,
+        rawB?.barPx,
+        rawB?.width || rawDims.fw,
+        rawB?.height || rawDims.fh,
+      ),
+      leftTone: 'cyan' as const,
+      rightTone: 'amber' as const,
+      leftMeta: `${L('Колено', 'Knee')} ${degText(telA?.angles?.KNEE)} · ${L('Корпус', 'Torso')} ${degText(telA?.trunkFromVerticalDeg)}`,
+      rightMeta: `${L('Колено', 'Knee')} ${degText(telB?.angles?.KNEE)} · ${L('Корпус', 'Torso')} ${degText(telB?.trunkFromVerticalDeg)}`,
+      deltaSummary: [
+        dKnee != null ? `${L('Δ Колено', 'Δ Knee')} ${signedDegText(dKnee)}` : null,
+        dTrunk != null ? `${L('Δ Корпус', 'Δ Torso')} ${signedDegText(dTrunk)}` : null,
+        reps.length >= 2 && result.vbt ? `VL ${result.vbt.velocityLossPct}%` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  }, [
+    showCompare,
+    result,
+    frame,
+    rawFrames,
+    compareMode,
+    whatIf,
+    raw,
+    wiDims.fw,
+    wiDims.fh,
+    compareReferenceFrame,
+    locale,
+    frameIdx,
+    rawDims.fw,
+    rawDims.fh,
+    L,
+  ]);
+
+  const showDisciplineHud = !!(result && frame && (bbOverlay || plOverlay || wlOverlay));
+
   const svgInteractiveCanvas = toolMode === 'goniometer' || toolMode === 'ruler';
   const showToolsBar = !!(result && frame && showCoachToolbar);
   const showRepPanel = !!(
@@ -1498,12 +1893,30 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           </button>
           <button
             type="button"
+            className={showCameraGuide ? 'bv-coach-btn bv-coach-btn--ghost-on' : 'bv-coach-btn'}
+            aria-pressed={showCameraGuide}
+            data-testid="bv-tool-camera-guide"
+            onClick={() => setShowCameraGuide((v) => !v)}
+          >
+            {L('Уровень / Рамка', 'Level / Frame')}
+          </button>
+          <button
+            type="button"
             className={showSparklines ? 'bv-coach-btn bv-coach-btn--ghost-on' : 'bv-coach-btn'}
             aria-pressed={showSparklines}
             data-testid="bv-tool-sparklines"
             onClick={() => setShowSparklines((v) => !v)}
           >
             {L('Графики', 'Graphs')}
+          </button>
+          <button
+            type="button"
+            className={showCompare ? 'bv-coach-btn bv-coach-btn--ghost-on' : 'bv-coach-btn'}
+            aria-pressed={showCompare}
+            data-testid="bv-tool-compare"
+            onClick={() => setShowCompare((v) => !v)}
+          >
+            {L('Сравнить', 'Compare')}
           </button>
           {(gonioPts.length > 0 || rulerPts.length > 0 || customFloorNormY != null) && (
             <button
@@ -1597,6 +2010,203 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                 <line x1={0} y1={SCENE_H / 3} x2={SCENE_W} y2={SCENE_H / 3} />
                 <line x1={0} y1={(SCENE_H * 2) / 3} x2={SCENE_W} y2={(SCENE_H * 2) / 3} />
                 <line className="bv-camera-plumb" x1={SCENE_W / 2} y1={0} x2={SCENE_W / 2} y2={SCENE_H} />
+              </g>
+            )}
+
+            {/* ── Smart Camera Level & Framing Guide (ТЗ §5.1) ── */}
+            {showCameraGuide && (
+              <g className="bv-camera-guide" data-testid="bv-camera-guide" aria-hidden="true">
+                <rect className="bv-cam-frame" x={192} y={24} width={256} height={312} rx={14} />
+                <line className="bv-cam-ref" x1={212} y1={48} x2={428} y2={48} />
+                <line className="bv-cam-ref" x1={212} y1={314} x2={428} y2={314} />
+                <line className="bv-cam-horizon-ref" x1={220} y1={180} x2={420} y2={180} />
+                <g transform={`rotate(${cameraGuide.tilt.toFixed(1)} 320 180)`}>
+                  <line
+                    className={`bv-cam-level bv-cam-level--${cameraGuide.tiltTone}`}
+                    x1={250}
+                    y1={180}
+                    x2={390}
+                    y2={180}
+                  />
+                  <circle className={`bv-cam-bubble bv-cam-bubble--${cameraGuide.tiltTone}`} cx={320} cy={180} r={5} />
+                </g>
+                <g transform="translate(392 14)">
+                  <rect className="bv-cam-pill" width={234} height={22} rx={6} />
+                  <text className="bv-cam-pill-text" x={117} y={14.5} textAnchor="middle">
+                    {L(
+                      `Уровень ${cameraGuide.tilt.toFixed(1)}° · ${cameraGuide.framingText}`,
+                      `Level ${cameraGuide.tilt.toFixed(1)}° · ${cameraGuide.framingText}`,
+                    )}
+                  </text>
+                </g>
+                <g transform="translate(14 328)">
+                  <rect className="bv-cam-pill" width={284} height={20} rx={6} />
+                  <text className="bv-cam-pill-sub" x={142} y={13.5} textAnchor="middle">
+                    {L('2.5–3.0 м · высота камеры ~100 см (пояс)', '2.5–3.0 m · camera height ~100 cm (hip)')}
+                  </text>
+                </g>
+              </g>
+            )}
+
+            {/* ── BB: SMH Stretch Zone & Bounce/Pause turnaround marker ── */}
+            {disciplineSvg.bbZone && (
+              <g className="bv-bb-overlay" data-testid="bv-bb-smh-zone" aria-hidden="true">
+                <rect
+                  className="bv-bb-stretch-band"
+                  x={24}
+                  y={disciplineSvg.bbZone.topY.toFixed(1)}
+                  width={SCENE_W - 48}
+                  height={(disciplineSvg.bbZone.bottomY - disciplineSvg.bbZone.topY).toFixed(1)}
+                  rx={6}
+                />
+                <rect
+                  className="bv-bb-pill"
+                  x={SCENE_W - 142}
+                  y={(disciplineSvg.bbZone.topY + 4).toFixed(1)}
+                  width={114}
+                  height={20}
+                  rx={6}
+                />
+                <text
+                  className="bv-bb-pill-text"
+                  x={SCENE_W - 85}
+                  y={(disciplineSvg.bbZone.topY + 17.5).toFixed(1)}
+                  textAnchor="middle"
+                >
+                  {L('Зона SMH', 'SMH Stretch Zone')}
+                </text>
+                {disciplineSvg.bbZone.turnaround && (
+                  <g
+                    transform={`translate(${disciplineSvg.bbZone.turnaround.x.toFixed(1)} ${disciplineSvg.bbZone.turnaround.y.toFixed(1)})`}
+                  >
+                    <rect
+                      className={
+                        bbOverlay?.turnaroundMode === 'BOUNCE'
+                          ? 'bv-bb-turn bv-bb-turn--bounce'
+                          : 'bv-bb-turn bv-bb-turn--pause'
+                      }
+                      x={-7}
+                      y={-7}
+                      width={14}
+                      height={14}
+                      rx={3}
+                      transform="rotate(45)"
+                    />
+                  </g>
+                )}
+              </g>
+            )}
+
+            {/* ── PL: Squat parallel reference line & Sticking-point dip marker ── */}
+            {disciplineSvg.plParallel && (
+              <g className="bv-pl-parallel" data-testid="bv-pl-parallel-line" aria-hidden="true">
+                <line
+                  className={
+                    disciplineSvg.plParallel.below ? 'bv-pl-line bv-pl-line--ok' : 'bv-pl-line bv-pl-line--high'
+                  }
+                  x1={24}
+                  y1={disciplineSvg.plParallel.kneeY.toFixed(1)}
+                  x2={SCENE_W - 24}
+                  y2={disciplineSvg.plParallel.kneeY.toFixed(1)}
+                />
+                <circle
+                  className={disciplineSvg.plParallel.below ? 'bv-pl-hip--ok' : 'bv-pl-hip--high'}
+                  cx={disciplineSvg.plParallel.hipPt.x.toFixed(1)}
+                  cy={disciplineSvg.plParallel.hipPt.y.toFixed(1)}
+                  r={5.5}
+                />
+                <rect
+                  className={
+                    disciplineSvg.plParallel.below ? 'bv-pl-pill bv-pl-pill--ok' : 'bv-pl-pill bv-pl-pill--high'
+                  }
+                  x={SCENE_W - 156}
+                  y={clampScene(disciplineSvg.plParallel.kneeY - 24, 6, SCENE_H - 28).toFixed(1)}
+                  width={128}
+                  height={20}
+                  rx={6}
+                />
+                <text
+                  className="bv-pl-pill-text"
+                  x={SCENE_W - 92}
+                  y={clampScene(disciplineSvg.plParallel.kneeY - 10.5, 20, SCENE_H - 14).toFixed(1)}
+                  textAnchor="middle"
+                >
+                  {disciplineSvg.plParallel.below
+                    ? L('Ниже параллели', 'Below parallel')
+                    : L('Выше параллели', 'Above parallel')}
+                </text>
+              </g>
+            )}
+            {disciplineSvg.plSticking && (
+              <g className="bv-pl-sticking" data-testid="bv-pl-sticking-point" aria-hidden="true">
+                <circle
+                  className="bv-pl-stick-ring"
+                  cx={disciplineSvg.plSticking.pt.x.toFixed(1)}
+                  cy={disciplineSvg.plSticking.pt.y.toFixed(1)}
+                  r={12}
+                />
+                <circle
+                  className="bv-pl-stick-dot"
+                  cx={disciplineSvg.plSticking.pt.x.toFixed(1)}
+                  cy={disciplineSvg.plSticking.pt.y.toFixed(1)}
+                  r={4.2}
+                />
+                <g
+                  transform={`translate(${clampScene(disciplineSvg.plSticking.pt.x + 14, 6, SCENE_W - 146).toFixed(1)} ${clampScene(disciplineSvg.plSticking.pt.y - 11, 6, SCENE_H - 26).toFixed(1)})`}
+                >
+                  <rect className="bv-pl-pill bv-pl-pill--high" width={136} height={22} rx={6} />
+                  <text className="bv-pl-pill-text" x={68} y={14.5} textAnchor="middle">
+                    {disciplineSvg.plSticking.velMps != null
+                      ? L(
+                          `Мёртв. точка · ${disciplineSvg.plSticking.velMps.toFixed(2)} м/с`,
+                          `Sticking · ${disciplineSvg.plSticking.velMps.toFixed(2)} m/s`,
+                        )
+                      : L('Мёртвая точка', 'Sticking point')}
+                  </text>
+                </g>
+              </g>
+            )}
+
+            {/* ── WL: 5-phase colored S-Curve Bar Path + Bar Loop deviation arrow ── */}
+            {disciplineSvg.wlSCurve && (
+              <g className="bv-wl-scurve" data-testid="bv-wl-scurve" aria-hidden="true">
+                <line
+                  className="bv-wl-plumb"
+                  x1={disciplineSvg.wlSCurve.startPlumbX.toFixed(1)}
+                  y1={20}
+                  x2={disciplineSvg.wlSCurve.startPlumbX.toFixed(1)}
+                  y2={SCENE_H - 16}
+                />
+                {disciplineSvg.wlSCurve.segments.map((seg) => (
+                  <path key={seg.name} className="bv-wl-seg" d={seg.path} stroke={seg.color} data-wl-phase={seg.name} />
+                ))}
+                {disciplineSvg.wlSCurve.loopArrow && (
+                  <g className="bv-wl-loop" data-testid="bv-wl-bar-loop">
+                    <line
+                      className="bv-wl-loop-line"
+                      x1={disciplineSvg.wlSCurve.loopArrow.x1.toFixed(1)}
+                      y1={disciplineSvg.wlSCurve.loopArrow.y.toFixed(1)}
+                      x2={disciplineSvg.wlSCurve.loopArrow.x2.toFixed(1)}
+                      y2={disciplineSvg.wlSCurve.loopArrow.y.toFixed(1)}
+                    />
+                    <circle
+                      className="bv-wl-loop-dot"
+                      cx={disciplineSvg.wlSCurve.loopArrow.x2.toFixed(1)}
+                      cy={disciplineSvg.wlSCurve.loopArrow.y.toFixed(1)}
+                      r={4}
+                    />
+                    <g
+                      transform={`translate(${clampScene(Math.max(disciplineSvg.wlSCurve.loopArrow.x1, disciplineSvg.wlSCurve.loopArrow.x2) + 8, 6, SCENE_W - 112).toFixed(1)} ${clampScene(disciplineSvg.wlSCurve.loopArrow.y - 11, 6, SCENE_H - 26).toFixed(1)})`}
+                    >
+                      <rect className="bv-wl-pill" width={104} height={22} rx={6} />
+                      <text className="bv-wl-pill-text" x={52} y={14.5} textAnchor="middle">
+                        {disciplineSvg.wlSCurve.loopArrow.cm != null
+                          ? `Loop ${disciplineSvg.wlSCurve.loopArrow.cm.toFixed(1)} ${L('см', 'cm')}`
+                          : 'Bar Loop'}
+                      </text>
+                    </g>
+                  </g>
+                )}
               </g>
             )}
 
@@ -2405,6 +3015,251 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           </div>
         )}
       </div>
+
+      {/* ── Про-панель дисциплины на сцене (ББ / ПЛ / ТА) ── */}
+      {showDisciplineHud && (
+        <div className="bv-stage-disc-hud" data-testid="bv-stage-discipline-hud">
+          {plOverlay && (
+            <div className="bv-pl-hud" data-testid="bv-stage-pl-lights">
+              <div
+                className="bv-pl-lights"
+                role="status"
+                aria-label={L('Судейские огни IPF/WRPF', 'IPF/WRPF referee lights')}
+              >
+                {plOverlay.lights.map((white, idx) => (
+                  <span
+                    key={idx}
+                    className={white ? 'bv-pl-orb bv-pl-orb--white' : 'bv-pl-orb bv-pl-orb--red'}
+                    data-light={white ? 'white' : 'red'}
+                    title={
+                      white ? L('Белый (засчитано)', 'White (good lift)') : L('Красный (нарушение)', 'Red (no lift)')
+                    }
+                  >
+                    {['L', 'C', 'R'][idx]}
+                  </span>
+                ))}
+              </div>
+              <span
+                className={
+                  plOverlay.lights.filter(Boolean).length >= 2
+                    ? 'bv-disc-pill bv-disc-pill--ok'
+                    : 'bv-disc-pill bv-disc-pill--bad'
+                }
+              >
+                {plOverlay.lights.filter(Boolean).length >= 2
+                  ? L('ЗАСЧИТАНО', 'GOOD LIFT')
+                  : L('НЕ ЗАСЧИТАНО', 'NO LIFT')}
+              </span>
+              {(plOverlay.violationRu || plOverlay.violationEn) && (
+                <span className="bv-pl-violation">
+                  {locale === 'en'
+                    ? (plOverlay.violationEn ?? plOverlay.violationRu)
+                    : (plOverlay.violationRu ?? plOverlay.violationEn)}
+                </span>
+              )}
+            </div>
+          )}
+
+          {bbOverlay && (
+            <div className="bv-bb-hud" data-testid="bv-stage-bb-hud">
+              {typeof bbOverlay.smhIndex === 'number' && Number.isFinite(bbOverlay.smhIndex) && (
+                <span className="bv-disc-pill bv-disc-pill--cyan">
+                  SMH <b>{Math.round(bbOverlay.smhIndex)}</b>
+                </span>
+              )}
+              {bbOverlay.turnaroundMode && (
+                <span
+                  className={
+                    bbOverlay.turnaroundMode === 'BOUNCE'
+                      ? 'bv-disc-pill bv-disc-pill--bad'
+                      : 'bv-disc-pill bv-disc-pill--ok'
+                  }
+                >
+                  {bbOverlay.turnaroundMode === 'BOUNCE'
+                    ? L('Отбив (Bounce)', 'Bounce')
+                    : bbOverlay.turnaroundMode === 'PAUSE'
+                      ? L('Пауза (Pause)', 'Pause')
+                      : L('Контроль', 'Controlled')}
+                </span>
+              )}
+              {typeof bbOverlay.momentumPct === 'number' && Number.isFinite(bbOverlay.momentumPct) && (
+                <span className="bv-disc-pill bv-disc-pill--amber">
+                  {L('Инерция', 'Momentum')} <b>{Math.round(bbOverlay.momentumPct)}%</b>
+                </span>
+              )}
+              {typeof bbOverlay.effectiveTutSec === 'number' && Number.isFinite(bbOverlay.effectiveTutSec) && (
+                <span className="bv-disc-pill">
+                  TUT{' '}
+                  <b>
+                    {bbOverlay.effectiveTutSec.toFixed(1)} {L('с', 's')}
+                  </b>
+                </span>
+              )}
+              {typeof bbOverlay.sfr === 'number' && Number.isFinite(bbOverlay.sfr) && (
+                <span className="bv-disc-pill bv-disc-pill--ok">
+                  SFR <b>{bbOverlay.sfr.toFixed(1)}</b>
+                </span>
+              )}
+              {typeof bbOverlay.stimulatingReps === 'number' && Number.isFinite(bbOverlay.stimulatingReps) && (
+                <span className="bv-disc-pill">
+                  {L('Стим. повт.', 'Stim. reps')} <b>{Math.round(bbOverlay.stimulatingReps)}</b>
+                </span>
+              )}
+              {bbOverlay.lengthenedPartials && (
+                <span className="bv-disc-pill bv-disc-pill--cyan">
+                  {L('Удлинённые частичные', 'Lengthened Partials')}
+                </span>
+              )}
+            </div>
+          )}
+
+          {wlOverlay && (
+            <div className="bv-wl-hud" data-testid="bv-stage-wl-hud">
+              <div className="bv-wl-legend">
+                {(Object.keys(WL_PHASE_COLORS) as WlPhaseKey[]).map((pk) => (
+                  <span key={pk} className="bv-wl-leg-item">
+                    <i style={{ background: WL_PHASE_COLORS[pk] }} aria-hidden="true" />
+                    {locale === 'en' ? WL_PHASE_LABELS[pk].en : WL_PHASE_LABELS[pk].ru}
+                  </span>
+                ))}
+              </div>
+              <div className="bv-wl-metrics">
+                {typeof wlOverlay.peakHeightPct === 'number' && Number.isFinite(wlOverlay.peakHeightPct) && (
+                  <span className="bv-disc-pill bv-disc-pill--cyan">
+                    {L('Пик высоты', 'Peak Height')} <b>{Math.round(wlOverlay.peakHeightPct)}%</b>
+                  </span>
+                )}
+                {typeof wlOverlay.catchDropCm === 'number' && Number.isFinite(wlOverlay.catchDropCm) && (
+                  <span className="bv-disc-pill bv-disc-pill--amber">
+                    {L('Уход (Drop)', 'Catch Drop')}{' '}
+                    <b>
+                      {wlOverlay.catchDropCm.toFixed(1)} {L('см', 'cm')}
+                    </b>
+                  </span>
+                )}
+                {typeof wlOverlay.turnoverMs === 'number' && Number.isFinite(wlOverlay.turnoverMs) && (
+                  <span className="bv-disc-pill">
+                    {L('Подрыв', 'Turnover')}{' '}
+                    <b>
+                      {Math.round(wlOverlay.turnoverMs)} {L('мс', 'ms')}
+                    </b>
+                  </span>
+                )}
+                {typeof wlOverlay.powerWPerKg === 'number' && Number.isFinite(wlOverlay.powerWPerKg) && (
+                  <span className="bv-disc-pill bv-disc-pill--ok">
+                    <b>
+                      {wlOverlay.powerWPerKg.toFixed(1)} {L('Вт/кг', 'W/kg')}
+                    </b>
+                    {typeof wlOverlay.powerW === 'number' && Number.isFinite(wlOverlay.powerW)
+                      ? ` (${Math.round(wlOverlay.powerW)} ${L('Вт', 'W')})`
+                      : ''}
+                  </span>
+                )}
+                {wlOverlay.flags &&
+                  wlOverlay.flags.slice(0, 3).map((fl) => (
+                    <span key={fl.code} className="bv-disc-pill bv-disc-pill--bad">
+                      ! {locale === 'en' ? fl.labelEn : fl.labelRu}
+                    </span>
+                  ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Side-by-Side Comparison View (Повтор 1 vs N / Факт vs Эталон / Факт vs What-If) ── */}
+      {compareModel && (
+        <div className="bv-compare-panel" data-testid="bv-stage-compare">
+          <div className="bv-compare-bar" role="group" aria-label={L('Режим сравнения', 'Comparison mode')}>
+            <button
+              type="button"
+              className={compareMode === 'rep_vs_rep' ? 'bv-coach-btn bv-coach-btn--on' : 'bv-coach-btn'}
+              aria-pressed={compareMode === 'rep_vs_rep'}
+              data-testid="bv-compare-mode-rep"
+              onClick={() => setCompareMode('rep_vs_rep')}
+            >
+              {L('Повтор 1 vs N', 'Rep 1 vs N')}
+            </button>
+            <button
+              type="button"
+              className={compareMode === 'fact_vs_ref' ? 'bv-coach-btn bv-coach-btn--on' : 'bv-coach-btn'}
+              aria-pressed={compareMode === 'fact_vs_ref'}
+              data-testid="bv-compare-mode-ref"
+              onClick={() => setCompareMode('fact_vs_ref')}
+            >
+              {L('Факт vs Эталон', 'Fact vs Reference')}
+            </button>
+            <button
+              type="button"
+              className={compareMode === 'fact_vs_whatif' ? 'bv-coach-btn bv-coach-btn--on' : 'bv-coach-btn'}
+              aria-pressed={compareMode === 'fact_vs_whatif'}
+              data-testid="bv-compare-mode-whatif"
+              onClick={() => setCompareMode('fact_vs_whatif')}
+            >
+              {L('Факт vs What-If', 'Fact vs What-If')}
+            </button>
+          </div>
+          <div className="bv-compare-grid">
+            <div className="bv-compare-pane">
+              <div className="bv-compare-pane-head">
+                <b>{compareModel.leftTitle}</b>
+                <span>{compareModel.leftMeta}</span>
+              </div>
+              <svg viewBox="0 0 320 200" className="bv-compare-svg" aria-hidden="true">
+                {compareModel.leftGeo.links.map((l, i) => (
+                  <line
+                    key={`cl${i}`}
+                    className={`bv-compare-bone bv-compare-bone--${compareModel.leftTone}`}
+                    x1={l.x1.toFixed(1)}
+                    y1={l.y1.toFixed(1)}
+                    x2={l.x2.toFixed(1)}
+                    y2={l.y2.toFixed(1)}
+                  />
+                ))}
+                {compareModel.leftGeo.bar && (
+                  <circle
+                    className="bv-compare-bar"
+                    cx={compareModel.leftGeo.bar.x.toFixed(1)}
+                    cy={compareModel.leftGeo.bar.y.toFixed(1)}
+                    r={5}
+                  />
+                )}
+              </svg>
+            </div>
+            <div className="bv-compare-pane">
+              <div className="bv-compare-pane-head">
+                <b>{compareModel.rightTitle}</b>
+                <span>{compareModel.rightMeta}</span>
+              </div>
+              <svg viewBox="0 0 320 200" className="bv-compare-svg" aria-hidden="true">
+                {compareModel.rightGeo.links.map((l, i) => (
+                  <line
+                    key={`cr${i}`}
+                    className={`bv-compare-bone bv-compare-bone--${compareModel.rightTone}`}
+                    x1={l.x1.toFixed(1)}
+                    y1={l.y1.toFixed(1)}
+                    x2={l.x2.toFixed(1)}
+                    y2={l.y2.toFixed(1)}
+                  />
+                ))}
+                {compareModel.rightGeo.bar && (
+                  <circle
+                    className="bv-compare-bar"
+                    cx={compareModel.rightGeo.bar.x.toFixed(1)}
+                    cy={compareModel.rightGeo.bar.y.toFixed(1)}
+                    r={5}
+                  />
+                )}
+              </svg>
+            </div>
+          </div>
+          {compareModel.deltaSummary && (
+            <div className="bv-compare-delta" data-testid="bv-stage-compare-delta">
+              {compareModel.deltaSummary}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ── Компактные спарклайны Высота / Скорость (docs/2, включаются кнопкой «Графики») ── */}
       {result && frame && showSparklines && sparkData.length > 0 && (

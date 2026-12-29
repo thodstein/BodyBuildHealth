@@ -2862,4 +2862,41 @@ describe('BiomechanicsVideoPanel — повторы (docs/2): чек-лист, �
     act(() => setLocale('ru'));
     expect(screen.getByTestId('biomech-video-hud-rep-phase').textContent).toBe('Фаза: тяга');
   });
+
+  it('Wave 2: демо snatch (ТА) и cable_curl (ББ) подключают Pro-дашборды и 6-точечный CoP', async () => {
+    const squat = getExerciseBySlug('barbell_back_squat_high_bar')!;
+    const { rerender } = render(
+      <BiomechanicsVideoPanel
+        anthropometry={defaultAnthropometry({})}
+        discipline="BODYBUILDING"
+        exercise={squat}
+        onExerciseChange={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('biomech-video-demo-cable-curl'));
+    await waitFor(() => expect(screen.getByTestId('biomech-bb-pro-dashboard')).toBeTruthy(), { timeout: 10000 });
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    expect(screen.getByTestId('biomech-foot-cop6-card')).toBeTruthy();
+
+    rerender(
+      <BiomechanicsVideoPanel
+        anthropometry={defaultAnthropometry({})}
+        discipline="WEIGHTLIFTING"
+        exercise={getExerciseBySlug('snatch') ?? squat}
+        onExerciseChange={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('biomech-video-tab-score'));
+    fireEvent.click(screen.getByTestId('biomech-video-demo-snatch'));
+    await waitFor(() => expect(screen.getByTestId('biomech-wl-pro-dashboard')).toBeTruthy(), { timeout: 10000 });
+
+    // Регрессия P2 (#70): при глобальном discipline="WEIGHTLIFTING" запуск cable_curl (ББ)
+    // или ideal приседа (ПЛ) должен переключать видео-оверлей на ББ / ПЛ, а не показывать ТА-оверлей.
+    fireEvent.click(screen.getByTestId('biomech-video-demo-cable-curl'));
+    await waitFor(() => expect(screen.getByTestId('biomech-bb-pro-dashboard')).toBeTruthy(), { timeout: 10000 });
+    expect(screen.queryByTestId('biomech-wl-pro-dashboard')).toBeNull();
+    fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
+    await waitFor(() => expect(screen.getByTestId('biomech-pl-pro-dashboard')).toBeTruthy(), { timeout: 10000 });
+    expect(screen.queryByTestId('biomech-wl-pro-dashboard')).toBeNull();
+  });
 });

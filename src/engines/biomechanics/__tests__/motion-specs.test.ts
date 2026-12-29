@@ -6,7 +6,7 @@ import type { FullBodyMotionSpec } from '../full-body';
 
 const ROOT = process.cwd();
 const SPEC_DIR = join(ROOT, 'src/data/biomechanics/motion-sim');
-const MIN_SPEC_COUNT = 18;
+const MIN_SPEC_COUNT = 24;
 const CATALOG_JOINTS = 35;
 const CATALOG_MUSCLES = 107;
 const NEW_SPEC_SLUGS = [
@@ -26,8 +26,20 @@ const NEW_SPEC_SLUGS = [
   'snatch',
   'clean_and_jerk',
   'barbell_curl_standing',
+  'leg_press_45',
+  'hip_thrust_barbell',
+  'cable_crossover_fly',
+  'triceps_pushdown_cable',
+  'armwrestling_toproll_right',
+  'armwrestling_hook_right',
 ];
-const ASYMMETRIC_SIDE_SLUGS = ['bulgarian_split_squat_dumbbell', 'clean_and_jerk', 'step_up_right'];
+const ASYMMETRIC_SIDE_SLUGS = [
+  'bulgarian_split_squat_dumbbell',
+  'clean_and_jerk',
+  'step_up_right',
+  'armwrestling_toproll_right',
+  'armwrestling_hook_right',
+];
 
 interface SpecEntry {
   filename: string;
@@ -76,7 +88,7 @@ describe('библиотека MovementSimSpec (src/data/biomechanics/motion-sim
     }
   });
 
-  it('библиотека содержит 18 спек: исходные 5 + 13 силовых/ТА паттернов', () => {
+  it('библиотека содержит 24 спеки: исходные 5 + 19 силовых/ТА/арм паттернов', () => {
     const slugs = ALL_SPECS.map((entry) => entry.spec.slug);
     for (const slug of NEW_SPEC_SLUGS) expect(slugs, slug).toContain(slug);
     for (const slug of ASYMMETRIC_SIDE_SLUGS) {
@@ -190,7 +202,7 @@ describe('библиотека MovementSimSpec (src/data/biomechanics/motion-sim
     }
   });
 
-  it('все 16 силовых/ТА спек симулируются без исключений на шаге 5% и дают активные пучки', () => {
+  it('все 22 силовые/ТА/арм спеки симулируются без исключений на шаге 5% и дают активные пучки', () => {
     const bySlug = new Map(ALL_SPECS.map((entry) => [entry.spec.slug, entry]));
     for (const slug of NEW_SPEC_SLUGS) {
       const entry = bySlug.get(slug);

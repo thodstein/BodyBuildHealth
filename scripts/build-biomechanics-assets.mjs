@@ -210,6 +210,17 @@ function leatherNormalPng() {
     0.02,
   );
 }
+function concreteNormalPng() {
+  return normalMapPng(
+    256,
+    (u, v) =>
+      Math.sin(2 * Math.PI * (u * 17 + Math.sin(2 * Math.PI * v * 13) * 0.22)) * 0.32 +
+      Math.cos(2 * Math.PI * (v * 29 - Math.cos(2 * Math.PI * u * 19) * 0.2)) * 0.28 +
+      Math.sin(2 * Math.PI * (u * 53 + v * 47)) * 0.18 +
+      Math.cos(2 * Math.PI * (u * 71 - v * 61)) * 0.14,
+    0.028,
+  );
+}
 
 // ── Декодер GLB с поддержкой EXT_meshopt_compression ──────────────────
 function parseGlb(relPath) {
@@ -1112,6 +1123,94 @@ function createTubeBetween(p0, p1, radius, segs = 14) {
   const posArr = new Float32Array(positions);
   const idxArr = new Uint32Array(indices);
   return { positions: posArr, normals: recomputeSmoothNormals(posArr, idxArr), indices: idxArr };
+}
+
+function createSweepTube(pts, radius, segs = 16, capEnds = true) {
+  const positions = [];
+  const indices = [];
+  const n = pts.length;
+  let prevU = null;
+  for (let i = 0; i < n; i++) {
+    const pPrev = pts[Math.max(0, i - 1)];
+    const pNext = pts[Math.min(n - 1, i + 1)];
+    const dir = normalizeVec3(pNext[0] - pPrev[0], pNext[1] - pPrev[1], pNext[2] - pPrev[2]);
+    let uVec;
+    if (!prevU) {
+      const ref = Math.abs(dir[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0];
+      uVec = normalizeVec3(...cross3(ref, dir));
+    } else {
+      const proj = prevU[0] * dir[0] + prevU[1] * dir[1] + prevU[2] * dir[2];
+      uVec = normalizeVec3(prevU[0] - dir[0] * proj, prevU[1] - dir[1] * proj, prevU[2] - dir[2] * proj);
+    }
+    prevU = uVec;
+    const vVec = normalizeVec3(...cross3(dir, uVec));
+    const r = Array.isArray(radius) ? radius[i] : radius;
+    const p = pts[i];
+    for (let s = 0; s <= segs; s++) {
+      const a = (s / segs) * Math.PI * 2;
+      const ca = Math.cos(a) * r;
+      const sa = Math.sin(a) * r;
+      positions.push(
+        p[0] + uVec[0] * ca + vVec[0] * sa,
+        p[1] + uVec[1] * ca + vVec[1] * sa,
+        p[2] + uVec[2] * ca + vVec[2] * sa,
+      );
+    }
+  }
+  const row = segs + 1;
+  for (let i = 0; i < n - 1; i++) {
+    for (let s = 0; s < segs; s++) {
+      const a = i * row + s;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  if (capEnds) {
+    const startCenter = positions.length / 3;
+    positions.push(pts[0][0], pts[0][1], pts[0][2]);
+    for (let s = 0; s < segs; s++) indices.push(startCenter, s + 1, s);
+    const endCenter = positions.length / 3;
+    const lastRow = (n - 1) * row;
+    positions.push(pts[n - 1][0], pts[n - 1][1], pts[n - 1][2]);
+    for (let s = 0; s < segs; s++) indices.push(endCenter, lastRow + s, lastRow + s + 1);
+  }
+  const posArr = new Float32Array(positions);
+  const idxArr = new Uint32Array(indices);
+  return { positions: posArr, normals: recomputeSmoothNormals(posArr, idxArr), indices: idxArr };
+}
+
+function rotateGeoX(geo, angleRad, pivot = [0, 0, 0]) {
+  const c = Math.cos(angleRad);
+  const s = Math.sin(angleRad);
+  const positions = new Float32Array(geo.positions.length);
+  const normals = new Float32Array(geo.normals.length);
+  for (let i = 0; i < geo.positions.length; i += 3) {
+    const x = geo.positions[i] - pivot[0];
+    const y = geo.positions[i + 1] - pivot[1];
+    const z = geo.positions[i + 2] - pivot[2];
+    positions[i] = x + pivot[0];
+    positions[i + 1] = y * c - z * s + pivot[1];
+    positions[i + 2] = y * s + z * c + pivot[2];
+    const nx = geo.normals[i];
+    const ny = geo.normals[i + 1];
+    const nz = geo.normals[i + 2];
+    normals[i] = nx;
+    normals[i + 1] = ny * c - nz * s;
+    normals[i + 2] = ny * s + nz * c;
+  }
+  return { positions, normals, indices: geo.indices };
+}
+
+function translateGeo(geo, dx, dy, dz) {
+  const positions = new Float32Array(geo.positions.length);
+  for (let i = 0; i < geo.positions.length; i += 3) {
+    positions[i] = geo.positions[i] + dx;
+    positions[i + 1] = geo.positions[i + 1] + dy;
+    positions[i + 2] = geo.positions[i + 2] + dz;
+  }
+  return { positions, normals: new Float32Array(geo.normals), indices: geo.indices };
 }
 
 function mergeStaticParts(parts) {
@@ -2258,6 +2357,8 @@ function buildEquipmentGlb() {
 
   const steelTex = g.addTexturePng('steel_brushed_normal', brushedSteelNormalPng());
   const rubberTex = g.addTexturePng('rubber_grip_normal', rubberNormalPng());
+  const leatherTex = g.addTexturePng('upholstery_leather_normal', leatherNormalPng());
+  const concreteTex = g.addTexturePng('pitted_concrete_normal', concreteNormalPng());
 
   const addNode = (name, meshIdx) => {
     const nodeIdx = g.json.nodes.length;
@@ -2623,6 +2724,708 @@ function buildEquipmentGlb() {
       loadGym3dPrims('set-f3863c4833b2', { simplifyFactor: 1.0, steelTex, rubberTex, glb: g }),
     ),
   );
+
+  // Общие PBR-материалы для 11 новых силовых / ББ / ТА / стронгмен / арм-тренажёров.
+  const matGraphite = g.addMaterial('apparatus_frame_graphite', [0.14, 0.16, 0.21], 0.42, 0.68, {
+    normalTexture: steelTex,
+    normalScale: 0.34,
+    doubleSided: false,
+  });
+  const matChrome = g.addMaterial('apparatus_chrome_steel', [0.82, 0.85, 0.89], 0.2, 0.92, {
+    normalTexture: steelTex,
+    normalScale: 0.28,
+    doubleSided: false,
+  });
+  const matLeather = g.addMaterial('apparatus_pad_leather', [0.1, 0.12, 0.16], 0.64, 0.04, {
+    normalTexture: leatherTex,
+    normalScale: 0.52,
+    doubleSided: false,
+  });
+  const matRubber = g.addMaterial('apparatus_matte_rubber', [0.08, 0.09, 0.11], 0.8, 0.05, {
+    normalTexture: rubberTex,
+    normalScale: 0.58,
+    doubleSided: false,
+  });
+  const matAccent = g.addMaterial('apparatus_accent_cyan', [0.18, 0.68, 0.92], 0.34, 0.42, {
+    normalTexture: steelTex,
+    normalScale: 0.22,
+    emissiveFactor: [0.03, 0.12, 0.18],
+    doubleSided: false,
+  });
+  const matCastIron = g.addMaterial('apparatus_cast_iron', [0.12, 0.13, 0.16], 0.54, 0.72, {
+    normalTexture: rubberTex,
+    normalScale: 0.36,
+    doubleSided: false,
+  });
+  const matConcrete = g.addMaterial('atlas_stone_concrete', [0.56, 0.55, 0.52], 0.88, 0.02, {
+    normalTexture: concreteTex,
+    normalScale: 0.75,
+    doubleSided: false,
+  });
+
+  // 18. Жим ногами под 45° (equip_leg_press: опора y = 0, сиденье X = 0, лицом +Z, каретка под 45°).
+  {
+    const frame = [
+      createBeveledRectMesh(0.08, 0.08, 1.92, 0.012, [-0.52, 0.06, 0.04], 2),
+      createBeveledRectMesh(0.08, 0.08, 1.92, 0.012, [0.52, 0.06, 0.04], 2),
+      createBeveledRectMesh(1.12, 0.08, 0.1, 0.012, [0, 0.06, -0.88], 2),
+      createBeveledRectMesh(1.12, 0.08, 0.1, 0.012, [0, 0.06, 0.96], 2),
+      // Опорные стойки под направляющие.
+      createTubeBetween([-0.5, 0.08, 0.92], [-0.46, 1.54, 0.92], 0.038, 14),
+      createTubeBetween([0.5, 0.08, 0.92], [0.46, 1.54, 0.92], 0.038, 14),
+      createTubeBetween([-0.5, 0.08, -0.34], [-0.46, 0.44, -0.18], 0.034, 14),
+      createTubeBetween([0.5, 0.08, -0.34], [0.46, 0.44, -0.18], 0.034, 14),
+      // Поддержка спинки и сиденья.
+      createBeveledRectMesh(0.36, 0.06, 0.88, 0.01, [0, 0.28, -0.44], 2),
+      createTubeBetween([0, 0.08, -0.8], [0, 0.68, -0.76], 0.036, 14),
+      // Металлическая рама каретки.
+      rotateGeoX(createBeveledRectMesh(0.76, 0.06, 0.58, 0.012, [0, 1.08, 0.62], 2), Math.PI * 0.25, [0, 1.08, 0.62]),
+    ];
+    const chrome = [
+      // Две 45° направляющие.
+      createTubeBetween([-0.34, 0.34, -0.14], [-0.34, 1.56, 1.08], 0.024, 16),
+      createTubeBetween([0.34, 0.34, -0.14], [0.34, 1.56, 1.08], 0.024, 16),
+      createTubeBetween([-0.46, 1.54, 0.96], [0.46, 1.54, 0.96], 0.022, 14),
+      // Втулки для блинов на каретке.
+      createTubeBetween([-0.68, 1.06, 0.66], [-0.34, 1.06, 0.66], 0.025, 16),
+      createTubeBetween([0.34, 1.06, 0.66], [0.68, 1.06, 0.66], 0.025, 16),
+      // Боковые рукояти у сиденья.
+      createTubeBetween([-0.34, 0.42, -0.18], [-0.34, 0.48, 0.16], 0.016, 12),
+      createTubeBetween([0.34, 0.42, -0.18], [0.34, 0.48, 0.16], 0.016, 12),
+    ];
+    const leather = [
+      // Спинка (наклон ~38° от горизонтали) + сиденье + подголовник.
+      rotateGeoX(createBeveledRectMesh(0.42, 0.075, 0.72, 0.018, [0, 0.56, -0.46], 3), -0.66, [0, 0.56, -0.46]),
+      createBeveledRectMesh(0.42, 0.075, 0.34, 0.018, [0, 0.35, 0.02], 3),
+    ];
+    const rubber = [
+      // Опорные башмаки + рифлёная платформа под стопы + пара блинов на втулках.
+      createBeveledRectMesh(0.12, 0.024, 0.14, 0.006, [-0.52, 0.012, -0.88], 1),
+      createBeveledRectMesh(0.12, 0.024, 0.14, 0.006, [0.52, 0.012, -0.88], 1),
+      createBeveledRectMesh(0.12, 0.024, 0.14, 0.006, [-0.52, 0.012, 0.96], 1),
+      createBeveledRectMesh(0.12, 0.024, 0.14, 0.006, [0.52, 0.012, 0.96], 1),
+      rotateGeoX(createBeveledRectMesh(0.7, 0.024, 0.52, 0.008, [0, 1.055, 0.595], 2), Math.PI * 0.25, [0, 1.08, 0.62]),
+      createLatheMesh(
+        [
+          [0.026, -0.024],
+          [0.195, -0.024],
+          [0.2, -0.018],
+          [0.2, 0.018],
+          [0.195, 0.024],
+          [0.026, 0.024],
+        ],
+        28,
+        'x',
+        [-0.5, 1.06, 0.66],
+      ),
+      createLatheMesh(
+        [
+          [0.026, -0.024],
+          [0.195, -0.024],
+          [0.2, -0.018],
+          [0.2, 0.018],
+          [0.195, 0.024],
+          [0.026, 0.024],
+        ],
+        28,
+        'x',
+        [0.5, 1.06, 0.66],
+      ),
+    ];
+    addNode(
+      'equip_leg_press',
+      g.addStaticMultiPrimMesh('equip_leg_press', [
+        { ...mergeStaticParts(frame), material: matGraphite, uvScale: 2.4 },
+        { ...mergeStaticParts(chrome), material: matChrome, uvScale: 4.5 },
+        { ...mergeStaticParts(leather), material: matLeather, uvScale: 4.0 },
+        { ...mergeStaticParts(rubber), material: matRubber, uvScale: 4.0 },
+      ]),
+    );
+  }
+
+  // 19. Гакк-присед / наклонная силовая рама (equip_smith_hack: y = 0, лицом +Z, наклонная платформа и плечевые подушки).
+  {
+    const frame = [
+      createBeveledRectMesh(0.08, 0.08, 1.66, 0.012, [-0.56, 0.06, -0.04], 2),
+      createBeveledRectMesh(0.08, 0.08, 1.66, 0.012, [0.56, 0.06, -0.04], 2),
+      createBeveledRectMesh(1.2, 0.08, 0.1, 0.012, [0, 0.06, -0.82], 2),
+      createBeveledRectMesh(1.2, 0.08, 0.1, 0.012, [0, 0.06, 0.74], 2),
+      // Задние опорные стойки + верхняя перемычка.
+      createTubeBetween([-0.54, 0.08, -0.78], [-0.46, 2.02, 0.34], 0.036, 14),
+      createTubeBetween([0.54, 0.08, -0.78], [0.46, 2.02, 0.34], 0.036, 14),
+      createTubeBetween([-0.54, 0.08, 0.34], [-0.46, 2.02, 0.34], 0.032, 14),
+      createTubeBetween([0.54, 0.08, 0.34], [0.46, 2.02, 0.34], 0.032, 14),
+      createBeveledRectMesh(1.04, 0.08, 0.09, 0.012, [0, 2.04, 0.34], 2),
+      // Каретка спины.
+      rotateGeoX(createBeveledRectMesh(0.56, 0.84, 0.06, 0.01, [0, 1.04, -0.22], 2), -0.48, [0, 1.04, -0.22]),
+    ];
+    const chrome = [
+      // Две направляющие штанги.
+      createTubeBetween([-0.38, 0.14, -0.68], [-0.38, 2.0, 0.28], 0.024, 16),
+      createTubeBetween([0.38, 0.14, -0.68], [0.38, 2.0, 0.28], 0.024, 16),
+      // Втулки под диски.
+      createTubeBetween([-0.74, 0.92, -0.28], [-0.4, 0.92, -0.28], 0.025, 16),
+      createTubeBetween([0.4, 0.92, -0.28], [0.74, 0.92, -0.28], 0.025, 16),
+      // Ручки фиксации и упора.
+      createTubeBetween([-0.3, 1.38, -0.02], [-0.3, 1.38, 0.22], 0.016, 12),
+      createTubeBetween([0.3, 1.38, -0.02], [0.3, 1.38, 0.22], 0.016, 12),
+    ];
+    const leather = [
+      // Спинка каретки + два плечевых валика.
+      rotateGeoX(createBeveledRectMesh(0.42, 0.78, 0.075, 0.018, [0, 1.08, -0.16], 3), -0.48, [0, 1.08, -0.16]),
+      createBeveledRectMesh(0.11, 0.095, 0.26, 0.024, [-0.16, 1.44, 0.04], 3),
+      createBeveledRectMesh(0.11, 0.095, 0.26, 0.024, [0.16, 1.44, 0.04], 3),
+    ];
+    const rubber = [
+      // Наклонная платформа для стоп + башмаки.
+      rotateGeoX(createBeveledRectMesh(0.76, 0.05, 0.54, 0.012, [0, 0.2, 0.44], 2), 0.36, [0, 0.2, 0.44]),
+      createBeveledRectMesh(0.12, 0.024, 0.14, 0.006, [-0.56, 0.012, -0.82], 1),
+      createBeveledRectMesh(0.12, 0.024, 0.14, 0.006, [0.56, 0.012, -0.82], 1),
+      createBeveledRectMesh(0.12, 0.024, 0.14, 0.006, [-0.56, 0.012, 0.74], 1),
+      createBeveledRectMesh(0.12, 0.024, 0.14, 0.006, [0.56, 0.012, 0.74], 1),
+    ];
+    addNode(
+      'equip_smith_hack',
+      g.addStaticMultiPrimMesh('equip_smith_hack', [
+        { ...mergeStaticParts(frame), material: matGraphite, uvScale: 2.4 },
+        { ...mergeStaticParts(chrome), material: matChrome, uvScale: 4.5 },
+        { ...mergeStaticParts(leather), material: matLeather, uvScale: 4.0 },
+        { ...mergeStaticParts(rubber), material: matRubber, uvScale: 4.0 },
+      ]),
+    );
+  }
+
+  // 20. Скамья Скотта (equip_preacher_bench: y = 0, сиденье X = 0, пюпитр 45° впереди на +Z).
+  {
+    const frame = [
+      createBeveledRectMesh(0.78, 0.06, 0.08, 0.01, [0, 0.05, -0.44], 2),
+      createBeveledRectMesh(0.78, 0.06, 0.08, 0.01, [0, 0.05, 0.44], 2),
+      createBeveledRectMesh(0.08, 0.06, 0.92, 0.01, [0, 0.05, 0], 2),
+      // Стойка сиденья и стойка пюпитра.
+      createTubeBetween([0, 0.08, -0.26], [0, 0.46, -0.26], 0.036, 14),
+      createTubeBetween([-0.24, 0.08, 0.24], [-0.24, 0.88, 0.18], 0.03, 14),
+      createTubeBetween([0.24, 0.08, 0.24], [0.24, 0.88, 0.18], 0.03, 14),
+      createTubeBetween([-0.24, 0.4, 0.21], [0.24, 0.4, 0.21], 0.022, 12),
+    ];
+    const chrome = [
+      // Крюки под штангу/EZ-гриф + упор для стоп.
+      createSweepTube(
+        [
+          [-0.25, 0.64, 0.24],
+          [-0.25, 0.64, 0.42],
+          [-0.25, 0.72, 0.45],
+        ],
+        0.016,
+        12,
+      ),
+      createSweepTube(
+        [
+          [0.25, 0.64, 0.24],
+          [0.25, 0.64, 0.42],
+          [0.25, 0.72, 0.45],
+        ],
+        0.016,
+        12,
+      ),
+      createTubeBetween([-0.34, 0.14, 0.36], [0.34, 0.14, 0.36], 0.018, 12),
+    ];
+    const leather = [
+      createBeveledRectMesh(0.36, 0.07, 0.28, 0.018, [0, 0.49, -0.26], 3),
+      rotateGeoX(createBeveledRectMesh(0.62, 0.075, 0.38, 0.022, [0, 0.9, 0.2], 3), 0.78, [0, 0.9, 0.2]),
+    ];
+    const rubber = [
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [-0.36, 0.011, -0.44], 1),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [0.36, 0.011, -0.44], 1),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [-0.36, 0.011, 0.44], 1),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [0.36, 0.011, 0.44], 1),
+    ];
+    addNode(
+      'equip_preacher_bench',
+      g.addStaticMultiPrimMesh('equip_preacher_bench', [
+        { ...mergeStaticParts(frame), material: matGraphite, uvScale: 2.8 },
+        { ...mergeStaticParts(chrome), material: matChrome, uvScale: 5.0 },
+        { ...mergeStaticParts(leather), material: matLeather, uvScale: 4.2 },
+        { ...mergeStaticParts(rubber), material: matRubber, uvScale: 4.0 },
+      ]),
+    );
+  }
+
+  // 21. Изогнутый EZ-гриф (equip_ez_bar: центр [0,0,0], ось X [-0.62..0.62], с компактными 10 кг дисками).
+  {
+    const ezPts = [
+      [-0.42, 0, 0],
+      [-0.34, 0, 0],
+      [-0.25, 0, 0.044],
+      [-0.14, 0, 0.044],
+      [-0.06, 0, -0.026],
+      [0.06, 0, -0.026],
+      [0.14, 0, 0.044],
+      [0.25, 0, 0.044],
+      [0.34, 0, 0],
+      [0.42, 0, 0],
+    ];
+    const shaft = createSweepTube(ezPts, 0.0145, 16, true);
+    const sleeveL = createLatheMesh(
+      [
+        [0.015, -0.42],
+        [0.036, -0.42],
+        [0.036, -0.445],
+        [0.025, -0.445],
+        [0.025, -0.62],
+        [0, -0.62],
+      ],
+      22,
+      'x',
+    );
+    const sleeveR = createLatheMesh(
+      [
+        [0, 0.62],
+        [0.025, 0.62],
+        [0.025, 0.445],
+        [0.036, 0.445],
+        [0.036, 0.42],
+        [0.015, 0.42],
+      ],
+      22,
+      'x',
+    );
+    const discProfile = [
+      [0.026, -0.022],
+      [0.145, -0.022],
+      [0.15, -0.016],
+      [0.15, 0.016],
+      [0.145, 0.022],
+      [0.026, 0.022],
+    ];
+    const discs = mergeStaticParts([
+      createLatheMesh(discProfile, 30, 'x', [-0.48, 0, 0]),
+      createLatheMesh(discProfile, 30, 'x', [0.48, 0, 0]),
+    ]);
+    addNode(
+      'equip_ez_bar',
+      g.addStaticMultiPrimMesh('equip_ez_bar', [
+        { ...mergeStaticParts([shaft, sleeveL, sleeveR]), material: matChrome, uvScale: 6.0 },
+        { ...discs, material: matRubber, uvScale: 4.5 },
+      ]),
+    );
+  }
+
+  // 22. Соревновательная гиря (equip_kettlebell: плоское дно y = 0, ручка наверху по X, высота 0.295 м).
+  {
+    const kbBody = createLatheMesh(
+      [
+        [0, 0],
+        [0.068, 0],
+        [0.074, 0.008],
+        [0.095, 0.042],
+        [0.105, 0.088],
+        [0.104, 0.132],
+        [0.092, 0.168],
+        [0.072, 0.19],
+        [0, 0.194],
+      ],
+      30,
+      'y',
+    );
+    const handlePts = [
+      [-0.068, 0.168, 0],
+      [-0.082, 0.215, 0],
+      [-0.084, 0.262, 0],
+      [-0.056, 0.28, 0],
+      [0, 0.284, 0],
+      [0.056, 0.28, 0],
+      [0.084, 0.262, 0],
+      [0.082, 0.215, 0],
+      [0.068, 0.168, 0],
+    ];
+    const kbHandle = createSweepTube(handlePts, 0.017, 16, true);
+    const kbRing = createLatheMesh(
+      [
+        [0.074, 0.184],
+        [0.08, 0.184],
+        [0.08, 0.194],
+        [0.074, 0.194],
+      ],
+      24,
+      'y',
+    );
+    addNode(
+      'equip_kettlebell',
+      g.addStaticMultiPrimMesh('equip_kettlebell', [
+        { ...kbBody, material: matCastIron, uvScale: 4.5 },
+        { ...kbHandle, material: matChrome, uvScale: 6.0 },
+        { ...kbRing, material: matAccent, uvScale: 5.0 },
+      ]),
+    );
+  }
+
+  // 23. Тренажёр «Баттерфляй / Пек-Дек» (equip_pec_deck: y = 0, сиденье X = 0, лицом +Z, стек сзади -Z).
+  {
+    const frame = [
+      createBeveledRectMesh(0.86, 0.07, 0.09, 0.01, [0, 0.055, -0.66], 2),
+      createBeveledRectMesh(0.86, 0.07, 0.09, 0.01, [0, 0.055, 0.42], 2),
+      createBeveledRectMesh(0.09, 0.07, 1.12, 0.01, [0, 0.055, -0.12], 2),
+      // Вертикальная колонна весового стека.
+      createBeveledRectMesh(0.07, 1.94, 0.07, 0.01, [-0.26, 1.02, -0.62], 2),
+      createBeveledRectMesh(0.07, 1.94, 0.07, 0.01, [0.26, 1.02, -0.62], 2),
+      createBeveledRectMesh(0.62, 0.08, 0.24, 0.012, [0, 1.98, -0.58], 2),
+      // Верхняя консоль к оси рычагов.
+      createBeveledRectMesh(0.32, 0.08, 0.72, 0.012, [0, 1.96, -0.24], 2),
+      // Стойка сиденья и спинки.
+      createTubeBetween([0, 0.08, -0.12], [0, 1.24, -0.12], 0.036, 14),
+      createTubeBetween([0, 0.08, 0.14], [0, 0.44, 0.14], 0.034, 14),
+    ];
+    const chrome = [
+      // Направляющие стека + два поворотных верхних рычага.
+      createTubeBetween([-0.14, 0.12, -0.58], [-0.14, 1.92, -0.58], 0.014, 12),
+      createTubeBetween([0.14, 0.12, -0.58], [0.14, 1.92, -0.58], 0.014, 12),
+      createSweepTube(
+        [
+          [-0.12, 1.92, 0.04],
+          [-0.56, 1.9, 0.2],
+          [-0.56, 1.38, 0.36],
+        ],
+        0.02,
+        14,
+      ),
+      createSweepTube(
+        [
+          [0.12, 1.92, 0.04],
+          [0.56, 1.9, 0.2],
+          [0.56, 1.38, 0.36],
+        ],
+        0.02,
+        14,
+      ),
+    ];
+    const leather = [
+      createBeveledRectMesh(0.38, 0.075, 0.36, 0.018, [0, 0.47, 0.14], 3),
+      createBeveledRectMesh(0.3, 0.72, 0.075, 0.018, [0, 0.94, -0.06], 3),
+    ];
+    const rubber = [
+      // Весовой стек (блок плит) + вертикальные рукояти.
+      createBeveledRectMesh(0.36, 0.76, 0.14, 0.012, [0, 0.56, -0.58], 2),
+      createTubeBetween([-0.56, 0.96, 0.36], [-0.56, 1.38, 0.36], 0.024, 14),
+      createTubeBetween([0.56, 0.96, 0.36], [0.56, 1.38, 0.36], 0.024, 14),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [-0.38, 0.011, -0.66], 1),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [0.38, 0.011, -0.66], 1),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [-0.38, 0.011, 0.42], 1),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [0.38, 0.011, 0.42], 1),
+    ];
+    addNode(
+      'equip_pec_deck',
+      g.addStaticMultiPrimMesh('equip_pec_deck', [
+        { ...mergeStaticParts(frame), material: matGraphite, uvScale: 2.5 },
+        { ...mergeStaticParts(chrome), material: matChrome, uvScale: 4.5 },
+        { ...mergeStaticParts(leather), material: matLeather, uvScale: 4.0 },
+        { ...mergeStaticParts(rubber), material: matRubber, uvScale: 4.0 },
+      ]),
+    );
+  }
+
+  // 24. Римский стул / гиперэкстензия 45° (equip_hyperextension: y = 0, лицом +Z, опора стоп на -Z, подушки бёдер на +Z).
+  {
+    const frame = [
+      createBeveledRectMesh(0.76, 0.06, 0.08, 0.01, [0, 0.05, -0.58], 2),
+      createBeveledRectMesh(0.76, 0.06, 0.08, 0.01, [0, 0.05, 0.52], 2),
+      createBeveledRectMesh(0.08, 0.06, 1.12, 0.01, [0, 0.05, -0.03], 2),
+      // Наклонная балка 45° + передняя стойка.
+      createTubeBetween([0, 0.08, -0.5], [0, 0.86, 0.28], 0.038, 14),
+      createTubeBetween([0, 0.08, 0.46], [0, 0.72, 0.16], 0.032, 14),
+      createTubeBetween([-0.24, 0.78, 0.22], [0.24, 0.78, 0.22], 0.022, 12),
+    ];
+    const chrome = [
+      // Боковые рукояти-упоры + ось валиков голени.
+      createSweepTube(
+        [
+          [-0.22, 0.7, 0.16],
+          [-0.36, 0.7, 0.16],
+          [-0.36, 0.82, 0.26],
+        ],
+        0.016,
+        12,
+      ),
+      createSweepTube(
+        [
+          [0.22, 0.7, 0.16],
+          [0.36, 0.7, 0.16],
+          [0.36, 0.82, 0.26],
+        ],
+        0.016,
+        12,
+      ),
+      createTubeBetween([-0.26, 0.3, -0.34], [0.26, 0.3, -0.34], 0.016, 12),
+    ];
+    const leather = [
+      // Парные раздельные подушки под бёдра + валики над ахиллом.
+      rotateGeoX(createBeveledRectMesh(0.2, 0.08, 0.28, 0.022, [-0.14, 0.86, 0.26], 3), 0.72, [-0.14, 0.86, 0.26]),
+      rotateGeoX(createBeveledRectMesh(0.2, 0.08, 0.28, 0.022, [0.14, 0.86, 0.26], 3), 0.72, [0.14, 0.86, 0.26]),
+      createLatheMesh(
+        [
+          [0, -0.11],
+          [0.052, -0.11],
+          [0.056, -0.09],
+          [0.056, 0.09],
+          [0.052, 0.11],
+          [0, 0.11],
+        ],
+        20,
+        'x',
+        [-0.15, 0.3, -0.34],
+      ),
+      createLatheMesh(
+        [
+          [0, -0.11],
+          [0.052, -0.11],
+          [0.056, -0.09],
+          [0.056, 0.09],
+          [0.052, 0.11],
+          [0, 0.11],
+        ],
+        20,
+        'x',
+        [0.15, 0.3, -0.34],
+      ),
+    ];
+    const rubber = [
+      // Упорная площадка под стопы + опорные башмаки.
+      rotateGeoX(createBeveledRectMesh(0.48, 0.04, 0.24, 0.008, [0, 0.18, -0.46], 2), -0.68, [0, 0.18, -0.46]),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [-0.34, 0.011, -0.58], 1),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [0.34, 0.011, -0.58], 1),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [-0.34, 0.011, 0.52], 1),
+      createBeveledRectMesh(0.11, 0.022, 0.12, 0.006, [0.34, 0.011, 0.52], 1),
+    ];
+    addNode(
+      'equip_hyperextension',
+      g.addStaticMultiPrimMesh('equip_hyperextension', [
+        { ...mergeStaticParts(frame), material: matGraphite, uvScale: 2.8 },
+        { ...mergeStaticParts(chrome), material: matChrome, uvScale: 4.5 },
+        { ...mergeStaticParts(leather), material: matLeather, uvScale: 4.2 },
+        { ...mergeStaticParts(rubber), material: matRubber, uvScale: 4.0 },
+      ]),
+    );
+  }
+
+  // 25. Подставка для подъёмов на носки (equip_calf_block: y = 0, верх 0.115 м, ширина 0.62 м, глубина 0.24 м).
+  {
+    const baseBody = createBeveledRectMesh(0.6, 0.082, 0.23, 0.012, [0, 0.055, 0], 2);
+    const feet = mergeStaticParts([
+      createBeveledRectMesh(0.12, 0.018, 0.22, 0.005, [-0.23, 0.009, 0], 1),
+      createBeveledRectMesh(0.12, 0.018, 0.22, 0.005, [0.23, 0.009, 0], 1),
+    ]);
+    const deck = createBeveledRectMesh(0.62, 0.024, 0.24, 0.008, [0, 0.103, 0], 2);
+    const accent = createBeveledRectMesh(0.61, 0.012, 0.02, 0.004, [0, 0.092, 0.115], 1);
+    addNode(
+      'equip_calf_block',
+      g.addStaticMultiPrimMesh('equip_calf_block', [
+        { ...baseBody, material: matGraphite, uvScale: 3.0 },
+        { ...mergeStaticParts([feet, deck]), material: matRubber, uvScale: 5.0 },
+        { ...accent, material: matAccent, uvScale: 4.0 },
+      ]),
+    );
+  }
+
+  // 26. Снаряд армлифтинга / Rolling Thunder 60 мм (equip_arm_implement: ось ручки по X в [0,0,0], пин свисает до y = -0.44 м).
+  {
+    const gripSleeve = createLatheMesh(
+      [
+        [0.016, -0.078],
+        [0.03, -0.078],
+        [0.03, 0.078],
+        [0.016, 0.078],
+      ],
+      28,
+      'x',
+    );
+    const stirrup = createSweepTube(
+      [
+        [-0.088, 0, 0],
+        [-0.094, -0.052, 0],
+        [-0.052, -0.098, 0],
+        [0, -0.112, 0],
+        [0.052, -0.098, 0],
+        [0.094, -0.052, 0],
+        [0.088, 0, 0],
+      ],
+      0.0085,
+      12,
+      true,
+    );
+    const axle = createTubeBetween([-0.092, 0, 0], [0.092, 0, 0], 0.011, 14);
+    const carabiner = translateGeo(rotateGeoX(createTorusMesh(0.024, 0.006, 20, 10), Math.PI * 0.5), 0, -0.142, 0);
+    const loadPin = createLatheMesh(
+      [
+        [0, -0.44],
+        [0.072, -0.44],
+        [0.072, -0.428],
+        [0.024, -0.428],
+        [0.024, -0.165],
+        [0, -0.165],
+      ],
+      22,
+      'y',
+    );
+    const plates = mergeStaticParts([
+      createLatheMesh(
+        [
+          [0.025, -0.424],
+          [0.14, -0.424],
+          [0.145, -0.418],
+          [0.145, -0.386],
+          [0.14, -0.38],
+          [0.025, -0.38],
+        ],
+        28,
+        'y',
+      ),
+      createLatheMesh(
+        [
+          [0.025, -0.376],
+          [0.125, -0.376],
+          [0.13, -0.37],
+          [0.13, -0.342],
+          [0.125, -0.336],
+          [0.025, -0.336],
+        ],
+        28,
+        'y',
+      ),
+    ]);
+    addNode(
+      'equip_arm_implement',
+      g.addStaticMultiPrimMesh('equip_arm_implement', [
+        { ...gripSleeve, material: matRubber, uvScale: 6.0 },
+        { ...mergeStaticParts([stirrup, axle, carabiner, loadPin]), material: matChrome, uvScale: 5.5 },
+        { ...plates, material: matCastIron, uvScale: 4.0 },
+      ]),
+    );
+  }
+
+  // 27. Бревно стронгмена (equip_strongman_log: центр [0,0,0], ось X [-0.96..0.96], Ø 0.30 м, параллельные рукояти при x = ±0.30 м).
+  {
+    const logShell = mergeStaticParts([
+      // Центральная секция + две боковые секции (между ними вырезы под нейтральные рукояти).
+      createLatheMesh(
+        [
+          [0, -0.22],
+          [0.146, -0.22],
+          [0.15, -0.205],
+          [0.15, 0.205],
+          [0.146, 0.22],
+          [0, 0.22],
+        ],
+        32,
+        'x',
+      ),
+      createLatheMesh(
+        [
+          [0, -0.62],
+          [0.144, -0.62],
+          [0.15, -0.602],
+          [0.15, -0.38],
+          [0.146, -0.365],
+          [0, -0.365],
+        ],
+        32,
+        'x',
+      ),
+      createLatheMesh(
+        [
+          [0, 0.365],
+          [0.146, 0.365],
+          [0.15, 0.38],
+          [0.15, 0.602],
+          [0.144, 0.62],
+          [0, 0.62],
+        ],
+        32,
+        'x',
+      ),
+      // Продольные рёбра вокруг вырезов.
+      createBeveledRectMesh(0.18, 0.045, 0.045, 0.008, [-0.295, 0.125, 0], 1),
+      createBeveledRectMesh(0.18, 0.045, 0.045, 0.008, [-0.295, -0.125, 0], 1),
+      createBeveledRectMesh(0.18, 0.045, 0.045, 0.008, [0.295, 0.125, 0], 1),
+      createBeveledRectMesh(0.18, 0.045, 0.045, 0.008, [0.295, -0.125, 0], 1),
+    ]);
+    const chrome = [
+      // Две параллельные нейтральные рукояти вдоль Z + олимпийские втулки по краям.
+      createTubeBetween([-0.295, 0, -0.11], [-0.295, 0, 0.11], 0.0175, 16),
+      createTubeBetween([0.295, 0, -0.11], [0.295, 0, 0.11], 0.0175, 16),
+      createLatheMesh(
+        [
+          [0.025, -0.62],
+          [0.025, -0.96],
+          [0, -0.96],
+        ],
+        20,
+        'x',
+      ),
+      createLatheMesh(
+        [
+          [0, 0.96],
+          [0.025, 0.96],
+          [0.025, 0.62],
+        ],
+        20,
+        'x',
+      ),
+    ];
+    const logPlates = mergeStaticParts([
+      createLatheMesh(
+        [
+          [0.026, -0.028],
+          [0.205, -0.028],
+          [0.21, -0.02],
+          [0.21, 0.02],
+          [0.205, 0.028],
+          [0.026, 0.028],
+        ],
+        30,
+        'x',
+        [-0.74, 0, 0],
+      ),
+      createLatheMesh(
+        [
+          [0.026, -0.028],
+          [0.205, -0.028],
+          [0.21, -0.02],
+          [0.21, 0.02],
+          [0.205, 0.028],
+          [0.026, 0.028],
+        ],
+        30,
+        'x',
+        [0.74, 0, 0],
+      ),
+    ]);
+    addNode(
+      'equip_strongman_log',
+      g.addStaticMultiPrimMesh('equip_strongman_log', [
+        { ...logShell, material: matCastIron, uvScale: 2.8 },
+        { ...mergeStaticParts(chrome), material: matChrome, uvScale: 5.5 },
+        { ...logPlates, material: matRubber, uvScale: 4.0 },
+      ]),
+    );
+  }
+
+  // 28. Камень Атласа (equip_atlas_stone: центр [0,0,0], Ø 0.44 м, фактурный бетон с normal-картой).
+  {
+    const stoneProfile = [];
+    const latSegs = 24;
+    const rad = 0.22;
+    for (let i = 0; i <= latSegs; i++) {
+      const phi = -Math.PI * 0.5 + (i / latSegs) * Math.PI;
+      const micro = 1 + 0.008 * Math.sin(phi * 5);
+      const r = i === 0 || i === latSegs ? 0 : Math.cos(phi) * rad * micro;
+      const y = Math.sin(phi) * rad;
+      stoneProfile.push([r, y]);
+    }
+    const stoneMesh = createLatheMesh(stoneProfile, 32, 'y');
+    addNode(
+      'equip_atlas_stone',
+      g.addStaticMultiPrimMesh('equip_atlas_stone', [{ ...stoneMesh, material: matConcrete, uvScale: 3.5 }]),
+    );
+  }
 
   return g.toGlb();
 }

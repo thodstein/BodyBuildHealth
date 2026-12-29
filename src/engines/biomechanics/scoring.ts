@@ -22,7 +22,21 @@ export type DefectCode =
   | 'NO_PARALLEL_DEPTH'
   | 'HITCHING'
   | 'UNCONTROLLED_ECCENTRIC'
-  | 'LATERAL_ASYMMETRY';
+  | 'LATERAL_ASYMMETRY'
+  | 'SCAPULAR_ELEVATION'
+  | 'ANKLE_PRONATION';
+
+/** Единые дефолты расширенных порогов 14-ти `ErrorRules` (docs/1 §8.3). */
+export const DEFAULT_EXTENDED_ERROR_RULES = {
+  elbow_flare_max_deg: 75,
+  forearm_stack_max_deg: 12,
+  wrist_extension_max_deg: 25,
+  thoracic_kyphosis_max_delta_deg: 10,
+  pelvic_tilt_max_delta_deg: 10,
+  cervical_hyperextension_max_deg: 20,
+  scapular_elevation_max_cm: 3.0,
+  ankle_pronation_max_deg: 8.0,
+} as const;
 
 export interface DetectedDefect {
   code: DefectCode;
@@ -65,6 +79,10 @@ export interface TechniqueSample {
   elbowMomentNm?: number;
   /** Асимметрия L/R, % разницы. */
   asymmetryPct?: number;
+  /** Избыточный подъём лопаток/плечевого пояса (шраг), см (ТЗ §8.3). */
+  scapularElevationCm?: number;
+  /** Пронация голеностопа/стопы (завал свода внутрь), градусы (ТЗ §8.3). */
+  anklePronationDeg?: number;
   /** Индивидуальная активация целевого пучка, 0..1. */
   targetActivation?: number;
   /**
@@ -412,6 +430,52 @@ export function detectTechniqueDefects(
     }
   }
 
+  // Избыточный подъём лопаток (шраг) — scapular_elevation_max_cm (ТЗ §8.3).
+  {
+    const scapMax = rules.scapular_elevation_max_cm ?? DEFAULT_EXTENDED_ERROR_RULES.scapular_elevation_max_cm;
+    const worstScap = samples.reduce<TechniqueSample | null>(
+      (acc, s) => ((s.scapularElevationCm ?? 0) > (acc?.scapularElevationCm ?? 0) ? s : acc),
+      null,
+    );
+    const val = worstScap?.scapularElevationCm ?? 0;
+    if (worstScap && val > scapMax) {
+      defects.push({
+        code: 'SCAPULAR_ELEVATION',
+        severity: val > scapMax * 1.6 ? 'danger' : 'warning',
+        phasePct: worstScap.phasePct,
+        timestampMs: worstScap.timestampMs,
+        value: round1(val),
+        threshold: scapMax,
+        message: `Подъём плечевого пояса (шраг) ${round1(val)} см (>${scapMax} см)`,
+        cue: 'Опусти и сведи лопатки вниз-назад (депрессия лопаток), не тяни плечи к ушам',
+        segment: 'SHOULDER',
+      });
+    }
+  }
+
+  // Пронация стопы/голеностопа (завал свода внутрь) — ankle_pronation_max_deg (ТЗ §8.3).
+  {
+    const pronMax = rules.ankle_pronation_max_deg ?? DEFAULT_EXTENDED_ERROR_RULES.ankle_pronation_max_deg;
+    const worstPron = samples.reduce<TechniqueSample | null>(
+      (acc, s) => ((s.anklePronationDeg ?? 0) > (acc?.anklePronationDeg ?? 0) ? s : acc),
+      null,
+    );
+    const val = worstPron?.anklePronationDeg ?? 0;
+    if (worstPron && val > pronMax) {
+      defects.push({
+        code: 'ANKLE_PRONATION',
+        severity: val > pronMax + 5 ? 'danger' : 'warning',
+        phasePct: worstPron.phasePct,
+        timestampMs: worstPron.timestampMs,
+        value: round1(val),
+        threshold: pronMax,
+        message: `Избыточная пронация стопы ${round1(val)}° (>${pronMax}°)`,
+        cue: 'Удерживай свод стопы и трипод (пятка + 1-я + 5-я плюсневые), не заваливай стопу внутрь',
+        segment: 'ANKLE',
+      });
+    }
+  }
+
   return defects;
 }
 
@@ -481,6 +545,8 @@ export function computeTechniqueScore(
     else if (d.code === 'GOOD_MORNING') sSafety -= d.severity === 'danger' ? 16 : 8;
     else if (d.code === 'BAR_LOOP' || d.code === 'BAR_DRIFT') sSafety -= d.severity === 'danger' ? 8 : 4;
     else if (d.code === 'LATERAL_ASYMMETRY') sSafety -= d.severity === 'danger' ? 12 : 6;
+    else if (d.code === 'SCAPULAR_ELEVATION' || d.code === 'ANKLE_PRONATION')
+      sSafety -= d.severity === 'danger' ? 10 : 6;
     else if (
       d.code === 'NO_PARALLEL_DEPTH' ||
       d.code === 'BOUNCE' ||
@@ -849,8 +915,8 @@ export function detectKineticChainLeaks(
 
   const leaks: KineticChainLeak[] = [];
 
-  // 1. Восходящий каскад: пятка/голеностоп → колено → таз → L4–L5.
-  const heelLeak = hasCode('HEEL_LIFT') || maxHeel > heelThr;
+  // 1. Восходящий каскад: пятка/голеностоп/пронация → колено → таз → L4–L5.
+  const heelLeak = hasCode('HEEL_LIFT') || hasCode('ANKLE_PRONATION') || maxHeel > heelThr;
   const valgusLeak = hasCode('KNEE_VALGUS') || maxValgus > valgusThr;
   const hipLeak = hasCode('LATERAL_ASYMMETRY') || hasCode('GOOD_MORNING') || maxPelvic > 4 || maxAsym > 8;
   const lumbarLeak =
@@ -1015,7 +1081,8 @@ export function detectKineticChainLeaks(
   }
 
   // 3. Нисходящий каскад: шея/грудной отдел → лопатки/плечо/локти → кисть/траектория.
-  const upperDefect = hasCode('EARLY_ARM_BEND') || hasCode('PRESS_OUT') || hasCode('BAR_LOOP');
+  const upperDefect =
+    hasCode('EARLY_ARM_BEND') || hasCode('PRESS_OUT') || hasCode('BAR_LOOP') || hasCode('SCAPULAR_ELEVATION');
   const upperPattern = pattern === 'press' || pattern === 'pull' || pattern === 'olympic' || upperDefect;
   const upperTilt = maxHeadTilt > 8 || maxShoulderTilt > 5 || (upperPattern && trunkRange > 12);
   if (

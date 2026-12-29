@@ -708,6 +708,8 @@ export interface ActivationInput {
 export interface BundleActivation {
   bundleId: string;
   activation: number;
+  /** Относительная доля вклада пучка на кадре (%, Σ = 100.0 ± 0.1 при наличии нагрузки; ТЗ §6.3). */
+  relativeSharePct: number;
   /** Мгновенный механический вклад в момент сустава, Н·м. */
   contributionNm: number;
   /** Основной сустав, через который пучок реализует вклад. */
@@ -718,6 +720,75 @@ export interface BundleActivation {
   mode: MuscleMode;
   momentArmCm: number;
   active: boolean;
+}
+
+export interface MuscleLoadRankingRow {
+  bundleId: string;
+  nameRu: string;
+  nameLatin: string;
+  groupId: string;
+  relativeSharePct: number;
+  peakActivationPct: number;
+  meanActivationPct: number;
+  peakAngleDeg: number;
+  peakPhasePct: number;
+  bottomSharePct: number;
+  midSharePct: number;
+  topSharePct: number;
+  contributionNm: number;
+  color: string;
+}
+
+/**
+ * Расчёт относительных долей нагрузки пучков `RelativeSharePct` (ТЗ §6.3):
+ *  weight_k = Activation_k × PCSA_k (фолбэк к contributionNm при нулевом PCSA),
+ *  нормируется к сумме ровно 100.0% (остаток округления добавляется крупнейшему пучку).
+ */
+export function computeRelativeSharePct(
+  bundles: Readonly<Record<string, Pick<BundleActivation, 'bundleId' | 'activation' | 'contributionNm'>>>,
+): Record<string, number> {
+  const entries = Object.values(bundles);
+  if (!entries.length) return {};
+  const raw: Array<{ id: string; w: number }> = [];
+  let total = 0;
+  for (const b of entries) {
+    const def = getBundleDef(b.bundleId);
+    const pcsa = def ? def.pcsaCm2 : 10;
+    const w = Math.max(0, b.activation) * pcsa;
+    raw.push({ id: b.bundleId, w });
+    total += w;
+  }
+  if (total <= 1e-9) {
+    // Фолбэк к абсолютному моменту, если активации обнулены при малом весе.
+    total = 0;
+    for (let i = 0; i < entries.length; i++) {
+      const w = Math.max(0, entries[i].contributionNm);
+      raw[i].w = w;
+      total += w;
+    }
+  }
+  const out: Record<string, number> = {};
+  if (total <= 1e-9) {
+    for (const r of raw) out[r.id] = 0;
+    return out;
+  }
+  let sum = 0;
+  let topId = raw[0].id;
+  let topW = -1;
+  for (const r of raw) {
+    const pct = Math.round((r.w / total) * 1000) / 10;
+    out[r.id] = pct;
+    sum += pct;
+    if (r.w > topW || (r.w === topW && r.id < topId)) {
+      topW = r.w;
+      topId = r.id;
+    }
+  }
+  const residual = Math.round((100 - sum) * 10) / 10;
+  if (Math.abs(residual) >= 0.05 && topId in out) {
+    out[topId] = Math.round((out[topId] + residual) * 10) / 10;
+  }
+  return out;
 }
 
 export interface ActivationResult {
@@ -801,6 +872,7 @@ export function computeMuscleActivations(input: ActivationInput): ActivationResu
     result[entry.bundle_id] = {
       bundleId: entry.bundle_id,
       activation,
+      relativeSharePct: 0,
       contributionNm: contribution,
       joint: primaryJoint,
       primaryAngleDeg: primaryAngle,
@@ -812,7 +884,15 @@ export function computeMuscleActivations(input: ActivationInput): ActivationResu
     };
   }
 
-  const ordered = Object.values(result).sort((a, b) => b.activation - a.activation);
+  const shares = computeRelativeSharePct(result);
+  for (const [id, b] of Object.entries(result)) {
+    b.relativeSharePct = shares[id] ?? 0;
+  }
+
+  const ordered = Object.values(result).sort(
+    (a, b) =>
+      b.activation - a.activation || b.relativeSharePct - a.relativeSharePct || (a.bundleId < b.bundleId ? -1 : 1),
+  );
   return {
     bundles: result,
     ordered,

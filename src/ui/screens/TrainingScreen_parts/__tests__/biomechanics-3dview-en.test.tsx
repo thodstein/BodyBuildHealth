@@ -269,6 +269,26 @@ describe('Biomechanics3DView — RU/EN (итерация 15)', () => {
     );
     expect(screen.getByTestId('biomech-3d-selected').textContent).toContain('активация 87%');
   });
+
+  it('Wave 2: принимает equipmentArchetype (из 31 архетипа 627+ упражнений) и 6-точечный footCop6 без ошибок', () => {
+    const sim = makeSimulation();
+    render(
+      <Biomechanics3DView
+        simulation={sim}
+        renderMode="COMBINED_3D_FORCES"
+        layerDepth={2}
+        showForces={true}
+        showTrajectory={false}
+        showGhost={false}
+        exerciseSlug="leg_press_45"
+        equipmentArchetype="leg_press"
+        loadSourceType="LEVER_MACHINE"
+        pulleyOriginCm={{ x: 60, y: 180 }}
+        footCop6={{ heelL: 0.48, heelR: 0.5, meta1L: 0.3, meta1R: 0.32, meta5L: 0.22, meta5R: 0.18 }}
+      />,
+    );
+    expect(screen.getByTestId('biomech-3d-hud')).toBeTruthy();
+  });
 });
 
 describe('BiomechanicsFullBody3D — RU/EN (итерация 15)', () => {

@@ -66,14 +66,24 @@ import {
 import { getExerciseCatalog, getExerciseBySlug } from '../../../engines/biomechanics/exercises';
 import {
   generateBenchTrack,
+  generateCableCurlTrack,
   generateDeadliftTrack,
   generateFrontalSquatTrack,
   generateOhpTrack,
   generateRowTrack,
+  generateSnatchTrack,
   generateSquatTrack,
 } from '../../../engines/biomechanics/synthetic-tracks';
+import {
+  analyzeWeightliftingFromCv,
+  computeBbSessionReport,
+  evaluatePlJudgeLights,
+  type BbSessionReport,
+  type PlJudgeLightsReport,
+  type WlAnalysis,
+} from '../../../engines/biomechanics/disciplines';
 import { detectKineticChainLeaks } from '../../../engines/biomechanics/scoring';
-import { simulateExercise } from '../../../engines/biomechanics/simulator';
+import { simulateExercise, simulateExerciseCurve } from '../../../engines/biomechanics/simulator';
 import { getGoldenReference, loadSessions, saveAnalysisSession } from '../../../engines/biomechanics/store';
 import {
   buildAnalysisTelemetryJson,
@@ -104,12 +114,19 @@ import {
 import { MP } from '../../../engines/biomechanics/kinematics';
 import { readThermalStatus } from '../../../core/thermal-native';
 import { planCompetitionAttempts } from '../../../engines/biomechanics/vbt';
-import { Biomechanics3DView } from './Biomechanics3DView';
-import { BiomechanicsVideoStage } from './BiomechanicsVideoStage';
+import { Biomechanics3DView, type EquipmentArchetype3D } from './Biomechanics3DView';
+import {
+  BiomechanicsVideoStage,
+  type StageBbOverlay,
+  type StagePlOverlay,
+  type StageWlOverlay,
+  type VideoDemoVariant,
+} from './BiomechanicsVideoStage';
 import { BiomechanicsVideoWhatIfPanel, type WhatIfEditNumericKey } from './BiomechanicsVideoWhatIfPanel';
 import { useBiomechT, type Locale } from './BiomechanicsI18n';
 // Общие EN-трансляторы движковых сообщений scoring.ts / safe-zone.ts (RU passthrough).
 import {
+  bundleDisplayName,
   exerciseDisplayName,
   translateCoachVerdict,
   translateDefectCue,
@@ -148,6 +165,7 @@ import type {
   DisciplineProfile,
   EquipmentConfig,
   ExerciseBiomechanicsConfig,
+  FootCop6Point,
   RehabRestrictions,
 } from '../../../engines/biomechanics/types';
 import './BiomechanicsVideoStudio.css';
@@ -387,9 +405,13 @@ export interface BiomechanicsVideoPanelProps {
   equipment?: EquipmentConfig;
   /** Точка крепления троса блока (см) для точного рендера тросовых упражнений в Split-Screen. */
   pulleyOriginCm?: { x: number; y: number };
+  /** Архетип оборудования для 627+ упражнений в 3D Split-Screen (Wave 2). */
+  equipmentArchetype?: EquipmentArchetype3D;
   /** Ограничения реабилитации (Safe Zone) — передаются в CV-анализ для флагов/советов. */
   rehab?: RehabRestrictions | null;
   onExerciseChange: (slug: string) => void;
+  /** Открыть рекомендованную подсобку ПЛ сразу в 3D-симуляторе. */
+  onOpenAccessory3D?: (slug: string) => void;
   onSaved?: () => void;
   /**
    * Вкладка «Моё видео» активна. При active=false: видео ставится на паузу, live-камера и burn-in
@@ -917,8 +939,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   exercise,
   equipment,
   pulleyOriginCm,
+  equipmentArchetype,
   rehab = null,
   onExerciseChange,
+  onOpenAccessory3D,
   onSaved,
   active = true,
 }) => {
@@ -947,6 +971,16 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const [sessions, setSessions] = useState<VideoProSession[]>(() => loadVideoSessions());
   const [floorLineY, setFloorLineY] = useState<number | null>(null);
   const [plPlan, setPlPlan] = useState<PlCompetitionCommandPlan | null>(null);
+  const [lengthenedPartials, setLengthenedPartials] = useState(false);
+  /** Контекстная дисциплина видео-разбора (автосинхрон с демо-треком / выбранным видом спорта). */
+  const [videoDisciplineOverride, setVideoDisciplineOverride] = useState<DisciplineProfile | null>(null);
+  const prevGlobalDisciplineRef = useRef<DisciplineProfile>(discipline);
+  useEffect(() => {
+    if (prevGlobalDisciplineRef.current === discipline) return;
+    prevGlobalDisciplineRef.current = discipline;
+    setVideoDisciplineOverride(null);
+  }, [discipline]);
+  const activeVideoDiscipline = videoDisciplineOverride ?? discipline;
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>('');
   const [busy, setBusy] = useState(false);
@@ -1324,13 +1358,15 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   }, [L, anthropometry.heightCm, exercise, frontUrl, loadKg, locale, makeAnalysisOptions, result]);
 
   const runDemo = useCallback(
-    (variant: 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'bench_bounce' | 'deadlift' | 'ohp' | 'row') => {
+    (variant: VideoDemoVariant | 'bench_bounce') => {
       try {
         videoRef.current?.pause();
       } catch {
         /* ignore */
       }
       if (variant === 'frontal') {
+        setSport('pl');
+        setVideoDisciplineOverride('POWERLIFTING');
         const ex = getExerciseBySlug('barbell_back_squat_high_bar') ?? exercise;
         onExerciseChange(ex.slug);
         const tr = generateFrontalSquatTrack({ valgusCm: 9, durationMs: 3200, fps: 15 });
@@ -1342,6 +1378,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           'demo',
         );
       } else if (variant === 'bench_pause' || variant === 'bench_bounce') {
+        setSport('pl');
+        setVideoDisciplineOverride('POWERLIFTING');
         const ex = getExerciseBySlug('barbell_bench_press_flat') ?? exercise;
         onExerciseChange(ex.slug);
         const tr = generateBenchTrack({ variant: variant === 'bench_pause' ? 'pause_500' : 'bounce', fps: 30 });
@@ -1355,6 +1393,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           'demo',
         );
       } else if (variant === 'deadlift') {
+        setSport('pl');
+        setVideoDisciplineOverride('POWERLIFTING');
         const ex = getExerciseBySlug('conventional_deadlift') ?? exercise;
         onExerciseChange(ex.slug);
         const tr = generateDeadliftTrack({ variant: 'ideal', reps: 2, fps: 15 });
@@ -1366,6 +1406,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           'demo',
         );
       } else if (variant === 'ohp') {
+        setSport('bb');
+        setVideoDisciplineOverride('BODYBUILDING');
         const ex = getExerciseBySlug('overhead_press_standing') ?? exercise;
         onExerciseChange(ex.slug);
         const tr = generateOhpTrack({ variant: 'ideal', reps: 2, fps: 15 });
@@ -1377,6 +1419,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           'demo',
         );
       } else if (variant === 'row') {
+        setSport('bb');
+        setVideoDisciplineOverride('BODYBUILDING');
         const ex = getExerciseBySlug('barbell_row_bent_over') ?? exercise;
         onExerciseChange(ex.slug);
         const tr = generateRowTrack({ variant: 'ideal', reps: 3, fps: 15 });
@@ -1387,7 +1431,35 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           L('Синтетика: тяга в наклоне', 'Synthetic: barbell row'),
           'demo',
         );
+      } else if (variant === 'snatch') {
+        setSport('wl');
+        setVideoDisciplineOverride('WEIGHTLIFTING');
+        const ex = getExerciseBySlug('snatch') ?? exercise;
+        onExerciseChange(ex.slug);
+        const tr = generateSnatchTrack({ variant: 'ideal', fps: 30, loadKg });
+        runAnalysis(
+          tr.frames,
+          { mode: 'height', pixelHeight: 400 },
+          ex,
+          L('Синтетика: рывок штанги (ТА)', 'Synthetic: Olympic snatch (WL)'),
+          'demo',
+        );
+      } else if (variant === 'cable_curl') {
+        setSport('bb');
+        setVideoDisciplineOverride('BODYBUILDING');
+        const ex = getExerciseBySlug('barbell_curl_standing') ?? exercise;
+        onExerciseChange(ex.slug);
+        const tr = generateCableCurlTrack({ variant: 'ideal', reps: 3, fps: 15, loadKg: Math.min(60, loadKg) });
+        runAnalysis(
+          tr.frames,
+          { mode: 'height', pixelHeight: 400 },
+          ex,
+          L('Синтетика: сгибание на блоке (ББ · SMH)', 'Synthetic: cable curl (BB · SMH)'),
+          'demo',
+        );
       } else {
+        setSport('pl');
+        setVideoDisciplineOverride('POWERLIFTING');
         const ex = getExerciseBySlug('barbell_back_squat_high_bar') ?? exercise;
         onExerciseChange(ex.slug);
         const tr = generateSquatTrack({
@@ -1934,8 +2006,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         plane: result.planeView,
         discipline,
         loadWeightKg: analyzedLoadKg,
-        lengthenedPartials: false,
-        equipment: { barPosition: 'HIGH_BAR' },
+        lengthenedPartials,
+        equipment: equipment ?? { barPosition: 'HIGH_BAR' },
         manualOverrides: result.frames.some((x) => x.manualEdited)
           ? { editedFrames: result.frames.filter((x) => x.manualEdited).map((x) => x.tMs) }
           : undefined,
@@ -3042,6 +3114,157 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     }
   }, [anthropometry, discipline, exercise, frame, loadKg]);
 
+  const videoSimCurve = useMemo(() => {
+    if (!result) return null;
+    try {
+      return simulateExerciseCurve({
+        exercise,
+        anthropometry,
+        loadKg: analyzedLoadKg,
+        discipline,
+        equipment,
+        pulleyOriginCm,
+        stepPct: 5,
+        cycleDurationSec: Math.max(2, Math.min(6, (result.durationMs || 4000) / 1000)),
+      });
+    } catch {
+      return null;
+    }
+  }, [analyzedLoadKg, anthropometry, discipline, equipment, exercise, pulleyOriginCm, result]);
+
+  const bbReport = useMemo<BbSessionReport | null>(() => {
+    if (!result || activeVideoDiscipline !== 'BODYBUILDING') return null;
+    try {
+      return computeBbSessionReport({
+        curve: videoSimCurve,
+        cvResult: result,
+        loadKg: analyzedLoadKg,
+        bodyWeightKg: anthropometry.bodyWeightKg,
+        lengthenedPartials,
+      });
+    } catch {
+      return null;
+    }
+  }, [activeVideoDiscipline, analyzedLoadKg, anthropometry.bodyWeightKg, lengthenedPartials, result, videoSimCurve]);
+
+  const plReport = useMemo<PlJudgeLightsReport | null>(() => {
+    if (!result || activeVideoDiscipline !== 'POWERLIFTING') return null;
+    try {
+      return evaluatePlJudgeLights({
+        exerciseSlug: exercise.slug,
+        cvResult: result,
+        curve: videoSimCurve,
+        loadKg: analyzedLoadKg,
+        bodyWeightKg: anthropometry.bodyWeightKg,
+        mcvMps: result.vbt.meanConcentricVelocityMps,
+      });
+    } catch {
+      return null;
+    }
+  }, [activeVideoDiscipline, analyzedLoadKg, anthropometry.bodyWeightKg, exercise.slug, result, videoSimCurve]);
+
+  const wlReport = useMemo<WlAnalysis | null>(() => {
+    if (!result || activeVideoDiscipline !== 'WEIGHTLIFTING') return null;
+    try {
+      const slug = exercise.slug.toLowerCase();
+      const lift = slug.includes('jerk')
+        ? 'split_jerk'
+        : slug.includes('push_press')
+          ? 'push_press'
+          : slug.includes('clean')
+            ? 'clean'
+            : 'snatch';
+      return analyzeWeightliftingFromCv(result, {
+        lift,
+        loadKg: analyzedLoadKg,
+        bodyWeightKg: anthropometry.bodyWeightKg,
+        heightCm: anthropometry.heightCm,
+      });
+    } catch {
+      return null;
+    }
+  }, [
+    activeVideoDiscipline,
+    analyzedLoadKg,
+    anthropometry.bodyWeightKg,
+    anthropometry.heightCm,
+    exercise.slug,
+    result,
+  ]);
+
+  const stageBbOverlay = useMemo<StageBbOverlay | null>(() => {
+    if (!bbReport) return null;
+    return {
+      smhIndex: bbReport.smh.smhIndex,
+      stretchZonePhaseRange: bbReport.stretchZonePhaseRange,
+      turnaroundMode: bbReport.turnaround.type,
+      momentumPct: bbReport.momentumRatioPct,
+      effectiveTutSec: bbReport.effectiveTutSec,
+      sfr: bbReport.sfr,
+      stimulatingReps: bbReport.stimulatingRepsCount,
+      lengthenedPartials: bbReport.lengthenedPartials.enabled,
+    };
+  }, [bbReport]);
+
+  const stagePlOverlay = useMemo<StagePlOverlay | null>(() => {
+    if (!plReport) return null;
+    const firstViol = plReport.violations[0] ?? null;
+    return {
+      lights: plReport.lights,
+      verdict: plReport.verdict,
+      violationRu: firstViol?.label ?? null,
+      violationEn: firstViol?.labelEn ?? null,
+      belowParallel: plReport.depthCm != null ? plReport.depthCm >= 0 : null,
+      showParallelLine: plReport.lift === 'squat',
+      stickingPointFrameIdx: plReport.stickingPoint?.detected ? plReport.stickingPoint.frameIndex : null,
+      stickingPointVelocityMps: plReport.stickingPoint?.detected ? plReport.stickingPoint.minVelocityMps : null,
+      stickingPointPhasePct: plReport.stickingPoint?.detected ? plReport.stickingPoint.phasePct : null,
+    };
+  }, [plReport]);
+
+  const stageWlOverlay = useMemo<StageWlOverlay | null>(() => {
+    if (!wlReport || !result?.frames.length) return null;
+    const frames = result.frames;
+    const idxAt = (ms: number) => {
+      let best = 0;
+      let diff = Infinity;
+      for (let i = 0; i < frames.length; i += 1) {
+        const d = Math.abs(frames[i].tMs - ms);
+        if (d < diff) {
+          diff = d;
+          best = i;
+        }
+      }
+      return best;
+    };
+    const stagePhaseMap: Record<string, 'first_pull' | 'transition' | 'second_pull' | 'turnover' | 'catch'> = {
+      FIRST_PULL: 'first_pull',
+      KNEE_PASS: 'transition',
+      SECOND_PULL: 'second_pull',
+      TURNOVER: 'turnover',
+      FIXATION: 'catch',
+    };
+    return {
+      phases: wlReport.phases.map((p) => ({
+        name: stagePhaseMap[p.name] ?? 'first_pull',
+        startFrameIdx: idxAt(p.startMs),
+        endFrameIdx: idxAt(p.endMs),
+      })),
+      barLoopCm: wlReport.barLoopCm,
+      barLoopFrameIdx: wlReport.barLoopFrameIdx ?? null,
+      peakHeightPct: wlReport.peakHeightPctBodyHeight,
+      catchDropCm: wlReport.catchDropCm,
+      turnoverMs: wlReport.turnoverMs,
+      powerW: wlReport.power.peakPowerW,
+      powerWPerKg: wlReport.power.peakRelativePowerWkg,
+      flags: wlReport.violations.map((v) => ({
+        code: v.code,
+        labelRu: v.label,
+        labelEn: v.labelEn ?? v.label,
+      })),
+    };
+  }, [result, wlReport]);
+
   const isSynthetic = origin === 'demo';
   const worldFrameCount = useMemo(
     () => rawFrames.filter((f) => f.worldLandmarks && f.worldLandmarks.length >= 33).length,
@@ -3384,6 +3607,24 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             >
               {L('Тяга в накл.', 'Row')}
             </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label={L('Демо: рывок (ТА)', 'Demo: snatch (WL)')}
+              onClick={() => runDemo('snatch')}
+              data-testid="biomech-video-demo-snatch"
+            >
+              {L('Рывок (ТА)', 'Snatch (WL)')}
+            </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label={L('Демо: сгибание на блоке (ББ · SMH)', 'Demo: cable curl (BB · SMH)')}
+              onClick={() => runDemo('cable_curl')}
+              data-testid="biomech-video-demo-cable-curl"
+            >
+              {L('Блок (ББ)', 'Cable (BB)')}
+            </button>
           </div>
           <div className="bv-tool-row">
             <label className="bv-inline-field">
@@ -3467,6 +3708,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               aria-pressed={sport === s.id}
               onClick={() => {
                 setSport(s.id);
+                if (s.id === 'bb') setVideoDisciplineOverride('BODYBUILDING');
+                else if (s.id === 'pl' || s.id === 'vbt') setVideoDisciplineOverride('POWERLIFTING');
+                else if (s.id === 'wl') setVideoDisciplineOverride('WEIGHTLIFTING');
+                else setVideoDisciplineOverride(null);
                 let nextLift = selectedLift;
                 if (s.id === 'wl' && !HUB_WL_LIFTS.some((x) => x.id === selectedLift)) {
                   nextLift = 'snatch';
@@ -3761,6 +4006,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           exerciseName={exerciseDisplayName(locale, exercise)}
           onFloorLineChange={setFloorLineY}
           kineticChainLeaks={kineticChainLeaks}
+          bbOverlay={stageBbOverlay}
+          plOverlay={stagePlOverlay}
+          wlOverlay={stageWlOverlay}
           whatIf={
             result && rawFrames.length > 0
               ? {
@@ -3981,6 +4229,25 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                     </div>
                   )}
 
+                  {bbReport && (
+                    <BbProDashboard
+                      report={bbReport}
+                      lengthenedPartials={lengthenedPartials}
+                      onToggleLengthened={() => setLengthenedPartials((v) => !v)}
+                    />
+                  )}
+                  {plReport && (
+                    <PlProDashboard
+                      report={plReport}
+                      onOpenAccessory={(slug) => {
+                        onExerciseChange(slug);
+                        onOpenAccessory3D?.(slug);
+                      }}
+                      onSpeakCommands={handlePlCommands}
+                    />
+                  )}
+                  {wlReport && <WlProDashboard report={wlReport} />}
+
                   {repAnalysis && (
                     <RepAnalysisCard
                       analysis={repAnalysis}
@@ -4166,6 +4433,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                     </div>
                   </div>
 
+                  {result.cop.sixPoint && <FootCop6Card cop={result.cop.sixPoint} />}
+
                   <button
                     type="button"
                     className="bv-btn bv-btn--ghost"
@@ -4198,10 +4467,12 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                           equipment={equipment ?? { barPosition: 'HIGH_BAR' }}
                           exerciseSlug={exercise.slug}
                           exercisePattern={exercise.kinematic_model.pattern}
+                          equipmentArchetype={equipmentArchetype}
                           stanceWidth={equipment?.stanceWidth}
                           loadSourceType={exercise.load_source.type}
-                          pulleyOriginCm={exercise.load_source.pulley_origin_cm ?? pulleyOriginCm}
+                          pulleyOriginCm={pulleyOriginCm ?? exercise.load_source.pulley_origin_cm}
                           benchInclineDeg={equipment?.benchInclineDeg}
+                          footCop6={result.cop.sixPoint?.weights01 ?? null}
                           renderMode="COMBINED_3D_FORCES"
                           layerDepth={2}
                           showForces
@@ -5371,5 +5642,543 @@ const Metric: React.FC<{ label: string; value: string; testId?: string }> = ({ l
     <div className="bv-metric-value">{value}</div>
   </div>
 );
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Wave 2: Переиспользуемые Pro-дашборды дисциплин (ББ / ПЛ / ТА) и 6-точечный CoP
+// Используются и в BiomechanicsVideoPanel, и в BiomechanicsLabHub (0 дублирования).
+// ═══════════════════════════════════════════════════════════════════════════
+
+const DASH_CARD_STYLE: React.CSSProperties = {
+  padding: 12,
+  borderRadius: 14,
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'rgba(96, 165, 250, 0.22)',
+  background: 'rgba(11, 22, 40, 0.84)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+};
+
+const DASH_PILL_BTN: React.CSSProperties = {
+  minHeight: 44,
+  padding: '6px 12px',
+  borderRadius: 10,
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'rgba(56, 189, 248, 0.45)',
+  background: 'rgba(56, 189, 248, 0.14)',
+  color: '#e6f0ff',
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: 'pointer',
+};
+
+const ROM_PALETTE = ['#38bdf8', '#34d399', '#f5b942', '#f472b6'] as const;
+
+export const BbProDashboard: React.FC<{
+  report: BbSessionReport;
+  lengthenedPartials: boolean;
+  onToggleLengthened: () => void;
+}> = ({ report, lengthenedPartials, onToggleLengthened }) => {
+  const { locale, L } = useBiomechT();
+  const pts = report.resistanceVsLengthCurve;
+  const w = 280;
+  const h = 110;
+  const pad = 12;
+  const resPath = pts
+    .map((p, i) => {
+      const x = pad + (i / Math.max(1, pts.length - 1)) * (w - pad * 2);
+      const y = h - pad - (Math.max(0, Math.min(100, p.resistancePct)) / 100) * (h - pad * 2);
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  const lenPath = pts
+    .map((p, i) => {
+      const x = pad + (i / Math.max(1, pts.length - 1)) * (w - pad * 2);
+      const lenPct = Math.max(0, Math.min(100, p.lengthNorm * 100));
+      const y = h - pad - (lenPct / 100) * (h - pad * 2);
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  const [stStart, stEnd] = report.stretchZonePhaseRange;
+  const stretchX = pad + (Math.max(0, Math.min(100, stStart)) / 100) * (w - pad * 2);
+  const stretchW = Math.max(4, ((Math.max(stStart, stEnd) - stStart) / 100) * (w - pad * 2));
+  const romPts = report.bottomToTop?.romCurvePoints ?? [];
+  const top4 = report.rankedMuscles.slice(0, 4);
+
+  return (
+    <div style={DASH_CARD_STYLE} data-testid="biomech-bb-pro-dashboard">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+        <div style={{ fontSize: 13, fontWeight: 900, color: '#e6f0ff' }}>
+          💪 {L('ББ Pro · Гипертрофия и профиль сопротивления', 'BB Pro · Hypertrophy & resistance profile')}
+        </div>
+        <button
+          type="button"
+          data-testid="biomech-bb-lengthened-toggle"
+          aria-pressed={lengthenedPartials}
+          onClick={onToggleLengthened}
+          style={{
+            ...DASH_PILL_BTN,
+            borderColor: lengthenedPartials ? '#34d399' : 'rgba(96,165,250,0.3)',
+            background: lengthenedPartials ? 'rgba(52,211,153,0.18)' : 'rgba(13,26,46,0.7)',
+          }}
+        >
+          {lengthenedPartials
+            ? L('✓ Lengthened Partials: ВКЛ', '✓ Lengthened Partials: ON')
+            : L('Lengthened Partials: ВЫКЛ', 'Lengthened Partials: OFF')}
+        </button>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: 6 }}>
+        <Metric label="SMH" value={`${Math.round(report.smh.smhIndex)}/100 · ${report.smh.zone}`} />
+        <Metric
+          label={L('Разворот', 'Turnaround')}
+          value={
+            report.turnaround.type === 'PAUSE'
+              ? L('Пауза', 'Pause')
+              : report.turnaround.type === 'BOUNCE'
+                ? L('Отбив', 'Bounce')
+                : 'Touch&Go'
+          }
+        />
+        <Metric label={L('Инерция', 'Momentum')} value={`${Math.round(report.momentumRatioPct)}%`} />
+        <Metric
+          label={L('Эффект. TUT', 'Effective TUT')}
+          value={`${report.effectiveTutSec.toFixed(1)}/${report.totalDurationSec.toFixed(1)} ${L('с', 's')}`}
+        />
+        <Metric label="SFR" value={report.sfr.toFixed(2)} />
+        <Metric label={L('Стим. повторы', 'Stimulating reps')} value={String(report.stimulatingRepsCount)} />
+      </div>
+
+      {pts.length >= 2 && (
+        <div data-testid="biomech-bb-smh-svg">
+          <div style={{ fontSize: 11, color: '#8fa6c5', marginBottom: 4 }}>
+            {L(
+              'Сопротивление (голубой) vs Длина волокна (зелёный) · зона растяжения SMH (янтарь)',
+              'Resistance (cyan) vs Fiber length (green) · SMH stretch zone (amber)',
+            )}
+          </div>
+          <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', maxWidth: 360, height: 110, display: 'block' }}>
+            <rect x={stretchX} y={pad} width={stretchW} height={h - pad * 2} fill="rgba(245,185,66,0.16)" rx={4} />
+            <path d={resPath} fill="none" stroke="#38bdf8" strokeWidth={2.2} />
+            <path d={lenPath} fill="none" stroke="#34d399" strokeWidth={2} strokeDasharray="4 3" />
+          </svg>
+        </div>
+      )}
+
+      {report.rankedMuscles.length > 0 && (
+        <div data-testid="biomech-bb-ranked-muscles">
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#e6f0ff', marginBottom: 4 }}>
+            {L(
+              `Ранжирование пучков «Больше → Меньше» (Σ = ${report.bottomToTop?.totalSharePct.toFixed(1) ?? '100.0'}%)`,
+              `Ranked Muscle Load (High → Low · Σ = ${report.bottomToTop?.totalSharePct.toFixed(1) ?? '100.0'}%)`,
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {report.rankedMuscles.slice(0, 8).map((row, idx) => (
+              <div
+                key={row.bundleId}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 6,
+                  fontSize: 11,
+                  padding: '3px 6px',
+                  borderRadius: 8,
+                  background: 'rgba(5,11,22,0.45)',
+                }}
+              >
+                <span style={{ color: '#e6f0ff', fontWeight: 700 }}>
+                  {idx + 1}. {bundleDisplayName(locale, row.bundleId, row.nameRu)}
+                </span>
+                <span style={{ color: '#38bdf8', fontWeight: 800 }}>
+                  {row.relativeSharePct.toFixed(1)}% · B {Math.round(row.bottomSharePct)} / M{' '}
+                  {Math.round(row.midSharePct)} / T {Math.round(row.topSharePct)}%
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {romPts.length >= 2 && top4.length > 0 && (
+        <div data-testid="biomech-bb-rom-svg">
+          <div style={{ fontSize: 11, color: '#8fa6c5', marginBottom: 4 }}>
+            {L('Профиль нагрузки Bottom → Mid → Top ROM (%)', 'Load profile Bottom → Mid → Top ROM (%)')}
+          </div>
+          <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', maxWidth: 360, height: 104, display: 'block' }}>
+            {top4.map((m, mi) => {
+              const d = romPts
+                .map((pt, pi) => {
+                  const x = pad + (pi / Math.max(1, romPts.length - 1)) * (w - pad * 2);
+                  const val = Math.max(0, Math.min(100, pt.sharesPct[m.bundleId] ?? 0));
+                  const y = h - pad - (val / 100) * (h - pad * 2);
+                  return `${pi === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+                })
+                .join(' ');
+              return <path key={m.bundleId} d={d} fill="none" stroke={ROM_PALETTE[mi % 4]} strokeWidth={2} />;
+            })}
+          </svg>
+        </div>
+      )}
+
+      <div style={{ fontSize: 11, color: '#8fa6c5' }}>{locale === 'en' ? report.summaryEn : report.summaryRu}</div>
+    </div>
+  );
+};
+
+export const PlProDashboard: React.FC<{
+  report: PlJudgeLightsReport;
+  onOpenAccessory?: (slug: string) => void;
+  onSpeakCommands?: () => void;
+}> = ({ report, onOpenAccessory, onSpeakCommands }) => {
+  const { locale, L } = useBiomechT();
+  const lvpPts = report.lvp.points;
+  const w = 260;
+  const h = 96;
+  const pad = 14;
+  const maxLoad = Math.max(100, ...lvpPts.map((p) => p.loadKg), report.lvp.oneRmDayKg);
+  const maxVel = Math.max(1.2, ...lvpPts.map((p) => p.velocityMps));
+
+  return (
+    <div style={DASH_CARD_STYLE} data-testid="biomech-pl-pro-dashboard">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+        <div style={{ fontSize: 13, fontWeight: 900, color: '#e6f0ff' }}>
+          🏋️ {L('ПЛ Pro · Судейство IPF/WRPF и план подходов', 'PL Pro · IPF/WRPF judging & attempt planner')}
+        </div>
+        {onSpeakCommands && (
+          <button type="button" data-testid="biomech-pl-audio-toggle" onClick={onSpeakCommands} style={DASH_PILL_BTN}>
+            📣 {L('Команды судьи', 'Referee commands')}
+          </button>
+        )}
+      </div>
+
+      {/* 3 White / Red IPF/WRPF Referee Lights */}
+      <div
+        data-testid="biomech-pl-lights"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+          padding: '8px 10px',
+          borderRadius: 10,
+          background: 'rgba(5,11,22,0.55)',
+        }}
+      >
+        <div style={{ display: 'flex', gap: 8 }}>
+          {report.lightDetails.map((lt) => (
+            <span
+              key={lt.position}
+              title={locale === 'en' ? lt.labelEn : lt.labelRu}
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: 999,
+                display: 'inline-block',
+                background: lt.white ? '#f8fafc' : '#ef4444',
+                boxShadow: lt.white ? '0 0 10px rgba(248,250,252,0.65)' : '0 0 10px rgba(239,68,68,0.65)',
+                border: '2px solid rgba(15,23,42,0.9)',
+              }}
+            />
+          ))}
+        </div>
+        <b style={{ color: report.verdict === 'GOOD_LIFT' ? '#34d399' : '#f87171', fontSize: 12.5 }}>
+          {report.verdict === 'GOOD_LIFT' ? 'GOOD LIFT' : 'NO LIFT'}
+        </b>
+        {report.depthCm != null && (
+          <span style={{ fontSize: 11, color: '#8fa6c5' }}>
+            {L('Глубина', 'Depth')}: {report.depthCm.toFixed(1)} {L('см', 'cm')}
+          </span>
+        )}
+        {report.pauseMs != null && (
+          <span style={{ fontSize: 11, color: '#8fa6c5' }}>
+            {L('Пауза', 'Pause')}: {Math.round(report.pauseMs)} {L('мс', 'ms')}
+          </span>
+        )}
+      </div>
+
+      {report.violations.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {report.violations.map((v, i) => (
+            <div key={`${v.code}-${i}`} style={{ fontSize: 11.5, color: '#f87171' }}>
+              ✗ {locale === 'en' ? v.labelEn : v.label} ({Math.round(v.timeMs)} {L('мс', 'ms')})
+            </div>
+          ))}
+        </div>
+      )}
+
+      {report.stickingPoint && report.stickingPoint.detected && (
+        <div
+          data-testid="biomech-pl-sticking"
+          style={{
+            padding: '6px 8px',
+            borderRadius: 8,
+            background: 'rgba(245,185,66,0.1)',
+            border: '1px solid rgba(245,185,66,0.35)',
+            fontSize: 11.5,
+          }}
+        >
+          <b>{L('Мёртвая точка', 'Sticking point')}:</b>{' '}
+          {locale === 'en' ? report.stickingPoint.labelEn : report.stickingPoint.labelRu} ·{' '}
+          {Math.round(report.stickingPoint.phasePct)}% ({report.stickingPoint.minVelocityMps.toFixed(2)}{' '}
+          {L('м/с', 'm/s')})
+        </div>
+      )}
+
+      {report.accessoryRecommendations.length > 0 && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {report.accessoryRecommendations.slice(0, 3).map((acc) => (
+            <button
+              key={acc.slug}
+              type="button"
+              data-testid={`biomech-pl-accessory-${acc.slug}`}
+              onClick={() => onOpenAccessory?.(acc.slug)}
+              style={DASH_PILL_BTN}
+            >
+              🧬 {locale === 'en' ? acc.titleEn : acc.titleRu} → 3D
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* LVP Regression SVG + 3-Attempt Planner */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid="biomech-pl-lvp">
+        <div style={{ fontSize: 11.5, fontWeight: 800, color: '#e6f0ff' }}>
+          LVP · {L('1ПМ дня', 'Daily 1RM')}: {Math.round(report.lvp.oneRmDayKg)} {L('кг', 'kg')} ·{' '}
+          {L('Попытки 90/96/101%', 'Attempts 90/96/101%')}:{' '}
+          <span style={{ color: '#38bdf8' }}>
+            {report.lvp.attempts.attemptsKg.join(' / ')} {L('кг', 'kg')}
+          </span>
+        </div>
+        {lvpPts.length >= 1 && (
+          <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', maxWidth: 320, height: 96, display: 'block' }}>
+            <line x1={pad} y1={h - pad} x2={w - pad} y2={h - pad} stroke="rgba(148,163,184,0.35)" />
+            <line x1={pad} y1={pad} x2={pad} y2={h - pad} stroke="rgba(148,163,184,0.35)" />
+            {lvpPts.map((pt, i) => {
+              const x = pad + (pt.loadKg / maxLoad) * (w - pad * 2);
+              const y = h - pad - (pt.velocityMps / maxVel) * (h - pad * 2);
+              return <circle key={i} cx={x} cy={y} r={4} fill="#38bdf8" />;
+            })}
+          </svg>
+        )}
+      </div>
+
+      <div style={{ fontSize: 11, color: '#8fa6c5' }}>{locale === 'en' ? report.summaryEn : report.summaryRu}</div>
+    </div>
+  );
+};
+
+const WL_PHASE_COLORS: Record<string, string> = {
+  FIRST_PULL: '#38bdf8',
+  KNEE_PASS: '#a78bfa',
+  SECOND_PULL: '#f5b942',
+  TURNOVER: '#f97316',
+  FIXATION: '#34d399',
+  first_pull: '#38bdf8',
+  transition: '#a78bfa',
+  second_pull: '#f5b942',
+  turnover: '#f97316',
+  catch: '#34d399',
+};
+
+export const WlProDashboard: React.FC<{ report: WlAnalysis }> = ({ report }) => {
+  const { locale, L } = useBiomechT();
+  const sPts = report.sCurvePoints ?? [];
+  const w = 260;
+  const h = 104;
+  const pad = 12;
+  const xs = sPts.map((p) => p.xCm);
+  const ys = sPts.map((p) => p.yCm);
+  const minX = xs.length ? Math.min(...xs) - 5 : -15;
+  const maxX = xs.length ? Math.max(...xs) + 5 : 15;
+  const minY = ys.length ? Math.min(...ys) : 0;
+  const maxY = ys.length ? Math.max(...ys, minY + 10) : 160;
+  const maxPow = Math.max(100, ...sPts.map((p) => p.powerW));
+
+  return (
+    <div style={DASH_CARD_STYLE} data-testid="biomech-wl-pro-dashboard">
+      <div style={{ fontSize: 13, fontWeight: 900, color: '#e6f0ff' }}>
+        🥇 {L('ТА Pro · 5 фаз, S-траектория и мощность', 'WL Pro · 5 phases, S-curve & power output')}
+      </div>
+
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} data-testid="biomech-wl-phases">
+        {report.phases.map((p) => (
+          <span
+            key={p.name}
+            style={{
+              fontSize: 10.5,
+              fontWeight: 700,
+              padding: '3px 7px',
+              borderRadius: 999,
+              background: 'rgba(5,11,22,0.55)',
+              border: `1px solid ${WL_PHASE_COLORS[p.name] ?? '#38bdf8'}`,
+              color: WL_PHASE_COLORS[p.name] ?? '#38bdf8',
+            }}
+          >
+            {p.name} · {Math.round(Math.max(0, p.endMs - p.startMs))} {L('мс', 'ms')}
+          </span>
+        ))}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: 6 }}>
+        <Metric label="Bar Loop" value={`${report.barLoopCm.toFixed(1)} ${L('см', 'cm')}`} />
+        <Metric label={L('Пик высоты', 'Peak height')} value={`${Math.round(report.peakHeightPctBodyHeight)}%`} />
+        <Metric label={L('Подрыв', 'Turnover')} value={`${Math.round(report.turnoverMs)} ${L('мс', 'ms')}`} />
+        <Metric label={L('Уход (Drop)', 'Catch drop')} value={`${report.catchDropCm.toFixed(1)} ${L('см', 'cm')}`} />
+        <Metric
+          label={L('Мощность пик', 'Peak power')}
+          value={`${Math.round(report.power.peakPowerW)} ${L('Вт', 'W')} (${report.power.peakRelativePowerWkg.toFixed(1)} ${L('Вт/кг', 'W/kg')})`}
+        />
+        <Metric
+          label="Scoop"
+          value={
+            report.scoopDetected ? `${L('Да', 'Yes')} (${Math.round(report.scoopKneeRebendDeg ?? 0)}°)` : L('Нет', 'No')
+          }
+        />
+      </div>
+
+      {sPts.length >= 2 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+          <div data-testid="biomech-wl-scurve-svg">
+            <div style={{ fontSize: 11, color: '#8fa6c5', marginBottom: 4 }}>
+              {L('5-фазная S-траектория грифа', '5-phase barbell S-curve')}
+            </div>
+            <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', height: 104, display: 'block' }}>
+              {sPts.slice(1).map((pt, i) => {
+                const prev = sPts[i];
+                const x1 = pad + ((prev.xCm - minX) / Math.max(1, maxX - minX)) * (w - pad * 2);
+                const y1 = h - pad - ((prev.yCm - minY) / Math.max(1, maxY - minY)) * (h - pad * 2);
+                const x2 = pad + ((pt.xCm - minX) / Math.max(1, maxX - minX)) * (w - pad * 2);
+                const y2 = h - pad - ((pt.yCm - minY) / Math.max(1, maxY - minY)) * (h - pad * 2);
+                return (
+                  <line
+                    key={i}
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke={WL_PHASE_COLORS[pt.phaseName] ?? '#38bdf8'}
+                    strokeWidth={2.4}
+                  />
+                );
+              })}
+            </svg>
+          </div>
+          <div data-testid="biomech-wl-power-svg">
+            <div style={{ fontSize: 11, color: '#8fa6c5', marginBottom: 4 }}>
+              {L('График мощности (Вт)', 'Power output chart (W)')}
+            </div>
+            <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', height: 104, display: 'block' }}>
+              <path
+                d={sPts
+                  .map((pt, i) => {
+                    const x = pad + (i / Math.max(1, sPts.length - 1)) * (w - pad * 2);
+                    const y = h - pad - (Math.max(0, pt.powerW) / maxPow) * (h - pad * 2);
+                    return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+                  })
+                  .join(' ')}
+                fill="none"
+                stroke="#f5b942"
+                strokeWidth={2.2}
+              />
+            </svg>
+          </div>
+        </div>
+      )}
+
+      {report.violations.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {report.violations.map((v, i) => (
+            <div key={`${v.code}-${i}`} style={{ fontSize: 11.5, color: '#f5b942' }}>
+              ⚠ {locale === 'en' ? (v.labelEn ?? v.label) : v.label} ({Math.round(v.timeMs)} {L('мс', 'ms')})
+            </div>
+          ))}
+        </div>
+      )}
+
+      {report.splitJerk && (
+        <div style={{ fontSize: 11.5, color: '#38bdf8' }}>
+          Split Jerk: Dip {report.splitJerk.dipDepthCm} {L('см', 'cm')} · {report.splitJerk.dipToDriveMs}{' '}
+          {L('мс', 'ms')} · {L('корпус', 'torso')} {report.splitJerk.torsoVerticalityDeg}° ·{' '}
+          {L('передняя стопа', 'front foot')} {report.splitJerk.frontFootBalancePct}%
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const FootCop6Card: React.FC<{ cop: FootCop6Point }> = ({ cop }) => {
+  const { L } = useBiomechT();
+  const dotColor = (pct: number) => (pct >= 28 ? '#f97316' : pct >= 16 ? '#38bdf8' : '#334155');
+  const statusLabel =
+    cop.balanceStatus === 'NEUTRAL'
+      ? L('Нейтраль', 'Neutral')
+      : cop.balanceStatus === 'PRONATED'
+        ? L('Пронация (завал внутрь)', 'Pronated (inward roll)')
+        : cop.balanceStatus === 'SUPINATED'
+          ? L('Супинация', 'Supinated')
+          : cop.balanceStatus === 'TOE_DIVE'
+            ? L('Клевок на носки', 'Toe dive')
+            : L('Смещение на пятки', 'Heel heavy');
+
+  return (
+    <div style={DASH_CARD_STYLE} data-testid="biomech-foot-cop6-card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 800, color: '#e6f0ff' }}>
+          🦶 {L('6-точечный CoP стоп (пятка · плюсна 1 · плюсна 5)', '6-point Foot CoP (heel · meta 1 · meta 5)')}
+        </div>
+        <span style={{ fontSize: 11, fontWeight: 700, color: '#38bdf8' }}>
+          {statusLabel} · {L('пронация', 'pronation')} {cop.anklePronationDeg.toFixed(1)}°
+        </span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        <svg viewBox="0 0 180 96" style={{ width: 180, height: 96, flexShrink: 0 }}>
+          {/* Left foot */}
+          <rect
+            x={22}
+            y={8}
+            width={46}
+            height={80}
+            rx={20}
+            fill="rgba(56,189,248,0.08)"
+            stroke="rgba(96,165,250,0.35)"
+          />
+          <circle cx={54} cy={26} r={8} fill={dotColor(cop.meta1LeftPct)} />
+          <circle cx={34} cy={30} r={8} fill={dotColor(cop.meta5LeftPct)} />
+          <circle cx={45} cy={72} r={9} fill={dotColor(cop.heelLeftPct)} />
+          {/* Right foot */}
+          <rect
+            x={112}
+            y={8}
+            width={46}
+            height={80}
+            rx={20}
+            fill="rgba(56,189,248,0.08)"
+            stroke="rgba(96,165,250,0.35)"
+          />
+          <circle cx={126} cy={26} r={8} fill={dotColor(cop.meta1RightPct)} />
+          <circle cx={146} cy={30} r={8} fill={dotColor(cop.meta5RightPct)} />
+          <circle cx={135} cy={72} r={9} fill={dotColor(cop.heelRightPct)} />
+        </svg>
+        <div style={{ fontSize: 11, color: '#e6f0ff', display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <div>
+            L: {L('пятка', 'heel')} <b>{Math.round(cop.heelLeftPct)}%</b> · M1 <b>{Math.round(cop.meta1LeftPct)}%</b> ·
+            M5 <b>{Math.round(cop.meta5LeftPct)}%</b>
+          </div>
+          <div>
+            R: {L('пятка', 'heel')} <b>{Math.round(cop.heelRightPct)}%</b> · M1 <b>{Math.round(cop.meta1RightPct)}%</b>{' '}
+            · M5 <b>{Math.round(cop.meta5RightPct)}%</b>
+          </div>
+          <div style={{ color: '#8fa6c5' }}>
+            {L('Индекс пронации', 'Pronation index')}: {cop.pronationIndex.toFixed(2)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export default BiomechanicsVideoPanel;

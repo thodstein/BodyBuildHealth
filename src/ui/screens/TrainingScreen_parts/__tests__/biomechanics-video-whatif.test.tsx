@@ -4,7 +4,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BiomechanicsVideoPanel } from '../BiomechanicsVideoPanel';
 import { BiomechanicsVideoStage } from '../BiomechanicsVideoStage';
 import { BiomechanicsVideoWhatIfPanel } from '../BiomechanicsVideoWhatIfPanel';
-import { computeAngleArcGeometry, computeSparklineSeries, sampleSplinePoints2D } from '../BiomechanicsVideoOverlay';
+import {
+  computeAngleArcGeometry,
+  computeCameraFramingStatus,
+  computeSparklineSeries,
+  sampleSplinePoints2D,
+  segmentBarPathByWlPhases,
+} from '../BiomechanicsVideoOverlay';
 import { defaultAnthropometry } from '../../../../engines/biomechanics/anthropometry';
 import { getExerciseBySlug } from '../../../../engines/biomechanics/exercises';
 import {
@@ -841,7 +847,9 @@ describe('Kinovea Stage + Overlay helpers + upgraded WhatIfPanel', () => {
     fireEvent.click(screen.getByTestId('biomech-video-empty-extra-deadlift'));
     fireEvent.click(screen.getByTestId('biomech-video-empty-extra-ohp'));
     fireEvent.click(screen.getByTestId('biomech-video-empty-extra-row'));
-    expect(onRunDemo.mock.calls.map((c) => c[0])).toEqual(['deadlift', 'ohp', 'row']);
+    fireEvent.click(screen.getByTestId('biomech-video-empty-extra-snatch'));
+    fireEvent.click(screen.getByTestId('biomech-video-empty-extra-cable-curl'));
+    expect(onRunDemo.mock.calls.map((c) => c[0])).toEqual(['deadlift', 'ohp', 'row', 'snatch', 'cable_curl']);
   });
 
   it('WhatIfPanel renders 8 quick nudge regions, live 3D sync badge, kinetic chain leaks, and ROM zones', () => {
@@ -930,5 +938,145 @@ describe('Kinovea Stage + Overlay helpers + upgraded WhatIfPanel', () => {
       { tMs: 0, heightCm: 0, velocityMps: 0 },
       { tMs: 100, heightCm: 35, velocityMps: 0.7 },
     ]);
+
+    const wlSegs = segmentBarPathByWlPhases([
+      { x: 100, y: 300 },
+      { x: 104, y: 240 },
+      { x: 96, y: 180 },
+      { x: 112, y: 120 },
+      { x: 105, y: 80 },
+      { x: 102, y: 110 },
+    ]);
+    expect(wlSegs.length).toBe(5);
+    expect(wlSegs.map((s) => s.name)).toEqual(['first_pull', 'transition', 'second_pull', 'turnover', 'catch']);
+
+    const framing = computeCameraFramingStatus(makeStagePose());
+    expect(framing.status).toBe('ok');
+    expect(framing.heightRatio).toBeGreaterThan(0.5);
+  });
+
+  it('Wave 2: Smart Camera Guide, Discipline Pro Overlays (BB/PL/WL), and Side-by-Side Compare toggle cleanly', () => {
+    const pose = makeStagePose();
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const fakeResult = {
+      frames: [
+        {
+          tMs: 0,
+          phasePct: 0,
+          angles: { KNEE: 170, HIP: 175, ANKLE: 95 },
+          trunkFromVerticalDeg: 8,
+          barYCm: 40,
+          barVyMps: 0.1,
+        },
+        {
+          tMs: 500,
+          phasePct: 50,
+          angles: { KNEE: 88, HIP: 92, ANKLE: 72 },
+          trunkFromVerticalDeg: 32,
+          barYCm: 10,
+          barVyMps: 0.25,
+        },
+        {
+          tMs: 1000,
+          phasePct: 100,
+          angles: { KNEE: 168, HIP: 172, ANKLE: 94 },
+          trunkFromVerticalDeg: 10,
+          barYCm: 42,
+          barVyMps: 0.65,
+        },
+      ],
+      vbt: {
+        velocityLossPct: 12,
+        reps: [
+          { startMs: 0, bottomMs: 500, endMs: 800 },
+          { startMs: 800, bottomMs: 950, endMs: 1000 },
+        ],
+      },
+      planeView: 'SAGITTAL',
+      meanFps: 30,
+      calibration: { cmPerPx: 0.25 },
+      bilateral: { barTiltMaxDeg: 1.5 },
+      score: { total: 86, grade: 'A' },
+    } as unknown as CvAnalysisResult;
+    const fakeFrame = fakeResult.frames[1] as CvTelemetryFrame;
+
+    render(
+      <BiomechanicsVideoStage
+        videoUrl={null}
+        fileName=""
+        videoRef={videoRef}
+        result={fakeResult}
+        rawFrames={[
+          { tMs: 0, width: 640, height: 360, landmarks: pose, barPx: { x: 0.5, y: 0.72 } },
+          { tMs: 500, width: 640, height: 360, landmarks: pose, barPx: { x: 0.55, y: 0.45 } },
+          { tMs: 1000, width: 640, height: 360, landmarks: pose, barPx: { x: 0.48, y: 0.2 } },
+        ]}
+        frameIdx={1}
+        frame={fakeFrame}
+        activeDefects={[]}
+        validity={{ valid: 10, low: 0, na: 0, total: 10 }}
+        synthetic
+        busy={false}
+        progress={0}
+        nudgeX={0}
+        nudgeY={0}
+        onRunDemo={vi.fn()}
+        cameraTiltDeg={1.2}
+        bbOverlay={{
+          smhIndex: 84,
+          turnaroundMode: 'PAUSE',
+          momentumPct: 8,
+          effectiveTutSec: 28.4,
+          sfr: 4.2,
+          stimulatingReps: 5,
+          lengthenedPartials: true,
+        }}
+        plOverlay={{
+          lights: [true, true, false],
+          verdict: 'GOOD_LIFT',
+          violationRu: 'Боковой судья: пограничная глубина',
+          violationEn: 'Side judge: borderline depth',
+          belowParallel: true,
+          stickingPointFrameIdx: 1,
+          stickingPointVelocityMps: 0.25,
+        }}
+        wlOverlay={{
+          barLoopCm: 5.4,
+          barLoopFrameIdx: 1,
+          peakHeightPct: 76,
+          catchDropCm: 14.5,
+          turnoverMs: 185,
+          powerW: 2450,
+          powerWPerKg: 29.8,
+          flags: [{ code: 'BAR_LOOP', labelRu: 'Петля грифа', labelEn: 'Bar Loop' }],
+        }}
+        whatIf={{ active: true, editedPose: pose, ghostPose: pose, onJointDrag: vi.fn() }}
+      />,
+    );
+
+    // Smart Camera Level & Framing Guide toggle.
+    expect(screen.queryByTestId('bv-camera-guide')).toBeNull();
+    fireEvent.click(screen.getByTestId('bv-tool-camera-guide'));
+    expect(screen.getByTestId('bv-camera-guide')).toBeTruthy();
+
+    // Discipline overlays on SVG & HUD.
+    expect(screen.getByTestId('bv-bb-smh-zone')).toBeTruthy();
+    expect(screen.getByTestId('bv-pl-parallel-line')).toBeTruthy();
+    expect(screen.getByTestId('bv-pl-sticking-point')).toBeTruthy();
+    expect(screen.getByTestId('bv-wl-scurve')).toBeTruthy();
+    expect(screen.getByTestId('bv-wl-bar-loop')).toBeTruthy();
+    expect(screen.getByTestId('bv-stage-pl-lights').textContent).toContain('ЗАСЧИТАНО');
+    expect(screen.getByTestId('bv-stage-bb-hud').textContent).toContain('SMH 84');
+    expect(screen.getByTestId('bv-stage-wl-hud').textContent).toContain('29.8 Вт/кг');
+
+    // Side-by-Side Compare toggle & 3 modes.
+    expect(screen.queryByTestId('bv-stage-compare')).toBeNull();
+    fireEvent.click(screen.getByTestId('bv-tool-compare'));
+    expect(screen.getByTestId('bv-stage-compare')).toBeTruthy();
+    expect(screen.getByTestId('bv-stage-compare-delta')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('bv-compare-mode-ref'));
+    expect(screen.getByTestId('bv-compare-mode-ref').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByTestId('bv-compare-mode-whatif'));
+    expect(screen.getByTestId('bv-compare-mode-whatif').getAttribute('aria-pressed')).toBe('true');
   });
 });
