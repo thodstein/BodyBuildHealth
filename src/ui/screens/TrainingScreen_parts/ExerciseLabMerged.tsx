@@ -362,7 +362,7 @@ const ExerciseLabMerged: React.FC<{
             padding: '8px 14px',
             borderRadius: 10,
             border: '1px solid rgba(0,230,138,0.30)',
-            background: 'linear-gradient(135deg,rgba(0,230,138,0.14),rgba(0,200,83,0.08))',
+            background: 'var(--ts-signal-soft, var(--accent-soft, rgba(0, 230, 138, 0.14)))',
             color: ACCENT,
             cursor: 'pointer',
             fontSize: 11,
