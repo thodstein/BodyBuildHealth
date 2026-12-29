@@ -423,26 +423,38 @@ export interface SmartSetRange {
   endMs: number;
   confidence: number;
   usedSamples: number;
+  /** Индексы границ в отсортированном по PTS массиве (точное сохранение таймкодов кадров). */
+  startFrameIndex?: number;
+  endFrameIndex?: number;
 }
 
 /**
  * Автообрезка «мёртвого времени» (ТЗ 5.1): сверхбыстрый проход 1–2 FPS по позиции
  * атлета/снаряда находит рабочий подход (устойчивое движение), отсекая холостые подходы к камере.
+ * При `snapToPts: true` границы привязываются к точным PTS исходных сэмплов (без смещения).
  */
 export function smartSetDetector(
   samples: SmartSetSample[],
-  opts?: { maxDurationMs?: number; trimMs?: number },
+  opts?: { maxDurationMs?: number; trimMs?: number; snapToPts?: boolean },
 ): SmartSetRange {
   const sorted = [...samples].sort((a, b) => a.tMs - b.tMs);
   if (sorted.length < 2)
-    return { startMs: sorted[0]?.tMs ?? 0, endMs: sorted[0]?.tMs ?? 0, confidence: 0, usedSamples: sorted.length };
+    return {
+      startMs: sorted[0]?.tMs ?? 0,
+      endMs: sorted[0]?.tMs ?? 0,
+      confidence: 0,
+      usedSamples: sorted.length,
+      startFrameIndex: 0,
+      endFrameIndex: Math.max(0, sorted.length - 1),
+    };
   const maxDur = opts?.maxDurationMs ?? 60000;
   const trim = opts?.trimMs ?? 250;
+  const snap = opts?.snapToPts === true;
   // Скорость движения между сэмплами (норм. ед./с).
   const rawMoving: boolean[] = [];
   const speeds: number[] = [];
   for (let i = 1; i < sorted.length; i++) {
-    const dt = Math.max(1, (sorted[i].tMs - sorted[i - 1].tMs) / 1000);
+    const dt = Math.max(1e-3, (sorted[i].tMs - sorted[i - 1].tMs) / 1000);
     const dist = Math.hypot(sorted[i].x - sorted[i - 1].x, sorted[i].y - sorted[i - 1].y);
     const speed = dist / dt;
     speeds.push(speed);
@@ -483,24 +495,40 @@ export function smartSetDetector(
     bestStart = curStart;
     bestEnd = lastMove;
   }
-  if (bestEnd <= bestStart) {
+  const hasAnyMove = moving.some(Boolean);
+  if (!hasAnyMove || (bestEnd === bestStart && !moving[bestStart])) {
     // Движения почти нет — берём весь ролик с низкой уверенностью.
+    const capEndMs = Math.min(sorted[sorted.length - 1].tMs, sorted[0].tMs + maxDur);
+    let endIdx = sorted.length - 1;
+    while (endIdx > 0 && sorted[endIdx].tMs > capEndMs) endIdx -= 1;
     return {
       startMs: sorted[0].tMs,
-      endMs: Math.min(sorted[sorted.length - 1].tMs, sorted[0].tMs + maxDur),
+      endMs: snap ? sorted[endIdx].tMs : capEndMs,
       confidence: 0.2,
       usedSamples: sorted.length,
+      startFrameIndex: 0,
+      endFrameIndex: endIdx,
     };
   }
-  let startMs = Math.max(sorted[0].tMs, sorted[bestStart].tMs - trim);
-  let endMs = sorted[Math.min(sorted.length - 1, bestEnd + 1)].tMs + trim;
-  if (endMs - startMs > maxDur) endMs = startMs + maxDur;
+  const rawStartMs = snap ? sorted[bestStart].tMs : Math.max(sorted[0].tMs, sorted[bestStart].tMs - trim);
+  let rawEndMs = snap
+    ? sorted[Math.min(sorted.length - 1, bestEnd + 1)].tMs
+    : Math.min(sorted[sorted.length - 1].tMs, sorted[Math.min(sorted.length - 1, bestEnd + 1)].tMs + trim);
+  if (rawEndMs - rawStartMs > maxDur) rawEndMs = rawStartMs + maxDur;
+  let startIdx = 0;
+  while (startIdx < sorted.length - 1 && sorted[startIdx].tMs < rawStartMs) startIdx += 1;
+  let endIdx = sorted.length - 1;
+  while (endIdx > startIdx && sorted[endIdx].tMs > rawEndMs) endIdx -= 1;
+  const startMs = snap ? sorted[startIdx].tMs : rawStartMs;
+  const endMs = snap ? sorted[endIdx].tMs : rawEndMs;
   const moveRatio = moving.filter(Boolean).length / moving.length;
   return {
     startMs,
     endMs,
     confidence: Math.round(Math.min(0.98, 0.5 + moveRatio * 0.5) * 100) / 100,
-    usedSamples: bestEnd - bestStart + 2,
+    usedSamples: Math.max(2, endIdx - startIdx + 1),
+    startFrameIndex: startIdx,
+    endFrameIndex: endIdx,
   };
 }
 

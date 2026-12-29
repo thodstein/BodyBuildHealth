@@ -682,4 +682,40 @@ describe('cv-pipeline: аддитивные identification/repAnalysis и пер
     expect(corrected.result.frames.length).toBe(base.frames.length);
     for (const n of collectNumbers(corrected.result.repAnalysis)) expect(Number.isFinite(n)).toBe(true);
   });
+
+  it('fatigueDrift, fatigueSummary и mainRecurringError считают деградацию скорости, ROM, корпуса и грифа по повторам', () => {
+    const reps: RepVbtRepLike[] = [
+      rep({ startMs: 0, bottomMs: 1600, endMs: 2400, pauseBottomMs: 250, mcvMps: 0.8, pcvMps: 1.2, romCm: 36 }),
+      rep({ startMs: 2800, bottomMs: 4400, endMs: 5400, pauseBottomMs: 250, mcvMps: 0.68, pcvMps: 1.0, romCm: 33 }),
+      rep({ startMs: 5800, bottomMs: 7400, endMs: 8600, pauseBottomMs: 250, mcvMps: 0.56, pcvMps: 0.9, romCm: 30 }),
+    ];
+    const frames: RepAnalysisFrameLike[] = [
+      { ...frame(0, 150, 40, 0, 0), barXCm: 0 },
+      { ...frame(1600, 152, 41, 0, 0), barXCm: 1 },
+      { ...frame(2400, 74, 40, 0, 0), barXCm: 0 },
+      { ...frame(2800, 150, 40, 0, 0), barXCm: 0 },
+      { ...frame(4400, 152, 45, 0, 0), barXCm: 3 },
+      { ...frame(5400, 76, 42, 0, 0), barXCm: 0 },
+      { ...frame(5800, 150, 42, 0, 0), barXCm: 0 },
+      { ...frame(7400, 150, 49, 0, 0), barXCm: 6 },
+      { ...frame(8600, 80, 45, 0, 0), barXCm: 0 },
+    ];
+    const res = analyzeReps({ vbt: { reps }, frames, profileId: 't_bar_row', planeView: 'SAGITTAL' });
+    expect(res.mainRecurringError).toEqual(res.mainError);
+    expect(res.fatigueDrift).toHaveLength(3);
+    expect(res.fatigueDrift[0].velocityLossPct).toBe(0);
+    expect(res.fatigueDrift[0].level).toBe('fresh');
+    expect(res.fatigueDrift[1].velocityLossPct).toBeCloseTo(16.7, 1);
+    expect(res.fatigueDrift[2].velocityLossPct).toBeCloseTo(25, 1);
+    expect(res.fatigueDrift[2].depthDriftCm).toBe(-6);
+    expect(res.fatigueDrift[2].torsoLeanDriftDeg).toBe(8);
+    expect(res.fatigueDrift[2].barDriftDeltaCm).toBe(5);
+    expect(res.fatigueDrift[2].level).toBe('high');
+    expect(res.fatigueSummary.degrading).toBe(true);
+    expect(res.fatigueSummary.maxVelocityLossPct).toBeCloseTo(25, 1);
+    expect(res.fatigueSummary.maxDepthDropCm).toBe(-6);
+    expect(res.fatigueSummary.maxTorsoLeanDriftDeg).toBe(8);
+    expect(res.fatigueSummary.maxBarDriftDeltaCm).toBe(5);
+    expect(res.fatigueSummary.noteEn).not.toMatch(CYRILLIC);
+  });
 });

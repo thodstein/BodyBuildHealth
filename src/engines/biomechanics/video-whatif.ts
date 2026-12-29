@@ -23,8 +23,15 @@
  * Честные границы: модельная оценка по 2D-точкам, не измерение на человеке, не диагноз, не эталон техники;
  * для proposed-групп — приближение; без Date.now/Math.random, чистые функции, вход не мутируется.
  */
-import { GRAVITY, normalizedBodyFractions } from './anthropometry';
-import type { Sex } from './types';
+import { GRAVITY, defaultAnthropometry, normalizedBodyFractions } from './anthropometry';
+import {
+  MP,
+  estimateRootOffsetModel,
+  modelLandmarksFromWorld,
+  retargetPoseToQuaternions,
+  type Quat,
+} from './kinematics';
+import type { PoseLandmark, Sex } from './types';
 
 // ── Константы и лимиты ──────────────────────────────────────────────────────
 
@@ -2936,4 +2943,744 @@ export function parseWhatIfTargetCueJson(
     noteRu: WHATIF_NOTE_RU,
   };
   return { ok: true, value };
+}
+
+// ── Интерактивный прямой солвер перетаскивания суставов на видео ───────────
+
+export type WhatIfDragJointKind = 'shoulder' | 'elbow' | 'wrist' | 'hip' | 'knee' | 'ankle' | 'torso' | 'bar';
+
+export type WhatIfDragSide = 'left' | 'right' | 'center' | 'L' | 'R';
+
+export interface WhatIfFrameDims {
+  width: number;
+  height: number;
+  /** Масштаб см/пиксель (по умолчанию 0.25). */
+  cmPerPx?: number;
+  /** Точка грифа факта (пиксели) — база для перетаскивания штанги. */
+  barFactPx?: { x: number; y: number } | null;
+  /** Плоскость съёмки (во фронтальной колено меняет вальгус, в сагиттальной — сгибание). */
+  plane?: 'SAGITTAL' | 'FRONTAL' | 'DIAGONAL' | 'SIDE_FRONT';
+}
+
+export interface WhatIfJointDragResult {
+  edits: VideoWhatIfEdits;
+  jointKind: WhatIfDragJointKind;
+  side: 'left' | 'right' | 'center';
+  /** Ключевой угол на факте, градусы. */
+  beforeDeg: number;
+  /** Ключевой угол после правки, градусы. */
+  afterDeg: number;
+  /** Изменение afterDeg - beforeDeg, градусы. */
+  deltaDeg: number;
+  /** Линейное смещение (для 'bar' и подъёма пятки в 'ankle'), см. */
+  beforeCm?: number;
+  afterCm?: number;
+  deltaCm?: number;
+  /** true, если значение упёрлось в анатомический предел ROM или WHATIF_LIMITS. */
+  clamped: boolean;
+  labelRu: string;
+  labelEn: string;
+}
+
+const DRAG_LABELS: Record<WhatIfDragJointKind, { ru: string; en: string }> = {
+  shoulder: { ru: 'Наклон корпуса (плечо)', en: 'Trunk lean (shoulder)' },
+  elbow: { ru: 'Плечо / отведение локтя', en: 'Shoulder / elbow angle' },
+  wrist: { ru: 'Сгибание локтя (кисть)', en: 'Elbow flexion (wrist)' },
+  hip: { ru: 'Тазобедренный / сдвиг таза', en: 'Hip angle / shift' },
+  knee: { ru: 'Колено / вальгус', en: 'Knee angle / valgus' },
+  ankle: { ru: 'Голеностоп / пятка', en: 'Ankle / heel lift' },
+  torso: { ru: 'Наклон корпуса', en: 'Torso lean' },
+  bar: { ru: 'Положение грифа', en: 'Bar path offset' },
+};
+
+function normalizeDragSide(
+  side: WhatIfDragSide,
+  factNorm: ReadonlyArray<WhatIfPosePoint | null>,
+  jointKind: WhatIfDragJointKind,
+): 'left' | 'right' | 'center' {
+  if (jointKind === 'torso' || jointKind === 'bar') return 'center';
+  if (side === 'left' || side === 'L') return 'left';
+  if (side === 'right' || side === 'R') return 'right';
+  const lIdx =
+    jointKind === 'shoulder'
+      ? IDX.LEFT_SHOULDER
+      : jointKind === 'elbow'
+        ? IDX.LEFT_ELBOW
+        : jointKind === 'wrist'
+          ? IDX.LEFT_WRIST
+          : jointKind === 'hip'
+            ? IDX.LEFT_HIP
+            : jointKind === 'knee'
+              ? IDX.LEFT_KNEE
+              : IDX.LEFT_ANKLE;
+  const rIdx = lIdx + 1;
+  const vl = factNorm[lIdx]?.visibility ?? 0;
+  const vr = factNorm[rIdx]?.visibility ?? 0;
+  return vl >= vr ? 'left' : 'right';
+}
+
+function signedTrunkTiltDeg(top: P2, bottom: P2, facing: number): number {
+  const dx = (top.x - bottom.x) * facing;
+  const dy = -(top.y - bottom.y);
+  if (Math.hypot(dx, dy) < 1e-6) return 0;
+  return (Math.atan2(dx, Math.max(1e-6, dy)) * 180) / Math.PI;
+}
+
+/**
+ * Прямой детерминированный солвер перетаскивания сустава/корпуса/грифа поверх видео (< 0.2 мс).
+ * Переводит целевую точку указателя (нормированные 0..1) в обновлённый `VideoWhatIfEdits`
+ * и живое показание угла (`beforeDeg`, `afterDeg`, `deltaDeg`) без мутации входов.
+ */
+export function computeJointDragEdit(
+  factPose: ReadonlyArray<WhatIfPosePoint> | null | undefined,
+  currentEdits: Partial<VideoWhatIfEdits> | null | undefined,
+  jointKind: WhatIfDragJointKind,
+  side: WhatIfDragSide,
+  targetNormX: number,
+  targetNormY: number,
+  frameDims: WhatIfFrameDims,
+): WhatIfJointDragResult {
+  const base = clampVideoWhatIfEdits(currentEdits);
+  const label = DRAG_LABELS[jointKind] ?? { ru: jointKind, en: jointKind };
+  const width = Number.isFinite(frameDims?.width) && frameDims.width > 0 ? frameDims.width : 1;
+  const height = Number.isFinite(frameDims?.height) && frameDims.height > 0 ? frameDims.height : 1;
+  const cmPerPx =
+    Number.isFinite(frameDims?.cmPerPx) && (frameDims.cmPerPx as number) > 0 ? (frameDims.cmPerPx as number) : 0.25;
+  const plane = frameDims?.plane ?? 'SAGITTAL';
+  const frontal = plane === 'FRONTAL' || plane === 'DIAGONAL' || plane === 'SIDE_FRONT';
+
+  const arr = Array.isArray(factPose) ? factPose : [];
+  const factNorm: Array<WhatIfPosePoint | null> = [];
+  const factPx: Array<P2 | null> = [];
+  for (let i = 0; i < 33; i++) {
+    const p = arr[i];
+    if (isFinitePoint(p)) {
+      factNorm.push(p);
+      factPx.push({ x: p.x * width, y: p.y * height });
+    } else {
+      factNorm.push(null);
+      factPx.push(null);
+    }
+  }
+  const resolvedSide = normalizeDragSide(side, factNorm, jointKind);
+  const noop = (): WhatIfJointDragResult => ({
+    edits: base,
+    jointKind,
+    side: resolvedSide,
+    beforeDeg: 0,
+    afterDeg: 0,
+    deltaDeg: 0,
+    clamped: false,
+    labelRu: label.ru,
+    labelEn: label.en,
+  });
+  if (!Number.isFinite(targetNormX) || !Number.isFinite(targetNormY)) return noop();
+
+  const target: P2 = {
+    x: Math.max(-0.5, Math.min(1.5, targetNormX)) * width,
+    y: Math.max(-0.5, Math.min(1.5, targetNormY)) * height,
+  };
+  const facing = facingDirection(factPx);
+  const isLeft = resolvedSide !== 'right';
+  const shIdx = isLeft ? IDX.LEFT_SHOULDER : IDX.RIGHT_SHOULDER;
+  const elIdx = isLeft ? IDX.LEFT_ELBOW : IDX.RIGHT_ELBOW;
+  const wrIdx = isLeft ? IDX.LEFT_WRIST : IDX.RIGHT_WRIST;
+  const hipIdx = isLeft ? IDX.LEFT_HIP : IDX.RIGHT_HIP;
+  const knIdx = isLeft ? IDX.LEFT_KNEE : IDX.RIGHT_KNEE;
+  const anIdx = isLeft ? IDX.LEFT_ANKLE : IDX.RIGHT_ANKLE;
+  const toeIdx = isLeft ? IDX.LEFT_TOE : IDX.RIGHT_TOE;
+  const hipL = factPx[IDX.LEFT_HIP];
+  const hipR = factPx[IDX.RIGHT_HIP];
+  const shL = factPx[IDX.LEFT_SHOULDER];
+  const shR = factPx[IDX.RIGHT_SHOULDER];
+  const hipMid = hipL && hipR ? mid2(hipL, hipR) : (hipL ?? hipR ?? null);
+  const shMid = shL && shR ? mid2(shL, shR) : (shL ?? shR ?? null);
+
+  const next: VideoWhatIfEdits = { ...base };
+  let beforeDeg = 0;
+  let afterDeg = 0;
+  let beforeCm: number | undefined;
+  let afterCm: number | undefined;
+  let deltaCm: number | undefined;
+  let clamped = false;
+
+  if (jointKind === 'torso' || jointKind === 'shoulder') {
+    if (!hipMid || !shMid) return noop();
+    const factTilt = signedTrunkTiltDeg(shMid, hipMid, facing);
+    const desiredTilt = signedTrunkTiltDeg(target, hipMid, facing);
+    const otherTorso = base.lumbarDeltaDeg + 0.5 * base.pelvicTiltDeg + 0.6 * base.thoracicDeltaDeg;
+    const rawDelta = desiredTilt - factTilt - otherTorso;
+    const lim = WHATIF_LIMITS.torsoLeanDeg;
+    const clampedDelta = Math.max(lim[0], Math.min(lim[1], rawDelta));
+    clamped = Math.abs(clampedDelta - rawDelta) > 0.05;
+    next.torsoLeanDeg = round1(clampedDelta);
+    beforeDeg = round1(factTilt);
+    afterDeg = round1(factTilt + next.torsoLeanDeg + otherTorso);
+  } else if (jointKind === 'elbow') {
+    const sh = factPx[shIdx];
+    const el = factPx[elIdx];
+    const hip = factPx[hipIdx] ?? hipMid;
+    if (!sh || !el || !hip) return noop();
+    const factShoulder = angleAt2(hip, sh, el);
+    const rawTarget = angleAt2(hip, sh, target);
+    const rom = WHATIF_JOINT_ROM_DEG.SHOULDER;
+    const targetRom = Math.max(rom.min, Math.min(rom.max, rawTarget));
+    const rawFlex = targetRom - factShoulder;
+    const lim = WHATIF_LIMITS.shoulderFlexDeg;
+    const clampedFlex = Math.max(lim[0], Math.min(lim[1], rawFlex));
+    clamped = Math.abs(clampedFlex - rawFlex) > 0.05 || Math.abs(targetRom - rawTarget) > 0.05;
+    next.shoulderFlexDeg = round1(clampedFlex);
+    beforeDeg = round1(factShoulder);
+    afterDeg = round1(Math.max(rom.min, Math.min(rom.max, factShoulder + next.shoulderFlexDeg)));
+  } else if (jointKind === 'wrist') {
+    const sh = factPx[shIdx];
+    const el = factPx[elIdx];
+    const wr = factPx[wrIdx];
+    if (!sh || !el || !wr) return noop();
+    const factElbow = angleAt2(sh, el, wr);
+    const rawTarget = angleAt2(sh, el, target);
+    const rom = WHATIF_JOINT_ROM_DEG.ELBOW;
+    const targetRom = Math.max(rom.min, Math.min(rom.max, rawTarget));
+    const rawFlex = factElbow - targetRom;
+    const lim = WHATIF_LIMITS.elbowFlexDeg;
+    const clampedFlex = Math.max(lim[0], Math.min(lim[1], rawFlex));
+    clamped = Math.abs(clampedFlex - rawFlex) > 0.05 || Math.abs(targetRom - rawTarget) > 0.05;
+    next.elbowFlexDeg = round1(clampedFlex);
+    beforeDeg = round1(factElbow);
+    afterDeg = round1(Math.max(rom.min, Math.min(rom.max, factElbow - next.elbowFlexDeg)));
+  } else if (jointKind === 'hip') {
+    const hip = factPx[hipIdx] ?? hipMid;
+    const sh = factPx[shIdx] ?? shMid;
+    const kn = factPx[knIdx];
+    if (!hip || !sh || !kn) return noop();
+    const factHipDeg = angleAt2(sh, hip, kn);
+    const rawShiftCm = (target.x - hip.x) * facing * cmPerPx;
+    const shiftLim = WHATIF_LIMITS.hipShiftCm;
+    const clampedShift = Math.max(shiftLim[0], Math.min(shiftLim[1], rawShiftCm));
+    const shiftClamped = Math.abs(clampedShift - rawShiftCm) > 0.05;
+    next.hipShiftCm = round1(clampedShift);
+    // Вертикальное смещение таза переводим в сгибание ТБС (вниз по экрану = глубже сгибание).
+    const dyCm = (target.y - hip.y) * cmPerPx;
+    const rawFlex = dyCm * 2.0;
+    const flexLim = WHATIF_LIMITS.hipFlexDeg;
+    const rom = WHATIF_JOINT_ROM_DEG.HIP;
+    const clampedFlex = Math.max(flexLim[0], Math.min(flexLim[1], rawFlex));
+    const targetHipAfterFlex = Math.max(rom.min, Math.min(rom.max, factHipDeg - clampedFlex));
+    const finalFlex = factHipDeg - targetHipAfterFlex;
+    next.hipFlexDeg = round1(Math.max(flexLim[0], Math.min(flexLim[1], finalFlex)));
+    clamped =
+      shiftClamped ||
+      Math.abs(clampedFlex - rawFlex) > 0.05 ||
+      Math.abs(targetHipAfterFlex - (factHipDeg - clampedFlex)) > 0.05;
+    const shiftPx = (next.hipShiftCm * facing) / cmPerPx;
+    const shiftedHip = { x: hip.x + shiftPx, y: hip.y };
+    const shiftedSh = { x: sh.x + shiftPx, y: sh.y };
+    const angleAfterShift = angleAt2(shiftedSh, shiftedHip, kn);
+    beforeDeg = round1(factHipDeg);
+    afterDeg = round1(Math.max(rom.min, Math.min(rom.max, angleAfterShift - next.hipFlexDeg)));
+    beforeCm = 0;
+    afterCm = next.hipShiftCm;
+    deltaCm = next.hipShiftCm;
+  } else if (jointKind === 'knee') {
+    const hip = factPx[hipIdx];
+    const kn = factPx[knIdx];
+    const an = factPx[anIdx];
+    if (!hip || !kn || !an) return noop();
+    if (frontal) {
+      const centerX = hipMid ? hipMid.x : hip.x;
+      const sideSign = Math.abs(kn.x - centerX) > 1e-4 ? Math.sign(kn.x - centerX) : isLeft ? -1 : 1;
+      const thighLen = Math.max(1e-3, len2(sub2(kn, hip)));
+      const factOutDeg = (Math.atan2((kn.x - hip.x) * sideSign, Math.max(1e-3, kn.y - hip.y)) * 180) / Math.PI;
+      const targetOutDeg =
+        (Math.atan2((target.x - hip.x) * sideSign, Math.max(1e-3, Math.max(thighLen * 0.1, target.y - hip.y))) * 180) /
+        Math.PI;
+      const rawValgus = factOutDeg - targetOutDeg;
+      const lim = WHATIF_LIMITS.kneeValgusDeg;
+      const clampedValgus = Math.max(lim[0], Math.min(lim[1], rawValgus));
+      clamped = Math.abs(clampedValgus - rawValgus) > 0.05;
+      next.kneeValgusDeg = round1(clampedValgus);
+      beforeDeg = round1(0);
+      afterDeg = next.kneeValgusDeg;
+    } else {
+      const factKnee = angleAt2(hip, kn, an);
+      const rawTarget = angleAt2(hip, target, an);
+      const rom = WHATIF_JOINT_ROM_DEG.KNEE;
+      const targetRom = Math.max(rom.min, Math.min(rom.max, rawTarget));
+      const rawFlex = factKnee - targetRom;
+      const lim = WHATIF_LIMITS.kneeFlexDeg;
+      const clampedFlex = Math.max(lim[0], Math.min(lim[1], rawFlex));
+      clamped = Math.abs(clampedFlex - rawFlex) > 0.05 || Math.abs(targetRom - rawTarget) > 0.05;
+      next.kneeFlexDeg = round1(clampedFlex);
+      beforeDeg = round1(factKnee);
+      afterDeg = round1(Math.max(rom.min, Math.min(rom.max, factKnee - next.kneeFlexDeg)));
+    }
+  } else if (jointKind === 'ankle') {
+    const kn = factPx[knIdx];
+    const an = factPx[anIdx];
+    const toe = factPx[toeIdx];
+    if (!kn || !an) return noop();
+    const rawLiftCm = (an.y - target.y) * cmPerPx;
+    const liftLim = WHATIF_LIMITS.heelLiftCm;
+    const clampedLift = Math.max(liftLim[0], Math.min(liftLim[1], rawLiftCm));
+    next.heelLiftCm = round1(clampedLift);
+    const factAnkle = toe ? angleAt2(kn, an, toe) : verticalDeviationDeg(sub2(an, kn));
+    const targetAnkleRaw = toe ? angleAt2(kn, target, toe) : verticalDeviationDeg(sub2(target, kn));
+    const rom = WHATIF_JOINT_ROM_DEG.ANKLE;
+    const targetAnkleRom = Math.max(rom.min, Math.min(rom.max, targetAnkleRaw));
+    const rawFlex = factAnkle - targetAnkleRom;
+    const flexLim = WHATIF_LIMITS.ankleFlexDeg;
+    const clampedFlex = Math.max(flexLim[0], Math.min(flexLim[1], rawFlex));
+    next.ankleFlexDeg = round1(clampedFlex);
+    clamped =
+      Math.abs(clampedLift - rawLiftCm) > 0.05 ||
+      Math.abs(clampedFlex - rawFlex) > 0.05 ||
+      Math.abs(targetAnkleRom - targetAnkleRaw) > 0.05;
+    beforeDeg = round1(factAnkle);
+    afterDeg = round1(Math.max(rom.min, Math.min(rom.max, factAnkle - next.ankleFlexDeg)));
+    beforeCm = 0;
+    afterCm = next.heelLiftCm;
+    deltaCm = next.heelLiftCm;
+  } else if (jointKind === 'bar') {
+    const wrL = factPx[IDX.LEFT_WRIST];
+    const wrR = factPx[IDX.RIGHT_WRIST];
+    const barRef =
+      frameDims?.barFactPx && Number.isFinite(frameDims.barFactPx.x) && Number.isFinite(frameDims.barFactPx.y)
+        ? frameDims.barFactPx
+        : wrL && wrR
+          ? mid2(wrL, wrR)
+          : (wrL ?? wrR ?? shMid);
+    if (!barRef) return noop();
+    const rawDxCm = (target.x - barRef.x) * cmPerPx;
+    const rawDyCm = (barRef.y - target.y) * cmPerPx;
+    const limX = WHATIF_LIMITS.barOffsetXCm;
+    const limY = WHATIF_LIMITS.barOffsetYCm;
+    next.barOffsetXCm = round1(Math.max(limX[0], Math.min(limX[1], rawDxCm)));
+    next.barOffsetYCm = round1(Math.max(limY[0], Math.min(limY[1], rawDyCm)));
+    clamped = Math.abs(next.barOffsetXCm - rawDxCm) > 0.05 || Math.abs(next.barOffsetYCm - rawDyCm) > 0.05;
+    const origin = hipMid ?? barRef;
+    beforeDeg = round1(signedTrunkTiltDeg(barRef, origin, facing));
+    const newBar = { x: barRef.x + next.barOffsetXCm / cmPerPx, y: barRef.y - next.barOffsetYCm / cmPerPx };
+    afterDeg = round1(signedTrunkTiltDeg(newBar, origin, facing));
+    beforeCm = 0;
+    afterCm = round1(Math.hypot(next.barOffsetXCm, next.barOffsetYCm));
+    deltaCm = afterCm;
+  }
+
+  const finalEdits = clampVideoWhatIfEdits(next);
+  return {
+    edits: finalEdits,
+    jointKind,
+    side: resolvedSide,
+    beforeDeg,
+    afterDeg,
+    deltaDeg: round1(afterDeg - beforeDeg),
+    ...(beforeCm !== undefined ? { beforeCm, afterCm, deltaCm } : {}),
+    clamped,
+    labelRu: label.ru,
+    labelEn: label.en,
+  };
+}
+
+// ── Live 3D Retarget для Split-Screen Ghost + Edited PBR Athlete ───────────
+
+export interface WhatIfRetargetPose {
+  quaternions: Record<string, Quat>;
+  rootOffset: { x: number; y: number; z: number };
+}
+
+export interface WhatIfRetargetBundle {
+  editedRetarget: WhatIfRetargetPose | null;
+  ghostRetarget: WhatIfRetargetPose | null;
+  muscleActivations: Record<string, number>;
+}
+
+const DEFAULT_RETARGET_ANTHRO = defaultAnthropometry({ sex: 'MALE', heightCm: 178, bodyWeightKg: 80 });
+
+function synthesizeModelLandmarksFrom2d(
+  pose: ReadonlyArray<WhatIfPosePoint>,
+  facing: number,
+  frontal: boolean,
+): PoseLandmark[] {
+  const get = (i: number): P2 => {
+    const p = pose[i];
+    return p && isFinitePoint(p) ? { x: p.x, y: p.y } : { x: 0.5, y: 0.5 };
+  };
+  const shL = get(IDX.LEFT_SHOULDER);
+  const shR = get(IDX.RIGHT_SHOULDER);
+  const hipL = get(IDX.LEFT_HIP);
+  const hipR = get(IDX.RIGHT_HIP);
+  const shMid = mid2(shL, shR);
+  const hipMid = mid2(hipL, hipR);
+  const torsoLen = Math.max(0.08, Math.hypot(shMid.x - hipMid.x, shMid.y - hipMid.y));
+  const scale = 0.5 / torsoLen;
+
+  const lateralDefaults: Partial<Record<number, number>> = {
+    [MP.LEFT_SHOULDER]: -0.19,
+    [MP.RIGHT_SHOULDER]: 0.19,
+    [MP.LEFT_ELBOW]: -0.24,
+    [MP.RIGHT_ELBOW]: 0.24,
+    [MP.LEFT_WRIST]: -0.26,
+    [MP.RIGHT_WRIST]: 0.26,
+    [MP.LEFT_HIP]: -0.11,
+    [MP.RIGHT_HIP]: 0.11,
+    [MP.LEFT_KNEE]: -0.11,
+    [MP.RIGHT_KNEE]: 0.11,
+    [MP.LEFT_ANKLE]: -0.11,
+    [MP.RIGHT_ANKLE]: 0.11,
+    [MP.LEFT_HEEL]: -0.11,
+    [MP.RIGHT_HEEL]: 0.11,
+    [MP.LEFT_FOOT_INDEX]: -0.11,
+    [MP.RIGHT_FOOT_INDEX]: 0.11,
+  };
+
+  const out: PoseLandmark[] = [];
+  for (let i = 0; i < 33; i++) {
+    const p = pose[i];
+    const vis = p && typeof p.visibility === 'number' && Number.isFinite(p.visibility) ? p.visibility : 0.9;
+    const dx = (p?.x ?? hipMid.x) - hipMid.x;
+    const dy = hipMid.y - (p?.y ?? hipMid.y);
+    if (frontal) {
+      out.push({
+        x: dx * scale,
+        y: dy * scale,
+        z: 0,
+        visibility: vis,
+        presence: vis,
+      });
+    } else {
+      out.push({
+        x: lateralDefaults[i] ?? 0,
+        y: dy * scale,
+        z: dx * facing * scale,
+        visibility: vis,
+        presence: vis,
+      });
+    }
+  }
+  return out;
+}
+
+function quatMapToRecord(map: Map<string, Quat>): Record<string, Quat> {
+  const out: Record<string, Quat> = {};
+  for (const [k, q] of map) {
+    out[k] = {
+      x: Math.round(q.x * 10000) / 10000,
+      y: Math.round(q.y * 10000) / 10000,
+      z: Math.round(q.z * 10000) / 10000,
+      w: Math.round(q.w * 10000) / 10000,
+    };
+  }
+  return out;
+}
+
+/**
+ * Конвертирует `VideoWhatIfResult` (и опциональные реальные MediaPipe `worldLandmarks` кадра)
+ * в пару кватернионных ретаргетов для `Biomechanics3DView` (`retarget` и `ghostRetarget`)
+ * + карту активации мышц `0..1` для мгновенной синхронизации 3D Heatmap во время правки.
+ */
+export function buildWhatIfRetarget(
+  result: VideoWhatIfResult | null | undefined,
+  factWorldLandmarks?: ReadonlyArray<PoseLandmark> | null,
+): WhatIfRetargetBundle {
+  if (!result || !result.feasible || result.factPose.length < 29 || result.editedPose.length < 29) {
+    return { editedRetarget: null, ghostRetarget: null, muscleActivations: {} };
+  }
+
+  const factPx: Array<P2 | null> = result.factPose.map((p) => (isFinitePoint(p) ? { x: p.x, y: p.y } : null));
+  const facing = facingDirection(factPx);
+  const shL = factPx[IDX.LEFT_SHOULDER];
+  const shR = factPx[IDX.RIGHT_SHOULDER];
+  const hipL = factPx[IDX.LEFT_HIP];
+  const hipR = factPx[IDX.RIGHT_HIP];
+  const shWidth = shL && shR ? Math.abs(shR.x - shL.x) : 0;
+  const frontal = shWidth > 0.08;
+
+  const hasWorld = Array.isArray(factWorldLandmarks) && factWorldLandmarks.length >= 29;
+  const modelFact: PoseLandmark[] = hasWorld
+    ? modelLandmarksFromWorld(factWorldLandmarks as PoseLandmark[])
+    : synthesizeModelLandmarksFrom2d(result.factPose, facing, frontal);
+
+  let modelEdited: PoseLandmark[];
+  if (!result.edited || result.weight <= 0) {
+    modelEdited = modelFact;
+  } else if (hasWorld) {
+    const shMid = shL && shR ? mid2(shL, shR) : null;
+    const hipMid = hipL && hipR ? mid2(hipL, hipR) : null;
+    const torsoLen = shMid && hipMid ? Math.max(0.08, Math.hypot(shMid.x - hipMid.x, shMid.y - hipMid.y)) : 0.25;
+    const scale = 0.5 / torsoLen;
+    modelEdited = modelFact.map((ml, i) => {
+      const fp = result.factPose[i];
+      const ep = result.editedPose[i];
+      if (!fp || !ep || !isFinitePoint(fp) || !isFinitePoint(ep)) return { ...ml };
+      const dx = (ep.x - fp.x) * scale;
+      const dy = (fp.y - ep.y) * scale;
+      return {
+        ...ml,
+        x: frontal ? ml.x + dx : ml.x,
+        y: ml.y + dy,
+        z: frontal ? ml.z : ml.z + dx * facing,
+      };
+    });
+  } else {
+    modelEdited = synthesizeModelLandmarksFrom2d(result.editedPose, facing, frontal);
+  }
+
+  const ghostQuats = retargetPoseToQuaternions(modelFact, { coords: 'MODEL' });
+  const ghostRoot = estimateRootOffsetModel(modelFact, DEFAULT_RETARGET_ANTHRO);
+  const editedQuats =
+    modelEdited === modelFact ? ghostQuats : retargetPoseToQuaternions(modelEdited, { coords: 'MODEL' });
+  const editedRoot =
+    modelEdited === modelFact ? ghostRoot : estimateRootOffsetModel(modelEdited, DEFAULT_RETARGET_ANTHRO);
+
+  const muscleActivations: Record<string, number> = {};
+  let maxAfter = 0;
+  for (const m of result.muscles) {
+    if (Number.isFinite(m.afterPct) && m.afterPct > maxAfter) maxAfter = m.afterPct;
+  }
+  if (maxAfter > 0) {
+    for (const m of result.muscles) {
+      const v = Math.max(0, Math.min(1, m.afterPct / maxAfter));
+      muscleActivations[m.bundleId] = Math.round(v * 1000) / 1000;
+    }
+  }
+
+  return {
+    editedRetarget: {
+      quaternions: quatMapToRecord(editedQuats),
+      rootOffset: {
+        x: round2(editedRoot.x),
+        y: round2(editedRoot.y),
+        z: round2(editedRoot.z),
+      },
+    },
+    ghostRetarget: {
+      quaternions: quatMapToRecord(ghostQuats),
+      rootOffset: {
+        x: round2(ghostRoot.x),
+        y: round2(ghostRoot.y),
+        z: round2(ghostRoot.z),
+      },
+    },
+    muscleActivations,
+  };
+}
+
+// ── Bottom / Mid / Top ROM зоны и кривые по подходу (ТЗ §6.3) ───────────────
+
+export interface WhatIfRomZones {
+  /** Средние относительные доли пучков (%) в нижней трети ROM (0–33%). */
+  bottom: Record<string, number>;
+  /** Средние относительные доли пучков (%) в средней трети ROM (34–66%). */
+  mid: Record<string, number>;
+  /** Средние относительные доли пучков (%) в верхней трети ROM (67–100%). */
+  top: Record<string, number>;
+}
+
+export interface WhatIfRomCurvePoint {
+  phasePct: number;
+  tMs: number;
+  frameIndex: number;
+  sharesAfterPct: Record<string, number>;
+  sharesBeforePct: Record<string, number>;
+  peakMomentNm: number;
+  kneeDeg: number | null;
+  hipDeg: number | null;
+  elbowDeg: number | null;
+}
+
+export interface WhatIfSetProfile {
+  schema: typeof WHATIF_SCHEMA;
+  scope: WhatIfScope;
+  framesUsed: number;
+  romZones: WhatIfRomZones;
+  romZonesFact: WhatIfRomZones;
+  romCurvePoints: WhatIfRomCurvePoint[];
+  peaks: Record<string, { peakPct: number; peakPhasePct: number; deltaFromBaselinePct: number }>;
+  topBundles: Array<{
+    bundleId: string;
+    nameRu: string;
+    groupRu: string;
+    bottomPct: number;
+    midPct: number;
+    topPct: number;
+    meanAfterPct: number;
+    meanDeltaPct: number;
+  }>;
+  noteRu: string;
+}
+
+function normalizeZoneMap(sums: Map<string, number>, count: number): Record<string, number> {
+  if (count <= 0 || sums.size === 0) return {};
+  const avg: Array<[string, number]> = [];
+  let total = 0;
+  for (const [id, sum] of sums) {
+    const v = sum / count;
+    if (v > 0) {
+      avg.push([id, v]);
+      total += v;
+    }
+  }
+  if (total <= 1e-9) return {};
+  const out: Record<string, number> = {};
+  let roundedSum = 0;
+  let topId = avg[0][0];
+  let topVal = -1;
+  for (const [id, v] of avg) {
+    const pct = round1((v / total) * 100);
+    out[id] = pct;
+    roundedSum += pct;
+    if (v > topVal) {
+      topVal = v;
+      topId = id;
+    }
+  }
+  const residual = round1(100 - roundedSum);
+  if (Math.abs(residual) >= 0.05 && topId in out) {
+    out[topId] = round1(out[topId] + residual);
+  }
+  return out;
+}
+
+/**
+ * Профиль подхода What-If по кадрам (ТЗ §6.3): разбивка долей пучков на зоны ROM
+ * Bottom (0–33%) / Mid (34–66%) / Top (67–100%), кривая Bottom→Top и пиковые фазы.
+ * При длинных роликах детерминированно берётся до 25 равномерных кадров.
+ */
+export function computeWhatIfSetProfile(
+  frames: ReadonlyArray<WhatIfFrameContext>,
+  edits: VideoWhatIfEdits,
+  opts: Omit<WhatIfContextInput, 'frame' | 'edits'> = {},
+): WhatIfSetProfile {
+  const scope: WhatIfScope = opts.scope ?? 'set';
+  const list = Array.isArray(frames) ? frames : [];
+  const maxSamples = 25;
+  const indices: number[] = [];
+  if (list.length <= maxSamples) {
+    for (let i = 0; i < list.length; i++) indices.push(i);
+  } else {
+    for (let s = 0; s < maxSamples; s++) {
+      indices.push(Math.round((s * (list.length - 1)) / (maxSamples - 1)));
+    }
+  }
+
+  const zonesAfter = {
+    bottom: new Map<string, number>(),
+    mid: new Map<string, number>(),
+    top: new Map<string, number>(),
+  };
+  const zonesFact = {
+    bottom: new Map<string, number>(),
+    mid: new Map<string, number>(),
+    top: new Map<string, number>(),
+  };
+  const zoneCounts = { bottom: 0, mid: 0, top: 0 };
+  const totalAfter = new Map<string, number>();
+  const totalFact = new Map<string, number>();
+  const peakAfter = new Map<string, { pct: number; phasePct: number }>();
+  const peakFact = new Map<string, number>();
+  const romCurvePoints: WhatIfRomCurvePoint[] = [];
+
+  let framesUsed = 0;
+  for (const idx of indices) {
+    const f = list[idx];
+    if (!f) continue;
+    const res = computeVideoWhatIf({ ...opts, scope, frame: f, edits });
+    if (!res.feasible) continue;
+    framesUsed += 1;
+
+    const rawPhase = Number.isFinite(f.phasePct)
+      ? (f.phasePct as number)
+      : list.length > 1
+        ? (idx / (list.length - 1)) * 100
+        : 50;
+    const phasePct = round1(Math.max(0, Math.min(100, rawPhase)));
+    const bucket: 'bottom' | 'mid' | 'top' = phasePct <= 33 ? 'bottom' : phasePct <= 66 ? 'mid' : 'top';
+    zoneCounts[bucket] += 1;
+
+    const sharesAfterPct: Record<string, number> = {};
+    const sharesBeforePct: Record<string, number> = {};
+    for (const m of res.muscles) {
+      sharesAfterPct[m.bundleId] = m.afterPct;
+      sharesBeforePct[m.bundleId] = m.beforePct;
+      zonesAfter[bucket].set(m.bundleId, (zonesAfter[bucket].get(m.bundleId) ?? 0) + m.afterPct);
+      zonesFact[bucket].set(m.bundleId, (zonesFact[bucket].get(m.bundleId) ?? 0) + m.beforePct);
+      totalAfter.set(m.bundleId, (totalAfter.get(m.bundleId) ?? 0) + m.afterPct);
+      totalFact.set(m.bundleId, (totalFact.get(m.bundleId) ?? 0) + m.beforePct);
+      const prevPeak = peakAfter.get(m.bundleId);
+      if (!prevPeak || m.afterPct > prevPeak.pct) {
+        peakAfter.set(m.bundleId, { pct: m.afterPct, phasePct });
+      }
+      const prevFact = peakFact.get(m.bundleId) ?? 0;
+      if (m.beforePct > prevFact) peakFact.set(m.bundleId, m.beforePct);
+    }
+
+    let peakMomentNm = 0;
+    for (const j of res.joints) {
+      const m = j.momentEditedNm ?? j.momentFactNm ?? 0;
+      if (m > peakMomentNm) peakMomentNm = m;
+    }
+    romCurvePoints.push({
+      phasePct,
+      tMs: f.tMs,
+      frameIndex: f.frameIndex,
+      sharesAfterPct,
+      sharesBeforePct,
+      peakMomentNm: round1(peakMomentNm),
+      kneeDeg: res.angles.edited.kneeLeft ?? res.angles.edited.kneeRight,
+      hipDeg: res.angles.edited.hipLeft ?? res.angles.edited.hipRight,
+      elbowDeg: res.angles.edited.elbowLeft ?? res.angles.edited.elbowRight,
+    });
+  }
+
+  romCurvePoints.sort((a, b) => (a.phasePct !== b.phasePct ? a.phasePct - b.phasePct : a.tMs - b.tMs));
+
+  const romZones: WhatIfRomZones = {
+    bottom: normalizeZoneMap(zonesAfter.bottom, zoneCounts.bottom),
+    mid: normalizeZoneMap(zonesAfter.mid, zoneCounts.mid),
+    top: normalizeZoneMap(zonesAfter.top, zoneCounts.top),
+  };
+  const romZonesFact: WhatIfRomZones = {
+    bottom: normalizeZoneMap(zonesFact.bottom, zoneCounts.bottom),
+    mid: normalizeZoneMap(zonesFact.mid, zoneCounts.mid),
+    top: normalizeZoneMap(zonesFact.top, zoneCounts.top),
+  };
+
+  const peaks: WhatIfSetProfile['peaks'] = {};
+  for (const [id, pk] of peakAfter) {
+    peaks[id] = {
+      peakPct: round1(pk.pct),
+      peakPhasePct: pk.phasePct,
+      deltaFromBaselinePct: round1(pk.pct - (peakFact.get(id) ?? 0)),
+    };
+  }
+
+  const topBundles = WHATIF_MUSCLES.map((def) => {
+    const meanAfterPct = framesUsed > 0 ? round1((totalAfter.get(def.bundleId) ?? 0) / framesUsed) : 0;
+    const meanBeforePct = framesUsed > 0 ? round1((totalFact.get(def.bundleId) ?? 0) / framesUsed) : 0;
+    return {
+      bundleId: def.bundleId,
+      nameRu: def.nameRu,
+      groupRu: def.groupRu,
+      bottomPct: romZones.bottom[def.bundleId] ?? 0,
+      midPct: romZones.mid[def.bundleId] ?? 0,
+      topPct: romZones.top[def.bundleId] ?? 0,
+      meanAfterPct,
+      meanDeltaPct: round1(meanAfterPct - meanBeforePct),
+    };
+  })
+    .filter((b) => b.meanAfterPct > 0 || b.bottomPct > 0 || b.midPct > 0 || b.topPct > 0)
+    .sort((a, b) => b.meanAfterPct - a.meanAfterPct || (a.bundleId < b.bundleId ? -1 : 1))
+    .slice(0, 8);
+
+  return {
+    schema: WHATIF_SCHEMA,
+    scope,
+    framesUsed,
+    romZones,
+    romZonesFact,
+    romCurvePoints,
+    peaks,
+    topBundles,
+    noteRu: WHATIF_NOTE_RU,
+  };
 }

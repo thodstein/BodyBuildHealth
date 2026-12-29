@@ -315,7 +315,7 @@
 
 .bv-whatif-nudges {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 8px;
   min-width: 0;
 }
@@ -329,6 +329,230 @@
   border: 1px solid var(--bv-line, rgba(96, 165, 250, 0.18));
   border-radius: 10px;
   background: rgba(5, 11, 22, 0.45);
+  transition:
+    border-color 0.14s ease,
+    background 0.14s ease;
+}
+
+.bv-whatif-nudge--edited {
+  border-color: rgba(245, 185, 66, 0.65);
+  background: linear-gradient(180deg, rgba(245, 185, 66, 0.12), rgba(5, 11, 22, 0.6));
+}
+
+.bv-whatif-nudge-track {
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(143, 166, 197, 0.18);
+  overflow: hidden;
+}
+
+.bv-whatif-nudge-zero {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(230, 240, 255, 0.5);
+}
+
+.bv-whatif-nudge-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #f5b942);
+}
+
+/* ── Live 3D Sync badge ─────────────────────────────────────────────────── */
+
+.bv-whatif-sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--bv-line, rgba(96, 165, 250, 0.25));
+  background: rgba(7, 17, 31, 0.72);
+  color: var(--bv-muted, #8fa6c5);
+  font-family: var(--bv-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bv-whatif-sync-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+  flex: 0 0 auto;
+}
+
+.bv-whatif-sync-badge--on {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: var(--bv-green-soft, rgba(52, 211, 153, 0.14));
+  color: var(--bv-green, #34d399);
+}
+
+.bv-whatif-sync-badge--on i {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+}
+
+/* ── Kinetic Chain Leaks & ROM Zones ────────────────────────────────────── */
+
+.bv-whatif-leak-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bv-whatif-leak {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  background: rgba(245, 185, 66, 0.1);
+  color: var(--bv-text, #e6f0ff);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.bv-whatif-leak--danger {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.bv-whatif-leak--info {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.bv-whatif-leak-chain {
+  font-family: var(--bv-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 10.5px;
+  color: var(--bv-amber, #f5b942);
+}
+
+.bv-whatif-leak-cue {
+  font-size: 11px;
+  color: var(--bv-cyan, #38bdf8);
+  font-weight: 600;
+}
+
+.bv-whatif-rom-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--bv-muted, #8fa6c5);
+}
+
+.bv-whatif-rom-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bv-whatif-rom-key::before {
+  content: '';
+  width: 10px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.bv-whatif-rom-key--bottom::before {
+  background: #f5b942;
+}
+
+.bv-whatif-rom-key--mid::before {
+  background: #38bdf8;
+}
+
+.bv-whatif-rom-key--top::before {
+  background: #34d399;
+}
+
+.bv-whatif-rom-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bv-whatif-rom-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  border: 1px solid var(--bv-line, rgba(96, 165, 250, 0.18));
+  border-radius: 10px;
+  background: rgba(5, 11, 22, 0.45);
+}
+
+.bv-whatif-rom-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--bv-text, #e6f0ff);
+  overflow-wrap: anywhere;
+}
+
+.bv-whatif-rom-bars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bv-whatif-rom-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 4px;
+  border-radius: 6px;
+  background: rgba(143, 166, 197, 0.12);
+}
+
+.bv-whatif-rom-fill {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.bv-whatif-rom-fill--bottom {
+  background: #f5b942;
+}
+
+.bv-whatif-rom-fill--mid {
+  background: #38bdf8;
+}
+
+.bv-whatif-rom-fill--top {
+  background: #34d399;
+}
+
+.bv-whatif-rom-bar em {
+  font-style: normal;
+  font-family: var(--bv-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 10px;
+  color: var(--bv-muted, #8fa6c5);
+}
+
+.bv-whatif-row--edited {
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 185, 66, 0.42);
+  background: rgba(245, 185, 66, 0.08);
+}
+
+.bv-whatif-row--edited .bv-whatif-row-val {
+  color: var(--bv-amber, #f5b942);
 }
 
 .bv-whatif-nudge-label {
@@ -758,10 +982,133 @@
   pointer-events: none;
 }
 
+.bv-scene-whatif-handle--minor {
+  fill: rgba(56, 189, 248, 0.22);
+  stroke: #38bdf8;
+  stroke-width: 1.9;
+}
+
 .bv-scene-whatif-handle:hover,
 .bv-scene-whatif-handle--drag {
   fill: rgba(245, 185, 66, 0.5);
   stroke: #fde68a;
+}
+
+.bv-whatif-torso-handle {
+  fill: rgba(56, 189, 248, 0.28);
+  stroke: #38bdf8;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.bv-whatif-torso-handle--drag {
+  fill: rgba(245, 185, 66, 0.55);
+  stroke: #fde68a;
+}
+
+.bv-whatif-bar-handle {
+  fill: rgba(245, 185, 66, 0.35);
+  stroke: #f5b942;
+  stroke-width: 2.4;
+  pointer-events: none;
+}
+
+.bv-whatif-bar-handle--drag {
+  fill: rgba(245, 185, 66, 0.65);
+  stroke: #fde68a;
+}
+
+.bv-whatif-bar-delta {
+  stroke: rgba(245, 185, 66, 0.72);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.bv-whatif-spline-base {
+  fill: none;
+  stroke: rgba(230, 240, 255, 0.35);
+  stroke-width: 1.8;
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+
+.bv-whatif-spline-edited {
+  fill: none;
+  stroke: #fbbf24;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.5));
+  pointer-events: none;
+}
+
+.bv-whatif-spline-node {
+  fill: rgba(14, 165, 233, 0.85);
+  stroke: #fde68a;
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
+.bv-whatif-spline-node--drag {
+  fill: #f5b942;
+  stroke: #ffffff;
+  stroke-width: 2.2;
+}
+
+/* ── Live angle arcs ────────────────────────────────────────────────────── */
+
+.bv-whatif-arc {
+  pointer-events: none;
+}
+
+.bv-whatif-arc-ghost {
+  fill: none;
+  stroke: rgba(230, 240, 255, 0.55);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 3;
+}
+
+.bv-whatif-arc-wedge--cyan {
+  fill: rgba(56, 189, 248, 0.24);
+}
+
+.bv-whatif-arc-wedge--amber {
+  fill: rgba(245, 185, 66, 0.3);
+}
+
+.bv-whatif-arc-wedge--neutral {
+  fill: rgba(148, 163, 184, 0.2);
+}
+
+.bv-whatif-arc-line--cyan {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 2.2;
+}
+
+.bv-whatif-arc-line--amber {
+  fill: none;
+  stroke: #f5b942;
+  stroke-width: 2.4;
+}
+
+.bv-whatif-arc-line--neutral {
+  fill: none;
+  stroke: #cbd5e1;
+  stroke-width: 1.8;
+}
+
+.bv-whatif-arc-pill {
+  fill: rgba(5, 11, 22, 0.92);
+  stroke: rgba(245, 185, 66, 0.72);
+  stroke-width: 1.2;
+}
+
+.bv-whatif-arc-text {
+  fill: #f8fafc;
+  font-family: var(--bv-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 11px;
+  font-weight: 800;
 }
 
 /* ── Малые экраны ───────────────────────────────────────────────────────── */
@@ -775,6 +1122,12 @@
     grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   }
 
+  .bv-whatif-nudges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 350px) {
   .bv-whatif-nudges {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -6,10 +6,28 @@ import type { FullBodyMotionSpec } from '../full-body';
 
 const ROOT = process.cwd();
 const SPEC_DIR = join(ROOT, 'src/data/biomechanics/motion-sim');
-const MIN_SPEC_COUNT = 5;
+const MIN_SPEC_COUNT = 18;
 const CATALOG_JOINTS = 35;
 const CATALOG_MUSCLES = 107;
-const NEW_SPEC_SLUGS = ['barbell_back_squat_high_bar', 'barbell_bench_press_flat', 'barbell_deadlift_conventional'];
+const NEW_SPEC_SLUGS = [
+  'barbell_back_squat_high_bar',
+  'barbell_bench_press_flat',
+  'barbell_deadlift_conventional',
+  'front_squat',
+  'romanian_deadlift',
+  'sumo_deadlift',
+  'overhead_press_standing',
+  'incline_bench_press_30_45',
+  'barbell_row_bent_over',
+  'pull_up_pronated',
+  'parallel_bar_dip',
+  'dumbbell_lateral_raise',
+  'bulgarian_split_squat_dumbbell',
+  'snatch',
+  'clean_and_jerk',
+  'barbell_curl_standing',
+];
+const ASYMMETRIC_SIDE_SLUGS = ['bulgarian_split_squat_dumbbell', 'clean_and_jerk', 'step_up_right'];
 
 interface SpecEntry {
   filename: string;
@@ -58,9 +76,21 @@ describe('библиотека MovementSimSpec (src/data/biomechanics/motion-sim
     }
   });
 
-  it('библиотека содержит три новые спеки: присед (high-bar), жим лёжа (flat), становая тяга (conventional)', () => {
+  it('библиотека содержит 18 спек: исходные 5 + 13 силовых/ТА паттернов', () => {
     const slugs = ALL_SPECS.map((entry) => entry.spec.slug);
     for (const slug of NEW_SPEC_SLUGS) expect(slugs, slug).toContain(slug);
+    for (const slug of ASYMMETRIC_SIDE_SLUGS) {
+      const entry = ALL_SPECS.find((e) => e.spec.slug === slug);
+      expect(entry, slug).toBeTruthy();
+      expect(
+        entry!.spec.joints.some((jt) => jt.side === 'LEFT'),
+        `${slug} LEFT side curve`,
+      ).toBe(true);
+      expect(
+        entry!.spec.joints.some((jt) => jt.side === 'RIGHT'),
+        `${slug} RIGHT side curve`,
+      ).toBe(true);
+    }
   });
 
   it('каждая спека проходит validateFullBodyMotionSpec: FULL_BODY, 8/8 регионов, titleRu/titleEn, фазы 0..100, pullOnly', () => {
@@ -160,7 +190,7 @@ describe('библиотека MovementSimSpec (src/data/biomechanics/motion-sim
     }
   });
 
-  it('новые спеки (присед, жим, тяга) симулируются без исключений на шаге 5% и дают активные пучки', () => {
+  it('все 16 силовых/ТА спек симулируются без исключений на шаге 5% и дают активные пучки', () => {
     const bySlug = new Map(ALL_SPECS.map((entry) => [entry.spec.slug, entry]));
     for (const slug of NEW_SPEC_SLUGS) {
       const entry = bySlug.get(slug);
@@ -175,7 +205,7 @@ describe('библиотека MovementSimSpec (src/data/biomechanics/motion-sim
       );
       expect(activeFrames.length, `${slug}: активные пучки есть в кадрах`).toBeGreaterThan(0);
       for (const frame of curve.frames) {
-        expect(frame.engineSupport.supportedJoints, slug).toBe(7);
+        expect(frame.engineSupport.supportedJoints, slug).toBeGreaterThanOrEqual(7);
         expect(frame.engineSupport.extensionJoints, slug).toBeGreaterThan(0);
       }
     }

@@ -2126,7 +2126,10 @@ function buildAnatomyAndManifest() {
 }
 
 // ── Загрузчик MIT gym3d оборудования из public/biomechanics/talktofit/equipment/ ──
-function loadGym3dPrims(name, { rotateZNeg90 = false, simplifyFactor = 1.0, steelTex, rubberTex, glb }) {
+function loadGym3dPrims(
+  name,
+  { rotateZNeg90 = false, offset = [0, 0, 0], simplifyFactor = 1.0, steelTex, rubberTex, glb },
+) {
   const dir = join(root, 'public/biomechanics/talktofit/equipment');
   const metaPath = join(dir, `${name}.json`);
   const binPath = join(dir, `${name}.bin`);
@@ -2155,6 +2158,14 @@ function loadGym3dPrims(name, { rotateZNeg90 = false, simplifyFactor = 1.0, stee
       const ny = rawNrm[i + 1];
       rawNrm[i] = ny;
       rawNrm[i + 1] = -nx;
+    }
+  }
+
+  if (offset[0] !== 0 || offset[1] !== 0 || offset[2] !== 0) {
+    for (let i = 0; i < rawPos.length; i += 3) {
+      rawPos[i] += offset[0];
+      rawPos[i + 1] += offset[1];
+      rawPos[i + 2] += offset[2];
     }
   }
 
@@ -2193,6 +2204,30 @@ function loadGym3dPrims(name, { rotateZNeg90 = false, simplifyFactor = 1.0, stee
     const slice = new Uint32Array(cnt);
     for (let i = 0; i < cnt; i++) slice[i] = rawIdx[cursor + i];
     cursor += cnt;
+    // Исправляем инвертированный обход треугольников по согласованию с исходными нормалями
+    // (в ряде set-* мешей TalkToFit часть зеркальных/фасочных граней имеет обратный порядок вершин).
+    for (let i = 0; i < slice.length; i += 3) {
+      const ia = slice[i] * 3;
+      const ib = slice[i + 1] * 3;
+      const ic = slice[i + 2] * 3;
+      const e1x = rawPos[ib] - rawPos[ia];
+      const e1y = rawPos[ib + 1] - rawPos[ia + 1];
+      const e1z = rawPos[ib + 2] - rawPos[ia + 2];
+      const e2x = rawPos[ic] - rawPos[ia];
+      const e2y = rawPos[ic + 1] - rawPos[ia + 1];
+      const e2z = rawPos[ic + 2] - rawPos[ia + 2];
+      const cx = e1y * e2z - e1z * e2y;
+      const cy = e1z * e2x - e1x * e2z;
+      const cz = e1x * e2y - e1y * e2x;
+      const nx = rawNrm[ia] + rawNrm[ib] + rawNrm[ic];
+      const ny = rawNrm[ia + 1] + rawNrm[ib + 1] + rawNrm[ic + 1];
+      const nz = rawNrm[ia + 2] + rawNrm[ib + 2] + rawNrm[ic + 2];
+      if (cx * nx + cy * ny + cz * nz < 0) {
+        const tmp = slice[i + 1];
+        slice[i + 1] = slice[i + 2];
+        slice[i + 2] = tmp;
+      }
+    }
     const compacted = compactMesh(rawPos, rawNrm, null, null, slice);
     let finalGeo = compacted;
     const triCount = compacted.indices.length / 3;
@@ -2359,6 +2394,235 @@ function buildEquipmentGlb() {
       ]),
     );
   }
+
+  // Тренажёр вертикальной тяги (MIT gym3d: рама + встроенный стек + рукоять тяги, сиденье по X = 0, лицом +Z).
+  addNode(
+    'equip_lat_pulldown',
+    g.addStaticMultiPrimMesh('equip_lat_pulldown', [
+      ...loadGym3dPrims('gym-lat-pulldown', {
+        offset: [0, 0, 0.1],
+        simplifyFactor: 0.42,
+        steelTex,
+        rubberTex,
+        glb: g,
+      }),
+      ...loadGym3dPrims('gym-lat-pulldown-2', {
+        offset: [0, 0, 0.1],
+        simplifyFactor: 0.72,
+        steelTex,
+        rubberTex,
+        glb: g,
+      }),
+    ]),
+  );
+
+  // Тренажёр разгибания ног сидя (MIT gym3d: рама + валик голени, сиденье по X = 0, лицом +Z).
+  addNode(
+    'equip_leg_extension',
+    g.addStaticMultiPrimMesh('equip_leg_extension', [
+      ...loadGym3dPrims('gym-leg-extension', {
+        offset: [-0.26, 0, -0.18],
+        simplifyFactor: 0.42,
+        steelTex,
+        rubberTex,
+        glb: g,
+      }),
+      ...loadGym3dPrims('gym-leg-extension-2', {
+        offset: [-0.26, 0, -0.18],
+        simplifyFactor: 0.56,
+        steelTex,
+        rubberTex,
+        glb: g,
+      }),
+    ]),
+  );
+
+  // Тренажёр сгибания ног сидя (MIT gym3d: рама + валик голени, сиденье по X = 0, лицом +Z).
+  addNode(
+    'equip_seated_leg_curl',
+    g.addStaticMultiPrimMesh('equip_seated_leg_curl', [
+      ...loadGym3dPrims('gym-seated-leg-curl', {
+        offset: [-0.27, 0, -0.09],
+        simplifyFactor: 0.42,
+        steelTex,
+        rubberTex,
+        glb: g,
+      }),
+      ...loadGym3dPrims('gym-seated-leg-curl-2', {
+        offset: [-0.27, 0, -0.09],
+        simplifyFactor: 0.56,
+        steelTex,
+        rubberTex,
+        glb: g,
+      }),
+    ]),
+  );
+
+  // Тренажёр сгибания ног лёжа (MIT gym3d: рама + валик голени, скамья по X = 0, голова к -Z, стопы к +Z).
+  addNode(
+    'equip_lying_leg_curl',
+    g.addStaticMultiPrimMesh('equip_lying_leg_curl', [
+      ...loadGym3dPrims('gym-lying-leg-curl', {
+        offset: [-0.22, 0, 0.08],
+        simplifyFactor: 0.42,
+        steelTex,
+        rubberTex,
+        glb: g,
+      }),
+      ...loadGym3dPrims('gym-lying-leg-curl-2', {
+        offset: [-0.22, 0, 0.08],
+        simplifyFactor: 0.56,
+        steelTex,
+        rubberTex,
+        glb: g,
+      }),
+    ]),
+  );
+
+  // Турник / рама для подтягиваний (MIT gym3d set-f331f18d1313 + резиновые опорные башмаки и хватные накладки).
+  {
+    const gripMat = g.addMaterial('pullup_grip_rubber', [0.09, 0.1, 0.13], 0.78, 0.05, {
+      normalTexture: rubberTex,
+      normalScale: 0.65,
+      doubleSided: false,
+    });
+    const footCaps = mergeStaticParts([
+      createBeveledRectMesh(0.11, 0.026, 0.14, 0.008, [-0.82, 0.013, -0.45], 2),
+      createBeveledRectMesh(0.11, 0.026, 0.14, 0.008, [-0.82, 0.013, 0.45], 2),
+      createBeveledRectMesh(0.11, 0.026, 0.14, 0.008, [0.82, 0.013, -0.45], 2),
+      createBeveledRectMesh(0.11, 0.026, 0.14, 0.008, [0.82, 0.013, 0.45], 2),
+    ]);
+    const gripSleeves = mergeStaticParts([
+      createTubeBetween([-0.54, 2.3, 0], [-0.2, 2.3, 0], 0.019, 18),
+      createTubeBetween([0.2, 2.3, 0], [0.54, 2.3, 0], 0.019, 18),
+    ]);
+    addNode(
+      'equip_pullup_rig',
+      g.addStaticMultiPrimMesh('equip_pullup_rig', [
+        ...loadGym3dPrims('set-f331f18d1313', { simplifyFactor: 1.0, steelTex, rubberTex, glb: g }),
+        { ...mergeStaticParts([footCaps, gripSleeves]), material: gripMat, uvScale: 5.0 },
+      ]),
+    );
+  }
+
+  // Брусья для отжиманий (MIT gym3d set-bbde0495e11c + опорные башмаки и накладки рукоятей).
+  {
+    const gripMat = g.addMaterial('dip_grip_rubber', [0.09, 0.1, 0.13], 0.78, 0.05, {
+      normalTexture: rubberTex,
+      normalScale: 0.65,
+      doubleSided: false,
+    });
+    const footCaps = mergeStaticParts([
+      createBeveledRectMesh(0.085, 0.024, 0.12, 0.007, [-0.305, 0.012, -0.22], 2),
+      createBeveledRectMesh(0.085, 0.024, 0.12, 0.007, [0.305, 0.012, -0.22], 2),
+      createBeveledRectMesh(0.085, 0.024, 0.12, 0.007, [-0.305, 0.012, 0.63], 2),
+      createBeveledRectMesh(0.085, 0.024, 0.12, 0.007, [0.305, 0.012, 0.63], 2),
+    ]);
+    const handleSleeves = mergeStaticParts([
+      createTubeBetween([-0.298, 1.2, -0.08], [-0.298, 1.2, 0.44], 0.023, 18),
+      createTubeBetween([0.298, 1.2, -0.08], [0.298, 1.2, 0.44], 0.023, 18),
+    ]);
+    addNode(
+      'equip_dip_station',
+      g.addStaticMultiPrimMesh('equip_dip_station', [
+        ...loadGym3dPrims('set-bbde0495e11c', { simplifyFactor: 1.0, steelTex, rubberTex, glb: g }),
+        { ...mergeStaticParts([footCaps, handleSleeves]), material: gripMat, uvScale: 5.0 },
+      ]),
+    );
+  }
+
+  // Плинты для тяги с блоков (пара фанерных тумб под блины штанги при x = ±0.68 м, высота 0.20 м).
+  {
+    const plyWoodMat = g.addMaterial('pull_block_hardwood', [0.64, 0.47, 0.3], 0.66, 0.02, {
+      normalTexture: rubberTex,
+      normalScale: 0.28,
+      doubleSided: false,
+    });
+    const topRubberMat = g.addMaterial('pull_block_rubber_deck', [0.09, 0.1, 0.13], 0.84, 0.04, {
+      normalTexture: rubberTex,
+      normalScale: 0.62,
+      doubleSided: false,
+    });
+    const rimSteelMat = g.addMaterial('pull_block_collar_steel', [0.58, 0.62, 0.68], 0.34, 0.78, {
+      normalTexture: steelTex,
+      normalScale: 0.32,
+      doubleSided: false,
+    });
+    const woodParts = [];
+    const topParts = [];
+    const steelParts = [];
+    for (const sx of [-1, 1]) {
+      const cx = sx * 0.68;
+      woodParts.push(createBeveledRectMesh(0.42, 0.172, 0.56, 0.014, [cx, 0.086, 0], 2));
+      topParts.push(createBeveledRectMesh(0.43, 0.028, 0.57, 0.008, [cx, 0.186, 0], 2));
+      // Боковые упоры для блина, чтобы гриф не скатывался.
+      topParts.push(createBeveledRectMesh(0.42, 0.024, 0.045, 0.008, [cx, 0.21, -0.255], 1));
+      topParts.push(createBeveledRectMesh(0.42, 0.024, 0.045, 0.008, [cx, 0.21, 0.255], 1));
+      // Стальные уголки и скобы-ручки.
+      steelParts.push(createBeveledRectMesh(0.44, 0.014, 0.58, 0.004, [cx, 0.17, 0], 1));
+      steelParts.push(createTubeBetween([cx + sx * 0.215, 0.09, -0.09], [cx + sx * 0.215, 0.09, 0.09], 0.01, 12));
+    }
+    addNode(
+      'equip_pull_blocks',
+      g.addStaticMultiPrimMesh('equip_pull_blocks', [
+        { ...mergeStaticParts(woodParts), material: plyWoodMat, uvScale: 2.8 },
+        { ...mergeStaticParts(topParts), material: topRubberMat, uvScale: 4.5 },
+        { ...mergeStaticParts(steelParts), material: rimSteelMat, uvScale: 4.0 },
+      ]),
+    );
+  }
+
+  // Брусок / накладка для жима с доски (board press pad, низ на y = 0, верх на y = 0.095 м).
+  {
+    const hardwoodMat = g.addMaterial('board_press_hardwood', [0.68, 0.5, 0.32], 0.62, 0.02, {
+      normalTexture: rubberTex,
+      normalScale: 0.24,
+      doubleSided: false,
+    });
+    const foamMat = g.addMaterial('board_press_foam', [0.12, 0.15, 0.22], 0.78, 0.04, {
+      normalTexture: rubberTex,
+      normalScale: 0.55,
+      doubleSided: false,
+    });
+    const strapMat = g.addMaterial('board_press_strap', [0.76, 0.24, 0.2], 0.68, 0.06, {
+      normalTexture: rubberTex,
+      normalScale: 0.4,
+      doubleSided: false,
+    });
+    const baseDeck = createBeveledRectMesh(0.44, 0.04, 0.19, 0.012, [0, 0.02, 0], 3);
+    const upperDeck = createBeveledRectMesh(0.42, 0.032, 0.175, 0.01, [0, 0.079, 0], 2);
+    const foamCore = createBeveledRectMesh(0.43, 0.027, 0.184, 0.008, [0, 0.052, 0], 2);
+    const straps = mergeStaticParts([
+      createBeveledRectMesh(0.038, 0.096, 0.198, 0.006, [-0.14, 0.048, 0], 1),
+      createBeveledRectMesh(0.038, 0.096, 0.198, 0.006, [0.14, 0.048, 0], 1),
+    ]);
+    addNode(
+      'equip_board_press_pad',
+      g.addStaticMultiPrimMesh('equip_board_press_pad', [
+        { ...mergeStaticParts([baseDeck, upperDeck]), material: hardwoodMat, uvScale: 3.5 },
+        { ...foamCore, material: foamMat, uvScale: 5.0 },
+        { ...straps, material: strapMat, uvScale: 4.5 },
+      ]),
+    );
+  }
+
+  // Платформа для тяги с дефицита (MIT gym3d set-80fe917c8cc7, высота 0.07 м).
+  addNode(
+    'equip_deficit_platform',
+    g.addStaticMultiPrimMesh(
+      'equip_deficit_platform',
+      loadGym3dPrims('set-80fe917c8cc7', { simplifyFactor: 1.0, steelTex, rubberTex, glb: g }),
+    ),
+  );
+
+  // Опорная тумба для болгарских сплит-приседаний (MIT gym3d set-f3863c4833b2, верх 0.427 м).
+  addNode(
+    'equip_split_squat_stand',
+    g.addStaticMultiPrimMesh(
+      'equip_split_squat_stand',
+      loadGym3dPrims('set-f3863c4833b2', { simplifyFactor: 1.0, steelTex, rubberTex, glb: g }),
+    ),
+  );
 
   return g.toGlb();
 }

@@ -36,6 +36,23 @@ import './BiomechanicsVideoWhatIfPanel.css';
 /** Числовые поля VideoWhatIfEdits (всё, кроме массива узлов сплайна и булева флага замкнутой цепи). */
 export type WhatIfEditNumericKey = Exclude<keyof VideoWhatIfEdits, 'barPathNodes' | 'closedChainIk'>;
 
+export interface WhatIfRomZonesView {
+  bottom: Record<string, number>;
+  mid: Record<string, number>;
+  top: Record<string, number>;
+}
+
+export interface WhatIfKineticLeakView {
+  id: string;
+  rootCauseRu: string;
+  rootCauseEn: string;
+  chainRu?: string;
+  chainEn?: string;
+  cueRu?: string;
+  cueEn?: string;
+  severity: 'warning' | 'danger' | 'info';
+}
+
 export interface BiomechanicsVideoWhatIfPanelProps {
   result: VideoWhatIfResult;
   edits: VideoWhatIfEdits;
@@ -59,6 +76,12 @@ export interface BiomechanicsVideoWhatIfPanelProps {
   frameIndex: number;
   totalFrames: number;
   exerciseName: string;
+  /** Разбивка долей пучков по зонам амплитуды Bottom / Mid / Top (от @video-engine). Опционально. */
+  romZones?: WhatIfRomZonesView | null;
+  /** Утечки кинетической цепи (от detectKineticChainLeaks). Опционально. */
+  kineticChainLeaks?: ReadonlyArray<WhatIfKineticLeakView> | null;
+  /** Индикатор живой синхронизации правок с 3D PBR Ghost в Split-Screen. Опционально. */
+  live3dSynced?: boolean;
 }
 
 const SCOPES: ReadonlyArray<{ id: WhatIfScope; label: string }> = [
@@ -125,15 +148,38 @@ const GROUP_TITLE: Record<ParamGroup, string> = {
 
 const GROUP_ORDER: readonly ParamGroup[] = ['joints', 'lower', 'equipment'];
 
-/** Ключевые суставы для крупных кнопок ± (дублируют drag-хэндлы сцены для клавиатуры/касания). */
-const QUICK_NUDGES: ReadonlyArray<{ id: 'elbow' | 'knee' | 'hip'; param: WhatIfEditNumericKey; label: string }> = [
-  { id: 'elbow', param: 'elbowFlexDeg', label: 'Локоть' },
-  { id: 'knee', param: 'kneeFlexDeg', label: 'Колено' },
-  { id: 'hip', param: 'hipFlexDeg', label: 'ТБС' },
+/** Ключевые регионы для крупных кнопок ± (дублируют drag-хэндлы сцены для клавиатуры/касания). */
+const QUICK_NUDGES: ReadonlyArray<{
+  id: 'elbow' | 'knee' | 'hip' | 'shoulder' | 'torso' | 'ankle' | 'barX' | 'barY';
+  param: WhatIfEditNumericKey;
+  label: string;
+  step: number;
+  unit: string;
+}> = [
+  { id: 'elbow', param: 'elbowFlexDeg', label: 'Локоть', step: 5, unit: '°' },
+  { id: 'shoulder', param: 'shoulderFlexDeg', label: 'Плечо', step: 5, unit: '°' },
+  { id: 'torso', param: 'torsoLeanDeg', label: 'Корпус', step: 5, unit: '°' },
+  { id: 'hip', param: 'hipFlexDeg', label: 'ТБС', step: 5, unit: '°' },
+  { id: 'knee', param: 'kneeFlexDeg', label: 'Колено', step: 5, unit: '°' },
+  { id: 'ankle', param: 'ankleFlexDeg', label: 'Голеностоп', step: 5, unit: '°' },
+  { id: 'barX', param: 'barOffsetXCm', label: 'Гриф X', step: 1, unit: 'см' },
+  { id: 'barY', param: 'barOffsetYCm', label: 'Гриф Y', step: 1, unit: 'см' },
 ];
 
 const BAR_NODE_SLOTS = [0, 1, 2] as const;
-const QUICK_NUDGE_STEP = 5;
+
+function isParamEdited(def: ParamDef, value: number): boolean {
+  if (!Number.isFinite(value)) return false;
+  if (def.key === 'gripWidthRatio') return Math.abs(value - 1) > 0.005;
+  if (def.key === 'romPct') return Math.abs(value - 100) > 0.5;
+  return Math.abs(value) > 0.05;
+}
+
+function sliderPercent(key: WhatIfEditNumericKey, value: number): number {
+  const [lo, hi] = limitsOf(key);
+  if (hi <= lo || !Number.isFinite(value)) return 50;
+  return Math.max(0, Math.min(100, ((value - lo) / (hi - lo)) * 100));
+}
 
 const JOINT_RU: Record<string, string> = {
   ELBOW: 'Локоть',
@@ -276,6 +322,9 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
   frameIndex,
   totalFrames,
   exerciseName,
+  romZones = null,
+  kineticChainLeaks = null,
+  live3dSynced = false,
 }) => {
   const { locale, L } = useBiomechT();
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -317,6 +366,17 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
               : result.scope === 'phase'
                 ? L(`фаза · вес ${result.weight.toFixed(2)}`, `phase · weight ${result.weight.toFixed(2)}`)
                 : L('весь подход')}
+          </span>
+          <span
+            className={live3dSynced ? 'bv-whatif-sync-badge bv-whatif-sync-badge--on' : 'bv-whatif-sync-badge'}
+            data-testid="whatif-live3d-badge"
+            title={whatifUiEn(
+              locale,
+              'Доступно во вкладке «3D Split-Screen» — правки углов мгновенно вращают 3D Ghost и обновляют Heatmap.',
+            )}
+          >
+            <i aria-hidden="true" />
+            {whatifUiEn(locale, live3dSynced ? '3D Ghost синхр.' : '3D Split-Screen готов')}
           </span>
         </div>
         <div className="bv-whatif-exercise">
@@ -453,47 +513,66 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
         </div>
       </div>
 
-      {/* ── Быстрые кнопки ± для ключевых суставов (дубль drag-хэндлов сцены) ── */}
+      {/* ── Быстрые кнопки ± для всех ключевых регионов (дубль drag-хэндлов сцены) ── */}
       <div className="bv-whatif-card">
-        <div className="bv-whatif-card-title">
-          {L(`Ключевые суставы · шаг ${QUICK_NUDGE_STEP}°`, `Key joints · step ${QUICK_NUDGE_STEP}°`)}
-        </div>
+        <div className="bv-whatif-card-title">{whatifUiEn(locale, 'Ключевые регионы · быстрый сдвиг')}</div>
         <div className="bv-whatif-nudges" role="group" aria-label={L('Быстрая правка суставов')}>
           {QUICK_NUDGES.map((q) => {
             const lim = limitsOf(q.param);
             const value = edits[q.param];
             const qLabel = whatifUiEn(locale, q.label);
+            const def = PARAMS.find((p) => p.key === q.param) as ParamDef;
+            const unitTxt = biomechT(locale, q.unit);
+            const edited = isParamEdited(def, value);
+            const pct = sliderPercent(q.param, value);
+            const zeroPct = sliderPercent(q.param, 0);
+            const leftPct = Math.min(pct, zeroPct);
+            const widthPct = Math.abs(pct - zeroPct);
             return (
-              <div key={q.id} className="bv-whatif-nudge">
+              <div
+                key={q.id}
+                className={edited ? 'bv-whatif-nudge bv-whatif-nudge--edited' : 'bv-whatif-nudge'}
+                data-edited={edited ? 'true' : 'false'}
+              >
                 <span className="bv-whatif-nudge-label">
-                  {qLabel} <b>{fmtParamValue(PARAMS.find((p) => p.key === q.param) as ParamDef, value, locale)}</b>
+                  <span>{qLabel}</span>
+                  <b>{fmtParamValue(def, value, locale)}</b>
                 </span>
+                <div className="bv-whatif-nudge-track" aria-hidden="true">
+                  <span className="bv-whatif-nudge-zero" style={{ left: `${zeroPct.toFixed(1)}%` }} />
+                  <span
+                    className="bv-whatif-nudge-fill"
+                    style={{ left: `${leftPct.toFixed(1)}%`, width: `${widthPct.toFixed(1)}%` }}
+                  />
+                </div>
                 <div className="bv-whatif-nudge-btns">
                   <button
                     type="button"
                     className="bv-whatif-btn bv-whatif-btn--ghost bv-whatif-step"
                     data-testid={`whatif-nudge-${q.id}-minus`}
                     aria-label={L(
-                      `${q.label}: разогнуть на ${QUICK_NUDGE_STEP}°`,
-                      `${qLabel}: extend by ${QUICK_NUDGE_STEP}°`,
+                      `${q.label}: уменьшить на ${q.step}${q.unit}`,
+                      `${qLabel}: decrease by ${q.step} ${unitTxt}`,
                     )}
                     disabled={value <= lim[0]}
-                    onClick={() => onNudge(q.param, -QUICK_NUDGE_STEP)}
+                    onClick={() => onNudge(q.param, -q.step)}
                   >
-                    −{QUICK_NUDGE_STEP}°
+                    −{q.step}
+                    {q.unit === '°' ? '°' : ''}
                   </button>
                   <button
                     type="button"
                     className="bv-whatif-btn bv-whatif-btn--amber bv-whatif-step"
                     data-testid={`whatif-nudge-${q.id}-plus`}
                     aria-label={L(
-                      `${q.label}: согнуть на ${QUICK_NUDGE_STEP}°`,
-                      `${qLabel}: flex by ${QUICK_NUDGE_STEP}°`,
+                      `${q.label}: увеличить на ${q.step}${q.unit}`,
+                      `${qLabel}: increase by ${q.step} ${unitTxt}`,
                     )}
                     disabled={value >= lim[1]}
-                    onClick={() => onNudge(q.param, QUICK_NUDGE_STEP)}
+                    onClick={() => onNudge(q.param, q.step)}
                   >
-                    +{QUICK_NUDGE_STEP}°
+                    +{q.step}
+                    {q.unit === '°' ? '°' : ''}
                   </button>
                 </div>
               </div>
@@ -503,10 +582,91 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
         <div className="bv-whatif-hint">
           {whatifUiEn(
             locale,
-            'Хэндлы локтей/коленей/ТБС на сцене перетаскиваются мышью или касанием (+ = сгибание); те же углы доступны слайдерами ниже и с клавиатуры.',
+            'Хэндлы всех суставов (плечо/локоть/кисть/ТБС/колено/голеностоп), корпуса, грифа и узлов сплайна на сцене перетаскиваются мышью или касанием; дуга и лупа 2× показывают точный угол в реальном времени.',
           )}
         </div>
       </div>
+
+      {/* ── Диагностика утечек кинетической цепи (опционально) ── */}
+      {kineticChainLeaks && kineticChainLeaks.length > 0 && (
+        <section className="bv-whatif-card bv-whatif-leaks" data-testid="whatif-kinetic-leaks">
+          <div className="bv-whatif-card-title">{whatifUiEn(locale, 'Диагностика кинетической цепи')}</div>
+          <div className="bv-whatif-leak-list">
+            {kineticChainLeaks.map((lk) => (
+              <div key={lk.id} className={`bv-whatif-leak bv-whatif-leak--${lk.severity}`}>
+                <b>{locale === 'en' ? lk.rootCauseEn : lk.rootCauseRu}</b>
+                {(locale === 'en' ? lk.chainEn : lk.chainRu) && (
+                  <span className="bv-whatif-leak-chain">{locale === 'en' ? lk.chainEn : lk.chainRu}</span>
+                )}
+                {(locale === 'en' ? lk.cueEn : lk.cueRu) && (
+                  <span className="bv-whatif-leak-cue">→ {locale === 'en' ? lk.cueEn : lk.cueRu}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Зоны ROM: Bottom / Mid / Top (от @video-engine) ── */}
+      {romZones && (
+        <section className="bv-whatif-card bv-whatif-rom-zones" data-testid="whatif-rom-zones">
+          <div className="bv-whatif-card-title">{whatifUiEn(locale, 'Зоны ROM · распределение нагрузки')}</div>
+          <div className="bv-whatif-rom-legend" aria-hidden="true">
+            <span className="bv-whatif-rom-key bv-whatif-rom-key--bottom">{whatifUiEn(locale, 'Низ (0–33%)')}</span>
+            <span className="bv-whatif-rom-key bv-whatif-rom-key--mid">{whatifUiEn(locale, 'Середина (34–66%)')}</span>
+            <span className="bv-whatif-rom-key bv-whatif-rom-key--top">{whatifUiEn(locale, 'Верх (67–100%)')}</span>
+          </div>
+          <div className="bv-whatif-rom-grid">
+            {Object.keys({ ...romZones.bottom, ...romZones.mid, ...romZones.top })
+              .map((bundleId) => ({
+                bundleId,
+                b: romZones.bottom[bundleId] ?? 0,
+                m: romZones.mid[bundleId] ?? 0,
+                t: romZones.top[bundleId] ?? 0,
+                peak: Math.max(
+                  romZones.bottom[bundleId] ?? 0,
+                  romZones.mid[bundleId] ?? 0,
+                  romZones.top[bundleId] ?? 0,
+                ),
+              }))
+              .sort((a, b) => b.peak - a.peak)
+              .slice(0, 6)
+              .map((row) => {
+                const match = result.muscles.find((x) => x.bundleId === row.bundleId);
+                const label = match ? whatifMuscleNameEn(locale, match.nameRu) : row.bundleId;
+                const scaleMax = Math.max(1, row.b, row.m, row.t);
+                return (
+                  <div key={row.bundleId} className="bv-whatif-rom-row">
+                    <div className="bv-whatif-rom-name">{label}</div>
+                    <div className="bv-whatif-rom-bars">
+                      <div className="bv-whatif-rom-bar">
+                        <span
+                          className="bv-whatif-rom-fill bv-whatif-rom-fill--bottom"
+                          style={{ width: `${Math.min(100, (row.b / scaleMax) * 100).toFixed(1)}%` }}
+                        />
+                        <em>{row.b.toFixed(1)}%</em>
+                      </div>
+                      <div className="bv-whatif-rom-bar">
+                        <span
+                          className="bv-whatif-rom-fill bv-whatif-rom-fill--mid"
+                          style={{ width: `${Math.min(100, (row.m / scaleMax) * 100).toFixed(1)}%` }}
+                        />
+                        <em>{row.m.toFixed(1)}%</em>
+                      </div>
+                      <div className="bv-whatif-rom-bar">
+                        <span
+                          className="bv-whatif-rom-fill bv-whatif-rom-fill--top"
+                          style={{ width: `${Math.min(100, (row.t / scaleMax) * 100).toFixed(1)}%` }}
+                        />
+                        <em>{row.t.toFixed(1)}%</em>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </section>
+      )}
 
       {/* ── Группы слайдеров ── */}
       {GROUP_ORDER.map((group) => {
@@ -522,8 +682,13 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
                 const atMin = value <= lim[0];
                 const atMax = value >= lim[1];
                 const defLabel = whatifUiEn(locale, def.label);
+                const edited = isParamEdited(def, value);
                 return (
-                  <div key={def.key} className="bv-whatif-row">
+                  <div
+                    key={def.key}
+                    className={edited ? 'bv-whatif-row bv-whatif-row--edited' : 'bv-whatif-row'}
+                    data-edited={edited ? 'true' : 'false'}
+                  >
                     <div className="bv-whatif-row-head">
                       <label className="bv-whatif-row-label" htmlFor={inputId}>
                         {defLabel}

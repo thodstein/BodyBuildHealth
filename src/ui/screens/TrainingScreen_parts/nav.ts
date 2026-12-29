@@ -71,7 +71,6 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
       'intelligence_hub',
       'biomechanics_lab',
       'strength_analysis',
-      'video_lab_hub',
       'quality_hub',
       'diagnostic_studio',
       'joints_ortho',
@@ -87,13 +86,7 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
       {
         label: 'Качество и диагностика',
         icon: 'shield',
-        tabs: [
-          'biomechanics_lab',
-          'video_lab_hub',
-          'quality_hub',
-          'diagnostic_studio',
-          'joints_ortho',
-        ],
+        tabs: ['biomechanics_lab', 'quality_hub', 'diagnostic_studio', 'joints_ortho'],
       },
       { label: 'Инструменты сборки', icon: 'layers', tabs: ['volume_hub', 'exercise_lab', 'tempo_hub'] },
       { label: 'Периодизация', icon: 'target', tabs: ['periodization_taper_hub'] },

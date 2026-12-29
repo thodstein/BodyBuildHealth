@@ -1520,45 +1520,35 @@ describe('BiomechanicsLabHub — вкладки «Армрестлинг» и «
     expect(screen.queryByTestId('biomech-armwrestling-panel')).toBeNull();
   });
 
-  it('секция video: 3 подрежима — CV-студия, Видео-лаборатория PRO (video-lab-hub/stage), Медиатека (biomech-media-library)', () => {
+  it('секция video: 2 объединённых подрежима — Видео-студия (CV + 8 видов спорта + What-If) и Медиатека (без дубля lab)', () => {
     const { container } = render(<BiomechanicsLabHub />);
     fireEvent.click(container.querySelector('[data-biomech-section="video"]')!);
 
     const cvBtn = screen.getByTestId('biomech-video-mode-cv');
-    const labBtn = screen.getByTestId('biomech-video-mode-lab');
     const mediaBtn = screen.getByTestId('biomech-video-mode-media');
-    // По умолчанию — CV-студия; другие подрежимы не смонтированы.
+    // Дублирующая вкладка «Видео-лаборатория PRO» удалена.
+    expect(screen.queryByTestId('biomech-video-mode-lab')).toBeNull();
+    // По умолчанию — единая Видео-студия; Медиатека не смонтирована.
     expect(cvBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(labBtn.getAttribute('aria-pressed')).toBe('false');
     expect(mediaBtn.getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByTestId('biomech-video-panel')).toBeTruthy();
+    expect(screen.getByTestId('biomech-sport-bridge')).toBeTruthy();
     expect(screen.getByTestId('biomech-video-cv-wrap').style.display).toBe('block');
-    expect(screen.queryByTestId('video-lab-hub')).toBeNull();
     expect(screen.queryByTestId('biomech-media-library')).toBeNull();
 
-    // Видео-лаборатория PRO: встроенный VideoLabHub (embedded) + единый stage; CV-студия жива, но скрыта.
-    fireEvent.click(labBtn);
-    expect(labBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(cvBtn.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByTestId('biomechanics-lab-hub')).toBeTruthy();
-    expect(screen.getByTestId('video-lab-hub')).toBeTruthy();
-    expect(screen.getByTestId('video-lab-hub').getAttribute('data-embedded')).toBe('true');
+    // Внутренний переключатель PRO 8-спорт (ZNCC-трек) открывает VideoAnalysisStage внутри единой студии.
+    fireEvent.click(screen.getByTestId('biomech-pro-stage-toggle'));
     expect(screen.getByTestId('video-lab-stage')).toBeTruthy();
     expect(container.querySelectorAll('[data-testid="video-lab-stage"]').length).toBe(1);
-    expect(screen.getByTestId('biomech-video-panel')).toBeTruthy();
-    expect(screen.getByTestId('biomech-video-cv-wrap').style.display).toBe('none');
-    // Встроенный VideoLabHub не дублирует собственную шапку.
-    expect(screen.queryByText(/Единый видео-инструмент для всех хабов/)).toBeNull();
 
-    // Медиатека упражнений: VideoLabHub размонтирован, CV-студия по-прежнему в DOM скрыта.
+    // Медиатека упражнений: Видео-студия по-прежнему в DOM скрыта.
     fireEvent.click(mediaBtn);
     expect(mediaBtn.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByTestId('biomech-media-library')).toBeTruthy();
-    expect(screen.queryByTestId('video-lab-hub')).toBeNull();
     expect(screen.getByTestId('biomech-video-panel')).toBeTruthy();
     expect(screen.getByTestId('biomech-video-cv-wrap').style.display).toBe('none');
 
-    // Возврат в CV-студию: медиатека размонтирована, CV-студия снова видима.
+    // Возврат в Видео-студию: медиатека размонтирована, студия снова видима.
     fireEvent.click(cvBtn);
     expect(cvBtn.getAttribute('aria-pressed')).toBe('true');
     expect(mediaBtn.getAttribute('aria-pressed')).toBe('false');
@@ -1567,20 +1557,16 @@ describe('BiomechanicsLabHub — вкладки «Армрестлинг» и «
     expect(screen.getByTestId('biomech-video-panel')).toBeTruthy();
   });
 
-  it('deep-link video_lab_hub: initialSection="video" + initialVideoMode="lab" открывает единый хаб с Видео-лабораторией PRO', () => {
-    render(<BiomechanicsLabHub initialSection="video" initialVideoMode="lab" />);
+  it('deep-link video_lab_hub: initialSection="video" открывает единую Видео-студию без отдельного дубля lab', () => {
+    render(<BiomechanicsLabHub initialSection="video" />);
     expect(screen.getByTestId('biomechanics-lab-hub')).toBeTruthy();
-    expect(screen.getByTestId('video-lab-hub')).toBeTruthy();
-    expect(screen.getByTestId('video-lab-stage')).toBeTruthy();
-    expect(screen.getByTestId('biomech-video-mode-lab').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByTestId('biomech-video-mode-cv').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('biomech-video-mode-cv').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByTestId('biomech-video-mode-lab')).toBeNull();
     expect(document.querySelector('[data-biomech-section="video"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByTestId('biomech-motion-sim')).toBeNull();
-    // CV-студия скрыта (display:none), но не размонтирована.
     expect(screen.getByTestId('biomech-video-panel')).toBeTruthy();
-    expect(screen.getByTestId('biomech-video-cv-wrap').style.display).toBe('none');
-    // Шапка VideoLabHub в embedded-режиме не дублируется.
-    expect(screen.queryByText(/Единый видео-инструмент для всех хабов/)).toBeNull();
+    expect(screen.getByTestId('biomech-sport-bridge')).toBeTruthy();
+    expect(screen.getByTestId('biomech-video-cv-wrap').style.display).toBe('block');
   });
 
   it('медиатека → «Открыть 3D-разбор» переключает хаб в секцию sim и режим «Упражнение · 3D-симулятор»', () => {

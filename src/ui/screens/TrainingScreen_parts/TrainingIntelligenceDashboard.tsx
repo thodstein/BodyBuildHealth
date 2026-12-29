@@ -211,19 +211,12 @@ export default function TrainingIntelligenceDashboard(p: Props) {
         color: 'var(--accent-purple, #a78bfa)',
         tools: [
           {
-            icon: '📹',
-            label: 'Видео-лаборатория PRO',
-            desc: 'Единый видео-инструмент для всех видов спорта: скелет, углы, ZNCC-трек блина, VBT e1RM, ЦМ/баланс, сравнение и экспорт',
-            tab: 'video_lab_hub' as any,
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-            badge: badges.video_lab_hub,
-          },
-          {
             icon: '🧬',
-            label: 'Биомеханика · пучки · CV',
-            desc: '3D-симулятор Dark Blueprint (PBR .glb), Heatmap пучков, обратная динамика, on-device видеоанализ, VBT, What-If, Safe Zone/Rehab, матчмейкер и архетип',
+            label: 'Биомеханика · Видео-студия · пучки',
+            desc: 'Единый хаб: 3D-симулятор (32 упражнения, PBR), Видео-студия (CV + 8 видов спорта + ZNCC + What-If + 3D Split-Screen), VBT, Safe Zone/Rehab, матчмейкер и архив',
             tab: 'biomechanics_lab' as any,
             sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
+            badge: badges.video_lab_hub,
           },
           {
             icon: '⭐',
@@ -369,13 +362,28 @@ export default function TrainingIntelligenceDashboard(p: Props) {
   };
 
   return (
-    <div className="train-inteldash ath-scope" style={{ padding: '2px 0 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ padding: '0 4px', marginBottom: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+    <div
+      className="train-inteldash ath-scope"
+      style={{ padding: '2px 0 20px', display: 'flex', flexDirection: 'column', gap: 10 }}
+    >
+      <div
+        style={{
+          padding: '0 4px',
+          marginBottom: 2,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 8,
+          flexWrap: 'wrap',
+        }}
+      >
         <div style={{ flex: 1, minWidth: 180 }}>
           <h3 style={{ margin: '0 0 2px', fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
             ⚡ Интеллект тренировки
           </h3>
-          <p style={{ margin: 0, fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.35 }}>
+          <p
+            style={{ margin: 0, fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.35 }}
+          >
             Командный центр: живые KPI всех 16 хабов, сигналы на сегодня и единый отчёт атлета
           </p>
         </div>
@@ -468,7 +476,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                   <span style={{ fontSize: 16 }}>{sig.icon}</span>
                   <div style={{ flex: 1, minWidth: 140 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{sig.title}</div>
-                    <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.3 }}>{sig.detail}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.3 }}>
+                      {sig.detail}
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -576,7 +586,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       {/* Недавние хабы */}
       {!q && recentCards.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', fontWeight: 700 }}>Недавние:</span>
+          <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', fontWeight: 700 }}>
+            Недавние:
+          </span>
           {recentCards.map((t) => (
             <button
               key={`recent-${t.tab}`}
@@ -682,7 +694,14 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                   >
                     {cat.label}
                   </span>
-                  <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', display: 'block', marginTop: 2 }}>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      color: 'var(--text-muted, rgba(248, 250, 252, 0.58))',
+                      display: 'block',
+                      marginTop: 2,
+                    }}
+                  >
                     {ruCount(cat.tools.length, RU_TOOLS)}
                   </span>
                 </span>
@@ -693,7 +712,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                     fontSize: 10,
                     padding: '2px 7px',
                     borderRadius: 20,
-                    background: isCollapsed ? 'var(--surface-subtle, rgba(255, 255, 255, 0.045))' : 'var(--surface-2, #181d26)',
+                    background: isCollapsed
+                      ? 'var(--surface-subtle, rgba(255, 255, 255, 0.045))'
+                      : 'var(--surface-2, #181d26)',
                     border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                     color: isCollapsed ? 'var(--text-muted, rgba(248, 250, 252, 0.58))' : cat.color,
                     fontWeight: 700,
@@ -709,7 +730,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: isCollapsed ? 'var(--surface-subtle, rgba(255, 255, 255, 0.045))' : 'var(--surface-2, #181d26)',
+                    background: isCollapsed
+                      ? 'var(--surface-subtle, rgba(255, 255, 255, 0.045))'
+                      : 'var(--surface-2, #181d26)',
                     border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                     color: isCollapsed ? 'var(--text-muted, rgba(248, 250, 252, 0.58))' : cat.color,
                     fontSize: 10,
@@ -756,7 +779,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                           color: 'var(--text, #f8fafc)',
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 1, flexWrap: 'wrap' }}>
+                        <div
+                          style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 1, flexWrap: 'wrap' }}
+                        >
                           <span style={{ fontSize: 15 }}>{t.icon}</span>
                           <span style={{ fontSize: 11, fontWeight: 700, color: cat.color, lineHeight: 1.2 }}>
                             {t.label}
@@ -778,7 +803,11 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                             {t.badge.text}
                           </span>
                         )}
-                        <span style={{ fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.3 }}>{t.desc}</span>
+                        <span
+                          style={{ fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.3 }}
+                        >
+                          {t.desc}
+                        </span>
                       </button>
                       <button
                         type="button"

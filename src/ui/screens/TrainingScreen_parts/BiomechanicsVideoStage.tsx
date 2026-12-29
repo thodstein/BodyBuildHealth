@@ -1,24 +1,59 @@
 /**
- * BiomechanicsVideoStage.tsx — сцена видеоразбора «Моё видео» (dark blueprint, пара к Motion Studio):
- *  - реальный ролик MP4/MOV (<video controls>) + SVG-оверлей скелета 33 точек и грифа по текущему кадру;
- *  - синтетическое демо: SVG-сцена по rawFrames[frameIdx] (скелет, линия/маркер грифа, траектория грифа);
- *  - HUD: кадр/PTS, плоскость, валидность, оценка, дефекты текущего кадра;
- *  - пустое состояние без выдуманных цифр; честная подпись, если для кадра нет landmark-данных.
+ * BiomechanicsVideoStage.tsx — интерактивная Kinovea + Video What-If Studio сцена видеоразбора:
+ *  - реальный ролик MP4/MOV (<video controls>) + SVG-оверлей скелета 33 точек, грифа и углов;
+ *  - синтетическое демо: 4 базовых + 3 новых демо-трека (Deadlift, OHP, T-Bar Row);
+ *  - прямое перетаскивание ВСЕХ ключевых суставов (shoulder/elbow/wrist/hip/knee/ankle L/R),
+ *    корпуса, грифа и 3–5 узлов сплайна траектории грифа прямо поверх видео;
+ *  - живые дуги углов (факт → правка, цветной сектор + дельта) при наведении/drag
+ *    и круглая лупа 2× (SVG clipPath, без второго WebGL/CORS) во время перетаскивания;
+ *  - Coach Tools Toolbar (≥44px тап-таргеты): Суставы (What-If) | Угломер (3 точки) |
+ *    Линейка (см) | Линия пола | Факт (Ghost) | Сетка | Графики (Height & Velocity sparklines);
+ *  - компактный docs/2 Pro HUD: название упражнения, фаза, балл, скорость, чек-лист повтора,
+ *    числовая подсказка тренера и бейдж утечки кинетической цепи.
  *
- * Только данные результата CV-пайплайна (result/rawFrames), без внешних URL/шрифтов/картинок.
+ * Чистая UI-сцена: детерминированные расчёты, полностью офлайн.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CvAnalysisResult, CvFrameInput, CvTelemetryFrame } from '../../../engines/biomechanics/cv-pipeline';
 import type { RepPhaseName } from '../../../engines/biomechanics/cv-rep-analysis';
 import type { DetectedDefect } from '../../../engines/biomechanics/scoring';
-import type { WhatIfPosePoint } from '../../../engines/biomechanics/video-whatif';
-import { computeOverlayAngles } from './BiomechanicsVideoOverlay';
+import type { VideoWhatIfEdits, WhatIfPosePoint } from '../../../engines/biomechanics/video-whatif';
+import {
+  computeAngleArcGeometry,
+  computeOverlayAngles,
+  computeSparklineSeries,
+  sampleSplinePoints2D,
+  type OverlayPoint,
+  type SparklinePoint,
+} from './BiomechanicsVideoOverlay';
 import { useBiomechT } from './BiomechanicsI18n';
 
-export type VideoDemoVariant = 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause';
+export type VideoDemoVariant = 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'deadlift' | 'ohp' | 'row';
 
-/** Суставы, доступные для drag-правки на сцене (сгибание/разгибание, + = сгибание). */
-export type WhatIfJointDragKind = 'elbow' | 'knee' | 'hip';
+/** Суставы и элементы, доступные для drag-правки прямо на видео. */
+export type WhatIfJointDragKind = 'elbow' | 'knee' | 'hip' | 'shoulder' | 'wrist' | 'ankle' | 'torso' | 'bar';
+
+export type StageToolMode = 'whatif' | 'goniometer' | 'ruler' | 'floor';
+
+export interface StageRepCheckItem {
+  ruleId: string;
+  labelRu: string;
+  labelEn: string;
+  actualTextRu: string;
+  actualTextEn: string;
+  targetTextRu: string;
+  targetTextEn: string;
+  status: 'pass' | 'fail' | 'na';
+}
+
+export interface StageKineticLeakItem {
+  id: string;
+  rootCauseRu: string;
+  rootCauseEn: string;
+  chainRu?: string;
+  chainEn?: string;
+  severity: 'warning' | 'danger' | 'info';
+}
 
 export interface VideoWhatIfStageProps {
   active: boolean;
@@ -28,9 +63,27 @@ export interface VideoWhatIfStageProps {
   ghostPose: WhatIfPosePoint[] | null;
   /**
    * Колбэк drag-хэндла: дельта сгибания в градусах, + = сгибание (угол сустава уменьшился),
-   * − = разгибание. Правка движка bilateral (применяется к обеим сторонам).
+   * − = разгибание. Обратно совместим со старой версией VideoPanel.
    */
   onJointDrag?: (joint: WhatIfJointDragKind, side: 'L' | 'R', deltaDeg: number) => void;
+  /** Прямой drag-колбэк (targetNormX/Y → computeJointDragEdit в @video-engine). Опционально. */
+  onJointPointerDrag?: (
+    joint: WhatIfJointDragKind,
+    side: 'L' | 'R',
+    targetNormX: number,
+    targetNormY: number,
+    frameDims: { width: number; height: number },
+  ) => void;
+  /** Текущие правки (для отображения смещения грифа и 3–5 узлов сплайна). Опционально. */
+  edits?: VideoWhatIfEdits | null;
+  /** Drag узла сплайна траектории грифа (dxCm/dyCm — смещение от факта, +dx вправо, +dy вверх). */
+  onBarNodeDrag?: (nodeIndex: number, dxCm: number, dyCm: number) => void;
+  /** Прямое перетаскивание маркера грифа (смещение в см от факта). */
+  onBarOffsetDrag?: (dxCm: number, dyCm: number) => void;
+  /** Явные пары углов (если движок отдаёт уточнённые значения); иначе считаются по позам. */
+  angleDeltas?: Partial<Record<WhatIfJointDragKind, { factDeg: number; editedDeg: number }>>;
+  /** Флаг живой синхронизации с 3D PBR Ghost в Split-Screen. */
+  live3dSynced?: boolean;
 }
 
 export interface BiomechanicsVideoStageProps {
@@ -49,23 +102,36 @@ export interface BiomechanicsVideoStageProps {
   nudgeX: number;
   nudgeY: number;
   onRunDemo: (variant: VideoDemoVariant) => void;
-  /** Video What-If: призрак факта, правленая поза и перетаскиваемые хэндлы (опционально). */
+  /** Video What-If: призрак факта, правленая поза, хэндлы всех суставов/корпуса/грифа/сплайна. */
   whatIf?: VideoWhatIfStageProps;
-  /**
-   * HUD повтора (docs/2, опционально): фаза текущего повтора, балл повтора 0–100, номер/число
-   * повторов и текущая скорость. Без этих props HUD выводится байт-в-байт как раньше.
-   */
+  /** Название упражнения для верхней полосы Pro HUD (docs/2, опционально). */
+  exerciseName?: string;
+  /** HUD повтора (docs/2, опционально): фаза, балл, номер/число повторов и скорость. */
   repPhase?: RepPhaseName | null;
   repScore?: number | null;
   repIndex?: number | null;
   repCount?: number | null;
   speedMps?: number | null;
+  /** Цвет статуса повтора (docs/2, опционально). */
+  repStatus?: 'green' | 'yellow' | 'red' | 'na' | null;
+  /** Чек-лист критериев текущего повтора (docs/2, опционально). */
+  repChecks?: ReadonlyArray<StageRepCheckItem> | null;
+  /** Короткая числовая подсказка тренера (docs/2, опционально). */
+  repCue?: { ru?: string; en?: string } | null;
+  /** Утечки кинетической цепи (ТЗ §6.2, опционально). */
+  kineticChainLeaks?: ReadonlyArray<StageKineticLeakItem> | null;
+  /** Готовый ряд высоты/скорости для спарклайнов; без него выводится из result.frames. */
+  heightVelocitySeries?: ReadonlyArray<SparklinePoint> | null;
+  /** Колбэк перетаскивания горизонтальной линии пола (в пикселях исходного кадра). */
+  onFloorLineChange?: (floorLineYPx: number) => void;
+  /** Показывать плавающую панель инструментов тренера (по умолчанию true при готовом result). */
+  showCoachToolbar?: boolean;
 }
 
 const SCENE_W = 640;
 const SCENE_H = 360;
 
-/** Пары MediaPipe Pose (33 точки) для скелета; лицо/кисти — минимальный контур. */
+/** Пары MediaPipe Pose (33 точки) для скелета. */
 const POSE_LINKS: Array<[number, number]> = [
   [11, 12],
   [11, 13],
@@ -93,10 +159,9 @@ const POSE_LINKS: Array<[number, number]> = [
   [16, 22],
 ];
 
-/** Ключевые суставы (плечи/локти/запястья/ТБС/колени/голеностопы) — акцентные маркеры. */
+/** Ключевые суставы — акцентные маркеры. */
 const KEY_JOINTS = new Set([11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]);
 
-/** Подписи фаз повтора (EN — коды спеки: stretch / pull / squeeze / lower). */
 const REP_PHASE_LABEL_RU: Record<RepPhaseName, string> = {
   stretch: 'растяжение',
   pull: 'тяга',
@@ -104,12 +169,135 @@ const REP_PHASE_LABEL_RU: Record<RepPhaseName, string> = {
   lower: 'опускание',
 };
 
+/** 4 базовых демо (сохраняют точные testid biomech-video-empty-demo-* и тексты RU/EN). */
 const EMPTY_DEMOS: Array<{ variant: VideoDemoVariant; suffix: string; label: string; labelEn: string }> = [
   { variant: 'ideal', suffix: 'ideal', label: 'Эталонный присед', labelEn: 'Reference squat' },
   { variant: 'butt_wink', suffix: 'wink', label: 'Butt Wink', labelEn: 'Butt Wink' },
   { variant: 'frontal', suffix: 'frontal', label: 'Фронтальный вальгус', labelEn: 'Frontal knee valgus' },
   { variant: 'bench_pause', suffix: 'bench', label: 'Жим с паузой', labelEn: 'Paused bench press' },
 ];
+
+/** Дополнительные демо-треки (отдельный testid prefix, чтобы не ломать счётчик базовых 4). */
+const EXTRA_DEMOS: Array<{ variant: VideoDemoVariant; suffix: string; label: string; labelEn: string }> = [
+  { variant: 'deadlift', suffix: 'deadlift', label: 'Становая тяга', labelEn: 'Deadlift' },
+  { variant: 'ohp', suffix: 'ohp', label: 'Жим стоя (OHP)', labelEn: 'Overhead press' },
+  { variant: 'row', suffix: 'row', label: 'Тяга (T-Bar Row)', labelEn: 'Barbell / T-Bar row' },
+];
+
+interface JointHandleSpec {
+  joint: WhatIfJointDragKind;
+  side: 'L' | 'R';
+  jointIdx: number;
+  aIdx: number;
+  cIdx: number;
+  label: string;
+  labelEn: string;
+  legacyAria?: boolean;
+}
+
+/** 12 суставных хэндлов (сохраняют прежние aria/title/testid для elbow, knee, hip). */
+const WHATIF_JOINT_HANDLES: ReadonlyArray<JointHandleSpec> = [
+  {
+    joint: 'elbow',
+    side: 'L',
+    jointIdx: 13,
+    aIdx: 11,
+    cIdx: 15,
+    label: 'Локоть левый',
+    labelEn: 'Left elbow',
+    legacyAria: true,
+  },
+  {
+    joint: 'elbow',
+    side: 'R',
+    jointIdx: 14,
+    aIdx: 12,
+    cIdx: 16,
+    label: 'Локоть правый',
+    labelEn: 'Right elbow',
+    legacyAria: true,
+  },
+  {
+    joint: 'knee',
+    side: 'L',
+    jointIdx: 25,
+    aIdx: 23,
+    cIdx: 27,
+    label: 'Колено левое',
+    labelEn: 'Left knee',
+    legacyAria: true,
+  },
+  {
+    joint: 'knee',
+    side: 'R',
+    jointIdx: 26,
+    aIdx: 24,
+    cIdx: 28,
+    label: 'Колено правое',
+    labelEn: 'Right knee',
+    legacyAria: true,
+  },
+  {
+    joint: 'hip',
+    side: 'L',
+    jointIdx: 23,
+    aIdx: 11,
+    cIdx: 25,
+    label: 'ТБС левое',
+    labelEn: 'Left hip',
+    legacyAria: true,
+  },
+  {
+    joint: 'hip',
+    side: 'R',
+    jointIdx: 24,
+    aIdx: 12,
+    cIdx: 26,
+    label: 'ТБС правое',
+    labelEn: 'Right hip',
+    legacyAria: true,
+  },
+  { joint: 'shoulder', side: 'L', jointIdx: 11, aIdx: 23, cIdx: 13, label: 'Плечо левое', labelEn: 'Left shoulder' },
+  { joint: 'shoulder', side: 'R', jointIdx: 12, aIdx: 24, cIdx: 14, label: 'Плечо правое', labelEn: 'Right shoulder' },
+  { joint: 'wrist', side: 'L', jointIdx: 15, aIdx: 13, cIdx: 19, label: 'Кисть левая', labelEn: 'Left wrist' },
+  { joint: 'wrist', side: 'R', jointIdx: 16, aIdx: 14, cIdx: 20, label: 'Кисть правая', labelEn: 'Right wrist' },
+  { joint: 'ankle', side: 'L', jointIdx: 27, aIdx: 25, cIdx: 31, label: 'Голеностоп левый', labelEn: 'Left ankle' },
+  { joint: 'ankle', side: 'R', jointIdx: 28, aIdx: 26, cIdx: 32, label: 'Голеностоп правый', labelEn: 'Right ankle' },
+];
+
+type ActiveDragState =
+  | { kind: 'joint'; joint: WhatIfJointDragKind; side: 'L' | 'R'; pointerId?: number; label: string }
+  | { kind: 'torso'; pointerId?: number; label: string }
+  | {
+      kind: 'bar';
+      pointerId?: number;
+      startClientX: number;
+      startClientY: number;
+      startDxCm: number;
+      startDyCm: number;
+      label: string;
+    }
+  | {
+      kind: 'barNode';
+      nodeIndex: number;
+      pointerId?: number;
+      startSceneX: number;
+      startSceneY: number;
+      startDxCm: number;
+      startDyCm: number;
+      label: string;
+    }
+  | { kind: 'goniometer'; index: number; pointerId?: number }
+  | { kind: 'ruler'; index: number; pointerId?: number }
+  | { kind: 'floor'; pointerId?: number };
+
+interface FitTransform {
+  fw: number;
+  fh: number;
+  scale: number;
+  offX: number;
+  offY: number;
+}
 
 function scoreClass(total: number): string {
   if (total >= 80) return 'bv-score-pill--good';
@@ -125,39 +313,23 @@ function numText(v: unknown, digits = 2): string {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(digits) : '—';
 }
 
-interface SceneGeometry {
-  links: Array<{ x1: number; y1: number; x2: number; y2: number }>;
-  dots: Array<{ i: number; x: number; y: number; key: boolean }>;
-  /** Подписи углов в тёмных капсулах (значения °, та же формула, что в CV-пайплайне). */
-  angleLabels: Array<{ key: string; text: string; bx: number; by: number; bw: number }>;
-  bar: { x: number; y: number } | null;
-  barShift: { x: number; y: number } | null;
-  trail: string;
-  trailPoints: number;
-  floorY: number | null;
+function signedDegText(v: number): string {
+  if (!Number.isFinite(v)) return '0°';
+  const r = Math.round(v);
+  if (r === 0) return '0°';
+  return `${r > 0 ? '+' : '−'}${Math.abs(r)}°`;
+}
+
+function signedCmText(v: number): string {
+  if (!Number.isFinite(v)) return '0.0';
+  const r = Math.round(v * 10) / 10;
+  if (r === 0) return '0.0';
+  return `${r > 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}`;
 }
 
 const clampScene = (v: number, lo: number, hi: number): number => (hi < lo ? lo : Math.min(hi, Math.max(lo, v)));
 
-/** Хэндлы суставов What-If: точка сустава B и соседние точки A/C для угла A–B–C. */
-const WHATIF_HANDLES: ReadonlyArray<{
-  joint: WhatIfJointDragKind;
-  side: 'L' | 'R';
-  jointIdx: number;
-  aIdx: number;
-  cIdx: number;
-  label: string;
-  labelEn: string;
-}> = [
-  { joint: 'elbow', side: 'L', jointIdx: 13, aIdx: 11, cIdx: 15, label: 'Локоть левый', labelEn: 'Left elbow' },
-  { joint: 'elbow', side: 'R', jointIdx: 14, aIdx: 12, cIdx: 16, label: 'Локоть правый', labelEn: 'Right elbow' },
-  { joint: 'knee', side: 'L', jointIdx: 25, aIdx: 23, cIdx: 27, label: 'Колено левое', labelEn: 'Left knee' },
-  { joint: 'knee', side: 'R', jointIdx: 26, aIdx: 24, cIdx: 28, label: 'Колено правое', labelEn: 'Right knee' },
-  { joint: 'hip', side: 'L', jointIdx: 23, aIdx: 11, cIdx: 25, label: 'ТБС левое', labelEn: 'Left hip' },
-  { joint: 'hip', side: 'R', jointIdx: 24, aIdx: 12, cIdx: 26, label: 'ТБС правое', labelEn: 'Right hip' },
-];
-
-function angleAtDeg(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }): number {
+function angleAtDeg(a: OverlayPoint, b: OverlayPoint, c: OverlayPoint): number {
   const v1x = a.x - b.x;
   const v1y = a.y - b.y;
   const v2x = c.x - b.x;
@@ -169,7 +341,13 @@ function angleAtDeg(a: { x: number; y: number }, b: { x: number; y: number }, c:
   return (Math.acos(cos) * 180) / Math.PI;
 }
 
-/** Размеры кадра для What-If — те же fallback, что передаёт панель в computeVideoWhatIf. */
+function trunkLeanFromVerticalDeg(shoulderMid: OverlayPoint, hipMid: OverlayPoint): number {
+  const dx = shoulderMid.x - hipMid.x;
+  const dy = hipMid.y - shoulderMid.y; // y вверх
+  if (Math.hypot(dx, dy) < 1e-5) return 0;
+  return (Math.atan2(dx, dy) * 180) / Math.PI;
+}
+
 function whatIfFrameDims(raw: CvFrameInput | undefined): { fw: number; fh: number } {
   return {
     fw: raw && raw.width > 0 ? raw.width : 360,
@@ -177,24 +355,62 @@ function whatIfFrameDims(raw: CvFrameInput | undefined): { fw: number; fh: numbe
   };
 }
 
-/** Нормированная точка (0..1) позы What-If → координаты SVG-сцены (contain-fit кадра в viewBox). */
+function makeFit(fw: number, fh: number): FitTransform {
+  const safeW = fw > 0 ? fw : SCENE_W;
+  const safeH = fh > 0 ? fh : SCENE_H;
+  const scale = Math.min(SCENE_W / safeW, SCENE_H / safeH);
+  return {
+    fw: safeW,
+    fh: safeH,
+    scale,
+    offX: (SCENE_W - safeW * scale) / 2,
+    offY: (SCENE_H - safeH * scale) / 2,
+  };
+}
+
+function normToScene(nx: number, ny: number, fit: FitTransform): OverlayPoint {
+  return { x: fit.offX + nx * fit.fw * fit.scale, y: fit.offY + ny * fit.fh * fit.scale };
+}
+
+function sceneToNorm(sx: number, sy: number, fit: FitTransform): OverlayPoint {
+  const denomX = fit.fw * fit.scale || 1;
+  const denomY = fit.fh * fit.scale || 1;
+  return {
+    x: clampScene((sx - fit.offX) / denomX, 0, 1),
+    y: clampScene((sy - fit.offY) / denomY, 0, 1),
+  };
+}
+
 function whatIfPointToScene(
+  pose: WhatIfPosePoint[] | null | undefined,
+  idx: number,
+  fit: FitTransform,
+): OverlayPoint | null {
+  const p = pose && pose.length >= 33 ? pose[idx] : undefined;
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+  if ((p.visibility ?? 1) < 0.5) return null;
+  return normToScene(p.x, p.y, fit);
+}
+
+function whatIfPointToPx(
   pose: WhatIfPosePoint[] | null | undefined,
   idx: number,
   fw: number,
   fh: number,
-): { x: number; y: number } | null {
+): OverlayPoint | null {
   const p = pose && pose.length >= 33 ? pose[idx] : undefined;
   if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
   if ((p.visibility ?? 1) < 0.5) return null;
-  const scale = Math.min(SCENE_W / fw, SCENE_H / fh);
-  const offX = (SCENE_W - fw * scale) / 2;
-  const offY = (SCENE_H - fh * scale) / 2;
-  return { x: offX + p.x * fw * scale, y: offY + p.y * fh * scale };
+  return { x: p.x * fw, y: p.y * fh };
 }
 
-/** Координаты указателя (clientX/Y) → координаты viewBox SVG с учётом contain-fit (xMidYMid meet). */
-function clientToSceneCoords(svg: SVGSVGElement | null, clientX: number, clientY: number): { x: number; y: number } {
+function midPoint(a: OverlayPoint | null, b: OverlayPoint | null): OverlayPoint | null {
+  if (a && b) return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  return a ?? b;
+}
+
+/** Координаты указателя (clientX/Y) → координаты viewBox SVG с учётом contain-fit. */
+function clientToSceneCoords(svg: SVGSVGElement | null, clientX: number, clientY: number): OverlayPoint {
   let left = 0;
   let top = 0;
   let rw = 0;
@@ -207,8 +423,8 @@ function clientToSceneCoords(svg: SVGSVGElement | null, clientX: number, clientY
       rw = rect.width;
       rh = rect.height;
     }
-  } catch {
-    /* геометрия недоступна (jsdom) — координаты 1:1 с viewBox */
+  } catch (err) {
+    void err;
   }
   const vw = rw > 0 ? rw : SCENE_W;
   const vh = rh > 0 ? rh : SCENE_H;
@@ -220,16 +436,121 @@ function clientToSceneCoords(svg: SVGSVGElement | null, clientX: number, clientY
   return { x: (cx - left - offX) / scale, y: (cy - top - offY) / scale };
 }
 
+interface SceneGeometry {
+  links: Array<{ x1: number; y1: number; x2: number; y2: number }>;
+  dots: Array<{ i: number; x: number; y: number; key: boolean }>;
+  angleLabels: Array<{ key: string; text: string; bx: number; by: number; bw: number }>;
+  bar: OverlayPoint | null;
+  barShift: OverlayPoint | null;
+  trail: string;
+  trailPoints: number;
+  floorY: number | null;
+}
+
 interface WhatIfScenePt {
   x: number;
   y: number;
   vis: boolean;
 }
 
+interface HandleRenderItem {
+  key: string;
+  joint: WhatIfJointDragKind;
+  side: 'L' | 'R';
+  jointIdx: number;
+  aIdx: number;
+  cIdx: number;
+  x: number;
+  y: number;
+  label: string;
+  legacyAria?: boolean;
+}
+
+interface BarSplineNodeView {
+  index: number;
+  phasePct: number;
+  dxCm: number;
+  dyCm: number;
+  baseX: number;
+  baseY: number;
+  x: number;
+  y: number;
+}
+
 interface WhatIfSceneGeometry {
   ghostLinks: Array<{ x1: number; y1: number; x2: number; y2: number }>;
   editedLinks: Array<{ x1: number; y1: number; x2: number; y2: number }>;
-  handles: Array<{ key: string; joint: WhatIfJointDragKind; side: 'L' | 'R'; x: number; y: number; label: string }>;
+  handles: HandleRenderItem[];
+  torsoHandle: { x: number; y: number; shoulderMid: OverlayPoint; hipMid: OverlayPoint } | null;
+  barHandle: { x: number; y: number; factX: number; factY: number } | null;
+  splineNodes: BarSplineNodeView[];
+  splineBasePath: string;
+  splineEditedPath: string;
+}
+
+/** Строит компактный SVG sparkline path (нормализация по min/max ряда). */
+function buildSparkPath(
+  values: ReadonlyArray<number>,
+  w: number,
+  h: number,
+  pad = 4,
+): { line: string; area: string; min: number; max: number; yOf: (v: number) => number } {
+  if (values.length === 0) return { line: '', area: '', min: 0, max: 1, yOf: () => h / 2 };
+  let min = Infinity;
+  let max = -Infinity;
+  for (const v of values) {
+    if (!Number.isFinite(v)) continue;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return { line: '', area: '', min: 0, max: 1, yOf: () => h / 2 };
+  const span = Math.max(0.01, max - min);
+  const innerH = Math.max(4, h - pad * 2);
+  const xOf = (i: number) => (values.length === 1 ? w / 2 : (i / (values.length - 1)) * w);
+  const yOf = (v: number) => pad + innerH - ((v - min) / span) * innerH;
+  const pts = values.map((v, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)} ${yOf(v).toFixed(1)}`);
+  const line = pts.join(' ');
+  const area = `${line} L${w.toFixed(1)} ${h.toFixed(1)} L0 ${h.toFixed(1)} Z`;
+  return { line, area, min, max, yOf };
+}
+
+function resolveHandleTitle(
+  joint: WhatIfJointDragKind,
+  label: string,
+  legacyAria: boolean | undefined,
+  L: (ru: string, en?: string) => string,
+): { aria: string; title: string } {
+  if (legacyAria) {
+    return {
+      aria: L(
+        `${label}: потяните хэндл или нажмите ←/→ (±2°) либо Enter/Space (+2°), чтобы изменить угол (факт → правка)`,
+        `${label}: drag the handle or press ←/→ (±2°) or Enter/Space (+2°) to change the angle (fact → edit)`,
+      ),
+      title: L(
+        `${label}: потяните, чтобы изменить угол (факт → правка); клавиши ←/→ — ±2°, Enter/Space — +2°`,
+        `${label}: drag to change the angle (fact → edit); keys ←/→ — ±2°, Enter/Space — +2°`,
+      ),
+    };
+  }
+  if (joint === 'torso') {
+    return {
+      aria: L('Корпус: потяните, чтобы изменить наклон; ←/→ (±2°)', 'Torso: drag to adjust lean angle; ←/→ (±2°)'),
+      title: L('Корпус: наклон (←/→ ±2°)', 'Torso: lean (←/→ ±2°)'),
+    };
+  }
+  if (joint === 'bar') {
+    return {
+      aria: L('Гриф: потяните, чтобы сместить траекторию X/Y (см)', 'Bar: drag to offset bar path X/Y (cm)'),
+      title: L('Гриф: смещение X/Y (см)', 'Bar: offset X/Y (cm)'),
+    };
+  }
+  return {
+    aria: L(
+      `${label}: потяните хэндл или нажмите ←/→ (±2°), чтобы изменить угол`,
+      `${label}: drag the handle or press ←/→ (±2°) to change the angle`,
+    ),
+    title: L(`${label}: тяните для правки угла (←/→ ±2°)`, `${label}: drag to adjust angle (←/→ ±2°)`),
+  };
 }
 
 export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
@@ -249,13 +570,22 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   nudgeY,
   onRunDemo,
   whatIf,
+  exerciseName,
   repPhase = null,
   repScore = null,
   repIndex = null,
   repCount = null,
   speedMps = null,
+  repStatus = null,
+  repChecks = null,
+  repCue = null,
+  kineticChainLeaks = null,
+  heightVelocitySeries = null,
+  onFloorLineChange,
+  showCoachToolbar = true,
 }) => {
   const { locale, L } = useBiomechT();
+  const clipId = `bv-loupe-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const raw = rawFrames[frameIdx];
   const landmarks = raw?.landmarks;
   const hasLandmarks = !!landmarks && landmarks.length >= 33 && landmarks.some((l) => (l.visibility ?? 0) >= 0.5);
@@ -263,16 +593,56 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   const showEmpty = !result && !videoUrl;
   const frameCount = result ? result.frames.length : 0;
 
+  // ── Состояние инструментов тренера (Kinovea) ──
+  const [toolMode, setToolMode] = useState<StageToolMode>('whatif');
+  const [showGhost, setShowGhost] = useState(true);
+  const [showGrid, setShowGrid] = useState(false);
+  const [showSparklines, setShowSparklines] = useState(false);
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const [gonioPts, setGonioPts] = useState<OverlayPoint[]>([]);
+  const [rulerPts, setRulerPts] = useState<OverlayPoint[]>([]);
+  const [customFloorNormY, setCustomFloorNormY] = useState<number | null>(null);
+  const [pointerPreview, setPointerPreview] = useState<OverlayPoint | null>(null);
+
+  const dragRef = useRef<ActiveDragState | null>(null);
+  const [activeDragKey, setActiveDragKey] = useState<string | null>(null);
+  const [loupeState, setLoupeState] = useState<{ x: number; y: number; readout: string; sub?: string } | null>(null);
+
+  // Сброс локального пола при новом анализе.
+  useEffect(() => {
+    setCustomFloorNormY(null);
+  }, [result]);
+
+  // При активации What-If автоматически включаем режим «Суставы».
+  const prevWhatIfActive = useRef<boolean>(false);
+  useEffect(() => {
+    const cur = !!whatIf?.active;
+    if (cur && !prevWhatIfActive.current) {
+      setToolMode('whatif');
+      setShowGhost(true);
+    }
+    prevWhatIfActive.current = cur;
+  }, [whatIf?.active]);
+
+  const rawDims = useMemo(() => {
+    const fw = raw && raw.width > 0 ? raw.width : SCENE_W;
+    const fh = raw && raw.height > 0 ? raw.height : SCENE_H;
+    return { fw, fh };
+  }, [raw]);
+
+  const rawFit = useMemo(() => makeFit(rawDims.fw, rawDims.fh), [rawDims.fw, rawDims.fh]);
+  const wiDims = useMemo(() => whatIfFrameDims(raw), [raw]);
+  const wiFit = useMemo(() => makeFit(wiDims.fw, wiDims.fh), [wiDims.fw, wiDims.fh]);
+
+  const cmPerPx = useMemo(() => {
+    const v = result?.calibration?.cmPerPx;
+    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
+  }, [result?.calibration?.cmPerPx]);
+
   const scene: SceneGeometry | null = useMemo(() => {
     if (!raw) return null;
-    const fw = raw.width > 0 ? raw.width : SCENE_W;
-    const fh = raw.height > 0 ? raw.height : SCENE_H;
-    // Contain-fit кадра в viewBox 640×360: координаты кадра сохраняют пропорции (letterbox по краям).
-    const scale = Math.min(SCENE_W / fw, SCENE_H / fh);
-    const offX = (SCENE_W - fw * scale) / 2;
-    const offY = (SCENE_H - fh * scale) / 2;
-    const xOf = (x: number) => offX + x * fw * scale;
-    const yOf = (y: number) => offY + y * fh * scale;
+    const xOf = (x: number) => rawFit.offX + x * rawFit.fw * rawFit.scale;
+    const yOf = (y: number) => rawFit.offY + y * rawFit.fh * rawFit.scale;
 
     const lms = raw.landmarks ?? [];
     const pts = lms.length >= 33 ? lms.map((p) => ({ x: xOf(p.x), y: yOf(p.y), vis: (p.visibility ?? 1) >= 0.5 })) : [];
@@ -289,11 +659,10 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
       if (p.vis) dots.push({ i, x: p.x, y: p.y, key: KEY_JOINTS.has(i) });
     });
 
-    // Подписи углов (колено/ТБС/голеностоп/локоть) с тёмной подложкой и защитой от наложения.
     const angleLabels: SceneGeometry['angleLabels'] = [];
     if (pts.length >= 33 && raw.landmarks) {
       const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
-      for (const a of computeOverlayAngles(raw.landmarks, fw, fh, locale)) {
+      for (const a of computeOverlayAngles(raw.landmarks, rawFit.fw, rawFit.fh, locale)) {
         const p = pts[a.jointIndex];
         if (!p || !p.vis) continue;
         const bw = Math.round(a.label.length * 6.8 + 14);
@@ -318,12 +687,11 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     const barPx = raw.barPx;
     if (barPx && Number.isFinite(barPx.x) && Number.isFinite(barPx.y)) {
       bar = { x: xOf(barPx.x), y: yOf(barPx.y) };
-      const sx = (nudgeX || 0) * scale;
-      const sy = (nudgeY || 0) * scale;
+      const sx = (nudgeX || 0) * rawFit.scale;
+      const sy = (nudgeY || 0) * rawFit.scale;
       if (sx !== 0 || sy !== 0) barShift = { x: bar.x + sx, y: bar.y + sy };
     }
 
-    // Траектория грифа по кадрам (только для кадров с barPx — без выдумок).
     let trail = '';
     let trailPoints = 0;
     for (let i = 0; i < rawFrames.length; i += 1) {
@@ -333,7 +701,6 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
       trailPoints += 1;
     }
 
-    // Линия пола — по самым низким видимым точкам стоп/голеностопов кадра.
     let floorY: number | null = null;
     for (const idx of [27, 28, 29, 30, 31, 32]) {
       const p = pts[idx];
@@ -342,7 +709,20 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     if (floorY != null) floorY = Math.min(SCENE_H - 4, floorY + 5);
 
     return { links, dots, angleLabels, bar, barShift, trail, trailPoints, floorY };
-  }, [raw, rawFrames, nudgeX, nudgeY, locale]);
+  }, [raw, rawFit, rawFrames, nudgeX, nudgeY, locale]);
+
+  const effectiveFloorY = useMemo(() => {
+    if (customFloorNormY != null) {
+      return clampScene(rawFit.offY + customFloorNormY * rawFit.fh * rawFit.scale, 12, SCENE_H - 6);
+    }
+    return scene?.floorY ?? null;
+  }, [customFloorNormY, rawFit, scene?.floorY]);
+
+  const floorPxReadout = useMemo(() => {
+    if (effectiveFloorY == null) return 0;
+    const norm = sceneToNorm(SCENE_W / 2, effectiveFloorY, rawFit);
+    return Math.round(norm.y * rawFit.fh);
+  }, [effectiveFloorY, rawFit]);
 
   const repPhaseLabel = repPhase ? L(REP_PHASE_LABEL_RU[repPhase], repPhase) : null;
   const repScoreValue = typeof repScore === 'number' && Number.isFinite(repScore) ? repScore : null;
@@ -352,15 +732,10 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     speedValue != null ? `${speedValue.toFixed(2).replace('.', locale === 'ru' ? ',' : '.')} ${L('м/с', 'm/s')}` : '';
 
   const hasScene = !!scene && (hasLandmarks || !!scene.bar);
-  // SVG сцены реально смонтирован (зависимость эффекта замера ширины: при result=null и повторном
-  // анализе узел пересоздаётся, а hasScene не меняется — наблюдатель обязан переподключиться).
   const svgReady = !!(result && frame && scene && hasScene);
 
-  // ── Video What-If: призрак факта, правленая поза и drag-хэндлы суставов ──
+  // ── Измерение ширины сцены (радиус зоны попадания ≥44 CSS px) ──
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const whatIfDragRef = useRef<{ joint: WhatIfJointDragKind; side: 'L' | 'R'; pointerId?: number } | null>(null);
-  const [whatIfDragKey, setWhatIfDragKey] = useState<string | null>(null);
-  // Ширина сцены в CSS px: радиус зоны попадания хэндла считаем от неё (на телефоне ≥44 CSS px, viewBox 640×360).
   const [stageWidth, setStageWidth] = useState(0);
   useEffect(() => {
     const el = svgRef.current;
@@ -377,40 +752,37 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   }, [svgReady]);
   const whatIfHitR = stageWidth > 0 ? Math.max(28, Math.min(46, Math.ceil((22 * SCENE_W) / stageWidth))) : 28;
 
-  // Сброс drag при уходе с активной What-If-сцены и при отпускании указателя вне хэндла (без «залипшего» drag).
+  // Сброс drag при уходе с вкладки или отпускании указателя вне хэндла.
   useEffect(() => {
     const endDrag = () => {
-      if (!whatIfDragRef.current) return;
-      whatIfDragRef.current = null;
-      setWhatIfDragKey(null);
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      setActiveDragKey(null);
+      setLoupeState(null);
     };
-    if (!whatIf?.active) {
-      endDrag();
-      return undefined;
-    }
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
     return () => {
       window.removeEventListener('pointerup', endDrag);
       window.removeEventListener('pointercancel', endDrag);
     };
-  }, [whatIf?.active]);
+  }, []);
 
+  // ── Геометрия What-If: призрак факта, правленая поза, 12 суставов + корпус + гриф + сплайн ──
   const whatIfGeom = useMemo<WhatIfSceneGeometry | null>(() => {
     if (!whatIf || !whatIf.active || !raw) return null;
-    const { fw, fh } = whatIfFrameDims(raw);
-    const scale = Math.min(SCENE_W / fw, SCENE_H / fh);
-    const offX = (SCENE_W - fw * scale) / 2;
-    const offY = (SCENE_H - fh * scale) / 2;
     const mapPose = (pose: WhatIfPosePoint[] | null): WhatIfScenePt[] => {
       if (!pose || pose.length < 33) return [];
       const out: WhatIfScenePt[] = [];
       for (let i = 0; i < 33; i += 1) {
         const p = pose[i];
         const ok = !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.visibility ?? 1) >= 0.5;
-        out.push(
-          ok && p ? { x: offX + p.x * fw * scale, y: offY + p.y * fh * scale, vis: true } : { x: 0, y: 0, vis: false },
-        );
+        if (ok && p) {
+          const pt = normToScene(p.x, p.y, wiFit);
+          out.push({ x: pt.x, y: pt.y, vis: true });
+        } else {
+          out.push({ x: 0, y: 0, vis: false });
+        }
       }
       return out;
     };
@@ -427,109 +799,504 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     const editedPts = mapPose(whatIf.editedPose);
     const ghostPts = mapPose(whatIf.ghostPose);
     const handlePts = editedPts.some((p) => p.vis) ? editedPts : ghostPts;
-    const handles: WhatIfSceneGeometry['handles'] = [];
+    const handles: HandleRenderItem[] = [];
     if (handlePts.length >= 33) {
-      for (const h of WHATIF_HANDLES) {
+      for (const h of WHATIF_JOINT_HANDLES) {
         const p = handlePts[h.jointIdx];
         if (p && p.vis) {
           handles.push({
             key: `${h.joint}-${h.side}`,
             joint: h.joint,
             side: h.side,
+            jointIdx: h.jointIdx,
+            aIdx: h.aIdx,
+            cIdx: h.cIdx,
             x: p.x,
             y: p.y,
             label: L(h.label, h.labelEn),
+            legacyAria: h.legacyAria,
           });
         }
       }
     }
+
+    // Торс-хэндл (середина между плечами и ТБС).
+    let torsoHandle: WhatIfSceneGeometry['torsoHandle'] = null;
+    if (handlePts.length >= 25) {
+      const shM = midPoint(handlePts[11]?.vis ? handlePts[11] : null, handlePts[12]?.vis ? handlePts[12] : null);
+      const hpM = midPoint(handlePts[23]?.vis ? handlePts[23] : null, handlePts[24]?.vis ? handlePts[24] : null);
+      if (shM && hpM) {
+        torsoHandle = {
+          x: (shM.x + hpM.x) / 2,
+          y: (shM.y + hpM.y) / 2,
+          shoulderMid: shM,
+          hipMid: hpM,
+        };
+      }
+    }
+
+    // Маркер грифа (факт + смещение из edits).
+    const pxPerCm = cmPerPx > 0 ? wiFit.scale / cmPerPx : 4 * wiFit.scale;
+    let barHandle: WhatIfSceneGeometry['barHandle'] = null;
+    const baseBar =
+      scene?.bar ?? (handlePts[15]?.vis && handlePts[16]?.vis ? midPoint(handlePts[15], handlePts[16]) : null);
+    if (baseBar) {
+      const dxCm = whatIf.edits?.barOffsetXCm ?? 0;
+      const dyCm = whatIf.edits?.barOffsetYCm ?? 0;
+      barHandle = {
+        factX: baseBar.x,
+        factY: baseBar.y,
+        x: clampScene(baseBar.x + dxCm * pxPerCm, 12, SCENE_W - 12),
+        y: clampScene(baseBar.y - dyCm * pxPerCm, 12, SCENE_H - 12),
+      };
+    }
+
+    // Сплайн траектории грифа (3–5 контрольных узлов поверх реальной траектории).
+    const splineNodes: BarSplineNodeView[] = [];
+    const rawNodes =
+      whatIf.edits?.barPathNodes && whatIf.edits.barPathNodes.length >= 2
+        ? whatIf.edits.barPathNodes
+        : whatIf.onBarNodeDrag && rawFrames.some((rf) => !!rf?.barPx)
+          ? [
+              { phasePct: 20, dxCm: 0, dyCm: 0 },
+              { phasePct: 50, dxCm: 0, dyCm: 0 },
+              { phasePct: 85, dxCm: 0, dyCm: 0 },
+            ]
+          : [];
+    const barSamples: Array<{ x: number; y: number }> = [];
+    for (const rf of rawFrames) {
+      if (rf?.barPx && Number.isFinite(rf.barPx.x) && Number.isFinite(rf.barPx.y)) {
+        barSamples.push(normToScene(rf.barPx.x, rf.barPx.y, rawFit));
+      }
+    }
+    if (rawNodes.length >= 2 && barSamples.length >= 2) {
+      rawNodes.slice(0, 5).forEach((node, index) => {
+        const frac = clampScene(node.phasePct / 100, 0, 1);
+        const si = Math.min(barSamples.length - 1, Math.round(frac * (barSamples.length - 1)));
+        const basePt = barSamples[si];
+        splineNodes.push({
+          index,
+          phasePct: node.phasePct,
+          dxCm: node.dxCm,
+          dyCm: node.dyCm,
+          baseX: basePt.x,
+          baseY: basePt.y,
+          x: clampScene(basePt.x + node.dxCm * pxPerCm, 10, SCENE_W - 10),
+          y: clampScene(basePt.y - node.dyCm * pxPerCm, 10, SCENE_H - 10),
+        });
+      });
+    }
+    const splineBasePath =
+      splineNodes.length >= 2
+        ? sampleSplinePoints2D(
+            splineNodes.map((n) => ({ x: n.baseX, y: n.baseY })),
+            10,
+          ).path
+        : '';
+    const splineEditedPath =
+      splineNodes.length >= 2
+        ? sampleSplinePoints2D(
+            splineNodes.map((n) => ({ x: n.x, y: n.y })),
+            10,
+          ).path
+        : '';
+
     const ghostLinks = linksOf(ghostPts);
     const editedLinks = linksOf(editedPts);
-    if (ghostLinks.length === 0 && editedLinks.length === 0 && handles.length === 0) return null;
-    return { ghostLinks, editedLinks, handles };
-  }, [whatIf, raw, L]);
+    if (ghostLinks.length === 0 && editedLinks.length === 0 && handles.length === 0 && !torsoHandle && !barHandle) {
+      return null;
+    }
+    return { ghostLinks, editedLinks, handles, torsoHandle, barHandle, splineNodes, splineBasePath, splineEditedPath };
+  }, [whatIf, raw, wiFit, rawFit, cmPerPx, scene?.bar, rawFrames, L]);
 
-  const whatIfPosePoints = (): WhatIfPosePoint[] | null => {
+  const activePosePoints = (): WhatIfPosePoint[] | null => {
     if (!whatIf?.active) return null;
     if (whatIf.editedPose && whatIf.editedPose.length >= 33) return whatIf.editedPose;
     if (whatIf.ghostPose && whatIf.ghostPose.length >= 33) return whatIf.ghostPose;
     return null;
   };
 
-  const onWhatIfHandleDown = (joint: WhatIfJointDragKind, side: 'L' | 'R', e: React.PointerEvent<SVGElement>) => {
-    if (!whatIf?.active) return;
-    // Правый/средний клик мыши не начинает drag (контекстное меню/перетаскивание — не наша правка).
-    if (e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0) return;
-    const pose = whatIfPosePoints();
-    const h = WHATIF_HANDLES.find((x) => x.joint === joint && x.side === side);
-    if (!pose || !h) return;
-    const { fw, fh } = whatIfFrameDims(raw);
-    const a = whatIfPointToScene(pose, h.aIdx, fw, fh);
-    const b = whatIfPointToScene(pose, h.jointIdx, fw, fh);
-    const c = whatIfPointToScene(pose, h.cIdx, fw, fh);
-    if (!a || !b || !c) return;
-    whatIfDragRef.current = { joint, side, pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined };
-    setWhatIfDragKey(`${joint}-${side}`);
-    try {
-      // Фокус на хэндле — после drag клавиатура (←/→/Enter) продолжает работать с тем же суставом.
-      (e.currentTarget as SVGElement).focus?.();
-    } catch {
-      /* focus недоступен (jsdom) */
+  // ── Живая дуга угла при наведении/drag любого сустава или корпуса ──
+  const focusArc = useMemo(() => {
+    const key = activeDragKey ?? hoverKey;
+    if (!key || !whatIf?.active || !whatIfGeom || toolMode !== 'whatif') return null;
+    const editedPose = whatIf.editedPose ?? whatIf.ghostPose;
+    const ghostPose = whatIf.ghostPose;
+    if (!editedPose || editedPose.length < 33) return null;
+
+    if (key === 'torso' && whatIfGeom.torsoHandle) {
+      const sh = whatIfGeom.torsoHandle.shoulderMid;
+      const hp = whatIfGeom.torsoHandle.hipMid;
+      const vert: OverlayPoint = { x: hp.x, y: Math.max(0, hp.y - 60) };
+      const arc = computeAngleArcGeometry(vert, hp, sh, 30);
+      if (!arc) return null;
+      const editedDeg = trunkLeanFromVerticalDeg(sh, hp);
+      const gSh = midPoint(whatIfPointToScene(ghostPose, 11, wiFit), whatIfPointToScene(ghostPose, 12, wiFit));
+      const gHp = midPoint(whatIfPointToScene(ghostPose, 23, wiFit), whatIfPointToScene(ghostPose, 24, wiFit));
+      const factDeg = gSh && gHp ? trunkLeanFromVerticalDeg(gSh, gHp) : editedDeg;
+      const delta = editedDeg - factDeg;
+      return {
+        arc,
+        ghostArc: gSh && gHp ? computeAngleArcGeometry({ x: gHp.x, y: Math.max(0, gHp.y - 60) }, gHp, gSh, 30) : null,
+        factDeg,
+        editedDeg,
+        delta,
+        vertex: hp,
+        label: L('Корпус', 'Torso'),
+      };
     }
+
+    const spec = whatIfGeom.handles.find((h) => h.key === key);
+    if (!spec) return null;
+    const a = whatIfPointToScene(editedPose, spec.aIdx, wiFit);
+    const b = whatIfPointToScene(editedPose, spec.jointIdx, wiFit);
+    const c = whatIfPointToScene(editedPose, spec.cIdx, wiFit);
+    if (!a || !b || !c) return null;
+    const arc = computeAngleArcGeometry(a, b, c, 28);
+    if (!arc) return null;
+    const aPx = whatIfPointToPx(editedPose, spec.aIdx, wiDims.fw, wiDims.fh);
+    const bPx = whatIfPointToPx(editedPose, spec.jointIdx, wiDims.fw, wiDims.fh);
+    const cPx = whatIfPointToPx(editedPose, spec.cIdx, wiDims.fw, wiDims.fh);
+    const editedDeg = aPx && bPx && cPx ? angleAtDeg(aPx, bPx, cPx) : arc.sweepDeg;
+
+    const ga = whatIfPointToScene(ghostPose, spec.aIdx, wiFit);
+    const gb = whatIfPointToScene(ghostPose, spec.jointIdx, wiFit);
+    const gc = whatIfPointToScene(ghostPose, spec.cIdx, wiFit);
+    const ghostArc = ga && gb && gc ? computeAngleArcGeometry(ga, gb, gc, 28) : null;
+    const gaPx = whatIfPointToPx(ghostPose, spec.aIdx, wiDims.fw, wiDims.fh);
+    const gbPx = whatIfPointToPx(ghostPose, spec.jointIdx, wiDims.fw, wiDims.fh);
+    const gcPx = whatIfPointToPx(ghostPose, spec.cIdx, wiDims.fw, wiDims.fh);
+    const explicit = whatIf.angleDeltas?.[spec.joint];
+    const factDeg = explicit ? explicit.factDeg : gaPx && gbPx && gcPx ? angleAtDeg(gaPx, gbPx, gcPx) : editedDeg;
+    const finalEdited = explicit ? explicit.editedDeg : editedDeg;
+    return {
+      arc,
+      ghostArc,
+      factDeg,
+      editedDeg: finalEdited,
+      delta: finalEdited - factDeg,
+      vertex: b,
+      label: spec.label,
+    };
+  }, [activeDragKey, hoverKey, whatIf, whatIfGeom, toolMode, wiFit, wiDims.fw, wiDims.fh, L]);
+
+  // ── Измерения угломера (3 точки) и линейки (2 точки) ──
+  const gonioResult = useMemo(() => {
+    if (gonioPts.length < 3) return null;
+    const [a, b, c] = gonioPts;
+    const aNorm = sceneToNorm(a.x, a.y, rawFit);
+    const bNorm = sceneToNorm(b.x, b.y, rawFit);
+    const cNorm = sceneToNorm(c.x, c.y, rawFit);
+    const deg = angleAtDeg(
+      { x: aNorm.x * rawFit.fw, y: aNorm.y * rawFit.fh },
+      { x: bNorm.x * rawFit.fw, y: bNorm.y * rawFit.fh },
+      { x: cNorm.x * rawFit.fw, y: cNorm.y * rawFit.fh },
+    );
+    const arc = computeAngleArcGeometry(a, b, c, 32);
+    return { deg, arc };
+  }, [gonioPts, rawFit]);
+
+  const rulerResult = useMemo(() => {
+    if (rulerPts.length < 2) return null;
+    const [p1, p2] = rulerPts;
+    const n1 = sceneToNorm(p1.x, p1.y, rawFit);
+    const n2 = sceneToNorm(p2.x, p2.y, rawFit);
+    const dxPx = (n2.x - n1.x) * rawFit.fw;
+    const dyPx = (n1.y - n2.y) * rawFit.fh; // + вверх
+    const distPx = Math.hypot(dxPx, dyPx);
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    if (cmPerPx > 0) {
+      return {
+        label: `${(distPx * cmPerPx).toFixed(1)} ${L('см', 'cm')}`,
+        sub: `dx ${(dxPx * cmPerPx).toFixed(1)} · dy ${(dyPx * cmPerPx).toFixed(1)}`,
+        mx,
+        my,
+      };
+    }
+    return {
+      label: `${Math.round(distPx)} px`,
+      sub: L('нет калибровки', 'uncalibrated'),
+      mx,
+      my,
+    };
+  }, [rulerPts, rawFit, cmPerPx, L]);
+
+  // ── Спарклайны высоты и скорости (docs/2) ──
+  const sparkData = useMemo<SparklinePoint[]>(() => {
+    if (Array.isArray(heightVelocitySeries) && heightVelocitySeries.length > 0) {
+      return [...heightVelocitySeries];
+    }
+    return computeSparklineSeries(result?.frames);
+  }, [heightVelocitySeries, result?.frames]);
+
+  const heightSpark = useMemo(
+    () =>
+      buildSparkPath(
+        sparkData.map((p) => p.heightCm),
+        160,
+        42,
+        4,
+      ),
+    [sparkData],
+  );
+  const velSpark = useMemo(
+    () =>
+      buildSparkPath(
+        sparkData.map((p) => p.velocityMps),
+        160,
+        42,
+        4,
+      ),
+    [sparkData],
+  );
+  const sparkCursorX =
+    sparkData.length > 1 ? (Math.min(sparkData.length - 1, Math.max(0, frameIdx)) / (sparkData.length - 1)) * 160 : 80;
+  const sparkCurPoint = sparkData[Math.min(Math.max(0, frameIdx), Math.max(0, sparkData.length - 1))] ?? null;
+
+  // ── Pointer handlers (общие для суставов, корпуса, грифа, узлов сплайна, угломера, линейки, пола) ──
+  const capturePointer = (e: React.PointerEvent<SVGElement>) => {
     try {
       const target = e.currentTarget as SVGElement & { setPointerCapture?: (id: number) => void };
       if (typeof target.setPointerCapture === 'function' && typeof e.pointerId === 'number') {
         target.setPointerCapture(e.pointerId);
       }
-    } catch {
-      /* pointer capture недоступен (jsdom) — drag продолжается событиями на хэндле */
+    } catch (err) {
+      void err;
     }
-    e.preventDefault();
   };
 
-  const onWhatIfHandleMove = (e: React.PointerEvent<SVGElement>) => {
-    const drag = whatIfDragRef.current;
-    if (!drag || !whatIf?.active || !whatIf.onJointDrag) return;
-    // Отпущенная кнопка мыши (pointerType=mouse, buttons === 0) — drag завершён (touch/pen — по pointerup/cancel).
-    if (e.pointerType === 'mouse' && typeof e.buttons === 'number' && e.buttons === 0) {
-      whatIfDragRef.current = null;
-      setWhatIfDragKey(null);
-      return;
-    }
-    if (drag.pointerId !== undefined && typeof e.pointerId === 'number' && e.pointerId !== drag.pointerId) return;
-    const pose = whatIfPosePoints();
-    const h = WHATIF_HANDLES.find((x) => x.joint === drag.joint && x.side === drag.side);
-    if (!pose || !h) return;
-    const { fw, fh } = whatIfFrameDims(raw);
-    const a = whatIfPointToScene(pose, h.aIdx, fw, fh);
-    const b = whatIfPointToScene(pose, h.jointIdx, fw, fh);
-    const c = whatIfPointToScene(pose, h.cIdx, fw, fh);
-    if (!a || !b || !c) return;
-    const pointer = clientToSceneCoords(svgRef.current, e.clientX, e.clientY);
-    const currentAngle = angleAtDeg(a, b, c);
-    // Указатель задаёт желаемое положение сустава: угол A–pointer–C. Уменьшение угла = сгибание (+).
-    const desiredAngle = angleAtDeg(a, pointer, c);
-    let delta = currentAngle - desiredAngle;
-    if (!Number.isFinite(delta)) return;
-    delta = Math.max(-45, Math.min(45, delta));
-    delta = Math.round(delta * 10) / 10;
-    if (Math.abs(delta) < 0.2) return;
-    whatIf.onJointDrag(drag.joint, drag.side, delta);
-    e.preventDefault();
-  };
-
-  const onWhatIfHandleUp = (e: React.PointerEvent<SVGElement>) => {
-    if (!whatIfDragRef.current) return;
-    whatIfDragRef.current = null;
-    setWhatIfDragKey(null);
+  const releasePointer = (e: React.PointerEvent<SVGElement>) => {
     try {
       const target = e.currentTarget as SVGElement & { releasePointerCapture?: (id: number) => void };
       if (typeof target.releasePointerCapture === 'function' && typeof e.pointerId === 'number') {
         target.releasePointerCapture(e.pointerId);
       }
-    } catch {
-      /* pointer capture недоступен */
+    } catch (err) {
+      void err;
     }
+  };
+
+  const isPrimaryButton = (e: React.PointerEvent<SVGElement>) =>
+    !(e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0);
+
+  const onWhatIfHandleDown = (h: HandleRenderItem, e: React.PointerEvent<SVGElement>) => {
+    if (!whatIf?.active || toolMode !== 'whatif' || !isPrimaryButton(e)) return;
+    const pose = activePosePoints();
+    if (!pose) return;
+    const b = whatIfPointToScene(pose, h.jointIdx, wiFit);
+    if (!b) return;
+    dragRef.current = {
+      kind: 'joint',
+      joint: h.joint,
+      side: h.side,
+      pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined,
+      label: h.label,
+    };
+    setActiveDragKey(h.key);
+    setLoupeState({ x: b.x, y: b.y, readout: h.label });
+    try {
+      (e.currentTarget as SVGElement).focus?.();
+    } catch (err) {
+      void err;
+    }
+    capturePointer(e);
+    e.preventDefault();
+  };
+
+  const onTorsoHandleDown = (e: React.PointerEvent<SVGElement>) => {
+    if (!whatIf?.active || toolMode !== 'whatif' || !whatIfGeom?.torsoHandle || !isPrimaryButton(e)) return;
+    dragRef.current = {
+      kind: 'torso',
+      pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined,
+      label: L('Корпус', 'Torso'),
+    };
+    setActiveDragKey('torso');
+    setLoupeState({ x: whatIfGeom.torsoHandle.x, y: whatIfGeom.torsoHandle.y, readout: L('Корпус', 'Torso') });
+    capturePointer(e);
+    e.preventDefault();
+  };
+
+  const onBarHandleDown = (e: React.PointerEvent<SVGElement>) => {
+    if (!whatIf?.active || toolMode !== 'whatif' || !whatIfGeom?.barHandle || !isPrimaryButton(e)) return;
+    dragRef.current = {
+      kind: 'bar',
+      pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startDxCm: whatIf.edits?.barOffsetXCm ?? 0,
+      startDyCm: whatIf.edits?.barOffsetYCm ?? 0,
+      label: L('Гриф', 'Bar'),
+    };
+    setActiveDragKey('bar');
+    setLoupeState({
+      x: whatIfGeom.barHandle.x,
+      y: whatIfGeom.barHandle.y,
+      readout: `dx ${signedCmText(whatIf.edits?.barOffsetXCm ?? 0)}`,
+      sub: `dy ${signedCmText(whatIf.edits?.barOffsetYCm ?? 0)} ${L('см', 'cm')}`,
+    });
+    capturePointer(e);
+    e.preventDefault();
+  };
+
+  const onSplineNodeDown = (node: BarSplineNodeView, e: React.PointerEvent<SVGElement>) => {
+    if (!whatIf?.active || toolMode !== 'whatif' || !isPrimaryButton(e)) return;
+    dragRef.current = {
+      kind: 'barNode',
+      nodeIndex: node.index,
+      pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined,
+      startSceneX: node.baseX,
+      startSceneY: node.baseY,
+      startDxCm: node.dxCm,
+      startDyCm: node.dyCm,
+      label: L(`Узел ${node.index + 1}`, `Node ${node.index + 1}`),
+    };
+    setActiveDragKey(`bar-node-${node.index}`);
+    setLoupeState({
+      x: node.x,
+      y: node.y,
+      readout: `${Math.round(node.phasePct)}%`,
+      sub: `${signedCmText(node.dxCm)} / ${signedCmText(node.dyCm)} ${L('см', 'cm')}`,
+    });
+    capturePointer(e);
+    e.preventDefault();
+  };
+
+  const onHandlePointerMove = (e: React.PointerEvent<SVGElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    if (e.pointerType === 'mouse' && typeof e.buttons === 'number' && e.buttons === 0) {
+      dragRef.current = null;
+      setActiveDragKey(null);
+      setLoupeState(null);
+      return;
+    }
+    if (drag.pointerId !== undefined && typeof e.pointerId === 'number' && e.pointerId !== drag.pointerId) return;
+    e.stopPropagation();
+    const pt = clientToSceneCoords(svgRef.current, e.clientX, e.clientY);
+    const pxPerCm = cmPerPx > 0 ? wiFit.scale / cmPerPx : 4 * wiFit.scale;
+
+    if (drag.kind === 'joint' && whatIf?.active) {
+      const pose = activePosePoints();
+      const spec = WHATIF_JOINT_HANDLES.find((x) => x.joint === drag.joint && x.side === drag.side);
+      if (!pose || !spec) return;
+      const a = whatIfPointToScene(pose, spec.aIdx, wiFit);
+      const b = whatIfPointToScene(pose, spec.jointIdx, wiFit);
+      const c = whatIfPointToScene(pose, spec.cIdx, wiFit);
+      if (!a || !b || !c) return;
+      const currentAngle = angleAtDeg(a, b, c);
+      const desiredAngle = angleAtDeg(a, pt, c);
+      let delta = currentAngle - desiredAngle;
+      if (!Number.isFinite(delta)) return;
+      delta = Math.round(Math.max(-45, Math.min(45, delta)) * 10) / 10;
+      setLoupeState({
+        x: pt.x,
+        y: pt.y,
+        readout: `${Math.round(desiredAngle)}°`,
+        sub: `Δ ${signedDegText(-delta)}`,
+      });
+      if (whatIf.onJointPointerDrag) {
+        const n = sceneToNorm(pt.x, pt.y, wiFit);
+        whatIf.onJointPointerDrag(drag.joint, drag.side, n.x, n.y, { width: wiDims.fw, height: wiDims.fh });
+      } else if (whatIf.onJointDrag && Math.abs(delta) >= 0.2) {
+        whatIf.onJointDrag(drag.joint, drag.side, delta);
+      }
+      e.preventDefault();
+      return;
+    }
+
+    if (drag.kind === 'torso' && whatIf?.active && whatIfGeom?.torsoHandle) {
+      const hp = whatIfGeom.torsoHandle.hipMid;
+      const currentLean = trunkLeanFromVerticalDeg(whatIfGeom.torsoHandle.shoulderMid, hp);
+      const desiredLean = trunkLeanFromVerticalDeg(pt, hp);
+      const delta = Math.round(Math.max(-45, Math.min(45, desiredLean - currentLean)) * 10) / 10;
+      setLoupeState({
+        x: pt.x,
+        y: pt.y,
+        readout: `${Math.round(desiredLean)}°`,
+        sub: `Δ ${signedDegText(delta)}`,
+      });
+      if (whatIf.onJointPointerDrag) {
+        const n = sceneToNorm(pt.x, pt.y, wiFit);
+        whatIf.onJointPointerDrag('torso', 'L', n.x, n.y, { width: wiDims.fw, height: wiDims.fh });
+      } else if (whatIf.onJointDrag && Math.abs(delta) >= 0.2) {
+        whatIf.onJointDrag('torso', 'L', delta);
+      }
+      e.preventDefault();
+      return;
+    }
+
+    if (drag.kind === 'bar' && whatIf?.active) {
+      const startPt = clientToSceneCoords(svgRef.current, drag.startClientX, drag.startClientY);
+      const dxCm = clampScene(Math.round((drag.startDxCm + (pt.x - startPt.x) / (pxPerCm || 1)) * 10) / 10, -30, 30);
+      const dyCm = clampScene(Math.round((drag.startDyCm + (startPt.y - pt.y) / (pxPerCm || 1)) * 10) / 10, -30, 30);
+      setLoupeState({
+        x: pt.x,
+        y: pt.y,
+        readout: `dx ${signedCmText(dxCm)}`,
+        sub: `dy ${signedCmText(dyCm)} ${L('см', 'cm')}`,
+      });
+      if (whatIf.onBarOffsetDrag) {
+        whatIf.onBarOffsetDrag(dxCm, dyCm);
+      } else if (whatIf.onJointPointerDrag) {
+        const n = sceneToNorm(pt.x, pt.y, wiFit);
+        whatIf.onJointPointerDrag('bar', 'L', n.x, n.y, { width: wiDims.fw, height: wiDims.fh });
+      }
+      e.preventDefault();
+      return;
+    }
+
+    if (drag.kind === 'barNode' && whatIf?.active) {
+      const dxCm = clampScene(Math.round(((pt.x - drag.startSceneX) / (pxPerCm || 1)) * 10) / 10, -30, 30);
+      const dyCm = clampScene(Math.round(((drag.startSceneY - pt.y) / (pxPerCm || 1)) * 10) / 10, -30, 30);
+      setLoupeState({
+        x: pt.x,
+        y: pt.y,
+        readout: `${signedCmText(dxCm)} / ${signedCmText(dyCm)}`,
+        sub: L('см от факта', 'cm from fact'),
+      });
+      whatIf.onBarNodeDrag?.(drag.nodeIndex, dxCm, dyCm);
+      e.preventDefault();
+      return;
+    }
+
+    if (drag.kind === 'goniometer') {
+      const clamped = { x: clampScene(pt.x, 8, SCENE_W - 8), y: clampScene(pt.y, 8, SCENE_H - 8) };
+      setGonioPts((prev) => prev.map((p, idx) => (idx === drag.index ? clamped : p)));
+      setLoupeState({ x: clamped.x, y: clamped.y, readout: ['A', 'B', 'C'][drag.index] ?? '' });
+      e.preventDefault();
+      return;
+    }
+
+    if (drag.kind === 'ruler') {
+      const clamped = { x: clampScene(pt.x, 8, SCENE_W - 8), y: clampScene(pt.y, 8, SCENE_H - 8) };
+      setRulerPts((prev) => prev.map((p, idx) => (idx === drag.index ? clamped : p)));
+      setLoupeState({ x: clamped.x, y: clamped.y, readout: `P${drag.index + 1}` });
+      e.preventDefault();
+      return;
+    }
+
+    if (drag.kind === 'floor') {
+      const norm = sceneToNorm(SCENE_W / 2, clampScene(pt.y, 12, SCENE_H - 6), rawFit);
+      setCustomFloorNormY(norm.y);
+      const pxY = Math.round(norm.y * rawFit.fh);
+      setLoupeState({
+        x: clampScene(pt.x, 60, SCENE_W - 60),
+        y: clampScene(pt.y, 12, SCENE_H - 6),
+        readout: `y = ${pxY} px`,
+      });
+      onFloorLineChange?.(pxY);
+      e.preventDefault();
+    }
+  };
+
+  const onHandlePointerUp = (e: React.PointerEvent<SVGElement>) => {
+    if (!dragRef.current) return;
+    e.stopPropagation();
+    dragRef.current = null;
+    setActiveDragKey(null);
+    setLoupeState(null);
+    releasePointer(e);
   };
 
   const onWhatIfHandleKey = (joint: WhatIfJointDragKind, side: 'L' | 'R', e: React.KeyboardEvent<SVGElement>) => {
@@ -542,9 +1309,63 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           : 0;
     if (step === 0) return;
     e.preventDefault();
-    // Клавиатура: ←/↓ — разгибание (−2°), →/↑ и Enter/Space — сгибание (+2°), доступно с Tab.
     whatIf.onJointDrag(joint, side, step);
   };
+
+  // Клик на пустом месте SVG в режимах Угломер / Линейка.
+  const onSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!isPrimaryButton(e)) return;
+    if (toolMode === 'goniometer') {
+      const pt = clientToSceneCoords(svgRef.current, e.clientX, e.clientY);
+      const clamped = { x: clampScene(pt.x, 8, SCENE_W - 8), y: clampScene(pt.y, 8, SCENE_H - 8) };
+      setGonioPts((prev) => (prev.length >= 3 ? [clamped] : [...prev, clamped]));
+      e.preventDefault();
+      return;
+    }
+    if (toolMode === 'ruler') {
+      const pt = clientToSceneCoords(svgRef.current, e.clientX, e.clientY);
+      const clamped = { x: clampScene(pt.x, 8, SCENE_W - 8), y: clampScene(pt.y, 8, SCENE_H - 8) };
+      setRulerPts((prev) => (prev.length >= 2 ? [clamped] : [...prev, clamped]));
+      e.preventDefault();
+    }
+  };
+
+  const onSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (dragRef.current) {
+      onHandlePointerMove(e);
+      return;
+    }
+    if (toolMode === 'goniometer' || toolMode === 'ruler') {
+      setPointerPreview(clientToSceneCoords(svgRef.current, e.clientX, e.clientY));
+    }
+  };
+
+  // Координаты лупы: всегда в стороне от указателя, чтобы палец не перекрывал увеличение.
+  const loupePos = useMemo(() => {
+    if (!loupeState) return null;
+    const r = 46;
+    const lx =
+      loupeState.x < SCENE_W * 0.5
+        ? Math.min(SCENE_W - r - 12, loupeState.x + 88)
+        : Math.max(r + 12, loupeState.x - 88);
+    const ly =
+      loupeState.y < SCENE_H * 0.45
+        ? Math.min(SCENE_H - r - 28, loupeState.y + 72)
+        : Math.max(r + 12, loupeState.y - 72);
+    return { lx, ly, r, tx: loupeState.x, ty: loupeState.y };
+  }, [loupeState]);
+
+  const svgInteractiveCanvas = toolMode === 'goniometer' || toolMode === 'ruler';
+  const showToolsBar = !!(result && frame && showCoachToolbar);
+  const showRepPanel = !!(
+    result &&
+    frame &&
+    ((repChecks && repChecks.length > 0) ||
+      repCue?.ru ||
+      repCue?.en ||
+      (kineticChainLeaks && kineticChainLeaks.length > 0))
+  );
+  const deltaTone = (delta: number) => (Math.abs(delta) < 1 ? 'neutral' : Math.abs(delta) >= 15 ? 'amber' : 'cyan');
 
   return (
     <div
@@ -554,6 +1375,7 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
       data-synthetic={synthetic ? 'true' : 'false'}
       data-frame-index={frameIdx}
       data-pose={hasLandmarks ? 'true' : 'false'}
+      data-tool={toolMode}
     >
       <div className="bv-stage-head">
         <div className="bv-stage-id">
@@ -570,8 +1392,8 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           <div className="bv-stage-sub">
             {result && frame
               ? L(
-                  `${result.planeView} · ${frameCount} кадров · ${result.meanFps} fps (PTS/VFR)`,
-                  `${result.planeView} · ${frameCount} ${frameCount === 1 ? 'frame' : 'frames'} · ${result.meanFps} fps (PTS/VFR)`,
+                  `${exerciseName ? `${exerciseName} · ` : ''}${result.planeView} · ${frameCount} кадров · ${result.meanFps} fps (PTS/VFR)`,
+                  `${exerciseName ? `${exerciseName} · ` : ''}${result.planeView} · ${frameCount} ${frameCount === 1 ? 'frame' : 'frames'} · ${result.meanFps} fps (PTS/VFR)`,
                 )
               : videoUrl
                 ? L(
@@ -585,6 +1407,11 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           </div>
         </div>
         <div className="bv-stage-badges">
+          {whatIf?.live3dSynced && (
+            <span className="bv-chip bv-chip--green" data-testid="bv-stage-3d-sync">
+              ● {L('3D Ghost синхр.', '3D Ghost synced')}
+            </span>
+          )}
           {result && (
             <span className={`bv-score-pill ${scoreClass(result.score.total)}`} data-testid="biomech-video-hud-score">
               {L(
@@ -600,6 +1427,116 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           )}
         </div>
       </div>
+
+      {/* ── Плавающая панель инструментов тренера (Kinovea, ≥44px) ── */}
+      {showToolsBar && (
+        <div
+          className="bv-coach-bar"
+          role="toolbar"
+          aria-label={L('Инструменты разметки видео', 'Video markup tools')}
+          data-testid="bv-coach-toolbar"
+        >
+          <button
+            type="button"
+            className={toolMode === 'whatif' ? 'bv-coach-btn bv-coach-btn--on' : 'bv-coach-btn'}
+            aria-pressed={toolMode === 'whatif'}
+            data-testid="bv-tool-whatif"
+            onClick={() => setToolMode('whatif')}
+          >
+            {L('Суставы', 'Joints')}
+          </button>
+          <button
+            type="button"
+            className={toolMode === 'goniometer' ? 'bv-coach-btn bv-coach-btn--on' : 'bv-coach-btn'}
+            aria-pressed={toolMode === 'goniometer'}
+            data-testid="bv-tool-goniometer"
+            onClick={() => {
+              setToolMode('goniometer');
+              setPointerPreview(null);
+            }}
+          >
+            {L('Угломер', 'Goniometer')}
+          </button>
+          <button
+            type="button"
+            className={toolMode === 'ruler' ? 'bv-coach-btn bv-coach-btn--on' : 'bv-coach-btn'}
+            aria-pressed={toolMode === 'ruler'}
+            data-testid="bv-tool-ruler"
+            onClick={() => {
+              setToolMode('ruler');
+              setPointerPreview(null);
+            }}
+          >
+            {L('Линейка', 'Ruler')}
+          </button>
+          <button
+            type="button"
+            className={toolMode === 'floor' ? 'bv-coach-btn bv-coach-btn--on' : 'bv-coach-btn'}
+            aria-pressed={toolMode === 'floor'}
+            data-testid="bv-tool-floor"
+            onClick={() => setToolMode('floor')}
+          >
+            {L('Пол', 'Floor')}
+          </button>
+          <button
+            type="button"
+            className={showGhost ? 'bv-coach-btn bv-coach-btn--ghost-on' : 'bv-coach-btn'}
+            aria-pressed={showGhost}
+            data-testid="bv-tool-ghost"
+            onClick={() => setShowGhost((v) => !v)}
+          >
+            {L('Факт (Ghost)', 'Ghost')}
+          </button>
+          <button
+            type="button"
+            className={showGrid ? 'bv-coach-btn bv-coach-btn--ghost-on' : 'bv-coach-btn'}
+            aria-pressed={showGrid}
+            data-testid="bv-tool-grid"
+            onClick={() => setShowGrid((v) => !v)}
+          >
+            {L('Сетка', 'Grid')}
+          </button>
+          <button
+            type="button"
+            className={showSparklines ? 'bv-coach-btn bv-coach-btn--ghost-on' : 'bv-coach-btn'}
+            aria-pressed={showSparklines}
+            data-testid="bv-tool-sparklines"
+            onClick={() => setShowSparklines((v) => !v)}
+          >
+            {L('Графики', 'Graphs')}
+          </button>
+          {(gonioPts.length > 0 || rulerPts.length > 0 || customFloorNormY != null) && (
+            <button
+              type="button"
+              className="bv-coach-btn bv-coach-btn--clear"
+              data-testid="bv-tool-clear"
+              onClick={() => {
+                setGonioPts([]);
+                setRulerPts([]);
+                setCustomFloorNormY(null);
+                setPointerPreview(null);
+              }}
+            >
+              {L('Сбросить замеры', 'Clear marks')}
+            </button>
+          )}
+          {toolMode === 'goniometer' && (
+            <span className="bv-coach-hint">
+              {L('Тапните 3 точки: A → вершина B → C', 'Tap 3 points: A → vertex B → C')}
+            </span>
+          )}
+          {toolMode === 'ruler' && (
+            <span className="bv-coach-hint">
+              {cmPerPx > 0
+                ? L('Тапните 2 точки для замера в см', 'Tap 2 points to measure in cm')
+                : L('Нет калибровки — замер в px', 'No calibration — measuring in px')}
+            </span>
+          )}
+          {toolMode === 'floor' && (
+            <span className="bv-coach-hint">{L('Потяните линию пола вверх/вниз', 'Drag the floor line up/down')}</span>
+          )}
+        </div>
+      )}
 
       <div
         className={showEmpty ? 'bv-viewport bv-viewport--empty' : 'bv-viewport'}
@@ -625,11 +1562,10 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           />
         )}
 
-        {/* В What-If внутри SVG живут интерактивные кнопки-хэндлы: role="img" скрыл бы их от скринридера. */}
         {svgReady && (
           <svg
             ref={svgRef}
-            className="bv-overlay"
+            className={svgInteractiveCanvas ? 'bv-overlay bv-overlay--measure' : 'bv-overlay'}
             viewBox={`0 0 ${SCENE_W} ${SCENE_H}`}
             preserveAspectRatio="xMidYMid meet"
             role={whatIf?.active ? 'group' : 'img'}
@@ -642,11 +1578,86 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
               }`,
             )}
             data-testid="biomech-scene-svg"
+            onPointerDown={onSvgPointerDown}
+            onPointerMove={onSvgPointerMove}
+            onPointerUp={onHandlePointerUp}
+            onPointerCancel={onHandlePointerUp}
           >
-            {scene.floorY != null && (
-              <line className="bv-scene-ground" x1={24} y1={scene.floorY} x2={SCENE_W - 24} y2={scene.floorY} />
+            <defs>
+              <clipPath id={clipId}>
+                {loupePos && <circle cx={loupePos.lx.toFixed(1)} cy={loupePos.ly.toFixed(1)} r={loupePos.r} />}
+              </clipPath>
+            </defs>
+
+            {/* ── Сетка / рамка камеры (rule-of-thirds + отвес) ── */}
+            {showGrid && (
+              <g className="bv-camera-grid" data-testid="bv-camera-grid" aria-hidden="true">
+                <line x1={SCENE_W / 3} y1={0} x2={SCENE_W / 3} y2={SCENE_H} />
+                <line x1={(SCENE_W * 2) / 3} y1={0} x2={(SCENE_W * 2) / 3} y2={SCENE_H} />
+                <line x1={0} y1={SCENE_H / 3} x2={SCENE_W} y2={SCENE_H / 3} />
+                <line x1={0} y1={(SCENE_H * 2) / 3} x2={SCENE_W} y2={(SCENE_H * 2) / 3} />
+                <line className="bv-camera-plumb" x1={SCENE_W / 2} y1={0} x2={SCENE_W / 2} y2={SCENE_H} />
+              </g>
             )}
+
+            {/* ── Линия пола (перетаскиваемая в режиме floor) ── */}
+            {effectiveFloorY != null && (
+              <g className="bv-floor-group">
+                <line
+                  className={toolMode === 'floor' ? 'bv-scene-ground bv-scene-ground--active' : 'bv-scene-ground'}
+                  x1={24}
+                  y1={effectiveFloorY}
+                  x2={SCENE_W - 24}
+                  y2={effectiveFloorY}
+                />
+                {toolMode === 'floor' && (
+                  <g
+                    role="slider"
+                    aria-label={L('Линия пола', 'Floor line')}
+                    aria-valuemin={0}
+                    aria-valuemax={Math.round(rawFit.fh)}
+                    aria-valuenow={floorPxReadout}
+                    style={{ cursor: 'ns-resize', touchAction: 'none', pointerEvents: 'all' }}
+                    data-testid="bv-floor-drag-handle"
+                    onPointerDown={(e) => {
+                      if (!isPrimaryButton(e)) return;
+                      dragRef.current = {
+                        kind: 'floor',
+                        pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined,
+                      };
+                      setActiveDragKey('floor');
+                      capturePointer(e);
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onPointerMove={onHandlePointerMove}
+                    onPointerUp={onHandlePointerUp}
+                  >
+                    <rect x={24} y={effectiveFloorY - 16} width={SCENE_W - 48} height={32} fill="transparent" />
+                    <rect
+                      className="bv-floor-pill"
+                      x={SCENE_W - 144}
+                      y={Math.max(6, effectiveFloorY - 24)}
+                      width={120}
+                      height={20}
+                      rx={6}
+                    />
+                    <text
+                      className="bv-floor-pill-text"
+                      x={SCENE_W - 84}
+                      y={Math.max(20, effectiveFloorY - 10.5)}
+                      textAnchor="middle"
+                    >
+                      {L(`Пол · y=${floorPxReadout}`, `Floor · y=${floorPxReadout}`)}
+                    </text>
+                  </g>
+                )}
+              </g>
+            )}
+
             {scene.trailPoints >= 2 && <path className="bv-scene-trail" d={scene.trail} />}
+
+            {/* ── Базовый скелет факта (2 слоя) ── */}
             {hasLandmarks && (
               <g data-testid="biomech-scene-skeleton" className="bv-scene-skeleton">
                 {scene.links.map((l, i) => (
@@ -689,6 +1700,8 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                 ))}
               </g>
             )}
+
+            {/* ── Подписи углов факта ── */}
             {hasLandmarks && scene.angleLabels.length > 0 && (
               <g data-testid="biomech-scene-angles" className="bv-scene-angles">
                 {scene.angleLabels.map((a) => (
@@ -711,6 +1724,8 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                 ))}
               </g>
             )}
+
+            {/* ── Маркер грифа факта ── */}
             {scene.bar && (
               <g data-testid="biomech-scene-bar" className="bv-scene-bar">
                 <line
@@ -741,9 +1756,11 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                 )}
               </g>
             )}
+
+            {/* ── What-If слой: призрак факта + правленая поза + сплайн + все хэндлы ── */}
             {whatIfGeom && (
               <g className="bv-scene-whatif" data-testid="biomech-scene-whatif">
-                {whatIfGeom.ghostLinks.length > 0 && (
+                {showGhost && whatIfGeom.ghostLinks.length > 0 && (
                   <g className="bv-scene-whatif-ghost" data-testid="whatif-ghost-pose" aria-hidden="true">
                     {whatIfGeom.ghostLinks.map((l, i) => (
                       <line
@@ -769,54 +1786,462 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                     ))}
                   </g>
                 )}
-                {whatIfGeom.handles.length > 0 && (
+
+                {/* Сплайн траектории грифа (3–5 контрольных узлов) */}
+                {whatIfGeom.splineBasePath && (
+                  <path className="bv-whatif-spline-base" d={whatIfGeom.splineBasePath} aria-hidden="true" />
+                )}
+                {whatIfGeom.splineEditedPath && (
+                  <path
+                    className="bv-whatif-spline-edited"
+                    d={whatIfGeom.splineEditedPath}
+                    data-testid="whatif-bar-spline"
+                    aria-hidden="true"
+                  />
+                )}
+
+                {/* Живая дуга угла при наведении/drag */}
+                {focusArc && (
+                  <g className="bv-whatif-arc" data-testid="whatif-angle-arc" aria-hidden="true">
+                    {focusArc.ghostArc && Math.abs(focusArc.delta) >= 1 && (
+                      <path className="bv-whatif-arc-ghost" d={focusArc.ghostArc.arcPath} />
+                    )}
+                    <path
+                      className={`bv-whatif-arc-wedge bv-whatif-arc-wedge--${deltaTone(focusArc.delta)}`}
+                      d={focusArc.arc.wedgePath}
+                    />
+                    <path
+                      className={`bv-whatif-arc-line bv-whatif-arc-line--${deltaTone(focusArc.delta)}`}
+                      d={focusArc.arc.arcPath}
+                    />
+                    <g
+                      transform={`translate(${clampScene(focusArc.arc.labelX - 46, 6, SCENE_W - 102).toFixed(1)} ${clampScene(focusArc.arc.labelY - 12, 6, SCENE_H - 30).toFixed(1)})`}
+                    >
+                      <rect className="bv-whatif-arc-pill" width={96} height={24} rx={6} />
+                      <text className="bv-whatif-arc-text" x={48} y={15.5} textAnchor="middle">
+                        {Math.abs(focusArc.delta) >= 0.8
+                          ? `${Math.round(focusArc.factDeg)}° → ${Math.round(focusArc.editedDeg)}°`
+                          : `${Math.round(focusArc.editedDeg)}°`}
+                      </text>
+                    </g>
+                  </g>
+                )}
+
+                {toolMode === 'whatif' && (
                   <g className="bv-scene-whatif-handles" data-testid="whatif-handles">
-                    {whatIfGeom.handles.map((h) => (
+                    {/* 12 суставных хэндлов */}
+                    {whatIfGeom.handles.map((h) => {
+                      const copy = resolveHandleTitle(h.joint, h.label, h.legacyAria, L);
+                      const activeHandle = activeDragKey === h.key || hoverKey === h.key;
+                      return (
+                        <g
+                          key={h.key}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={copy.aria}
+                          style={{ cursor: 'grab', touchAction: 'none', pointerEvents: 'all' }}
+                          onPointerEnter={() => setHoverKey(h.key)}
+                          onPointerLeave={() => setHoverKey((prev) => (prev === h.key ? null : prev))}
+                          onPointerDown={(e) => onWhatIfHandleDown(h, e)}
+                          onPointerMove={onHandlePointerMove}
+                          onPointerUp={onHandlePointerUp}
+                          onPointerCancel={onHandlePointerUp}
+                          onKeyDown={(e) => onWhatIfHandleKey(h.joint, h.side, e)}
+                        >
+                          <title>{copy.title}</title>
+                          <circle
+                            className="bv-scene-whatif-handle-hit"
+                            data-whatif-hit={h.key}
+                            cx={h.x.toFixed(1)}
+                            cy={h.y.toFixed(1)}
+                            r={whatIfHitR}
+                            fill="transparent"
+                          />
+                          <circle
+                            className={
+                              activeHandle
+                                ? 'bv-scene-whatif-handle bv-scene-whatif-handle--drag'
+                                : h.legacyAria
+                                  ? 'bv-scene-whatif-handle'
+                                  : 'bv-scene-whatif-handle bv-scene-whatif-handle--minor'
+                            }
+                            data-testid={`whatif-handle-${h.joint}-${h.side}`}
+                            data-whatif-joint={h.joint}
+                            data-whatif-side={h.side}
+                            cx={h.x.toFixed(1)}
+                            cy={h.y.toFixed(1)}
+                            r={h.legacyAria ? 10 : 8}
+                          />
+                        </g>
+                      );
+                    })}
+
+                    {/* Хэндл корпуса */}
+                    {whatIfGeom.torsoHandle && (
                       <g
-                        key={h.key}
                         role="button"
                         tabIndex={0}
-                        aria-label={L(
-                          `${h.label}: потяните хэндл или нажмите ←/→ (±2°) либо Enter/Space (+2°), чтобы изменить угол (факт → правка)`,
-                          `${h.label}: drag the handle or press ←/→ (±2°) or Enter/Space (+2°) to change the angle (fact → edit)`,
-                        )}
+                        aria-label={resolveHandleTitle('torso', L('Корпус', 'Torso'), false, L).aria}
                         style={{ cursor: 'grab', touchAction: 'none', pointerEvents: 'all' }}
-                        onPointerDown={(e) => onWhatIfHandleDown(h.joint, h.side, e)}
-                        onPointerMove={onWhatIfHandleMove}
-                        onPointerUp={onWhatIfHandleUp}
-                        onPointerCancel={onWhatIfHandleUp}
-                        onKeyDown={(e) => onWhatIfHandleKey(h.joint, h.side, e)}
+                        onPointerEnter={() => setHoverKey('torso')}
+                        onPointerLeave={() => setHoverKey((prev) => (prev === 'torso' ? null : prev))}
+                        onPointerDown={onTorsoHandleDown}
+                        onPointerMove={onHandlePointerMove}
+                        onPointerUp={onHandlePointerUp}
+                        onPointerCancel={onHandlePointerUp}
+                        onKeyDown={(e) => onWhatIfHandleKey('torso', 'L', e)}
                       >
-                        <title>
-                          {L(
-                            `${h.label}: потяните, чтобы изменить угол (факт → правка); клавиши ←/→ — ±2°, Enter/Space — +2°`,
-                            `${h.label}: drag to change the angle (fact → edit); keys ←/→ — ±2°, Enter/Space — +2°`,
-                          )}
-                        </title>
+                        <title>{resolveHandleTitle('torso', L('Корпус', 'Torso'), false, L).title}</title>
                         <circle
-                          className="bv-scene-whatif-handle-hit"
-                          data-whatif-hit={h.key}
-                          cx={h.x.toFixed(1)}
-                          cy={h.y.toFixed(1)}
-                          r={whatIfHitR}
+                          cx={whatIfGeom.torsoHandle.x.toFixed(1)}
+                          cy={whatIfGeom.torsoHandle.y.toFixed(1)}
+                          r={whatIfHitR * 0.85}
+                          fill="transparent"
+                        />
+                        <rect
+                          className={
+                            activeDragKey === 'torso' || hoverKey === 'torso'
+                              ? 'bv-whatif-torso-handle bv-whatif-torso-handle--drag'
+                              : 'bv-whatif-torso-handle'
+                          }
+                          data-testid="whatif-handle-torso"
+                          x={(whatIfGeom.torsoHandle.x - 8).toFixed(1)}
+                          y={(whatIfGeom.torsoHandle.y - 8).toFixed(1)}
+                          width={16}
+                          height={16}
+                          rx={4}
+                          transform={`rotate(45 ${whatIfGeom.torsoHandle.x.toFixed(1)} ${whatIfGeom.torsoHandle.y.toFixed(1)})`}
+                        />
+                      </g>
+                    )}
+
+                    {/* Хэндл грифа */}
+                    {whatIfGeom.barHandle && (
+                      <g
+                        role="button"
+                        tabIndex={0}
+                        aria-label={resolveHandleTitle('bar', L('Гриф', 'Bar'), false, L).aria}
+                        style={{ cursor: 'move', touchAction: 'none', pointerEvents: 'all' }}
+                        onPointerDown={onBarHandleDown}
+                        onPointerMove={onHandlePointerMove}
+                        onPointerUp={onHandlePointerUp}
+                        onPointerCancel={onHandlePointerUp}
+                      >
+                        <title>{resolveHandleTitle('bar', L('Гриф', 'Bar'), false, L).title}</title>
+                        <line
+                          className="bv-whatif-bar-delta"
+                          x1={whatIfGeom.barHandle.factX.toFixed(1)}
+                          y1={whatIfGeom.barHandle.factY.toFixed(1)}
+                          x2={whatIfGeom.barHandle.x.toFixed(1)}
+                          y2={whatIfGeom.barHandle.y.toFixed(1)}
+                        />
+                        <circle
+                          cx={whatIfGeom.barHandle.x.toFixed(1)}
+                          cy={whatIfGeom.barHandle.y.toFixed(1)}
+                          r={Math.min(28, whatIfHitR)}
                           fill="transparent"
                         />
                         <circle
                           className={
-                            whatIfDragKey === h.key
-                              ? 'bv-scene-whatif-handle bv-scene-whatif-handle--drag'
-                              : 'bv-scene-whatif-handle'
+                            activeDragKey === 'bar'
+                              ? 'bv-whatif-bar-handle bv-whatif-bar-handle--drag'
+                              : 'bv-whatif-bar-handle'
                           }
-                          data-testid={`whatif-handle-${h.joint}-${h.side}`}
-                          data-whatif-joint={h.joint}
-                          data-whatif-side={h.side}
-                          cx={h.x.toFixed(1)}
-                          cy={h.y.toFixed(1)}
-                          r={10}
+                          data-testid="whatif-handle-bar"
+                          cx={whatIfGeom.barHandle.x.toFixed(1)}
+                          cy={whatIfGeom.barHandle.y.toFixed(1)}
+                          r={11}
+                        />
+                        <circle
+                          cx={whatIfGeom.barHandle.x.toFixed(1)}
+                          cy={whatIfGeom.barHandle.y.toFixed(1)}
+                          r={3}
+                          fill="#050b16"
+                          pointerEvents="none"
+                        />
+                      </g>
+                    )}
+
+                    {/* Узлы сплайна траектории грифа (3–5) */}
+                    {whatIfGeom.splineNodes.map((node) => (
+                      <g
+                        key={`bsn-${node.index}`}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={L(
+                          `Узел сплайна грифа ${node.index + 1} (${Math.round(node.phasePct)}%): перетащите для смещения`,
+                          `Bar path spline node ${node.index + 1} (${Math.round(node.phasePct)}%): drag to offset`,
+                        )}
+                        style={{ cursor: 'move', touchAction: 'none', pointerEvents: 'all' }}
+                        onPointerDown={(e) => onSplineNodeDown(node, e)}
+                        onPointerMove={onHandlePointerMove}
+                        onPointerUp={onHandlePointerUp}
+                        onPointerCancel={onHandlePointerUp}
+                      >
+                        <circle cx={node.x.toFixed(1)} cy={node.y.toFixed(1)} r={20} fill="transparent" />
+                        <circle
+                          className={
+                            activeDragKey === `bar-node-${node.index}`
+                              ? 'bv-whatif-spline-node bv-whatif-spline-node--drag'
+                              : 'bv-whatif-spline-node'
+                          }
+                          data-testid={`whatif-handle-bar-node-${node.index}`}
+                          cx={node.x.toFixed(1)}
+                          cy={node.y.toFixed(1)}
+                          r={7}
                         />
                       </g>
                     ))}
                   </g>
+                )}
+              </g>
+            )}
+
+            {/* ── Интерактивный 3-точечный угломер ── */}
+            {gonioPts.length > 0 && (
+              <g className="bv-measure-gonio" data-testid="bv-goniometer-overlay">
+                {gonioPts.length === 1 && pointerPreview && toolMode === 'goniometer' && (
+                  <line
+                    className="bv-measure-line-preview"
+                    x1={gonioPts[0].x}
+                    y1={gonioPts[0].y}
+                    x2={pointerPreview.x}
+                    y2={pointerPreview.y}
+                  />
+                )}
+                {gonioPts.length >= 2 && (
+                  <line
+                    className="bv-measure-line"
+                    x1={gonioPts[0].x}
+                    y1={gonioPts[0].y}
+                    x2={gonioPts[1].x}
+                    y2={gonioPts[1].y}
+                  />
+                )}
+                {gonioPts.length === 2 && pointerPreview && toolMode === 'goniometer' && (
+                  <line
+                    className="bv-measure-line-preview"
+                    x1={gonioPts[1].x}
+                    y1={gonioPts[1].y}
+                    x2={pointerPreview.x}
+                    y2={pointerPreview.y}
+                  />
+                )}
+                {gonioPts.length === 3 && (
+                  <>
+                    <line
+                      className="bv-measure-line"
+                      x1={gonioPts[1].x}
+                      y1={gonioPts[1].y}
+                      x2={gonioPts[2].x}
+                      y2={gonioPts[2].y}
+                    />
+                    {gonioResult?.arc && (
+                      <>
+                        <path className="bv-measure-wedge" d={gonioResult.arc.wedgePath} />
+                        <path className="bv-measure-arc" d={gonioResult.arc.arcPath} />
+                      </>
+                    )}
+                    {gonioResult && (
+                      <g
+                        transform={`translate(${clampScene((gonioResult.arc?.labelX ?? gonioPts[1].x) - 34, 6, SCENE_W - 74).toFixed(1)} ${clampScene((gonioResult.arc?.labelY ?? gonioPts[1].y) - 11, 6, SCENE_H - 28).toFixed(1)})`}
+                      >
+                        <rect className="bv-measure-pill" width={68} height={22} rx={6} />
+                        <text
+                          className="bv-measure-text"
+                          x={34}
+                          y={14.5}
+                          textAnchor="middle"
+                          data-testid="bv-goniometer-angle"
+                        >
+                          {gonioResult.deg.toFixed(1)}°
+                        </text>
+                      </g>
+                    )}
+                  </>
+                )}
+                {gonioPts.map((pt, idx) => (
+                  <g
+                    key={`gp-${idx}`}
+                    style={{ cursor: 'move', touchAction: 'none', pointerEvents: 'all' }}
+                    onPointerDown={(e) => {
+                      if (!isPrimaryButton(e)) return;
+                      dragRef.current = {
+                        kind: 'goniometer',
+                        index: idx,
+                        pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined,
+                      };
+                      capturePointer(e);
+                      e.stopPropagation();
+                      e.preventDefault();
+                    }}
+                    onPointerMove={onHandlePointerMove}
+                    onPointerUp={onHandlePointerUp}
+                  >
+                    <circle cx={pt.x} cy={pt.y} r={18} fill="transparent" />
+                    <circle className="bv-measure-pin" cx={pt.x} cy={pt.y} r={6} />
+                  </g>
+                ))}
+              </g>
+            )}
+
+            {/* ── Интерактивная калиброванная линейка (см) ── */}
+            {rulerPts.length > 0 && (
+              <g className="bv-measure-ruler" data-testid="bv-ruler-overlay">
+                {rulerPts.length === 1 && pointerPreview && toolMode === 'ruler' && (
+                  <line
+                    className="bv-measure-line-preview"
+                    x1={rulerPts[0].x}
+                    y1={rulerPts[0].y}
+                    x2={pointerPreview.x}
+                    y2={pointerPreview.y}
+                  />
+                )}
+                {rulerPts.length === 2 && (
+                  <>
+                    <line
+                      className="bv-measure-line bv-measure-line--ruler"
+                      x1={rulerPts[0].x}
+                      y1={rulerPts[0].y}
+                      x2={rulerPts[1].x}
+                      y2={rulerPts[1].y}
+                    />
+                    {rulerResult && (
+                      <g
+                        transform={`translate(${clampScene(rulerResult.mx - 54, 6, SCENE_W - 114).toFixed(1)} ${clampScene(rulerResult.my - 28, 6, SCENE_H - 36).toFixed(1)})`}
+                      >
+                        <rect className="bv-measure-pill bv-measure-pill--ruler" width={108} height={32} rx={7} />
+                        <text
+                          className="bv-measure-text"
+                          x={54}
+                          y={13.5}
+                          textAnchor="middle"
+                          data-testid="bv-ruler-value"
+                        >
+                          {rulerResult.label}
+                        </text>
+                        <text className="bv-measure-sub" x={54} y={26} textAnchor="middle">
+                          {rulerResult.sub}
+                        </text>
+                      </g>
+                    )}
+                  </>
+                )}
+                {rulerPts.map((pt, idx) => (
+                  <g
+                    key={`rp-${idx}`}
+                    style={{ cursor: 'move', touchAction: 'none', pointerEvents: 'all' }}
+                    onPointerDown={(e) => {
+                      if (!isPrimaryButton(e)) return;
+                      dragRef.current = {
+                        kind: 'ruler',
+                        index: idx,
+                        pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined,
+                      };
+                      capturePointer(e);
+                      e.stopPropagation();
+                      e.preventDefault();
+                    }}
+                    onPointerMove={onHandlePointerMove}
+                    onPointerUp={onHandlePointerUp}
+                  >
+                    <circle cx={pt.x} cy={pt.y} r={18} fill="transparent" />
+                    <circle className="bv-measure-pin bv-measure-pin--ruler" cx={pt.x} cy={pt.y} r={6} />
+                  </g>
+                ))}
+              </g>
+            )}
+
+            {/* ── Круглая лупа 2× при перетаскивании ── */}
+            {loupePos && loupeState && (
+              <g className="bv-loupe" data-testid="bv-loupe-magnifier" aria-hidden="true">
+                <circle
+                  className="bv-loupe-bg"
+                  cx={loupePos.lx.toFixed(1)}
+                  cy={loupePos.ly.toFixed(1)}
+                  r={loupePos.r}
+                />
+                <g clipPath={`url(#${clipId})`}>
+                  <g
+                    transform={`translate(${loupePos.lx.toFixed(1)} ${loupePos.ly.toFixed(1)}) scale(2) translate(${(-loupePos.tx).toFixed(1)} ${(-loupePos.ty).toFixed(1)})`}
+                  >
+                    {scene.links.map((l, i) => (
+                      <line
+                        key={`ml${i}`}
+                        className="bv-scene-bone"
+                        x1={l.x1.toFixed(1)}
+                        y1={l.y1.toFixed(1)}
+                        x2={l.x2.toFixed(1)}
+                        y2={l.y2.toFixed(1)}
+                      />
+                    ))}
+                    {whatIfGeom?.ghostLinks.map((l, i) => (
+                      <line
+                        key={`mg${i}`}
+                        className="bv-loupe-ghost"
+                        x1={l.x1.toFixed(1)}
+                        y1={l.y1.toFixed(1)}
+                        x2={l.x2.toFixed(1)}
+                        y2={l.y2.toFixed(1)}
+                      />
+                    ))}
+                    {whatIfGeom?.editedLinks.map((l, i) => (
+                      <line
+                        key={`me${i}`}
+                        className="bv-loupe-edited"
+                        x1={l.x1.toFixed(1)}
+                        y1={l.y1.toFixed(1)}
+                        x2={l.x2.toFixed(1)}
+                        y2={l.y2.toFixed(1)}
+                      />
+                    ))}
+                  </g>
+                  <line
+                    className="bv-loupe-cross"
+                    x1={loupePos.lx - 14}
+                    y1={loupePos.ly}
+                    x2={loupePos.lx + 14}
+                    y2={loupePos.ly}
+                  />
+                  <line
+                    className="bv-loupe-cross"
+                    x1={loupePos.lx}
+                    y1={loupePos.ly - 14}
+                    x2={loupePos.lx}
+                    y2={loupePos.ly + 14}
+                  />
+                </g>
+                <circle
+                  className="bv-loupe-ring"
+                  cx={loupePos.lx.toFixed(1)}
+                  cy={loupePos.ly.toFixed(1)}
+                  r={loupePos.r}
+                />
+                <rect
+                  className="bv-loupe-badge"
+                  x={(loupePos.lx - 48).toFixed(1)}
+                  y={(loupePos.ly + loupePos.r - 4).toFixed(1)}
+                  width={96}
+                  height={loupeState.sub ? 26 : 18}
+                  rx={6}
+                />
+                <text
+                  className="bv-loupe-readout"
+                  x={loupePos.lx.toFixed(1)}
+                  y={(loupePos.ly + loupePos.r + 9).toFixed(1)}
+                  textAnchor="middle"
+                >
+                  {loupeState.readout}
+                </text>
+                {loupeState.sub && (
+                  <text
+                    className="bv-loupe-sub"
+                    x={loupePos.lx.toFixed(1)}
+                    y={(loupePos.ly + loupePos.r + 19).toFixed(1)}
+                    textAnchor="middle"
+                  >
+                    {loupeState.sub}
+                  </text>
                 )}
               </g>
             )}
@@ -869,7 +2294,10 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                   </span>
                 )}
                 {repScoreValue != null && (
-                  <span className="bv-rep-hud-chip bv-rep-hud-chip--score" data-testid="biomech-video-hud-rep-score">
+                  <span
+                    className={`bv-rep-hud-chip bv-rep-hud-chip--score${repStatus ? ` bv-rep-hud-chip--${repStatus}` : ''}`}
+                    data-testid="biomech-video-hud-rep-score"
+                  >
                     {repIndex != null && repCount != null
                       ? `${L(`Повтор ${repIndex}/${repCount}`, `Rep ${repIndex}/${repCount}`)} · `
                       : ''}
@@ -943,6 +2371,18 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                   {L(d.label, d.labelEn)}
                 </button>
               ))}
+              {EXTRA_DEMOS.map((d) => (
+                <button
+                  key={d.variant}
+                  type="button"
+                  className="bv-btn bv-btn--ghost bv-btn--demo-extra"
+                  data-testid={`biomech-video-empty-extra-${d.suffix}`}
+                  disabled={busy}
+                  onClick={() => onRunDemo(d.variant)}
+                >
+                  {L(d.label, d.labelEn)}
+                </button>
+              ))}
             </div>
             <div className="bv-empty-note">
               {L(
@@ -965,6 +2405,91 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           </div>
         )}
       </div>
+
+      {/* ── Компактные спарклайны Высота / Скорость (docs/2, включаются кнопкой «Графики») ── */}
+      {result && frame && showSparklines && sparkData.length > 0 && (
+        <div className="bv-spark-strip" data-testid="bv-stage-sparklines">
+          <div className="bv-spark-card">
+            <div className="bv-spark-head">
+              <span>{L('Высота над низом', 'Height above bottom')}</span>
+              <b>
+                {sparkCurPoint ? sparkCurPoint.heightCm.toFixed(1) : '0.0'} {L('см', 'cm')}
+              </b>
+            </div>
+            <svg viewBox="0 0 160 42" className="bv-spark-svg" aria-hidden="true">
+              <path className="bv-spark-area bv-spark-area--cyan" d={heightSpark.area} />
+              <path className="bv-spark-line bv-spark-line--cyan" d={heightSpark.line} />
+              <line className="bv-spark-cursor" x1={sparkCursorX} y1={0} x2={sparkCursorX} y2={42} />
+              {sparkCurPoint && (
+                <circle
+                  className="bv-spark-dot bv-spark-dot--cyan"
+                  cx={sparkCursorX}
+                  cy={heightSpark.yOf(sparkCurPoint.heightCm)}
+                  r={3.2}
+                />
+              )}
+            </svg>
+          </div>
+          <div className="bv-spark-card">
+            <div className="bv-spark-head">
+              <span>{L('Скорость грифа', 'Bar velocity')}</span>
+              <b>
+                {sparkCurPoint ? sparkCurPoint.velocityMps.toFixed(2) : '0.00'} {L('м/с', 'm/s')}
+              </b>
+            </div>
+            <svg viewBox="0 0 160 42" className="bv-spark-svg" aria-hidden="true">
+              <path className="bv-spark-area bv-spark-area--amber" d={velSpark.area} />
+              <path className="bv-spark-line bv-spark-line--amber" d={velSpark.line} />
+              <line className="bv-spark-cursor" x1={sparkCursorX} y1={0} x2={sparkCursorX} y2={42} />
+              {sparkCurPoint && (
+                <circle
+                  className="bv-spark-dot bv-spark-dot--amber"
+                  cx={sparkCursorX}
+                  cy={velSpark.yOf(sparkCurPoint.velocityMps)}
+                  r={3.2}
+                />
+              )}
+            </svg>
+          </div>
+        </div>
+      )}
+
+      {/* ── Компактная сводка docs/2 (чек-лист, cue, утечки кинетической цепи) ── */}
+      {showRepPanel && (
+        <div className="bv-stage-rephud" data-testid="bv-stage-rep-hud">
+          {(repCue?.ru || repCue?.en) && (
+            <div className="bv-stage-cue">
+              <span className="bv-stage-cue-dot" aria-hidden="true">
+                →
+              </span>
+              <span>{locale === 'en' ? (repCue.en ?? repCue.ru) : (repCue.ru ?? repCue.en)}</span>
+            </div>
+          )}
+          {repChecks && repChecks.length > 0 && (
+            <div className="bv-stage-checks">
+              {repChecks.slice(0, 8).map((c) => (
+                <span key={c.ruleId} className={`bv-stage-check bv-stage-check--${c.status}`}>
+                  <i>{c.status === 'pass' ? '✓' : c.status === 'fail' ? '!' : '·'}</i>
+                  <b>{locale === 'en' ? c.labelEn : c.labelRu}</b>
+                  <em>{locale === 'en' ? c.actualTextEn : c.actualTextRu}</em>
+                </span>
+              ))}
+            </div>
+          )}
+          {kineticChainLeaks && kineticChainLeaks.length > 0 && (
+            <div className="bv-stage-leaks" data-testid="bv-stage-kinetic-leak">
+              {kineticChainLeaks.slice(0, 2).map((lk) => (
+                <div key={lk.id} className={`bv-stage-leak bv-stage-leak--${lk.severity}`}>
+                  <b>{L('Утечка цепи:', 'Chain leak:')}</b> {locale === 'en' ? lk.rootCauseEn : lk.rootCauseRu}
+                  {(locale === 'en' ? lk.chainEn : lk.chainRu) && (
+                    <span> · {locale === 'en' ? lk.chainEn : lk.chainRu}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="bv-stage-foot">
         {result && frame ? (

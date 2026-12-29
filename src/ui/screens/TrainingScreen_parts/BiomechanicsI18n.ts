@@ -78,6 +78,9 @@ export const BIOMECH_EN_DICT: Record<string, string> = {
   'Один активный видео-инструмент · переключение не сбрасывает CV-студию':
     'One active video tool · switching does not reset the CV studio',
   'Подрежим видео-раздела': 'Video section submode',
+  '🎥 Видео-студия (CV + 8 видов спорта + What-If)': '🎥 Video Studio (CV + 8 sports + What-If)',
+  'Видео-студия: своё видео (MP4/MOV) или демо-треки, 8 видов спорта, ZNCC-трек блина, What-If правка углов, VBT, 3D Split-Screen, ручной ввод и архив разборов.':
+    'Video Studio: your video (MP4/MOV) or demo tracks, 8 sports, ZNCC plate track, What-If angle editing, VBT, 3D Split-Screen, manual entry and analysis archive.',
   '🎥 CV-студия (моё видео)': '🎥 CV studio (my video)',
   '📹 Видео-лаборатория PRO': '📹 Video lab PRO',
   '🎞 Медиатека упражнений': '🎞 Exercise media library',

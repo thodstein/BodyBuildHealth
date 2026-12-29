@@ -720,3 +720,367 @@ function buildRecommendations(defects: DetectedDefect[], components: ScoreCompon
 function round1(v: number): number {
   return Math.round(v * 10) / 10;
 }
+
+// ── Детектор утечек кинетической цепи (ТЗ §6.2 п.10) ───────────────────────
+
+export type KineticChainDirection = 'ASCENDING' | 'DESCENDING' | 'CORE_BRACE';
+
+export interface KineticChainFrameLike {
+  phasePct?: number;
+  heelLiftCm?: number | null;
+  kneeValgusDeg?: number | null;
+  lumbarDeltaDeg?: number | null;
+  trunkFromVerticalDeg?: number | null;
+  barDriftCm?: number | null;
+  barXCm?: number | null;
+  shearN?: number | null;
+  asymmetryPct?: number | null;
+  elbowDeg?: number | null;
+  shoulderDeg?: number | null;
+  dynamics?: { l4l5?: { shearN?: number | null; compressionN?: number | null } } | null;
+  angles?: {
+    ELBOW?: number | null;
+    SHOULDER?: number | null;
+    HIP?: number | null;
+    KNEE?: number | null;
+    ANKLE?: number | null;
+  } | null;
+  fullBodyMetrics?: {
+    headTiltDeg?: number | null;
+    shoulderTiltDeg?: number | null;
+    pelvicTiltDeg?: number | null;
+    trunkLateralLeanDeg?: number | null;
+    kneeAsymmetryDeg?: number | null;
+    hipAsymmetryDeg?: number | null;
+  } | null;
+}
+
+export interface KineticChainLeak {
+  id: string;
+  direction: KineticChainDirection;
+  rootCauseJoint:
+    'ANKLE' | 'KNEE' | 'HIP' | 'LUMBAR' | 'CORE' | 'THORACIC' | 'CERVICAL' | 'SHOULDER' | 'ELBOW' | 'WRIST';
+  cascadeChain: string[];
+  cascadeChainRu: string[];
+  cascadeChainEn: string[];
+  severity: 'warning' | 'danger';
+  defectCodes: DefectCode[];
+  titleRu: string;
+  titleEn: string;
+  rootCauseRu: string;
+  rootCauseEn: string;
+  chainRu: string;
+  chainEn: string;
+  evidenceRu: string;
+  evidenceEn: string;
+  cueRu: string;
+  cueEn: string;
+}
+
+function maxFinite(values: Array<number | null | undefined>, abs = false): number {
+  let out = 0;
+  for (const v of values) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    const x = abs ? Math.abs(v) : v;
+    if (x > out) out = x;
+  }
+  return out;
+}
+
+/**
+ * Детерминированный детектор утечек кинетической цепи (ТЗ §6.2 п.10):
+ *  - восходящий каскад (стопа/пятка → вальгус колена → сдвиг таза → сдвиг L4–L5);
+ *  - стержневой коллапс (потеря внутрибрюшного давления/брайсинга → Butt Wink/Good Morning → утечка силы на гриф);
+ *  - нисходящий каскад (шея/грудной отдел → плечо/отведение локтей → предплечье/кисть/траектория).
+ * Входы совместимы и с `TechniqueSample[]`, и с `CvTelemetryFrame[]`; не мутирует входы.
+ */
+export function detectKineticChainLeaks(
+  frames: ReadonlyArray<KineticChainFrameLike> | null | undefined,
+  defects: ReadonlyArray<DetectedDefect> | null | undefined,
+  exercise?: Pick<ExerciseBiomechanicsConfig, 'slug' | 'error_rules' | 'kinematic_model'> | null,
+): KineticChainLeak[] {
+  const list = Array.isArray(frames) ? frames : [];
+  const defs = Array.isArray(defects) ? defects : [];
+  if (list.length === 0 && defs.length === 0) return [];
+
+  const rules = exercise?.error_rules;
+  const heelThr = rules?.heel_lift_max_cm ?? 1.5;
+  const valgusThr = rules?.knee_valgus_max_deg ?? 5;
+  const buttWinkThr = rules?.butt_wink_delta_deg ?? 7.5;
+  const shearThr = rules?.max_shear_force_newtons ?? 1800;
+  const driftThr = rules?.bar_drift_max_cm ?? 4;
+  const pattern = (exercise?.kinematic_model?.pattern ?? '').toLowerCase();
+
+  const hasCode = (c: DefectCode) => defs.some((d) => d.code === c);
+  const dangerCode = (c: DefectCode) => defs.some((d) => d.code === c && d.severity === 'danger');
+
+  const maxHeel = maxFinite(list.map((f) => f.heelLiftCm));
+  const maxValgus = maxFinite(list.map((f) => f.kneeValgusDeg));
+  const maxLumbar = maxFinite(
+    list.map((f) => f.lumbarDeltaDeg),
+    true,
+  );
+  const maxShear = maxFinite(list.map((f) => f.shearN ?? f.dynamics?.l4l5?.shearN));
+  const maxAsym = maxFinite(list.map((f) => f.asymmetryPct ?? f.fullBodyMetrics?.kneeAsymmetryDeg));
+  const maxPelvic = maxFinite(
+    list.map((f) => f.fullBodyMetrics?.pelvicTiltDeg),
+    true,
+  );
+  const maxShoulderTilt = maxFinite(
+    list.map((f) => f.fullBodyMetrics?.shoulderTiltDeg),
+    true,
+  );
+  const maxHeadTilt = maxFinite(
+    list.map((f) => f.fullBodyMetrics?.headTiltDeg),
+    true,
+  );
+  const maxTrunkLat = maxFinite(
+    list.map((f) => f.fullBodyMetrics?.trunkLateralLeanDeg),
+    true,
+  );
+  const barDrifts = list.map((f) => f.barDriftCm ?? f.barXCm);
+  const barFinite = barDrifts.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const barSpread =
+    barFinite.length >= 2 ? Math.max(...barFinite) - Math.min(...barFinite) : maxFinite(barDrifts, true);
+  const trunks = list
+    .map((f) => f.trunkFromVerticalDeg)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const trunkRange = trunks.length >= 2 ? Math.max(...trunks) - Math.min(...trunks) : 0;
+
+  const leaks: KineticChainLeak[] = [];
+
+  // 1. Восходящий каскад: пятка/голеностоп → колено → таз → L4–L5.
+  const heelLeak = hasCode('HEEL_LIFT') || maxHeel > heelThr;
+  const valgusLeak = hasCode('KNEE_VALGUS') || maxValgus > valgusThr;
+  const hipLeak = hasCode('LATERAL_ASYMMETRY') || hasCode('GOOD_MORNING') || maxPelvic > 4 || maxAsym > 8;
+  const lumbarLeak =
+    hasCode('BUTT_WINK') || hasCode('EXCESSIVE_SHEAR') || maxLumbar > buttWinkThr || maxShear > shearThr;
+
+  if (heelLeak && (valgusLeak || hipLeak || lumbarLeak || barSpread > driftThr)) {
+    const chainRu = ['Пятка/голеностоп'];
+    const chainEn = ['Ankle/heel'];
+    const chain = ['ANKLE'];
+    const codes: DefectCode[] = [];
+    if (hasCode('HEEL_LIFT')) codes.push('HEEL_LIFT');
+    if (valgusLeak) {
+      chain.push('KNEE_VALGUS');
+      chainRu.push('Вальгус колена');
+      chainEn.push('Knee valgus');
+      if (hasCode('KNEE_VALGUS')) codes.push('KNEE_VALGUS');
+    }
+    if (hipLeak) {
+      chain.push('HIP_SHIFT');
+      chainRu.push('Сдвиг/перекос таза');
+      chainEn.push('Hip shift');
+      if (hasCode('GOOD_MORNING')) codes.push('GOOD_MORNING');
+      if (hasCode('LATERAL_ASYMMETRY')) codes.push('LATERAL_ASYMMETRY');
+    }
+    if (lumbarLeak) {
+      chain.push('LUMBAR_SHEAR');
+      chainRu.push('Сдвиг L4–L5');
+      chainEn.push('L4–L5 shear');
+      if (hasCode('BUTT_WINK')) codes.push('BUTT_WINK');
+      if (hasCode('EXCESSIVE_SHEAR')) codes.push('EXCESSIVE_SHEAR');
+    }
+    if (!lumbarLeak && barSpread > driftThr) {
+      chain.push('BAR_DRIFT');
+      chainRu.push('Дрейф грифа');
+      chainEn.push('Bar drift');
+      if (hasCode('BAR_DRIFT')) codes.push('BAR_DRIFT');
+    }
+    const sev: 'warning' | 'danger' =
+      dangerCode('HEEL_LIFT') || dangerCode('EXCESSIVE_SHEAR') || maxHeel > heelThr * 2 ? 'danger' : 'warning';
+    leaks.push({
+      id: 'ascending_ankle_chain',
+      direction: 'ASCENDING',
+      rootCauseJoint: 'ANKLE',
+      cascadeChain: chain,
+      cascadeChainRu: chainRu,
+      cascadeChainEn: chainEn,
+      severity: sev,
+      defectCodes: codes,
+      titleRu: 'Восходящая утечка от стопы/голеностопа',
+      titleEn: 'Ascending ankle/heel kinetic leak',
+      rootCauseRu: 'Первопричина: отрыв пятки / дефицит дорсифлексии',
+      rootCauseEn: 'Root cause: heel lift / limited dorsiflexion',
+      chainRu: chainRu.join(' → '),
+      chainEn: chainEn.join(' → '),
+      evidenceRu: `пятка ${round1(maxHeel)} см${maxValgus > 0 ? `, вальгус ${round1(maxValgus)}°` : ''}${maxShear > 0 ? `, сдвиг L4–L5 ${Math.round(maxShear)} Н` : ''}`,
+      evidenceEn: `heel ${round1(maxHeel)} cm${maxValgus > 0 ? `, valgus ${round1(maxValgus)}°` : ''}${maxShear > 0 ? `, L4–L5 shear ${Math.round(maxShear)} N` : ''}`,
+      cueRu: 'Прижми трипод стопы (или добавь каблук 1–2 см) и работай над дорсифлексией — это уберёт цепочку вверх',
+      cueEn: 'Root the tripod foot (or add 1–2 cm heel lift) and build ankle dorsiflexion to stop the upward cascade',
+    });
+  } else if (valgusLeak && (hipLeak || lumbarLeak || maxAsym > 6)) {
+    const chain = ['KNEE_VALGUS'];
+    const chainRu = ['Вальгус колена'];
+    const chainEn = ['Knee valgus'];
+    const codes: DefectCode[] = [];
+    if (hasCode('KNEE_VALGUS')) codes.push('KNEE_VALGUS');
+    if (hipLeak) {
+      chain.push('HIP_SHIFT');
+      chainRu.push('Сдвиг/перекос таза');
+      chainEn.push('Hip shift');
+      if (hasCode('LATERAL_ASYMMETRY')) codes.push('LATERAL_ASYMMETRY');
+    }
+    if (lumbarLeak) {
+      chain.push('LUMBAR_SHEAR');
+      chainRu.push('Сдвиг L4–L5');
+      chainEn.push('L4–L5 shear');
+      if (hasCode('EXCESSIVE_SHEAR')) codes.push('EXCESSIVE_SHEAR');
+    }
+    const sev: 'warning' | 'danger' =
+      dangerCode('KNEE_VALGUS') || dangerCode('EXCESSIVE_SHEAR') || maxValgus > valgusThr + 4 ? 'danger' : 'warning';
+    leaks.push({
+      id: 'ascending_knee_valgus_chain',
+      direction: 'ASCENDING',
+      rootCauseJoint: 'KNEE',
+      cascadeChain: chain,
+      cascadeChainRu: chainRu,
+      cascadeChainEn: chainEn,
+      severity: sev,
+      defectCodes: codes,
+      titleRu: 'Восходящая утечка через вальгус колена',
+      titleEn: 'Ascending knee-valgus kinetic leak',
+      rootCauseRu: 'Первопричина: медиальный завал колена',
+      rootCauseEn: 'Root cause: medial knee collapse (valgus)',
+      chainRu: chainRu.join(' → '),
+      chainEn: chainEn.join(' → '),
+      evidenceRu: `вальгус ${round1(maxValgus)}°${maxAsym > 0 ? `, асимметрия ${round1(maxAsym)}%` : ''}`,
+      evidenceEn: `valgus ${round1(maxValgus)}°${maxAsym > 0 ? `, asymmetry ${round1(maxAsym)}%` : ''}`,
+      cueRu: 'Раскрывай колени наружу по линии носков и включай среднюю ягодичную на подъёме',
+      cueEn: 'Drive knees out over toes and cue glute medius stability through the ascent',
+    });
+  }
+
+  // 2. Стержневой коллапс (Core / Bracing): потеря жёсткости корпуса под нагрузкой.
+  const coreTriggers = [
+    hasCode('BUTT_WINK') || maxLumbar > buttWinkThr,
+    hasCode('GOOD_MORNING'),
+    hasCode('EXCESSIVE_SHEAR') || maxShear > shearThr,
+    hasCode('BOUNCE'),
+    maxTrunkLat > 5 && (maxPelvic > 4 || barSpread > driftThr),
+  ].filter(Boolean).length;
+
+  if (coreTriggers >= 2) {
+    const chain = ['CORE_BRACE'];
+    const chainRu = ['Потеря брайсинга кора'];
+    const chainEn = ['Core brace collapse'];
+    const codes: DefectCode[] = [];
+    if (hasCode('BUTT_WINK')) {
+      chain.push('LUMBAR_FLEXION');
+      chainRu.push('Клевок таза (Butt Wink)');
+      chainEn.push('Butt wink');
+      codes.push('BUTT_WINK');
+    }
+    if (hasCode('GOOD_MORNING')) {
+      chain.push('EARLY_HIP_RISE');
+      chainRu.push('Ранний подъём таза');
+      chainEn.push('Early hip rise');
+      codes.push('GOOD_MORNING');
+    }
+    if (hasCode('EXCESSIVE_SHEAR') || maxShear > shearThr) {
+      chain.push('LUMBAR_SHEAR');
+      chainRu.push('Пиковый сдвиг L4–L5');
+      chainEn.push('Peak L4–L5 shear');
+      if (hasCode('EXCESSIVE_SHEAR')) codes.push('EXCESSIVE_SHEAR');
+    }
+    if (hasCode('BAR_DRIFT') || barSpread > driftThr) {
+      chain.push('BAR_DRIFT');
+      chainRu.push('Дрейф грифа');
+      chainEn.push('Bar drift');
+      if (hasCode('BAR_DRIFT')) codes.push('BAR_DRIFT');
+    }
+    const sev: 'warning' | 'danger' =
+      dangerCode('EXCESSIVE_SHEAR') || dangerCode('BUTT_WINK') || dangerCode('GOOD_MORNING') ? 'danger' : 'warning';
+    leaks.push({
+      id: 'core_brace_cascade',
+      direction: 'CORE_BRACE',
+      rootCauseJoint: 'CORE',
+      cascadeChain: chain,
+      cascadeChainRu: chainRu,
+      cascadeChainEn: chainEn,
+      severity: sev,
+      defectCodes: codes,
+      titleRu: 'Стержневая утечка (брайсинг кора)',
+      titleEn: 'Core-brace kinetic leak',
+      rootCauseRu: 'Первопричина: потеря жёсткости корпуса (360° brace)',
+      rootCauseEn: 'Root cause: loss of 360° trunk bracing',
+      chainRu: chainRu.join(' → '),
+      chainEn: chainEn.join(' → '),
+      evidenceRu: `L4–L5 Δ${round1(maxLumbar)}°, сдвиг ${Math.round(maxShear)} Н, разброс грифа ${round1(barSpread)} см`,
+      evidenceEn: `L4–L5 Δ${round1(maxLumbar)}°, shear ${Math.round(maxShear)} N, bar drift ${round1(barSpread)} cm`,
+      cueRu: 'Сделай 360° вдох в пояс/живот до старта, зафиксируй рёбра над тазом и гаси отбив в нижней точке',
+      cueEn: 'Take a 360° brace before initiating, stack ribs over pelvis, and eliminate bounce at the bottom',
+    });
+  }
+
+  // 3. Нисходящий каскад: шея/грудной отдел → лопатки/плечо/локти → кисть/траектория.
+  const upperDefect = hasCode('EARLY_ARM_BEND') || hasCode('PRESS_OUT') || hasCode('BAR_LOOP');
+  const upperPattern = pattern === 'press' || pattern === 'pull' || pattern === 'olympic' || upperDefect;
+  const upperTilt = maxHeadTilt > 8 || maxShoulderTilt > 5 || (upperPattern && trunkRange > 12);
+  if (
+    (upperTilt && (upperDefect || barSpread > driftThr || hasCode('BAR_DRIFT'))) ||
+    (upperDefect && barSpread > driftThr * 0.8)
+  ) {
+    const chain = [maxHeadTilt > 8 ? 'CERVICAL' : 'THORACIC'];
+    const chainRu = [maxHeadTilt > 8 ? 'Перекос/гиперэкстензия шеи' : 'Грудной отдел/перекос плеч'];
+    const chainEn = [maxHeadTilt > 8 ? 'Cervical tilt/extension' : 'Thoracic / shoulder tilt'];
+    const codes: DefectCode[] = [];
+    if (hasCode('EARLY_ARM_BEND')) {
+      chain.push('ELBOW_EARLY_BEND');
+      chainRu.push('Раннее сгибание рук');
+      chainEn.push('Early arm bend');
+      codes.push('EARLY_ARM_BEND');
+    } else if (hasCode('PRESS_OUT')) {
+      chain.push('ELBOW_PRESS_OUT');
+      chainRu.push('Нестабильный дожим локтей');
+      chainEn.push('Elbow press-out');
+      codes.push('PRESS_OUT');
+    } else {
+      chain.push('SHOULDER_ELBOW_FLARE');
+      chainRu.push('Компенсация плеча/локтей');
+      chainEn.push('Shoulder/elbow flare');
+    }
+    if (hasCode('BAR_LOOP') || hasCode('BAR_DRIFT') || barSpread > driftThr) {
+      chain.push('WRIST_BAR_PATH');
+      chainRu.push('Смещение кисти/траектории грифа');
+      chainEn.push('Wrist stack / bar loop');
+      if (hasCode('BAR_LOOP')) codes.push('BAR_LOOP');
+      if (hasCode('BAR_DRIFT')) codes.push('BAR_DRIFT');
+    }
+    const sev: 'warning' | 'danger' =
+      dangerCode('BAR_LOOP') || dangerCode('PRESS_OUT') || dangerCode('BAR_DRIFT') ? 'danger' : 'warning';
+    leaks.push({
+      id: 'descending_upper_chain',
+      direction: 'DESCENDING',
+      rootCauseJoint: maxHeadTilt > 8 ? 'CERVICAL' : 'THORACIC',
+      cascadeChain: chain,
+      cascadeChainRu: chainRu,
+      cascadeChainEn: chainEn,
+      severity: sev,
+      defectCodes: codes,
+      titleRu: 'Нисходящая утечка верхнего пояса',
+      titleEn: 'Descending upper-chain kinetic leak',
+      rootCauseRu:
+        maxHeadTilt > 8
+          ? 'Первопричина: нарушение положения головы/шеи'
+          : 'Первопричина: потеря стабильности грудного отдела/лопаток',
+      rootCauseEn:
+        maxHeadTilt > 8 ? 'Root cause: cervical misalignment' : 'Root cause: thoracic / scapular instability',
+      chainRu: chainRu.join(' → '),
+      chainEn: chainEn.join(' → '),
+      evidenceRu: `плечи Δ${round1(maxShoulderTilt)}°, шея Δ${round1(maxHeadTilt)}°, гриф ${round1(barSpread)} см`,
+      evidenceEn: `shoulders Δ${round1(maxShoulderTilt)}°, head Δ${round1(maxHeadTilt)}°, bar ${round1(barSpread)} cm`,
+      cueRu: 'Выровняй взгляд (нейтральная шея), сведи и опусти лопатки, держи предплечье строго под грифом',
+      cueEn: 'Keep neck neutral, pack scapulae down and back, and stack wrists/forearms directly under the bar',
+    });
+  }
+
+  const dirOrder: Record<KineticChainDirection, number> = { ASCENDING: 0, CORE_BRACE: 1, DESCENDING: 2 };
+  leaks.sort((a, b) => {
+    const s = (a.severity === 'danger' ? 0 : 1) - (b.severity === 'danger' ? 0 : 1);
+    if (s !== 0) return s;
+    return dirOrder[a.direction] - dirOrder[b.direction];
+  });
+  return leaks;
+}

@@ -47,6 +47,19 @@ import rawStepUpSpec from '../../../data/biomechanics/motion-sim/step-up.spec.js
 import rawBarbellBackSquatSpec from '../../../data/biomechanics/motion-sim/barbell-back-squat.spec.json';
 import rawBarbellBenchPressSpec from '../../../data/biomechanics/motion-sim/barbell-bench-press.spec.json';
 import rawBarbellDeadliftSpec from '../../../data/biomechanics/motion-sim/barbell-deadlift.spec.json';
+import rawFrontSquatSpec from '../../../data/biomechanics/motion-sim/front-squat.spec.json';
+import rawRomanianDeadliftSpec from '../../../data/biomechanics/motion-sim/romanian-deadlift.spec.json';
+import rawSumoDeadliftSpec from '../../../data/biomechanics/motion-sim/sumo-deadlift.spec.json';
+import rawOverheadPressSpec from '../../../data/biomechanics/motion-sim/overhead-press.spec.json';
+import rawInclineBenchPressSpec from '../../../data/biomechanics/motion-sim/incline-bench-press.spec.json';
+import rawBarbellRowSpec from '../../../data/biomechanics/motion-sim/barbell-row.spec.json';
+import rawPullUpSpec from '../../../data/biomechanics/motion-sim/pull-up.spec.json';
+import rawParallelBarDipSpec from '../../../data/biomechanics/motion-sim/parallel-bar-dip.spec.json';
+import rawDumbbellLateralRaiseSpec from '../../../data/biomechanics/motion-sim/dumbbell-lateral-raise.spec.json';
+import rawBulgarianSplitSquatSpec from '../../../data/biomechanics/motion-sim/bulgarian-split-squat.spec.json';
+import rawSnatchSpec from '../../../data/biomechanics/motion-sim/snatch.spec.json';
+import rawCleanAndJerkSpec from '../../../data/biomechanics/motion-sim/clean-and-jerk.spec.json';
+import rawBarbellCurlSpec from '../../../data/biomechanics/motion-sim/barbell-curl.spec.json';
 import { representativeBundleIdForAnatomyKey, type AnatomySex } from '../../../data/biomechanics/open-anatomy-map';
 import { getProfile } from '../../../core/profile-manager';
 import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
@@ -175,7 +188,7 @@ function buildMotionSpecEntry(raw: RawSimSpec, fallbackSlug: string): MotionSpec
 }
 
 /**
- * Библиотека MovementSimSpec для Motion Studio: 5 валидированных FULL_BODY-спек из
+ * Библиотека MovementSimSpec для Motion Studio: 18 валидированных FULL_BODY-спек из
  * `src/data/biomechanics/motion-sim/`. Дефолт — `straight-punch` (первый элемент, slug
  * `straight_punch_right`): счётчики 35/107/8, 31 пучок, 6 фаз и все прежние сводки сохраняются.
  */
@@ -183,8 +196,21 @@ const MOTION_SPEC_LIBRARY: MotionSpecEntry[] = [
   buildMotionSpecEntry(rawStraightPunchSpec as unknown as RawSimSpec, 'straight_punch_right'),
   buildMotionSpecEntry(rawStepUpSpec as unknown as RawSimSpec, 'step_up_right'),
   buildMotionSpecEntry(rawBarbellBackSquatSpec as unknown as RawSimSpec, 'barbell_back_squat_high_bar'),
+  buildMotionSpecEntry(rawFrontSquatSpec as unknown as RawSimSpec, 'front_squat'),
   buildMotionSpecEntry(rawBarbellBenchPressSpec as unknown as RawSimSpec, 'barbell_bench_press_flat'),
+  buildMotionSpecEntry(rawInclineBenchPressSpec as unknown as RawSimSpec, 'incline_bench_press_30_45'),
   buildMotionSpecEntry(rawBarbellDeadliftSpec as unknown as RawSimSpec, 'barbell_deadlift_conventional'),
+  buildMotionSpecEntry(rawRomanianDeadliftSpec as unknown as RawSimSpec, 'romanian_deadlift'),
+  buildMotionSpecEntry(rawSumoDeadliftSpec as unknown as RawSimSpec, 'sumo_deadlift'),
+  buildMotionSpecEntry(rawOverheadPressSpec as unknown as RawSimSpec, 'overhead_press_standing'),
+  buildMotionSpecEntry(rawBarbellRowSpec as unknown as RawSimSpec, 'barbell_row_bent_over'),
+  buildMotionSpecEntry(rawPullUpSpec as unknown as RawSimSpec, 'pull_up_pronated'),
+  buildMotionSpecEntry(rawParallelBarDipSpec as unknown as RawSimSpec, 'parallel_bar_dip'),
+  buildMotionSpecEntry(rawDumbbellLateralRaiseSpec as unknown as RawSimSpec, 'dumbbell_lateral_raise'),
+  buildMotionSpecEntry(rawBulgarianSplitSquatSpec as unknown as RawSimSpec, 'bulgarian_split_squat_dumbbell'),
+  buildMotionSpecEntry(rawBarbellCurlSpec as unknown as RawSimSpec, 'barbell_curl_standing'),
+  buildMotionSpecEntry(rawSnatchSpec as unknown as RawSimSpec, 'snatch'),
+  buildMotionSpecEntry(rawCleanAndJerkSpec as unknown as RawSimSpec, 'clean_and_jerk'),
 ];
 const DEFAULT_MOTION_SPEC_SLUG = MOTION_SPEC_LIBRARY[0]?.slug ?? 'straight_punch_right';
 const DEFAULT_MOTION_SPEC_ENTRY = MOTION_SPEC_LIBRARY[0];
@@ -2583,6 +2609,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     showCom={showCom}
                     showGrid={showGrid}
                     threshold={threshold}
+                    equipmentSlug={specEntry.slug}
                     onSelectBundle={handle3dSelectBundle}
                     onUnavailable={handle3dUnavailable}
                   />

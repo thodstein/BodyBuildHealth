@@ -414,6 +414,215 @@ export interface DualProjectionResult {
   front: CvAnalysisResult;
 }
 
+// ── Соревновательные аудио-команды ПЛ (ТЗ §10) ─────────────────────────────
+
+export type PlCompetitionCommand = 'Start' | 'Squat' | 'Press' | 'Rack' | 'Down';
+
+export type PlCompetitionPhase =
+  'SETUP' | 'UNRACK' | 'HOLD_START' | 'DESCENDING' | 'BOTTOM' | 'PAUSE' | 'ASCENDING' | 'LOCKOUT' | 'RACK' | 'DONE';
+
+export interface PlCompetitionRepState {
+  /** Текущий PTS кадра (мс). */
+  tMs?: number;
+  /** Зафиксирована ли неподвижность снаряда/атлета. */
+  barStill?: boolean;
+  /** Накопленная пауза на груди (жим лёжа), мс. */
+  pauseMs?: number;
+  /** Требуемая пауза на груди (IPF = 500 мс). */
+  minBenchPauseMs?: number;
+  /** Достигнут ли полный локаут в верхней точке. */
+  lockoutReached?: boolean;
+  /** Вертикальная скорость грифа, м/с (для определения стабильности). */
+  barVyMps?: number;
+  /** Язык озвучиваемого текста ('en' — Start/Squat/Press/Rack/Down; 'ru' — перевод). */
+  locale?: 'ru' | 'en';
+  /** Уже выданные команды текущего повтора (не дублируются). */
+  emitted?: ReadonlyArray<PlCompetitionCommand>;
+}
+
+export interface PlTimedAudioCommand {
+  command: PlCompetitionCommand;
+  spoken: string;
+  atMs: number;
+  delayMs: number;
+  beepHz: number;
+  reasonRu: string;
+  reasonEn: string;
+}
+
+export type PlCompetitionLift = 'squat' | 'bench' | 'deadlift' | 'other';
+
+export interface PlCompetitionCommandPlan {
+  lift: PlCompetitionLift;
+  phase: PlCompetitionPhase;
+  commands: PlTimedAudioCommand[];
+  /** Готовая очередь строк для `speakCueQueue(plan.speakQueue)`. */
+  speakQueue: string[];
+  nextExpected: PlCompetitionCommand | null;
+}
+
+function classifyPlLiftFromSlug(exerciseSlug: string): PlCompetitionLift {
+  const s = String(exerciseSlug ?? '').toLowerCase();
+  if (!s) return 'other';
+  if (
+    /(overhead|ohp|push.?press|shoulder.?press|military.?press|leg.?press|snatch|clean|jerk|curl|row|dip|pull.?up|pulldown|lateral.?raise|leg.?ext|leg.?curl)/.test(
+      s,
+    )
+  ) {
+    return 'other';
+  }
+  if (/(bench|chest.?press|board.?press|floor.?press)/.test(s)) return 'bench';
+  if (/(deadlift|rdl|block.?pull|deficit.?pull|sumo)/.test(s)) return 'deadlift';
+  if (/squat/.test(s)) return 'squat';
+  return 'other';
+}
+
+const PL_SPOKEN_RU: Record<PlCompetitionCommand, string> = {
+  Start: 'Старт!',
+  Squat: 'Присед!',
+  Press: 'Жим!',
+  Rack: 'Стойки!',
+  Down: 'Вниз!',
+};
+
+/**
+ * Детерминированный планировщик соревновательных аудио-команд ПЛ (IPF/WRPF, ТЗ §10):
+ * выдаёт таймированные команды (`Start` / `Squat` / `Press` / `Rack` / `Down`),
+ * готовые для передачи в `speakCueQueue(plan.speakQueue, { lang })`.
+ */
+export function planPlCompetitionCommands(
+  exerciseSlug: string,
+  phase: PlCompetitionPhase,
+  repState: PlCompetitionRepState = {},
+): PlCompetitionCommandPlan {
+  const lift = classifyPlLiftFromSlug(exerciseSlug);
+  const tMs = typeof repState.tMs === 'number' && Number.isFinite(repState.tMs) ? Math.max(0, repState.tMs) : 0;
+  const vyAbs =
+    typeof repState.barVyMps === 'number' && Number.isFinite(repState.barVyMps) ? Math.abs(repState.barVyMps) : 0;
+  const isStill = repState.barStill !== undefined ? repState.barStill : vyAbs <= 0.03;
+  const pauseMs =
+    typeof repState.pauseMs === 'number' && Number.isFinite(repState.pauseMs) ? Math.max(0, repState.pauseMs) : 0;
+  const minPause =
+    typeof repState.minBenchPauseMs === 'number' && Number.isFinite(repState.minBenchPauseMs)
+      ? Math.max(100, repState.minBenchPauseMs)
+      : 500;
+  const lockout = repState.lockoutReached !== false;
+  const locale = repState.locale === 'ru' ? 'ru' : 'en';
+  const emitted = new Set<PlCompetitionCommand>(Array.isArray(repState.emitted) ? repState.emitted : []);
+
+  const commands: PlTimedAudioCommand[] = [];
+  const push = (command: PlCompetitionCommand, delayMs: number, beepHz: number, reasonRu: string, reasonEn: string) => {
+    if (emitted.has(command)) return;
+    const d = Math.max(0, Math.round(delayMs));
+    commands.push({
+      command,
+      spoken: locale === 'ru' ? PL_SPOKEN_RU[command] : command,
+      atMs: Math.round(tMs + d),
+      delayMs: d,
+      beepHz,
+      reasonRu,
+      reasonEn,
+    });
+  };
+
+  let nextExpected: PlCompetitionCommand | null = null;
+  if (lift === 'squat') {
+    if (phase === 'SETUP' || phase === 'UNRACK' || phase === 'HOLD_START') {
+      push(
+        'Squat',
+        isStill ? 0 : 300,
+        660,
+        isStill ? 'Стойка зафиксирована — команда «Присед»' : 'Ожидание стабилизации стойки перед командой «Присед»',
+        isStill ? 'Set stance confirmed — Squat command' : 'Waiting for stillness before Squat command',
+      );
+      nextExpected = emitted.has('Squat') ? 'Rack' : 'Squat';
+    } else if (phase === 'DESCENDING' || phase === 'BOTTOM' || phase === 'PAUSE' || phase === 'ASCENDING') {
+      nextExpected = 'Rack';
+    } else if (phase === 'LOCKOUT' || phase === 'RACK') {
+      if (lockout) {
+        push(
+          'Rack',
+          isStill ? 0 : 250,
+          880,
+          'Локаут зафиксирован — команда «Стойки»',
+          'Lockout confirmed — Rack command',
+        );
+      }
+      nextExpected = emitted.has('Rack') ? null : 'Rack';
+    }
+  } else if (lift === 'bench') {
+    if (phase === 'SETUP' || phase === 'UNRACK' || phase === 'HOLD_START') {
+      push(
+        'Start',
+        isStill ? 0 : 300,
+        660,
+        isStill ? 'Локти выпрямлены, гриф стабилен — команда «Старт»' : 'Ожидание стабилизации над грудью — «Старт»',
+        isStill ? 'Elbows locked and bar still — Start command' : 'Waiting for stable lockout — Start command',
+      );
+      nextExpected = emitted.has('Start') ? 'Press' : 'Start';
+    } else if (phase === 'DESCENDING') {
+      nextExpected = 'Press';
+    } else if (phase === 'BOTTOM' || phase === 'PAUSE') {
+      const remaining = Math.max(0, minPause - pauseMs);
+      push(
+        'Press',
+        isStill ? remaining : remaining + 200,
+        740,
+        remaining <= 0
+          ? 'Пауза на груди выдержана — команда «Жим»'
+          : `Ожидание паузы ещё ${Math.round(remaining)} мс — «Жим»`,
+        remaining <= 0 ? 'Chest pause completed — Press command' : `Hold ${Math.round(remaining)} ms more before Press`,
+      );
+      nextExpected = emitted.has('Press') ? 'Rack' : 'Press';
+    } else if (phase === 'ASCENDING') {
+      nextExpected = 'Rack';
+    } else if (phase === 'LOCKOUT' || phase === 'RACK') {
+      if (lockout) {
+        push(
+          'Rack',
+          isStill ? 0 : 250,
+          880,
+          'Локаут локтей зафиксирован — команда «Стойки»',
+          'Elbow lockout confirmed — Rack command',
+        );
+      }
+      nextExpected = emitted.has('Rack') ? null : 'Rack';
+    }
+  } else if (lift === 'deadlift') {
+    if (phase === 'SETUP' || phase === 'HOLD_START') {
+      push(
+        'Start',
+        isStill ? 0 : 200,
+        660,
+        'Готовность к старту тяги — команда «Старт»',
+        'Setup ready — Start command',
+      );
+      nextExpected = emitted.has('Start') ? 'Down' : 'Start';
+    } else if (phase === 'ASCENDING' || phase === 'BOTTOM' || phase === 'PAUSE' || phase === 'DESCENDING') {
+      nextExpected = 'Down';
+    } else if (phase === 'LOCKOUT' || phase === 'RACK') {
+      if (lockout) {
+        push(
+          'Down',
+          isStill ? 0 : 200,
+          880,
+          'Фиксация вверху завершена — команда «Вниз»',
+          'Top lockout confirmed — Down command',
+        );
+      }
+      nextExpected = emitted.has('Down') ? null : 'Down';
+    }
+  }
+
+  return {
+    lift,
+    phase,
+    commands,
+    speakQueue: commands.map((c) => c.spoken),
+    nextExpected,
+  };
+}
+
 /**
  * Двухпроекционная сессия Side + Front: объединяет валидность метрик (360°),
  * дефекты обеих проекций и итоговый балл (среднее с учётом обеих плоскостей).

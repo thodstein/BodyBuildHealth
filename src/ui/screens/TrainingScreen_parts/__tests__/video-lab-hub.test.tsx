@@ -1,7 +1,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { VideoLabHub } from '../VideoLabHub';
+import { BiomechanicsLabHub } from '../BiomechanicsLabHub';
 import { VideoHubLinkCard } from '../VideoHubLinkCard';
 import {
   VIDEO_HUB_CONTEXT_KEY,
@@ -10,15 +10,32 @@ import {
   publishVideoHubResult,
   readLatestVideoHubResult,
 } from '../../../../engines/cv/video-hub-bridge';
+import { VIDEO_PRO_SESSIONS_KEY } from '../../../../engines/cv/video-session-store';
 
-describe('VideoLabHub & VideoHubBridge', () => {
+vi.mock('three', async () => {
+  const actual = await vi.importActual<any>('three');
+  return {
+    ...actual,
+    WebGLRenderer: class {
+      constructor() {
+        throw new Error('WebGL unavailable in jsdom');
+      }
+    },
+  };
+});
+
+describe('Unified Video Studio (ex-VideoLabHub) & VideoHubBridge', () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
-  it('renders ONE unified VideoAnalysisStage and switches across all 8 sports', () => {
-    const { container } = render(<VideoLabHub />);
-    expect(screen.getByTestId('video-lab-hub')).toBeTruthy();
+  it('renders all 8 sports and ONE unified VideoAnalysisStage inside BiomechanicsLabHub', () => {
+    const { container } = render(<BiomechanicsLabHub initialSection="video" />);
+    expect(screen.getByTestId('biomech-sport-bridge')).toBeTruthy();
+    expect(screen.queryByTestId('biomech-video-mode-lab')).toBeNull();
+
+    // Expand PRO 8-sport stage (ZNCC plate tracking + hub bridge)
+    fireEvent.click(screen.getByTestId('biomech-pro-stage-toggle'));
     expect(container.querySelectorAll('[data-testid="video-lab-stage"]').length).toBe(1);
 
     const sports = ['pl', 'vbt', 'wl', 'bb', 'sm', 'arm', 'armlift', 'ortho'];
@@ -27,12 +44,11 @@ describe('VideoLabHub & VideoHubBridge', () => {
       expect(btn).not.toBeNull();
       fireEvent.click(btn);
       expect(btn.getAttribute('aria-pressed')).toBe('true');
-      // Still strictly ONE unified video instrument
       expect(container.querySelectorAll('[data-testid="video-lab-stage"]').length).toBe(1);
     }
   });
 
-  it('consumes deep-link context and renders return button', () => {
+  it('consumes deep-link context, opens PRO stage automatically, and renders return button', () => {
     const dispatched: Array<CustomEvent> = [];
     const onOpen = (e: Event) => dispatched.push(e as CustomEvent);
     window.addEventListener('training-open-tab', onOpen);
@@ -46,9 +62,10 @@ describe('VideoLabHub & VideoHubBridge', () => {
     expect(dispatched.some((e) => e.detail?.tab === 'video_lab_hub')).toBe(true);
     expect(localStorage.getItem(VIDEO_HUB_CONTEXT_KEY)).toBeTruthy();
 
-    render(<VideoLabHub />);
+    render(<BiomechanicsLabHub initialSection="video" />);
     expect(localStorage.getItem(VIDEO_HUB_CONTEXT_KEY)).toBeNull();
     expect(document.querySelector('[data-video-lab-sport="wl"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('video-lab-stage')).toBeTruthy();
     const backBtn = screen.getByTestId('video-lab-return');
     expect(backBtn.textContent).toContain('ТА-диагностику');
 
@@ -57,19 +74,40 @@ describe('VideoLabHub & VideoHubBridge', () => {
     window.removeEventListener('training-open-tab', onOpen);
   });
 
-  it('embedded-режим: скрывает дублирующую шапку, сохраняет video-lab-hub и единый stage', () => {
-    const { container, unmount } = render(<VideoLabHub embedded />);
-    const root = screen.getByTestId('video-lab-hub');
-    expect(root.getAttribute('data-embedded')).toBe('true');
-    expect(container.querySelectorAll('[data-testid="video-lab-stage"]').length).toBe(1);
-    expect(screen.getByTestId('video-lab-sports')).toBeTruthy();
-    expect(screen.queryByText(/Единый видео-инструмент для всех хабов/)).toBeNull();
-    unmount();
+  it('supports manual speed/angle quick entry and session archive deletion', () => {
+    localStorage.setItem(
+      VIDEO_PRO_SESSIONS_KEY,
+      JSON.stringify([
+        {
+          id: 'sess-1',
+          ts: 1735400000000,
+          lift: 'squat',
+          score: 88,
+          grade: 'PRO',
+          vmax: 0.72,
+          vMean: 0.58,
+          xLoopCm: 2.5,
+          romCm: 55,
+          velocityLossPct: 12,
+          repsCount: 3,
+          kneeMinDeg: 85,
+          elbowAvgDeg: null,
+          topFaults: [],
+          trail: [],
+        },
+      ]),
+    );
+    render(<BiomechanicsLabHub initialSection="video" />);
+    expect(screen.getByTestId('biomech-session-archive').textContent).toContain('88/100');
 
-    // Внешнее поведение по умолчанию (без embedded) не меняется — шапка на месте.
-    render(<VideoLabHub />);
-    expect(screen.getByTestId('video-lab-hub').getAttribute('data-embedded')).toBeNull();
-    expect(screen.getByText(/Единый видео-инструмент для всех хабов/)).toBeTruthy();
+    const delBtn = screen.getByLabelText('Удалить разбор');
+    fireEvent.click(delBtn);
+    expect(screen.getByTestId('biomech-session-archive').textContent).not.toContain('88/100');
+
+    const velInput = screen.getByPlaceholderText('0.52');
+    fireEvent.change(velInput, { target: { value: '0.64' } });
+    fireEvent.click(screen.getByTestId('biomech-manual-apply'));
+    expect(readLatestVideoHubResult('pl')?.barVelocity).toBe(0.64);
   });
 
   it('publishes result to video hub store, legacy he_cv_reports, and notifies VideoHubLinkCard', () => {
@@ -86,7 +124,7 @@ describe('VideoLabHub & VideoHubBridge', () => {
 
     act(() => {
       publishVideoHubResult({
-        ts: Date.now(),
+        ts: 1735400000000,
         sport: 'vbt',
         lift: 'squat',
         measured: true,

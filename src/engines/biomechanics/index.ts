@@ -17,6 +17,7 @@ export * from './archetype';
 export * from './matchmaker';
 export * from './cv-bar-tracker';
 export * from './cv-pipeline';
+export * from './cv-rep-analysis';
 export * from './synthetic-tracks';
 export * from './store';
 export * from './sync';

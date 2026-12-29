@@ -329,19 +329,21 @@ describe('BiomechanicsLabHub: RU/EN', () => {
     expect(screen.getByText('⚙ Setup points')).toBeTruthy();
     expect(screen.getByTestId('biomech-sim-mode-card').textContent).toContain('Simulator mode');
 
-    // Секция «Моё видео»: подрежимы и описания EN.
+    // Секция «Моё видео»: объединённая Видео-студия и Медиатека на EN (дубль lab удалён).
     fireEvent.click(container.querySelector('[data-biomech-section="video"]')!);
-    expect(screen.getByTestId('biomech-video-mode-cv').textContent).toBe('🎥 CV studio (my video)');
-    expect(screen.getByTestId('biomech-video-mode-lab').textContent).toBe('📹 Video lab PRO');
+    expect(screen.getByTestId('biomech-video-mode-cv').textContent).toBe('🎥 Video Studio (CV + 8 sports + What-If)');
+    expect(screen.queryByTestId('biomech-video-mode-lab')).toBeNull();
     expect(screen.getByTestId('biomech-video-mode-media').textContent).toBe('🎞 Exercise media library');
-    expect(screen.getByTestId('biomech-video-mode-card').textContent).toContain('CV studio:');
+    expect(screen.getByTestId('biomech-video-mode-card').textContent).toContain('Video Studio:');
 
     // Live-переключение на RU: секции/дисциплины/подрежимы возвращаются.
     act(() => setLocale('ru'));
     expect(container.querySelector('[data-biomech-section="sim"]')?.textContent).toBe('🧊 3D-симулятор');
     expect(container.querySelector('[data-biomech-section="video"]')?.textContent).toBe('🎥 Моё видео');
     expect(container.querySelector('[data-biomech-discipline="BODYBUILDING"]')?.textContent).toBe('ББ');
-    expect(screen.getByTestId('biomech-video-mode-cv').textContent).toBe('🎥 CV-студия (моё видео)');
+    expect(screen.getByTestId('biomech-video-mode-cv').textContent).toBe(
+      '🎥 Видео-студия (CV + 8 видов спорта + What-If)',
+    );
     expect(screen.getByTestId('biomech-video-mode-media').textContent).toBe('🎞 Медиатека упражнений');
     // Возврат в секцию sim: переключатель режимов снова в DOM и на RU.
     fireEvent.click(container.querySelector('[data-biomech-section="sim"]')!);

@@ -509,7 +509,7 @@ describe('BiomechanicsVideoWhatIfPanel — EN-ветка без кириллиц
     expect(screen.getByTestId('whatif-top-muscles').textContent).toMatch(CYRILLIC);
     expect(screen.getByTestId('whatif-parameters').textContent).toContain('Вес грифа');
     expect(screen.getByTestId('whatif-parameters').textContent).toContain('кг');
-    expect(screen.getByTestId('whatif-panel').textContent).toContain('Хэндлы локтей/коленей/ТБС');
+    expect(screen.getByTestId('whatif-panel').textContent).toContain('Хэндлы всех суставов');
     fireEvent.change(screen.getByTestId('whatif-range-heelLiftCm'), { target: { value: '2.5' } });
     expect(screen.getByTestId('whatif-introduced-heel_lift').textContent).toMatch(/Новая ошибка: Отрыв пятки/);
     expect(screen.getByTestId('whatif-introduced-heel_lift').textContent).toMatch(/порог ≤ 1\.5 см/);

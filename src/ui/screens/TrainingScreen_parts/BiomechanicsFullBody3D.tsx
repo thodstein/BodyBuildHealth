@@ -104,6 +104,8 @@ export interface BiomechanicsFullBody3DProps {
   badgeText?: string;
   /** Текст подсказки сцены (по умолчанию — подсказка Motion Studio). */
   hintText?: string;
+  /** Идентификатор спецификации движения (slug) для отображения реального инвентаря из equipment_atlas.glb. */
+  equipmentSlug?: string | null;
 }
 
 // ── Риг: rest-позиции и родители из манифеста (public/biomechanics/anatomy_rig_manifest.json) ──
@@ -717,6 +719,38 @@ interface PullLineEntry {
   mat: THREE.LineBasicMaterial;
 }
 
+interface FullBodyEquipEntry {
+  obj: THREE.Object3D;
+  size: THREE.Vector3;
+  min: THREE.Vector3;
+  baseRot: THREE.Euler;
+}
+
+const FULLBODY_EQUIP_NODES = [
+  'equip_barbell',
+  'equip_dumbbell',
+  'equip_bench_pad',
+  'equip_incline_bench',
+  'equip_pullup_rig',
+  'equip_dip_station',
+  'equip_plyo_platform',
+  'equip_split_squat_stand',
+] as const;
+
+function longestAxisFB(size: THREE.Vector3): 'x' | 'y' | 'z' {
+  if (size.x >= size.y && size.x >= size.z) return 'x';
+  if (size.y >= size.x && size.y >= size.z) return 'y';
+  return 'z';
+}
+
+function measureEquipFB(obj: THREE.Object3D): { size: THREE.Vector3; min: THREE.Vector3 } {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  if (!box.isEmpty()) box.getSize(size);
+  return { size, min: box.min.clone() };
+}
+
 interface SceneController {
   applyVisuals: (overrideFrame?: FullBodyFrame, overrideRoot?: [number, number, number] | null) => void;
   applyCamera: (view: FullBodyViewMode, zoom: number, fitNonce: number) => void;
@@ -1043,7 +1077,15 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
     const skeletonMeshes: THREE.Mesh[] = [];
     const bones = new Map<string, THREE.Object3D>();
     const pullLines = new Map<string, PullLineEntry>();
+    const equipNodes = new Map<string, FullBodyEquipEntry>();
+    let equipmentRoot: THREE.Group | null = null;
+    let equipBarbell: THREE.Object3D | null = null;
+    let equipBarbellAxis: 'x' | 'y' | 'z' = 'y';
+    let equipDumbbellLeft: THREE.Object3D | null = null;
+    let equipDumbbellRight: THREE.Object3D | null = null;
+    let equipDumbbellAxis: 'x' | 'y' | 'z' = 'x';
     let modelReadyFlag = false;
+    let equipReadyFlag = false;
 
     // Буферы для rAF (без аллокаций в кадре).
     const scratchVec = new THREE.Vector3();
@@ -1254,6 +1296,115 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       }
       shiftCameraByRoot(rootShiftVec);
       applyEquipmentBox(current.equipmentBox);
+
+      // 0b) Реальный инвентарь из equipment_atlas.glb по spec slug (только когда не перекрыт тумбой ClipEditor).
+      if (equipReadyFlag && equipmentRoot) {
+        const slug = String(current.equipmentSlug ?? '').toLowerCase();
+        for (const entry of equipNodes.values()) {
+          entry.obj.traverse((o) => {
+            o.visible = false;
+          });
+        }
+        if (equipDumbbellLeft) equipDumbbellLeft.visible = false;
+        if (equipDumbbellRight) equipDumbbellRight.visible = false;
+        const showEquipNode = (name: string, x: number, groundY: number, z: number, rotY = 0, scaleY = 1) => {
+          const entry = equipNodes.get(name);
+          if (!entry) return;
+          entry.obj.traverse((o) => {
+            o.visible = true;
+          });
+          entry.obj.rotation.set(entry.baseRot.x, rotY, entry.baseRot.z);
+          entry.obj.scale.set(1, scaleY, 1);
+          entry.obj.position.set(x, groundY - entry.min.y * scaleY, z);
+        };
+        const hasBoxOverride =
+          Number.isFinite(current.equipmentBox?.heightCm) && Number(current.equipmentBox?.heightCm) > 0;
+        const jointIdx = buildJointIndex(frame);
+        const lWr = getJointPosition(jointIdx, 'WRIST', 'LEFT');
+        const rWr = getJointPosition(jointIdx, 'WRIST', 'RIGHT');
+        const lSh = getJointPosition(jointIdx, 'SHOULDER', 'LEFT');
+        const rSh = getJointPosition(jointIdx, 'SHOULDER', 'RIGHT');
+        const midPos = (a: THREE.Vector3 | null, b: THREE.Vector3 | null): THREE.Vector3 | null =>
+          a && b
+            ? a.clone().add(b).multiplyScalar(0.5).add(rootShiftVec)
+            : a
+              ? a.clone().add(rootShiftVec)
+              : b
+                ? b.clone().add(rootShiftVec)
+                : null;
+        const isDumbbell = slug.includes('dumbbell') || slug.includes('lateral_raise') || slug.includes('bulgarian');
+        const isPullUp = slug.includes('pull_up') || slug.includes('pullup');
+        const isDip = slug.includes('dip');
+        const isBench = slug.includes('bench');
+        const isStepUp = slug.includes('step_up');
+        // Note: FullBodyFrame models bench specs in an upright kinematic frame, so bench rack + barbell
+        // are omitted here to avoid clipping the rack/bar through the pelvis (full supine IK + bench
+        // rack render accurately in Biomechanics3DView).
+        const isBarbell =
+          !isDumbbell &&
+          !isPullUp &&
+          !isDip &&
+          !isBench &&
+          (slug.includes('barbell') ||
+            slug.includes('squat') ||
+            slug.includes('deadlift') ||
+            slug.includes('overhead') ||
+            slug.includes('press') ||
+            slug.includes('row') ||
+            slug.includes('curl') ||
+            slug.includes('snatch') ||
+            slug.includes('clean'));
+        if (isStepUp && !hasBoxOverride) {
+          const plat = equipNodes.get('equip_plyo_platform');
+          const sy = plat && plat.size.y > 0.01 ? 0.4 / plat.size.y : 1;
+          showEquipNode('equip_plyo_platform', 0, 0, 0.52, 0, sy);
+        }
+        if (slug.includes('bulgarian')) {
+          showEquipNode('equip_split_squat_stand', 0, 0, 0, 0, 1);
+        }
+        if (isPullUp) {
+          showEquipNode('equip_pullup_rig', 0, 0, 0, 0, 1);
+        }
+        if (isDip) {
+          showEquipNode('equip_dip_station', 0, 0, 0, 0, 1);
+        }
+        if (isBarbell && equipBarbell) {
+          let barPt: THREE.Vector3 | null = null;
+          if (slug.includes('back_squat')) {
+            const ms = midPos(lSh, rSh);
+            if (ms) barPt = new THREE.Vector3(ms.x, ms.y + 0.05, ms.z - 0.08);
+          } else if (slug.includes('front_squat')) {
+            const ms = midPos(lSh, rSh);
+            if (ms) barPt = new THREE.Vector3(ms.x, ms.y + 0.03, ms.z + 0.09);
+          } else {
+            barPt = midPos(lWr, rWr) ?? midPos(lSh, rSh);
+          }
+          if (barPt) {
+            equipBarbell.traverse((o) => {
+              o.visible = true;
+            });
+            if (equipBarbellAxis === 'y') equipBarbell.rotation.set(0, 0, Math.PI / 2);
+            else if (equipBarbellAxis === 'z') equipBarbell.rotation.set(0, Math.PI / 2, 0);
+            else equipBarbell.rotation.set(0, 0, 0);
+            equipBarbell.position.copy(barPt);
+          }
+        }
+        if (isDumbbell) {
+          for (const [wr, db] of [
+            [lWr, equipDumbbellLeft],
+            [rWr, equipDumbbellRight],
+          ] as const) {
+            if (!wr || !db) continue;
+            db.traverse((o) => {
+              o.visible = true;
+            });
+            db.position.copy(wr).add(rootShiftVec);
+            if (equipDumbbellAxis === 'x') db.rotation.set(0, Math.PI / 2, 0);
+            else if (equipDumbbellAxis === 'y') db.rotation.set(Math.PI / 2, 0, 0);
+            else db.rotation.set(0, 0, 0);
+          }
+        }
+      }
 
       // 1) Поза 35 костей из кадра.
       if (modelReadyFlag) {
@@ -1644,6 +1795,70 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       },
     );
 
+    // Опциональный инвентарь (штанга/гантели/скамьи/турник/брусья/платформа) из equipment_atlas.glb.
+    loader.load(
+      assetUrl('models/equipment_atlas.glb'),
+      (gltf) => {
+        if (disposed) {
+          disposeObjectTree(gltf.scene);
+          return;
+        }
+        try {
+          const eq = gltf.scene;
+          const allow = new Set<string>(FULLBODY_EQUIP_NODES);
+          eq.traverse((o) => {
+            if (allow.has(o.name)) {
+              const info = measureEquipFB(o);
+              equipNodes.set(o.name, {
+                obj: o,
+                size: info.size,
+                min: info.min,
+                baseRot: o.rotation.clone(),
+              });
+            }
+          });
+          eq.traverse((o) => {
+            if ((o as THREE.Mesh).isMesh) o.visible = false;
+          });
+          const bar = equipNodes.get('equip_barbell');
+          if (bar) {
+            equipBarbell = bar.obj;
+            equipBarbellAxis = longestAxisFB(bar.size);
+          }
+          const db = equipNodes.get('equip_dumbbell');
+          if (db) {
+            equipDumbbellAxis = longestAxisFB(db.size);
+            const cloneDb = () => {
+              const c = db.obj.clone(true);
+              c.traverse((node) => {
+                node.visible = true;
+                const mesh = node as THREE.Mesh;
+                if (mesh.isMesh && mesh.material) {
+                  const m = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+                  if (m) mesh.material = m.clone();
+                }
+              });
+              c.visible = false;
+              scene.add(c);
+              return c;
+            };
+            equipDumbbellLeft = cloneDb();
+            equipDumbbellRight = cloneDb();
+          }
+          equipmentRoot = eq;
+          scene.add(eq);
+          equipReadyFlag = true;
+          applyVisuals();
+        } catch {
+          equipmentRoot = null;
+        }
+      },
+      undefined,
+      () => {
+        equipmentRoot = null;
+      },
+    );
+
     // Первичная отрисовка и камера (пока GLB грузится — сетка/линии/ЦМ; после загрузки — модель).
     applyCamera(propsRef.current.view, propsRef.current.zoom, propsRef.current.fitNonce);
     applyVisuals();
@@ -1669,6 +1884,7 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
     props.threshold,
     props.labels,
     props.equipmentBox,
+    props.equipmentSlug,
     props.rootOffset,
     modelReady,
   ]);

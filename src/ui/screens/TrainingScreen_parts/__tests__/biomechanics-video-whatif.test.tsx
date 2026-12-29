@@ -2,9 +2,19 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BiomechanicsVideoPanel } from '../BiomechanicsVideoPanel';
+import { BiomechanicsVideoStage } from '../BiomechanicsVideoStage';
+import { BiomechanicsVideoWhatIfPanel } from '../BiomechanicsVideoWhatIfPanel';
+import { computeAngleArcGeometry, computeSparklineSeries, sampleSplinePoints2D } from '../BiomechanicsVideoOverlay';
 import { defaultAnthropometry } from '../../../../engines/biomechanics/anthropometry';
 import { getExerciseBySlug } from '../../../../engines/biomechanics/exercises';
-import { parseWhatIfTargetCueJson } from '../../../../engines/biomechanics/video-whatif';
+import {
+  computeVideoWhatIf,
+  defaultBarPathNodes,
+  emptyVideoWhatIfEdits,
+  parseWhatIfTargetCueJson,
+  type WhatIfPosePoint,
+} from '../../../../engines/biomechanics/video-whatif';
+import type { CvAnalysisResult, CvTelemetryFrame } from '../../../../engines/biomechanics/cv-pipeline';
 import type { DisciplineProfile } from '../../../../engines/biomechanics/types';
 
 // В jsdom нет WebGL — Split-Screen 3D обязан деградировать в fallback (как в студийном тесте).
@@ -363,9 +373,13 @@ describe('BiomechanicsVideoPanel — вкладка «Правка (What-If)» (
 
     await waitFor(() => expect(editCount()).toBeGreaterThan(0));
     expect(screen.getByTestId('whatif-summary').textContent).toMatch(/Факт → Правка/);
+    // When onJointPointerDrag (computeJointDragEdit) is wired, dragging elbow pivots at the shoulder (shoulderFlexDeg);
+    // legacy onJointDrag fallback updates elbowFlexDeg directly.
     const elbowVal = screen.getByTestId('whatif-val-elbowFlexDeg').textContent ?? '';
-    expect(elbowVal).not.toBe('0°');
+    const shoulderVal = screen.getByTestId('whatif-val-shoulderFlexDeg').textContent ?? '';
+    expect(elbowVal !== '0°' || shoulderVal !== '0°').toBe(true);
     expect(elbowVal).toMatch(/[+−]?\d+°/);
+    expect(shoulderVal).toMatch(/[+−]?\d+°/);
     // Правленая поза остаётся в сцене, хэндлы не пропадают.
     expect(screen.getByTestId('whatif-edited-pose')).toBeTruthy();
     expect(screen.getByTestId('whatif-handle-elbow-R')).toBeTruthy();
@@ -506,5 +520,415 @@ describe('BiomechanicsVideoPanel — вкладка «Правка (What-If)» (
     const parsed = parseWhatIfTargetCueJson(json);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(parsed.value.edits.closedChainIk).toBe(true);
+  });
+});
+
+function makeStagePose(): WhatIfPosePoint[] {
+  const pts: WhatIfPosePoint[] = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.99 }));
+  pts[0] = { x: 0.5, y: 0.14, visibility: 0.99 };
+  pts[11] = { x: 0.44, y: 0.28, visibility: 0.99 };
+  pts[12] = { x: 0.56, y: 0.28, visibility: 0.99 };
+  pts[13] = { x: 0.36, y: 0.4, visibility: 0.99 };
+  pts[14] = { x: 0.64, y: 0.4, visibility: 0.99 };
+  pts[15] = { x: 0.32, y: 0.3, visibility: 0.99 };
+  pts[16] = { x: 0.68, y: 0.3, visibility: 0.99 };
+  pts[19] = { x: 0.31, y: 0.27, visibility: 0.99 };
+  pts[20] = { x: 0.69, y: 0.27, visibility: 0.99 };
+  pts[23] = { x: 0.46, y: 0.52, visibility: 0.99 };
+  pts[24] = { x: 0.54, y: 0.52, visibility: 0.99 };
+  pts[25] = { x: 0.42, y: 0.7, visibility: 0.99 };
+  pts[26] = { x: 0.58, y: 0.7, visibility: 0.99 };
+  pts[27] = { x: 0.42, y: 0.88, visibility: 0.99 };
+  pts[28] = { x: 0.58, y: 0.88, visibility: 0.99 };
+  pts[31] = { x: 0.4, y: 0.92, visibility: 0.99 };
+  pts[32] = { x: 0.6, y: 0.92, visibility: 0.99 };
+  return pts;
+}
+
+describe('Kinovea Stage + Overlay helpers + upgraded WhatIfPanel', () => {
+  it('render all 12 joint handles + torso + bar + 3 bar-path spline nodes, live angle arc, and 2× loupe on drag', () => {
+    const pose = makeStagePose();
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const onJointPointerDrag = vi.fn();
+    const onBarOffsetDrag = vi.fn();
+    const onBarNodeDrag = vi.fn();
+    const fakeResult = {
+      frames: [
+        { tMs: 0, barYCm: 50, barVyMps: 0.1 },
+        { tMs: 100, barYCm: 80, barVyMps: 0.55 },
+        { tMs: 200, barYCm: 100, barVyMps: 0.2 },
+      ],
+      planeView: 'SAGITTAL',
+      meanFps: 30,
+      calibration: { cmPerPx: 0.25 },
+      score: { total: 88, grade: 'A' },
+    } as unknown as CvAnalysisResult;
+    const fakeFrame = {
+      tMs: 100,
+      phasePct: 50,
+      angles: { KNEE: 95, HIP: 110, ANKLE: 72 },
+      barYCm: 80,
+      barVyMps: 0.55,
+      occluded: false,
+      manualEdited: false,
+    } as unknown as CvTelemetryFrame;
+
+    render(
+      <BiomechanicsVideoStage
+        videoUrl={null}
+        fileName=""
+        videoRef={videoRef}
+        result={fakeResult}
+        rawFrames={[
+          { tMs: 0, width: 640, height: 360, landmarks: pose, barPx: { x: 0.5, y: 0.45 } },
+          { tMs: 100, width: 640, height: 360, landmarks: pose, barPx: { x: 0.51, y: 0.35 } },
+          { tMs: 200, width: 640, height: 360, landmarks: pose, barPx: { x: 0.5, y: 0.25 } },
+        ]}
+        frameIdx={1}
+        frame={fakeFrame}
+        activeDefects={[]}
+        validity={{ valid: 10, low: 0, na: 0, total: 10 }}
+        synthetic
+        busy={false}
+        progress={0}
+        nudgeX={0}
+        nudgeY={0}
+        onRunDemo={vi.fn()}
+        exerciseName="Back Squat"
+        repPhase="pull"
+        repScore={88}
+        repIndex={1}
+        repCount={3}
+        speedMps={0.55}
+        repStatus="green"
+        repChecks={[
+          {
+            ruleId: 'depth',
+            labelRu: 'Глубина',
+            labelEn: 'Depth',
+            actualTextRu: '95°',
+            actualTextEn: '95°',
+            targetTextRu: '≤ 100°',
+            targetTextEn: '≤ 100°',
+            status: 'pass',
+          },
+        ]}
+        repCue={{ ru: 'Держите грудь выше', en: 'Keep chest higher' }}
+        kineticChainLeaks={[
+          {
+            id: 'leak-1',
+            rootCauseRu: 'Подъём пятки',
+            rootCauseEn: 'Heel lift',
+            chainRu: 'стопа → колено → таз',
+            chainEn: 'foot → knee → hip',
+            severity: 'warning',
+          },
+        ]}
+        whatIf={{
+          active: true,
+          editedPose: pose,
+          ghostPose: pose,
+          edits: { ...emptyVideoWhatIfEdits(), barPathNodes: defaultBarPathNodes() },
+          onJointDrag: vi.fn(),
+          onJointPointerDrag,
+          onBarOffsetDrag,
+          onBarNodeDrag,
+          live3dSynced: true,
+        }}
+      />,
+    );
+
+    // 12 суставных хэндлов + корпус + гриф + 3 узла сплайна.
+    for (const key of [
+      'shoulder-L',
+      'shoulder-R',
+      'elbow-L',
+      'elbow-R',
+      'wrist-L',
+      'wrist-R',
+      'hip-L',
+      'hip-R',
+      'knee-L',
+      'knee-R',
+      'ankle-L',
+      'ankle-R',
+    ]) {
+      expect(screen.getByTestId(`whatif-handle-${key}`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('whatif-handle-torso')).toBeTruthy();
+    expect(screen.getByTestId('whatif-handle-bar')).toBeTruthy();
+    expect(screen.getByTestId('whatif-bar-spline')).toBeTruthy();
+    for (let i = 0; i < 3; i += 1) {
+      expect(screen.getByTestId(`whatif-handle-bar-node-${i}`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('bv-stage-3d-sync')).toBeTruthy();
+    expect(screen.getByTestId('bv-stage-rep-hud')).toBeTruthy();
+    expect(screen.getByTestId('bv-stage-kinetic-leak')).toBeTruthy();
+
+    // Drag плеча → дуга угла + 2× лупа + вызов onJointPointerDrag.
+    const sh = screen.getByTestId('whatif-handle-shoulder-L');
+    const sx = Number(sh.getAttribute('cx'));
+    const sy = Number(sh.getAttribute('cy'));
+    fireEvent(sh, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: sx, clientY: sy }));
+    expect(screen.getByTestId('whatif-angle-arc')).toBeTruthy();
+    expect(screen.getByTestId('bv-loupe-magnifier')).toBeTruthy();
+    fireEvent(
+      sh,
+      new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: sx + 20, clientY: sy + 12 }),
+    );
+    expect(onJointPointerDrag).toHaveBeenCalled();
+    fireEvent(sh, new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: sx + 20, clientY: sy + 12 }));
+    expect(screen.queryByTestId('bv-loupe-magnifier')).toBeNull();
+
+    // Drag грифа → вызов onBarOffsetDrag.
+    const bar = screen.getByTestId('whatif-handle-bar');
+    const bx = Number(bar.getAttribute('cx'));
+    const by = Number(bar.getAttribute('cy'));
+    fireEvent(bar, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: bx, clientY: by }));
+    fireEvent(
+      bar,
+      new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: bx + 16, clientY: by - 12 }),
+    );
+    expect(onBarOffsetDrag).toHaveBeenCalled();
+    fireEvent(
+      bar,
+      new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: bx + 16, clientY: by - 12 }),
+    );
+
+    // Drag узла сплайна → вызов onBarNodeDrag.
+    const node = screen.getByTestId('whatif-handle-bar-node-1');
+    const nx = Number(node.getAttribute('cx'));
+    const ny = Number(node.getAttribute('cy'));
+    fireEvent(node, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: nx, clientY: ny }));
+    fireEvent(
+      node,
+      new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: nx + 14, clientY: ny - 8 }),
+    );
+    expect(onBarNodeDrag).toHaveBeenCalled();
+    fireEvent(
+      node,
+      new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: nx + 14, clientY: ny - 8 }),
+    );
+  });
+
+  it('Coach Tools Toolbar: goniometer (3 pts), ruler (cm), floor line drag, ghost/grid/sparklines toggles', () => {
+    const pose = makeStagePose();
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const onFloorLineChange = vi.fn();
+    const fakeResult = {
+      frames: [
+        { tMs: 0, barYCm: 40, barVyMps: 0.1 },
+        { tMs: 100, barYCm: 90, barVyMps: 0.6 },
+      ],
+      planeView: 'SAGITTAL',
+      meanFps: 30,
+      calibration: { cmPerPx: 0.5 },
+      score: { total: 82, grade: 'B' },
+    } as unknown as CvAnalysisResult;
+    const fakeFrame = {
+      tMs: 100,
+      phasePct: 50,
+      angles: { KNEE: 100, HIP: 115, ANKLE: 75 },
+      barYCm: 90,
+      barVyMps: 0.6,
+      occluded: false,
+      manualEdited: false,
+    } as unknown as CvTelemetryFrame;
+
+    render(
+      <BiomechanicsVideoStage
+        videoUrl={null}
+        fileName=""
+        videoRef={videoRef}
+        result={fakeResult}
+        rawFrames={[
+          { tMs: 0, width: 640, height: 360, landmarks: pose },
+          { tMs: 100, width: 640, height: 360, landmarks: pose },
+        ]}
+        frameIdx={1}
+        frame={fakeFrame}
+        activeDefects={[]}
+        validity={{ valid: 10, low: 0, na: 0, total: 10 }}
+        synthetic
+        busy={false}
+        progress={0}
+        nudgeX={0}
+        nudgeY={0}
+        onRunDemo={vi.fn()}
+        onFloorLineChange={onFloorLineChange}
+        whatIf={{ active: true, editedPose: pose, ghostPose: pose, onJointDrag: vi.fn() }}
+      />,
+    );
+
+    const svg = screen.getByTestId('biomech-scene-svg');
+
+    // Ghost toggle.
+    expect(screen.getByTestId('whatif-ghost-pose')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('bv-tool-ghost'));
+    expect(screen.queryByTestId('whatif-ghost-pose')).toBeNull();
+    fireEvent.click(screen.getByTestId('bv-tool-ghost'));
+    expect(screen.getByTestId('whatif-ghost-pose')).toBeTruthy();
+
+    // Grid toggle.
+    expect(screen.queryByTestId('bv-camera-grid')).toBeNull();
+    fireEvent.click(screen.getByTestId('bv-tool-grid'));
+    expect(screen.getByTestId('bv-camera-grid')).toBeTruthy();
+
+    // Sparklines toggle.
+    expect(screen.queryByTestId('bv-stage-sparklines')).toBeNull();
+    fireEvent.click(screen.getByTestId('bv-tool-sparklines'));
+    expect(screen.getByTestId('bv-stage-sparklines')).toBeTruthy();
+
+    // 3-point goniometer (90° right angle).
+    fireEvent.click(screen.getByTestId('bv-tool-goniometer'));
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 }));
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 200 }));
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }));
+    expect(screen.getByTestId('bv-goniometer-angle').textContent).toBe('90.0°');
+
+    // 2-point calibrated ruler (100 px * 0.5 cm/px = 50.0 cm).
+    fireEvent.click(screen.getByTestId('bv-tool-ruler'));
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }));
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 150, clientY: 50 }));
+    expect(screen.getByTestId('bv-ruler-value').textContent).toBe('50.0 см');
+
+    // Draggable floor line.
+    fireEvent.click(screen.getByTestId('bv-tool-floor'));
+    const floorHandle = screen.getByTestId('bv-floor-drag-handle');
+    fireEvent(
+      floorHandle,
+      new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 200, clientY: 320 }),
+    );
+    fireEvent(
+      floorHandle,
+      new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 200, clientY: 290 }),
+    );
+    expect(onFloorLineChange).toHaveBeenCalledWith(290);
+    fireEvent(
+      floorHandle,
+      new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 200, clientY: 290 }),
+    );
+
+    // Clear resets custom marks.
+    fireEvent.click(screen.getByTestId('bv-tool-clear'));
+    expect(screen.queryByTestId('bv-goniometer-overlay')).toBeNull();
+    expect(screen.queryByTestId('bv-ruler-overlay')).toBeNull();
+  });
+
+  it('empty stage keeps 4 baseline demo testids AND renders 3 extra lift demos (deadlift/ohp/row)', () => {
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const onRunDemo = vi.fn();
+    const { container } = render(
+      <BiomechanicsVideoStage
+        videoUrl={null}
+        fileName=""
+        videoRef={videoRef}
+        result={null}
+        rawFrames={[]}
+        frameIdx={0}
+        frame={null}
+        activeDefects={[]}
+        validity={{ valid: 0, low: 0, na: 0, total: 0 }}
+        synthetic={false}
+        busy={false}
+        progress={0}
+        nudgeX={0}
+        nudgeY={0}
+        onRunDemo={onRunDemo}
+      />,
+    );
+    expect(container.querySelectorAll('[data-testid^="biomech-video-empty-demo-"]').length).toBe(4);
+    fireEvent.click(screen.getByTestId('biomech-video-empty-extra-deadlift'));
+    fireEvent.click(screen.getByTestId('biomech-video-empty-extra-ohp'));
+    fireEvent.click(screen.getByTestId('biomech-video-empty-extra-row'));
+    expect(onRunDemo.mock.calls.map((c) => c[0])).toEqual(['deadlift', 'ohp', 'row']);
+  });
+
+  it('WhatIfPanel renders 8 quick nudge regions, live 3D sync badge, kinetic chain leaks, and ROM zones', () => {
+    const pose = makeStagePose();
+    const wi = computeVideoWhatIf({
+      frame: { frameIndex: 0, totalFrames: 1, tMs: 0, phasePct: 50, width: 640, height: 360, landmarks: pose },
+      edits: emptyVideoWhatIfEdits(),
+      scope: 'frame',
+      exerciseSlug: 'barbell_back_squat_high_bar',
+      loadKg: 100,
+    });
+    render(
+      <BiomechanicsVideoWhatIfPanel
+        result={wi}
+        edits={emptyVideoWhatIfEdits()}
+        scope="frame"
+        onScope={vi.fn()}
+        onChange={vi.fn()}
+        onUndo={vi.fn()}
+        onRedo={vi.fn()}
+        onReset={vi.fn()}
+        canUndo={false}
+        canRedo={false}
+        onPreset={vi.fn()}
+        onNudge={vi.fn()}
+        onExportJson={vi.fn()}
+        onSaveCue={vi.fn()}
+        cueStatus=""
+        showAllMuscles={false}
+        onToggleAll={vi.fn()}
+        frameIndex={0}
+        totalFrames={1}
+        exerciseName="Присед"
+        live3dSynced
+        romZones={{
+          bottom: { rectus_femoris: 18, gluteus_maximus_lower: 22 },
+          mid: { rectus_femoris: 15, gluteus_maximus_lower: 16 },
+          top: { rectus_femoris: 9, gluteus_maximus_lower: 12 },
+        }}
+        kineticChainLeaks={[
+          {
+            id: 'k1',
+            rootCauseRu: 'Смещение таза',
+            rootCauseEn: 'Hip shift',
+            chainRu: 'таз → L4–L5',
+            chainEn: 'hip → L4–L5',
+            cueRu: 'Держите вес равномерно на обеих стопах',
+            cueEn: 'Keep weight balanced on both feet',
+            severity: 'danger',
+          },
+        ]}
+      />,
+    );
+    for (const id of ['elbow', 'shoulder', 'torso', 'hip', 'knee', 'ankle', 'barX', 'barY']) {
+      expect(screen.getByTestId(`whatif-nudge-${id}-minus`)).toBeTruthy();
+      expect(screen.getByTestId(`whatif-nudge-${id}-plus`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('whatif-live3d-badge').textContent).toContain('3D Ghost синхр.');
+    expect(screen.getByTestId('whatif-rom-zones')).toBeTruthy();
+    expect(screen.getByTestId('whatif-kinetic-leaks').textContent).toContain('Смещение таза');
+  });
+
+  it('Overlay pure helpers: computeAngleArcGeometry, sampleSplinePoints2D, computeSparklineSeries', () => {
+    const arc = computeAngleArcGeometry({ x: 0, y: 0 }, { x: 0, y: 50 }, { x: 50, y: 50 }, 20);
+    expect(arc).not.toBeNull();
+    expect(arc?.sweepDeg).toBeCloseTo(90, 1);
+    expect(arc?.arcPath).toMatch(/^M/);
+    expect(arc?.wedgePath).toMatch(/Z$/);
+
+    const sp = sampleSplinePoints2D(
+      [
+        { x: 0, y: 10 },
+        { x: 50, y: 30 },
+        { x: 100, y: 10 },
+      ],
+      6,
+    );
+    expect(sp.points.length).toBeGreaterThan(10);
+    expect(sp.path).toMatch(/^M0\.0 10\.0/);
+
+    const series = computeSparklineSeries([
+      { tMs: 0, barYCm: 20, barVyMps: 0 },
+      { tMs: 100, barYCm: 55, barVyMps: 0.7 },
+    ]);
+    expect(series).toEqual([
+      { tMs: 0, heightCm: 0, velocityMps: 0 },
+      { tMs: 100, heightCm: 35, velocityMps: 0.7 },
+    ]);
   });
 });

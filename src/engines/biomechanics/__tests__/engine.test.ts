@@ -25,6 +25,7 @@ import { simulateExercise, simulateExerciseCurve, barTrajectoryCm } from '../sim
 import {
   buildCoachVerdict,
   computeTechniqueScore,
+  detectKineticChainLeaks,
   detectTechniqueDefects,
   scoringWeightsFor,
   targetJointForJoint,
@@ -100,6 +101,7 @@ import {
   depthFeedbackCue,
   liveGuardState,
   planMetronomeCues,
+  planPlCompetitionCommands,
   speakCueQueue,
 } from '../live';
 import { defaultAnthropometry } from '../anthropometry';
@@ -1541,6 +1543,129 @@ describe('scoring with full-body jointAngles (ROM via targetJointForJoint)', () 
       expect(res.total).toBeGreaterThanOrEqual(0);
       expect(res.total).toBeLessThanOrEqual(100);
       expect(['A', 'B', 'C', 'D']).toContain(res.grade);
+    }
+  });
+});
+
+describe('kinetic chain leak detector (ТЗ §6.2 п.10) & PL competition commands (ТЗ §10)', () => {
+  const squat = getExerciseBySlug('barbell_back_squat_high_bar')!;
+
+  it('detectKineticChainLeaks diagnoses ascending, core-brace and descending cascades deterministically', () => {
+    const ascSamples = [
+      { phasePct: 20, barDriftCm: 1, barVyMps: -0.2, heelLiftCm: 2.8, kneeValgusDeg: 8, shearN: 2100 },
+      {
+        phasePct: 50,
+        barDriftCm: 5.5,
+        barVyMps: 0,
+        heelLiftCm: 3.1,
+        kneeValgusDeg: 10,
+        lumbarDeltaDeg: 9,
+        shearN: 2400,
+      },
+    ];
+    const ascDefects = detectTechniqueDefects(squat, ascSamples, { planeView: 'SIDE_FRONT' });
+    const leaks1 = detectKineticChainLeaks(ascSamples, ascDefects, squat);
+    const leaks2 = detectKineticChainLeaks(ascSamples, ascDefects, squat);
+    expect(leaks2).toEqual(leaks1);
+    expect(leaks1.some((l) => l.direction === 'ASCENDING' && l.rootCauseJoint === 'ANKLE')).toBe(true);
+    expect(leaks1.some((l) => l.direction === 'CORE_BRACE')).toBe(true);
+    for (const l of leaks1) {
+      expect(l.cascadeChain.length).toBeGreaterThanOrEqual(2);
+      expect(l.cueRu.length).toBeGreaterThan(10);
+      expect(l.cueEn.length).toBeGreaterThan(10);
+      expect(l.rootCauseRu.length).toBeGreaterThan(5);
+      expect(l.rootCauseEn.length).toBeGreaterThan(5);
+    }
+
+    const descFrames = [
+      {
+        barXCm: 0,
+        fullBodyMetrics: {
+          headTiltDeg: 11,
+          shoulderTiltDeg: 7,
+          pelvicTiltDeg: 0,
+          trunkLateralLeanDeg: 0,
+          kneeAsymmetryDeg: 0,
+          hipAsymmetryDeg: 0,
+        },
+      },
+      {
+        barXCm: 7,
+        fullBodyMetrics: {
+          headTiltDeg: 12,
+          shoulderTiltDeg: 8,
+          pelvicTiltDeg: 0,
+          trunkLateralLeanDeg: 0,
+          kneeAsymmetryDeg: 0,
+          hipAsymmetryDeg: 0,
+        },
+      },
+    ];
+    const descLeaks = detectKineticChainLeaks(
+      descFrames,
+      [{ code: 'BAR_LOOP', severity: 'warning', value: 7, threshold: 5, message: 'Петля', cue: 'Ближе' }],
+      getExerciseBySlug('snatch'),
+    );
+    expect(descLeaks.some((l) => l.direction === 'DESCENDING')).toBe(true);
+    expect(detectKineticChainLeaks([], [], squat)).toEqual([]);
+  });
+
+  it('planPlCompetitionCommands emits timed IPF commands for squat, bench, deadlift ready for speakCueQueue', () => {
+    const sqStart = planPlCompetitionCommands('barbell_back_squat_high_bar', 'HOLD_START', {
+      tMs: 1000,
+      barStill: true,
+    });
+    expect(sqStart.lift).toBe('squat');
+    expect(sqStart.speakQueue).toEqual(['Squat']);
+    expect(sqStart.commands[0].atMs).toBe(1000);
+
+    const sqRack = planPlCompetitionCommands('barbell_back_squat_high_bar', 'LOCKOUT', {
+      tMs: 4200,
+      lockoutReached: true,
+      barStill: true,
+      emitted: ['Squat'],
+    });
+    expect(sqRack.speakQueue).toEqual(['Rack']);
+
+    const benchHold = planPlCompetitionCommands('barbell_bench_press_flat', 'PAUSE', {
+      tMs: 2000,
+      pauseMs: 200,
+      minBenchPauseMs: 500,
+      barStill: true,
+      emitted: ['Start'],
+    });
+    expect(benchHold.speakQueue).toEqual(['Press']);
+    expect(benchHold.commands[0].delayMs).toBe(300);
+    expect(benchHold.commands[0].atMs).toBe(2300);
+
+    const benchRu = planPlCompetitionCommands('barbell_bench_press_flat', 'LOCKOUT', {
+      tMs: 3600,
+      lockoutReached: true,
+      barStill: true,
+      locale: 'ru',
+      emitted: ['Start', 'Press'],
+    });
+    expect(benchRu.speakQueue).toEqual(['Стойки!']);
+
+    const dlDown = planPlCompetitionCommands('barbell_deadlift_conventional', 'LOCKOUT', {
+      tMs: 3000,
+      lockoutReached: true,
+      barStill: true,
+    });
+    expect(dlDown.lift).toBe('deadlift');
+    expect(dlDown.speakQueue).toEqual(['Down']);
+
+    // Не-ПЛ жимы стоя / швунги (overhead_press / ohp / push_press) не классифицируются как bench.
+    for (const slug of ['overhead_press_standing', 'ohp', 'push_press', 'barbell_row_bent_over']) {
+      const nonPl = planPlCompetitionCommands(slug, 'PAUSE', {
+        tMs: 1500,
+        pauseMs: 600,
+        barStill: true,
+      });
+      expect(nonPl.lift).toBe('other');
+      expect(nonPl.commands).toEqual([]);
+      expect(nonPl.speakQueue).toEqual([]);
+      expect(nonPl.nextExpected).toBeNull();
     }
   });
 });

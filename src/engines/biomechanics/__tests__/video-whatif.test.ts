@@ -3,10 +3,13 @@ import {
   WHATIF_ERROR_RULES,
   WHATIF_SCHEMA,
   applyWhatIfPreset,
+  buildWhatIfRetarget,
   buildWhatIfTargetCueJson,
   clampVideoWhatIfEdits,
   classifyWhatIfExercise,
+  computeJointDragEdit,
   computeVideoWhatIf,
+  computeWhatIfSetProfile,
   defaultBarPathNodes,
   effectiveEditsAt,
   emptyVideoWhatIfEdits,
@@ -17,10 +20,12 @@ import {
   temporalWeight,
   whatIfEditCount,
   whatIfPresets,
+  type WhatIfDragJointKind,
   type WhatIfFrameContext,
   type WhatIfPosePoint,
   type VideoWhatIfEdits,
 } from '../video-whatif';
+import { syntheticRetargetWorldLandmarks } from '../synthetic-tracks';
 
 // ── Синтетические позы (нормированные 0..1, 33 точки MediaPipe) ──────────────
 
@@ -816,6 +821,144 @@ describe('video-whatif: целевой ориентир JSON и устойчив
   });
 });
 
+describe('video-whatif: прямой солвер drag, live 3D retarget и ROM-профиль подхода', () => {
+  it('computeJointDragEdit: все 8 манипуляторов работают детерминированно, без мутации входа и < 2 мс', () => {
+    const pose = squatPose();
+    const poseSnap = JSON.stringify(pose);
+    const startEdits = emptyVideoWhatIfEdits();
+    const editSnap = JSON.stringify(startEdits);
+    const dims = { width: 640, height: 480, cmPerPx: 0.25, barFactPx: { x: 371, y: 154 }, plane: 'SAGITTAL' as const };
+    const kinds: Array<{ kind: WhatIfDragJointKind; x: number; y: number }> = [
+      { kind: 'shoulder', x: 0.62, y: 0.34 },
+      { kind: 'elbow', x: 0.62, y: 0.38 },
+      { kind: 'wrist', x: 0.65, y: 0.25 },
+      { kind: 'hip', x: 0.38, y: 0.52 },
+      { kind: 'knee', x: 0.72, y: 0.56 },
+      { kind: 'ankle', x: 0.54, y: 0.66 },
+      { kind: 'torso', x: 0.64, y: 0.3 },
+      { kind: 'bar', x: 0.68, y: 0.26 },
+    ];
+    for (const c of kinds) {
+      const r1 = computeJointDragEdit(pose, startEdits, c.kind, 'L', c.x, c.y, dims);
+      const r2 = computeJointDragEdit(pose, startEdits, c.kind, 'L', c.x, c.y, dims);
+      expect(r2).toEqual(r1);
+      expect(Number.isFinite(r1.beforeDeg)).toBe(true);
+      expect(Number.isFinite(r1.afterDeg)).toBe(true);
+      expect(r1.deltaDeg).toBeCloseTo(r1.afterDeg - r1.beforeDeg, 1);
+      expect(r1.labelRu.length).toBeGreaterThan(2);
+      expect(r1.labelEn.length).toBeGreaterThan(2);
+      expect(isWhatIfEdited(r1.edits)).toBe(true);
+    }
+    // Вход не мутируется.
+    expect(JSON.stringify(pose)).toBe(poseSnap);
+    expect(JSON.stringify(startEdits)).toBe(editSnap);
+
+    // 100-drag бенчмарк (цель: медиана < 2 мс, даже вместе с computeVideoWhatIf < 16 мс).
+    const dragTimes: number[] = [];
+    for (let i = 0; i < 100; i++) {
+      const tx = 0.56 + (i % 10) * 0.01;
+      const t0 = performance.now();
+      computeJointDragEdit(pose, startEdits, 'torso', 'center', tx, 0.32, dims);
+      dragTimes.push(performance.now() - t0);
+    }
+    dragTimes.sort((a, b) => a - b);
+    expect(dragTimes[50]).toBeLessThan(2);
+
+    // Фронтальный drag колена меняет kneeValgusDeg.
+    const frontal = blankPose();
+    put(frontal, 23, 0.44, 0.48);
+    put(frontal, 24, 0.56, 0.48);
+    put(frontal, 25, 0.42, 0.65);
+    put(frontal, 26, 0.58, 0.65);
+    put(frontal, 27, 0.42, 0.82);
+    put(frontal, 28, 0.58, 0.82);
+    put(frontal, 11, 0.4, 0.3);
+    put(frontal, 12, 0.6, 0.3);
+    const valgusDrag = computeJointDragEdit(frontal, startEdits, 'knee', 'left', 0.49, 0.65, {
+      width: 640,
+      height: 480,
+      plane: 'FRONTAL',
+    });
+    expect(valgusDrag.edits.kneeValgusDeg).toBeGreaterThan(5);
+  });
+
+  it('buildWhatIfRetarget: отдаёт валидные 3D кватернионы (ghost vs edited) и карту активаций 0..1', () => {
+    const pose = squatPose();
+    const fact = computeVideoWhatIf({
+      frame: ctx(pose, { barPx: { x: 500, y: 300 } }),
+      edits: emptyVideoWhatIfEdits(),
+      scope: 'set',
+      exerciseSlug: 'barbell_back_squat_high_bar',
+      loadKg: 100,
+    });
+    const world = syntheticRetargetWorldLandmarks(110);
+    const same = buildWhatIfRetarget(fact, world);
+    expect(same.editedRetarget).not.toBeNull();
+    expect(same.ghostRetarget).not.toBeNull();
+    expect(same.editedRetarget).toEqual(same.ghostRetarget);
+    expect(Object.keys(same.editedRetarget!.quaternions).length).toBeGreaterThanOrEqual(10);
+    const vals = Object.values(same.muscleActivations);
+    expect(vals.length).toBeGreaterThan(5);
+    expect(vals.every((v) => v >= 0 && v <= 1 && Number.isFinite(v))).toBe(true);
+    expect(Math.max(...vals)).toBeCloseTo(1, 3);
+
+    const edited = computeVideoWhatIf({
+      frame: ctx(pose, { barPx: { x: 500, y: 300 } }),
+      edits: edits({ torsoLeanDeg: 25, kneeFlexDeg: 15 }),
+      scope: 'set',
+      exerciseSlug: 'barbell_back_squat_high_bar',
+      loadKg: 100,
+    });
+    const diff = buildWhatIfRetarget(edited, world);
+    expect(diff.editedRetarget).not.toEqual(diff.ghostRetarget);
+    expect(diff.editedRetarget!.quaternions.Spine).not.toEqual(diff.ghostRetarget!.quaternions.Spine);
+    // Фолбэк без worldLandmarks.
+    const noWorld = buildWhatIfRetarget(edited, null);
+    expect(noWorld.editedRetarget).not.toBeNull();
+    expect(noWorld.ghostRetarget).not.toBeNull();
+    // Недостаточно точек.
+    const broken = computeVideoWhatIf({ frame: ctx(null), edits: emptyVideoWhatIfEdits() });
+    expect(buildWhatIfRetarget(broken)).toEqual({
+      editedRetarget: null,
+      ghostRetarget: null,
+      muscleActivations: {},
+    });
+  });
+
+  it('computeWhatIfSetProfile: Bottom/Mid/Top ROM зоны (Σ=100±0.1) и кривые Bottom→Top', () => {
+    const pose = squatPose();
+    const frames: WhatIfFrameContext[] = [0, 15, 30, 45, 55, 70, 85, 100].map((phasePct, i) => ({
+      frameIndex: i,
+      totalFrames: 8,
+      tMs: i * 400,
+      phasePct,
+      width: 1000,
+      height: 1000,
+      cmPerPx: 0.25,
+      barPx: { x: 500 + (phasePct === 55 ? 20 : 0), y: 300 },
+      landmarks: pose,
+    }));
+    const profile = computeWhatIfSetProfile(frames, edits({ torsoLeanDeg: 15, barWeightKg: 20 }), {
+      exerciseSlug: 'barbell_back_squat_high_bar',
+      loadKg: 100,
+      bodyMassKg: 80,
+      sex: 'MALE',
+    });
+    expect(profile.schema).toBe(WHATIF_SCHEMA);
+    expect(profile.framesUsed).toBe(8);
+    expect(profile.romCurvePoints).toHaveLength(8);
+    expect(profile.romCurvePoints[0].phasePct).toBe(0);
+    expect(profile.romCurvePoints[7].phasePct).toBe(100);
+    for (const zone of [profile.romZones.bottom, profile.romZones.mid, profile.romZones.top]) {
+      const sum = Object.values(zone).reduce((s, v) => s + v, 0);
+      expect(sum).toBeGreaterThan(99.9);
+      expect(sum).toBeLessThan(100.1);
+    }
+    expect(profile.topBundles.length).toBeGreaterThan(0);
+    expect(Object.keys(profile.peaks).length).toBeGreaterThan(5);
+  });
+});
+
 describe('video-whatif: регрессии ревью (плечо/ТБС, вальгус, fallback грифа, устойчивость)', () => {
   it('сгибание плеча УВЕЛИЧИВАЕТ угол hip–shoulder–elbow; разгибание за пределы ROM клампится', () => {
     const pose = benchPose();
@@ -1545,5 +1688,143 @@ describe('video-whatif: замкнутая цепь (Two-Bone IK, closedChainIk)
     times.sort((a, b) => a - b);
     const median = times[Math.floor(N / 2)];
     expect(median).toBeLessThan(16);
+  });
+});
+
+describe('video-whatif: прямой солвер drag, live 3D retarget и ROM-профиль подхода', () => {
+  it('computeJointDragEdit: все 8 манипуляторов работают детерминированно, без мутации входа и < 2 мс', () => {
+    const pose = squatPose();
+    const poseSnap = JSON.stringify(pose);
+    const startEdits = emptyVideoWhatIfEdits();
+    const editSnap = JSON.stringify(startEdits);
+    const dims = { width: 640, height: 480, cmPerPx: 0.25, barFactPx: { x: 371, y: 154 }, plane: 'SAGITTAL' as const };
+    const kinds: Array<{ kind: WhatIfDragJointKind; x: number; y: number }> = [
+      { kind: 'shoulder', x: 0.62, y: 0.34 },
+      { kind: 'elbow', x: 0.62, y: 0.38 },
+      { kind: 'wrist', x: 0.65, y: 0.25 },
+      { kind: 'hip', x: 0.38, y: 0.52 },
+      { kind: 'knee', x: 0.72, y: 0.56 },
+      { kind: 'ankle', x: 0.54, y: 0.66 },
+      { kind: 'torso', x: 0.64, y: 0.3 },
+      { kind: 'bar', x: 0.68, y: 0.26 },
+    ];
+    for (const c of kinds) {
+      const r1 = computeJointDragEdit(pose, startEdits, c.kind, 'L', c.x, c.y, dims);
+      const r2 = computeJointDragEdit(pose, startEdits, c.kind, 'L', c.x, c.y, dims);
+      expect(r2).toEqual(r1);
+      expect(Number.isFinite(r1.beforeDeg)).toBe(true);
+      expect(Number.isFinite(r1.afterDeg)).toBe(true);
+      expect(r1.deltaDeg).toBeCloseTo(r1.afterDeg - r1.beforeDeg, 1);
+      expect(r1.labelRu.length).toBeGreaterThan(2);
+      expect(r1.labelEn.length).toBeGreaterThan(2);
+      expect(isWhatIfEdited(r1.edits)).toBe(true);
+    }
+    // Вход не мутируется.
+    expect(JSON.stringify(pose)).toBe(poseSnap);
+    expect(JSON.stringify(startEdits)).toBe(editSnap);
+
+    // 100-drag бенчмарк (цель: медиана < 2 мс, даже вместе с computeVideoWhatIf < 16 мс).
+    const dragTimes: number[] = [];
+    for (let i = 0; i < 100; i++) {
+      const tx = 0.56 + (i % 10) * 0.01;
+      const t0 = performance.now();
+      computeJointDragEdit(pose, startEdits, 'torso', 'center', tx, 0.32, dims);
+      dragTimes.push(performance.now() - t0);
+    }
+    dragTimes.sort((a, b) => a - b);
+    expect(dragTimes[50]).toBeLessThan(2);
+
+    // Фронтальный drag колена меняет kneeValgusDeg.
+    const frontal = blankPose();
+    put(frontal, 23, 0.44, 0.48);
+    put(frontal, 24, 0.56, 0.48);
+    put(frontal, 25, 0.42, 0.65);
+    put(frontal, 26, 0.58, 0.65);
+    put(frontal, 27, 0.42, 0.82);
+    put(frontal, 28, 0.58, 0.82);
+    put(frontal, 11, 0.4, 0.3);
+    put(frontal, 12, 0.6, 0.3);
+    const valgusDrag = computeJointDragEdit(frontal, startEdits, 'knee', 'left', 0.49, 0.65, {
+      width: 640,
+      height: 480,
+      plane: 'FRONTAL',
+    });
+    expect(valgusDrag.edits.kneeValgusDeg).toBeGreaterThan(5);
+  });
+
+  it('buildWhatIfRetarget: отдаёт валидные 3D кватернионы (ghost vs edited) и карту активаций 0..1', () => {
+    const pose = squatPose();
+    const fact = computeVideoWhatIf({
+      frame: ctx(pose, { barPx: { x: 500, y: 300 } }),
+      edits: emptyVideoWhatIfEdits(),
+      scope: 'set',
+      exerciseSlug: 'barbell_back_squat_high_bar',
+      loadKg: 100,
+    });
+    const world = syntheticRetargetWorldLandmarks(110);
+    const same = buildWhatIfRetarget(fact, world);
+    expect(same.editedRetarget).not.toBeNull();
+    expect(same.ghostRetarget).not.toBeNull();
+    expect(same.editedRetarget).toEqual(same.ghostRetarget);
+    expect(Object.keys(same.editedRetarget!.quaternions).length).toBeGreaterThanOrEqual(10);
+    const vals = Object.values(same.muscleActivations);
+    expect(vals.length).toBeGreaterThan(5);
+    expect(vals.every((v) => v >= 0 && v <= 1 && Number.isFinite(v))).toBe(true);
+    expect(Math.max(...vals)).toBeCloseTo(1, 3);
+
+    const edited = computeVideoWhatIf({
+      frame: ctx(pose, { barPx: { x: 500, y: 300 } }),
+      edits: edits({ torsoLeanDeg: 25, kneeFlexDeg: 15 }),
+      scope: 'set',
+      exerciseSlug: 'barbell_back_squat_high_bar',
+      loadKg: 100,
+    });
+    const diff = buildWhatIfRetarget(edited, world);
+    expect(diff.editedRetarget).not.toEqual(diff.ghostRetarget);
+    expect(diff.editedRetarget!.quaternions.Spine).not.toEqual(diff.ghostRetarget!.quaternions.Spine);
+    // Фолбэк без worldLandmarks.
+    const noWorld = buildWhatIfRetarget(edited, null);
+    expect(noWorld.editedRetarget).not.toBeNull();
+    expect(noWorld.ghostRetarget).not.toBeNull();
+    // Недостаточно точек.
+    const broken = computeVideoWhatIf({ frame: ctx(null), edits: emptyVideoWhatIfEdits() });
+    expect(buildWhatIfRetarget(broken)).toEqual({
+      editedRetarget: null,
+      ghostRetarget: null,
+      muscleActivations: {},
+    });
+  });
+
+  it('computeWhatIfSetProfile: Bottom/Mid/Top ROM зоны (Σ=100±0.1) и кривые Bottom→Top', () => {
+    const pose = squatPose();
+    const frames: WhatIfFrameContext[] = [0, 15, 30, 45, 55, 70, 85, 100].map((phasePct, i) => ({
+      frameIndex: i,
+      totalFrames: 8,
+      tMs: i * 400,
+      phasePct,
+      width: 1000,
+      height: 1000,
+      cmPerPx: 0.25,
+      barPx: { x: 500 + (phasePct === 55 ? 20 : 0), y: 300 },
+      landmarks: pose,
+    }));
+    const profile = computeWhatIfSetProfile(frames, edits({ torsoLeanDeg: 15, barWeightKg: 20 }), {
+      exerciseSlug: 'barbell_back_squat_high_bar',
+      loadKg: 100,
+      bodyMassKg: 80,
+      sex: 'MALE',
+    });
+    expect(profile.schema).toBe(WHATIF_SCHEMA);
+    expect(profile.framesUsed).toBe(8);
+    expect(profile.romCurvePoints).toHaveLength(8);
+    expect(profile.romCurvePoints[0].phasePct).toBe(0);
+    expect(profile.romCurvePoints[7].phasePct).toBe(100);
+    for (const zone of [profile.romZones.bottom, profile.romZones.mid, profile.romZones.top]) {
+      const sum = Object.values(zone).reduce((s, v) => s + v, 0);
+      expect(sum).toBeGreaterThan(99.9);
+      expect(sum).toBeLessThan(100.1);
+    }
+    expect(profile.topBundles.length).toBeGreaterThan(0);
+    expect(Object.keys(profile.peaks).length).toBeGreaterThan(5);
   });
 });

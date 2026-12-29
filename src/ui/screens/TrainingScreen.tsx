@@ -261,6 +261,10 @@ export const TrainingScreen: React.FC<{
   // Растёт на каждый переход в студию: повторный deep-link/клик по той же пилюле
   // должен сбрасывать её внутреннее состояние, даже если mode не изменился.
   const [diagStudioRequest, setDiagStudioRequest] = useState(0);
+  // Deep-link из диагностических хабов (video_lab / video_lab_hub) открывает единый
+  // BiomechanicsLabHub сразу в секции «Моё видео»; обычный вход — секция «3D-симулятор».
+  const [biomechInitialSection, setBiomechInitialSection] = useState<'sim' | 'video'>('sim');
+  const [biomechOpenRequest, setBiomechOpenRequest] = useState(0);
   // Контекст Объём-хаба: 'bb' только при deep-link из ББ-хаба (личная MEV-калибровка).
   // Обычный вход/уход с вкладки сбрасывает его — глобальный хаб остаётся популяционным.
   const [volumeHubDivision, setVolumeHubDivision] = useState<TrainingOpenTabDivision | undefined>(undefined);
@@ -350,6 +354,19 @@ export const TrainingScreen: React.FC<{
       setTab('diagnostic_studio');
       setPage('tabs');
       return;
+    }
+    if ((t as string) === 'video_lab_hub' || (t as string) === 'video_lab') {
+      setBiomechInitialSection('video');
+      setBiomechOpenRequest((n) => n + 1);
+      setVolumeHubDivision(undefined);
+      setZone('calculators');
+      setTab('biomechanics_lab');
+      setPage('tabs');
+      return;
+    }
+    if (t === 'biomechanics_lab' || t === 'biomechanics') {
+      setBiomechInitialSection('sim');
+      setBiomechOpenRequest((n) => n + 1);
     }
     if (t === 'diagnostic_studio') {
       setDiagStudioMode('overview');
@@ -2559,7 +2576,6 @@ export const TrainingScreen: React.FC<{
                   'intelligence_hub',
                   'biomechanics_lab',
                   'strength_analysis',
-                  'video_lab_hub',
                   'joints_ortho',
                   'quality_hub',
                   'diagnostic_studio',
@@ -2591,37 +2607,38 @@ export const TrainingScreen: React.FC<{
                             ? ('intelligence_hub' as const)
                             : studioModeFromLegacyTab(String(tab)) || tab === 'diagnostic_studio'
                               ? ('diagnostic_studio' as const)
-                              : (tab as string) === 'video_lab' || (tab as string) === 'video_lab_hub'
-                                ? ('video_lab_hub' as const)
-                                : (tab as string) === 'biomechanics' || (tab as string) === 'biomechanics_lab'
-                                  ? ('biomechanics_lab' as const)
-                                  : tab === 'calc_quality' || (tab as any) === 'quality_hub'
+                              : (tab as string) === 'video_lab' ||
+                                  (tab as string) === 'video_lab_hub' ||
+                                  (tab as string) === 'biomechanics' ||
+                                  (tab as string) === 'biomechanics_lab'
+                                ? ('biomechanics_lab' as const)
+                                : tab === 'calc_quality' || (tab as any) === 'quality_hub'
+                                  ? ('quality_hub' as const)
+                                  : tab === 'quality_diagnostics' || tab === 'quality_joint_hub'
                                     ? ('quality_hub' as const)
-                                    : tab === 'quality_diagnostics' || tab === 'quality_joint_hub'
-                                      ? ('quality_hub' as const)
-                                      : tab === 'joint_health'
-                                        ? ('joints_ortho' as const)
-                                        : tab === 'volume' ||
-                                            tab === 'tonnage' ||
-                                            tab === 'calc_plates' ||
-                                            tab === 'calc_mrv'
-                                          ? ('volume_hub' as const)
-                                          : tab === 'periodization_hub' ||
-                                              tab === 'taper_planner' ||
-                                              tab === 'calc_taper' ||
-                                              tab === 'peaking' ||
-                                              tab === 'split_gen'
-                                            ? ('periodization_taper_hub' as const)
-                                            : tab === 'training_mix_hub' || tab === 'mix_presets'
-                                              ? ('mix_hub' as const)
-                                              : tab === 'calc_1rm' ||
-                                                  tab === 'calc_vbt' ||
-                                                  tab === 'rel_strength' ||
-                                                  tab === 'pl_norms' ||
-                                                  tab === 'strength' ||
-                                                  tab === 'calc_fatigue'
-                                                ? ('strength_analysis' as const)
-                                                : tab;
+                                    : tab === 'joint_health'
+                                      ? ('joints_ortho' as const)
+                                      : tab === 'volume' ||
+                                          tab === 'tonnage' ||
+                                          tab === 'calc_plates' ||
+                                          tab === 'calc_mrv'
+                                        ? ('volume_hub' as const)
+                                        : tab === 'periodization_hub' ||
+                                            tab === 'taper_planner' ||
+                                            tab === 'calc_taper' ||
+                                            tab === 'peaking' ||
+                                            tab === 'split_gen'
+                                          ? ('periodization_taper_hub' as const)
+                                          : tab === 'training_mix_hub' || tab === 'mix_presets'
+                                            ? ('mix_hub' as const)
+                                            : tab === 'calc_1rm' ||
+                                                tab === 'calc_vbt' ||
+                                                tab === 'rel_strength' ||
+                                                tab === 'pl_norms' ||
+                                                tab === 'strength' ||
+                                                tab === 'calc_fatigue'
+                                              ? ('strength_analysis' as const)
+                                              : tab;
                 const isCalcTab = CALC_TABS.has(effectiveTab as string);
                 if (isCalcTab) {
                   // Показываем конкретный инструмент с кнопкой назад
@@ -2702,15 +2719,16 @@ export const TrainingScreen: React.FC<{
                           />
                         </InfoErrorBoundary>
                       )}
-                      {(effectiveTab as any) === 'video_lab_hub' && (
-                        <InfoErrorBoundary label="Видео-лаборатория PRO · Биомеханика">
-                          {/* Единый хаб: старая вкладка video_lab_hub открывает «Биомеханику» сразу в секции «Моё видео» → «Видео-лаборатория PRO». */}
-                          <BiomechanicsLabHub initialSection="video" initialVideoMode="lab" />
-                        </InfoErrorBoundary>
-                      )}
                       {effectiveTab === 'biomechanics_lab' && (
-                        <InfoErrorBoundary label="Биомеханика · пучки · CV">
-                          <BiomechanicsLabHub />
+                        <InfoErrorBoundary label="Биомеханика · Видео-студия · пучки">
+                          <BiomechanicsLabHub
+                            initialSection={
+                              (tab as string) === 'video_lab_hub' || (tab as string) === 'video_lab'
+                                ? 'video'
+                                : biomechInitialSection
+                            }
+                            openRequestId={biomechOpenRequest}
+                          />
                         </InfoErrorBoundary>
                       )}
                       {effectiveTab === 'periodization_taper_hub' && (

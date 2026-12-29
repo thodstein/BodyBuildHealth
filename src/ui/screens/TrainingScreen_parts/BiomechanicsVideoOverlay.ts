@@ -85,6 +85,242 @@ export interface PoseOverlayOptions {
    * маленькие контрастные метки с номером узла. По умолчанию выключено — прежний вывод байт-в-байт.
    */
   showNumbers?: boolean;
+  /** Рисовать цветные дуги углов на ключевых суставах (опционально, по умолчанию выключено). */
+  showAngleArcs?: boolean;
+  /** Слой «Факт → Правка» поверх канваса (live/burn-in, опционально). */
+  whatIf?: PoseOverlayWhatIfOptions | null;
+}
+
+export interface PoseOverlayWhatIfOptions {
+  /** Призрачная фактическая поза (OriginalTrack, нормированные координаты 0..1). */
+  ghostPose?: ReadonlyArray<OverlayLandmark | null | undefined> | null;
+  /** Правленая поза (EditedTrack, нормированные координаты 0..1). */
+  editedPose?: ReadonlyArray<OverlayLandmark | null | undefined> | null;
+  /** Сплайн траектории грифа (нормированные координаты 0..1). */
+  barSpline?: ReadonlyArray<OverlayPoint> | null;
+}
+
+export interface AngleArcGeometry {
+  startRad: number;
+  endRad: number;
+  midRad: number;
+  sweepDeg: number;
+  radius: number;
+  /** SVG path только внешней дуги. */
+  arcPath: string;
+  /** SVG path замкнутого сектора (центр → дуга → центр). */
+  wedgePath: string;
+  /** Позиция для бейджа угла вдоль биссектрисы. */
+  labelX: number;
+  labelY: number;
+}
+
+export interface SparklinePoint {
+  tMs: number;
+  heightCm: number;
+  velocityMps: number;
+}
+
+/**
+ * Геометрия сектора угла A–B–C (внутренний угол 0..180°): подходит и для SVG, и для Canvas.
+ * Возвращает `null` при вырожденных лучах.
+ */
+export function computeAngleArcGeometry(
+  a: OverlayPoint,
+  b: OverlayPoint,
+  c: OverlayPoint,
+  radius = 22,
+): AngleArcGeometry | null {
+  const v1x = a.x - b.x;
+  const v1y = a.y - b.y;
+  const v2x = c.x - b.x;
+  const v2y = c.y - b.y;
+  const n1 = Math.hypot(v1x, v1y);
+  const n2 = Math.hypot(v2x, v2y);
+  if (n1 < 1e-4 || n2 < 1e-4 || !Number.isFinite(radius) || radius <= 0) return null;
+  const a1 = Math.atan2(v1y, v1x);
+  const a2 = Math.atan2(v2y, v2x);
+  let delta = a2 - a1;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  const startRad = a1;
+  const endRad = a1 + delta;
+  const midRad = a1 + delta / 2;
+  const sweepDeg = Math.abs((delta * 180) / Math.PI);
+  const r = Math.min(radius, Math.max(8, Math.min(n1, n2) * 0.65));
+  const sx = b.x + Math.cos(startRad) * r;
+  const sy = b.y + Math.sin(startRad) * r;
+  const ex = b.x + Math.cos(endRad) * r;
+  const ey = b.y + Math.sin(endRad) * r;
+  const sweepFlag = delta >= 0 ? 1 : 0;
+  const arcPath = `M${sx.toFixed(1)} ${sy.toFixed(1)} A${r.toFixed(1)} ${r.toFixed(1)} 0 0 ${sweepFlag} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  const wedgePath = `M${b.x.toFixed(1)} ${b.y.toFixed(1)} L${sx.toFixed(1)} ${sy.toFixed(1)} A${r.toFixed(1)} ${r.toFixed(1)} 0 0 ${sweepFlag} ${ex.toFixed(1)} ${ey.toFixed(1)} Z`;
+  const labelR = r + 14;
+  return {
+    startRad,
+    endRad,
+    midRad,
+    sweepDeg,
+    radius: r,
+    arcPath,
+    wedgePath,
+    labelX: b.x + Math.cos(midRad) * labelR,
+    labelY: b.y + Math.sin(midRad) * labelR,
+  };
+}
+
+/**
+ * Сплайн Catmull-Rom через 2..N контрольных узлов (точно проходит через каждый узел).
+ * Возвращает плотный массив точек и SVG `d` path.
+ */
+export function sampleSplinePoints2D(
+  points: ReadonlyArray<OverlayPoint>,
+  samplesPerSegment = 10,
+): { points: OverlayPoint[]; path: string } {
+  const clean = points.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+  if (clean.length === 0) return { points: [], path: '' };
+  if (clean.length === 1) {
+    return { points: [{ ...clean[0] }], path: `M${clean[0].x.toFixed(1)} ${clean[0].y.toFixed(1)}` };
+  }
+  if (clean.length === 2) {
+    return {
+      points: [{ ...clean[0] }, { ...clean[1] }],
+      path: `M${clean[0].x.toFixed(1)} ${clean[0].y.toFixed(1)} L${clean[1].x.toFixed(1)} ${clean[1].y.toFixed(1)}`,
+    };
+  }
+  const steps = Math.max(2, Math.min(24, Math.round(samplesPerSegment)));
+  const out: OverlayPoint[] = [];
+  for (let i = 0; i < clean.length - 1; i += 1) {
+    const p0 = clean[Math.max(0, i - 1)];
+    const p1 = clean[i];
+    const p2 = clean[i + 1];
+    const p3 = clean[Math.min(clean.length - 1, i + 2)];
+    for (let s = 0; s < steps; s += 1) {
+      const t = s / steps;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const x =
+        0.5 *
+        (2 * p1.x +
+          (-p0.x + p2.x) * t +
+          (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+          (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+      const y =
+        0.5 *
+        (2 * p1.y +
+          (-p0.y + p2.y) * t +
+          (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+          (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+      out.push({ x, y });
+    }
+  }
+  const last = clean[clean.length - 1];
+  out.push({ x: last.x, y: last.y });
+  const path = out.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
+  return { points: out, path };
+}
+
+/**
+ * Вычисляет ряд «высота над минимумом (см) + скорость (м/с)» для компактных графиков docs/2.
+ * Без случайных чисел и без внешних зависимостей.
+ */
+export function computeSparklineSeries(
+  frames: ReadonlyArray<{ tMs?: number; barYCm?: number; barVyMps?: number }> | null | undefined,
+): SparklinePoint[] {
+  if (!Array.isArray(frames) || frames.length === 0) return [];
+  let minY = Infinity;
+  for (const f of frames) {
+    if (typeof f?.barYCm === 'number' && Number.isFinite(f.barYCm)) {
+      if (f.barYCm < minY) minY = f.barYCm;
+    }
+  }
+  const baseY = Number.isFinite(minY) ? minY : 0;
+  return frames.map((f, idx) => ({
+    tMs: typeof f?.tMs === 'number' && Number.isFinite(f.tMs) ? f.tMs : idx,
+    heightCm: typeof f?.barYCm === 'number' && Number.isFinite(f.barYCm) ? Math.max(0, f.barYCm - baseY) : 0,
+    velocityMps: typeof f?.barVyMps === 'number' && Number.isFinite(f.barVyMps) ? f.barVyMps : 0,
+  }));
+}
+
+/**
+ * Отрисовка слоя «Факт → Правка» (призрачная фактическая поза + правленая поза + сплайн грифа)
+ * на Canvas 2D для live/burn-in. Не изменяет входные данные.
+ */
+export function drawWhatIfOverlay(
+  ctx: CanvasRenderingContext2D,
+  opts: {
+    width: number;
+    height: number;
+    sourceSize?: OverlaySourceSize | null;
+    mirrorX?: boolean;
+    uiScale?: number;
+    whatIf: PoseOverlayWhatIfOptions;
+  },
+): void {
+  const width = Number.isFinite(opts.width) && opts.width > 0 ? opts.width : 640;
+  const height = Number.isFinite(opts.height) && opts.height > 0 ? opts.height : 360;
+  const ui =
+    typeof opts.uiScale === 'number' && Number.isFinite(opts.uiScale) && opts.uiScale > 0
+      ? opts.uiScale
+      : Math.max(1, Math.min(1.6, Math.max(width, height) / 720));
+  const sourceW = opts.sourceSize && opts.sourceSize.width > 0 ? opts.sourceSize.width : width;
+  const sourceH = opts.sourceSize && opts.sourceSize.height > 0 ? opts.sourceSize.height : height;
+  const fit = containFitRect(width, height, sourceW, sourceH);
+  const mirror = !!opts.mirrorX;
+  const mapX = (nx: number) => fit.x + (mirror ? 1 - nx : nx) * fit.w;
+  const mapY = (ny: number) => fit.y + ny * fit.h;
+
+  const drawSkeleton = (
+    pose: ReadonlyArray<OverlayLandmark | null | undefined> | null | undefined,
+    stroke: string,
+    lineW: number,
+    dash: number[],
+  ) => {
+    if (!Array.isArray(pose) || pose.length < 29) return;
+    ctx.save();
+    setDash(ctx, dash);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineW;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const [a, b] of POSE_OVERLAY_PAIRS) {
+      const p1 = validLandmarkAt(pose, a);
+      const p2 = validLandmarkAt(pose, b);
+      if (!p1 || !p2) continue;
+      ctx.moveTo(mapX(p1.x), mapY(p1.y));
+      ctx.lineTo(mapX(p2.x), mapY(p2.y));
+    }
+    ctx.stroke();
+    ctx.restore();
+    setDash(ctx, []);
+  };
+
+  drawSkeleton(opts.whatIf.ghostPose, 'rgba(230, 240, 255, 0.5)', Math.max(2, 2.2 * ui), [5 * ui, 5 * ui]);
+  drawSkeleton(opts.whatIf.editedPose, OVERLAY_COLORS.joint, Math.max(3, 3.2 * ui), []);
+
+  const splineRaw = Array.isArray(opts.whatIf.barSpline)
+    ? opts.whatIf.barSpline
+        .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+        .map((p) => ({ x: mapX(p.x), y: mapY(p.y) }))
+    : [];
+  if (splineRaw.length >= 2) {
+    const sampled = sampleSplinePoints2D(splineRaw, 10);
+    ctx.save();
+    ctx.strokeStyle = OVERLAY_COLORS.backdrop;
+    ctx.lineWidth = Math.max(4.5, 5 * ui);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    sampled.points.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = Math.max(2.2, 2.6 * ui);
+    ctx.beginPath();
+    sampled.points.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 export interface OverlayAngleLabel {
@@ -1149,6 +1385,51 @@ export function drawPoseOverlay(ctx: CanvasRenderingContext2D, opts: PoseOverlay
     }
 
     // Подписи углов (после HUD, чтобы избегать пересечений с плашками).
+    if (opts.showAngleArcs === true && angles.length > 0) {
+      const tripleOf = (key: OverlayAngleLabel['key'], side: 'LEFT' | 'RIGHT'): [number, number, number] | null => {
+        if (key === 'knee') return side === 'LEFT' ? [23, 25, 27] : [24, 26, 28];
+        if (key === 'hip') return side === 'LEFT' ? [11, 23, 25] : [12, 24, 26];
+        if (key === 'elbow') return side === 'LEFT' ? [11, 13, 15] : [12, 14, 16];
+        if (key === 'shoulder') return side === 'LEFT' ? [23, 11, 13] : [24, 12, 14];
+        if (key === 'ankle') return side === 'LEFT' ? [25, 27, 31] : [26, 28, 32];
+        return null;
+      };
+      ctx.save();
+      for (const a of angles) {
+        const t = tripleOf(a.key, a.side);
+        if (!t) continue;
+        const pa = pointAt(t[0]);
+        const pb = pointAt(t[1]);
+        const pc = pointAt(t[2]);
+        if (!pa || !pb || !pc) continue;
+        const arc = computeAngleArcGeometry(pa, pb, pc, Math.round(22 * ui));
+        if (!arc) continue;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+        ctx.beginPath();
+        ctx.moveTo(pb.x, pb.y);
+        ctx.arc(pb.x, pb.y, arc.radius, arc.startRad, arc.endRad, arc.endRad < arc.startRad);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = OVERLAY_COLORS.cyan;
+        ctx.lineWidth = Math.max(1.5, 1.8 * ui);
+        ctx.beginPath();
+        ctx.arc(pb.x, pb.y, arc.radius, arc.startRad, arc.endRad, arc.endRad < arc.startRad);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (opts.whatIf) {
+      drawWhatIfOverlay(ctx, {
+        width,
+        height,
+        sourceSize: opts.sourceSize,
+        mirrorX: opts.mirrorX,
+        uiScale: ui,
+        whatIf: opts.whatIf,
+      });
+    }
+
     if (angles.length > 0) {
       let cx = width / 2;
       const pts: number[] = [];

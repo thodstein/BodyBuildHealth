@@ -1,5 +1,6 @@
 /**
- * video-hub-bridge.ts — единая шина связи между хабом «Видео-лаборатория PRO» (`video_lab_hub`)
+ * video-hub-bridge.ts — единая шина связи между объединённой Видео-студией в «Биомеханике»
+ * (`biomechanics_lab`, секция «Моё видео»; deep-link `video_lab_hub` перенаправляет сюда)
  * и всеми диагностическими хабами (ПЛ, VBT, ТА, ББ, Стронгмен, Армрестлинг, Армлифтинг, Ортопедия).
  *
  * Контракт:
@@ -117,7 +118,11 @@ export function consumeVideoHubContext(): VideoHubOpenContext | null {
 }
 
 /** Публикует результат видео-разбора во все хабы и совместимый журнал `he_cv_reports`. */
-export function publishVideoHubResult(res: VideoHubSyncedResult): void {
+export function publishVideoHubResult(input: Omit<VideoHubSyncedResult, 'ts'> & { ts?: number }): void {
+  const res: VideoHubSyncedResult = {
+    ...input,
+    ts: typeof input.ts === 'number' && Number.isFinite(input.ts) ? input.ts : Date.now(),
+  };
   const store = safeReadJson<Record<string, VideoHubSyncedResult>>(VIDEO_HUB_LATEST_KEY) || {};
   store[res.sport] = res;
   store._last = res;
@@ -186,11 +191,7 @@ export function applyVideoToBbHub(
 }
 
 /** Записывает метрики трекинга штанги напрямую в `he_wl_diagnostics_hub_v1`. */
-export function applyVideoToWlHub(patch: {
-  xLoopCm?: string;
-  yMaxCm?: string;
-  peakVelMs?: string;
-}): void {
+export function applyVideoToWlHub(patch: { xLoopCm?: string; yMaxCm?: string; peakVelMs?: string }): void {
   const key = 'he_wl_diagnostics_hub_v1';
   const cur = safeReadJson<Record<string, any>>(key) || {};
   const next = {
@@ -227,10 +228,7 @@ export function applyVideoToArmHub(poseSummary: unknown): void {
 }
 
 /** Записывает угол запястья и параллельность снаряда в `he_armlifting_diag2_v1`. */
-export function applyVideoToArmliftingHub(patch: {
-  videoWristDeg?: string;
-  videoParallelBad?: boolean;
-}): void {
+export function applyVideoToArmliftingHub(patch: { videoWristDeg?: string; videoParallelBad?: boolean }): void {
   const key = 'he_armlifting_diag2_v1';
   const cur = safeReadJson<Record<string, any>>(key) || {};
   const next = {

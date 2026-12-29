@@ -51,6 +51,25 @@ export interface Biomechanics3DViewProps {
     quaternions: Record<string, { x: number; y: number; z: number; w: number }>;
     rootOffset?: { x: number; y: number; z: number };
   } | null;
+  /** Кватернионы оригинальной «факт»-позы для живого полупрозрачного Ghost в режиме What-If на видео. */
+  ghostRetarget?: {
+    quaternions: Record<string, { x: number; y: number; z: number; w: number }>;
+    rootOffset?: { x: number; y: number; z: number };
+  } | null;
+  /** Переопределение Heatmap мышц (0..1 по bundleId) при живом редактировании What-If на видео. */
+  whatIfMuscleOverrides?: Record<string, number> | null;
+  /** Идентификатор упражнения из каталога 32 (для точной 3D-позы и тренажёра/инвентаря). */
+  exerciseSlug?: string;
+  /** Тип движения (squat/hinge/press/pull/lunge/isolation/olympic) как fallback без exerciseSlug. */
+  exercisePattern?: string;
+  /** Ширина постановки стоп (NARROW/SHOULDER_WIDTH/WIDE); по умолчанию из equipment.stanceWidth. */
+  stanceWidth?: string;
+  /** Тип нагрузки (FREE_WEIGHT/CABLE_PULLEY/LEVER_MACHINE); по умолчанию из simulation.loadSourceType. */
+  loadSourceType?: string;
+  /** Точка ролика тросового блока (см, сагиттальная плоскость). */
+  pulleyOriginCm?: { x: number; y: number };
+  /** Угол наклона скамьи (градусы); по умолчанию из equipment.benchInclineDeg. */
+  benchInclineDeg?: number;
   onSelectBundle?: (bundleId: string) => void;
   /** Выбранный пучок (bundleId из рига `muscle_<id>`) — подсветка в HUD сцены; null/undefined — подсказка. */
   selectedBundleId?: string | null;
@@ -64,6 +83,16 @@ export interface Biomechanics3DViewProps {
   fullBodyFrame?: FullBodyActivityInput | null;
 }
 
+interface EquipEntry {
+  obj: THREE.Object3D;
+  size: THREE.Vector3;
+  min: THREE.Vector3;
+  max: THREE.Vector3;
+  center: THREE.Vector3;
+  basePos: THREE.Vector3;
+  baseRot: THREE.Euler;
+}
+
 interface SceneRefs {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
@@ -75,9 +104,17 @@ interface SceneRefs {
   skeletonMeshes: THREE.Mesh[];
   ghostRoot: THREE.Group | null;
   forceGroup: THREE.Group;
+  cableGroup: THREE.Group;
   trajectoryLine: THREE.Line | null;
   equipmentRoot: THREE.Group | null;
+  equipNodes: Map<string, EquipEntry>;
   barbell: THREE.Object3D | null;
+  barbellAxis: 'x' | 'y' | 'z';
+  barbellHasPlates: boolean;
+  barbellPlatesGroup: THREE.Group | null;
+  dumbbellLeft: THREE.Object3D | null;
+  dumbbellRight: THREE.Object3D | null;
+  dumbbellAxis: 'x' | 'y' | 'z';
   restHipsY: number;
   envRT: THREE.WebGLRenderTarget | null;
   pmrem: THREE.PMREMGenerator | null;
@@ -334,138 +371,1408 @@ function applyRetarget(
 }
 
 function aimBoneToward(bone: THREE.Object3D, localChildPos: THREE.Vector3, targetWorldDir: THREE.Vector3): void {
+  if (localChildPos.lengthSq() < 1e-8 || targetWorldDir.lengthSq() < 1e-8) return;
   const parentQ = new THREE.Quaternion();
   if (bone.parent) bone.parent.getWorldQuaternion(parentQ);
-  const localDir = targetWorldDir.clone().normalize().applyQuaternion(parentQ.clone().invert());
+  const localDir = targetWorldDir.clone().normalize().applyQuaternion(parentQ.clone().invert()).normalize();
   const restDir = localChildPos.clone().normalize();
-  bone.quaternion.setFromUnitVectors(restDir, localDir);
+  const dot = restDir.dot(localDir);
+  if (dot < -0.9999) {
+    // Антипараллельный случай: детерминированная ось поворота 180°.
+    const axis = Math.abs(restDir.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+    axis.addScaledVector(restDir, -axis.dot(restDir)).normalize();
+    bone.quaternion.setFromAxisAngle(axis, Math.PI);
+  } else {
+    bone.quaternion.setFromUnitVectors(restDir, localDir);
+  }
   bone.updateMatrixWorld(true);
 }
 
-function solveTwoBoneElbowWorld(
-  shoulderW: THREE.Vector3,
+function solveTwoBoneIKWorld(
+  rootW: THREE.Vector3,
   targetW: THREE.Vector3,
   L1: number,
   L2: number,
   poleDir: THREE.Vector3,
 ): THREE.Vector3 {
-  const toTarget = targetW.clone().sub(shoulderW);
-  const maxD = Math.max(0.05, L1 + L2 - 0.005);
-  const minD = Math.abs(L1 - L2) + 0.02;
+  const toTarget = targetW.clone().sub(rootW);
+  const maxD = Math.max(0.05, L1 + L2 - 0.004);
+  const minD = Math.abs(L1 - L2) + 0.015;
   const d = Math.max(minD, Math.min(maxD, toTarget.length()));
   const dir = toTarget.lengthSq() > 1e-6 ? toTarget.clone().normalize() : new THREE.Vector3(0, -1, 0);
   const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
   const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
   const bend = poleDir.clone().addScaledVector(dir, -poleDir.dot(dir));
-  if (bend.lengthSq() < 1e-6) bend.set(0, -1, 0);
+  if (bend.lengthSq() < 1e-6) bend.set(0, 0, 1).addScaledVector(dir, -dir.z);
+  if (bend.lengthSq() < 1e-6) bend.set(1, 0, 0);
   bend.normalize();
-  return shoulderW
+  return rootW
     .clone()
     .addScaledVector(dir, L1 * cosA)
     .addScaledVector(bend, L1 * sinA);
+}
+
+type GripStyle = 'barbell' | 'supinated' | 'pronated' | 'dumbbell' | 'neutral' | 'open';
+
+function curlFist(
+  bones: Record<string, THREE.Object3D>,
+  side: 'Left' | 'Right',
+  sideSign: number,
+  style: GripStyle,
+): void {
+  const hand = bones[`${side}Hand`];
+  const f1 = bones[`${side}Fingers1`];
+  const f2 = bones[`${side}Fingers2`];
+  const t1 = bones[`${side}Thumb1`];
+  const t2 = bones[`${side}Thumb2`];
+  if (style === 'open') {
+    if (hand) hand.rotation.set(0, 0, 0);
+    if (f1) f1.rotation.set(-0.2, 0, 0);
+    if (f2) f2.rotation.set(-0.2, 0, 0);
+    return;
+  }
+  if (style === 'supinated') {
+    if (hand) hand.rotation.set(-0.25, sideSign * 0.15, 0);
+  } else if (style === 'dumbbell') {
+    if (hand) hand.rotation.set(-0.15, 0, sideSign * 0.08);
+  } else if (style === 'neutral') {
+    if (hand) hand.rotation.set(-0.18, sideSign * 0.35, 0);
+  } else if (style === 'pronated') {
+    if (hand) hand.rotation.set(-0.32, 0, 0);
+  } else {
+    if (hand) hand.rotation.set(-0.35, 0, 0);
+  }
+  if (f1) f1.rotation.set(-1.32, 0, 0);
+  if (f2) f2.rotation.set(-1.35, 0, 0);
+  if (t1) t1.rotation.set(-0.45, sideSign * -0.68, sideSign * -0.45);
+  if (t2) t2.rotation.set(-0.78, 0, 0);
+}
+
+function solveArmIK(
+  bones: Record<string, THREE.Object3D>,
+  side: 'Left' | 'Right',
+  sideSign: number,
+  targetW: THREE.Vector3,
+  poleDir: THREE.Vector3,
+  grip: GripStyle,
+): THREE.Vector3 | null {
+  const upperArm = bones[`${side}UpperArm`];
+  const forearm = bones[`${side}Forearm`];
+  const hand = bones[`${side}Hand`];
+  if (!upperArm || !forearm || !hand) return null;
+  const L1 = forearm.position.length();
+  const L2 = hand.position.length();
+  if (L1 <= 0.05 || L2 <= 0.05) return null;
+  const shoulderW = new THREE.Vector3();
+  upperArm.getWorldPosition(shoulderW);
+  const elbowW = solveTwoBoneIKWorld(shoulderW, targetW, L1, L2, poleDir);
+  aimBoneToward(upperArm, forearm.position, elbowW.clone().sub(shoulderW));
+  aimBoneToward(forearm, hand.position, targetW.clone().sub(elbowW));
+  curlFist(bones, side, sideSign, grip);
+  const wristW = new THREE.Vector3();
+  hand.getWorldPosition(wristW);
+  return wristW;
+}
+
+function solveLegIK(
+  bones: Record<string, THREE.Object3D>,
+  side: 'Left' | 'Right',
+  ankleTargetW: THREE.Vector3,
+  poleDir: THREE.Vector3,
+  footWorldPitchRad = 0,
+  footYawRad = 0,
+): void {
+  const upperLeg = bones[`${side}UpperLeg`];
+  const lowerLeg = bones[`${side}LowerLeg`];
+  const foot = bones[`${side}Foot`];
+  if (!upperLeg || !lowerLeg || !foot) return;
+  const L1 = lowerLeg.position.length();
+  const L2 = foot.position.length();
+  if (L1 <= 0.05 || L2 <= 0.05) return;
+  const hipW = new THREE.Vector3();
+  upperLeg.getWorldPosition(hipW);
+  const kneeW = solveTwoBoneIKWorld(hipW, ankleTargetW, L1, L2, poleDir);
+  aimBoneToward(upperLeg, lowerLeg.position, kneeW.clone().sub(hipW));
+  aimBoneToward(lowerLeg, foot.position, ankleTargetW.clone().sub(kneeW));
+  // Ориентация стопы в мировом пространстве (плоско на полу / на носке).
+  const parentQ = new THREE.Quaternion();
+  lowerLeg.getWorldQuaternion(parentQ);
+  const targetFootQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(footWorldPitchRad, footYawRad, 0, 'YXZ'));
+  foot.quaternion.copy(parentQ.invert().multiply(targetFootQ));
+  foot.updateMatrixWorld(true);
+}
+
+export interface PoseContext {
+  exerciseSlug?: string;
+  exercisePattern?: string;
+  stanceWidth?: string;
+  loadSourceType?: string;
+  pulleyOriginCm?: { x: number; y: number };
+  benchInclineDeg?: number;
+  gripWidthCm?: number;
+  heelElevationCm?: number;
+  footFlareDeg?: number;
+}
+
+interface PoseEquipmentTargets {
+  kind: 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'pullup' | 'dip' | 'none';
+  barPos: [number, number, number] | null;
+  benchKind: 'flat' | 'board' | 'incline' | 'rear_elevated' | null;
+  benchInclineRad: number;
+  benchOffsetZ: number;
+  boardPos: [number, number, number] | null;
+  plateUnderFeet: boolean;
+  deficitHeightM: number;
+  blocksUnderBar: boolean;
+  blockHeightM: number;
+  machineNode: string | null;
+  showDumbbells: boolean;
+  dumbbellRotMode: 'barbell' | 'lateral' | 'hang';
+  cableLines: Array<{ from: [number, number, number]; to: [number, number, number] }>;
+  showCableStack: boolean;
+  cableStackPos: [number, number, number];
+  cableStackRotY: number;
+  pullBarPos: [number, number, number] | null;
+  dipBarsPos: [number, number, number] | null;
+  barbellAttachmentOnPulley?: boolean;
+  latBarPos?: [number, number, number] | null;
+}
+
+function defaultEquipTargets(): PoseEquipmentTargets {
+  return {
+    kind: 'barbell',
+    barPos: null,
+    benchKind: null,
+    benchInclineRad: 0,
+    benchOffsetZ: -0.18,
+    boardPos: null,
+    plateUnderFeet: false,
+    deficitHeightM: 0.09,
+    blocksUnderBar: false,
+    blockHeightM: 0.22,
+    machineNode: null,
+    showDumbbells: false,
+    dumbbellRotMode: 'hang',
+    cableLines: [],
+    showCableStack: false,
+    cableStackPos: [0, 0, 1.05],
+    cableStackRotY: 0,
+    pullBarPos: null,
+    dipBarsPos: null,
+    latBarPos: null,
+  };
+}
+
+function clampNum(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function smoothT(u01: number): number {
+  const x = clampNum(u01, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+/** Возвращает 0..1 прогресс «усилия» по фазе: 0%→0, 50%→1, 100%→0. */
+function phaseBell(phasePct: number): number {
+  const u = clampNum(phasePct, 0, 100);
+  return u <= 50 ? smoothT(u / 50) : smoothT((100 - u) / 50);
+}
+
+function stanceFootHalfX(stanceWidth?: string, fallback = 0.14): number {
+  if (stanceWidth === 'NARROW') return 0.1;
+  if (stanceWidth === 'WIDE') return 0.28;
+  if (stanceWidth === 'SHOULDER_WIDTH') return 0.18;
+  return fallback;
+}
+
+function inferExerciseSlug(frame: SimulationFrame, ctx: PoseContext): string {
+  if (ctx.exerciseSlug && ctx.exerciseSlug.trim()) return ctx.exerciseSlug.trim().toLowerCase();
+  const pat = (ctx.exercisePattern || '').toLowerCase();
+  const load = (ctx.loadSourceType || frame.loadSourceType || '').toUpperCase();
+  const p = frame.pose.points;
+  const trunk = frame.pose.angles.trunkFromVerticalDeg;
+  if (trunk > 58 && p.hip.y < 0.6) return 'barbell_bench_press_flat';
+  if (load === 'CABLE_PULLEY') {
+    if (pat === 'pull') return 'lat_pulldown_chest';
+    if (p.bar.y > 0.8 && frame.pose.angles.shoulderDeg < 50) return 'triceps_pushdown_cable';
+    return 'cable_lateral_raise_lower_wrist';
+  }
+  if (pat === 'lunge') return 'bulgarian_split_squat_dumbbell';
+  if (pat === 'hinge') return 'conventional_deadlift';
+  if (pat === 'pull') return 'barbell_row_bent_over';
+  if (pat === 'olympic') return 'clean';
+  if (pat === 'press') return 'overhead_press_standing';
+  return 'barbell_back_squat_high_bar';
 }
 
 function applyPose(
   root: THREE.Object3D,
   frame: SimulationFrame,
   restHipsY = 0.955,
-): { barY: number; barZ: number } | null {
+  ctx: PoseContext = {},
+): PoseEquipmentTargets {
   const bones: Record<string, THREE.Object3D> = {};
   root.traverse((o) => {
     if ((o as THREE.Bone).isBone || o.name) bones[o.name] = o;
   });
   const p = frame.pose.points;
-  // Сброс предыдущих поз (в т.ч. после кватернионного ретаргетинга) перед симуляционной позой.
+  const out = defaultEquipTargets();
+  const phase = clampNum(frame.phasePct, 0, 100);
+  const bell = phaseBell(phase); // 0 -> 1 (50%) -> 0
+  const slug = inferExerciseSlug(frame, ctx);
+  const stanceX = stanceFootHalfX(ctx.stanceWidth, 0.14);
+  const flareRad = degToRad(clampNum(ctx.footFlareDeg ?? 10, 0, 45));
+  const heelM = clampNum(ctx.heelElevationCm ?? frame.pose.heelElevationCm ?? 0, 0, 4) / 100;
+  const gripHalf = clampNum((ctx.gripWidthCm ?? 0) / 200, 0, 0.52);
+
+  // Сброс всех костей перед сборкой позы.
   for (const bone of Object.values(bones)) {
     if ((bone as THREE.Bone).isBone) {
       bone.quaternion.set(0, 0, 0, 1);
       if (bone.name !== 'Hips') bone.rotation.set(0, 0, 0);
     }
   }
-  const thighAngle = Math.atan2(p.knee.x - p.hip.x, p.hip.y - p.knee.y);
-  const shankAngle = Math.atan2(p.ankle.x - p.knee.x, p.knee.y - p.ankle.y);
+
+  const hips = bones['Hips'];
+  const spine = bones['Spine'];
+  const chest = bones['Chest'];
+  const neck = bones['Neck'];
+  const head = bones['Head'];
+  void head;
+
+  const worldPos = (name: string): THREE.Vector3 => {
+    const v = new THREE.Vector3();
+    bones[name]?.getWorldPosition(v);
+    return v;
+  };
+  const midShoulders = (): THREE.Vector3 => worldPos('LeftUpperArm').add(worldPos('RightUpperArm')).multiplyScalar(0.5);
+
+  const gripFor = (fallback: number) => (gripHalf >= 0.16 ? gripHalf : fallback);
+
+  // ── 1) Жим лёжа / соревновательный / с доски / наклонный 30°–45° ──
+  if (
+    slug.includes('bench_press') ||
+    slug === 'board_press' ||
+    (ctx.exercisePattern === 'press' && frame.pose.angles.trunkFromVerticalDeg > 52)
+  ) {
+    const isIncline = slug.includes('incline') || (ctx.benchInclineDeg ?? 0) > 10;
+    const isBoard = slug === 'board_press';
+    const rawInclineDeg =
+      typeof ctx.benchInclineDeg === 'number' && Number.isFinite(ctx.benchInclineDeg)
+        ? ctx.benchInclineDeg
+        : isIncline
+          ? 35
+          : 0;
+    const inclineDeg = clampNum(rawInclineDeg, 0, 60);
+    const inclineRad = degToRad(inclineDeg);
+    // Угол наклона спины от вертикали: 90° (плоская) → (90 - incline)°
+    const backTiltFromVert = -(Math.PI / 2 - inclineRad);
+    const hipY = isIncline ? 0.5 : 0.48;
+    const hipZ = isIncline ? 0.14 : 0.12;
+    if (hips) {
+      hips.position.set(0, hipY, hipZ);
+      hips.rotation.set(backTiltFromVert, 0, 0);
+    }
+    if (spine) spine.rotation.set(isIncline ? -0.04 : -0.1, 0, 0); // лёгкий прогиб поясницы
+    if (chest) chest.rotation.set(isIncline ? 0.02 : 0.08, 0, 0); // сведение лопаток на скамье
+    if (neck) neck.rotation.set(isIncline ? 0.18 : 0.42, 0, 0); // взгляд вверх на гриф
+    root.updateMatrixWorld(true);
+
+    // Стопы жёстко стоят на полу по бокам скамьи (2-bone Leg IK).
+    const footZ = isIncline ? 0.56 : 0.54;
+    const footX = 0.24;
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * footX, 0.068, footZ),
+        new THREE.Vector3(s * 0.25, 0.85, 0.45),
+        0,
+        s * 0.22,
+      );
+    }
+
+    const ms = midShoulders();
+    const minPress = isBoard ? 0.26 : isIncline ? 0.16 : 0.15;
+    const maxPress = 0.48;
+    const ext = 1 - bell; // 0% = lockout (1), 50% = chest touch (0), 100% = lockout (1)
+    const reachDist = minPress + (maxPress - minPress) * ext;
+    // Для плоского жима гриф движется почти вертикально над грудью; при наклоне — вертикально над ключицами.
+    const barY = ms.y + reachDist;
+    const barZ = ms.z + (isIncline ? 0.14 - 0.04 * ext : 0.1 - 0.06 * ext);
+    const barGripX = gripFor(0.38);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * barGripX, barY - 0.035, barZ),
+        new THREE.Vector3(s * 0.72, -0.45, 0.52),
+        'barbell',
+      );
+    }
+    out.kind = 'barbell';
+    out.barPos = [0, barY, barZ];
+    out.benchKind = isBoard ? 'board' : isIncline ? 'incline' : 'flat';
+    out.benchInclineRad = inclineRad;
+    out.benchOffsetZ = 0;
+    if (isBoard) out.boardPos = [0, ms.y + 0.13, ms.z + 0.08];
+    return out;
+  }
+
+  // ── 2) Подтягивания (pull_up_pronated) — хват на турнике, тело поднимается к перекладине ──
+  if (slug === 'pull_up_pronated') {
+    const pullBarY = 2.3;
+    const pullBarZ = 0.0;
+    const gripX = gripFor(0.36);
+    const startHipsY = 1.32;
+    const topHipsY = 1.71;
+    const hipsY = startHipsY + (topHipsY - startHipsY) * bell;
+    if (hips) {
+      hips.position.set(0, hipsY, -0.04 - 0.04 * bell);
+      hips.rotation.set(-0.08 - 0.12 * bell, 0, 0);
+    }
+    if (spine) spine.rotation.set(-0.06 * bell, 0, 0);
+    if (chest) chest.rotation.set(-0.08 * bell, 0, 0);
+    if (neck) neck.rotation.set(-0.18 - 0.15 * bell, 0, 0);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * gripX, pullBarY - 0.035, pullBarZ),
+        new THREE.Vector3(s * 0.72, -0.35, -0.6),
+        'pronated',
+      );
+      const kneeBend = 0.25 + 0.35 * bell;
+      const hipW = worldPos(`${side}UpperLeg`);
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * 0.09, Math.max(0.28, hipW.y - 0.76 + 0.12 * kneeBend), -0.18 - 0.14 * kneeBend),
+        new THREE.Vector3(s * 0.1, 0.2, 0.96),
+        0.55,
+        s * 0.08,
+      );
+    }
+    out.kind = 'pullup';
+    out.pullBarPos = [0, pullBarY, pullBarZ];
+    return out;
+  }
+
+  // ── 3) Отжимания на брусьях (parallel_bar_dip) — кисти на брусьях, тело опускается ──
+  if (slug === 'parallel_bar_dip') {
+    const dipBarY = 1.2;
+    const dipBarX = 0.298;
+    const topHipsY = 1.2;
+    const bottomHipsY = 0.92;
+    const hipsY = topHipsY + (bottomHipsY - topHipsY) * bell;
+    const leanRad = degToRad(16 + 8 * bell);
+    if (hips) {
+      hips.position.set(0, hipsY, 0.14);
+      hips.rotation.set(leanRad * 0.4, 0, 0);
+    }
+    if (spine) spine.rotation.set(leanRad * 0.35, 0, 0);
+    if (chest) chest.rotation.set(leanRad * 0.25, 0, 0);
+    if (neck) neck.rotation.set(-leanRad * 0.45, 0, 0);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * dipBarX, dipBarY + 0.015, 0.18),
+        new THREE.Vector3(s * 0.32, 0.25, -0.92),
+        'neutral',
+      );
+      const hipW = worldPos(`${side}UpperLeg`);
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * 0.09, Math.max(0.24, hipW.y - 0.65), -0.18),
+        new THREE.Vector3(s * 0.08, 0.15, 0.98),
+        0.75,
+        s * 0.05,
+      );
+    }
+    out.kind = 'dip';
+    out.dipBarsPos = [0, dipBarY, 0];
+    return out;
+  }
+
+  // ── 4) Тяга верхнего блока (lat_pulldown_chest) — сидя, трос к перекладине ──
+  if (slug === 'lat_pulldown_chest') {
+    const hipY = 0.5;
+    const lean = degToRad(10 + 8 * bell);
+    // Машина развёрнута на Math.PI: сиденье z≈-0.53, башня и ролик впереди (+Z).
+    if (hips) {
+      hips.position.set(0, hipY, -0.52);
+      hips.rotation.set(-lean * 0.45, 0, 0);
+    }
+    if (spine) spine.rotation.set(-lean * 0.35, 0, 0);
+    if (chest) chest.rotation.set(-lean * 0.2, 0, 0);
+    if (neck) neck.rotation.set(lean * 0.55, 0, 0);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * 0.15, 0.068, -0.06),
+        new THREE.Vector3(s * 0.1, 0.45, 0.88),
+        0,
+        s * 0.1,
+      );
+    }
+    const ms = midShoulders();
+    const barY = ms.y + 0.52 - 0.36 * bell;
+    const barZ = ms.z + 0.1 + 0.08 * (1 - bell);
+    const gripX = gripFor(0.42);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * gripX, barY - 0.025, barZ),
+        new THREE.Vector3(s * 0.72, -0.45, -0.35),
+        'pronated',
+      );
+    }
+    const pulleyY = 2.18;
+    const pulleyZ = -0.57;
+    out.kind = 'machine';
+    out.machineNode = 'equip_lat_pulldown';
+    out.latBarPos = [0, barY, barZ];
+    out.cableLines = [{ from: [0, pulleyY, pulleyZ], to: [0, barY, barZ] }];
+    return out;
+  }
+
+  // ── 5) Разгибание ног в тренажёре (leg_extension_machine) — сидя ──
+  if (slug === 'leg_extension_machine') {
+    if (hips) {
+      hips.position.set(0, 0.58, -0.22);
+      hips.rotation.set(-0.12, 0, 0);
+    }
+    if (spine) spine.rotation.set(-0.04, 0, 0);
+    if (chest) chest.rotation.set(-0.02, 0, 0);
+    if (neck) neck.rotation.set(0.14, 0, 0);
+    root.updateMatrixWorld(true);
+    const extRad = degToRad(88 + 84 * bell); // 88° согнуты → 172° выпрямлены
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      const hipW = worldPos(`${side}UpperLeg`);
+      const kneeW = new THREE.Vector3(s * 0.13, hipW.y + 0.01, hipW.z + 0.4);
+      const shinLen = 0.41;
+      const angleFromHoriz = Math.PI - extRad; // 0 = горизонтально вперёд, ~92° = вниз
+      const ankleW = new THREE.Vector3(
+        kneeW.x,
+        kneeW.y - Math.sin(angleFromHoriz) * shinLen,
+        kneeW.z + Math.cos(angleFromHoriz) * shinLen,
+      );
+      solveLegIK(bones, side, ankleW, new THREE.Vector3(s * 0.05, 0.85, 0.52), -0.35 + 0.35 * bell, s * 0.04);
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * 0.28, 0.52, -0.08),
+        new THREE.Vector3(s * 0.7, -0.5, -0.4),
+        'neutral',
+      );
+    }
+    out.kind = 'machine';
+    out.machineNode = 'equip_leg_extension';
+    return out;
+  }
+
+  // ── 6) Сгибание ног сидя (leg_curl_seated) ──
+  if (slug === 'leg_curl_seated') {
+    if (hips) {
+      hips.position.set(0, 0.55, -0.2);
+      hips.rotation.set(-0.08, 0, 0);
+    }
+    if (spine) spine.rotation.set(-0.02, 0, 0);
+    if (neck) neck.rotation.set(0.1, 0, 0);
+    root.updateMatrixWorld(true);
+    const kneeFlex = degToRad(168 - 95 * bell); // 168° выпрямлены → 73° согнуты под себя
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      const hipW = worldPos(`${side}UpperLeg`);
+      const kneeW = new THREE.Vector3(s * 0.13, hipW.y + 0.01, hipW.z + 0.42);
+      const shinLen = 0.41;
+      const downAng = Math.PI - kneeFlex;
+      const ankleW = new THREE.Vector3(
+        kneeW.x,
+        kneeW.y - Math.sin(downAng) * shinLen,
+        kneeW.z + Math.cos(downAng) * shinLen,
+      );
+      solveLegIK(bones, side, ankleW, new THREE.Vector3(s * 0.05, 0.9, 0.4), 0.15, s * 0.04);
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * 0.26, 0.62, 0.16),
+        new THREE.Vector3(s * 0.65, -0.55, -0.45),
+        'neutral',
+      );
+    }
+    out.kind = 'machine';
+    out.machineNode = 'equip_seated_leg_curl';
+    return out;
+  }
+
+  // ── 7) Сгибание ног лёжа на животе (leg_curl_lying) — пронированное положение, голова -Z ──
+  if (slug === 'leg_curl_lying') {
+    if (hips) {
+      // prone pad: z -0.56..0.434, y 0.427..0.647, head -Z; roller pad y 0.406..0.530, z 0.704..0.828
+      hips.position.set(0, 0.65, 0.02);
+      hips.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.1, Math.PI, 0, 'YXZ'));
+    }
+    if (spine) spine.rotation.set(0.08, 0, 0);
+    if (neck) neck.rotation.set(0.24, 0, 0);
+    root.updateMatrixWorld(true);
+    const curlRad = degToRad(168 - 106 * bell); // 168° почти прямые → 62° пятки к ягодицам
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      const hipW = worldPos(`${side}UpperLeg`);
+      const kneeW = new THREE.Vector3(s * 0.13, hipW.y - 0.05, hipW.z + 0.42);
+      const shinLen = 0.41;
+      const lift = Math.PI - curlRad;
+      const ankleW = new THREE.Vector3(kneeW.x, kneeW.y + Math.sin(lift) * shinLen, kneeW.z + Math.cos(lift) * shinLen);
+      solveLegIK(bones, side, ankleW, new THREE.Vector3(s * 0.04, -0.95, -0.18), -Math.PI * 0.5, s * 0.03);
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * 0.28, 0.5, -0.58),
+        new THREE.Vector3(s * 0.72, -0.45, 0.2),
+        'neutral',
+      );
+    }
+    out.kind = 'machine';
+    out.machineNode = 'equip_lying_leg_curl';
+    return out;
+  }
+
+  // ── 8) Болгарский сплит-присед с гантелями (bulgarian_split_squat_dumbbell) ──
+  if (slug === 'bulgarian_split_squat_dumbbell') {
+    const hipDrop = 0.28 * bell;
+    const leanRad = degToRad(10 + 12 * bell);
+    if (hips) {
+      hips.position.set(0, restHipsY - 0.04 - hipDrop, 0.08 * bell);
+      hips.rotation.set(leanRad * 0.25, 0, 0);
+    }
+    if (spine) spine.rotation.set(leanRad * 0.4, 0, 0);
+    if (chest) chest.rotation.set(leanRad * 0.35, 0, 0);
+    if (neck) neck.rotation.set(-leanRad * 0.65, 0, 0);
+    root.updateMatrixWorld(true);
+    // Левая (передняя) нога опорная впереди; правая на подставке equip_split_squat_stand (y=0.427, z≈-0.426).
+    solveLegIK(
+      bones,
+      'Left',
+      new THREE.Vector3(-0.12, 0.068 + heelM, 0.34),
+      new THREE.Vector3(-0.08, 0.18, 0.98),
+      0,
+      -0.08,
+    );
+    solveLegIK(bones, 'Right', new THREE.Vector3(0.14, 0.49, -0.43), new THREE.Vector3(0.06, -0.45, 0.89), 0.75, 0.06);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      const shW = worldPos(`${side}UpperArm`);
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * 0.25, shW.y - 0.48, shW.z + 0.08),
+        new THREE.Vector3(s * 0.55, -0.35, -0.75),
+        'dumbbell',
+      );
+    }
+    out.kind = 'dumbbell';
+    out.showDumbbells = true;
+    out.dumbbellRotMode = 'hang';
+    out.benchKind = 'rear_elevated';
+    out.benchOffsetZ = 0;
+    return out;
+  }
+
+  // ── 9) Разводка гантелей в стороны (dumbbell_lateral_raise) — фронтальная абдукция ──
+  if (slug === 'dumbbell_lateral_raise') {
+    const raise = smoothT(phase / 100); // 0% внизу -> 100% вверху на уровне плеч
+    const abRad = degToRad(12 + 76 * raise);
+    if (hips) hips.position.set(0, restHipsY, 0);
+    if (spine) spine.rotation.set(0.04, 0, 0);
+    if (chest) chest.rotation.set(0.03, 0, 0);
+    if (neck) neck.rotation.set(-0.04, 0, 0);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * stanceX, 0.068, 0.02),
+        new THREE.Vector3(s * 0.1, 0.1, 0.99),
+        0,
+        s * flareRad,
+      );
+      const shW = worldPos(`${side}UpperArm`);
+      const reach = 0.5;
+      const target = new THREE.Vector3(
+        shW.x + s * Math.sin(abRad) * reach,
+        shW.y - Math.cos(abRad) * reach,
+        shW.z + 0.08 * raise,
+      );
+      solveArmIK(bones, side, s, target, new THREE.Vector3(0, -0.45, -0.88), 'dumbbell');
+    }
+    out.kind = 'dumbbell';
+    out.showDumbbells = true;
+    out.dumbbellRotMode = 'lateral';
+    return out;
+  }
+
+  // ── 10) Отведение руки в кроссовере (cable_lateral_raise_lower_wrist) ──
+  if (slug === 'cable_lateral_raise_lower_wrist') {
+    const raise = smoothT(phase / 100);
+    const abRad = degToRad(12 + 78 * raise);
+    if (hips) hips.position.set(0, restHipsY, 0);
+    if (spine) spine.rotation.set(0.03, 0, -0.05 * raise);
+    if (neck) neck.rotation.set(-0.03, 0, 0.05 * raise);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * stanceX, 0.068, 0.02),
+        new THREE.Vector3(s * 0.1, 0.1, 0.99),
+        0,
+        s * flareRad,
+      );
+    }
+    // Левая рука на поясе/опоре, правая отводится вбок с тросом от нижнего ролика слева.
+    const lSh = worldPos('LeftUpperArm');
+    solveArmIK(
+      bones,
+      'Left',
+      -1,
+      new THREE.Vector3(lSh.x - 0.14, lSh.y - 0.44, lSh.z + 0.08),
+      new THREE.Vector3(-0.7, -0.35, -0.6),
+      'open',
+    );
+    const rSh = worldPos('RightUpperArm');
+    const targetR = new THREE.Vector3(
+      rSh.x + Math.sin(abRad) * 0.5,
+      rSh.y - Math.cos(abRad) * 0.5,
+      rSh.z + 0.06 * raise,
+    );
+    const rightWrist = solveArmIK(bones, 'Right', 1, targetR, new THREE.Vector3(0, -0.45, -0.88), 'neutral');
+    const pulleyX = ctx.pulleyOriginCm ? clampNum(ctx.pulleyOriginCm.x / 100, -1.25, -0.55) : -0.82;
+    const pulleyY = ctx.pulleyOriginCm ? clampNum(ctx.pulleyOriginCm.y / 100, 0.12, 0.85) : 0.28;
+    const anchor: [number, number, number] = [pulleyX, pulleyY, 0.08];
+    const handEnd: [number, number, number] = rightWrist
+      ? [rightWrist.x, rightWrist.y, rightWrist.z]
+      : [targetR.x, targetR.y, targetR.z];
+    out.kind = 'cable';
+    out.showCableStack = true;
+    // rotY=+PI/2 смещает лицевую грань ролика (local z=+0.339) на +X=+0.339 от центра колонны.
+    out.cableStackPos = [pulleyX - 0.34, 0, 0.08];
+    out.cableStackRotY = Math.PI / 2;
+    out.cableLines = [{ from: anchor, to: handEnd }];
+    return out;
+  }
+
+  // ── 11) Разгибание на трицепс в блоке (triceps_pushdown_cable) ──
+  if (slug === 'triceps_pushdown_cable') {
+    const push = smoothT(phase / 100); // 0% согнуты 95° -> 100% выпрямлены ~170°
+    const elbowFlex = degToRad(95 + 75 * push);
+    if (hips) {
+      hips.position.set(0, restHipsY, 0);
+      hips.rotation.set(0.08, 0, 0);
+    }
+    if (spine) spine.rotation.set(0.06, 0, 0);
+    if (chest) chest.rotation.set(0.04, 0, 0);
+    if (neck) neck.rotation.set(-0.14, 0, 0);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * stanceX, 0.068, side === 'Left' ? -0.04 : 0.08),
+        new THREE.Vector3(s * 0.08, 0.1, 0.99),
+        0,
+        s * flareRad,
+      );
+      const shW = worldPos(`${side}UpperArm`);
+      const elbowW = new THREE.Vector3(shW.x + s * 0.02, shW.y - 0.27, shW.z + 0.06);
+      const foreLen = 0.25;
+      const targetW = new THREE.Vector3(
+        s * 0.13,
+        elbowW.y + Math.cos(elbowFlex) * foreLen,
+        elbowW.z + Math.sin(elbowFlex) * foreLen,
+      );
+      solveArmIK(bones, side, s, targetW, new THREE.Vector3(s * 0.35, -0.35, -0.86), 'pronated');
+    }
+    const lh = worldPos('LeftHand');
+    const rh = worldPos('RightHand');
+    const midGrip: [number, number, number] = [(lh.x + rh.x) * 0.5, (lh.y + rh.y) * 0.5, (lh.z + rh.z) * 0.5];
+    // rotY=PI переводит корпус верхнего ролика (local z=+0.339, y≈2.25) в z = 1.20 - 0.339 ≈ 0.86.
+    const stackZ = 1.2;
+    const pulleyZ = 0.86;
+    const pulleyY = 2.25;
+    out.kind = 'cable';
+    out.showCableStack = true;
+    out.cableStackPos = [0, 0, stackZ];
+    out.cableStackRotY = Math.PI;
+    out.cableLines = [{ from: [0, pulleyY, pulleyZ], to: midGrip }];
+    return out;
+  }
+
+  // ── 12) Подъём штанги на бицепс стоя (barbell_curl_standing) ──
+  if (slug === 'barbell_curl_standing') {
+    const curl = smoothT(phase / 100); // 0% внизу -> 100% вверху
+    const elbowFlexRad = degToRad(168 - 122 * curl); // 168° вниз -> 46° пик
+    if (hips) hips.position.set(0, restHipsY, 0);
+    if (spine) spine.rotation.set(0.02 - 0.04 * curl, 0, 0);
+    if (neck) neck.rotation.set(-0.02, 0, 0);
+    root.updateMatrixWorld(true);
+    const gripX = gripFor(0.28);
+    let midY = 0.9;
+    let midZ = 0.12;
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * stanceX, 0.068, 0.02),
+        new THREE.Vector3(s * 0.08, 0.1, 0.99),
+        0,
+        s * flareRad,
+      );
+      const shW = worldPos(`${side}UpperArm`);
+      const elbowW = new THREE.Vector3(shW.x + s * 0.015, shW.y - 0.27, shW.z + 0.04 + 0.05 * curl);
+      const foreLen = 0.25;
+      const fromDown = Math.PI - elbowFlexRad;
+      const targetW = new THREE.Vector3(
+        s * gripX,
+        elbowW.y - Math.cos(fromDown) * foreLen,
+        elbowW.z + Math.sin(fromDown) * foreLen,
+      );
+      solveArmIK(bones, side, s, targetW, new THREE.Vector3(s * 0.18, -0.35, -0.92), 'supinated');
+      midY = targetW.y;
+      midZ = targetW.z;
+    }
+    out.kind = 'barbell';
+    out.barPos = [0, midY, midZ + 0.015];
+    return out;
+  }
+
+  // ── 13) Тяга штанги в наклоне (barbell_row_bent_over) ──
+  if (slug === 'barbell_row_bent_over') {
+    const leanRad = degToRad(52 + 5 * bell);
+    if (hips) {
+      hips.position.set(0, restHipsY - 0.09, -0.08);
+      hips.rotation.set(leanRad * 0.22, 0, 0);
+    }
+    if (spine) spine.rotation.set(leanRad * 0.42, 0, 0);
+    if (chest) chest.rotation.set(leanRad * 0.36, 0, 0);
+    if (neck) neck.rotation.set(-leanRad * 0.72, 0, 0);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * stanceX, 0.068, 0.02),
+        new THREE.Vector3(s * 0.1, 0.15, 0.98),
+        0,
+        s * flareRad,
+      );
+    }
+    const ms = midShoulders();
+    const barY = ms.y - 0.48 + 0.3 * bell;
+    const barZ = ms.z + 0.05 - 0.12 * bell;
+    const gripX = gripFor(0.36);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * gripX, barY, barZ),
+        new THREE.Vector3(s * 0.42, 0.55, -0.72),
+        'pronated',
+      );
+    }
+    out.kind = 'barbell';
+    out.barPos = [0, barY - 0.015, barZ];
+    return out;
+  }
+
+  // ── 14) Жим стоя / швунг жимовой (overhead_press_standing, push_press) ──
+  if (slug === 'overhead_press_standing' || slug === 'push_press') {
+    const isPushPress = slug === 'push_press';
+    // 0% = rack, 25% = dip (для push_press), 60–100% = overhead lockout!
+    const dip = isPushPress ? Math.sin(clampNum(phase / 42, 0, 1) * Math.PI) * 0.12 : 0;
+    const pressT = isPushPress
+      ? smoothT((phase - 28) / 52)
+      : phase <= 50
+        ? smoothT(phase / 50)
+        : 1 - smoothT((phase - 50) / 50) * 0.0;
+    const lean = degToRad(isPushPress ? 6 * (1 - pressT) : 4 + 4 * pressT);
+    const hipY = restHipsY - dip;
+    if (hips) {
+      hips.position.set(0, hipY, -0.02 * dip);
+      hips.rotation.set(lean * 0.15, 0, 0);
+    }
+    if (spine) spine.rotation.set(lean * 0.35 - 0.04 * pressT, 0, 0);
+    if (chest) chest.rotation.set(lean * 0.25 - 0.05 * pressT, 0, 0);
+    if (neck) neck.rotation.set(-0.08 * (1 - pressT), 0, 0);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * stanceX, 0.068 + heelM, 0.02),
+        new THREE.Vector3(s * 0.12, 0.15, 0.98),
+        0,
+        s * flareRad,
+      );
+    }
+    const ms = midShoulders();
+    const rackY = ms.y + 0.05;
+    const lockY = ms.y + 0.49;
+    const barY = rackY + (lockY - rackY) * pressT;
+    const barZ = ms.z + 0.12 * (1 - pressT) + 0.015 * pressT;
+    const gripX = gripFor(0.32);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * gripX, barY - 0.02, barZ),
+        new THREE.Vector3(s * 0.36, -0.42, 0.84 * (1 - pressT) + 0.25 * pressT),
+        'barbell',
+      );
+    }
+    out.kind = 'barbell';
+    out.barPos = [0, barY, barZ];
+    return out;
+  }
+
+  // ── 15) Разножка — толчок (split_jerk) ──
+  if (slug === 'split_jerk') {
+    const dip = phase <= 30 ? smoothT(phase / 25) * 0.14 : 0;
+    const splitT =
+      phase <= 30 ? 0 : phase <= 62 ? smoothT((phase - 30) / 28) : phase <= 85 ? 1 : 1 - smoothT((phase - 85) / 15);
+    const pressT = phase <= 25 ? 0 : smoothT((phase - 25) / 32);
+    const hipY = restHipsY - dip - 0.16 * splitT;
+    if (hips) {
+      hips.position.set(0, hipY, 0.02 * splitT);
+      hips.rotation.set(0.05 * (1 - pressT), 0, 0);
+    }
+    if (spine) spine.rotation.set(0.02, 0, 0);
+    if (neck) neck.rotation.set(-0.04, 0, 0);
+    root.updateMatrixWorld(true);
+    // Ножницы: левая стопа вперёд (+0.38м), правая назад (-0.40м, пятка приподнята).
+    solveLegIK(
+      bones,
+      'Left',
+      new THREE.Vector3(-0.12, 0.068 + heelM, 0.02 + 0.36 * splitT),
+      new THREE.Vector3(-0.06, 0.14, 0.99),
+      0,
+      -0.06,
+    );
+    solveLegIK(
+      bones,
+      'Right',
+      new THREE.Vector3(0.12, 0.068 + 0.08 * splitT, 0.02 - 0.42 * splitT),
+      new THREE.Vector3(0.06, 0.12, 0.99),
+      0.55 * splitT,
+      0.06,
+    );
+    const ms = midShoulders();
+    const barY = ms.y + 0.04 + 0.45 * pressT;
+    const barZ = ms.z + 0.1 * (1 - pressT) - 0.02 * pressT;
+    const gripX = gripFor(0.36);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * gripX, barY - 0.02, barZ),
+        new THREE.Vector3(s * 0.25, -0.35, 0.9 * (1 - pressT) - 0.2 * pressT),
+        'barbell',
+      );
+    }
+    out.kind = 'barbell';
+    out.barPos = [0, barY, barZ];
+    return out;
+  }
+
+  // ── 16) Тяжёлая атлетика: рывок / взятие / тяги рывковая и толчковая ──
+  if (slug === 'snatch' || slug === 'clean' || slug === 'snatch_pull' || slug === 'clean_pull') {
+    const isSnatch = slug === 'snatch' || slug === 'snatch_pull';
+    const isPullOnly = slug.endsWith('_pull');
+    const gripX = gripFor(isSnatch ? 0.44 : 0.3);
+    const footX = isSnatch ? 0.2 : 0.17;
+    // Этапы: 0% старт с пола → 42% подрыв → 72% подсед/подхват → 100% локаут.
+    const pullT = clampNum(phase / 45, 0, 1);
+    const catchT = isPullOnly ? 0 : smoothT((phase - 45) / 26);
+    const standT = isPullOnly ? 0 : smoothT((phase - 72) / 28);
+    let hipsY: number;
+    let trunkLeanDeg: number;
+    let barY: number;
+    let barZ: number;
+    if (phase <= 45) {
+      hipsY = 0.54 + 0.42 * smoothT(pullT);
+      trunkLeanDeg = 58 - 54 * smoothT(pullT);
+      barY = 0.23 + (isSnatch ? 0.72 : 0.68) * smoothT(pullT);
+      barZ = 0.22 - 0.06 * smoothT(pullT);
+    } else if (isPullOnly) {
+      const peak = smoothT((phase - 45) / 30);
+      const relax = smoothT((phase - 75) / 25);
+      hipsY = 0.96 + 0.04 * (peak - relax);
+      trunkLeanDeg = 4 - 10 * peak + 10 * relax;
+      barY = (isSnatch ? 0.95 : 0.91) + 0.38 * (peak - relax);
+      barZ = 0.16;
+    } else if (phase <= 72) {
+      hipsY = 0.96 - 0.44 * catchT;
+      trunkLeanDeg = 4 + (isSnatch ? 18 : 20) * catchT;
+      barY = isSnatch ? 0.95 + 0.48 * catchT : 0.91 + 0.04 * catchT;
+      barZ = isSnatch ? 0.16 - 0.14 * catchT : 0.16 + 0.02 * catchT;
+    } else {
+      hipsY = 0.52 + 0.43 * standT;
+      trunkLeanDeg = (isSnatch ? 22 : 24) * (1 - standT) + 4 * standT;
+      barY = isSnatch ? 1.43 + 0.49 * standT : 0.95 + 0.52 * standT;
+      barZ = isSnatch ? 0.02 : 0.14;
+    }
+    const leanRad = degToRad(trunkLeanDeg);
+    if (hips) {
+      hips.position.set(0, hipsY, -0.08 * (1 - smoothT(pullT)));
+      hips.rotation.set(leanRad * 0.18, 0, 0);
+    }
+    if (spine) spine.rotation.set(leanRad * 0.44, 0, 0);
+    if (chest) chest.rotation.set(leanRad * 0.38, 0, 0);
+    if (neck) neck.rotation.set(-leanRad * 0.72, 0, 0);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * footX, 0.068 + heelM, 0.03),
+        new THREE.Vector3(s * 0.24, 0.2, 0.96),
+        0,
+        s * 0.28,
+      );
+    }
+    const ms = midShoulders();
+    const clampedBarY =
+      phase > 45 && !isPullOnly && isSnatch
+        ? Math.min(barY, ms.y + 0.49)
+        : phase > 45 && !isPullOnly
+          ? Math.min(barY, ms.y + 0.06)
+          : Math.max(0.22, Math.min(barY, ms.y + 0.45));
+    const poleDir = (sideSign: number) =>
+      phase > 45 && !isPullOnly && !isSnatch
+        ? new THREE.Vector3(sideSign * 0.15, -0.25, 0.95)
+        : isPullOnly
+          ? new THREE.Vector3(sideSign * 0.65, 0.55, -0.5)
+          : new THREE.Vector3(sideSign * 0.45, -0.35, -0.78);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveArmIK(bones, side, s, new THREE.Vector3(s * gripX, clampedBarY - 0.015, barZ), poleDir(s), 'barbell');
+    }
+    out.kind = 'barbell';
+    out.barPos = [0, clampedBarY, barZ];
+    return out;
+  }
+
+  // ── 17) Становая тяга (conventional, sumo, RDL, deficit, block pull) ──
+  if (
+    slug === 'conventional_deadlift' ||
+    slug === 'sumo_deadlift' ||
+    slug === 'romanian_deadlift' ||
+    slug === 'deficit_deadlift' ||
+    slug === 'block_pull_deadlift' ||
+    ctx.exercisePattern === 'hinge'
+  ) {
+    const isSumo = slug === 'sumo_deadlift';
+    const isDeficit = slug === 'deficit_deadlift';
+    const isBlock = slug === 'block_pull_deadlift';
+    const isRdl = slug === 'romanian_deadlift';
+    const elevY = isDeficit ? 0.07 : 0;
+    const trunkLean = degToRad(frame.pose.angles.trunkFromVerticalDeg);
+    const footX = isSumo ? 0.36 : stanceX;
+    const footFlare = isSumo ? degToRad(36) : flareRad;
+    if (hips) {
+      hips.position.set(0, restHipsY + (p.hip.y - 0.95) + elevY, p.hip.x);
+      hips.rotation.set(trunkLean * 0.16, 0, 0);
+    }
+    if (spine) spine.rotation.set(trunkLean * 0.44, 0, 0);
+    if (chest) chest.rotation.set(trunkLean * 0.4, 0, 0);
+    if (neck) neck.rotation.set(-trunkLean * 0.65, 0, 0);
+    root.updateMatrixWorld(true);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      const pole = isSumo ? new THREE.Vector3(s * 0.68, 0.22, 0.7) : new THREE.Vector3(s * 0.16, 0.18, 0.97);
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * footX, 0.068 + elevY + heelM, p.ankle.x + 0.02),
+        pole,
+        0,
+        s * footFlare,
+      );
+    }
+    const ms = midShoulders();
+    const bottomBarY = isBlock ? 0.425 : isRdl ? 0.46 : 0.225;
+    const barY = Math.max(bottomBarY, Math.min(ms.y - 0.48, p.bar.y));
+    const barZ = ms.z + 0.06;
+    const gripX = isSumo ? gripFor(0.22) : gripFor(0.29);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * gripX, barY, barZ),
+        new THREE.Vector3(s * 0.2, 0.1, -0.97),
+        'barbell',
+      );
+    }
+    out.kind = 'barbell';
+    out.barPos = [0, barY - 0.015, barZ];
+    out.plateUnderFeet = isDeficit;
+    out.deficitHeightM = 0.07;
+    out.blocksUnderBar = isBlock;
+    out.blockHeightM = 0.2;
+    return out;
+  }
+
+  // ── 18) Приседания (high-bar, low-bar, paused, front squat) и общий fallback ──
   const trunkLean = degToRad(frame.pose.angles.trunkFromVerticalDeg);
   const hipY = p.hip.y;
-  const hips = bones['Hips'];
   if (hips) {
     hips.position.set(0, restHipsY + (hipY - 0.95), p.hip.x);
-    hips.rotation.x = trunkLean * 0.15;
+    hips.rotation.set(trunkLean * 0.15, 0, 0);
   }
-  const spine = bones['Spine'];
-  if (spine) spine.rotation.x = trunkLean * 0.45;
-  const chest = bones['Chest'];
-  if (chest) chest.rotation.x = trunkLean * 0.4;
-  const neck = bones['Neck'];
-  if (neck) neck.rotation.x = -trunkLean * 0.55;
+  if (spine) spine.rotation.set(trunkLean * 0.45, 0, 0);
+  if (chest) chest.rotation.set(trunkLean * 0.4, 0, 0);
+  if (neck) neck.rotation.set(-trunkLean * 0.55, 0, 0);
+  root.updateMatrixWorld(true);
+
+  const footX = stanceFootHalfX(ctx.stanceWidth, 0.16);
+  const thighAngle = Math.atan2(p.knee.x - p.hip.x, p.hip.y - p.knee.y);
+  const shankAngle = Math.atan2(p.ankle.x - p.knee.x, p.knee.y - p.ankle.y);
+  for (const side of ['Left', 'Right'] as const) {
+    const s = side === 'Left' ? -1 : 1;
+    if (ctx.stanceWidth || ctx.footFlareDeg !== undefined || heelM > 0) {
+      solveLegIK(
+        bones,
+        side,
+        new THREE.Vector3(s * footX, 0.068 + heelM, p.ankle.x + 0.02),
+        new THREE.Vector3(s * 0.34, 0.18, 0.92),
+        0,
+        s * flareRad,
+      );
+    } else {
+      const upperLeg = bones[`${side}UpperLeg`];
+      if (upperLeg) upperLeg.rotation.x = -thighAngle - trunkLean * 0.15;
+      const lowerLeg = bones[`${side}LowerLeg`];
+      if (lowerLeg) lowerLeg.rotation.x = thighAngle - shankAngle;
+      const foot = bones[`${side}Foot`];
+      if (foot) foot.rotation.x = shankAngle;
+    }
+  }
+
   const isRackHold = Math.hypot(p.bar.x - p.shoulder.x, p.bar.y - p.shoulder.y) < 0.28;
+  const isFrontRack = slug === 'front_squat';
+  const isLowBar = slug === 'barbell_back_squat_low_bar';
   const perpForward = (p.bar.x - p.shoulder.x) * Math.cos(trunkLean) - (p.bar.y - p.shoulder.y) * Math.sin(trunkLean);
-  const isFrontRack = perpForward > 0.05;
-  let rackBar: { barY: number; barZ: number } | null = null;
-  if (isRackHold) {
-    root.updateMatrixWorld(true);
-    const leftUA = bones['LeftUpperArm'];
-    const rightUA = bones['RightUpperArm'];
-    if (leftUA && rightUA) {
-      const ls = new THREE.Vector3();
-      const rs = new THREE.Vector3();
-      leftUA.getWorldPosition(ls);
-      rightUA.getWorldPosition(rs);
-      const midShoulderW = ls.add(rs).multiplyScalar(0.5);
-      rackBar = isFrontRack
-        ? { barY: midShoulderW.y + 0.02, barZ: midShoulderW.z + 0.095 }
-        : { barY: midShoulderW.y + 0.045, barZ: midShoulderW.z - 0.085 };
+  const frontFlag = isFrontRack || (!isLowBar && perpForward > 0.05);
+  if (isRackHold || slug.includes('squat')) {
+    const ms = midShoulders();
+    const barPos: [number, number, number] = frontFlag
+      ? [0, ms.y + 0.02, ms.z + 0.095]
+      : isLowBar
+        ? [0, ms.y + 0.005, ms.z - 0.11]
+        : [0, ms.y + 0.045, ms.z - 0.085];
+    const gripX = gripFor(frontFlag ? 0.3 : isLowBar ? 0.42 : 0.36);
+    for (const side of ['Left', 'Right'] as const) {
+      const s = side === 'Left' ? -1 : 1;
+      const pole = frontFlag
+        ? new THREE.Vector3(s * 0.12, -0.3, 0.94).normalize()
+        : new THREE.Vector3(s * 0.32, -0.84, -0.44).normalize();
+      solveArmIK(
+        bones,
+        side,
+        s,
+        new THREE.Vector3(s * gripX, barPos[1] - 0.045, barPos[2] + (frontFlag ? 0.015 : -0.02)),
+        pole,
+        'barbell',
+      );
     }
+    out.kind = 'barbell';
+    out.barPos = barPos;
+    return out;
   }
-  for (const side of ['Left', 'Right']) {
-    const upperLeg = bones[`${side}UpperLeg`];
-    if (upperLeg) upperLeg.rotation.x = -thighAngle - trunkLean * 0.15;
-    const lowerLeg = bones[`${side}LowerLeg`];
-    if (lowerLeg) lowerLeg.rotation.x = thighAngle - shankAngle;
-    const foot = bones[`${side}Foot`];
-    if (foot) foot.rotation.x = shankAngle;
-    const upperArm = bones[`${side}UpperArm`];
-    const forearm = bones[`${side}Forearm`];
-    const hand = bones[`${side}Hand`];
-    if (isRackHold && rackBar && upperArm && forearm && hand) {
-      const L1 = forearm.position.length();
-      const L2 = hand.position.length();
-      if (L1 > 0.05 && L2 > 0.05) {
-        const sideSign = side === 'Left' ? -1 : 1;
-        const shoulderW = new THREE.Vector3();
-        upperArm.getWorldPosition(shoulderW);
-        const barGripW = new THREE.Vector3(
-          sideSign * 0.36,
-          rackBar.barY - 0.045,
-          rackBar.barZ + (isFrontRack ? 0.015 : -0.02),
-        );
-        const pole = isFrontRack
-          ? new THREE.Vector3(sideSign * 0.12, -0.3, 0.94).normalize()
-          : new THREE.Vector3(sideSign * 0.32, -0.84, -0.44).normalize();
-        const elbowW = solveTwoBoneElbowWorld(shoulderW, barGripW, L1, L2, pole);
-        aimBoneToward(upperArm, forearm.position, elbowW.clone().sub(shoulderW));
-        aimBoneToward(forearm, hand.position, barGripW.clone().sub(elbowW));
-        hand.rotation.set(-0.35, 0, 0);
-        const f1 = bones[`${side}Fingers1`];
-        if (f1) f1.rotation.set(-1.25, 0, 0);
-        const f2 = bones[`${side}Fingers2`];
-        if (f2) f2.rotation.set(-1.25, 0, 0);
-        const t1 = bones[`${side}Thumb1`];
-        if (t1) t1.rotation.set(-0.4, sideSign * -0.65, sideSign * -0.45);
-        const t2 = bones[`${side}Thumb2`];
-        if (t2) t2.rotation.set(-0.7, 0, 0);
-        continue;
-      }
-    }
+
+  for (const side of ['Left', 'Right'] as const) {
     const armAngle = Math.atan2(p.elbow.x - p.shoulder.x, p.shoulder.y - p.elbow.y);
     const forearmAngle = Math.atan2(p.wrist.x - p.elbow.x, p.elbow.y - p.wrist.y);
+    const upperArm = bones[`${side}UpperArm`];
+    const forearm = bones[`${side}Forearm`];
     if (upperArm) upperArm.rotation.x = -armAngle - trunkLean;
     if (forearm) forearm.rotation.x = armAngle - forearmAngle;
   }
-  return rackBar;
+  out.kind = 'barbell';
+  out.barPos = [0, p.bar.y, p.bar.x];
+  return out;
+}
+
+const KNOWN_EQUIPMENT_NODES = [
+  'equip_barbell',
+  'equip_plate_450',
+  'equip_dumbbell',
+  'equip_bench_pad',
+  'equip_incline_bench',
+  'equip_cable_stack',
+  'equip_plyo_platform',
+  'equip_lat_pulldown',
+  'equip_leg_extension',
+  'equip_seated_leg_curl',
+  'equip_lying_leg_curl',
+  'equip_pullup_rig',
+  'equip_dip_station',
+  'equip_pull_blocks',
+  'equip_board_press_pad',
+  'equip_deficit_platform',
+  'equip_split_squat_stand',
+] as const;
+
+function longestAxis(size: THREE.Vector3): 'x' | 'y' | 'z' {
+  if (size.x >= size.y && size.x >= size.z) return 'x';
+  if (size.y >= size.x && size.y >= size.z) return 'y';
+  return 'z';
+}
+
+function measureObjectLocal(obj: THREE.Object3D): {
+  size: THREE.Vector3;
+  min: THREE.Vector3;
+  max: THREE.Vector3;
+  center: THREE.Vector3;
+} {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  if (!box.isEmpty()) {
+    box.getSize(size);
+    box.getCenter(center);
+  }
+  return { size, min: box.min.clone(), max: box.max.clone(), center };
+}
+
+function addCableLine3D(group: THREE.Group, from: [number, number, number], to: [number, number, number]): void {
+  const a = new THREE.Vector3(...from);
+  const b = new THREE.Vector3(...to);
+  const geom = new THREE.BufferGeometry().setFromPoints([a, b]);
+  const steelMat = new THREE.LineBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.96 });
+  const line = new THREE.Line(geom, steelMat);
+  group.add(line);
+  // Лёгкая подсветка-маркер троса для читаемости на тёмном blueprint-фоне.
+  const glowGeom = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(from[0] + 0.004, from[1], from[2]),
+    new THREE.Vector3(to[0] + 0.004, to[1], to[2]),
+  ]);
+  const glowMat = new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.45 });
+  group.add(new THREE.Line(glowGeom, glowMat));
+  // Ролик/точка крепления троса.
+  const dot = new THREE.Mesh(
+    new THREE.RingGeometry(0.012, 0.022, 16),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide }),
+  );
+  dot.position.set(from[0], from[1], from[2]);
+  dot.rotation.y = Math.PI / 2;
+  group.add(dot);
+}
+
+function mountEquipmentForTargets(
+  state: SceneRefs,
+  root: THREE.Object3D,
+  targets: PoseEquipmentTargets,
+  renderMode: RenderMode3D,
+): void {
+  const showEq = renderMode === 'MUSCLES_3D_PBR' || renderMode === 'COMBINED_3D_FORCES';
+  disposeChildren(state.cableGroup);
+  if (state.equipmentRoot) state.equipmentRoot.visible = showEq;
+  if (!showEq) {
+    if (state.dumbbellLeft) state.dumbbellLeft.visible = false;
+    if (state.dumbbellRight) state.dumbbellRight.visible = false;
+    return;
+  }
+  // Сначала скрываем все узлы атласа.
+  for (const entry of state.equipNodes.values()) {
+    entry.obj.traverse((o) => {
+      o.visible = false;
+    });
+  }
+  if (state.barbellPlatesGroup) state.barbellPlatesGroup.visible = false;
+  if (state.dumbbellLeft) state.dumbbellLeft.visible = false;
+  if (state.dumbbellRight) state.dumbbellRight.visible = false;
+
+  const showNode = (name: string, x: number, groundY: number, z: number, rotY = 0, scaleY = 1): EquipEntry | null => {
+    const entry = state.equipNodes.get(name);
+    if (!entry) return null;
+    entry.obj.traverse((o) => {
+      o.visible = true;
+    });
+    entry.obj.rotation.set(entry.baseRot.x, rotY, entry.baseRot.z);
+    entry.obj.scale.set(1, scaleY, 1);
+    const scaledMinY = entry.min.y * scaleY;
+    // Узлы equipment_atlas.glb выровнены по X=0 (центр сиденья/подушки/стойки) и y=0: не смещаем по bbox.center.x!
+    entry.obj.position.set(x, groundY - scaledMinY, z);
+    return entry;
+  };
+
+  // Штанга + диски (если в bar еще нет запечённых дисков).
+  if (targets.barPos && state.barbell) {
+    const bar = state.barbell;
+    bar.traverse((o) => {
+      o.visible = true;
+    });
+    bar.scale.set(1, 1, 1);
+    bar.position.set(targets.barPos[0], targets.barPos[1], targets.barPos[2]);
+    if (state.barbellAxis === 'y') bar.rotation.set(0, 0, Math.PI / 2);
+    else if (state.barbellAxis === 'z') bar.rotation.set(0, Math.PI / 2, 0);
+    else bar.rotation.set(0, 0, 0);
+    if (state.barbellPlatesGroup) {
+      state.barbellPlatesGroup.position.set(targets.barPos[0], targets.barPos[1], targets.barPos[2]);
+      state.barbellPlatesGroup.visible = !state.barbellHasPlates;
+    }
+  }
+
+  // Скамья (горизонтальная / наклонная / с доски / подставка задней ноги для болгарских приседов).
+  if (targets.benchKind === 'incline' && state.equipNodes.has('equip_incline_bench')) {
+    showNode('equip_incline_bench', 0, 0, targets.benchOffsetZ, 0, 1);
+  } else if (targets.benchKind === 'rear_elevated' && state.equipNodes.has('equip_split_squat_stand')) {
+    showNode('equip_split_squat_stand', 0, 0, targets.benchOffsetZ, 0, 1);
+  } else if (targets.benchKind === 'flat' || targets.benchKind === 'board' || targets.benchKind === 'rear_elevated') {
+    showNode('equip_bench_pad', 0, 0, targets.benchOffsetZ, 0, 1);
+  } else if (targets.benchKind === 'incline') {
+    showNode('equip_bench_pad', 0, 0, targets.benchOffsetZ, 0, 1);
+  }
+  if (targets.boardPos && state.equipNodes.has('equip_board_press_pad')) {
+    const board = state.equipNodes.get('equip_board_press_pad')!;
+    board.obj.traverse((o) => {
+      o.visible = true;
+    });
+    board.obj.position.set(targets.boardPos[0], targets.boardPos[1] - board.min.y, targets.boardPos[2]);
+  }
+
+  // Платформа для дефицитной тяги (7 см коврик) / блоки для тяги с плинтов (20 см).
+  if (targets.plateUnderFeet) {
+    if (state.equipNodes.has('equip_deficit_platform')) {
+      showNode('equip_deficit_platform', 0, 0, 0.02, 0, 1);
+    } else {
+      const plat = state.equipNodes.get('equip_plyo_platform');
+      if (plat) {
+        const targetH = Math.max(0.06, targets.deficitHeightM);
+        const sy = plat.size.y > 0.01 ? targetH / plat.size.y : 1;
+        showNode('equip_plyo_platform', 0, 0, 0.02, 0, sy);
+      }
+    }
+  }
+  if (targets.blocksUnderBar) {
+    const blk = state.equipNodes.get('equip_pull_blocks');
+    if (blk) showNode('equip_pull_blocks', 0, 0, targets.barPos ? targets.barPos[2] : 0.16, 0, 1);
+  }
+
+  // Парные гантели прямо в кистях (LeftHand / RightHand).
+  if (targets.showDumbbells) {
+    root.updateMatrixWorld(true);
+    for (const [side, db] of [
+      ['Left', state.dumbbellLeft],
+      ['Right', state.dumbbellRight],
+    ] as const) {
+      if (!db) continue;
+      const handObj = root.getObjectByName(`${side}Hand`);
+      const fingerObj = root.getObjectByName(`${side}Fingers1`);
+      if (!handObj) continue;
+      const hp = new THREE.Vector3();
+      handObj.getWorldPosition(hp);
+      if (fingerObj) {
+        const fp = new THREE.Vector3();
+        fingerObj.getWorldPosition(fp);
+        hp.lerp(fp, 0.55);
+      }
+      db.traverse((o) => {
+        o.visible = true;
+      });
+      db.position.copy(hp);
+      if (state.dumbbellAxis === 'x') db.rotation.set(0, Math.PI / 2, 0);
+      else if (state.dumbbellAxis === 'y') db.rotation.set(Math.PI / 2, 0, 0);
+      else db.rotation.set(0, 0, 0);
+    }
+  }
+
+  // Блочная стойка + динамический стальной трос.
+  if (targets.showCableStack) {
+    showNode(
+      'equip_cable_stack',
+      targets.cableStackPos[0],
+      targets.cableStackPos[1],
+      targets.cableStackPos[2],
+      targets.cableStackRotY,
+      1,
+    );
+  }
+  for (const cl of targets.cableLines) {
+    addCableLine3D(state.cableGroup, cl.from, cl.to);
+  }
+
+  // Тренажёры (тяга верхнего блока, разгибание ног, сгибания ног сидя/лёжа).
+  if (targets.machineNode) {
+    const rotY = targets.machineNode === 'equip_lat_pulldown' ? Math.PI : 0;
+    const entry = showNode(targets.machineNode, 0, 0, 0, rotY, 1);
+    if (!entry && targets.machineNode === 'equip_lat_pulldown') {
+      showNode('equip_cable_stack', 0, 0, 0.65, Math.PI, 1);
+    }
+  }
+  if (targets.latBarPos && state.barbell) {
+    state.barbell.traverse((o) => {
+      o.visible = true;
+    });
+    state.barbell.position.set(targets.latBarPos[0], targets.latBarPos[1], targets.latBarPos[2]);
+    if (state.barbellAxis === 'y') state.barbell.rotation.set(0, 0, Math.PI / 2);
+    else state.barbell.rotation.set(0, 0, 0);
+    state.barbell.scale.set(0.62, 0.62, 0.62);
+  } else if (state.barbell) {
+    state.barbell.scale.set(1, 1, 1);
+  }
+
+  // Турник / брусья.
+  if (targets.pullBarPos) {
+    showNode('equip_pullup_rig', targets.pullBarPos[0], 0, targets.pullBarPos[2], 0, 1);
+  }
+  if (targets.dipBarsPos) {
+    showNode('equip_dip_station', targets.dipBarsPos[0], 0, targets.dipBarsPos[2], 0, 1);
+  }
 }
 
 export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
   simulation,
+  equipment,
   renderMode,
   layerDepth,
   skinAlpha = 0.18,
@@ -476,6 +1783,14 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
   cameraPreset,
   trajectory,
   retarget,
+  ghostRetarget = null,
+  whatIfMuscleOverrides = null,
+  exerciseSlug,
+  exercisePattern,
+  stanceWidth,
+  loadSourceType,
+  pulleyOriginCm,
+  benchInclineDeg,
   onSelectBundle,
   selectedBundleId = null,
   height = 380,
@@ -487,6 +1802,7 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
   const refs = useRef<SceneRefs | null>(null);
   const [failed, setFailed] = useState(false);
   const [modelReady, setModelReady] = useState(false);
+  const [equipReady, setEquipReady] = useState(false);
   const [fps, setFps] = useState(0);
   const onSelectRef = useRef(onSelectBundle);
   onSelectRef.current = onSelectBundle;
@@ -494,6 +1810,18 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
   frameRef.current = simulation;
   const ghostFrameRef = useRef(ghostSimulation ?? null);
   ghostFrameRef.current = ghostSimulation ?? null;
+  const poseCtxRef = useRef<PoseContext>({});
+  poseCtxRef.current = {
+    exerciseSlug,
+    exercisePattern,
+    stanceWidth: stanceWidth ?? equipment?.stanceWidth,
+    loadSourceType: loadSourceType ?? simulation.loadSourceType,
+    pulleyOriginCm,
+    benchInclineDeg: benchInclineDeg ?? equipment?.benchInclineDeg,
+    gripWidthCm: equipment?.gripWidthCm,
+    heelElevationCm: equipment?.heelElevationCm,
+    footFlareDeg: equipment?.footFlareDeg,
+  };
 
   // ── Инициализация сцены (один раз) ──
   useEffect(() => {
@@ -556,8 +1884,8 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     (gridMinor.material as THREE.Material).transparent = true;
     (gridMinor.material as THREE.Material).opacity = 0.5;
     scene.add(gridMinor);
-    const axes = new THREE.AxesHelper(0.55);
-    axes.position.set(-0.6, 0.005, 0.6);
+    const axes = new THREE.AxesHelper(0.24);
+    axes.position.set(-1.2, 0.005, 1.2);
     scene.add(axes);
 
     const camera = new THREE.PerspectiveCamera(38, w / h, 0.05, 40);
@@ -575,6 +1903,8 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     scene.add(root);
     const forceGroup = new THREE.Group();
     scene.add(forceGroup);
+    const cableGroup = new THREE.Group();
+    scene.add(cableGroup);
 
     const state: SceneRefs = {
       renderer,
@@ -587,9 +1917,17 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       skeletonMeshes: [],
       ghostRoot: null,
       forceGroup,
+      cableGroup,
       trajectoryLine: null,
       equipmentRoot: null,
+      equipNodes: new Map(),
       barbell: null,
+      barbellAxis: 'y',
+      barbellHasPlates: false,
+      barbellPlatesGroup: null,
+      dumbbellLeft: null,
+      dumbbellRight: null,
+      dumbbellAxis: 'x',
       restHipsY: 0.955,
       envRT,
       pmrem,
@@ -657,7 +1995,7 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
         }
         setModelReady(true);
         // Первичное применение текущего кадра.
-        applyPose(root, frameRef.current, state.restHipsY);
+        applyPose(root, frameRef.current, state.restHipsY, poseCtxRef.current);
       },
       undefined,
       () => {
@@ -668,7 +2006,7 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       },
     );
 
-    // Сцена-инвентарь (гриф/диски/скамья/блок) — отдельный .glb; гриф следует за снарядом.
+    // Сцена-инвентарь (гриф/диски/гантели/скамьи/блоки/тренажёры/турник/брусья) — отдельный .glb.
     loader.load(
       assetUrl('models/equipment_atlas.glb'),
       (gltf) => {
@@ -678,25 +2016,88 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
         }
         try {
           const eq = gltf.scene;
-          let barbell: THREE.Object3D | null = null;
+          const eqNamesSet = new Set<string>(KNOWN_EQUIPMENT_NODES);
           eq.traverse((o) => {
-            if (o.name === 'equip_barbell') barbell = o;
+            if (eqNamesSet.has(o.name)) {
+              const info = measureObjectLocal(o);
+              state.equipNodes.set(o.name, {
+                obj: o,
+                size: info.size,
+                min: info.min,
+                max: info.max,
+                center: info.center,
+                basePos: o.position.clone(),
+                baseRot: o.rotation.clone(),
+              });
+            }
           });
-          // Скрываем весь атлас и включаем выбранный снаряд вместе со всеми его дочерними примитивами.
+          // Скрываем весь атлас; активные узлы включает mountEquipmentForTargets.
           eq.traverse((o) => {
             if ((o as THREE.Mesh).isMesh) o.visible = false;
           });
-          if (barbell) {
-            const barObj = barbell as THREE.Object3D;
-            barObj.traverse((o) => {
-              o.visible = true;
-            });
-            barObj.rotation.z = Math.PI / 2;
-            state.barbell = barObj;
+          const barEntry = state.equipNodes.get('equip_barbell');
+          if (barEntry) {
+            state.barbell = barEntry.obj;
+            state.barbellAxis = longestAxis(barEntry.size);
+            const radial =
+              state.barbellAxis === 'y'
+                ? Math.max(barEntry.size.x, barEntry.size.z)
+                : Math.max(barEntry.size.y, barEntry.size.z);
+            state.barbellHasPlates = radial > 0.16;
+            const plateEntry = state.equipNodes.get('equip_plate_450');
+            if (plateEntry && !state.barbellHasPlates) {
+              const platesGroup = new THREE.Group();
+              const thinAxis =
+                plateEntry.size.y <= plateEntry.size.x && plateEntry.size.y <= plateEntry.size.z
+                  ? 'y'
+                  : plateEntry.size.x <= plateEntry.size.z
+                    ? 'x'
+                    : 'z';
+              for (const sx of [-0.82, 0.82]) {
+                const clone = plateEntry.obj.clone(true);
+                clone.traverse((c) => {
+                  c.visible = true;
+                  const m = c as THREE.Mesh;
+                  if (m.isMesh && m.material) {
+                    const srcMat = Array.isArray(m.material) ? m.material[0] : m.material;
+                    if (srcMat) m.material = srcMat.clone();
+                  }
+                });
+                clone.position.set(sx, 0, 0);
+                if (thinAxis === 'y') clone.rotation.set(0, 0, Math.PI / 2);
+                else if (thinAxis === 'z') clone.rotation.set(0, Math.PI / 2, 0);
+                else clone.rotation.set(0, 0, 0);
+                platesGroup.add(clone);
+              }
+              platesGroup.visible = false;
+              scene.add(platesGroup);
+              state.barbellPlatesGroup = platesGroup;
+            }
+          }
+          const dbEntry = state.equipNodes.get('equip_dumbbell');
+          if (dbEntry) {
+            state.dumbbellAxis = longestAxis(dbEntry.size);
+            const makeDb = () => {
+              const clone = dbEntry.obj.clone(true);
+              clone.traverse((c) => {
+                c.visible = true;
+                const m = c as THREE.Mesh;
+                if (m.isMesh && m.material) {
+                  const srcMat = Array.isArray(m.material) ? m.material[0] : m.material;
+                  if (srcMat) m.material = srcMat.clone();
+                }
+              });
+              clone.visible = false;
+              scene.add(clone);
+              return clone;
+            };
+            state.dumbbellLeft = makeDb();
+            state.dumbbellRight = makeDb();
           }
           eq.visible = true;
           scene.add(eq);
           state.equipmentRoot = eq;
+          setEquipReady(true);
         } catch {
           /* инвентарь опционален */
         }
@@ -749,7 +2150,7 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     }
 
     let fpsFrames = 0;
-    let fpsWindowStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let fpsWindowStart = typeof performance !== 'undefined' ? performance.now() : 0;
     let running = false;
     const tick = () => {
       if (!running || disposed) return;
@@ -757,8 +2158,8 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       controls.update();
       renderer.render(scene, camera);
       fpsFrames++;
-      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      if (nowMs - fpsWindowStart >= 500) {
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : 0;
+      if (nowMs > fpsWindowStart && nowMs - fpsWindowStart >= 500) {
         const measured = Math.round((fpsFrames * 1000) / Math.max(1, nowMs - fpsWindowStart));
         fpsFrames = 0;
         fpsWindowStart = nowMs;
@@ -795,12 +2196,28 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       }
       controls.dispose();
       // Освобождение GPU-ресурсов (release()): геометрии, материалы, текстуры, env/PMREM.
+      disposeChildren(forceGroup);
+      disposeChildren(cableGroup);
+      if (state.barbellPlatesGroup) disposeChildren(state.barbellPlatesGroup);
+      if (state.dumbbellLeft) {
+        state.dumbbellLeft.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.geometry) m.geometry.dispose();
+          if (m.material) disposeMaterial(m.material as THREE.Material | THREE.Material[]);
+        });
+      }
+      if (state.dumbbellRight) {
+        state.dumbbellRight.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.geometry) m.geometry.dispose();
+          if (m.material) disposeMaterial(m.material as THREE.Material | THREE.Material[]);
+        });
+      }
       state.scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
         if (mesh.material) disposeMaterial(mesh.material as THREE.Material | THREE.Material[]);
       });
-      disposeChildren(forceGroup);
       if (state.trajectoryLine) {
         state.trajectoryLine.geometry.dispose();
         disposeMaterial(state.trajectoryLine.material as THREE.Material);
@@ -839,13 +2256,26 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     const s = refs.current;
     if (!s || failed) return;
     const frame = simulation;
-    const rackBar = applyPose(s.root, frame, s.restHipsY);
-    if (retarget && retarget.quaternions && Object.keys(retarget.quaternions).length > 0) {
+    const poseTargets = applyPose(s.root, frame, s.restHipsY, poseCtxRef.current);
+    const hasEditedRetarget = !!(retarget && retarget.quaternions && Object.keys(retarget.quaternions).length > 0);
+    if (hasEditedRetarget && retarget) {
       applyRetarget(s.root, retarget, s.restHipsY);
     }
+    const hasGhostRetarget = !!(
+      ghostRetarget &&
+      ghostRetarget.quaternions &&
+      Object.keys(ghostRetarget.quaternions).length > 0
+    );
     if (s.ghostRoot) {
-      s.ghostRoot.visible = !!showGhost && !!ghostFrameRef.current;
-      if (ghostFrameRef.current) applyPose(s.ghostRoot, ghostFrameRef.current, s.restHipsY);
+      const ghostVisible = !!showGhost && (hasGhostRetarget || !!ghostFrameRef.current);
+      s.ghostRoot.visible = ghostVisible;
+      if (ghostVisible) {
+        if (hasGhostRetarget && ghostRetarget) {
+          applyRetarget(s.ghostRoot, ghostRetarget, s.restHipsY);
+        } else if (ghostFrameRef.current) {
+          applyPose(s.ghostRoot, ghostFrameRef.current, s.restHipsY, poseCtxRef.current);
+        }
+      }
     }
     const musclesVisible = renderMode === 'MUSCLES_3D_PBR' || renderMode === 'COMBINED_3D_FORCES';
     const depth = layerDepth;
@@ -865,8 +2295,17 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     const fleshBase = new THREE.Color('#9a4138');
     for (const [id, mesh] of s.muscles) {
       const entry = frame.heatmap[id];
+      const overrideVal =
+        whatIfMuscleOverrides && Object.prototype.hasOwnProperty.call(whatIfMuscleOverrides, id)
+          ? whatIfMuscleOverrides[id]
+          : undefined;
       const fullAct = fullBodyActivation.get(id);
-      const act = fullAct !== undefined ? fullAct : (entry?.activation ?? 0);
+      const act =
+        typeof overrideVal === 'number' && Number.isFinite(overrideVal)
+          ? Math.max(0, Math.min(1, overrideVal))
+          : fullAct !== undefined
+            ? fullAct
+            : (entry?.activation ?? 0);
       const heatCol = new THREE.Color(heatmapColor(act));
       const mix = Math.max(0, Math.min(1, (act - 0.08) / 0.35));
       const color = fleshBase.clone().lerp(heatCol, mix);
@@ -931,27 +2370,72 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
         if (dashed) line.computeLineDistances();
         fg.add(line);
       };
-      // Проекция ЦМ (Line of Gravity) и GRF.
-      addLine([0, comY, zModel(comX)], [0, 0.002, zModel(comX)], '#f8fafc', true);
-      addLine([0, 0.01, zModel(p.ankle.x + 0.02)], [0, 0.75, zModel(p.ankle.x + 0.02)], '#22c55e');
-      // Вектор силы тяжести грифа.
-      addLine([0, p.bar.y, zModel(p.bar.x)], [0, Math.max(0.05, p.bar.y - 0.45), zModel(p.bar.x)], '#ef4444');
+      // Проекция ЦМ (Line of Gravity), GRF и плечи сил в реальных мировых координатах позы рига.
+      s.root.updateMatrixWorld(true);
+      const boneWorld = (name: string): THREE.Vector3 | null => {
+        const obj = s.root.getObjectByName(name);
+        if (!obj) return null;
+        const v = new THREE.Vector3();
+        obj.getWorldPosition(v);
+        return v;
+      };
+      const hipsW = boneWorld('Hips');
+      const spineW = boneWorld('Spine');
+      const lKneeW = boneWorld('LeftLowerLeg');
+      const rKneeW = boneWorld('RightLowerLeg');
+      const lFootW = boneWorld('LeftFoot');
+      const rFootW = boneWorld('RightFoot');
+      const lToeW = boneWorld('LeftToe');
+      const rToeW = boneWorld('RightToe');
+      const comPosX = hipsW ? hipsW.x : 0;
+      const comPosY = hipsW ? hipsW.y + 0.04 : comY;
+      const comPosZ = hipsW ? hipsW.z : zModel(comX);
+      addLine([comPosX, comPosY, comPosZ], [comPosX, 0.002, comPosZ], '#f8fafc', true);
+      const footSamples = [lFootW, rFootW, lToeW, rToeW].filter((v): v is THREE.Vector3 => v !== null);
+      if (footSamples.length > 0) {
+        const minFootY = Math.min(...footSamples.map((v) => v.y));
+        // Стрелка GRF пола рисуется только когда стопы реально стоят на полу/платформе.
+        if (minFootY < 0.22) {
+          const midFootX = footSamples.reduce((acc, v) => acc + v.x, 0) / footSamples.length;
+          const midFootZ = footSamples.reduce((acc, v) => acc + v.z, 0) / footSamples.length;
+          addLine([midFootX, 0.01, midFootZ], [midFootX, 0.72, midFootZ], '#22c55e');
+        }
+      }
+      // Вектор силы тяжести грифа (от реальной позиции бара).
+      const barVec: [number, number, number] = poseTargets.barPos ?? [0, p.bar.y, zModel(p.bar.x)];
+      if (poseTargets.kind === 'barbell') {
+        addLine([barVec[0], barVec[1], barVec[2]], [barVec[0], Math.max(0.05, barVec[1] - 0.45), barVec[2]], '#ef4444');
+      }
       // Плечи сил: колено, ТБС, L4–L5.
-      const joints3: Array<{ name: string; j: { x: number; y: number }; armCm: number; refX: number }> = [
-        { name: 'KNEE', j: p.knee, armCm: frame.dynamics.joints.KNEE.leverArmCm, refX: p.bar.x },
-        { name: 'HIP', j: p.hip, armCm: frame.dynamics.joints.HIP.leverArmCm, refX: p.bar.x },
-        { name: 'L4L5', j: p.lumbar, armCm: frame.dynamics.l4l5.leverArmCm, refX: p.bar.x },
+      const kneeMidZ = lKneeW && rKneeW ? (lKneeW.z + rKneeW.z) * 0.5 : zModel(p.knee.x);
+      const kneeMidY = lKneeW && rKneeW ? (lKneeW.y + rKneeW.y) * 0.5 : p.knee.y;
+      const joints3: Array<{ name: string; y: number; z: number; armCm: number; refZ: number }> = [
+        { name: 'KNEE', y: kneeMidY, z: kneeMidZ, armCm: frame.dynamics.joints.KNEE.leverArmCm, refZ: barVec[2] },
+        {
+          name: 'HIP',
+          y: hipsW ? hipsW.y : p.hip.y,
+          z: comPosZ,
+          armCm: frame.dynamics.joints.HIP.leverArmCm,
+          refZ: barVec[2],
+        },
+        {
+          name: 'L4L5',
+          y: spineW ? spineW.y : p.lumbar.y,
+          z: spineW ? spineW.z : zModel(p.lumbar.x),
+          armCm: frame.dynamics.l4l5.leverArmCm,
+          refZ: barVec[2],
+        },
       ];
       for (const jj of joints3) {
         const col = jj.armCm < 15 ? '#22c55e' : jj.armCm <= 30 ? '#eab308' : '#fb7185';
-        addLine([0, jj.j.y, zModel(jj.j.x)], [0, jj.j.y, zModel(jj.refX)], col);
+        addLine([comPosX, jj.y, jj.z], [comPosX, jj.y, jj.refZ], col);
       }
       // Маркер ЦМ (концентрическая мишень — разрешённый маркер сил, не геометрия тела).
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.024, 0.036, 24),
         new THREE.MeshBasicMaterial({ color: '#00e68a', side: THREE.DoubleSide, transparent: true, opacity: 0.9 }),
       );
-      ring.position.set(0.05, comY, zModel(comX));
+      ring.position.set(comPosX + 0.05, comPosY, comPosZ);
       ring.rotation.y = Math.PI / 2;
       fg.add(ring);
     }
@@ -972,20 +2456,11 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       s.scene.add(line);
       s.trajectoryLine = line;
     }
-    // Инвентарь: реальный .glb-гриф следует за снарядом (позиция бара в метрах модели).
-    if (s.equipmentRoot) {
-      s.equipmentRoot.visible = renderMode !== 'SKELETON_3D' && renderMode !== 'CAD_SCHEMATIC';
-    }
-    if (s.barbell) {
-      s.barbell.position.set(
-        0,
-        rackBar ? rackBar.barY : frame.pose.points.bar.y,
-        rackBar ? rackBar.barZ : frame.pose.points.bar.x,
-      );
-      s.barbell.visible = renderMode === 'MUSCLES_3D_PBR' || renderMode === 'COMBINED_3D_FORCES';
-    }
+    // Инвентарь: реальные .glb тренажёры/гриф/диски/гантели/скамьи/турник/брусья/тросы.
+    mountEquipmentForTargets(s, s.root, poseTargets, renderMode);
   }, [
     simulation,
+    equipment,
     renderMode,
     layerDepth,
     skinAlpha,
@@ -995,34 +2470,95 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     ghostSimulation,
     trajectory,
     retarget,
+    ghostRetarget,
+    whatIfMuscleOverrides,
+    exerciseSlug,
+    exercisePattern,
+    stanceWidth,
+    loadSourceType,
+    pulleyOriginCm,
+    benchInclineDeg,
     fullBodyFrame,
     modelReady,
+    equipReady,
     failed,
   ]);
 
-  // ── Пресеты камеры ──
+  // ── Пресеты камеры (с авто-кадрированием высоких упражнений и обходом башен тренажёров на -X) ──
   useEffect(() => {
     const s = refs.current;
-    if (!s || !cameraPreset) return;
-    const preset = CAMERA_PRESETS[cameraPreset];
-    if (!preset) return;
-    s.camera.position.set(...preset.pos);
-    s.controls.target.set(...preset.target);
+    if (!s) return;
+    const activePreset: CameraPreset3D = cameraPreset ?? 'SAGITTAL_LEFT';
+    const base = CAMERA_PRESETS[activePreset];
+    if (!base) return;
+    const slug = (exerciseSlug ?? '').toLowerCase();
+    let pos: [number, number, number] = [...base.pos];
+    let target: [number, number, number] = [...base.target];
+    const scaleDist = (dist: number) => {
+      const dx = pos[0] - target[0];
+      const dy = pos[1] - target[1];
+      const dz = pos[2] - target[2];
+      const cur = Math.hypot(dx, dy, dz) || 1;
+      const k = dist / cur;
+      pos = [target[0] + dx * k, target[1] + dy * k, target[2] + dz * k];
+    };
+    if (slug === 'pull_up_pronated') {
+      target = [0, 1.26, 0];
+      scaleDist(4.5);
+    } else if (slug === 'triceps_pushdown_cable') {
+      target = [0, 1.18, 0.36];
+      scaleDist(4.4);
+    } else if (slug === 'lat_pulldown_chest') {
+      target = [0, 1.16, -0.15];
+      scaleDist(4.35);
+    } else if (slug === 'cable_lateral_raise_lower_wrist') {
+      target = [-0.45, 1.16, 0.08];
+      scaleDist(4.6);
+    } else if (
+      slug === 'overhead_press_standing' ||
+      slug === 'push_press' ||
+      slug === 'snatch' ||
+      slug === 'split_jerk'
+    ) {
+      target = [0, 1.14, 0];
+      scaleDist(3.9);
+    } else if (
+      (slug === 'leg_extension_machine' || slug === 'leg_curl_seated' || slug === 'leg_curl_lying') &&
+      activePreset === 'SAGITTAL_LEFT'
+    ) {
+      // Весовой стек тренажёра расположен на -X и перекрывает левый вид — смотрим с чистой правой стороны 3/4.
+      target = [0, 0.78, 0.14];
+      pos = [2.75, 1.25, 1.85];
+    }
+    s.camera.position.set(...pos);
+    s.controls.target.set(...target);
     s.controls.update();
-  }, [cameraPreset]);
+  }, [cameraPreset, exerciseSlug]);
 
   const modeLabel = L(RENDER_MODE_LABEL_RU[renderMode] ?? 'мышцы', RENDER_MODE_LABEL_EN[renderMode] ?? 'muscles');
   const layerLabel = L(LAYER_DEPTH_LABEL_RU[layerDepth] ?? 'глубокие', LAYER_DEPTH_LABEL_EN[layerDepth] ?? 'deep');
   const fpsColor = fps <= 0 ? '#93c5fd' : fps >= 50 ? '#4ade80' : fps >= 30 ? '#facc15' : '#fb923c';
   const selectedId = selectedBundleId || null;
   const selectedEntry = selectedId ? simulation.heatmap[selectedId] : undefined;
+  const selectedOverride =
+    selectedId &&
+    whatIfMuscleOverrides &&
+    Object.prototype.hasOwnProperty.call(whatIfMuscleOverrides, selectedId) &&
+    Number.isFinite(whatIfMuscleOverrides[selectedId])
+      ? Math.max(0, Math.min(1, whatIfMuscleOverrides[selectedId]))
+      : null;
   const selectedFullBodyAct = selectedId ? fullBodyActivationFor(fullBodyFrame, selectedId) : null;
-  const selectedHasActivation = !!selectedEntry || selectedFullBodyAct !== null;
-  const selectedRawAct = selectedFullBodyAct !== null ? selectedFullBodyAct : (selectedEntry?.activation ?? 0);
+  const selectedHasActivation = selectedOverride !== null || !!selectedEntry || selectedFullBodyAct !== null;
+  const selectedRawAct =
+    selectedOverride !== null
+      ? selectedOverride
+      : selectedFullBodyAct !== null
+        ? selectedFullBodyAct
+        : (selectedEntry?.activation ?? 0);
   const selectedActivation = Math.max(0, Math.min(1, Number.isFinite(selectedRawAct) ? selectedRawAct : 0));
   const selectedColor =
-    selectedFullBodyAct !== null
-      ? heatmapColor(selectedFullBodyAct)
+    selectedOverride !== null || selectedFullBodyAct !== null
+      ? heatmapColor(selectedActivation)
       : (selectedEntry?.color ?? heatmapColor(selectedActivation));
   const selectedModeLabel = selectedEntry?.mode
     ? L(MUSCLE_MODE_LABEL_RU[selectedEntry.mode], MUSCLE_MODE_LABEL_EN[selectedEntry.mode])

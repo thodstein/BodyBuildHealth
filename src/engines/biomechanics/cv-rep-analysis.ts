@@ -92,6 +92,36 @@ export interface RepAnchorPoint {
   labelEn: string;
 }
 
+export interface RepFatigueDriftPoint {
+  repIndex: number;
+  /** Потеря пиковой скорости относительно 1-го повтора, % (>= 0). */
+  velocityLossPct: number;
+  /** Потеря средней концентрической скорости (MCV) относительно 1-го повтора, % (>= 0). */
+  avgVelocityLossPct: number;
+  /** Изменение глубины/амплитуды (romCm) относительно 1-го повтора, см (отрицательное = укорочение). */
+  depthDriftCm: number;
+  /** Изменение макс. наклона корпуса относительно 1-го повтора, ° (+ = сильнее раскачка/наклон). */
+  torsoLeanDriftDeg: number | null;
+  /** Изменение размаха дрейфа грифа (X) относительно 1-го повтора, см (+ = хуже контроль). */
+  barDriftDeltaCm: number | null;
+  /** Классификация утомления повтора. */
+  level: 'fresh' | 'moderate' | 'high';
+}
+
+export interface RepFatigueSummary {
+  repCount: number;
+  maxVelocityLossPct: number;
+  maxAvgVelocityLossPct: number;
+  /** Наибольшее укорочение амплитуды/глубины (<= 0), см. */
+  maxDepthDropCm: number;
+  maxTorsoLeanDriftDeg: number | null;
+  maxBarDriftDeltaCm: number | null;
+  /** Есть ли заметная деградация скорости/техники к концу подхода. */
+  degrading: boolean;
+  noteRu: string;
+  noteEn: string;
+}
+
 export interface RepSetAnalysis {
   profileId: string;
   titleRu: string;
@@ -101,6 +131,11 @@ export interface RepSetAnalysis {
   reps: RepAnalysis[];
   averageScore: number | null;
   mainError: RepMainError | null;
+  /** Алиас к `mainError` (docs/2: 1 главная повторяющаяся ошибка по подходу). */
+  mainRecurringError: RepMainError | null;
+  /** Покадровый/поповторный дрейф утомления относительно 1-го повтора. */
+  fatigueDrift: RepFatigueDriftPoint[];
+  fatigueSummary: RepFatigueSummary;
   overallStatus: RepScoreStatus;
   illustrativeThresholds: boolean;
   noteRu: string;
@@ -244,6 +279,7 @@ export interface RepAnalysisFrameLike {
   trunkFromVerticalDeg?: number | null;
   hipXCm?: number | null;
   hipYCm?: number | null;
+  barXCm?: number | null;
 }
 
 export interface IdentifyVideoInput {
@@ -790,6 +826,13 @@ export function analyzeReps(input: AnalyzeRepsInput): RepSetAnalysis {
   const firstPcvSafe = firstPcv != null && firstPcv > 0 ? firstPcv : null;
 
   const reps: RepAnalysis[] = [];
+  const repMetricsForFatigue: Array<{
+    peakMps: number;
+    avgMps: number;
+    romCm: number;
+    maxTrunkDeg: number | null;
+    barSpreadCm: number | null;
+  }> = [];
   const failCounts = new Map<string, number>();
   const firstCueByRule = new Map<string, { ru: string; en: string }>();
 
@@ -860,7 +903,104 @@ export function analyzeReps(input: AnalyzeRepsInput): RepSetAnalysis {
       ...(evaluation.firstCue ? { cueRu: evaluation.firstCue.ru, cueEn: evaluation.firstCue.en } : {}),
     };
     reps.push(rep);
+    const trunkVals = repFrames.map((f) => finiteOrNull(f.trunkFromVerticalDeg)).filter((v): v is number => v != null);
+    const barXs = repFrames.map((f) => finiteOrNull(f.barXCm)).filter((v): v is number => v != null);
+    const maxTrunkRaw = trunkVals.length ? Math.max(...trunkVals.map((v) => Math.abs(v))) : null;
+    const barSpreadRaw = barXs.length >= 2 ? Math.max(...barXs) - Math.min(...barXs) : null;
+    repMetricsForFatigue.push({
+      peakMps: timings.peakSpeedMps,
+      avgMps: timings.avgSpeedUpMps,
+      romCm: timings.handleTravelCm,
+      maxTrunkDeg: maxTrunkRaw != null ? roundTo(maxTrunkRaw, 1) : null,
+      barSpreadCm: barSpreadRaw != null ? roundTo(barSpreadRaw, 1) : null,
+    });
   }
+
+  // Дрейф утомления по повторам (относительно 1-го повтора подхода).
+  const baseFatigue = repMetricsForFatigue[0] ?? null;
+  const fatigueDrift: RepFatigueDriftPoint[] = repMetricsForFatigue.map((m, idx) => {
+    const basePeak = baseFatigue && baseFatigue.peakMps > 0 ? baseFatigue.peakMps : 0;
+    const baseAvg = baseFatigue && baseFatigue.avgMps > 0 ? baseFatigue.avgMps : 0;
+    const velocityLossPct =
+      idx === 0 || basePeak <= 0 || m.peakMps <= 0
+        ? 0
+        : (roundTo(Math.max(0, ((basePeak - m.peakMps) / basePeak) * 100), 1) ?? 0);
+    const avgVelocityLossPct =
+      idx === 0 || baseAvg <= 0 || m.avgMps <= 0
+        ? 0
+        : (roundTo(Math.max(0, ((baseAvg - m.avgMps) / baseAvg) * 100), 1) ?? 0);
+    const depthDriftCm = idx === 0 || !baseFatigue ? 0 : (roundTo(m.romCm - baseFatigue.romCm, 1) ?? 0);
+    const torsoLeanDriftDeg =
+      m.maxTrunkDeg != null && baseFatigue?.maxTrunkDeg != null
+        ? roundTo(m.maxTrunkDeg - baseFatigue.maxTrunkDeg, 1)
+        : null;
+    const barDriftDeltaCm =
+      m.barSpreadCm != null && baseFatigue?.barSpreadCm != null
+        ? roundTo(m.barSpreadCm - baseFatigue.barSpreadCm, 1)
+        : null;
+    const level: RepFatigueDriftPoint['level'] =
+      velocityLossPct >= 20 || (torsoLeanDriftDeg != null && torsoLeanDriftDeg >= 6) || depthDriftCm <= -4
+        ? 'high'
+        : velocityLossPct >= 10 || (torsoLeanDriftDeg != null && torsoLeanDriftDeg >= 3) || depthDriftCm <= -2
+          ? 'moderate'
+          : 'fresh';
+    return {
+      repIndex: idx,
+      velocityLossPct,
+      avgVelocityLossPct,
+      depthDriftCm,
+      torsoLeanDriftDeg,
+      barDriftDeltaCm,
+      level,
+    };
+  });
+
+  let maxVelLoss = 0;
+  let maxAvgVelLoss = 0;
+  let maxDepthDrop = 0;
+  let maxTorsoDrift: number | null = null;
+  let maxBarDriftDelta: number | null = null;
+  for (const pt of fatigueDrift) {
+    if (pt.velocityLossPct > maxVelLoss) maxVelLoss = pt.velocityLossPct;
+    if (pt.avgVelocityLossPct > maxAvgVelLoss) maxAvgVelLoss = pt.avgVelocityLossPct;
+    if (pt.depthDriftCm < maxDepthDrop) maxDepthDrop = pt.depthDriftCm;
+    if (pt.torsoLeanDriftDeg != null) {
+      maxTorsoDrift =
+        maxTorsoDrift == null || pt.torsoLeanDriftDeg > maxTorsoDrift ? pt.torsoLeanDriftDeg : maxTorsoDrift;
+    }
+    if (pt.barDriftDeltaCm != null) {
+      maxBarDriftDelta =
+        maxBarDriftDelta == null || pt.barDriftDeltaCm > maxBarDriftDelta ? pt.barDriftDeltaCm : maxBarDriftDelta;
+    }
+  }
+  const degrading =
+    reps.length >= 2 &&
+    (maxVelLoss >= 15 ||
+      maxAvgVelLoss >= 15 ||
+      maxDepthDrop <= -3 ||
+      (maxTorsoDrift != null && maxTorsoDrift >= 5) ||
+      (maxBarDriftDelta != null && maxBarDriftDelta >= 3));
+  const fatigueSummary: RepFatigueSummary = {
+    repCount: reps.length,
+    maxVelocityLossPct: roundNonNegative(maxVelLoss, 1),
+    maxAvgVelocityLossPct: roundNonNegative(maxAvgVelLoss, 1),
+    maxDepthDropCm: roundTo(maxDepthDrop, 1) ?? 0,
+    maxTorsoLeanDriftDeg: maxTorsoDrift,
+    maxBarDriftDeltaCm: maxBarDriftDelta,
+    degrading,
+    noteRu:
+      reps.length < 2
+        ? 'Нужно ≥2 повтора для оценки дрейфа утомления.'
+        : degrading
+          ? `Утомление по подходу: потеря пик. скорости ${roundNonNegative(maxVelLoss, 1)}%${maxTorsoDrift != null && maxTorsoDrift > 0 ? `, наклон корпуса +${maxTorsoDrift}°` : ''}${maxDepthDrop < 0 ? `, глубина ${maxDepthDrop} см` : ''}.`
+          : `Стабильная техника по подходу: потеря пик. скорости ${roundNonNegative(maxVelLoss, 1)}%.`,
+    noteEn:
+      reps.length < 2
+        ? 'At least 2 reps are required to evaluate fatigue drift.'
+        : degrading
+          ? `Set fatigue drift: peak speed loss ${roundNonNegative(maxVelLoss, 1)}%${maxTorsoDrift != null && maxTorsoDrift > 0 ? `, torso lean +${maxTorsoDrift}°` : ''}${maxDepthDrop < 0 ? `, ROM ${maxDepthDrop} cm` : ''}.`
+          : `Consistent set pacing: peak speed loss ${roundNonNegative(maxVelLoss, 1)}%.`,
+  };
 
   const scored = reps.map((r) => r.score).filter((s): s is number => s != null && Number.isFinite(s));
   const averageScore = scored.length ? Math.round(scored.reduce((a, b) => a + b, 0) / scored.length) : null;
@@ -917,6 +1057,9 @@ export function analyzeReps(input: AnalyzeRepsInput): RepSetAnalysis {
     reps,
     averageScore,
     mainError,
+    mainRecurringError: mainError,
+    fatigueDrift,
+    fatigueSummary,
     overallStatus: statusFromScore(averageScore),
     illustrativeThresholds: profile ? profile.illustrativeThresholds === true : false,
     noteRu: notes.ru,

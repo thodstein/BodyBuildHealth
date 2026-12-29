@@ -101,8 +101,8 @@ import { BiomechanicsMotionSim } from './BiomechanicsMotionSim';
 import { BiomechanicsClipEditor } from './BiomechanicsClipEditor';
 import { BiomechanicsPosesPanel } from './BiomechanicsPosesPanel';
 import { BiomechanicsAnatomyPanel } from './BiomechanicsAnatomyPanel';
-import { VideoLabHub } from './VideoLabHub';
 import { BiomechanicsMediaLibrary } from './BiomechanicsMediaLibrary';
+import { VIDEO_HUB_CONTEXT_EVENT } from '../../../engines/cv/video-hub-bridge';
 import { useBiomechT } from './BiomechanicsI18n';
 import {
   bundleDisplayInfo,
@@ -138,14 +138,16 @@ import type {
 export type SectionId =
   'sim' | 'video' | 'clip' | 'poses' | 'anatomy' | 'diary' | 'optimize' | 'match' | 'wrestling' | 'armlift';
 
-/** Подрежимы секции «Моё видео»: CV-студия (своё видео), Видео-лаборатория PRO, Медиатека упражнений. */
-export type BiomechanicsVideoMode = 'cv' | 'lab' | 'media';
+/** Подрежимы секции «Моё видео»: единая Видео-студия (CV + 8 видов спорта + What-If) и Медиатека упражнений. */
+export type BiomechanicsVideoMode = 'cv' | 'media';
 
 export interface BiomechanicsLabHubProps {
   /** Начальная секция (deep-link из TrainingScreen: video_lab_hub → video). */
   initialSection?: SectionId;
-  /** Начальный подрежим видео-секции (video_lab_hub → lab). */
+  /** Начальный подрежим видео-секции (по умолчанию единая Видео-студия). */
   initialVideoMode?: BiomechanicsVideoMode;
+  /** Монотонный счётчик внешних переходов (чтобы повторный deep-link переключал секцию даже без ремонтирования). */
+  openRequestId?: number;
 }
 
 interface FullscreenDocument extends Document {
@@ -344,6 +346,7 @@ const SLIDER_LABEL: React.CSSProperties = {
 export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   initialSection = 'sim',
   initialVideoMode = 'cv',
+  openRequestId,
 }) => {
   const { locale, L } = useBiomechT();
   const t = useCallback((ru: string) => labhubT(locale, ru), [locale]);
@@ -352,6 +355,21 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   const [discipline, setDiscipline] = useState<DisciplineProfile>('BODYBUILDING');
   const [section, setSection] = useState<SectionId>(initialSection);
   const [videoMode, setVideoMode] = useState<BiomechanicsVideoMode>(initialVideoMode);
+  const prevOpenRequestRef = useRef(openRequestId);
+  useEffect(() => {
+    if (openRequestId === undefined || openRequestId === prevOpenRequestRef.current) return;
+    prevOpenRequestRef.current = openRequestId;
+    setSection(initialSection);
+    if (initialSection === 'video') setVideoMode('cv');
+  }, [openRequestId, initialSection]);
+  useEffect(() => {
+    const onVideoCtx = () => {
+      setSection('video');
+      setVideoMode('cv');
+    };
+    window.addEventListener(VIDEO_HUB_CONTEXT_EVENT, onVideoCtx);
+    return () => window.removeEventListener(VIDEO_HUB_CONTEXT_EVENT, onVideoCtx);
+  }, []);
   const [anthropometry, setAnthropometry] = useState<Anthropometry>(() => initialAnthropometry());
   const [mobility, setMobility] = useState<MobilityLimits>(() => initialMobility());
   const [rehab, setRehab] = useState<RehabRestrictions>(() => initialRehab());
@@ -1394,6 +1412,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   <Biomechanics3DView
                     simulation={simFrame}
                     equipment={equipment}
+                    exerciseSlug={exercise.slug}
+                    exercisePattern={exercise.kinematic_model.pattern}
+                    stanceWidth={equipment.stanceWidth}
+                    loadSourceType={loadType ?? exercise.load_source.type}
+                    pulleyOriginCm={exercise.load_source.pulley_origin_cm ?? pulleyOrigin}
+                    benchInclineDeg={equipment.benchInclineDeg}
                     active={section === 'sim'}
                     renderMode={renderMode}
                     layerDepth={layerDepth}
@@ -2234,16 +2258,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               style={videoMode === 'cv' ? BTN_ON : BTN}
               onClick={() => setVideoMode('cv')}
             >
-              {L('🎥 CV-студия (моё видео)')}
-            </button>
-            <button
-              type="button"
-              data-testid="biomech-video-mode-lab"
-              aria-pressed={videoMode === 'lab'}
-              style={videoMode === 'lab' ? BTN_ON : BTN}
-              onClick={() => setVideoMode('lab')}
-            >
-              {L('📹 Видео-лаборатория PRO')}
+              {L('🎥 Видео-студия (CV + 8 видов спорта + What-If)')}
             </button>
             <button
               type="button"
@@ -2258,20 +2273,16 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
           <div style={{ ...SMALL, marginTop: 6 }}>
             {videoMode === 'cv'
               ? L(
-                  'CV-студия: своё видео (MP4/MOV) или синтетическое демо, on-device анализ, дефекты, VBT, Split-Screen и экспорт.',
+                  'Видео-студия: своё видео (MP4/MOV) или демо-треки, 8 видов спорта, ZNCC-трек блина, What-If правка углов, VBT, 3D Split-Screen, ручной ввод и архив разборов.',
                 )
-              : videoMode === 'lab'
-                ? L(
-                    'Видео-лаборатория PRO: 8 видов спорта, единый VideoAnalysisStage, синхронизация результатов с профильными хабами и архив разборов.',
-                  )
-                : L(
-                    'Медиатека упражнений: офлайн-демонстрации из каталога (видео, анимации, фото), поиск, избранное, сравнение и 3D-разбор.',
-                  )}
+              : L(
+                  'Медиатека упражнений: офлайн-демонстрации из каталога (видео, анимации, фото), поиск, избранное, сравнение и 3D-разбор.',
+                )}
           </div>
         </div>
       )}
 
-      {/* CV-студия остаётся смонтированной (display:none), active только в своём подрежиме. */}
+      {/* Единая Видео-студия остаётся смонтированной (display:none), active только в своём подрежиме. */}
       <div
         data-testid="biomech-video-cv-wrap"
         style={{ display: section === 'video' && videoMode === 'cv' ? 'block' : 'none' }}
@@ -2280,15 +2291,14 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
           anthropometry={anthropometry}
           discipline={discipline}
           exercise={exercise}
+          equipment={equipment}
+          pulleyOriginCm={exercise.load_source.pulley_origin_cm ?? pulleyOrigin}
           rehab={rehab}
           active={section === 'video' && videoMode === 'cv'}
           onExerciseChange={(slug) => setExerciseSlug(slug)}
           onSaved={() => refreshDiary()}
         />
       </div>
-
-      {/* Видео-лаборатория PRO (бывший video_lab_hub) — монтируется только в подрежиме lab. */}
-      {section === 'video' && videoMode === 'lab' && <VideoLabHub embedded />}
 
       {/* Медиатека упражнений — монтируется только в подрежиме media. */}
       {section === 'video' && videoMode === 'media' && <BiomechanicsMediaLibrary onOpen3D={openExercise3D} />}

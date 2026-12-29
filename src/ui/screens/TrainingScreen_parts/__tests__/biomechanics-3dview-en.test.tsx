@@ -236,6 +236,39 @@ describe('Biomechanics3DView — RU/EN (итерация 15)', () => {
     expect(fb()).toContain('3D-СЦЕНА НЕДОСТУПНА');
     expect(fb()).toContain('анатомическая модель не подменяется примитивами');
   });
+
+  it('whatIfMuscleOverrides переопределяет активацию выбранного пучка в HUD; новые опциональные пропы 32 упражнений и ghostRetarget принимаются безопасно', () => {
+    const base = makeSimulation();
+    const sim: SimulationFrame = {
+      ...base,
+      heatmap: { vastus_lateralis: { activation: 0.2, color: '#0ea5e9', mode: 'ECCENTRIC' } },
+    };
+    const identityRetarget = {
+      quaternions: { Hips: { x: 0, y: 0, z: 0, w: 1 } },
+      rootOffset: { x: 0, y: 0, z: 0 },
+    };
+    render(
+      <Biomechanics3DView
+        simulation={sim}
+        renderMode="MUSCLES_3D_PBR"
+        layerDepth={2}
+        showForces={true}
+        showTrajectory={false}
+        showGhost={true}
+        retarget={identityRetarget}
+        ghostRetarget={identityRetarget}
+        whatIfMuscleOverrides={{ vastus_lateralis: 0.87 }}
+        exerciseSlug="incline_bench_press_30_45"
+        exercisePattern="press"
+        stanceWidth="WIDE"
+        loadSourceType="FREE_WEIGHT"
+        pulleyOriginCm={{ x: -80, y: 30 }}
+        benchInclineDeg={35}
+        selectedBundleId="vastus_lateralis"
+      />,
+    );
+    expect(screen.getByTestId('biomech-3d-selected').textContent).toContain('активация 87%');
+  });
 });
 
 describe('BiomechanicsFullBody3D — RU/EN (итерация 15)', () => {
@@ -252,6 +285,7 @@ describe('BiomechanicsFullBody3D — RU/EN (итерация 15)', () => {
         showCom={false}
         showGrid={false}
         threshold={0.1}
+        equipmentSlug="barbell_back_squat_high_bar"
       />,
     );
 

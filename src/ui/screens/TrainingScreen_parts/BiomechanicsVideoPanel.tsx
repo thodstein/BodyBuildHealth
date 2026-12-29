@@ -18,12 +18,42 @@ import type { Lift } from '../../../engines/lms/weakpoint-pl';
 import {
   analyzeVideoSamples,
   applyManualCorrectionWithFrames,
+  smartSetDetector,
   type CvAnalysisResult,
   type CvAnalysisOptions,
   type CvFrameInput,
   type CvFullBodyMetrics,
   type CvFullBodySummary,
+  type SmartSetSample,
 } from '../../../engines/biomechanics/cv-pipeline';
+import { analyzeTechnicalFaults } from '../../../engines/cv/video-fault-detector';
+import { deleteVideoSession, loadVideoSessions, type VideoProSession } from '../../../engines/cv/video-session-store';
+import {
+  VIDEO_HUB_CONTEXT_EVENT,
+  applyVideoToArmHub,
+  applyVideoToArmliftingHub,
+  applyVideoToBbHub,
+  applyVideoToStrongmanHub,
+  applyVideoToWlHub,
+  consumeVideoHubContext,
+  publishVideoHubResult,
+  type VideoHubOpenContext,
+  type VideoHubSport,
+  type VideoHubSyncedResult,
+} from '../../../engines/cv/video-hub-bridge';
+import {
+  bbPoseHasPatch,
+  bbPoseLines,
+  bbPoseScreeningPatch,
+  summarizeBbPose,
+  type BbPoseSummary,
+  type BbPoseView,
+} from '../../../engines/bb/bb-pose-metrics.engine';
+import { summarizeArmPoseFrames } from '../../../engines/cv/pose-angles.engine';
+import { estimateAnglesFromLandmarks, type Landmark } from '../../../engines/strength-sport/strength-sport-pose.engine';
+import { analyzeBarTracking, saveBarTracking } from '../../../engines/strength-sport/strength-sport-video.engine';
+import { VideoAnalysisStage } from './VideoAnalysisStage';
+import { dispatchTrainingOpenTab } from './training-open-tab';
 import {
   analyzeReps,
   locateRepAtTime,
@@ -36,11 +66,15 @@ import {
 import { getExerciseCatalog, getExerciseBySlug } from '../../../engines/biomechanics/exercises';
 import {
   generateBenchTrack,
+  generateDeadliftTrack,
   generateFrontalSquatTrack,
+  generateOhpTrack,
+  generateRowTrack,
   generateSquatTrack,
 } from '../../../engines/biomechanics/synthetic-tracks';
+import { detectKineticChainLeaks } from '../../../engines/biomechanics/scoring';
 import { simulateExercise } from '../../../engines/biomechanics/simulator';
-import { saveAnalysisSession } from '../../../engines/biomechanics/store';
+import { getGoldenReference, loadSessions, saveAnalysisSession } from '../../../engines/biomechanics/store';
 import {
   buildAnalysisTelemetryJson,
   buildBiomechanicsPdf,
@@ -58,10 +92,13 @@ import {
   LiveVbtTracker,
   liveGuardState,
   mergeThermalStatus,
+  planPlCompetitionCommands,
   speakCueQueue,
   thermalStatusFromLatency,
   type LiveGuardState,
   type LiveRepRecord,
+  type PlCompetitionCommandPlan,
+  type PlCompetitionPhase,
   type ThermalStatusLevel,
 } from '../../../engines/biomechanics/live';
 import { MP } from '../../../engines/biomechanics/kinematics';
@@ -92,28 +129,264 @@ import {
 import { localizeCvResultForExport } from './biomechanics-export-en';
 import {
   applyWhatIfPreset,
+  buildWhatIfRetarget,
   buildWhatIfTargetCueJson,
   clampVideoWhatIfEdits,
+  computeJointDragEdit,
   computeVideoWhatIf,
+  computeWhatIfSetProfile,
   emptyVideoWhatIfEdits,
   isWhatIfEdited,
   type VideoWhatIfEdits,
   type VideoWhatIfResult,
+  type WhatIfDragJointKind,
   type WhatIfScope,
 } from '../../../engines/biomechanics/video-whatif';
 import { containFitRect, drawPoseOverlay, type OverlayChip, type OverlayPoint } from './BiomechanicsVideoOverlay';
 import type {
   Anthropometry,
   DisciplineProfile,
+  EquipmentConfig,
   ExerciseBiomechanicsConfig,
   RehabRestrictions,
 } from '../../../engines/biomechanics/types';
 import './BiomechanicsVideoStudio.css';
 
+// ── Единый 8-спортивный профиль (миграция VideoLabHub в одну Видео-студию) ──
+const HUB_SPORTS: ReadonlyArray<{ id: VideoHubSport; ru: string; en: string; icon: string }> = [
+  { id: 'pl', ru: 'ПЛ / База', en: 'PL / Compound', icon: '🏋️' },
+  { id: 'vbt', ru: 'VBT скорость', en: 'VBT velocity', icon: '⚡' },
+  { id: 'wl', ru: 'Тяжёлая атлетика', en: 'Weightlifting', icon: '🥇' },
+  { id: 'bb', ru: 'ББ · OHS поза', en: 'BB · OHS pose', icon: '💪' },
+  { id: 'sm', ru: 'Стронгмен', en: 'Strongman', icon: '🏆' },
+  { id: 'arm', ru: 'Армрестлинг', en: 'Armwrestling', icon: '🤝' },
+  { id: 'armlift', ru: 'Армлифтинг', en: 'Armlifting', icon: '✊' },
+  { id: 'ortho', ru: 'Суставы / Орто', en: 'Joints / Ortho', icon: '🦴' },
+];
+
+const HUB_PL_LIFTS: ReadonlyArray<{ id: Lift; ru: string; en: string }> = [
+  { id: 'squat', ru: 'Присед', en: 'Squat' },
+  { id: 'bench', ru: 'Жим лёжа', en: 'Bench press' },
+  { id: 'deadlift', ru: 'Тяга', en: 'Deadlift' },
+  { id: 'sumo', ru: 'Сумо', en: 'Sumo deadlift' },
+  { id: 'ohp', ru: 'Жим стоя', en: 'OHP' },
+  { id: 'incline_press', ru: 'Наклонный жим', en: 'Incline press' },
+  { id: 'row', ru: 'Тяга в наклоне', en: 'Barbell row' },
+  { id: 'pulldown', ru: 'Тяга блока', en: 'Lat pulldown' },
+  { id: 'biceps', ru: 'Бицепс', en: 'Biceps curl' },
+  { id: 'triceps', ru: 'Трицепс', en: 'Triceps' },
+  { id: 'calf', ru: 'Икры', en: 'Calves' },
+  { id: 'shrug', ru: 'Шраги', en: 'Shrugs' },
+];
+
+const HUB_VBT_LIFTS: ReadonlyArray<{ id: Lift; ru: string; en: string }> = [
+  { id: 'squat', ru: 'Присед', en: 'Squat' },
+  { id: 'bench', ru: 'Жим лёжа', en: 'Bench press' },
+  { id: 'deadlift', ru: 'Тяга', en: 'Deadlift' },
+  { id: 'ohp', ru: 'Жим стоя', en: 'OHP' },
+  { id: 'row', ru: 'Тяга в наклоне', en: 'Barbell row' },
+];
+
+const HUB_WL_LIFTS: ReadonlyArray<{ id: string; ru: string; en: string }> = [
+  { id: 'snatch', ru: 'Рывок', en: 'Snatch' },
+  { id: 'clean', ru: 'Взятие', en: 'Clean' },
+  { id: 'jerk', ru: 'Толчок', en: 'Jerk' },
+  { id: 'squat', ru: 'Присед', en: 'Squat' },
+];
+
+const HUB_SM_EXERCISES: ReadonlyArray<{ id: string; ru: string; en: string }> = [
+  { id: 'yoke_walk', ru: 'Йок', en: 'Yoke walk' },
+  { id: 'log_press', ru: 'Лог-пресс', en: 'Log press' },
+  { id: 'farmers_walk', ru: 'Фермер', en: 'Farmers walk' },
+  { id: 'atlas_stone', ru: 'Камень Атласа', en: 'Atlas stone' },
+  { id: 'sandbag', ru: 'Мешок', en: 'Sandbag' },
+  { id: 'axle_deadlift', ru: 'Тяга оси', en: 'Axle deadlift' },
+];
+
+const HUB_ARM_MODES: ReadonlyArray<{ id: string; ru: string; en: string }> = [
+  { id: 'arm_table', ru: 'Стол / захват', en: 'Table / grip' },
+  { id: 'arm_toproll', ru: 'Верх / Toproll', en: 'Toproll' },
+  { id: 'arm_hook', ru: 'Крюк / Hook', en: 'Hook' },
+];
+
+const HUB_ARMLIFT_MODES: ReadonlyArray<{ id: string; ru: string; en: string }> = [
+  { id: 'rt', ru: 'Rolling Thunder', en: 'Rolling Thunder' },
+  { id: 'axle', ru: 'Axle Deadlift', en: 'Axle Deadlift' },
+  { id: 'pinch', ru: 'Pinch', en: 'Pinch' },
+  { id: 'hub', ru: 'Hub', en: 'Hub' },
+];
+
+const HUB_CAMERA_GUIDE: Record<VideoHubSport, { ru: string; en: string }> = {
+  pl: {
+    ru: 'Сбоку строго 90° (присед/тяга) или 45° сбоку-сзади (жим). Дистанция 2.5–3.5 м, штатив, полный рост и штанга в кадре.',
+    en: 'Side view strictly 90° (squat/deadlift) or 45° rear-side (bench). Distance 2.5–3.5 m, tripod, full body and bar in frame.',
+  },
+  vbt: {
+    ru: 'Сбоку перпендикулярно грифу, 30+ fps, стабильная камера. Для точной скорости в м/с выполните 2-точковую калибровку диска 45 см.',
+    en: 'Side view perpendicular to the bar, 30+ fps, steady camera. Run 2-point 45 cm plate calibration for accurate m/s velocity.',
+  },
+  wl: {
+    ru: 'Строго сбоку, высота ~1.2 м, дистанция 3.5–4.5 м (вся фаза от помоста до фиксации над головой).',
+    en: 'Strictly side view, height ~1.2 m, distance 3.5–4.5 m (full range from floor to overhead lockout).',
+  },
+  bb: {
+    ru: 'Босиком, штатив на уровне таза, 5 повторов OHS. «Спереди» — вальгус и сдвиг таза; «Сбоку» — глубина, завал корпуса, отрыв пяток. Это 2D-оценка.',
+    en: 'Barefoot, tripod at hip height, 5 OHS reps. “Front” checks valgus and hip shift; “Side” checks depth, torso lean and heel lift. 2D estimate.',
+  },
+  sm: {
+    ru: 'Сбоку для углов (таз/колено/голеностоп/плечо) или спереди для качания йока/фермера. Весь корпус в кадре.',
+    en: 'Side view for angles (hip/knee/ankle/shoulder) or front view for yoke/farmers sway. Keep the entire body in frame.',
+  },
+  arm: {
+    ru: 'Сбоку-спереди под 30–45° к столу: плечо, локоть и кисть должны оставаться открытыми весь спарринг.',
+    en: 'Front-side 30–45° to the table: keep shoulder, elbow and wrist visible throughout the pull.',
+  },
+  armlift: {
+    ru: 'Сбоку-спереди для угла запястья и контроля параллельности снаряда (Rolling Thunder / Axle / Pinch / Hub).',
+    en: 'Front-side angle for wrist position and implement levelness (Rolling Thunder / Axle / Pinch / Hub).',
+  },
+  ortho: {
+    ru: 'Сбоку или спереди на уровне проблемного сустава. Хороший свет без контрового окна.',
+    en: 'Side or front view level with the target joint. Even lighting without strong backlight.',
+  },
+};
+
+const HUB_DEFAULT_RETURN: Record<VideoHubSport, { tab: string; ru: string; en: string }> = {
+  pl: { tab: 'diagnostics_hub', ru: 'Диагностику движения', en: 'Movement diagnostics' },
+  vbt: { tab: 'strength_analysis', ru: 'Анализ силы (VBT)', en: 'Strength analysis (VBT)' },
+  wl: { tab: 'wl_diagnostics_hub', ru: 'ТА-диагностику', en: 'WL diagnostics' },
+  bb: { tab: 'bb_diagnostics_hub', ru: 'ББ-диагностику', en: 'BB diagnostics' },
+  sm: { tab: 'strongman_diagnostics_hub', ru: 'Стронг-диагностику', en: 'Strongman diagnostics' },
+  arm: { tab: 'arm_diagnostics_hub', ru: 'Арм-диагностику', en: 'Arm diagnostics' },
+  armlift: { tab: 'arm_lifting_diagnostics', ru: 'Армлифтинг-диагностику', en: 'Armlifting diagnostics' },
+  ortho: { tab: 'joints_ortho', ru: 'Суставы и ортопедию', en: 'Joints & orthopedics' },
+};
+
+const HUB_PILL_BASE: React.CSSProperties = {
+  minHeight: 44,
+  padding: '6px 12px',
+  borderRadius: 999,
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'var(--bv-line, rgba(96,165,250,0.22))',
+  background: 'var(--bv-panel-2, rgba(13,26,46,0.75))',
+  color: 'var(--bv-text, #e6f0ff)',
+  fontSize: 12,
+  fontWeight: 700,
+  whiteSpace: 'nowrap',
+  cursor: 'pointer',
+};
+
+const HUB_PILL_ACTIVE: React.CSSProperties = {
+  ...HUB_PILL_BASE,
+  borderColor: 'var(--bv-cyan, #38bdf8)',
+  background: 'var(--bv-cyan-soft, rgba(56,189,248,0.16))',
+  color: 'var(--bv-cyan, #38bdf8)',
+};
+
+const HUB_CARD: React.CSSProperties = {
+  padding: 12,
+  borderRadius: 14,
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'var(--bv-line, rgba(96,165,250,0.18))',
+  background: 'var(--bv-panel, rgba(11,22,40,0.8))',
+};
+
+function mapHubStageLift(sport: VideoHubSport, selectedLift: string, smExercise: string): Lift {
+  if (sport === 'bb') return 'squat';
+  if (sport === 'arm') return 'biceps';
+  if (sport === 'armlift') return 'deadlift';
+  if (sport === 'sm') {
+    if (smExercise === 'log_press') return 'ohp';
+    if (smExercise === 'axle_deadlift') return 'deadlift';
+    return 'squat';
+  }
+  if (sport === 'wl') {
+    if (selectedLift === 'snatch' || selectedLift === 'clean' || selectedLift === 'jerk') return selectedLift as Lift;
+    return 'squat';
+  }
+  return (selectedLift as Lift) || 'squat';
+}
+
+function mapHubLiftToCatalogSlug(sport: VideoHubSport, selectedLift: string, smExercise: string): string | null {
+  if (sport === 'bb') return 'barbell_back_squat_high_bar';
+  if (sport === 'arm') return 'barbell_curl_standing';
+  if (sport === 'armlift') return 'conventional_deadlift';
+  if (sport === 'sm') {
+    if (smExercise === 'log_press') return 'overhead_press_standing';
+    if (smExercise === 'axle_deadlift') return 'conventional_deadlift';
+    return null;
+  }
+  if (sport === 'wl') {
+    if (selectedLift === 'snatch') return 'snatch';
+    if (selectedLift === 'clean') return 'clean';
+    if (selectedLift === 'jerk') return 'split_jerk';
+    return 'front_squat';
+  }
+  const map: Record<string, string> = {
+    squat: 'barbell_back_squat_high_bar',
+    bench: 'barbell_bench_press_flat',
+    deadlift: 'conventional_deadlift',
+    sumo: 'sumo_deadlift',
+    ohp: 'overhead_press_standing',
+    incline_press: 'incline_bench_press_30_45',
+    row: 'barbell_row_bent_over',
+    pulldown: 'lat_pulldown_chest',
+    biceps: 'barbell_curl_standing',
+    triceps: 'triceps_pushdown_cable',
+  };
+  return map[selectedLift] ?? null;
+}
+
+function buildStrongmanAngleRows(m: PoseMetrics): string[] {
+  const frames = m.frames ?? [];
+  if (!frames.length) return [];
+  const vw = m.videoSize?.w || 360;
+  const vh = m.videoSize?.h || 640;
+  const step = Math.max(1, Math.floor(frames.length / 8));
+  const rows: string[] = [];
+  for (let i = 0; i < frames.length && rows.length < 8; i += step) {
+    const f = frames[i];
+    const pts = f.landmarks;
+    if (!pts || pts.length < 33) continue;
+    const leftVis =
+      (pts[11]?.visibility ?? 0) + (pts[23]?.visibility ?? 0) + (pts[25]?.visibility ?? 0) + (pts[27]?.visibility ?? 0);
+    const rightVis =
+      (pts[12]?.visibility ?? 0) + (pts[24]?.visibility ?? 0) + (pts[26]?.visibility ?? 0) + (pts[28]?.visibility ?? 0);
+    const R = rightVis > leftVis;
+    const map = (idx: number): Landmark => ({
+      x: Math.round(pts[idx].x * vw * 10) / 10,
+      y: Math.round(pts[idx].y * vh * 10) / 10,
+    });
+    try {
+      const a = estimateAnglesFromLandmarks({
+        landmarks: {
+          shoulder: map(R ? 12 : 11),
+          elbow: map(R ? 14 : 13),
+          hip: map(R ? 24 : 23),
+          knee: map(R ? 26 : 25),
+          ankle: map(R ? 28 : 27),
+          foot: map(R ? 32 : 31),
+        },
+        t: f.t,
+      });
+      rows.push(`${Math.round(f.t * 100) / 100},${a.hip},${a.knee},${a.ankle},${a.shoulder}`);
+    } catch {
+      /* skip invalid frame landmarks */
+    }
+  }
+  return rows;
+}
+
 export interface BiomechanicsVideoPanelProps {
   anthropometry: Anthropometry;
   discipline: DisciplineProfile;
   exercise: ExerciseBiomechanicsConfig;
+  /** Текущая конфигурация инвентаря (для точного 3D-аппарата и наклона скамьи в Split-Screen). */
+  equipment?: EquipmentConfig;
+  /** Точка крепления троса блока (см) для точного рендера тросовых упражнений в Split-Screen. */
+  pulleyOriginCm?: { x: number; y: number };
   /** Ограничения реабилитации (Safe Zone) — передаются в CV-анализ для флагов/советов. */
   rehab?: RehabRestrictions | null;
   onExerciseChange: (slug: string) => void;
@@ -642,6 +915,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   anthropometry,
   discipline,
   exercise,
+  equipment,
+  pulleyOriginCm,
   rehab = null,
   onExerciseChange,
   onSaved,
@@ -650,6 +925,28 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const { locale, L } = useBiomechT();
   const rehabActive = !!(rehab && (rehab.active ?? (rehab.zones?.length ?? 0) > 0));
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  // ── Единый 8-спортивный профиль + мост с диагностическими хабами + архив сессий ──
+  const [returnTarget, setReturnTarget] = useState<{ tab: string; label: string } | null>(null);
+  const [sport, setSport] = useState<VideoHubSport>('pl');
+  const [selectedLift, setSelectedLift] = useState<string>('squat');
+  const [bbView, setBbView] = useState<BbPoseView>('front');
+  const [smExercise, setSmExercise] = useState<string>('yoke_walk');
+  const [armMode, setArmMode] = useState<string>('arm_table');
+  const [armliftMode, setArmliftMode] = useState<string>('rt');
+  const [proStageOpen, setProStageOpen] = useState(false);
+  const [lastBbSummary, setLastBbSummary] = useState<BbPoseSummary | null>(null);
+  const [lastSmRows, setLastSmRows] = useState<string[]>([]);
+  const [lastSmSway, setLastSmSway] = useState<number | null>(null);
+  const [lastArmSummary, setLastArmSummary] = useState<ReturnType<typeof summarizeArmPoseFrames> | null>(null);
+  const [lastArmlift, setLastArmlift] = useState<{ wristDeg: number | null; notParallel: boolean } | null>(null);
+  const [hubStatusMsg, setHubStatusMsg] = useState<string>('');
+  const [manualVel, setManualVel] = useState('');
+  const [manualElbow, setManualElbow] = useState('');
+  const [manualGrip, setManualGrip] = useState('');
+  const [archiveFilter, setArchiveFilter] = useState<'all' | 'current'>('all');
+  const [sessions, setSessions] = useState<VideoProSession[]>(() => loadVideoSessions());
+  const [floorLineY, setFloorLineY] = useState<number | null>(null);
+  const [plPlan, setPlPlan] = useState<PlCompetitionCommandPlan | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>('');
   const [busy, setBusy] = useState(false);
@@ -1027,7 +1324,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   }, [L, anthropometry.heightCm, exercise, frontUrl, loadKg, locale, makeAnalysisOptions, result]);
 
   const runDemo = useCallback(
-    (variant: 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'bench_bounce') => {
+    (variant: 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'bench_bounce' | 'deadlift' | 'ohp' | 'row') => {
       try {
         videoRef.current?.pause();
       } catch {
@@ -1055,6 +1352,39 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           variant === 'bench_pause'
             ? L('Синтетика: жим лёжа с паузой', 'Synthetic: paused bench press')
             : L('Синтетика: жим лёжа с отбивом', 'Synthetic: bounce bench press'),
+          'demo',
+        );
+      } else if (variant === 'deadlift') {
+        const ex = getExerciseBySlug('conventional_deadlift') ?? exercise;
+        onExerciseChange(ex.slug);
+        const tr = generateDeadliftTrack({ variant: 'ideal', reps: 2, fps: 15 });
+        runAnalysis(
+          tr.frames,
+          { mode: 'height', pixelHeight: 400 },
+          ex,
+          L('Синтетика: становая тяга', 'Synthetic: conventional deadlift'),
+          'demo',
+        );
+      } else if (variant === 'ohp') {
+        const ex = getExerciseBySlug('overhead_press_standing') ?? exercise;
+        onExerciseChange(ex.slug);
+        const tr = generateOhpTrack({ variant: 'ideal', reps: 2, fps: 15 });
+        runAnalysis(
+          tr.frames,
+          { mode: 'height', pixelHeight: 400 },
+          ex,
+          L('Синтетика: жим стоя (OHP)', 'Synthetic: standing OHP'),
+          'demo',
+        );
+      } else if (variant === 'row') {
+        const ex = getExerciseBySlug('barbell_row_bent_over') ?? exercise;
+        onExerciseChange(ex.slug);
+        const tr = generateRowTrack({ variant: 'ideal', reps: 3, fps: 15 });
+        runAnalysis(
+          tr.frames,
+          { mode: 'height', pixelHeight: 400 },
+          ex,
+          L('Синтетика: тяга в наклоне', 'Synthetic: barbell row'),
           'demo',
         );
       } else {
@@ -2012,7 +2342,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const frame = result && frameCount ? result.frames[safeIdx] : null;
 
   // ── Video What-If: расчёт кадра и команды слоя правок ──
-  const whatIfActive = activeTab === 'whatif';
+  const whatIfEdited = isWhatIfEdited(whatIfEdits);
+  const whatIfActive = activeTab === 'whatif' || (activeTab === 'scene3d' && whatIfEdited);
 
   const whatIfResult = useMemo<VideoWhatIfResult | null>(() => {
     if (!whatIfActive || !result || !frame || rawFrames.length === 0) return null;
@@ -2130,6 +2461,317 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     setWhatIfCueStatus('');
   }, []);
 
+  // ── Deep-link из диагностических хабов (openVideoLabHub): предвыбор спорта, упражнения и returnTab ──
+  const syncExerciseForHub = useCallback(
+    (sp: VideoHubSport, liftId: string, smId: string) => {
+      const slug = mapHubLiftToCatalogSlug(sp, liftId, smId);
+      if (slug && getExerciseBySlug(slug)) onExerciseChange(slug);
+    },
+    [onExerciseChange],
+  );
+
+  const applyHubContext = useCallback(
+    (ctx: VideoHubOpenContext | null) => {
+      if (!ctx) return;
+      const nextLift =
+        ctx.lift ||
+        (ctx.sport === 'wl'
+          ? 'snatch'
+          : ctx.sport === 'pl' || ctx.sport === 'vbt' || ctx.sport === 'ortho'
+            ? 'squat'
+            : selectedLift);
+      const nextSm = ctx.exercise && ctx.sport === 'sm' ? ctx.exercise : smExercise;
+      setSport(ctx.sport);
+      setSelectedLift(nextLift);
+      if (ctx.view === 'front' || ctx.view === 'side') setBbView(ctx.view);
+      if (ctx.exercise) {
+        if (ctx.sport === 'sm') setSmExercise(ctx.exercise);
+        else if (ctx.sport === 'arm') setArmMode(ctx.exercise);
+        else if (ctx.sport === 'armlift') setArmliftMode(ctx.exercise);
+      }
+      if (ctx.returnTab) {
+        const fallbackLabel = locale === 'en' ? HUB_DEFAULT_RETURN[ctx.sport].en : HUB_DEFAULT_RETURN[ctx.sport].ru;
+        setReturnTarget({
+          tab: ctx.returnTab,
+          label: ctx.returnLabel || fallbackLabel,
+        });
+      }
+      syncExerciseForHub(ctx.sport, nextLift, nextSm);
+      setProStageOpen(true);
+    },
+    [locale, selectedLift, smExercise, syncExerciseForHub],
+  );
+
+  useEffect(() => {
+    applyHubContext(consumeVideoHubContext());
+    const onCtx = () => applyHubContext(consumeVideoHubContext());
+    window.addEventListener(VIDEO_HUB_CONTEXT_EVENT, onCtx);
+    return () => window.removeEventListener(VIDEO_HUB_CONTEXT_EVENT, onCtx);
+  }, [applyHubContext]);
+
+  const hubStageLift = useMemo(
+    () => mapHubStageLift(sport, selectedLift, smExercise),
+    [selectedLift, smExercise, sport],
+  );
+
+  const hubStageTitle = useMemo(() => {
+    const spObj = HUB_SPORTS.find((s) => s.id === sport);
+    const sp = spObj ? (locale === 'en' ? spObj.en : spObj.ru) : L('Видео', 'Video');
+    const pickLabel = (list: ReadonlyArray<{ id: string; ru: string; en: string }>, id: string) => {
+      const item = list.find((x) => x.id === id);
+      return item ? (locale === 'en' ? item.en : item.ru) : id;
+    };
+    if (sport === 'bb') return `${sp} · ${bbView === 'front' ? L('Спереди', 'Front') : L('Сбоку', 'Side')}`;
+    if (sport === 'sm') return `${sp} · ${pickLabel(HUB_SM_EXERCISES, smExercise)}`;
+    if (sport === 'wl') return `${sp} · ${pickLabel(HUB_WL_LIFTS, selectedLift)}`;
+    if (sport === 'arm') return `${sp} · ${pickLabel(HUB_ARM_MODES, armMode)}`;
+    if (sport === 'armlift') return `${sp} · ${pickLabel(HUB_ARMLIFT_MODES, armliftMode)}`;
+    return `${sp} · ${pickLabel(HUB_PL_LIFTS, selectedLift)}`;
+  }, [L, armMode, armliftMode, bbView, locale, selectedLift, smExercise, sport]);
+
+  const handleProAnalyzed = useCallback(
+    (m: PoseMetrics, analyzedFileName?: string) => {
+      const sc = analyzeTechnicalFaults(m, hubStageLift);
+      const cm = m.cmPerPx || 0.25;
+      const vw = m.videoSize?.w || 360;
+      const vh = m.videoSize?.h || 640;
+      const barPoints = (m.frames ?? [])
+        .filter((f) => f.barSmooth || f.barNorm)
+        .map((f) => {
+          const b = (f.barSmooth || f.barNorm)!;
+          return { t: f.t, x: Math.round(b.x * vw * cm * 10) / 10, y: Math.round((1 - b.y) * vh * cm * 10) / 10 };
+        });
+      const repVelocities = (m.reps ?? [])
+        .map((r) => r.meanConcentricMs ?? r.peakConcentricMs)
+        .filter((v): v is number => v != null && v > 0.05);
+
+      const payload: Omit<VideoHubSyncedResult, 'ts'> = {
+        sport,
+        lift: hubStageLift,
+        measured: true,
+        score: sc.score,
+        grade: sc.grade,
+        barVelocity: m.barVelocity ?? null,
+        meanConcentricMs: m.meanConcentricMs ?? null,
+        velocityLossPct: m.velocityLossPct ?? null,
+        repVelocities,
+        romCm: m.romCm ?? null,
+        barXLoopCm: m.barXLoopCm ?? null,
+        barXDriftCm: m.barXDriftCm ?? null,
+        elbowAvgDeg: m.elbowAvgDeg ?? null,
+        gripRatio: m.gripRatio ?? null,
+        bridge: m.bridge ?? null,
+        kneeMinDeg: m.kneeMinDeg ?? null,
+        maxBarTiltDeg: m.maxBarTiltDeg ?? null,
+        stickingKneeDeg: m.stickingKneeDeg ?? null,
+        stickingElbowDeg: m.stickingElbowDeg ?? null,
+        stickingPhase: m.stickingPhase ?? null,
+        ...(barPoints.length >= 2 ? { barPoints } : {}),
+        note: `${L('Видео-студия', 'Video Studio')} (${analyzedFileName || hubStageTitle}): ${sc.score}/100 ${sc.grade}`,
+      };
+
+      if (sport === 'wl' && barPoints.length >= 2) {
+        const saved = analyzeBarTracking(barPoints);
+        if (saved) saveBarTracking(saved);
+        applyVideoToWlHub({
+          xLoopCm: m.barXLoopCm != null ? String(m.barXLoopCm) : undefined,
+          yMaxCm: m.romCm != null ? String(m.romCm) : undefined,
+          peakVelMs: m.barVelocity != null ? String(m.barVelocity) : undefined,
+        });
+      } else if (sport === 'bb') {
+        const bbSum = summarizeBbPose(
+          (m.frames ?? []).map((f) => f.landmarks),
+          bbView,
+        );
+        setLastBbSummary(bbSum);
+        payload.bbView = bbView;
+        payload.bbSummary = bbSum;
+      } else if (sport === 'sm') {
+        const rows = buildStrongmanAngleRows(m);
+        setLastSmRows(rows);
+        setLastSmSway(m.barXLoopCm ?? null);
+        payload.smAngleRows = rows;
+      } else if (sport === 'arm') {
+        const armSum = summarizeArmPoseFrames((m.frames ?? []).map((f) => f.landmarks));
+        setLastArmSummary(armSum);
+        payload.armPoseSummary = armSum;
+        if (m.barVelocity != null) payload.armCycles = [{ vMax: m.barVelocity }];
+      } else if (sport === 'armlift') {
+        const elbows = (m.frames ?? []).map((f) => f.elbowDeg).filter((v): v is number => v != null);
+        const wristDeg = elbows.length ? Math.round(elbows.reduce((a, b) => a + b, 0) / elbows.length) : null;
+        const notParallel = (m.maxBarTiltDeg ?? 0) >= 6;
+        setLastArmlift({ wristDeg, notParallel });
+        payload.wristDeg = wristDeg;
+        payload.notParallel = notParallel;
+      }
+
+      publishVideoHubResult(payload);
+      setSessions(loadVideoSessions());
+      setHubStatusMsg(
+        L(
+          `✅ Разбор синхронизирован с хабом (${sc.score}/100 · ${sc.grade}).`,
+          `✅ Analysis synced with hub (${sc.score}/100 · ${sc.grade}).`,
+        ),
+      );
+    },
+    [L, bbView, hubStageLift, hubStageTitle, sport],
+  );
+
+  const handlePublishCvToHub = useCallback(() => {
+    if (!result) return;
+    const barPoints = result.frames.map((f) => ({
+      t: f.tMs / 1000,
+      x: Math.round(f.barXCm * 10) / 10,
+      y: Math.round(f.barYCm * 10) / 10,
+    }));
+    const repVelocities = result.vbt.reps
+      .map((r) => r.mcvMps)
+      .filter((v): v is number => Number.isFinite(v) && v > 0.05);
+    publishVideoHubResult({
+      sport,
+      lift: hubStageLift,
+      measured: true,
+      score: Math.round(result.score.total),
+      grade: result.score.grade,
+      barVelocity: result.vbt.peakConcentricVelocityMps || null,
+      meanConcentricMs: result.vbt.meanConcentricVelocityMps || null,
+      velocityLossPct: result.vbt.velocityLossPct,
+      repVelocities,
+      barXLoopCm: result.vbt.barDriftMaxCm,
+      barXDriftCm: result.vbt.barDriftMaxCm,
+      ...(barPoints.length >= 2 ? { barPoints } : {}),
+      note: `${L('CV-студия', 'CV Studio')} (${exerciseDisplayName(locale, exercise)}): ${Math.round(result.score.total)}/100 ${result.score.grade}`,
+    });
+    setHubStatusMsg(
+      L(
+        `✅ Текущий CV-разбор отправлен в хаб (${Math.round(result.score.total)}/100 · ${result.score.grade}).`,
+        `✅ Current CV analysis published to hub (${Math.round(result.score.total)}/100 · ${result.score.grade}).`,
+      ),
+    );
+  }, [L, exercise, hubStageLift, locale, result, sport]);
+
+  const handleManualHubApply = useCallback(() => {
+    const v = parseFloat(manualVel);
+    const e = parseFloat(manualElbow);
+    const g = parseFloat(manualGrip);
+    if (!Number.isFinite(v) && !Number.isFinite(e) && !Number.isFinite(g)) {
+      setHubStatusMsg(
+        L(
+          'Введите хотя бы одно значение (скорость, локти или хват).',
+          'Enter at least one value (velocity, elbow angle or grip ratio).',
+        ),
+      );
+      return;
+    }
+    publishVideoHubResult({
+      sport,
+      lift: hubStageLift,
+      measured: true,
+      barVelocity: Number.isFinite(v) && v > 0 ? v : null,
+      meanConcentricMs: Number.isFinite(v) && v > 0 ? v : null,
+      elbowAvgDeg: Number.isFinite(e) ? e : null,
+      gripRatio: Number.isFinite(g) ? g : null,
+      note: L('Ручной ввод в Видео-студии', 'Manual entry in Video Studio'),
+    });
+    setHubStatusMsg(
+      L('✅ Ручной замер опубликован в профильный хаб.', '✅ Manual measurement published to the sport hub.'),
+    );
+  }, [L, hubStageLift, manualElbow, manualGrip, manualVel, sport]);
+
+  // ── Smart Set Detector: авто-обрезка холостых кадров с сохранением PTS ──
+  const handleSmartSetTrim = useCallback(() => {
+    if (!rawFrames.length || !result) return;
+    const samples: SmartSetSample[] = [];
+    const sampleIndices: number[] = [];
+    for (let i = 0; i < rawFrames.length; i += 1) {
+      const f = rawFrames[i];
+      let x = 0.5;
+      let y = 0.5;
+      if (f.barPx && f.width > 0 && f.height > 0) {
+        x = f.barPx.x / f.width;
+        y = f.barPx.y / f.height;
+      } else if (f.landmarks && f.landmarks.length >= 25) {
+        const lh = f.landmarks[23];
+        const rh = f.landmarks[24];
+        x = ((lh?.x ?? 0.5) + (rh?.x ?? 0.5)) / 2;
+        y = ((lh?.y ?? 0.5) + (rh?.y ?? 0.5)) / 2;
+      } else {
+        continue;
+      }
+      samples.push({ tMs: f.tMs, x, y });
+      sampleIndices.push(i);
+    }
+    if (samples.length < 4) {
+      setStatusMsg(
+        L(
+          'Авто-обрезка: недостаточно точек движения для детектора подхода.',
+          'Auto-trim: not enough movement samples for set detection.',
+        ),
+      );
+      return;
+    }
+    const range = smartSetDetector(samples, { trimMs: 250, snapToPts: true });
+    const startIdx =
+      range.startFrameIndex != null && sampleIndices[range.startFrameIndex] != null
+        ? sampleIndices[range.startFrameIndex]
+        : null;
+    const endIdx =
+      range.endFrameIndex != null && sampleIndices[range.endFrameIndex] != null
+        ? sampleIndices[range.endFrameIndex]
+        : null;
+    const trimmed =
+      startIdx != null && endIdx != null && endIdx >= startIdx
+        ? rawFrames.slice(startIdx, endIdx + 1)
+        : rawFrames.filter((f) => f.tMs >= range.startMs && f.tMs <= range.endMs);
+    const removed = rawFrames.length - trimmed.length;
+    if (trimmed.length < 3 || removed <= 0) {
+      setStatusMsg(
+        L(
+          'Авто-обрезка: холостых кадров не обнаружено — диапазон оставлен целиком.',
+          'Auto-trim: no idle frames detected — full range preserved.',
+        ),
+      );
+      return;
+    }
+    runAnalysis(
+      trimmed,
+      calibration,
+      exercise,
+      L(
+        `Авто-обрезка подхода (−${removed} кадров, PTS ${Math.round(range.startMs)}–${Math.round(range.endMs)} мс)`,
+        `Set auto-trim (−${removed} frames, PTS ${Math.round(range.startMs)}–${Math.round(range.endMs)} ms)`,
+      ),
+      origin,
+    );
+  }, [L, calibration, exercise, origin, rawFrames, result, runAnalysis]);
+
+  const handlePlCommands = useCallback(() => {
+    const phaseNow: PlCompetitionPhase = !frame
+      ? 'HOLD_START'
+      : frame.phasePct < 5
+        ? 'HOLD_START'
+        : frame.phasePct < 45
+          ? 'DESCENDING'
+          : frame.phasePct < 55
+            ? 'PAUSE'
+            : frame.phasePct < 92
+              ? 'ASCENDING'
+              : 'LOCKOUT';
+    const plan = planPlCompetitionCommands(exercise.slug, phaseNow, {
+      barVyMps: frame ? Math.abs(frame.barVyMps) : 0,
+      locale,
+    });
+    setPlPlan(plan);
+    if (plan.speakQueue.length > 0) {
+      speakCueQueue(plan.speakQueue, { lang: liveCueSpeakLang(locale) });
+    }
+  }, [exercise.slug, frame, locale]);
+
+  const filteredSessions = useMemo(
+    () => (archiveFilter === 'current' ? sessions.filter((s) => s.lift === hubStageLift) : sessions),
+    [archiveFilter, hubStageLift, sessions],
+  );
+
   // Новый разбор/демо/ручная правка меняют трек (result) — слой What-If и якорь сбрасываем,
   // чтобы правки от прошлого ролика не применялись к чужому PTS/кадру молча.
   // useLayoutEffect — сброс до отрисовки кадра (без одного кадра со старыми правками на новом треке).
@@ -2139,6 +2781,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     if (lastWhatIfResultRef.current === result) return;
     lastWhatIfResultRef.current = result;
     resetWhatIf();
+    setFloorLineY(null);
+    setPlPlan(null);
   }, [result, resetWhatIf]);
 
   const changeWhatIfScope = useCallback(
@@ -2173,17 +2817,138 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   );
 
   const handleWhatIfJointDrag = useCallback(
-    (joint: 'elbow' | 'knee' | 'hip', _side: 'L' | 'R', deltaDeg: number) => {
+    (joint: WhatIfDragJointKind, _side: 'L' | 'R', deltaDeg: number) => {
       if (!Number.isFinite(deltaDeg) || Math.abs(deltaDeg) < 0.05) return;
-      const key: WhatIfEditNumericKey =
-        joint === 'elbow' ? 'elbowFlexDeg' : joint === 'knee' ? 'kneeFlexDeg' : 'hipFlexDeg';
       const cur = whatIfEditsRef.current;
       const next: VideoWhatIfEdits = { ...cur };
+      const map: Partial<Record<WhatIfDragJointKind, WhatIfEditNumericKey>> = {
+        shoulder: 'shoulderFlexDeg',
+        elbow: 'elbowFlexDeg',
+        wrist: 'wristExtDeg',
+        hip: 'hipFlexDeg',
+        knee: 'kneeFlexDeg',
+        ankle: 'ankleFlexDeg',
+        torso: 'torsoLeanDeg',
+      };
+      const key = map[joint];
+      if (!key) return;
       (next as unknown as Record<WhatIfEditNumericKey, number>)[key] = cur[key] + deltaDeg;
       commitWhatIfEdits(next);
     },
     [commitWhatIfEdits],
   );
+
+  const handleWhatIfJointPointerDrag = useCallback(
+    (
+      joint: WhatIfDragJointKind,
+      side: 'L' | 'R',
+      targetNormX: number,
+      targetNormY: number,
+      frameDims: { width: number; height: number },
+    ) => {
+      if (!whatIfResult || !result) return;
+      const raw = rawFrames[Math.max(0, Math.min(rawFrames.length - 1, safeIdx))];
+      const dragRes = computeJointDragEdit(
+        whatIfResult.factPose,
+        whatIfEditsRef.current,
+        joint,
+        side,
+        targetNormX,
+        targetNormY,
+        {
+          width: frameDims.width,
+          height: frameDims.height,
+          cmPerPx: result.calibration?.cmPerPx > 0 ? result.calibration.cmPerPx : 0.25,
+          barFactPx: raw?.barPx ?? null,
+          plane: result.planeView,
+        },
+      );
+      commitWhatIfEdits(dragRes.edits);
+    },
+    [commitWhatIfEdits, rawFrames, result, safeIdx, whatIfResult],
+  );
+
+  const handleWhatIfBarOffsetDrag = useCallback(
+    (dxCm: number, dyCm: number) => {
+      if (!Number.isFinite(dxCm) || !Number.isFinite(dyCm)) return;
+      commitWhatIfEdits({ ...whatIfEditsRef.current, barOffsetXCm: dxCm, barOffsetYCm: dyCm });
+    },
+    [commitWhatIfEdits],
+  );
+
+  const handleWhatIfBarNodeDrag = useCallback(
+    (nodeIndex: number, dxCm: number, dyCm: number) => {
+      if (!Number.isFinite(dxCm) || !Number.isFinite(dyCm)) return;
+      const cur = whatIfEditsRef.current;
+      const existing = cur.barPathNodes ? [...cur.barPathNodes] : [];
+      const phasePct = [0, 25, 50, 75, 100][nodeIndex] ?? Math.max(0, Math.min(100, nodeIndex * 25));
+      const idx = existing.findIndex((n) => Math.abs(n.phasePct - phasePct) < 5);
+      if (idx >= 0) existing[idx] = { ...existing[idx], dxCm, dyCm };
+      else existing.push({ phasePct, dxCm, dyCm });
+      commitWhatIfEdits({ ...cur, barPathNodes: existing });
+    },
+    [commitWhatIfEdits],
+  );
+
+  const whatIfRetarget = useMemo(() => {
+    if (!whatIfResult || !isWhatIfEdited(whatIfEdits)) return null;
+    try {
+      return buildWhatIfRetarget(whatIfResult, rawFrames[safeIdx]?.worldLandmarks ?? null);
+    } catch {
+      return null;
+    }
+  }, [rawFrames, safeIdx, whatIfEdits, whatIfResult]);
+
+  const whatIfSetProfile = useMemo(() => {
+    if (!whatIfActive || !result || rawFrames.length === 0) return null;
+    try {
+      const inputs = rawFrames.map((r, i) => ({
+        frameIndex: i,
+        totalFrames: rawFrames.length,
+        tMs: r.tMs,
+        phasePct: result.frames[i]?.phasePct ?? 0,
+        width: r.width > 0 ? r.width : 360,
+        height: r.height > 0 ? r.height : 640,
+        cmPerPx: result.calibration?.cmPerPx > 0 ? result.calibration.cmPerPx : 0.25,
+        barPx: r.barPx ?? null,
+        landmarks: r.landmarks ?? null,
+      }));
+      return computeWhatIfSetProfile(inputs, whatIfEdits, {
+        scope: whatIfScope,
+        anchorFrameIndex: whatIfAnchorFrame ?? safeIdx,
+        anchorTMs: whatIfAnchorTms ?? rawFrames[safeIdx]?.tMs ?? 0,
+        exerciseSlug: exercise.slug,
+        sex: anthropometry.sex === 'FEMALE' ? 'FEMALE' : 'MALE',
+        bodyMassKg: anthropometry.bodyWeightKg > 0 ? anthropometry.bodyWeightKg : 80,
+        loadKg: analyzedLoadKg > 0 ? analyzedLoadKg : 0,
+        plane: result.planeView,
+      });
+    } catch {
+      return null;
+    }
+  }, [
+    analyzedLoadKg,
+    anthropometry.bodyWeightKg,
+    anthropometry.sex,
+    exercise.slug,
+    rawFrames,
+    result,
+    safeIdx,
+    whatIfActive,
+    whatIfAnchorFrame,
+    whatIfAnchorTms,
+    whatIfEdits,
+    whatIfScope,
+  ]);
+
+  const kineticChainLeaks = useMemo(() => {
+    if (!result) return [];
+    try {
+      return detectKineticChainLeaks(result.frames, result.defects, exercise);
+    } catch {
+      return [];
+    }
+  }, [exercise, result]);
 
   const exportWhatIfJson = useCallback(async () => {
     if (!whatIfResult) return;
@@ -2592,6 +3357,33 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             >
               {L('Жим · пауза')}
             </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label={L('Демо: становая тяга', 'Demo: deadlift')}
+              onClick={() => runDemo('deadlift')}
+              data-testid="biomech-video-demo-deadlift"
+            >
+              {L('Тяга', 'Deadlift')}
+            </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label={L('Демо: жим стоя (OHP)', 'Demo: standing OHP')}
+              onClick={() => runDemo('ohp')}
+              data-testid="biomech-video-demo-ohp"
+            >
+              OHP
+            </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label={L('Демо: тяга в наклоне', 'Demo: barbell row')}
+              onClick={() => runDemo('row')}
+              data-testid="biomech-video-demo-row"
+            >
+              {L('Тяга в накл.', 'Row')}
+            </button>
           </div>
           <div className="bv-tool-row">
             <label className="bv-inline-field">
@@ -2630,6 +3422,324 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         </div>
       </div>
 
+      {/* ── Единый 8-спортивный профиль + мост с диагностическими хабами (экс-VideoLabHub) ── */}
+      <div
+        data-testid="biomech-sport-bridge"
+        style={{ ...HUB_CARD, display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}
+      >
+        <div
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--bv-text, #e6f0ff)' }}>
+            {L('🎯 Вид спорта · мост с хабами (8 направлений)', '🎯 Sport profile · hub bridge (8 sports)')}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {returnTarget && (
+              <button
+                type="button"
+                data-testid="video-lab-return"
+                onClick={() => dispatchTrainingOpenTab({ tab: returnTarget.tab })}
+                style={HUB_PILL_ACTIVE}
+              >
+                ← {L('Вернуться в', 'Back to')} {returnTarget.label}
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="biomech-pro-stage-toggle"
+              aria-pressed={proStageOpen}
+              onClick={() => setProStageOpen((v) => !v)}
+              style={proStageOpen ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+            >
+              {proStageOpen
+                ? L('← Вернуться в CV + What-If + 3D', '← Back to CV + What-If + 3D')
+                : L('📐 PRO 8-спорт · ZNCC-трек блина', '📐 PRO 8-sport · ZNCC plate track')}
+            </button>
+          </div>
+        </div>
+
+        <div data-testid="video-lab-sports" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+          {HUB_SPORTS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              data-video-lab-sport={s.id}
+              aria-pressed={sport === s.id}
+              onClick={() => {
+                setSport(s.id);
+                let nextLift = selectedLift;
+                if (s.id === 'wl' && !HUB_WL_LIFTS.some((x) => x.id === selectedLift)) {
+                  nextLift = 'snatch';
+                  setSelectedLift('snatch');
+                }
+                if (
+                  (s.id === 'pl' || s.id === 'vbt' || s.id === 'ortho') &&
+                  !HUB_PL_LIFTS.some((x) => x.id === selectedLift)
+                ) {
+                  nextLift = 'squat';
+                  setSelectedLift('squat');
+                }
+                syncExerciseForHub(s.id, nextLift, smExercise);
+                setHubStatusMsg('');
+              }}
+              style={sport === s.id ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+            >
+              {s.icon} {locale === 'en' ? s.en : s.ru}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+          {(sport === 'pl' || sport === 'ortho') &&
+            HUB_PL_LIFTS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                aria-pressed={selectedLift === l.id}
+                onClick={() => {
+                  setSelectedLift(l.id);
+                  syncExerciseForHub(sport, l.id, smExercise);
+                }}
+                style={selectedLift === l.id ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {locale === 'en' ? l.en : l.ru}
+              </button>
+            ))}
+          {sport === 'vbt' &&
+            HUB_VBT_LIFTS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                aria-pressed={selectedLift === l.id}
+                onClick={() => {
+                  setSelectedLift(l.id);
+                  syncExerciseForHub(sport, l.id, smExercise);
+                }}
+                style={selectedLift === l.id ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {locale === 'en' ? l.en : l.ru}
+              </button>
+            ))}
+          {sport === 'wl' &&
+            HUB_WL_LIFTS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                aria-pressed={selectedLift === l.id}
+                onClick={() => {
+                  setSelectedLift(l.id);
+                  syncExerciseForHub(sport, l.id, smExercise);
+                }}
+                style={selectedLift === l.id ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {locale === 'en' ? l.en : l.ru}
+              </button>
+            ))}
+          {sport === 'bb' && (
+            <>
+              <button
+                type="button"
+                aria-pressed={bbView === 'front'}
+                onClick={() => setBbView('front')}
+                style={bbView === 'front' ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {L('Спереди (вальгус / таз)', 'Front (valgus / hip shift)')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={bbView === 'side'}
+                onClick={() => setBbView('side')}
+                style={bbView === 'side' ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {L('Сбоку (глубина / корпус / пятки)', 'Side (depth / torso / heels)')}
+              </button>
+            </>
+          )}
+          {sport === 'sm' &&
+            HUB_SM_EXERCISES.map((ex) => (
+              <button
+                key={ex.id}
+                type="button"
+                aria-pressed={smExercise === ex.id}
+                onClick={() => {
+                  setSmExercise(ex.id);
+                  syncExerciseForHub(sport, selectedLift, ex.id);
+                }}
+                style={smExercise === ex.id ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {locale === 'en' ? ex.en : ex.ru}
+              </button>
+            ))}
+          {sport === 'arm' &&
+            HUB_ARM_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={armMode === m.id}
+                onClick={() => setArmMode(m.id)}
+                style={armMode === m.id ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {locale === 'en' ? m.en : m.ru}
+              </button>
+            ))}
+          {sport === 'armlift' &&
+            HUB_ARMLIFT_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={armliftMode === m.id}
+                onClick={() => setArmliftMode(m.id)}
+                style={armliftMode === m.id ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {locale === 'en' ? m.en : m.ru}
+              </button>
+            ))}
+        </div>
+
+        <details>
+          <summary
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: 'var(--bv-cyan, #38bdf8)',
+              cursor: 'pointer',
+              minHeight: 44,
+              display: 'flex',
+              alignItems: 'center',
+            }}
+          >
+            🎯 {L('Как снимать', 'Camera guide')} (
+            {(() => {
+              const s = HUB_SPORTS.find((x) => x.id === sport);
+              return s ? (locale === 'en' ? s.en : s.ru) : sport;
+            })()}
+            )
+          </summary>
+          <div style={{ fontSize: 11.5, color: 'var(--bv-muted, #8fa6c5)', lineHeight: 1.45, marginTop: 4 }}>
+            {locale === 'en' ? HUB_CAMERA_GUIDE[sport].en : HUB_CAMERA_GUIDE[sport].ru}
+          </div>
+        </details>
+
+        {proStageOpen && (
+          <div data-testid="biomech-pro-stage-wrap">
+            <VideoAnalysisStage
+              lift={hubStageLift}
+              title={hubStageTitle}
+              subtitle={locale === 'en' ? HUB_CAMERA_GUIDE[sport].en : HUB_CAMERA_GUIDE[sport].ru}
+              captureLabel={L('Снять / открыть видео PRO', 'Capture / open PRO video')}
+              onAnalyzed={handleProAnalyzed}
+              testId="video-lab-stage"
+            />
+          </div>
+        )}
+
+        {hubStatusMsg && (
+          <div role="status" style={{ fontSize: 11.5, color: 'var(--bv-green, #34d399)', fontWeight: 700 }}>
+            {hubStatusMsg}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          {result && (
+            <button
+              type="button"
+              data-testid="biomech-hub-publish-cv"
+              onClick={handlePublishCvToHub}
+              style={HUB_PILL_ACTIVE}
+            >
+              → {L('Отправить CV-разбор в хаб', 'Publish CV analysis to hub')}
+            </button>
+          )}
+          <button type="button" data-testid="biomech-pl-commands" onClick={handlePlCommands} style={HUB_PILL_BASE}>
+            📣 {L('Команды ПЛ (Start/Press/Rack)', 'PL commands (Start/Press/Rack)')}
+          </button>
+          {sport === 'bb' && lastBbSummary && (
+            <>
+              <div style={{ fontSize: 11.5, color: 'var(--bv-muted, #8fa6c5)', width: '100%' }}>
+                {L('OHS-скрининг', 'OHS screening')} ({bbView === 'front' ? L('спереди', 'front') : L('сбоку', 'side')}
+                ): {bbPoseLines(lastBbSummary).join(' · ')}
+              </div>
+              {bbPoseHasPatch(lastBbSummary) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const patch = bbPoseScreeningPatch(lastBbSummary);
+                    applyVideoToBbHub(bbView, lastBbSummary, patch as unknown as Record<string, unknown>);
+                    setHubStatusMsg(
+                      L('✅ OHS-метрики отправлены в ББ-скрининг.', '✅ OHS metrics sent to BB screening.'),
+                    );
+                  }}
+                  style={HUB_PILL_ACTIVE}
+                >
+                  → {L('Отправить в ББ-скрининг', 'Send to BB screening')}
+                </button>
+              )}
+            </>
+          )}
+          {sport === 'sm' && (lastSmRows.length > 0 || lastSmSway != null) && (
+            <button
+              type="button"
+              onClick={() => {
+                applyVideoToStrongmanHub(lastSmRows, lastSmSway);
+                setHubStatusMsg(
+                  L('✅ Углы и качание отправлены в Стронг-хаб.', '✅ Angles and sway sent to Strongman hub.'),
+                );
+              }}
+              style={HUB_PILL_ACTIVE}
+            >
+              → {L('Отправить в Стронг-хаб', 'Send to Strongman hub')} ({lastSmRows.length}
+              {lastSmSway != null ? ` · ${lastSmSway} ${L('см', 'cm')}` : ''})
+            </button>
+          )}
+          {sport === 'arm' && lastArmSummary && (
+            <button
+              type="button"
+              onClick={() => {
+                applyVideoToArmHub(lastArmSummary);
+                setHubStatusMsg(L('✅ Углы отправлены в Арм-хаб.', '✅ Angles sent to Arm hub.'));
+              }}
+              style={HUB_PILL_ACTIVE}
+            >
+              → {L('Отправить в Арм-хаб', 'Send to Arm hub')} (L {lastArmSummary.left.elbow.min ?? '—'}–
+              {lastArmSummary.left.elbow.max ?? '—'}° · R {lastArmSummary.right.elbow.min ?? '—'}–
+              {lastArmSummary.right.elbow.max ?? '—'}°)
+            </button>
+          )}
+          {sport === 'armlift' && lastArmlift && (
+            <button
+              type="button"
+              onClick={() => {
+                applyVideoToArmliftingHub({
+                  videoWristDeg: lastArmlift.wristDeg != null ? String(lastArmlift.wristDeg) : undefined,
+                  videoParallelBad: lastArmlift.notParallel,
+                });
+                setHubStatusMsg(L('✅ Метрики отправлены в Армлифтинг-хаб.', '✅ Metrics sent to Armlifting hub.'));
+              }}
+              style={HUB_PILL_ACTIVE}
+            >
+              → {L('Отправить в Армлифтинг-хаб', 'Send to Armlifting hub')} ({lastArmlift.wristDeg ?? '—'}°)
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => dispatchTrainingOpenTab({ tab: HUB_DEFAULT_RETURN[sport].tab })}
+            style={HUB_PILL_BASE}
+          >
+            → {L('Открыть', 'Open')} {locale === 'en' ? HUB_DEFAULT_RETURN[sport].en : HUB_DEFAULT_RETURN[sport].ru}
+          </button>
+        </div>
+
+        {plPlan && plPlan.commands.length > 0 && (
+          <div
+            data-testid="biomech-pl-commands-plan"
+            style={{ fontSize: 11.5, color: 'var(--bv-amber, #f5b942)', fontWeight: 700 }}
+          >
+            {L('Команды ПЛ', 'PL commands')} ({plPlan.lift} · {plPlan.phase}):{' '}
+            {plPlan.commands.map((c) => `${c.command} @ ${c.atMs} ms`).join(' → ')}
+          </div>
+        )}
+      </div>
+
       {/* ── Рабочая сетка: сцена + инспектор ── */}
       <div className="bv-workspace">
         <BiomechanicsVideoStage
@@ -2648,13 +3758,21 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           nudgeX={nudgeX}
           nudgeY={nudgeY}
           onRunDemo={runDemo}
+          exerciseName={exerciseDisplayName(locale, exercise)}
+          onFloorLineChange={setFloorLineY}
+          kineticChainLeaks={kineticChainLeaks}
           whatIf={
             result && rawFrames.length > 0
               ? {
                   active: whatIfActive,
                   editedPose: whatIfResult?.editedPose ?? null,
                   ghostPose: whatIfResult?.factPose ?? null,
+                  edits: whatIfEdits,
                   onJointDrag: handleWhatIfJointDrag,
+                  onJointPointerDrag: handleWhatIfJointPointerDrag,
+                  onBarOffsetDrag: handleWhatIfBarOffsetDrag,
+                  onBarNodeDrag: handleWhatIfBarNodeDrag,
+                  live3dSynced: !!whatIfRetarget?.editedRetarget,
                 }
               : undefined
           }
@@ -2662,6 +3780,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           repScore={repAtFrame ? repAtFrame.rep.score : null}
           repIndex={repAtFrame ? repAtFrame.rep.repIndex + 1 : null}
           repCount={repAnalysis ? repAnalysis.reps.length : null}
+          repStatus={repAtFrame ? repAtFrame.rep.status : null}
+          repChecks={repAtFrame ? repAtFrame.rep.checks : null}
+          repCue={repAtFrame ? { ru: repAtFrame.rep.cueRu, en: repAtFrame.rep.cueEn } : null}
           speedMps={frame && Number.isFinite(frame.barVyMps) ? Math.abs(frame.barVyMps) : null}
         />
 
@@ -2828,8 +3949,45 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                     </div>
                   </div>
 
+                  {kineticChainLeaks.length > 0 && (
+                    <div className="bv-card" data-testid="biomech-kinetic-leaks">
+                      <div className="bv-card-title">
+                        {L('Утечки кинетической цепи', 'Kinetic chain leaks')} ({kineticChainLeaks.length})
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
+                        {kineticChainLeaks.map((lk) => (
+                          <div
+                            key={lk.id}
+                            style={{
+                              fontSize: 11.5,
+                              padding: '6px 8px',
+                              borderRadius: 8,
+                              borderWidth: 1,
+                              borderStyle: 'solid',
+                              borderColor: lk.severity === 'danger' ? 'rgba(248,113,113,0.45)' : 'rgba(245,185,66,0.4)',
+                              background: lk.severity === 'danger' ? 'rgba(248,113,113,0.1)' : 'rgba(245,185,66,0.08)',
+                            }}
+                          >
+                            <div style={{ fontWeight: 800 }}>
+                              {locale === 'en' ? lk.titleEn : lk.titleRu} ({lk.direction})
+                            </div>
+                            <div style={{ color: 'var(--bv-muted, #8fa6c5)' }}>
+                              {locale === 'en' ? lk.chainEn : lk.chainRu}
+                            </div>
+                            <div>→ {locale === 'en' ? lk.cueEn : lk.cueRu}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {repAnalysis && (
-                    <RepAnalysisCard analysis={repAnalysis} selectedRep={selectedRep} onSelectRep={selectRepAt} />
+                    <RepAnalysisCard
+                      analysis={repAnalysis}
+                      selectedRep={selectedRep}
+                      onSelectRep={selectRepAt}
+                      exerciseId={exercise.id}
+                    />
                   )}
                 </div>
               ) : (
@@ -3037,14 +4195,24 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       {simFrame && !liveActive && active && activeTab === 'scene3d' ? (
                         <Biomechanics3DView
                           simulation={simFrame}
-                          equipment={{ barPosition: 'HIGH_BAR' }}
+                          equipment={equipment ?? { barPosition: 'HIGH_BAR' }}
+                          exerciseSlug={exercise.slug}
+                          exercisePattern={exercise.kinematic_model.pattern}
+                          stanceWidth={equipment?.stanceWidth}
+                          loadSourceType={exercise.load_source.type}
+                          pulleyOriginCm={exercise.load_source.pulley_origin_cm ?? pulleyOriginCm}
+                          benchInclineDeg={equipment?.benchInclineDeg}
                           renderMode="COMBINED_3D_FORCES"
                           layerDepth={2}
                           showForces
                           showTrajectory={false}
-                          showGhost={false}
+                          showGhost={!!whatIfRetarget?.ghostRetarget}
                           cameraPreset={result.planeView === 'FRONTAL' ? 'FRONTAL' : 'SAGITTAL_LEFT'}
-                          retarget={frame.retarget ?? null}
+                          retarget={whatIfRetarget?.editedRetarget ?? frame.retarget ?? null}
+                          ghostRetarget={whatIfRetarget?.ghostRetarget ?? null}
+                          whatIfMuscleOverrides={
+                            whatIfRetarget && isWhatIfEdited(whatIfEdits) ? whatIfRetarget.muscleActivations : null
+                          }
                           active={active && !liveActive && activeTab === 'scene3d'}
                           height={320}
                         />
@@ -3116,6 +4284,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   frameIndex={safeIdx}
                   totalFrames={frameCount}
                   exerciseName={exerciseDisplayName(locale, exercise)}
+                  romZones={whatIfSetProfile?.romZones ?? null}
+                  kineticChainLeaks={kineticChainLeaks}
+                  live3dSynced={!!whatIfRetarget?.editedRetarget}
                 />
               ) : (
                 <div className="bv-empty" data-testid="biomech-video-whatif-empty">
@@ -3343,7 +4514,22 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             >
               +1 {L('кадр')}
             </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              onClick={handleSmartSetTrim}
+              disabled={!result || rawFrames.length < 4}
+              data-testid="biomech-smart-trim"
+              aria-label={L('Авто-обрезка подхода (Smart Set Detector)', 'Auto-trim set (Smart Set Detector)')}
+            >
+              ✂ {L('Авто-обрезка подхода', 'Auto-trim set')}
+            </button>
           </div>
+          {floorLineY !== null && (
+            <span className="bv-chip" data-testid="biomech-floor-line-badge">
+              {L('Пол:', 'Floor:')} {Math.round(floorLineY)} px
+            </span>
+          )}
           <div className="bv-tl-slider-wrap">
             <input
               type="range"
@@ -3659,6 +4845,170 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         </div>
       </div>
 
+      {/* ── Ручной ввод без видео и единый архив разборов (экс-VideoLabHub) ── */}
+      <div className="bv-secondary" data-testid="biomech-hub-archive-grid">
+        <details className="bv-card" data-testid="biomech-manual-entry-card">
+          <summary
+            style={{
+              fontSize: 12.5,
+              fontWeight: 800,
+              color: 'var(--bv-text, #e6f0ff)',
+              cursor: 'pointer',
+              minHeight: 44,
+              display: 'flex',
+              alignItems: 'center',
+            }}
+          >
+            ✍️ {L('Ввести вручную без видео (VBT / углы)', 'Manual entry without video (VBT / angles)')}
+          </summary>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+            <label style={{ fontSize: 11, color: 'var(--bv-muted, #8fa6c5)' }}>
+              {L('Скорость (м/с)', 'Velocity (m/s)')}{' '}
+              <input
+                type="number"
+                step="0.01"
+                value={manualVel}
+                onChange={(e) => setManualVel(e.target.value)}
+                placeholder="0.52"
+                className="bv-number"
+                style={{ width: 76, minHeight: 44 }}
+              />
+            </label>
+            <label style={{ fontSize: 11, color: 'var(--bv-muted, #8fa6c5)' }}>
+              {L('Локти (°)', 'Elbows (°)')}{' '}
+              <input
+                type="number"
+                value={manualElbow}
+                onChange={(e) => setManualElbow(e.target.value)}
+                placeholder="52"
+                className="bv-number"
+                style={{ width: 68, minHeight: 44 }}
+              />
+            </label>
+            <label style={{ fontSize: 11, color: 'var(--bv-muted, #8fa6c5)' }}>
+              {L('Хват (×)', 'Grip (×)')}{' '}
+              <input
+                type="number"
+                step="0.05"
+                value={manualGrip}
+                onChange={(e) => setManualGrip(e.target.value)}
+                placeholder="1.42"
+                className="bv-number"
+                style={{ width: 68, minHeight: 44 }}
+              />
+            </label>
+            <button
+              type="button"
+              data-testid="biomech-manual-apply"
+              onClick={handleManualHubApply}
+              style={HUB_PILL_ACTIVE}
+            >
+              {L('Применить', 'Apply')}
+            </button>
+          </div>
+        </details>
+
+        <div className="bv-card" data-testid="biomech-session-archive">
+          <div
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}
+          >
+            <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--bv-text, #e6f0ff)' }}>
+              🗂 {L('Архив видео-разборов', 'Video analysis archive')} ({filteredSessions.length})
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                aria-pressed={archiveFilter === 'all'}
+                onClick={() => setArchiveFilter('all')}
+                style={archiveFilter === 'all' ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {L('Все', 'All')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={archiveFilter === 'current'}
+                onClick={() => setArchiveFilter('current')}
+                style={archiveFilter === 'current' ? HUB_PILL_ACTIVE : HUB_PILL_BASE}
+              >
+                {L('Текущий вид', 'Current sport')}
+              </button>
+            </div>
+          </div>
+          {filteredSessions.length === 0 ? (
+            <div style={{ fontSize: 11.5, color: 'var(--bv-muted, #8fa6c5)', marginTop: 8 }}>
+              {L(
+                'Сохранённых разборов пока нет — снимите или выберите видео выше.',
+                'No saved analyses yet — capture or select a video above.',
+              )}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              {filteredSessions.slice(0, 12).map((s) => {
+                const d = new Date(s.ts);
+                const stamp = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+                return (
+                  <div
+                    key={s.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      padding: '6px 8px',
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderStyle: 'solid',
+                      borderColor: 'var(--bv-line, rgba(96,165,250,0.14))',
+                      background: 'rgba(5,11,22,0.45)',
+                      fontSize: 11.5,
+                    }}
+                  >
+                    <span style={{ color: 'var(--bv-muted, #8fa6c5)' }}>{stamp}</span>
+                    <span style={{ fontWeight: 800, color: 'var(--bv-text, #e6f0ff)' }}>{s.lift}</span>
+                    <span
+                      style={{
+                        color:
+                          s.score >= 85
+                            ? 'var(--bv-green, #34d399)'
+                            : s.score >= 65
+                              ? 'var(--bv-amber, #f5b942)'
+                              : 'var(--bv-red, #f87171)',
+                        fontWeight: 800,
+                      }}
+                    >
+                      {s.score}/100
+                    </span>
+                    {s.vmax != null && <span>vmax {s.vmax.toFixed(2)}</span>}
+                    {s.xLoopCm != null && (
+                      <span>
+                        xLoop {s.xLoopCm} {L('см', 'cm')}
+                      </span>
+                    )}
+                    {s.weightKg != null && (
+                      <span>
+                        {s.weightKg} {L('кг', 'kg')}
+                      </span>
+                    )}
+                    {s.note && <span style={{ color: 'var(--bv-cyan, #38bdf8)' }}>· {s.note}</span>}
+                    <button
+                      type="button"
+                      aria-label={L('Удалить разбор', 'Delete analysis')}
+                      onClick={() => {
+                        deleteVideoSession(s.id);
+                        setSessions(loadVideoSessions());
+                      }}
+                      style={{ ...HUB_PILL_BASE, marginLeft: 'auto', fontSize: 11, padding: '6px 12px' }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
       <footer className="bv-footer">
         <div className="bv-footer-note" data-testid="biomech-video-disclaimer">
           {L(
@@ -3725,11 +5075,30 @@ const RepAnalysisCard: React.FC<{
   analysis: RepSetAnalysis;
   selectedRep: number;
   onSelectRep: (index: number) => void;
-}> = ({ analysis, selectedRep, onSelectRep }) => {
+  exerciseId?: string;
+}> = ({ analysis, selectedRep, onSelectRep, exerciseId }) => {
   const { locale, L } = useBiomechT();
   const reps = analysis.reps;
   const safeSel = reps.length ? Math.max(0, Math.min(reps.length - 1, selectedRep)) : 0;
   const rep: RepAnalysis | null = reps.length ? reps[safeSel] : null;
+  const rep1: RepAnalysis | null = reps.length >= 2 ? reps[0] : null;
+  const goldenSession = useMemo(() => {
+    const g = getGoldenReference();
+    if (!g) return null;
+    const found = loadSessions().find((s) => s.id === g.sessionId);
+    if (!found) return null;
+    if (exerciseId && found.exercise_id !== exerciseId) return null;
+    let mcv: number | null = null;
+    try {
+      const vbt = JSON.parse(found.vbt_summary_json) as { meanConcentricVelocityMps?: unknown };
+      if (typeof vbt?.meanConcentricVelocityMps === 'number' && Number.isFinite(vbt.meanConcentricVelocityMps)) {
+        mcv = vbt.meanConcentricVelocityMps;
+      }
+    } catch {
+      mcv = null;
+    }
+    return { score: Math.round(found.total_score), mcv };
+  }, [exerciseId]);
   const profileTitle = locale === 'en' ? analysis.titleEn : analysis.titleRu;
   const anchorLabel = locale === 'en' ? analysis.anchorPoint.labelEn : analysis.anchorPoint.labelRu;
   const noteText = locale === 'en' ? analysis.noteEn : analysis.noteRu;
@@ -3890,6 +5259,83 @@ const RepAnalysisCard: React.FC<{
                   <b>{L('Главная повторяющаяся ошибка', 'Main recurring error')}:</b>{' '}
                   {locale === 'en' ? analysis.mainError.labelEn : analysis.mainError.labelRu} (×
                   {analysis.mainError.count}) · {locale === 'en' ? analysis.mainError.cueEn : analysis.mainError.cueRu}
+                </div>
+              )}
+
+              {analysis.fatigueSummary && analysis.fatigueSummary.repCount >= 2 && (
+                <div
+                  data-testid="biomech-fatigue-drift"
+                  style={{
+                    marginTop: 8,
+                    padding: '8px 10px',
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderStyle: 'solid',
+                    borderColor: analysis.fatigueSummary.degrading
+                      ? 'rgba(245,185,66,0.45)'
+                      : 'var(--bv-line, rgba(96,165,250,0.22))',
+                    background: analysis.fatigueSummary.degrading ? 'rgba(245,185,66,0.08)' : 'rgba(13,26,46,0.55)',
+                    fontSize: 11.5,
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: 'var(--bv-text, #e6f0ff)' }}>
+                    {L('Дрейф утомления по повторам', 'Multi-rep fatigue drift')} ({analysis.fatigueSummary.repCount})
+                  </div>
+                  <div style={{ color: 'var(--bv-muted, #8fa6c5)', marginTop: 2 }}>
+                    {locale === 'en' ? analysis.fatigueSummary.noteEn : analysis.fatigueSummary.noteRu}
+                  </div>
+                </div>
+              )}
+
+              {rep1 && rep && (rep.repIndex > 0 || goldenSession) && (
+                <div
+                  data-testid="biomech-rep-compare"
+                  style={{
+                    marginTop: 8,
+                    padding: '8px 10px',
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderStyle: 'solid',
+                    borderColor: 'var(--bv-line, rgba(96,165,250,0.22))',
+                    background: 'rgba(13,26,46,0.6)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                    fontSize: 11.5,
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: 'var(--bv-cyan, #38bdf8)' }}>
+                    {rep.repIndex > 0
+                      ? L(
+                          `⇄ Сравнение: Повтор 1 vs Повтор ${rep.repIndex + 1}`,
+                          `⇄ Compare: Rep 1 vs Rep ${rep.repIndex + 1}`,
+                        )
+                      : L('⇄ Сравнение с эталоном', '⇄ Compare vs Golden Reference')}
+                  </div>
+                  {rep.repIndex > 0 && (
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', color: 'var(--bv-text, #e6f0ff)' }}>
+                      <span>
+                        {L('Балл', 'Score')}: {rep1.score ?? '—'} → {rep.score ?? '—'}
+                        {rep1.score != null && rep.score != null
+                          ? ` (${rep.score - rep1.score >= 0 ? '+' : ''}${rep.score - rep1.score})`
+                          : ''}
+                      </span>
+                      <span>
+                        {L('Пик. скорость', 'Peak speed')}: {fmtRepSpeed(rep1.timings.peakSpeedMps, locale)} →{' '}
+                        {fmtRepSpeed(rep.timings.peakSpeedMps, locale)} {L('м/с', 'm/s')}
+                      </span>
+                      <span>
+                        {L('Подъём', 'Pull')}: {fmtRepSeconds(rep1.timings.pullMs, locale)} →{' '}
+                        {fmtRepSeconds(rep.timings.pullMs, locale)} {L('с', 's')}
+                      </span>
+                    </div>
+                  )}
+                  {goldenSession && (
+                    <div style={{ color: 'var(--bv-muted, #8fa6c5)' }}>
+                      {L('Золотой эталон', 'Golden Reference')}: {goldenSession.score}/100
+                      {goldenSession.mcv != null ? ` · MCV ${goldenSession.mcv.toFixed(2)} ${L('м/с', 'm/s')}` : ''}
+                    </div>
+                  )}
                 </div>
               )}
             </>

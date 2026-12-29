@@ -63,6 +63,24 @@ export const WHATIF_UI_EN: Record<string, string> = {
   с: 's',
 
   // ── Подсказки и заголовки панели ──
+  'Гриф X': 'Bar X',
+  'Гриф Y': 'Bar Y',
+  Корпус: 'Torso',
+  '3D Ghost синхр.': '3D Ghost synced',
+  '3D Split-Screen готов': '3D Split-Screen ready',
+  'Зоны ROM · распределение нагрузки': 'ROM zones · load breakdown',
+  'Низ (0–33%)': 'Bottom (0–33%)',
+  'Середина (34–66%)': 'Mid (34–66%)',
+  'Верх (67–100%)': 'Top (67–100%)',
+  'Диагностика кинетической цепи': 'Kinetic chain leak diagnosis',
+  'Доступно во вкладке «3D Split-Screen» — правки углов мгновенно вращают 3D Ghost и обновляют Heatmap.':
+    'Available in “3D Split-Screen” — angle edits rotate the 3D Ghost and update the Heatmap live.',
+  'Нет утечек цепи': 'No chain leaks detected',
+  'Ключевые регионы · быстрый сдвиг': 'Key regions · quick nudge',
+  'Нажмите на сустав, корпус или гриф на видео — перетаскивание обновляет углы, дугу и 3D Ghost.':
+    'Drag any joint, torso, or bar on the video — angles, live arc, and 3D Ghost update immediately.',
+  'Хэндлы всех суставов (плечо/локоть/кисть/ТБС/колено/голеностоп), корпуса, грифа и узлов сплайна на сцене перетаскиваются мышью или касанием; дуга и лупа 2× показывают точный угол в реальном времени.':
+    'Handles for all joints (shoulder/elbow/wrist/hip/knee/ankle), torso, bar, and spline nodes drag directly with mouse or touch; the live arc and 2× loupe show the exact angle in real time.',
   'Хэндлы локтей/коленей/ТБС на сцене перетаскиваются мышью или касанием (+ = сгибание); те же углы доступны слайдерами ниже и с клавиатуры.':
     'The elbow/knee/hip handles on the stage can be dragged with mouse or touch (+ = flexion); the same angles are available via the sliders below and from the keyboard.',
   'Траектория грифа · сплайн 3 узла': 'Bar path · 3-node spline',

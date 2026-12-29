@@ -28,12 +28,16 @@ import {
   SYNTH_HEIGHT,
   SYNTH_WIDTH,
   generateBenchTrack,
+  generateDeadliftTrack,
   generateFrontalSquatTrack,
+  generateOhpTrack,
+  generateRowTrack,
   generateSmartSetSamples,
   generateSquatTrack,
   makeDiscFrames,
   makeDiscImageData,
 } from '../synthetic-tracks';
+import { smartSetDetector as smartSetDetectorFromIndex } from '../index';
 import { getExerciseBySlug } from '../exercises';
 import { computeJointAngles } from '../kinematics';
 import { defaultAnthropometry } from '../anthropometry';
@@ -189,6 +193,88 @@ describe('CV utilities: calibration, ROI, spline, validity matrix, Smart Set Det
     expect(range.endMs - range.startMs).toBeGreaterThanOrEqual(8000);
     const capped = smartSetDetector(samples, { maxDurationMs: 5000 });
     expect(capped.endMs - capped.startMs).toBeLessThanOrEqual(5000);
+    // Re-export из index.ts + snapToPts сохраняет точные PTS исходных кадров.
+    expect(smartSetDetectorFromIndex).toBe(smartSetDetector);
+    const snapped = smartSetDetectorFromIndex(samples, { maxDurationMs: 60000, snapToPts: true });
+    const ptsSet = new Set(samples.map((s) => s.tMs));
+    expect(ptsSet.has(snapped.startMs)).toBe(true);
+    expect(ptsSet.has(snapped.endMs)).toBe(true);
+    expect(snapped.startFrameIndex).toBeGreaterThanOrEqual(0);
+    expect(snapped.endFrameIndex).toBeGreaterThan(snapped.startFrameIndex as number);
+    expect(samples[snapped.startFrameIndex as number].tMs).toBe(snapped.startMs);
+    expect(samples[snapped.endFrameIndex as number].tMs).toBe(snapped.endMs);
+  });
+});
+
+describe('new deterministic demo tracks: Deadlift, OHP, multi-rep Row (docs/2)', () => {
+  it('generateDeadliftTrack: deterministic 2-rep hinge with worldLandmarks and valid CV analysis', () => {
+    const a = generateDeadliftTrack({ variant: 'ideal', reps: 2, fps: 15 });
+    const b = generateDeadliftTrack({ variant: 'ideal', reps: 2, fps: 15 });
+    expect(a.frames.length).toBe(b.frames.length);
+    expect(a.frames[0].barPx).toEqual(b.frames[0].barPx);
+    expect(a.frames[0].worldLandmarks?.length).toBe(33);
+    const deadliftEx = getExerciseBySlug('conventional_deadlift')!;
+    const res = analyzeVideoSamples(a.frames, {
+      exercise: deadliftEx,
+      anthropometry: ANTHRO,
+      loadKg: 140,
+      discipline: 'POWERLIFTING',
+      plane: 'SAGITTAL',
+      calibration: { mode: 'height', pixelHeight: 400 },
+    });
+    expect(res.frames.length).toBe(a.frames.length);
+    expect(res.score.total).toBeGreaterThan(30);
+    expect(res.repAnalysis?.profileId).toBe('barbell_deadlift_conventional');
+  });
+
+  it('generateOhpTrack: deterministic 2-rep overhead press with vertical bar travel', () => {
+    const track = generateOhpTrack({ variant: 'ideal', reps: 2, fps: 15 });
+    expect(track.frames.length).toBeGreaterThan(40);
+    expect(track.frames[0].worldLandmarks?.length).toBe(33);
+    const ys = track.barCmTruth.map((p) => p.yCm);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(35);
+    const ohpEx = getExerciseBySlug('overhead_press_standing')!;
+    const res = analyzeVideoSamples(track.frames, {
+      exercise: ohpEx,
+      anthropometry: ANTHRO,
+      loadKg: 60,
+      discipline: 'BODYBUILDING',
+      plane: 'SAGITTAL',
+      calibration: { mode: 'height', pixelHeight: 400 },
+    });
+    expect(res.vbt.reps.length).toBeGreaterThanOrEqual(1);
+    expect(res.score.total).toBeGreaterThan(20);
+  });
+
+  it('generateRowTrack: 3-rep T-Bar Row showcases 4 phases, 8 scoring rules, fatigueDrift and fast_lowering cue', () => {
+    const ideal = generateRowTrack({ variant: 'ideal', reps: 3, fps: 30 });
+    expect(ideal.frames.length).toBeGreaterThan(150);
+    const rowEx = { ...BENCH, slug: 't_bar_row', name_ru: 'Тяга Т-грифа' };
+    const res = analyzeVideoSamples(ideal.frames, {
+      exercise: rowEx,
+      anthropometry: ANTHRO,
+      loadKg: 80,
+      discipline: 'BODYBUILDING',
+      plane: 'SAGITTAL',
+      calibration: { mode: 'height', pixelHeight: 400 },
+    });
+    expect(res.repAnalysis?.profileId).toBe('t_bar_row');
+    expect(res.repAnalysis?.reps.length).toBeGreaterThanOrEqual(2);
+    expect(res.repAnalysis?.reps[0].checks).toHaveLength(8);
+    expect(res.repAnalysis?.reps[0].phases.map((p) => p.phase)).toEqual(['lower', 'stretch', 'pull', 'squeeze']);
+    expect(res.repAnalysis?.fatigueDrift.length).toBe(res.repAnalysis?.reps.length);
+
+    const fast = generateRowTrack({ variant: 'fast_lowering', reps: 2, fps: 30 });
+    const fastRes = analyzeVideoSamples(fast.frames, {
+      exercise: rowEx,
+      anthropometry: ANTHRO,
+      loadKg: 80,
+      discipline: 'BODYBUILDING',
+      plane: 'SAGITTAL',
+      calibration: { mode: 'height', pixelHeight: 400 },
+    });
+    expect(fastRes.repAnalysis?.reps.length).toBeGreaterThanOrEqual(1);
+    expect(fastRes.repAnalysis?.mainRecurringError?.ruleId).toBe('loweringMs');
   });
 });
 
