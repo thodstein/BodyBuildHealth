@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { render, fireEvent, screen } from '@testing-library/react';
 import { QualityActions } from '../QualityActions';
 import { composeQualityScoreV2 } from '../../../../engines/quality-score-v2.engine';
+
+afterEach(() => {
+  try {
+    localStorage.removeItem('he_quality_history_v1');
+  } catch {
+    /* ignore */
+  }
+});
 
 const BASE = {
   score: 78,
@@ -80,7 +88,9 @@ describe('QualityActions — P6 smoke', () => {
   it('сводка S3+S4+V2 и split-кнопка', () => {
     const { container } = render(
       <QualityActions
-        {...PROPS} v2={V2} proDelta={-4}
+        {...PROPS}
+        v2={V2}
+        proDelta={-4}
         splitCandidates={[{ muscle: 'chest', weeklySets: 18, frequency: 1 }]}
       />,
     );
@@ -95,5 +105,97 @@ describe('QualityActions — P6 smoke', () => {
   it('split без кандидатов — disabled', () => {
     const { container } = render(<QualityActions {...PROPS} v2={V2} splitCandidates={[]} />);
     expect((container.querySelector('[data-q="fix-split"]') as HTMLButtonElement)?.disabled).toBe(true);
+  });
+
+  it('сравнение снапшотов: таблица ProgramCompare A/B, дельты и обмен A↔B', () => {
+    const snaps = [
+      {
+        id: 's1',
+        ts: 1767000000000,
+        programId: 'p1',
+        title: 'Программа Альфа',
+        division: 'bb',
+        score: 70,
+        grade: 'B',
+        v2Score: null,
+        perMuscle: [
+          { muscle: 'chest', peakSets: 10, status: 'ok' },
+          { muscle: 'back', peakSets: 20, status: 'over' },
+        ],
+      },
+      {
+        id: 's2',
+        ts: 1767100000000,
+        programId: 'p1',
+        title: 'Программа Бета',
+        division: 'bb',
+        score: 82,
+        grade: 'A',
+        v2Score: null,
+        perMuscle: [
+          { muscle: 'chest', peakSets: 12, status: 'ok' },
+          { muscle: 'back', peakSets: 16, status: 'ok' },
+        ],
+      },
+    ];
+    localStorage.setItem('he_quality_history_v1', JSON.stringify(snaps));
+    const { container } = render(<QualityActions {...PROPS} v2={V2} />);
+    expect(container.querySelector('[data-q="q-compare-table"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Снапшот A' }));
+    fireEvent.click(screen.getByText('Программа Альфа · 70'));
+    fireEvent.click(screen.getByRole('button', { name: 'Снапшот B' }));
+    fireEvent.click(screen.getByText('Программа Бета · 82'));
+
+    const wrap = container.querySelector('[data-q="q-compare-table"]');
+    expect(wrap).not.toBeNull();
+    const table = wrap!.querySelector('table[aria-label="Сравнение программ A и B"]');
+    expect(table).not.toBeNull();
+    const text = table!.textContent || '';
+    expect(text).toContain('Программа Альфа');
+    expect(text).toContain('Программа Бета');
+    expect(text).toContain('70 / 100');
+    expect(text).toContain('82 / 100');
+    expect(text).toContain('A больше на 4'); // back: 20 → 16
+    expect(text).toContain('A меньше на 2'); // chest: 10 → 12
+
+    fireEvent.click(screen.getByRole('button', { name: 'Поменять A/B' }));
+    const swapped = container.querySelector('[data-q="q-compare-table"] table')!.textContent || '';
+    expect(swapped).toContain('A · Программа Бета');
+    expect(swapped).toContain('B · Программа Альфа');
+    localStorage.removeItem('he_quality_history_v1');
+  });
+
+  it('битый снимок без perMuscle и полей: выбор A/B не бросает исключение и таблица рендерится', () => {
+    const snaps = [
+      { id: 'broken1', programId: 'p1', title: 'Старый снимок', score: 60 },
+      {
+        id: 'broken2',
+        ts: 1767100000000,
+        programId: 'p1',
+        title: 'Без мышц',
+        division: 'pl',
+        score: 55,
+        perMuscle: null,
+      },
+    ];
+    localStorage.setItem('he_quality_history_v1', JSON.stringify(snaps));
+    const { container } = render(<QualityActions {...PROPS} v2={V2} />);
+    expect(container.querySelector('[data-q="q-history"]')?.textContent).toContain('Старый снимок');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Снапшот A' }));
+    fireEvent.click(screen.getByText('Старый снимок · 60'));
+    fireEvent.click(screen.getByRole('button', { name: 'Снапшот B' }));
+    fireEvent.click(screen.getByText('Без мышц · 55'));
+
+    const wrap = container.querySelector('[data-q="q-compare-table"]');
+    expect(wrap).not.toBeNull();
+    const table = wrap!.querySelector('table[aria-label="Сравнение программ A и B"]');
+    expect(table).not.toBeNull();
+    const text = table!.textContent || '';
+    expect(text).toContain('Старый снимок');
+    expect(text).toContain('Без мышц');
+    expect(text).toContain('60 / 100');
+    expect(text).toContain('55 / 100');
   });
 });

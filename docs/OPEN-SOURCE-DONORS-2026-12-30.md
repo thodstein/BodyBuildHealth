@@ -10,6 +10,10 @@
 > `docs/TRAINING-INTELLIGENCE-STUDIOS-RESEARCH-2026-12-30.md` (19 тренировочных доноров, 29–30.12)
 > и `docs/TRAINING-EXTERNAL-SOURCES-ANALYSIS-PLAN-2026-12-25.md` (медиа/данные упражнений).
 > **Что внедрено в этой волне:** см. §13 и отчёт `docs/DONORS-WAVE-2026-12-30.md`.
+> **Продолжение (волна 2, 30.12.2026):** каталог новых доноров и разбор открытого кода —
+> `docs/OPEN-SOURCE-DONORS-WAVE2-2026-12-30.md`; внедрённое — `docs/DONORS-WAVE2-2026-12-30.md`
+> (каталог v2 + прескрипция в студии «Упражнение», `ProgramCompare` для снимков качества,
+> локальный MCP-сервер `tools/bb-mcp`).
 
 ## 1. Тренировки, планирование, сила, питание (трекеры/планировщики)
 
@@ -155,6 +159,9 @@
 
 1. **AI-коуч BYOK / локальный Ollama** (gymcoach/IronM/GL-APP/openGym) — опционально, офлайн-first, с подтверждением изменений.
 2. **MCP-сервер своих данных** (hevy-mcp / MCP TS SDK) — чтение дневника/планов внешними ассистентами.
+   **✅ Сделано (волна 2, 30.12.2026):** `tools/bb-mcp` (read-only stdio MCP: `bbh_diary_summary`, `bbh_list_workouts`,
+   `bbh_weight_trend`, `bbh_list_measurements`, `bbh_search_exercises`; бэкап `he.diary.backup` v2 и каталог v2) —
+   см. `docs/DONORS-WAVE2-2026-12-30.md`.
 3. **PaddleOCR/RapidOCR** — табличные лабораторные бланки (дополнение к Tesseract).
 4. **Health Connect / Apple Health** расширенный импорт (openGym/gymcoach).
 5. **ExerciseDB / exercises-dataset / 3d-exercise-db** — опциональные медиа-пакеты (по budget `asset-sync`).

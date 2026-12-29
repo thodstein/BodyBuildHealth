@@ -25,10 +25,12 @@ import type { Exercise } from '../../../core/types';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 import ExerciseDetailPage from './ExerciseDetailPage';
 import CustomExerciseSheet from './CustomExerciseSheet';
+import { SkeletonLines } from './StudioKit';
 import { loadStrengthHistoryFromStorage } from '../../../engines/studios/strength-history.engine';
 import { saveCustomExercise } from '../../../engines/studios/custom-exercise-store';
 
 const LAB_STORE_KEY = 'he_exercise_lab_v1';
+const StudioExerciseV2 = React.lazy(() => import('./StudioExerciseV2'));
 
 function notifyLab(msg: string, kind: 'success' | 'warning' | 'info' = 'info') {
   try {
@@ -82,6 +84,7 @@ const ExerciseLabMerged: React.FC<{
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
+  const [v2Open, setV2Open] = useState(false);
   const [smartSwapMode, setSmartSwapMode] = useState<
     'none' | 'shoulder' | 'knee' | 'spine' | 'dumbbells' | 'no_machine'
   >('none');
@@ -266,6 +269,24 @@ const ExerciseLabMerged: React.FC<{
       notifyLab('Не удалось сохранить упражнение', 'warning');
     }
   };
+  if (v2Open) {
+    return (
+      <div
+        className="train-exlabmerged tstudio"
+        data-studio="exercise"
+        style={{
+          padding: '4px 0 18px',
+          color: 'var(--ts-text, var(--text, #f8fafc))',
+          maxWidth: 840,
+          margin: '0 auto',
+        }}
+      >
+        <React.Suspense fallback={<SkeletonLines label="Загрузка каталога v2" />}>
+          <StudioExerciseV2 onClose={() => setV2Open(false)} />
+        </React.Suspense>
+      </div>
+    );
+  }
   if (detailOpen && selectedEx) {
     return (
       <div
@@ -346,6 +367,9 @@ const ExerciseLabMerged: React.FC<{
           )}
           <button type="button" className="tstudio-btn" onClick={() => setCustomOpen(true)}>
             Своё упражнение
+          </button>
+          <button type="button" className="tstudio-btn" onClick={() => setV2Open(true)}>
+            Каталог v2
           </button>
           {onClose && (
             <button type="button" className="tstudio-btn" onClick={onClose}>

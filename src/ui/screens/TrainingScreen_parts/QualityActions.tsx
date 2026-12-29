@@ -27,6 +27,7 @@ import {
   type QualitySnapshot,
 } from './quality-hub-helpers';
 import { EditorPopupSelect } from './EditorPopup';
+import { ProgramCompare, type CompareProgramSide } from './StudioQualityExtras';
 
 export interface QualityActionsProps {
   programId: string;
@@ -93,9 +94,12 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
   const [flash, setFlash] = useState('');
   const flashTimerRef = useRef<number | null>(null);
 
-  useEffect(() => () => {
-    if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+    },
+    [],
+  );
 
   const say = (msg: string) => {
     setFlash(msg);
@@ -126,6 +130,25 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
     if (!a || !b) return null;
     return { a, b, ...compareQualitySnapshots(a, b) };
   }, [history, cmpA, cmpB]);
+
+  /**
+   * Снимок качества → сторона сравнения программ (L-Q3, `ProgramCompare`).
+   * В снимке есть только оценка и подходы по мышцам — остальные поля честно
+   * пустые («—»), а не выдуманные.
+   */
+  const cmpSide = (h: QualitySnapshot): CompareProgramSide => {
+    const title = typeof h.title === 'string' ? h.title : '';
+    const division = typeof h.division === 'string' ? h.division.toUpperCase() : '';
+    const dateText = Number.isFinite(h.ts) ? new Date(h.ts).toLocaleDateString('ru-RU') : '';
+    const perMuscle = Array.isArray(h.perMuscle) ? h.perMuscle : [];
+    return {
+      title: [title, division, dateText].filter(Boolean).join(' · '),
+      score: Number.isFinite(h.score) ? h.score : null,
+      muscles: perMuscle
+        .filter((m) => m && typeof m.muscle === 'string' && Number.isFinite(Number(m.peakSets)))
+        .map((m) => ({ name: ruMuscle(m.muscle), sets: Number(m.peakSets) })),
+    };
+  };
 
   const doSave = () => {
     const next = saveQualitySnapshot({
@@ -329,60 +352,78 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
       )}
 
       {/* Авто-лечение программы в 1 клик (предпросмотр + пакетное применение) */}
-      {(overMuscles.length > 0 || needsDeload || weakGroups.length > 0) && (() => {
-        const gain = Math.min(25, overMuscles.length * 4 + weakGroups.length * 3 + (needsDeload ? 6 : 0));
-        const estScore = Math.min(100, base.score + gain);
-        return (
-          <div
-            data-q="auto-fix-preview"
-            style={{
-              padding: '10px 12px',
-              borderRadius: 12,
-              background: 'linear-gradient(135deg, rgba(0,230,138,0.1), rgba(59,130,246,0.08))',
-              border: '1px solid rgba(0,230,138,0.32)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
-              flexWrap: 'wrap',
-            }}
-          >
-            <div style={{ flex: 1, minWidth: 180 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
-                🪄 Авто-лечение программы: {base.score} → ~{estScore}/100
-              </div>
-              <div style={{ fontSize: 10, color: '#fff', opacity: 0.9, lineHeight: 1.35 }}>
-                {[
-                  overMuscles.length ? `снизить перегруз (${overMuscles.length})` : '',
-                  needsDeload ? 'добавить делоад' : '',
-                  weakGroups.length ? `добить слабые (${weakGroups.length})` : '',
-                ].filter(Boolean).join(' · ')}
-              </div>
-            </div>
-            <button
-              type="button"
-              data-q="fix-all"
-              onClick={() => {
-                doSave();
-                let applied = 0;
-                if (overMuscles.length && sendQualityVolumeFix(overloadFix, `Авто-лечение: снизить до MAV (${overMuscles.map(ruMuscle).join(', ')})`)) applied++;
-                if (needsDeload && sendQualityDeloadFix('Авто-лечение: добавить делод ×0.6/RIR+2')) applied++;
-                if (weakGroups.length && sendQualityWeakpointsFix(weakGroups, `Авто-лечение: добить ${weakGroups.map(ruMuscle).join(', ')}`)) applied++;
-                say(applied > 0 ? `🪄 Применено пакетов: ${applied} (снимок «до» сохранён в истории)` : '⚠ Не удалось применить пакет');
-              }}
+      {(overMuscles.length > 0 || needsDeload || weakGroups.length > 0) &&
+        (() => {
+          const gain = Math.min(25, overMuscles.length * 4 + weakGroups.length * 3 + (needsDeload ? 6 : 0));
+          const estScore = Math.min(100, base.score + gain);
+          return (
+            <div
+              data-q="auto-fix-preview"
               style={{
-                ...BTN,
-                minHeight: 44,
-                border: '1px solid rgba(0,230,138,0.55)',
-                background: 'rgba(0,230,138,0.16)',
-                color: '#00e68a',
+                padding: '10px 12px',
+                borderRadius: 12,
+                background: 'linear-gradient(135deg, rgba(0,230,138,0.1), rgba(59,130,246,0.08))',
+                border: '1px solid rgba(0,230,138,0.32)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                flexWrap: 'wrap',
               }}
             >
-              🪄 Исправить всё
-            </button>
-          </div>
-        );
-      })()}
+              <div style={{ flex: 1, minWidth: 180 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
+                  🪄 Авто-лечение программы: {base.score} → ~{estScore}/100
+                </div>
+                <div style={{ fontSize: 10, color: '#fff', opacity: 0.9, lineHeight: 1.35 }}>
+                  {[
+                    overMuscles.length ? `снизить перегруз (${overMuscles.length})` : '',
+                    needsDeload ? 'добавить делоад' : '',
+                    weakGroups.length ? `добить слабые (${weakGroups.length})` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              </div>
+              <button
+                type="button"
+                data-q="fix-all"
+                onClick={() => {
+                  doSave();
+                  let applied = 0;
+                  if (
+                    overMuscles.length &&
+                    sendQualityVolumeFix(
+                      overloadFix,
+                      `Авто-лечение: снизить до MAV (${overMuscles.map(ruMuscle).join(', ')})`,
+                    )
+                  )
+                    applied++;
+                  if (needsDeload && sendQualityDeloadFix('Авто-лечение: добавить делод ×0.6/RIR+2')) applied++;
+                  if (
+                    weakGroups.length &&
+                    sendQualityWeakpointsFix(weakGroups, `Авто-лечение: добить ${weakGroups.map(ruMuscle).join(', ')}`)
+                  )
+                    applied++;
+                  say(
+                    applied > 0
+                      ? `🪄 Применено пакетов: ${applied} (снимок «до» сохранён в истории)`
+                      : '⚠ Не удалось применить пакет',
+                  );
+                }}
+                style={{
+                  ...BTN,
+                  minHeight: 44,
+                  border: '1px solid rgba(0,230,138,0.55)',
+                  background: 'rgba(0,230,138,0.16)',
+                  color: '#00e68a',
+                }}
+              >
+                🪄 Исправить всё
+              </button>
+            </div>
+          );
+        })()}
 
       {/* Фиксы в конструкторы */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -596,6 +637,18 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
               ))}
           </div>
         )}
+        {cmp && (
+          <div data-q="q-compare-table" style={{ marginTop: 8 }}>
+            <ProgramCompare
+              a={cmpSide(cmp.a)}
+              b={cmpSide(cmp.b)}
+              onSwap={() => {
+                setCmpA(cmpB);
+                setCmpB(cmpA);
+              }}
+            />
+          </div>
+        )}
       </div>
 
       {/* Экспорт */}
@@ -603,10 +656,20 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
         <button type="button" data-q="export-csv" onClick={doExportCsv} style={{ ...BTN, flex: 1, minWidth: 120 }}>
           📥 CSV
         </button>
-        <button type="button" data-q="export-html" onClick={() => doPrint(true)} style={{ ...BTN, flex: 1, minWidth: 120 }}>
+        <button
+          type="button"
+          data-q="export-html"
+          onClick={() => doPrint(true)}
+          style={{ ...BTN, flex: 1, minWidth: 120 }}
+        >
           📄 HTML
         </button>
-        <button type="button" data-q="export-print" onClick={() => doPrint(false)} style={{ ...BTN, flex: 1, minWidth: 120 }}>
+        <button
+          type="button"
+          data-q="export-print"
+          onClick={() => doPrint(false)}
+          style={{ ...BTN, flex: 1, minWidth: 120 }}
+        >
           🖨 Печать
         </button>
       </div>

@@ -432,7 +432,36 @@ function safeHistory(): QualitySnapshot[] {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr.filter((s) => s && typeof s.score === 'number' && typeof s.id === 'string');
+    const out: QualitySnapshot[] = [];
+    for (const item of arr) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const score = rec.score;
+      const id = rec.id;
+      if (typeof score !== 'number' || !Number.isFinite(score) || typeof id !== 'string') continue;
+      const perMuscle = Array.isArray(rec.perMuscle)
+        ? rec.perMuscle
+            .filter((m): m is Record<string, unknown> => !!m && typeof m === 'object')
+            .filter((m) => typeof m.muscle === 'string' && Number.isFinite(Number(m.peakSets)))
+            .map((m) => ({
+              muscle: m.muscle as string,
+              peakSets: Number(m.peakSets),
+              status: typeof m.status === 'string' ? m.status : '',
+            }))
+        : [];
+      out.push({
+        id,
+        ts: typeof rec.ts === 'number' && Number.isFinite(rec.ts) ? rec.ts : 0,
+        programId: typeof rec.programId === 'string' ? rec.programId : '',
+        title: typeof rec.title === 'string' ? rec.title : '',
+        division: rec.division === 'pl' ? 'pl' : 'bb',
+        score,
+        grade: typeof rec.grade === 'string' ? rec.grade : '',
+        v2Score: typeof rec.v2Score === 'number' && Number.isFinite(rec.v2Score) ? rec.v2Score : null,
+        perMuscle,
+      });
+    }
+    return out;
   } catch {
     return [];
   }
@@ -472,8 +501,21 @@ export function compareQualitySnapshots(
   a: Pick<QualitySnapshot, 'score' | 'perMuscle'>,
   b: Pick<QualitySnapshot, 'score' | 'perMuscle'>,
 ): { scoreDelta: number; muscleDelta: Array<{ muscle: string; a: number; b: number; delta: number }> } {
-  const am = new Map(a.perMuscle.map((m) => [m.muscle, m.peakSets]));
-  const bm = new Map(b.perMuscle.map((m) => [m.muscle, m.peakSets]));
+  const toMap = (list: unknown): Map<string, number> => {
+    const map = new Map<string, number>();
+    if (!Array.isArray(list)) return map;
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const row = item as { muscle?: unknown; peakSets?: unknown };
+      if (typeof row.muscle !== 'string') continue;
+      const sets = Number(row.peakSets);
+      if (!Number.isFinite(sets)) continue;
+      map.set(row.muscle, sets);
+    }
+    return map;
+  };
+  const am = toMap(a.perMuscle);
+  const bm = toMap(b.perMuscle);
   const keys = Array.from(new Set([...am.keys(), ...bm.keys()])).sort();
   return {
     scoreDelta: b.score - a.score,
