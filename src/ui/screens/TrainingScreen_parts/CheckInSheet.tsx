@@ -119,7 +119,9 @@ export function buildCheckInRecommendation(input: CheckInInput): CheckInRecommen
 
   // У autoRegulate нет отдельного маркера боли: боль 0–10 переводим в шкалу
   // усталости 0–100 (pain × 10), чтобы движок сам снизил объём/RIR. Жёсткое
-  // правило «боль ≥7 или DOMS ≥8 → отдых» остаётся на уровне рекомендации.
+  // правило «боль ≥7 или DOMS ≥8 → отдых» — эвристика приложения для
+  // рекомендации «сегодня отдых», НЕ медицинский порог из источника; при острой
+  // боли или травме пользователь направляется к врачу (см. restReasons).
   const fatigueForAutoReg = Math.max(0, Math.min(100, Math.max(base.fatigue, pain * 10)));
   const neutralAcwr = { ratio: 1, zone: 'optimal' as const };
   const autoReg = autoRegulate({
