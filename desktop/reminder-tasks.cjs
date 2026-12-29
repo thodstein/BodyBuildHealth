@@ -178,7 +178,16 @@ function buildSyncScript(specs, taskFolder = TASK_FOLDER) {
   const payload = Buffer.from(JSON.stringify(list), 'utf8').toString('base64');
   const lines = [
     "$ErrorActionPreference='Stop'",
-    `$specs = @(ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}'))) | Where-Object { $null -ne $_ })`,
+    // PowerShell 5.1: пайплайн пустого массива из ConvertFrom-Json ('[]')
+    // передаёт в Where-Object сам пустой массив одной строкой — разбираем
+    // результат вручную и отбрасываем null/массив/записи без имени.
+    '$specs = @()',
+    `$parsedSpecs = ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')))`,
+    'if ($null -ne $parsedSpecs) {',
+    '  foreach ($item in @($parsedSpecs)) {',
+    '    if ($null -ne $item -and -not ($item -is [array]) -and -not [string]::IsNullOrEmpty([string]$item.name)) { $specs += $item }',
+    '  }',
+    '}',
     '$expectedNames = @()',
     'foreach ($s in $specs) {',
     '  $expectedNames += [string]$s.name',

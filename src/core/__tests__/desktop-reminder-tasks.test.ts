@@ -374,6 +374,11 @@ describe('desktop reminder-tasks: чистые функции', () => {
     expect(empty).toContain('$expectedNames = @()');
     expect(extractPayload(empty)).toEqual([]);
     expect(empty).toContain('ConvertTo-Json');
+    // PS 5.1: пустой массив из ConvertFrom-Json нельзя гнать в пайплайн Where-Object
+    // (он передаёт сам массив одной записью) — разбор только через foreach.
+    expect(empty).toContain('$parsedSpecs = ConvertFrom-Json');
+    expect(empty).toContain('-not ($item -is [array])');
+    expect(empty).not.toContain('$specs = @(ConvertFrom-Json');
     // кастомная папка (экранирование одинарных кавычек)
     const custom = buildSyncScript([], "\\Heal'thEngine\\");
     expect(custom).toContain("-TaskPath '\\Heal''thEngine\\'");
@@ -867,4 +872,29 @@ describe('desktop reminder-tasks: PowerShell runner и синхронизаци�
     expect(defaultShouldRunTaskScheduler({ isTestProfile: false, env: { HE_DESKTOP_REMINDER_TASKS: '0' } })).toBe(true);
     expect(defaultShouldRunTaskScheduler()).toBe(true);
   });
+
+  it.skipIf(process.platform !== 'win32')(
+    '21. реальный PowerShell: пустой набор в изолированной папке — ok без ошибки имени задания; регистрация и снятие',
+    async () => {
+      const folder = `\\HealthEngineTest-${process.pid}-${Date.now()}\\`;
+      const empty = await runPowerShell(buildSyncScript([], folder), { timeoutMs: 30000 });
+      expect(empty.ok).toBe(true);
+      expect(parseSyncResult(empty.stdout)).toMatchObject({ ok: true, expected: 0, registered: 0, missing: [] });
+
+      const now = Date.now();
+      const specs = buildTaskSpecs(
+        [{ id: 7, kind: 'once', title: 'T', body: 'B', createdAt: now, atMs: now + 60 * 60 * 1000 }],
+        EXE_PATH,
+        now,
+      );
+      const created = await runPowerShell(buildSyncScript(specs, folder), { timeoutMs: 30000 });
+      expect(created.ok).toBe(true);
+      expect(parseSyncResult(created.stdout)).toMatchObject({ ok: true, expected: 1, registered: 1, missing: [] });
+
+      const cleared = await runPowerShell(buildSyncScript([], folder), { timeoutMs: 30000 });
+      expect(cleared.ok).toBe(true);
+      expect(parseSyncResult(cleared.stdout)).toMatchObject({ ok: true, expected: 0, registered: 0, missing: [] });
+    },
+    60000,
+  );
 });
