@@ -264,7 +264,7 @@ const LOAD_SECTIONS: StudioSectionDef[] = [
       'перегруз',
       'недогруз',
     ],
-    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    sports: ['bb', 'pl'],
     badgeKeys: ['quality_hub'],
     legacyModes: {
       quality_hub: {},
@@ -310,7 +310,7 @@ const LOAD_SECTIONS: StudioSectionDef[] = [
       'attempts',
       'шаринг программ',
     ],
-    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    sports: ['bb', 'pl', 'wl', 'sm'],
     badgeKeys: ['periodization_taper_hub'],
     legacyModes: {
       periodization_taper_hub: { mode: 'designer' },
@@ -385,7 +385,7 @@ const EXERCISE_SECTIONS: StudioSectionDef[] = [
       '3-1-1-0',
       'время под нагрузкой',
     ],
-    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    sports: ['bb', 'pl'],
     badgeKeys: ['tempo_hub'],
     legacyModes: { tempo_hub: {}, tempo: {} },
   },

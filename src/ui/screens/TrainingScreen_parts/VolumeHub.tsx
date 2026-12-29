@@ -19,6 +19,7 @@ import {
   roundToStep,
 } from './StudioVolumeExtras';
 import { ExplainSheet } from './StudioExplainSheet';
+import { PlatformExtrasSection } from './StudioPlatformExtras';
 import { effectiveVolumeByMuscle } from '../../../engines/volume-canonical.engine';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
 import { activeGymProfile, weightStepForExercise } from '../../../engines/gym-profile.engine';
@@ -409,6 +410,7 @@ export const VolumeHub: React.FC<{
         )}
       </div>
 
+      <PlatformExtrasSection onImported={() => setRowsEdited(true)} />
       <ExplainSheet open={explainTopic !== null} topic={explainTopic || ''} onClose={() => setExplainTopic(null)} />
       <WeightPickerSheet
         open={pickerOpen}

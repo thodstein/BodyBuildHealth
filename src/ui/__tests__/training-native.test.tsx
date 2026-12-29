@@ -118,12 +118,11 @@ describe('TrainingScreen native hero', () => {
     expect(container.querySelector('.train-inteldash')).not.toBeNull();
     // Двойной навигации нет: категорий-карточек зоны не рендерим.
     expect(container.querySelector('.tp-tabs-cats')).toBeNull();
-    // Уход в инструмент (старый id → резолвер → Студия нагрузки) и возврат.
-    const strengthBtn = Array.from(container.querySelectorAll('.train-inteldash button')).find((b) =>
-      (b.textContent || '').includes('1RM, VBT'),
-    ) as HTMLElement | undefined;
-    expect(strengthBtn).not.toBeUndefined();
-    fireEvent.click(strengthBtn as HTMLElement);
+    // Уход в студию из реестра (строка «Студия нагрузки») и возврат на дашборд.
+    expect(container.querySelector('[data-studio-row="load"]')).not.toBeNull();
+    const loadRowBtn = container.querySelector('[data-studio-row="load"] button') as HTMLElement | null;
+    expect(loadRowBtn).not.toBeNull();
+    fireEvent.click(loadRowBtn as HTMLElement);
     const back = (await screen.findAllByText(/← Все студии/, {}, { timeout: 5000 }))[0] as HTMLElement;
     expect(back).not.toBeNull();
     expect(container.querySelector('.tstudio[data-studio="load"]')).not.toBeNull();

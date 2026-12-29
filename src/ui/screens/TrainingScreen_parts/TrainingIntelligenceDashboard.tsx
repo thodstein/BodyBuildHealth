@@ -1,7 +1,11 @@
-/** TrainingIntelligenceDashboard.tsx — командный центр «Интеллект тренировки».
- *  Категории с цветными заголовками, живые KPI-бейджи на всех 16 хабах, блок «Умные действия сегодня»,
- *  фильтр по виду спорта, закрепление избранного (⭐), недавние хабы и экспорт «Отчёта атлета PRO». */
-import React, { useState, useMemo, useEffect } from 'react';
+/** TrainingIntelligenceDashboard.tsx — «Реестр студий» зоны «Интеллект тренировки».
+ *
+ * Направление «Тренировочный журнал мастера» (§5.3): 6 строк-студий из единого
+ * реестра training-studios.ts (2 frozen + 4 новых), живые показания, поиск по
+ * 12 разделам и keywords, избранное/недавние v2 (+ миграция v1), спорт-фильтр,
+ * «Умные действия» → студия/раздел. Дашборд — единственный реестр студий.
+ */
+import React, { useMemo, useState, useEffect } from 'react';
 import type { ManualResult } from './program-types';
 import type { WorkoutLog } from '../../../core/types';
 import type { TrainingTab } from './shared';
@@ -18,13 +22,29 @@ import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 import { copyOrShareText } from '../../../core/apk-share';
 import { localIsoDate } from '../../../core/local-date';
+import {
+  STUDIO_SECTION_COUNT,
+  STUDIO_TOTAL_COUNT,
+  legacyFavoriteToStudioKey,
+  parseStudioKey,
+  searchStudioIndex,
+  sectionsOfStudio,
+  studioById,
+  studioCardsModel,
+  studioKeyFor,
+  studioTabFor,
+  type SportFilter,
+  type StudioDef,
+  type StudioId,
+  type StudioSectionDef,
+  type StudioSectionId,
+} from './training-studios';
 
-const COLLAPSED_KEY = 'he_intel_dash_collapsed_v1';
-const RECENT_KEY = 'he_intel_dash_recent_v1';
-const FAVORITES_KEY = 'he_intel_dash_favorites_v1';
+const FAVORITES_KEY_V2 = 'he_intel_dash_favorites_v2';
+const RECENT_KEY_V2 = 'he_intel_dash_recent_v2';
+const FAVORITES_KEY_V1 = 'he_intel_dash_favorites_v1';
+const RECENT_KEY_V1 = 'he_intel_dash_recent_v1';
 const RU_TOOLS: readonly [string, string, string] = ['инструмент', 'инструмента', 'инструментов'];
-
-type SportFilter = 'all' | 'bb' | 'pl' | 'wl' | 'arm' | 'sm';
 
 const SPORT_FILTERS: Array<{ id: SportFilter; label: string }> = [
   { id: 'all', label: 'Все' },
@@ -34,6 +54,22 @@ const SPORT_FILTERS: Array<{ id: SportFilter; label: string }> = [
   { id: 'arm', label: 'Арм' },
   { id: 'sm', label: 'Стронг' },
 ];
+
+/** Представительский legacy-алиас раздела (через него goTab открывает нужный раздел/режим). */
+const SECTION_ALIAS: Record<StudioSectionId, string> = {
+  intelligence: 'intelligence_hub',
+  strength: 'strength_analysis',
+  volume: 'volume_hub',
+  quality: 'quality_hub',
+  periodization: 'periodization_taper_hub',
+  exercise: 'exercise_lab',
+  tempo: 'tempo_hub',
+  joints: 'joints_ortho',
+  metabolic: 'metabolic_hub',
+  protein_kidney: 'protein_kidney',
+  peri: 'peri',
+  mix: 'mix_hub',
+};
 
 interface Props {
   manualResult: ManualResult | null;
@@ -47,22 +83,6 @@ interface Props {
   onOpenTool: (tab: TrainingTab) => void;
 }
 
-interface ToolCard {
-  icon: string;
-  label: string;
-  desc: string;
-  tab: TrainingTab;
-  sports: SportFilter[];
-  badge?: HubBadge;
-}
-
-type Category = {
-  icon: string;
-  label: string;
-  color: string;
-  tools: ToolCard[];
-};
-
 function notifyToast(msg: string, kind: 'success' | 'warning' | 'info' = 'info') {
   try {
     (window as any).showToast?.(msg, kind);
@@ -71,33 +91,32 @@ function notifyToast(msg: string, kind: 'success' | 'warning' | 'info' = 'info')
   }
 }
 
+function readList(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function migrateList(primaryKey: string, legacyKey: string, limit: number): string[] {
+  const v2 = readList(primaryKey);
+  if (v2.length > 0) return v2.slice(0, limit);
+  const v1 = readList(legacyKey);
+  if (v1.length === 0) return [];
+  const mapped: string[] = [];
+  for (const t of v1) {
+    const k = legacyFavoriteToStudioKey(t);
+    if (k && !mapped.includes(k)) mapped.push(k);
+  }
+  return mapped.slice(0, limit);
+}
+
 export default function TrainingIntelligenceDashboard(p: Props) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
-    try {
-      const raw = localStorage.getItem(COLLAPSED_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
-  const [recentTabs, setRecentTabs] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(RECENT_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.slice(0, 3) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [favorites, setFavorites] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(FAVORITES_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.map(String) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [favorites, setFavorites] = useState<string[]>(() => migrateList(FAVORITES_KEY_V2, FAVORITES_KEY_V1, 8));
+  const [recentKeys, setRecentKeys] = useState<string[]>(() => migrateList(RECENT_KEY_V2, RECENT_KEY_V1, 5));
   const [sport, setSport] = useState<SportFilter>('all');
   const [search, setSearch] = useState('');
   const [tick, setTick] = useState(0);
@@ -119,23 +138,27 @@ export default function TrainingIntelligenceDashboard(p: Props) {
     };
   }, []);
 
-  const toggle = (label: string) =>
-    setCollapsed((prev) => {
-      const next = { ...prev, [label]: !prev[label] };
-      try {
-        localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
+  // Миграция v1→v2 при первом открытии (пишем сразу, чтобы не терять выбор).
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(FAVORITES_KEY_V2) && favorites.length > 0) {
+        localStorage.setItem(FAVORITES_KEY_V2, JSON.stringify(favorites));
       }
-      return next;
-    });
+      if (!localStorage.getItem(RECENT_KEY_V2) && recentKeys.length > 0) {
+        localStorage.setItem(RECENT_KEY_V2, JSON.stringify(recentKeys));
+      }
+    } catch {
+      /* приватный режим */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const toggleFavorite = (tabKey: string) => {
+  const toggleFavorite = (key: string) => {
     setFavorites((prev) => {
-      const exists = prev.includes(tabKey);
-      const next = exists ? prev.filter((x) => x !== tabKey) : [tabKey, ...prev].slice(0, 8);
+      const exists = prev.includes(key);
+      const next = exists ? prev.filter((x) => x !== key) : [key, ...prev].slice(0, 8);
       try {
-        localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+        localStorage.setItem(FAVORITES_KEY_V2, JSON.stringify(next));
       } catch {
         /* ignore */
       }
@@ -143,18 +166,41 @@ export default function TrainingIntelligenceDashboard(p: Props) {
     });
   };
 
-  const handleOpenTool = (tab: TrainingTab) => {
-    const key = String(tab);
-    setRecentTabs((prev) => {
-      const next = [key, ...prev.filter((x) => x !== key)].slice(0, 3);
+  const rememberRecent = (key: string) => {
+    setRecentKeys((prev) => {
+      const next = [key, ...prev.filter((x) => x !== key)].slice(0, 5);
       try {
-        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+        localStorage.setItem(RECENT_KEY_V2, JSON.stringify(next));
       } catch {
         /* ignore */
       }
       return next;
     });
-    p.onOpenTool(tab);
+  };
+
+  const openStudio = (studio: StudioDef | StudioId) => {
+    const def = typeof studio === 'string' ? studioById(studio) : studio;
+    if (!def) return;
+    const key = String(def.id);
+    rememberRecent(key);
+    p.onOpenTool(def.tab);
+  };
+
+  const openSection = (studio: StudioId, section: StudioSectionId) => {
+    const key = studioKeyFor(studio, section);
+    rememberRecent(key);
+    const alias = SECTION_ALIAS[section];
+    p.onOpenTool(alias as unknown as TrainingTab);
+  };
+
+  const openKey = (key: string) => {
+    const parsed = parseStudioKey(key);
+    if (!parsed) return;
+    if (parsed.section && sectionsOfStudio(parsed.studio).some((s) => s.id === parsed.section)) {
+      openSection(parsed.studio, parsed.section as StudioSectionId);
+    } else {
+      openStudio(parsed.studio);
+    }
   };
 
   const signals = useMemo(
@@ -164,172 +210,42 @@ export default function TrainingIntelligenceDashboard(p: Props) {
   const badges = useMemo(() => readHubBadgeMap(signals), [signals]);
   const dailyBrief = useMemo(() => buildIntelDailyBrief(signals), [signals]);
 
-  const categories: Category[] = useMemo(
-    () => [
-      {
-        icon: '📊',
-        label: 'Показатели',
-        color: 'var(--info, #1e90ff)',
-        tools: [
-          {
-            icon: '🏋️',
-            label: 'Сила',
-            desc: '1RM, VBT, нормативы, относительная сила, аналитика',
-            tab: 'strength_analysis',
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-            badge: badges.strength_analysis,
-          },
-          {
-            icon: '⚡',
-            label: 'Интеллект — единый пульт',
-            desc: 'Нагрузка → восстановление → авторегуляция → прогноз. Один расчёт, без дублей (ACWR/Banister + PRI + прогноз)',
-            tab: 'intelligence_hub' as any,
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-            badge: badges.intelligence_hub,
-          },
-          {
-            icon: '🦴',
-            label: 'Суставы и ортопедия',
-            desc: 'Единый инструмент: JSI теплокарта + анатомия риска + нагрузка + геометрия + недельный план + прехаб/FMS + замены',
-            tab: 'joints_ortho' as any,
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-            badge: badges.joints_ortho,
-          },
-          {
-            icon: '⚖️',
-            label: 'Метаболика',
-            desc: 'Вода/шаги/КБЖУ/жир/кортизол — с/без ААС, один снапшот (EFSA/Helms/Navy)',
-            tab: 'metabolic_hub' as any,
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-            badge: badges.metabolic_hub,
-          },
-        ],
-      },
-      {
-        icon: '🎯',
-        label: 'Качество и диагностика',
-        color: 'var(--accent-purple, #a78bfa)',
-        tools: [
-          {
-            icon: '🧬',
-            label: 'Биомеханика · Видео-студия · пучки',
-            desc: 'Единый хаб: 3D-симулятор (32 упражнения, PBR), Видео-студия (CV + 8 видов спорта + ZNCC + What-If + 3D Split-Screen), VBT, Safe Zone/Rehab, матчмейкер и архив',
-            tab: 'biomechanics_lab' as any,
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-            badge: badges.video_lab_hub,
-          },
-          {
-            icon: '⭐',
-            label: 'Качество',
-            desc: '0-100 + MEV/MAV/MRV, проверка программы и авто-лечение',
-            tab: 'quality_hub' as any,
-            sports: ['all', 'bb', 'pl'],
-            badge: badges.quality_hub,
-          },
-          {
-            icon: '🧭',
-            label: 'Студия диагностики',
-            desc: 'Единый маршрут: диагностика → причина → коррекция → упражнения → техника. 6 направлений: ББ, ПЛ·Движение, ТА, Стронг, Арм, Армлифтинг',
-            tab: 'diagnostic_studio' as any,
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-          },
-        ],
-      },
-      {
-        icon: '🛠',
-        label: 'Инструменты сборки',
-        color: 'var(--success, #2ed573)',
-        tools: [
-          {
-            icon: '📐',
-            label: 'Объём-хаб',
-            desc: 'Единый: MEV/MAV/MRV + тоннаж/КПШ + блины',
-            tab: 'volume_hub' as any,
-            sports: ['all', 'bb', 'pl', 'wl', 'sm'],
-            badge: badges.volume_hub,
-          },
-          {
-            icon: '🏋️',
-            label: 'Лаборатория упражнений',
-            desc: 'Каталог, биомеханика, умные замены под травму/зал',
-            tab: 'exercise_lab',
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-            badge: badges.exercise_lab,
-          },
-          {
-            icon: '⏱️',
-            label: 'Темп повторений',
-            desc: 'Эксцентрика/пауза/концентрика + аудио/вибро метроном TUT',
-            tab: 'tempo_hub' as any,
-            sports: ['all', 'bb', 'pl', 'arm'],
-            badge: badges.tempo_hub,
-          },
-        ],
-      },
-      {
-        icon: '⚕',
-        label: 'Периодизация',
-        color: 'var(--warning, #ffa502)',
-        tools: [
-          {
-            icon: '🔄',
-            label: 'Периодизация и тапер',
-            desc: 'Единый: дизайнер/прогрессия/шаблоны/трекер/делоад + тейпер Banister + сплиты',
-            tab: 'periodization_taper_hub' as any,
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-            badge: badges.periodization_taper_hub,
-          },
-        ],
-      },
-      {
-        icon: '💊',
-        label: 'Подготовка к тренировке',
-        color: 'var(--accent-pink, #f472b6)',
-        tools: [
-          {
-            icon: '🧪',
-            label: 'Миксы',
-            desc: 'Единый хаб: тренировочные (пред/интра/пост + контроль кофеина) + пресеты здоровья',
-            tab: 'mix_hub' as any,
-            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
-            badge: badges.mix_hub,
-          },
-        ],
-      },
-    ],
-    [badges],
-  );
+  const studios = useMemo(() => studioCardsModel(), []);
+  const q = search.trim();
+  const searchHits = useMemo(() => (q ? searchStudioIndex(q, sport) : []), [q, sport]);
+  const visibleStudios = useMemo(() => {
+    if (q) return [];
+    return studios
+      .map((studio) => {
+        if (studio.frozen) return { studio, sections: studio.sections };
+        const secs = studio.sections.filter((s) => sport === 'all' || s.sports.includes(sport));
+        return { studio, sections: secs };
+      })
+      .filter(({ studio, sections }) => studio.frozen || sections.length > 0);
+  }, [studios, q, sport]);
 
-  const allTools = useMemo(() => categories.flatMap((c) => c.tools), [categories]);
-  const favoriteCards = useMemo(
-    () => favorites.map((t) => allTools.find((x) => String(x.tab) === t)).filter(Boolean) as ToolCard[],
-    [favorites, allTools],
-  );
-  const recentCards = useMemo(
-    () => recentTabs.map((t) => allTools.find((x) => String(x.tab) === t)).filter(Boolean) as ToolCard[],
-    [recentTabs, allTools],
-  );
-
-  const q = search.trim().toLowerCase().replace(/ё/g, 'е');
-  const visibleCategories = useMemo(() => {
-    return categories
-      .map((cat) => ({
-        ...cat,
-        tools: cat.tools.filter((t) => {
-          const matchSport = sport === 'all' || t.sports.includes(sport);
-          const matchQuery = !q || `${t.label} ${t.desc} ${cat.label}`.toLowerCase().replace(/ё/g, 'е').includes(q);
-          return matchSport && matchQuery;
-        }),
-      }))
-      .filter((cat) => cat.tools.length > 0);
-  }, [q, sport, categories]);
+  const readingsFor = (studio: StudioDef): HubBadge[] => {
+    if (studio.frozen) {
+      const b = studio.id === 'biomechanics' ? badges.video_lab_hub : undefined;
+      return b ? [b] : [];
+    }
+    const out: HubBadge[] = [];
+    for (const sec of studio.sections) {
+      for (const key of sec.badgeKeys) {
+        const b = badges[key];
+        if (b && !out.some((x) => x.text === b.text)) out.push(b);
+      }
+      if (out.length >= 2) break;
+    }
+    return out.slice(0, 2);
+  };
 
   const handleExportAthleteReport = async (format: 'html' | 'text') => {
     try {
       if (format === 'text') {
         const text = buildAthleteProReportText(signals);
         const res = await copyOrShareText(text, 'Отчёт атлета PRO');
-        const msg = res === 'failed' ? '⚠️ Не удалось скопировать отчёт' : '📋 Отчёт атлета PRO скопирован';
+        const msg = res === 'failed' ? 'Не удалось скопировать отчёт' : 'Отчёт атлета PRO скопирован';
         setReportMsg(msg);
         notifyToast(msg, res === 'failed' ? 'warning' : 'success');
       } else {
@@ -337,7 +253,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
         const fileName = `athlete-pro-report-${localIsoDate()}.html`;
         if (isCapacitorNative()) {
           const ok = await saveTextFile(fileName, html);
-          const msg = ok ? `📥 ${fileName} сохранён` : '⚠️ Не удалось сохранить отчёт';
+          const msg = ok ? `${fileName} сохранён` : 'Не удалось сохранить отчёт';
           setReportMsg(msg);
           notifyToast(msg, ok ? 'success' : 'warning');
         } else {
@@ -350,151 +266,98 @@ export default function TrainingIntelligenceDashboard(p: Props) {
           a.click();
           a.remove();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
-          setReportMsg(`📥 ${fileName} выгружен`);
-          notifyToast(`📥 ${fileName} выгружен`, 'success');
+          setReportMsg(`${fileName} выгружен`);
+          notifyToast(`${fileName} выгружен`, 'success');
         }
       }
       window.setTimeout(() => setReportMsg(''), 3500);
     } catch {
-      setReportMsg('⚠️ Ошибка формирования отчёта');
+      setReportMsg('Ошибка формирования отчёта');
       window.setTimeout(() => setReportMsg(''), 3500);
     }
   };
 
   return (
     <div
-      className="train-inteldash ath-scope"
-      style={{ padding: '2px 0 20px', display: 'flex', flexDirection: 'column', gap: 10 }}
+      className="train-inteldash tstudio"
+      data-studio="load"
+      data-testid="training-intelligence-dashboard"
+      style={{ padding: '4px 0 20px', display: 'flex', flexDirection: 'column', gap: 12 }}
     >
-      <div
-        style={{
-          padding: '0 4px',
-          marginBottom: 2,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: 8,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ flex: 1, minWidth: 180 }}>
-          <h3 style={{ margin: '0 0 2px', fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-            ⚡ Интеллект тренировки
-          </h3>
-          <p
-            style={{ margin: 0, fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.35 }}
-          >
-            Командный центр: живые KPI всех 16 хабов, сигналы на сегодня и единый отчёт атлета
-          </p>
+      <header className="tstudio-masthead" style={{ paddingTop: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <h1 className="tstudio-title" style={{ marginTop: 0, fontSize: 'clamp(32px, 5vw, 44px)' }}>
+              Интеллект тренировки
+            </h1>
+            <p className="tstudio-lede" style={{ marginTop: 6 }}>
+              {STUDIO_TOTAL_COUNT} студий · {STUDIO_SECTION_COUNT} калькуляторов: диагностика, биомеханика, нагрузка,
+              упражнение, суставы, восстановление.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="tstudio-btn"
+              data-testid="intel-report-copy"
+              onClick={() => handleExportAthleteReport('text')}
+            >
+              Отчёт
+            </button>
+            <button
+              type="button"
+              className="tstudio-btn"
+              data-kind="primary"
+              data-testid="intel-report-html"
+              onClick={() => handleExportAthleteReport('html')}
+            >
+              Отчёт PRO
+            </button>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button
-            type="button"
-            data-testid="intel-report-copy"
-            onClick={() => handleExportAthleteReport('text')}
-            style={{
-              minHeight: 44,
-              padding: '8px 10px',
-              borderRadius: 'var(--ath-radius-sm, 10px)',
-              border: '1px solid var(--info, #1e90ff)',
-              background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
-              color: 'var(--info, #1e90ff)',
-              fontSize: 10,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            📋 Отчёт
-          </button>
-          <button
-            type="button"
-            data-testid="intel-report-html"
-            onClick={() => handleExportAthleteReport('html')}
-            style={{
-              minHeight: 44,
-              padding: '8px 10px',
-              borderRadius: 'var(--ath-radius-sm, 10px)',
-              border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
-              background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
-              color: 'var(--accent, #00e68a)',
-              fontSize: 10,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            📄 Отчёт PRO
-          </button>
-        </div>
-      </div>
-
-      {reportMsg && (
-        <div role="status" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)', padding: '0 4px' }}>
-          {reportMsg}
-        </div>
-      )}
+        {reportMsg && (
+          <div role="status" className="tstudio-small tstudio-muted" style={{ marginTop: 6 }}>
+            {reportMsg}
+          </div>
+        )}
+      </header>
 
       {/* Умные действия сегодня */}
       {!q && dailyBrief.length > 0 && (
-        <div
-          data-testid="intel-daily-brief"
-          style={{
-            borderRadius: 'var(--ath-radius, 14px)',
-            padding: 10,
-            background: 'var(--surface-1, #12161d)',
-            border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
-            boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-          }}
-        >
-          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)', letterSpacing: 0.3 }}>
-            ⚡ Умные действия сегодня
+        <section data-testid="intel-daily-brief" aria-label="Умные действия сегодня">
+          <div className="tstudio-worksheet-label-n" style={{ fontSize: 15, marginBottom: 4 }}>
+            Умные действия сегодня
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
-            {dailyBrief.map((sig) => {
-              const col =
-                sig.severity === 'critical'
-                  ? 'var(--danger, #ff4757)'
-                  : sig.severity === 'warning'
-                    ? 'var(--warning, #ffa502)'
-                    : 'var(--info, #1e90ff)';
+          <div
+            style={{ borderTop: '1px solid var(--ts-rule-strong, var(--border-strong, rgba(255, 255, 255, 0.16)))' }}
+          >
+            {dailyBrief.slice(0, 3).map((sig) => {
+              const tone = sig.severity === 'critical' ? 'danger' : sig.severity === 'warning' ? 'warn' : 'info';
               return (
                 <div
                   key={sig.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '8px 10px',
-                    borderRadius: 'var(--ath-radius-sm, 10px)',
-                    background: 'var(--surface-2, #181d26)',
-                    borderLeft: `3px solid ${col}`,
-                    flexWrap: 'wrap',
-                  }}
+                  className="tstudio-kv"
+                  style={{ gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'center' }}
                 >
-                  <span style={{ fontSize: 16 }}>{sig.icon}</span>
-                  <div style={{ flex: 1, minWidth: 140 }}>
-                    <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{sig.title}</div>
-                    <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.3 }}>
+                  <span>
+                    <span style={{ fontWeight: 650 }}>{sig.title}</span>
+                    <span className="tstudio-small tstudio-muted" style={{ display: 'block' }}>
                       {sig.detail}
-                    </div>
-                  </div>
+                    </span>
+                  </span>
                   <button
                     type="button"
-                    onClick={() => handleOpenTool(sig.targetTab as TrainingTab)}
-                    style={{
-                      minHeight: 44,
-                      padding: '8px 12px',
-                      borderRadius: 'var(--ath-radius-sm, 10px)',
-                      border: '1px solid var(--border-strong, rgba(255, 255, 255, 0.16))',
-                      background: 'var(--surface-1, #12161d)',
-                      color: col,
-                      fontSize: 10,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
+                    className="tstudio-btn"
+                    data-tone={tone}
+                    onClick={() => p.onOpenTool(sig.targetTab as TrainingTab)}
                   >
                     {sig.ctaLabel} →
                   </button>
@@ -502,369 +365,251 @@ export default function TrainingIntelligenceDashboard(p: Props) {
               );
             })}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Быстрый поиск по 16 хабам */}
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="🔎 Поиск хаба или калькулятора (1RM, VBT, ACWR, суставы…)"
-        aria-label="Поиск по хабам тренировок"
-        style={{
-          width: '100%',
-          minHeight: 48,
-          padding: '10px 12px',
-          borderRadius: 'var(--ath-radius-sm, 10px)',
-          border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-          background: 'var(--surface-2, #181d26)',
-          color: 'var(--text, #f8fafc)',
-          fontSize: 14,
-          boxSizing: 'border-box',
-          outline: 'none',
-        }}
-      />
-
-      {/* Фильтр по виду спорта */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Фильтр по виду спорта">
-        {SPORT_FILTERS.map((sf) => {
-          const active = sport === sf.id;
-          return (
+      {/* Поиск и спорт-фильтр */}
+      <div>
+        <input
+          type="search"
+          className="tstudio-input"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Поиск по студиям и калькуляторам: 1RM, DOTS, тоннаж, блины, TUT, JSI, КБЖУ, белок, почки, СКФ, до/после тренировки…"
+          aria-label="Поиск по студиям и калькуляторам"
+        />
+        <div className="tstudio-seg" role="group" aria-label="Фильтр по виду спорта" style={{ marginTop: 10 }}>
+          {SPORT_FILTERS.map((sf) => (
             <button
               key={sf.id}
               type="button"
-              aria-pressed={active}
+              className="tstudio-seg-tab"
+              aria-pressed={sport === sf.id}
               onClick={() => setSport(sf.id)}
-              style={{
-                minHeight: 44,
-                padding: '6px 12px',
-                borderRadius: 20,
-                border: active
-                  ? '1px solid var(--accent, #00e68a)'
-                  : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-                background: active ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-2, #181d26)',
-                color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
-                fontSize: 11,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
             >
               {sf.label}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
-      {/* Избранные хабы (⭐) */}
-      {!q && favoriteCards.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }} data-testid="intel-favorites">
-          <span style={{ fontSize: 10, color: 'var(--warning, #ffa502)', fontWeight: 800 }}>⭐ Избранные:</span>
-          {favoriteCards.map((t) => (
-            <button
-              key={`fav-${t.tab}`}
-              type="button"
-              onClick={() => handleOpenTool(t.tab)}
-              style={{
-                minHeight: 44,
-                padding: '6px 12px',
-                borderRadius: 20,
-                border: '1px solid var(--warn-soft, rgba(255, 165, 2, 0.14))',
-                background: 'var(--warn-soft, rgba(255, 165, 2, 0.14))',
-                color: 'var(--warning, #ffa502)',
-                fontSize: 11,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              {t.icon} {t.label}
-            </button>
-          ))}
+      {/* Избранное и недавние (v2) */}
+      {(favorites.length > 0 || recentKeys.length > 0) && !q && (
+        <div className="tstudio-row" aria-label="Избранное и недавние">
+          {favorites.length > 0 && (
+            <span className="tstudio-row" style={{ gap: 8 }}>
+              <span className="tstudio-small tstudio-muted">Избранное:</span>
+              {favorites.map((k) => {
+                const parsed = parseStudioKey(k);
+                const st = parsed ? studioById(parsed.studio) : null;
+                if (!st) return null;
+                const sec = parsed?.section ? sectionsOfStudio(st.id).find((s) => s.id === parsed.section) : null;
+                return (
+                  <button key={`fav-${k}`} type="button" className="tstudio-link" onClick={() => openKey(k)}>
+                    {st.title}
+                    {sec ? ` › ${sec.label}` : ''}
+                  </button>
+                );
+              })}
+            </span>
+          )}
+          {recentKeys.length > 0 && (
+            <span className="tstudio-row" style={{ gap: 8 }}>
+              <span className="tstudio-small tstudio-muted">Недавние:</span>
+              {recentKeys.map((k) => {
+                const parsed = parseStudioKey(k);
+                const st = parsed ? studioById(parsed.studio) : null;
+                if (!st) return null;
+                const sec = parsed?.section ? sectionsOfStudio(st.id).find((s) => s.id === parsed.section) : null;
+                return (
+                  <button key={`rec-${k}`} type="button" className="tstudio-link" onClick={() => openKey(k)}>
+                    {st.title}
+                    {sec ? ` › ${sec.label}` : ''}
+                  </button>
+                );
+              })}
+            </span>
+          )}
         </div>
       )}
 
-      {/* Недавние хабы */}
-      {!q && recentCards.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', fontWeight: 700 }}>
-            Недавние:
-          </span>
-          {recentCards.map((t) => (
-            <button
-              key={`recent-${t.tab}`}
-              type="button"
-              onClick={() => handleOpenTool(t.tab)}
-              style={{
-                minHeight: 44,
-                padding: '6px 12px',
-                borderRadius: 20,
-                border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
-                background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
-                color: 'var(--accent, #00e68a)',
-                fontSize: 11,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              {t.icon} {t.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {visibleCategories.length === 0 && (
-        <div
-          style={{
-            padding: 14,
-            borderRadius: 'var(--ath-radius, 14px)',
-            textAlign: 'center',
-            fontSize: 12,
-            color: 'var(--text-dim, rgba(248, 250, 252, 0.68))',
-            background: 'var(--surface-1, #12161d)',
-            border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-          }}
-        >
-          По запросу «{search}» хабы не найдены.
-        </div>
-      )}
-
-      {visibleCategories.map((cat) => {
-        const isCollapsed = !q && sport === 'all' && !!collapsed[cat.label];
-        return (
-          <div
-            key={cat.label}
-            style={{
-              borderRadius: 'var(--ath-radius, 14px)',
-              overflow: 'hidden',
-              background: 'var(--surface-1, #12161d)',
-              borderTop: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-              borderRight: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-              borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-              borderLeft: `3px solid ${cat.color}`,
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => toggle(cat.label)}
-              aria-expanded={!isCollapsed}
-              style={{
-                width: '100%',
-                minHeight: 44,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-                padding: '10px 12px',
-                cursor: 'pointer',
-                border: 'none',
-                textAlign: 'left',
-                background: isCollapsed ? 'var(--surface-1, #12161d)' : 'var(--surface-2, #181d26)',
-                borderBottom: isCollapsed ? 'none' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-                transition: 'all 0.2s ease',
-              }}
-            >
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                <span
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 'var(--ath-radius-sm, 10px)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: 'var(--surface-2, #181d26)',
-                    border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-                    fontSize: 14,
-                    flexShrink: 0,
-                  }}
-                >
-                  {cat.icon}
-                </span>
-                <span style={{ minWidth: 0 }}>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 800,
-                      color: cat.color,
-                      textTransform: 'uppercase',
-                      letterSpacing: 0.4,
-                      display: 'block',
-                      lineHeight: 1,
-                    }}
-                  >
-                    {cat.label}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 10,
-                      color: 'var(--text-muted, rgba(248, 250, 252, 0.58))',
-                      display: 'block',
-                      marginTop: 2,
-                    }}
-                  >
-                    {ruCount(cat.tools.length, RU_TOOLS)}
-                  </span>
-                </span>
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                <span
-                  style={{
-                    fontSize: 10,
-                    padding: '2px 7px',
-                    borderRadius: 20,
-                    background: isCollapsed
-                      ? 'var(--surface-subtle, rgba(255, 255, 255, 0.045))'
-                      : 'var(--surface-2, #181d26)',
-                    border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-                    color: isCollapsed ? 'var(--text-muted, rgba(248, 250, 252, 0.58))' : cat.color,
-                    fontWeight: 700,
-                  }}
-                >
-                  {cat.tools.length}
-                </span>
-                <span
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: 6,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: isCollapsed
-                      ? 'var(--surface-subtle, rgba(255, 255, 255, 0.045))'
-                      : 'var(--surface-2, #181d26)',
-                    border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
-                    color: isCollapsed ? 'var(--text-muted, rgba(248, 250, 252, 0.58))' : cat.color,
-                    fontSize: 10,
-                    transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.2s',
-                  }}
-                >
-                  {isCollapsed ? '▶' : '▼'}
-                </span>
-              </span>
-            </button>
-
-            {!isCollapsed && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, padding: '6px' }}>
-                {cat.tools.map((t) => {
-                  const key = String(t.tab);
-                  const isFav = favorites.includes(key);
-                  return (
-                    <div
-                      key={t.tab}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        borderRadius: 'var(--ath-radius-sm, 10px)',
-                        background: 'var(--surface-2, #181d26)',
-                        border: `1px solid ${isFav ? 'var(--warning, #ffa502)' : 'var(--border-subtle, rgba(255, 255, 255, 0.08))'}`,
-                        position: 'relative',
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleOpenTool(t.tab)}
-                        style={{
-                          flex: 1,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 3,
-                          padding: '10px 48px 10px 8px',
-                          minHeight: 44,
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          color: 'var(--text, #f8fafc)',
-                        }}
-                      >
-                        <div
-                          style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 1, flexWrap: 'wrap' }}
-                        >
-                          <span style={{ fontSize: 15 }}>{t.icon}</span>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: cat.color, lineHeight: 1.2 }}>
-                            {t.label}
-                          </span>
-                        </div>
-                        {t.badge && (
-                          <span
-                            style={{
-                              alignSelf: 'flex-start',
-                              fontSize: 10,
-                              fontWeight: 700,
-                              color: t.badge.color,
-                              padding: '1px 6px',
-                              borderRadius: 4,
-                              background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {t.badge.text}
-                          </span>
-                        )}
-                        <span
-                          style={{ fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.3 }}
-                        >
-                          {t.desc}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={isFav ? `Убрать ${t.label} из избранного` : `Закрепить ${t.label} в избранном`}
-                        aria-pressed={isFav}
-                        onClick={() => toggleFavorite(key)}
-                        style={{
-                          position: 'absolute',
-                          top: 2,
-                          right: 2,
-                          width: 44,
-                          minWidth: 44,
-                          minHeight: 44,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          color: isFav ? 'var(--warning, #ffa502)' : 'var(--text-faint, rgba(248, 250, 252, 0.48))',
-                          fontSize: 14,
-                        }}
-                      >
-                        {isFav ? '★' : '☆'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+      {/* Результаты поиска */}
+      {q && (
+        <section aria-label="Результаты поиска">
+          <div className="tstudio-worksheet-label-n" style={{ fontSize: 16, marginBottom: 6 }}>
+            Найдено: {searchHits.length}
           </div>
-        );
-      })}
+          {searchHits.length === 0 ? (
+            <p className="tstudio-small tstudio-muted">
+              Ничего не найдено. Попробуйте «1RM», «тоннаж», «блины», «TUT», «JSI», «белок», «почки», «СКФ», «до
+              тренировки».
+            </p>
+          ) : (
+            <div
+              style={{ borderTop: '1px solid var(--ts-rule-strong, var(--border-strong, rgba(255, 255, 255, 0.16)))' }}
+            >
+              {searchHits.slice(0, 30).map((hit) => {
+                const key = studioKeyFor(hit.studio, hit.section);
+                const isFav = favorites.includes(key);
+                return (
+                  <div
+                    key={`${hit.studio}-${hit.section}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '10px 0',
+                      borderBottom: '1px solid var(--ts-rule, var(--border-subtle, rgba(255, 255, 255, 0.08)))',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="tstudio-link"
+                      style={{ textDecoration: 'none' }}
+                      onClick={() => openSection(hit.studio, hit.section)}
+                    >
+                      <span>
+                        <b>
+                          {hit.studioTitle} › {hit.sectionLabel}
+                        </b>
+                        <span className="tstudio-small tstudio-muted" style={{ display: 'block' }}>
+                          {hit.sectionDesc}
+                        </span>
+                      </span>
+                    </button>
+                    <span style={{ flex: 1 }} />
+                    <button
+                      type="button"
+                      className="tstudio-btn"
+                      data-kind="ghost"
+                      aria-pressed={isFav}
+                      aria-label={isFav ? `Убрать ${hit.sectionLabel} из избранного` : `Закрепить ${hit.sectionLabel}`}
+                      onClick={() => toggleFavorite(key)}
+                    >
+                      {isFav ? '★' : '☆'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginTop: 2 }}>
-        {!p.manualResult && (
-          <button
-            type="button"
-            onClick={p.onBuildPlan}
-            style={{
-              gridColumn: '1 / -1',
-              minHeight: 44,
-              padding: '10px 12px',
-              borderRadius: 'var(--ath-radius-sm, 10px)',
-              cursor: 'pointer',
-              border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
-              background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
-              color: 'var(--accent, #00e68a)',
-              fontWeight: 700,
-              fontSize: 11,
-              textAlign: 'center',
-            }}
+      {/* Реестр студий */}
+      {!q && (
+        <section aria-label="Студии">
+          <div className="tstudio-worksheet-label-n" style={{ fontSize: 16, marginBottom: 4 }}>
+            Студии
+          </div>
+          <div
+            style={{ borderTop: '1px solid var(--ts-rule-strong, var(--border-strong, rgba(255, 255, 255, 0.16)))' }}
           >
-            → Построить план тренировок
-          </button>
-        )}
-      </div>
+            {visibleStudios.map(({ studio, sections }) => {
+              const readings = readingsFor(studio);
+              const favKey = String(studio.id);
+              const isFav = favorites.includes(favKey);
+              const secs = studio.frozen ? [] : sections;
+              return (
+                <div
+                  key={studio.id}
+                  className="studio-row tstudio-studio-row"
+                  data-studio-row={studio.id}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, 1fr) auto',
+                    gap: '8px 20px',
+                    padding: '18px 0',
+                    borderBottom: '1px solid var(--ts-rule, var(--border-subtle, rgba(255, 255, 255, 0.08)))',
+                    alignItems: 'start',
+                  }}
+                >
+                  <div>
+                    <button
+                      type="button"
+                      className="tstudio-link"
+                      style={{
+                        textDecoration: 'none',
+                        display: 'flex',
+                        alignItems: 'baseline',
+                        gap: 10,
+                        flexWrap: 'wrap',
+                        minHeight: 44,
+                        padding: 0,
+                      }}
+                      onClick={() => openStudio(studio)}
+                    >
+                      <span className="tstudio-serif" style={{ fontSize: 'clamp(22px, 3vw, 28px)', lineHeight: 1.1 }}>
+                        {studio.title}
+                      </span>
+                      {studio.frozen ? <span className="tstudio-status-tag">frozen · без изменений</span> : null}
+                    </button>
+                    <div className="tstudio-small tstudio-muted" style={{ marginTop: 2 }}>
+                      {studio.typeLine}
+                    </div>
+                    {secs.length > 0 && (
+                      <div className="tstudio-row" style={{ gap: '4px 12px', marginTop: 6 }}>
+                        {secs.map((sec) => (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            className="tstudio-link"
+                            style={{ fontSize: 13, minHeight: 44 }}
+                            onClick={() => openSection(studio.id, sec.id)}
+                          >
+                            {sec.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                      justifyContent: 'flex-end',
+                    }}
+                  >
+                    {readings.map((b, i) => (
+                      <div
+                        key={`${studio.id}-r-${i}`}
+                        className="tstudio-reading"
+                        style={{
+                          padding: '0 12px',
+                          borderLeft: i ? '1px solid var(--ts-rule, rgba(255, 255, 255, 0.08))' : 0,
+                        }}
+                      >
+                        <div className="tstudio-reading-k">Показание</div>
+                        <div className="tstudio-reading-v" style={{ fontSize: 16 }}>
+                          {b.text}
+                        </div>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className="tstudio-btn"
+                      data-kind="ghost"
+                      aria-pressed={isFav}
+                      aria-label={isFav ? `Убрать ${studio.title} из избранного` : `Закрепить ${studio.title}`}
+                      onClick={() => toggleFavorite(favKey)}
+                    >
+                      {isFav ? '★' : '☆'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="tstudio-small tstudio-muted" style={{ marginTop: 10 }}>
+            {STUDIO_TOTAL_COUNT} студий · {STUDIO_SECTION_COUNT} калькуляторов · «
+            {ruCount(STUDIO_TOTAL_COUNT, RU_TOOLS)}» реестра. Спорт-фильтр скрывает разделы, не относящиеся к выбранному
+            виду спорта; frozen-студии видны всегда.
+          </p>
+        </section>
+      )}
     </div>
   );
 }

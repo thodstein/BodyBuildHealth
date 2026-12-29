@@ -1,0 +1,33 @@
+/* StudioPlatformExtras.css — scoped стили импорта и NL-ввода (Training Ledger). */
+
+.tstudio-platform-import,
+.tstudio-platform-nl {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tstudio-platform-import textarea,
+.tstudio-platform-nl textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.tstudio-platform-import .tstudio-small,
+.tstudio-platform-nl .tstudio-small {
+  overflow-wrap: anywhere;
+}
+
+.tstudio-platform-import ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.tstudio-platform-import li + li {
+  margin-top: 2px;
+}
+
+.tstudio-platform-nl .tstudio-btn[data-kind='primary']:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

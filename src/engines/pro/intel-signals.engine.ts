@@ -268,6 +268,10 @@ export function collectIntelSignals(readinessRecovery: number): IntelSignalsSnap
   const labSnap = readJson<any>('he_exercise_lab_v1');
   if (Array.isArray(labSnap)) labSelectedCount = labSnap.length;
   else if (labSnap && Array.isArray(labSnap.selected)) labSelectedCount = labSnap.selected.length;
+  // Текущий формат ExerciseLabMerged: { selectedId: string | null }.
+  else if (labSnap && typeof labSnap.selectedId === 'string' && labSnap.selectedId.trim().length > 0) {
+    labSelectedCount = 1;
+  }
 
   let mixSavedCount: number | null = null;
   const mixPresets = readJson<any[]>('he_mix_presets_v1');
