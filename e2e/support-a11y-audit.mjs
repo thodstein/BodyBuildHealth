@@ -303,11 +303,12 @@ async function run() {
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.locator('#app').waitFor({ state: 'attached', timeout: 20000 });
     await page
-      .getByText(/БАДы|Понятно|Принять|Продолжить|Гость/i)
+      .getByText(/Здоровье|БАДы|Понятно|Принять|Продолжить|Гость/i)
       .first()
       .waitFor({ state: 'visible', timeout: 30000 });
     await dismissIntroIfPresent(page);
-    await page.getByText('БАДы', { exact: false }).first().click();
+    await page.locator('nav[data-lx-nav] [data-tab="health"]:visible').first().click({ timeout: 15000 });
+    await page.locator('[data-screen="health"] [data-tab="support"]:visible').first().click({ timeout: 15000 });
     const infoCard = page.locator('.support-hero-card[data-key="info"]').first();
     await infoCard.waitFor({ state: 'visible', timeout: 15000 });
     await infoCard.click();

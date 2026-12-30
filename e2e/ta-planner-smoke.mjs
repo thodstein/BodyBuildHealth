@@ -321,12 +321,12 @@ async function run() {
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('#app').waitFor({ state: 'attached', timeout: 25000 });
     await page
-      .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
+      .getByText(/Тренировка|Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
       .first()
       .waitFor({ state: 'visible', timeout: 45000 });
     await dismissIntroIfPresent(page);
 
-    await page.getByText('Тренинг', { exact: false }).first().click();
+    await page.locator('nav[data-lx-nav] [data-tab="training"]:visible').first().click({ timeout: 15000 });
     await page.getByText('Планировщик', { exact: false }).first().click();
     await page.getByText('Стронг+ТА', { exact: false }).first().click();
     await requireSelector(page, '[data-ss="root"]', 'visible');
@@ -1267,11 +1267,11 @@ async function run() {
       await mpage.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await mpage.locator('#app').waitFor({ state: 'attached', timeout: 25000 });
       await mpage
-        .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
+        .getByText(/Тренировка|Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
         .first()
         .waitFor({ state: 'visible', timeout: 45000 });
       await dismissIntroIfPresent(mpage);
-      await mpage.getByText('Тренинг', { exact: false }).first().click();
+      await mpage.locator('nav[data-lx-nav] [data-tab="training"]:visible').first().click({ timeout: 15000 });
       await mpage.getByText('Планировщик', { exact: false }).first().click();
       await mpage.getByText('Стронг+ТА', { exact: false }).first().click();
       await requireSelector(mpage, '[data-ss="root"]', 'visible');
@@ -1387,11 +1387,11 @@ async function run() {
       await ppage.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await ppage.locator('#app').waitFor({ state: 'attached', timeout: 25000 });
       await ppage
-        .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
+        .getByText(/Тренировка|Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
         .first()
         .waitFor({ state: 'visible', timeout: 45000 });
       await dismissIntroIfPresent(ppage);
-      await ppage.getByText('Тренинг', { exact: false }).first().click();
+      await ppage.locator('nav[data-lx-nav] [data-tab="training"]:visible').first().click({ timeout: 15000 });
       await ppage.getByText('Планировщик', { exact: false }).first().click();
       await ppage.getByText('Стронг+ТА', { exact: false }).first().click();
       await requireSelector(ppage, '[data-ss="root"]', 'visible');

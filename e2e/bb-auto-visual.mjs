@@ -161,11 +161,11 @@ async function run() {
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
       await page.locator('#app').waitFor({ state: 'attached', timeout: 20000 });
       await page
-        .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость/i)
+        .getByText(/Тренировка|Тренинг|Понятно|Принять|Продолжить|Гость/i)
         .first()
         .waitFor({ state: 'visible', timeout: 30000 });
       await dismissIntro(page);
-      await page.getByText('Тренинг', { exact: false }).first().click();
+      await page.locator('nav[data-lx-nav] [data-tab="training"]:visible').first().click({ timeout: 15000 });
       await page.getByText('Планировщик', { exact: false }).first().click();
       await page.getByText('ББ-авто', { exact: false }).first().click();
       const quickBtn = page.locator('[data-bb="workmode-quick"]').first();

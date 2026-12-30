@@ -61,8 +61,9 @@ async function main() {
       locale: 'ru-RU',
     });
 
-    await context.route(/^https?:\/\/([^/]*telegram\.org|[^/]*supabase\.co|fonts\.(googleapis|gstatic)\.com)\b/i, (route) =>
-      route.abort(),
+    await context.route(
+      /^https?:\/\/([^/]*telegram\.org|[^/]*supabase\.co|fonts\.(googleapis|gstatic)\.com)\b/i,
+      (route) => route.abort(),
     );
 
     const page = await context.newPage();
@@ -78,11 +79,14 @@ async function main() {
 
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.locator('#app').waitFor({ state: 'attached', timeout: 20000 });
-    await page.getByText(/Питание|Тренинг|Понятно|Принять|Продолжить|Гость/i).first().waitFor({ state: 'visible', timeout: 30000 });
+    await page
+      .getByText(/Питание|Тренировка|Тренинг|Понятно|Принять|Продолжить|Гость/i)
+      .first()
+      .waitFor({ state: 'visible', timeout: 30000 });
     await dismissIntroIfPresent(page);
 
     // 1. Переключаемся на экран «Питание» и открываем «Мой рацион»
-    await page.locator('[data-tab="nutrition"]').first().click();
+    await page.locator('nav[data-lx-nav] [data-tab="nutrition"]:visible').first().click({ timeout: 15000 });
     await dismissIntroIfPresent(page);
 
     const rationCard = page.getByText('Мой рацион', { exact: false }).first();

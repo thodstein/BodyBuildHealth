@@ -139,12 +139,12 @@ async function run() {
       throw new Error(`MEV-карточка: свежий контекст не stateless — he_bb_mev_calibration=${mevKeyAtStart}`);
     }
     await page
-      .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
+      .getByText(/Тренировка|Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
       .first()
       .waitFor({ state: 'visible', timeout: 45000 });
     await dismissIntroIfPresent(page);
 
-    await page.getByText('Тренинг', { exact: false }).first().click();
+    await page.locator('nav[data-lx-nav] [data-tab="training"]:visible').first().click({ timeout: 15000 });
     const plannerZone = page.locator('[data-zone="planner"]').first();
     if ((await plannerZone.count()) > 0) {
       await plannerZone.waitFor({ state: 'visible', timeout: 20000 });

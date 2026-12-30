@@ -135,9 +135,8 @@ async function openRisk3D(page) {
   await dismissIntro(page);
   // Навигация по data-tab (стабильнее текста); ждём, пока оболочка приложения
   // отрисует вкладки (dev-сервер может перезагрузиться из-за HMR/чужой правки).
-  const riskTab = page.locator('[data-tab="risks"]').first();
-  await riskTab.waitFor({ state: 'visible', timeout: 30000 });
-  await riskTab.click({ timeout: 15000 });
+  await page.locator('nav[data-lx-nav] [data-tab="health"]:visible').first().click({ timeout: 30000 });
+  await page.locator('[data-screen="health"] [data-tab="risks"]:visible').first().click({ timeout: 15000 });
   await page.waitForTimeout(500);
   const specCard = page.locator('[data-id="tz_spec"]').first();
   if (await specCard.isVisible().catch(() => false)) {
@@ -163,9 +162,12 @@ async function openRisk3D(page) {
       lastErr = e;
       await page.waitForTimeout(800);
       // После перезагрузки/HMR снова добираемся до вкладки рисков.
-      const tab = page.locator('[data-tab="risks"]').first();
-      if (await tab.isVisible().catch(() => false)) {
-        await tab.click({ timeout: 10000 }).catch(() => {});
+      const healthDock = page.locator('nav[data-lx-nav] [data-tab="health"]:visible').first();
+      if (await healthDock.isVisible().catch(() => false)) {
+        await healthDock.click({ timeout: 10000 }).catch(() => {});
+        const riskCard = page.locator('[data-screen="health"] [data-tab="risks"]:visible').first();
+        await riskCard.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+        await riskCard.click({ timeout: 10000 }).catch(() => {});
         await page.waitForTimeout(400);
         const sc = page.locator('[data-id="tz_spec"]').first();
         if (await sc.isVisible().catch(() => false)) await sc.click({ timeout: 10000 }).catch(() => {});

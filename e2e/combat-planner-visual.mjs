@@ -73,7 +73,7 @@ async function openCombat(page) {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForTimeout(900);
   await dismissIntro(page);
-  await page.getByText('Тренинг', { exact: true }).first().click({ timeout: 15000 });
+  await page.locator('nav[data-lx-nav] [data-tab="training"]:visible').first().click({ timeout: 15000 });
   await page.waitForTimeout(350);
   await page.locator('button[data-zone="planner"]').first().click({ timeout: 10000 });
   await page.waitForTimeout(250);

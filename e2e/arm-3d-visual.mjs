@@ -61,7 +61,7 @@ async function openArm3D(page) {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForTimeout(1200);
   await dismissIntro(page);
-  const trainingTab = page.getByText('Тренинг', { exact: true }).first();
+  const trainingTab = page.locator('nav[data-lx-nav] [data-tab="training"]:visible').first();
   if (await trainingTab.isVisible().catch(() => false)) {
     await trainingTab.click({ timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(600);

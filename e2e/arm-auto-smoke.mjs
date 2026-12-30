@@ -70,7 +70,7 @@ async function run() {
     await dismissIntro(page);
     // Переход в Тренинг → Планировщик → Арм
     await page.waitForTimeout(600);
-    await page.getByText('Тренинг', { exact: true }).first().click({ timeout: 15000 });
+    await page.locator('nav[data-lx-nav] [data-tab="training"]:visible').first().click({ timeout: 15000 });
     await page.waitForTimeout(500);
     const plannerZone = page.locator('button[data-zone="planner"]').first();
     await plannerZone.waitFor({ state: 'visible', timeout: 15000 });
