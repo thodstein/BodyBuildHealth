@@ -77,8 +77,14 @@ describe('Athletic Precision: APK-полировка (hero, скроллбары
     expect(native).toMatch(/html\.app-native \.support-hero > img\s*\{[^}]*opacity:\s*0\.58/);
   });
 
-  it('APK: FAB не перекрывает плитки Главной; карточки хабов плотные (без стёкол)', () => {
-    expect(appTsx).toMatch(/hidden=\{\s*fabHidden \|\|\s*tab === 'home' \|\|/);
+  it('APK: быстрые действия живут в доке (не парят над плитками Главной); карточки хабов плотные', () => {
+    // UI-W1: глобальный FAB снят с App — «＋» стал центральным слотом дока
+    // (AppChrome), поэтому перекрытие плиток Главной исключено конструкцией.
+    const appChrome = readFileSync('src/ui/shell/AppChrome.tsx', 'utf8');
+    expect(appTsx).not.toContain('<NativeFab');
+    expect(appTsx).toContain('<AppOverlays');
+    expect(appChrome).toContain('lx-rail--dock');
+    expect(appChrome).toContain('lx-dock__plus');
     expect(native).toContain('116d. FLAT HUB CARDS');
     for (const sel of ['.support-hero-card', '.profile-hero-card', '.nutrition-hero-card', '.articles-hero-card']) {
       expect(native).toContain(`html.app-native ${sel},`);

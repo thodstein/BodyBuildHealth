@@ -241,14 +241,28 @@ pub fn run(root: &Path) -> i32 {
         }
     }
 
-    // 5. Native node mounting in App/main.
-    ctx.must_contain("src/App.tsx", "data-tab={item.id}", "nav data-tab");
+    // 5. Native node mounting in App/shell.
+    // UI-W1 (волна 17): оболочка вынесена в `src/ui/shell/AppChrome.tsx`
+    // (док 5 слотов + левый Rail + ContextBar), глобальный FAB заменён на
+    // Quick Sheet «＋» в доке — маркеры осознанно перенастроены.
     ctx.must_contain(
-        "src/App.tsx",
-        "data-badge={navBadges[item.id]",
+        "src/ui/shell/AppChrome.tsx",
+        "data-tab={item.tab}",
+        "nav data-tab",
+    );
+    ctx.must_contain(
+        "src/ui/shell/AppChrome.tsx",
+        "data-badge={dockBadge(navBadges, item)}",
         "nav data-badge",
     );
-    ctx.must_contain("src/App.tsx", "<NativeFab", "FAB mount");
+    ctx.must_contain(
+        "src/ui/shell/AppChrome.tsx",
+        "aria-current={active ? 'page' : undefined}",
+        "nav aria-current",
+    );
+    ctx.must_contain("src/App.tsx", "<AppContextBar", "context bar mount");
+    ctx.must_contain("src/App.tsx", "<AppDock", "dock mount");
+    ctx.must_contain("src/App.tsx", "<AppOverlays", "palette/quick sheet mount");
     ctx.must_contain("src/App.tsx", "<NativeOfflinePill", "offline pill mount");
     ctx.must_contain("src/main.tsx", "import('./styles-native.css')", "CSS split");
     ctx.must_contain("src/main.tsx", "initApkAppearance()", "appearance boot");

@@ -15744,3 +15744,114 @@ html.app-native:root[data-apk-theme='light'] body {
 html.app-native .lx-ruler__item {
   min-width: 96px;
 }
+
+/* === 127.15. ОБОЛОЧКА UI-W1 (APK): ContextBar, док 5 слотов, хаб ===
+ * Верхний safe-area уже владеет #app (padding-top: --app-safe-top). ContextBar
+ * встаёт в зарезервированную полосу (app-safe-top + 4..48px) над hero-окнами
+ * (z-index 80–100), поэтому hero-смещения (app-safe-top + 52px) не меняются. */
+html.app-native .lx-shell-content {
+  padding-top: 56px;
+}
+html.app-native .lx-bar--shell {
+  position: fixed;
+  top: calc(var(--app-safe-top, 32px) + 4px);
+  left: 8px;
+  right: 8px;
+  z-index: 110;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+  border-radius: 16px;
+  background: var(--glass-bg, rgba(14, 17, 23, 0.66));
+  box-shadow:
+    var(--elev-1, 0 8px 24px rgba(0, 0, 0, 0.32)),
+    inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.06));
+}
+html.app-native .lx-bar--shell[data-compact='true'] {
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+html.app-native .lx-bar--shell .lx-bar__overline {
+  display: none;
+}
+html.app-native .lx-bar--shell .lx-bar__title {
+  font-size: 17px;
+}
+html.app-native .lx-bar--shell .lx-bar__search-label {
+  display: none;
+}
+html.app-native .lx-bar--shell .lx-bar__search {
+  padding: 0 8px;
+}
+html.app-native .lx-bar__pills {
+  gap: 2px;
+}
+html.app-native .lx-bar__pills button {
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+}
+html.app-native .lx-rail--side {
+  display: none !important;
+}
+html.app-native .lx-rail--dock {
+  position: fixed;
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 120;
+  height: var(--nav-height);
+  margin: 0;
+  padding: 4px 6px max(env(safe-area-inset-bottom, 0px), 28px);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+  border-bottom: none;
+  border-radius: 20px 20px 0 0;
+  background: var(--glass-bg-strong, rgba(14, 17, 23, 0.86));
+  box-shadow:
+    0 -12px 40px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.06));
+  overflow: visible;
+}
+html.app-native .lx-dock__item {
+  gap: 2px;
+  padding: 2px 2px;
+  font-size: 10.5px;
+}
+html.app-native .lx-dock__label {
+  font-size: 10.5px;
+}
+html.app-native .lx-dock__plus {
+  width: 54px;
+  height: 54px;
+  margin: -18px 4px 0;
+  transform: none;
+}
+html.app-native .lx-dock__plus:active {
+  transform: scale(0.96);
+}
+html.app-native .lx-dock__plus[aria-expanded='true'] {
+  transform: rotate(45deg);
+}
+html.app-native .lx-hub {
+  padding: 10px 16px calc(var(--nav-height) + max(env(safe-area-inset-bottom, 0px), 28px) + 24px);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.app-native .lx-dock__plus {
+    transition: none;
+  }
+}
+html.app-native .lx-palette-backdrop {
+  padding-top: calc(var(--app-safe-top, 32px) + 8px);
+}
+html.app-native .lx-palette {
+  margin-top: 0;
+  max-height: min(80vh, 680px);
+}
+html.app-native .lx-qsheet__action {
+  transition: none;
+}
+html.app-native .lx-qsheet__action:active {
+  transform: none;
+}

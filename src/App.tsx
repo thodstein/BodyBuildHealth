@@ -46,11 +46,16 @@ import {
   authenticateWithBiometrics,
 } from './core/native-bridge';
 import { useSwipeTabs } from './ui/native/useSwipeTabs';
-import { NativeFab } from './ui/native/NativeFab';
 import { NativeOfflinePill } from './ui/native/NativeOfflinePill';
 import { WebOfflinePill } from './ui/native/WebOfflinePill';
 import { getNavBadges } from './ui/native/nav-badges';
+import { logQuickWater } from './ui/native/quick-water';
 import { HeroImg } from './ui/HeroImg';
+import { AppContextBar, AppDock, AppOverlays, AppSideRail } from './ui/shell/AppChrome';
+import { HealthHub } from './ui/HealthHub';
+import { dispatchTrainingOpenTab } from './ui/screens/TrainingScreen_parts/training-open-tab';
+import { isHealthTab, isToolTab, nextSwipeTab, rememberNav, type QuickActionId } from './ui/nav-registry';
+import type { PaletteAction } from './ui/nav-palette';
 
 /* ── Экраны — по требованию ───────────────────────────────────────────────
  * Раньше все экраны и их движки лежали в главном бандле и разбирались при
@@ -75,7 +80,7 @@ function lazyScreen(loader: () => Promise<any>, name: string) {
   });
 }
 
-const SCREEN_LOADERS = {
+const SCREEN_SOURCES = {
   pharma: () => import('./ui/screens/PharmaScreen'),
   support: () => import('./ui/screens/SupportScreen'),
   training: () => import('./ui/screens/TrainingScreen'),
@@ -92,7 +97,37 @@ const SCREEN_LOADERS = {
   journal: () => import('./ui/screens/JournalScreen'),
 } as const;
 
-type LazyTab = keyof typeof SCREEN_LOADERS;
+type LazyTab = keyof typeof SCREEN_SOURCES;
+
+// Один запрос чанка на экран: prefetch (hover/тап/`go`) и React.lazy делят
+// один промис — дубль import() не стартует, а сбой снимает кэш для повтора.
+const screenLoadCache = new Map<LazyTab, Promise<any>>();
+function loadScreen(tab: LazyTab): Promise<any> {
+  const hit = screenLoadCache.get(tab);
+  if (hit) return hit;
+  const promise = SCREEN_SOURCES[tab]().catch((err) => {
+    screenLoadCache.delete(tab);
+    throw err;
+  });
+  screenLoadCache.set(tab, promise);
+  return promise;
+}
+
+const SCREEN_LOADERS = {
+  pharma: () => loadScreen('pharma'),
+  support: () => loadScreen('support'),
+  training: () => loadScreen('training'),
+  labs: () => loadScreen('labs'),
+  risks: () => loadScreen('risks'),
+  nutrition: () => loadScreen('nutrition'),
+  marketplace: () => loadScreen('marketplace'),
+  profile: () => loadScreen('profile'),
+  articles: () => loadScreen('articles'),
+  coach: () => loadScreen('coach'),
+  calendar: () => loadScreen('calendar'),
+  notes: () => loadScreen('notes'),
+  journal: () => loadScreen('journal'),
+} as const;
 
 const PharmaScreen = lazyScreen(SCREEN_LOADERS.pharma, 'PharmaScreen');
 const SupportScreen = lazyScreen(SCREEN_LOADERS.support, 'SupportScreen');
@@ -110,7 +145,7 @@ const JournalScreen = lazyScreen(SCREEN_LOADERS.journal, 'JournalScreen');
 
 /** Экран блокировки Windows-версии — отдельный desktop-only чанк (APK/iOS/web его не грузят). */
 const DesktopAppLock = React.lazy(() => import('./ui/desktop/DesktopAppLock'));
-/** Оболочка Windows-версии (title bar, сайдбар, палитра, шорткаты) — отдельный desktop-only чанк. */
+/** Оболочка Windows-версии (title bar, таб-лента, сайдбар, палитра, шорткаты) — отдельный desktop-only чанк. */
 const DesktopChrome = React.lazy(() => import('./ui/desktop/DesktopChrome'));
 /** Рабочее пространство Windows-версии (вкладки/сплит) — отдельный desktop-only чанк. */
 const DesktopWorkspaceRoot = React.lazy(() => import('./ui/desktop/DesktopWorkspaceRoot'));
@@ -223,7 +258,8 @@ type Tab =
   | 'coach'
   | 'calendar'
   | 'notes'
-  | 'journal';
+  | 'journal'
+  | 'health';
 
 const KNOWN_TABS: readonly Tab[] = [
   'home',
@@ -240,6 +276,7 @@ const KNOWN_TABS: readonly Tab[] = [
   'calendar',
   'notes',
   'journal',
+  'health',
 ];
 
 /** Возврат после смены пространства: только настоящая вкладка, иначе главная. */
@@ -259,134 +296,6 @@ interface NavTarget {
   tab: Tab;
   subTab?: string;
 }
-
-// Bottom nav: 7 primary tabs
-const PRIMARY_NAV: { id: Tab; label: string; icon: React.ReactNode }[] = [
-  {
-    id: 'home',
-    label: 'Главная',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-        <polyline points="9 22 9 12 15 12 15 22" />
-      </svg>
-    ),
-  },
-  {
-    id: 'training',
-    label: 'Тренинг',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M18 4l3 3-6 6-5-5-6 6-3-3" />
-        <circle cx="8" cy="8" r="2" />
-        <path d="M14 2v4" />
-        <path d="M10 22v-8" />
-      </svg>
-    ),
-  },
-  {
-    id: 'nutrition',
-    label: 'Питание',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M12 2v20" />
-        <path d="M2 12h20" />
-        <path d="M4.93 4.93l14.14 14.14" />
-        <path d="M19.07 4.93L4.93 19.07" />
-      </svg>
-    ),
-  },
-  {
-    id: 'labs',
-    label: 'Анализы',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M9 3h6v7l5 8H4l5-8V3z" />
-        <line x1="9" y1="3" x2="15" y2="3" />
-      </svg>
-    ),
-  },
-  {
-    id: 'risks',
-    label: 'Риски',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-        <line x1="12" y1="9" x2="12" y2="13" />
-        <line x1="12" y1="17" x2="12.01" y2="17" />
-      </svg>
-    ),
-  },
-  {
-    id: 'pharma',
-    label: 'Фарма',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-      </svg>
-    ),
-  },
-  {
-    id: 'support',
-    label: 'БАДы',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-        <path d="M9 12l2 2 4-4" />
-      </svg>
-    ),
-  },
-];
 
 function DarkBg() {
   return (
@@ -552,9 +461,9 @@ export default function App() {
     const boot = readDesktopBoot();
     return boot ? boot.subTab : BOOT_START.subTab;
   });
-  // Глобальный FAB «＋» прячется, когда его просит открытый экран (модуль
-  // тренировок: на APK 412 dp он перекрывал кнопки карточек).
-  const [fabHidden, setFabHidden] = useState(false);
+  // Оверлеи оболочки (не Windows-десктоп): палитра команд и Quick Sheet «＋».
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [screenKey, setScreenKey] = useState(0);
   // Блокировка входа: APK — биометрия (he_biometry_*), Windows — PIN/Hello
@@ -567,10 +476,12 @@ export default function App() {
       return false;
     }
   });
-  // Живые бейджи навбара — только APK: в TG data-badge не выставляется вообще.
+  // Живые бейджи дока/рейла/аватара: web/TG/APK. Windows-десктоп не трогаем:
+  // как и до волны 17 (эффект был APK-only), DesktopChrome получает пустой
+  // navBadges — его собственные бейджи вне рамок этой волны.
   const [navBadges, setNavBadges] = useState<Record<string, string>>({});
   useEffect(() => {
-    if (!isNativeApp()) return;
+    if (isDesktopApp()) return;
     const refresh = () => {
       try {
         setNavBadges(getNavBadges());
@@ -588,6 +499,9 @@ export default function App() {
   }, [tab, screenKey]);
   // touchRef removed
   const mainRef = useRef<HTMLElement>(null);
+  // Токен отложенного открытия режима тренировки (training-open-tab из
+  // палитры): новый переход отменяет старый опрос ожидания монтажа экрана.
+  const trainingOpenSeqRef = useRef(0);
   // Windows desktop: рабочее пространство (вкладки, сплит, история на вкладку).
   // Модульный store — единственный источник правды для desktop-навигации;
   // активный маршрут зеркалится в tab/subTab, чтобы существующие эффекты App
@@ -605,9 +519,7 @@ export default function App() {
     const marker = `${workspaceActiveTab.id}|${workspaceActiveTab.route.tab}|${workspaceActiveTab.route.subTab ?? ''}|${workspaceActiveTab.nonce}`;
     if (workspaceSyncRef.current === marker) return;
     workspaceSyncRef.current = marker;
-    const nextTab = (isWorkspaceSection(workspaceActiveTab.route.tab)
-      ? workspaceActiveTab.route.tab
-      : 'home') as Tab;
+    const nextTab = (isWorkspaceSection(workspaceActiveTab.route.tab) ? workspaceActiveTab.route.tab : 'home') as Tab;
     const nextSub = workspaceActiveTab.route.subTab ?? null;
     setTab((prev) => (prev === nextTab ? prev : nextTab));
     setSubTab((prev) => (prev === nextSub ? prev : nextSub));
@@ -853,6 +765,7 @@ export default function App() {
     (t: Tab, st: string | null = null, opts?: { fromHistory?: boolean; title?: string; newTab?: boolean }) => {
       // Чанк экрана тянем заранее: к моменту рендера он уже в памяти.
       prefetchScreen(t);
+      trainingOpenSeqRef.current += 1;
       if (tab !== t) prevTabRef.current = tab;
       // Нижний дашборд: тап по разделу без subTab — всегда возврат на главную
       // раздела. SupportScreen персистит позицию в he_sup_nav_v1 и при ремаунте
@@ -861,6 +774,25 @@ export default function App() {
       if (t === 'support' && st == null) {
         try {
           localStorage.removeItem('he_sup_nav_v1');
+        } catch {
+          /* ignore */
+        }
+      }
+      // Ушли с тренировки, не открыв «Лабораторию упражнений» (отменённый deep-link
+      // из палитры): pendingV2Id не должен «выстрелить» при следующем входе в неё.
+      if (t !== 'training') {
+        try {
+          const raw = localStorage.getItem('he_exercise_lab_v1');
+          if (raw) {
+            const parsed: unknown = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              const obj = parsed as Record<string, unknown>;
+              if (obj.pendingV2Id !== undefined) {
+                delete obj.pendingV2Id;
+                localStorage.setItem('he_exercise_lab_v1', JSON.stringify(obj));
+              }
+            }
+          }
         } catch {
           /* ignore */
         }
@@ -880,6 +812,9 @@ export default function App() {
           if (fromRoot) workspaceActions.openRoute(route, { pane: state.activePane });
           else workspaceActions.navigateActive(route, { title: opts?.title });
         }
+        setPaletteOpen(false);
+        setQuickOpen(false);
+        rememberNav(t);
         if (mainRef.current) mainRef.current.scrollTop = 0;
         window.scrollTo(0, 0);
         return;
@@ -901,8 +836,10 @@ export default function App() {
         setTab(t);
       }
       setSubTab(st);
-      // Ушли из модуля тренировок — FAB снова нужен (экран мог не успеть снять флаг).
-      if (t !== 'training') setFabHidden(false);
+      // Переход закрывает оверлеи оболочки и запоминается для палитры команд.
+      setPaletteOpen(false);
+      setQuickOpen(false);
+      rememberNav(t);
       if (mainRef.current) mainRef.current.scrollTop = 0;
       window.scrollTo(0, 0);
     },
@@ -930,14 +867,17 @@ export default function App() {
       }
       const section = (isWorkspaceSection(t) ? t : 'home') as WorkspaceRoute['tab'];
       workspaceActions.openRoute({ tab: section, subTab: st }, { pane: getWorkspaceState().activePane });
+      setPaletteOpen(false);
+      setQuickOpen(false);
+      rememberNav(t);
       if (mainRef.current) mainRef.current.scrollTop = 0;
       window.scrollTo(0, 0);
     },
     [go],
   );
 
-  // Свайпы между вкладками — ТОЛЬКО APK (порядок PRIMARY_NAV, с анимацией).
-  // В Telegram ветка не монтируется вообще.
+  // Свайпы между вкладками — ТОЛЬКО APK (порядок SWIPE_ORDER: Сегодня ·
+  // Тренировка · Здоровье · Питание, с анимацией). В Telegram ветка не монтируется.
   const [slideDir, setSlideDir] = useState<'left' | 'right' | null>(null);
   useEffect(() => {
     if (!slideDir) return;
@@ -945,13 +885,10 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [slideDir, tab, screenKey]);
   const swipeTo = (dir: 'left' | 'right') => {
-    const ids = PRIMARY_NAV.map((i) => i.id);
-    const idx = ids.indexOf(tab);
-    if (idx < 0) return;
-    const next = dir === 'left' ? ids[(idx + 1) % ids.length] : ids[(idx - 1 + ids.length) % ids.length];
-    if (next === tab) return;
+    const next = nextSwipeTab(tab, dir);
+    if (!next || next === tab) return;
     setSlideDir(dir);
-    go(next);
+    go(next as Tab);
   };
   useSwipeTabs(mainRef, isNativeApp() && !appLocked && initialized, {
     onSwipeLeft: () => swipeTo('left'),
@@ -1017,6 +954,183 @@ export default function App() {
     if (isDesktopApp()) handleNavigateRef.current(screen, { openSection: true });
     else handleNavigateRef.current(screen);
   });
+
+  // ── Оболочка UI-W1: Quick Sheet («＋») и Command Palette (⌘K/Ctrl+K/«/») ──
+  /** Тактильный отклик оболочки — ТОЛЬКО APK (как было у NativeFab). */
+  const shellHaptic = useCallback((kind: 'light' | 'medium' = 'light') => {
+    if (!isNativeApp()) return;
+    try {
+      void haptics(kind);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const openQuick = useCallback(() => {
+    shellHaptic('light');
+    setPaletteOpen(false);
+    setQuickOpen(true);
+  }, [shellHaptic]);
+
+  const openPalette = useCallback(() => {
+    shellHaptic('light');
+    setQuickOpen(false);
+    setPaletteOpen(true);
+  }, [shellHaptic]);
+
+  // Глобальный хоткей палитры. В полях ввода и на Windows-десктопе (там своя
+  // палитра DesktopChrome) не перехватываем.
+  useEffect(() => {
+    if (!initialized || appLocked || isDesktopApp()) return;
+    const onKey = (e: KeyboardEvent) => {
+      try {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName;
+        const typing =
+          !!target && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable);
+        const key = (e.key || '').toLowerCase();
+        if ((e.metaKey || e.ctrlKey) && !e.altKey && key === 'k') {
+          e.preventDefault();
+          setQuickOpen(false);
+          setPaletteOpen((v) => !v);
+          return;
+        }
+        if (key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          setQuickOpen(false);
+          setPaletteOpen(true);
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [initialized, appLocked]);
+
+  /** Быстрые действия Quick Sheet: еда, вода +250, тренировка, замер, заметка, событие. */
+  const runQuickAction = useCallback(
+    (quick: QuickActionId) => {
+      shellHaptic('medium');
+      setQuickOpen(false);
+      if (quick === 'meal') {
+        handleNavigateRef.current('add-meal');
+        return;
+      }
+      if (quick === 'water') {
+        void logQuickWater();
+        return;
+      }
+      if (quick === 'workout') {
+        goRef.current('training', 'diary');
+        return;
+      }
+      if (quick === 'measure') {
+        handleNavigateRef.current('profile-diary-measurements');
+        return;
+      }
+      if (quick === 'note') {
+        goRef.current('notes');
+        return;
+      }
+      if (quick === 'event') {
+        goRef.current('calendar');
+      }
+    },
+    [shellHaptic],
+  );
+
+  /**
+   * Открыть вкладку/режим модуля тренировок через штатное событие
+   * `training-open-tab`. TrainingScreen монтируется лениво (Suspense-чанк),
+   * поэтому после `go('training')` ждём появления его DOM (до ~4 с) и только
+   * потом шлём событие; если модуль уже открыт — отправляем сразу.
+   */
+  const openTrainingEvent = useCallback((detail: string) => {
+    const dispatchNow = () => {
+      try {
+        dispatchTrainingOpenTab(detail);
+      } catch {
+        /* ignore */
+      }
+    };
+    if (tabRef.current === 'training' && document.querySelector('.training-screen')) {
+      // Уже в модуле тренировок — событие обработает смонтированный экран.
+      trainingOpenSeqRef.current += 1;
+      dispatchNow();
+      return;
+    }
+    if (tabRef.current !== 'training') goRef.current('training');
+    // go() уже увеличил счётчик; фиксируем актуальный токен: любой следующий
+    // переход (go) или новый вызов палитры отменит этот опрос.
+    const seq = ++trainingOpenSeqRef.current;
+    let tries = 0;
+    const ping = () => {
+      if (seq !== trainingOpenSeqRef.current || tabRef.current !== 'training') return;
+      if (document.querySelector('.training-screen')) {
+        window.setTimeout(() => {
+          if (seq === trainingOpenSeqRef.current && tabRef.current === 'training') dispatchNow();
+        }, 0);
+        return;
+      }
+      tries += 1;
+      if (tries < 50) window.setTimeout(ping, 80);
+    };
+    window.setTimeout(ping, 60);
+  }, []);
+
+  /** Выбор в Command Palette: вкладка · студия-событие · упражнение · быстрое действие. */
+  const runPaletteAction = useCallback(
+    (action: PaletteAction) => {
+      setPaletteOpen(false);
+      if (action.kind === 'tab') {
+        if (action.tab === 'training' && action.subTab) goRef.current('training', action.subTab);
+        else goRef.current(action.tab as Tab);
+        return;
+      }
+      if (action.kind === 'quick') {
+        runQuickAction(action.quick);
+        return;
+      }
+      if (action.kind === 'training-event') {
+        openTrainingEvent(action.detail);
+        return;
+      }
+      if (action.kind === 'exercise') {
+        // «Лаборатория упражнений» читает he_exercise_lab_v1 при монтировании
+        // (ExerciseLabMerged): selectedId — id её каталога; для упражнений v2 без
+        // пары в лаборатории кладём pendingV2Id — экран сам откроет «Своё
+        // упражнение» с заполненными полями (как handleUseV2Exercise).
+        try {
+          let current: Record<string, unknown> = {};
+          try {
+            const raw = localStorage.getItem('he_exercise_lab_v1');
+            const parsed: unknown = raw ? JSON.parse(raw) : null;
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              current = parsed as Record<string, unknown>;
+            }
+          } catch {
+            /* битый ключ перезапишем валидным объектом */
+          }
+          const next: Record<string, unknown> = { ...current };
+          if (action.legacyId) {
+            next.selectedId = action.legacyId;
+            delete next.pendingV2Id;
+          } else {
+            next.pendingV2Id = action.id;
+          }
+          localStorage.setItem('he_exercise_lab_v1', JSON.stringify(next));
+        } catch {
+          /* приватный режим / квота: откроем лабораторию без предвыбора */
+        }
+        goRef.current('training', 'exercise_lab');
+      }
+    },
+    [runQuickAction, openTrainingEvent],
+  );
+
+  // Назад в ContextBar: сегменты хаба «Здоровье» → сам хаб, вкладки-инструменты → goBack.
+  const shellBack = isHealthTab(tab) && tab !== 'health' ? () => go('health') : isToolTab(tab) ? goBack : undefined;
 
   // APK: виджеты должны получать свежие данные при любом возврате в приложение,
   // а не только когда открыта Главная. Иначе тап по виджету «просто открывает
@@ -1436,7 +1550,7 @@ export default function App() {
         case 'support':
           return <SupportScreen key={key} onNavigate={handleNavigate} initialSubTab={screenSub || undefined} />;
         case 'training':
-          return <TrainingScreen key={key} initialSubTab={screenSub || undefined} onFabHiddenChange={setFabHidden} />;
+          return <TrainingScreen key={key} initialSubTab={screenSub || undefined} />;
         case 'labs':
           return (
             <InfoErrorBoundary label="Лаборатория">
@@ -1502,6 +1616,10 @@ export default function App() {
               />
             </InfoErrorBoundary>
           );
+        case 'health':
+          // Хаб «Здоровье» (волна 17): 4 карточки-сегмента → легаси-экраны
+          // labs/risks/pharma/support остаются валидными deep-link-вкладками.
+          return <HealthHub key={key} onOpen={(target) => go(target)} />;
         default:
           return <DashboardScreen key={key} onNavigate={handleNavigate} />;
       }
@@ -1559,8 +1677,28 @@ export default function App() {
             opacity: 0.3,
           }}
         />
+        {/* ContextBar оболочки (web/TG/APK): крошки/заголовок · поиск (⌘K) ·
+            синк · язык · аватар→Профиль. На Windows-десктопе его роль играет
+            DesktopChrome, поэтому там бар не монтируется. */}
+        {!isDesktopApp() && (
+          <AppContextBar
+            tab={tab}
+            navBadges={navBadges}
+            onBack={shellBack}
+            onOpenPalette={openPalette}
+            onAvatar={() => go('profile')}
+            actions={
+              <span className="lx-bar__pills">
+                <KvSyncButton />
+                <LocaleToggle />
+              </span>
+            }
+          />
+        )}
         <div
-          className={slideDir ? `tab-slide-${slideDir}` : undefined}
+          // Windows-десктоп живёт на DesktopChrome: отступы мобильной оболочки
+          // (bar/rail) ему не нужны — класс lx-shell-content только вне desktop.
+          className={(isDesktopApp() ? '' : 'lx-shell-content') + (slideDir ? ` tab-slide-${slideDir}` : '')}
           style={{
             position: 'relative',
             flex: 1,
@@ -1569,23 +1707,6 @@ export default function App() {
             overflow: 'hidden',
           }}
         >
-          {/* Sync + locale toggles (top-right). На Windows они живут в строке
-              заголовка DesktopChrome, поэтому плавающую пару не дублируем. */}
-          {!isDesktopApp() && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 'calc(var(--tg-safe-top, 0px) + 8px)',
-                right: 8,
-                zIndex: 1000,
-                display: 'flex',
-                gap: 6,
-              }}
-            >
-              <KvSyncButton />
-              <LocaleToggle />
-            </div>
-          )}
           {/* Пока открыто пространство атлета — полоса предупреждения сверху. */}
           <DataSpaceBanner />
           <KvErrorBanner />
@@ -1613,27 +1734,17 @@ export default function App() {
           <DesktopAppLock onUnlocked={() => setAppLocked(false)} />
         </Suspense>
       )}
-      {/* FAB быстрой записи «＋»: вода, тренировка, приём пищи, Календарь,
-          Заметки, Журнал. Доступен на обеих платформах (стили — в styles-native
-          для APK и в styles.css для web/TG). */}
-      {!appLocked && initialized && !isDesktopApp() && (
-        <NativeFab
-          // Глобальный FAB не должен перекрывать модалки/футер/viewer и плитки
-          // hero на профиле и самостоятельных экранах — там свои действия.
-          hidden={
-            fabHidden ||
-            tab === 'home' ||
-            tab === 'profile' ||
-            tab === 'calendar' ||
-            tab === 'notes' ||
-            tab === 'journal' ||
-            tab === 'coach'
-          }
-          onQuickLog={() => go('training', 'diary')}
-          onQuickMeal={() => handleNavigate('add-meal')}
-          onQuickCalendar={() => go('calendar')}
-          onQuickNotes={() => go('notes')}
-          onQuickJournal={() => go('journal')}
+      {/* Оболочка UI-W1: Command Palette (⌘K/Ctrl+K/«/») и Quick Sheet «＋»
+          (быстрые действия + вторичные экраны). Заменяет глобальный FAB. */}
+      {!isDesktopApp() && (
+        <AppOverlays
+          paletteOpen={paletteOpen}
+          onClosePalette={() => setPaletteOpen(false)}
+          quickOpen={quickOpen}
+          onCloseQuick={() => setQuickOpen(false)}
+          onPaletteAction={runPaletteAction}
+          onQuickAction={runQuickAction}
+          onSecondaryTab={(t) => go(t as Tab)}
         />
       )}
       {/* Офлайн-пилюля — ТОЛЬКО APK (в TG/web ветка не монтируется). */}
@@ -1662,25 +1773,19 @@ export default function App() {
           </Suspense>
         ) : null
       ) : (
-        <nav className="tabs" aria-label="Основная навигация">
-          {PRIMARY_NAV.map((item) => (
-            <button
-              key={item.id}
-              data-tab={item.id}
-              data-badge={navBadges[item.id] ?? ''}
-              aria-label={item.label}
-              aria-current={tab === item.id ? 'page' : undefined}
-              className={'nav-btn' + (tab === item.id ? ' active' : '')}
-              onClick={() => go(item.id)}
-              onMouseEnter={() => prefetchScreen(item.id)}
-              onTouchStart={() => prefetchScreen(item.id)}
-              onFocus={() => prefetchScreen(item.id)}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
+        <>
+          {/* Нижний док 5 слотов (mobile/APK/web < 1180) и левый Rail
+              (desktop-web ≥ 1180): CSS переключает их по платформе и ширине. */}
+          <AppDock
+            tab={tab}
+            navBadges={navBadges}
+            quickOpen={quickOpen}
+            onNavigate={(t) => go(t as Tab)}
+            onOpenQuick={openQuick}
+            onPrefetch={prefetchScreen}
+          />
+          <AppSideRail tab={tab} navBadges={navBadges} onNavigate={(t) => go(t as Tab)} onPrefetch={prefetchScreen} />
+        </>
       )}
     </div>
   );

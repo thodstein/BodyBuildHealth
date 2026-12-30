@@ -268,6 +268,38 @@ const ExerciseLabMerged: React.FC<{
     setCustomInitial(initial);
     setCustomOpen(true);
   }, []);
+  // Deep-link из командной палитры (волна 17): упражнение каталога v2, для
+  // которого палитра не нашла lab-id, приходит как pendingV2Id — выбираем его
+  // пару в лаборатории, иначе открываем «Своё упражнение» с заполненными полями.
+  useEffect(() => {
+    try {
+      const store = readLabStore();
+      const pending = store.pendingV2Id;
+      if (typeof pending !== 'string' || !pending) return;
+      const rest: Record<string, unknown> = { ...store };
+      delete rest.pendingV2Id;
+      try {
+        localStorage.setItem(LAB_STORE_KEY, JSON.stringify(rest));
+      } catch {
+        /* приватный режим — ключ просто останется до следующего сохранения */
+      }
+      const v2 = getExerciseV2(pending);
+      if (!v2) return;
+      const found = findLabExerciseForV2(v2);
+      if (found) {
+        setSelectedId(found.id);
+        setCustomDetailId(null);
+        setCatalogOpen(false);
+        if (onSelectExercise) onSelectExercise(found);
+      } else {
+        openCustomSheet(customDraftFromV2(v2));
+      }
+    } catch {
+      /* битый ключ/окружение — лаборатория открывается как обычно */
+    }
+    // Одноразовый разбор при монтировании лаборатории.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const handleUseV2Exercise = useCallback(
     (ex: ExerciseV2) => {
       const found = findLabExerciseForV2(ex);

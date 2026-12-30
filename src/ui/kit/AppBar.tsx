@@ -27,14 +27,22 @@ export interface AppBarProps {
   backLabel?: string;
   actions?: React.ReactNode;
   onSearch?: () => void;
+  /** Прогрев ленивого чанка палитры по наведению/фокусу на кнопке поиска. */
+  onSearchPrefetch?: () => void;
   searchLabel?: string;
   searchHint?: string;
   onAvatar?: () => void;
   avatarLabel?: string;
   /** Текст в аватаре (инициал/эмодзи-нет: буква). По умолчанию — иконка user. */
   avatarText?: string;
+  /** Бейдж на аватаре (например `'!'` недозаполненного профиля). */
+  avatarBadge?: string;
+  /** Значение data-tab для кнопки-аватара (контракт навигации: `profile`). */
+  avatarTab?: string;
   className?: string;
   sticky?: boolean;
+  /** Компактный вид после скролла (прячет оверлайн, уменьшает высоту). */
+  compact?: boolean;
   /** Скрыть поиск (например, на экране самой палитры). */
   hideSearch?: boolean;
 }
@@ -47,20 +55,24 @@ export const AppBar: React.FC<AppBarProps> = ({
   backLabel = 'Назад',
   actions,
   onSearch,
+  onSearchPrefetch,
   searchLabel = 'Поиск',
   searchHint,
   onAvatar,
   avatarLabel = 'Профиль',
   avatarText,
+  avatarBadge,
+  avatarTab,
   className,
   sticky = true,
+  compact,
   hideSearch,
 }) => {
   const cls = ['lx-bar', sticky ? '' : 'lx-bar--static', className || ''].filter(Boolean).join(' ');
   const list = Array.isArray(crumbs) ? crumbs : [];
   const hint = searchHint ?? defaultSearchHint();
   return (
-    <header className={cls} data-lx-bar>
+    <header className={cls} data-lx-bar data-compact={compact ? 'true' : undefined}>
       {onBack && (
         <button type="button" className="lx-bar__back" aria-label={backLabel} onClick={onBack}>
           <Icon name="chevronLeft" size={20} />
@@ -93,7 +105,15 @@ export const AppBar: React.FC<AppBarProps> = ({
       <div className="lx-bar__actions">
         {actions}
         {onSearch && !hideSearch && (
-          <button type="button" className="lx-bar__search" aria-label={`${searchLabel} (${hint})`} onClick={onSearch}>
+          <button
+            type="button"
+            className="lx-bar__search"
+            aria-label={`${searchLabel} (${hint})`}
+            onClick={onSearch}
+            onMouseEnter={onSearchPrefetch}
+            onTouchStart={onSearchPrefetch}
+            onFocus={onSearchPrefetch}
+          >
             <Icon name="search" size={16} />
             <span className="lx-bar__search-label">{searchLabel}</span>
             <span className="lx-bar__kbd" aria-hidden="true">
@@ -102,7 +122,14 @@ export const AppBar: React.FC<AppBarProps> = ({
           </button>
         )}
         {onAvatar && (
-          <button type="button" className="lx-bar__avatar" aria-label={avatarLabel} onClick={onAvatar}>
+          <button
+            type="button"
+            className="lx-bar__avatar"
+            data-tab={avatarTab}
+            data-badge={avatarBadge ?? ''}
+            aria-label={avatarLabel}
+            onClick={onAvatar}
+          >
             {avatarText ? avatarText.slice(0, 1).toUpperCase() : <Icon name="user" size={18} />}
           </button>
         )}

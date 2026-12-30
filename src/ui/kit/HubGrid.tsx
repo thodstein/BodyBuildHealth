@@ -18,6 +18,10 @@ export interface HubCardProps {
   ariaLabel?: string;
   className?: string;
   testId?: string;
+  /** Значение `data-tab` для карточек-сегментов навигации. */
+  dataTab?: string;
+  /** Бейдж-сигнал карточки (`data-badge`); пустая строка — бейджа нет. */
+  badge?: string;
 }
 
 export const HubCard: React.FC<HubCardProps> = ({
@@ -31,6 +35,8 @@ export const HubCard: React.FC<HubCardProps> = ({
   ariaLabel,
   className,
   testId,
+  dataTab,
+  badge,
 }) => {
   const cls = ['lx-hub-card', className || ''].filter(Boolean).join(' ');
   return (
@@ -41,6 +47,8 @@ export const HubCard: React.FC<HubCardProps> = ({
       disabled={disabled}
       aria-label={ariaLabel}
       data-testid={testId}
+      data-tab={dataTab}
+      data-badge={badge ?? ''}
     >
       <span className="lx-hub-card__top">
         {icon && (

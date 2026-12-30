@@ -286,10 +286,14 @@ describe('WebOfflinePill — честный офлайн-индикатор web/
     expect(region?.textContent).toContain('Нет сети');
   });
 
-  it('App монтирует WebOfflinePill только вне APK и сохраняет APK-маркеры', () => {
+  it('App монтирует WebOfflinePill только вне APK и сохраняет маркеры оболочки', () => {
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf-8');
     expect(src).toContain('!isNativeApp() && !appLocked && initialized && <WebOfflinePill />');
     expect(src).toContain('<NativeOfflinePill');
-    expect(src).toContain('<NativeFab');
+    // UI-W1: глобальный FAB заменён на Quick Sheet «＋» в доке (AppOverlays) —
+    // маркер осознанно перенастроен с <NativeFab на <AppOverlays.
+    expect(src).toContain('<AppOverlays');
+    expect(src).toContain('<AppDock');
+    expect(src).toContain('<AppContextBar');
   });
 });
