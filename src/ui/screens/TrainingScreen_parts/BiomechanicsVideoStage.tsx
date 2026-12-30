@@ -34,7 +34,16 @@ import {
 import { useBiomechT } from './BiomechanicsI18n';
 
 export type VideoDemoVariant =
-  'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'deadlift' | 'ohp' | 'row' | 'snatch' | 'cable_curl';
+  | 'ideal'
+  | 'butt_wink'
+  | 'frontal'
+  | 'bench_pause'
+  | 'deadlift'
+  | 'ohp'
+  | 'row'
+  | 'snatch'
+  | 'cable_curl'
+  | 'fatigue_set';
 
 /** Суставы и элементы, доступные для drag-правки прямо на видео. */
 export type WhatIfJointDragKind = 'elbow' | 'knee' | 'hip' | 'shoulder' | 'wrist' | 'ankle' | 'torso' | 'bar';

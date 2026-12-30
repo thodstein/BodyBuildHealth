@@ -312,6 +312,137 @@ export function generateSquatTrack(opts: SyntheticTrackOptions = {}): SyntheticT
 }
 
 /**
+ * Детерминированный 3-повторный синтетический трек приседа с нарастающим утомлением (ТЗ §7.1, §7.4):
+ *  - Повтор 1 (свежий): быстрая концентрика (1.1 с), полная глубина, нейтральный корпус;
+ *  - Повтор 2 (умеренное утомление): концентрика 1.45 с, наклон корпуса +3.5°, дрейф +1.6 см;
+ *  - Повтор 3 (высокое утомление): концентрика 1.95 с (VL ≈ 30–35%), наклон +7.5°, дрейф +3.4 см, глубина -4 см.
+ */
+export function generateMultiRepFatigueSquatTrack(
+  opts: { reps?: number; fps?: number; width?: number; height?: number; loadKg?: number } = {},
+): SyntheticTrackResult {
+  const repCount = Math.max(2, Math.min(5, Math.round(opts.reps ?? 3)));
+  const width = opts.width ?? SYNTH_WIDTH;
+  const height = opts.height ?? SYNTH_HEIGHT;
+  const fps = opts.fps ?? 15;
+  const dt = 1000 / fps;
+  const mapping = defaultMapping(width, height);
+  const a = syntheticAnthropometry();
+  const Lsh = a.shankCm / 100;
+  const Lth = a.thighCm / 100;
+  const Ltor = a.torsoCm / 100;
+  const Lfoot = (a.footLengthCm ?? 27) / 100;
+  const Lupper = a.upperArmCm / 100;
+  const Lfore = a.forearmCm / 100;
+
+  const frames: CvFrameInput[] = [];
+  const truth: Array<{ tMs: number; xCm: number; yCm: number }> = [];
+  const times: number[] = [];
+  let tMs = 0;
+
+  const pushPose = (pose: MathPosePoints) => {
+    const tRounded = Math.round(tMs * 1000) / 1000;
+    const lm = landmarksFromMathPose(pose, mapping);
+    const wlm = worldFromMathPose(pose, 0, mapping);
+    const barPx = toPx(pose.wrist, mapping);
+    frames.push({
+      tMs: tRounded,
+      width,
+      height,
+      landmarks: lm,
+      worldLandmarks: wlm,
+      barPx: { x: barPx.x, y: barPx.y, confidence: 0.96 },
+    });
+    truth.push({ tMs: tRounded, xCm: pose.wrist.x * 100, yCm: pose.wrist.y * 100 });
+    times.push(tRounded);
+    tMs += dt;
+  };
+
+  // Короткая статика на старте (0.4 с) для чёткой сегментации VBT.
+  for (let k = 0; k < Math.max(3, Math.round((400 / 1000) * fps)); k++) {
+    pushPose(buildSquatPoseMath(0, 'ideal'));
+  }
+
+  for (let r = 0; r < repCount; r++) {
+    const f = repCount > 1 ? r / (repCount - 1) : 0; // 0 → 0.5 → 1.0
+    const eccMs = 1500 + r * 120;
+    const pauseMs = 150;
+    const concMs = 1050 + f * 950; // 1.05 с → 1.52 с → 2.00 с
+    const depthScale = 1 - f * 0.085; // укорочение глубины к 3-му повтору
+    const extraLeanDeg = f * 9.5; // нарастающая компенсация наклоном корпуса
+    const extraDriftM = f * 0.036; // нарастающий горизонтальный дрейф вперёд
+
+    const buildFatiguedPose = (u01: number, isConcentric: boolean): MathPosePoints => {
+      const t = smooth(u01) * depthScale;
+      const kneeDeg = 175 - 110 * t;
+      const ankleAngle = 110 - 30 * t;
+      const leanBump = isConcentric ? extraLeanDeg * Math.sin(u01 * Math.PI) : extraLeanDeg * 0.45 * t;
+      const leanDeg = 36 * t + leanBump;
+      const betaRad = degToRad((110 - ankleAngle) * 0.85);
+      const ankle: Vec2 = { x: 0, y: 0.08 };
+      const knee: Vec2 = { x: ankle.x + Lsh * Math.sin(betaRad), y: ankle.y + Lsh * Math.cos(betaRad) };
+      const kneeToAnkle = { x: ankle.x - knee.x, y: ankle.y - knee.y };
+      const hipDir = rot(kneeToAnkle, -degToRad(kneeDeg));
+      const hlen = Math.hypot(hipDir.x, hipDir.y) || 1;
+      const hip: Vec2 = { x: knee.x + (hipDir.x / hlen) * Lth, y: Math.max(0.06, knee.y + (hipDir.y / hlen) * Lth) };
+      const leanRad = degToRad(leanDeg);
+      const shoulder: Vec2 = { x: hip.x + Math.sin(leanRad) * Ltor, y: hip.y + Math.cos(leanRad) * Ltor };
+      const heel: Vec2 = { x: ankle.x - 0.04, y: 0.02 };
+      const toe: Vec2 = { x: ankle.x + Lfoot * 0.75, y: 0.02 };
+      const footIndex: Vec2 = { x: ankle.x + Lfoot, y: 0.025 };
+      const head: Vec2 = {
+        x: shoulder.x + Math.sin(leanRad) * 0.12,
+        y: shoulder.y + Math.cos(leanRad) * 0.12 + 0.05,
+      };
+      const driftX = (isConcentric ? extraDriftM : extraDriftM * 0.4) * Math.sin(u01 * Math.PI);
+      const bar: Vec2 = { x: shoulder.x - 0.03 + driftX, y: shoulder.y + 0.1 };
+      const mid = { x: (shoulder.x + bar.x) / 2, y: (shoulder.y + bar.y) / 2 };
+      const dist = Math.hypot(bar.x - shoulder.x, bar.y - shoulder.y) || 1e-6;
+      const h = Math.sqrt(Math.max(0, Math.max(Lupper, Lfore) ** 2 - (dist / 2) ** 2));
+      const elbow: Vec2 = { x: mid.x - h * 0.85, y: mid.y - h * 0.4 };
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist: bar,
+        head,
+        midHip: { x: hip.x - Math.sin(leanRad) * 0.04, y: hip.y },
+        midShoulder: shoulder,
+        toe,
+        heel,
+        footIndex,
+      };
+    };
+
+    const eccSteps = Math.max(6, Math.round((eccMs / 1000) * fps));
+    for (let k = 0; k < eccSteps; k++) {
+      pushPose(buildFatiguedPose(k / eccSteps, false));
+    }
+    const pauseSteps = Math.max(2, Math.round((pauseMs / 1000) * fps));
+    for (let k = 0; k < pauseSteps; k++) {
+      pushPose(buildFatiguedPose(1, false));
+    }
+    const concSteps = Math.max(6, Math.round((concMs / 1000) * fps));
+    for (let k = 1; k <= concSteps; k++) {
+      pushPose(buildFatiguedPose(1 - k / concSteps, true));
+    }
+    // Пауза наверху между повторами (0.45 с)
+    const restSteps = Math.max(4, Math.round((450 / 1000) * fps));
+    for (let k = 0; k < restSteps; k++) {
+      pushPose(buildSquatPoseMath(0, 'ideal'));
+    }
+  }
+
+  return {
+    frames,
+    barCmTruth: truth,
+    framePts: times,
+    meta: { variant: 'fatigue_set', width, height, diagonalAzimuthDeg: 0, loadKg: opts.loadKg ?? 120 },
+  };
+}
+
+/**
  * Фронтальный трек приседа (вид спереди) для Knee Valgus / асимметрии / бар-тилта.
  * valgusCm — медиальное смещение колена в см (0 — норма).
  */

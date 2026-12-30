@@ -69,6 +69,7 @@ import {
   generateCableCurlTrack,
   generateDeadliftTrack,
   generateFrontalSquatTrack,
+  generateMultiRepFatigueSquatTrack,
   generateOhpTrack,
   generateRowTrack,
   generateSnatchTrack,
@@ -1482,6 +1483,19 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           { mode: 'height', pixelHeight: 400 },
           ex,
           L('Синтетика: сгибание на блоке (ББ · SMH)', 'Synthetic: cable curl (BB · SMH)'),
+          'demo',
+        );
+      } else if (variant === 'fatigue_set') {
+        setSport('pl');
+        setVideoDisciplineOverride('POWERLIFTING');
+        const ex = getExerciseBySlug('barbell_back_squat_high_bar') ?? exercise;
+        onExerciseChange(ex.slug);
+        const tr = generateMultiRepFatigueSquatTrack({ reps: 3, fps: 15, loadKg });
+        runAnalysis(
+          tr.frames,
+          { mode: 'height', pixelHeight: 400 },
+          ex,
+          L('Синтетика: 3 повтора · дрейф утомления', 'Synthetic: 3 reps · fatigue drift'),
           'demo',
         );
       } else {
@@ -3884,6 +3898,15 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               data-testid="biomech-video-demo-cable-curl"
             >
               {L('Блок (ББ)', 'Cable (BB)')}
+            </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label={L('Демо: 3 повтора с утомлением (Fatigue Drift)', 'Demo: 3-rep fatigue set (Fatigue Drift)')}
+              onClick={() => runDemo('fatigue_set')}
+              data-testid="biomech-video-demo-fatigue"
+            >
+              {L('3 повт. · утомл.', '3 reps · fatigue')}
             </button>
           </div>
           <div className="bv-tool-row">

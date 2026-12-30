@@ -526,6 +526,7 @@ function buildVerdictPlate(
 export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanelProps) {
   const { locale, L } = useBiomechT();
   const fileInputId = useId();
+  const videoFileInputId = useId();
 
   const [poseId, setPoseId] = useState<BodybuildingPoseId>('double_biceps_front');
   const [landmarks, setLandmarks] = useState<PoseLandmarkLike[] | null>(null);
@@ -533,6 +534,9 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
   const [status, setStatus] = useState<StatusEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
+  const [videoPickerUrl, setVideoPickerUrl] = useState<string | null>(null);
+  const [videoDurationSec, setVideoDurationSec] = useState(0);
+  const [videoTimeSec, setVideoTimeSec] = useState(0);
   const [poseHistory, setPoseHistory] = useState<PoseHistoryEntry[]>(() => loadPoseHistory());
   const [compareEntryId, setCompareEntryId] = useState<string | null>(null);
 
@@ -542,8 +546,10 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const pickerVideoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<StageSource | null>(null);
   const imgUrlRef = useRef<string | null>(null);
+  const pickerUrlRef = useRef<string | null>(null);
   const seqRef = useRef(0);
   const mountedRef = useRef(true);
   const activeRef = useRef(active);
@@ -574,11 +580,32 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
     if (url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
       try {
         URL.revokeObjectURL(url);
-      } catch {
-        /* освобождение blob-URL не должно ронять панель */
+      } catch (err) {
+        void err;
       }
     }
   }, []);
+
+  const closeVideoPicker = useCallback(() => {
+    const vUrl = pickerUrlRef.current;
+    pickerUrlRef.current = null;
+    if (vUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      try {
+        URL.revokeObjectURL(vUrl);
+      } catch (err) {
+        void err;
+      }
+    }
+    setVideoPickerUrl(null);
+    setVideoDurationSec(0);
+    setVideoTimeSec(0);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      closeVideoPicker();
+    };
+  }, [closeVideoPicker]);
 
   const cleanupCameraResources = useCallback(() => {
     // Инвалидируем все pending-запуски камеры: их getUserMedia-промисы при резолве
@@ -1010,6 +1037,71 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
     setPoseId(id);
   }, []);
 
+  const onVideoFileChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      cleanupCameraResources();
+      setCameraOn(false);
+      closeVideoPicker();
+      if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+        showStatus(
+          'error',
+          'URL.createObjectURL недоступен в этом окружении для выбора кадра из видео.',
+          'URL.createObjectURL is unavailable in this environment for extracting a video frame.',
+        );
+        return;
+      }
+      const nextUrl = URL.createObjectURL(file);
+      pickerUrlRef.current = nextUrl;
+      setVideoPickerUrl(nextUrl);
+      setVideoDurationSec(0);
+      setVideoTimeSec(0);
+      showStatus(
+        'info',
+        'Видео загружено локально. Передвиньте ползунок на нужную позу и нажмите «Разобрать этот кадр».',
+        'Video loaded locally. Scrub to the desired pose and press “Analyze this frame”.',
+      );
+    },
+    [cleanupCameraResources, closeVideoPicker, showStatus],
+  );
+
+  const onCaptureVideoFrame = useCallback(async () => {
+    const v = pickerVideoRef.current;
+    if (!v) return;
+    const vw = v.videoWidth || 0;
+    const vh = v.videoHeight || 0;
+    if (!(vw > 0) || !(vh > 0)) {
+      showStatus(
+        'error',
+        'Кадр видео ещё не декодирован — подождите секунду или сдвиньте ползунок и повторите.',
+        'The video frame is not decoded yet — wait a moment or scrub the slider and try again.',
+      );
+      return;
+    }
+    const frame = document.createElement('canvas');
+    frame.width = vw;
+    frame.height = vh;
+    try {
+      const fctx = frame.getContext('2d');
+      if (fctx) fctx.drawImage(v, 0, 0, vw, vh);
+    } catch (err) {
+      void err;
+    }
+    const seq = ++seqRef.current;
+    const nextStage: StageSource = { image: frame, w: vw, h: vh };
+    stageRef.current = nextStage;
+    setStage(nextStage);
+    setLandmarks(null);
+    showStatus(
+      'busy',
+      'Распознавание позы на выбранном кадре видео (MediaPipe Pose, on-device)…',
+      'Recognizing the pose on the selected video frame (MediaPipe Pose, on-device)…',
+    );
+    await runLandmarker(frame, seq);
+  }, [runLandmarker, showStatus]);
+
   const onExport = useCallback(
     async (format: 'json' | 'csv') => {
       if (!result) return;
@@ -1395,6 +1487,18 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
               <label htmlFor={fileInputId} className="bp-btn bp-btn--primary bp-btn--file">
                 {L('Загрузить фото', 'Upload photo')}
               </label>
+              <input
+                id={videoFileInputId}
+                data-testid="bp-video-file"
+                className="bp-file-input"
+                type="file"
+                accept="video/mp4,video/quicktime,video/*"
+                aria-label={L('Выбрать видео для извлечения кадра позы', 'Choose a video to extract a pose frame')}
+                onChange={onVideoFileChange}
+              />
+              <label htmlFor={videoFileInputId} className="bp-btn bp-btn--file">
+                {L('Кадр из видео', 'Frame from video')}
+              </label>
               <button
                 type="button"
                 className="bp-btn"
@@ -1426,6 +1530,65 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
             >
               {displayStatus.text}
             </p>
+            {videoPickerUrl && (
+              <div className="bp-video-picker" data-testid="bp-video-picker">
+                <video
+                  ref={pickerVideoRef}
+                  src={videoPickerUrl}
+                  className="bp-video-picker-el"
+                  playsInline
+                  muted
+                  preload="auto"
+                  onLoadedMetadata={(ev) => {
+                    const dur = ev.currentTarget.duration;
+                    if (Number.isFinite(dur) && dur > 0) setVideoDurationSec(dur);
+                  }}
+                  onTimeUpdate={(ev) => {
+                    const ct = ev.currentTarget.currentTime;
+                    if (Number.isFinite(ct)) setVideoTimeSec(ct);
+                  }}
+                />
+                <div className="bp-video-picker-row">
+                  <span className="bp-video-picker-time">
+                    {videoTimeSec.toFixed(2)} {L('с', 's')} / {videoDurationSec.toFixed(2)} {L('с', 's')}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="bp-video-scrubber"
+                  data-testid="bp-video-scrubber"
+                  aria-label={L('Выбор кадра видео по времени', 'Scrub video frame by time')}
+                  min={0}
+                  max={Math.max(0.1, videoDurationSec)}
+                  step={0.05}
+                  value={Math.min(videoTimeSec, Math.max(0.1, videoDurationSec))}
+                  onChange={(ev) => {
+                    const nextT = Number(ev.target.value);
+                    setVideoTimeSec(nextT);
+                    if (pickerVideoRef.current) {
+                      try {
+                        pickerVideoRef.current.currentTime = nextT;
+                      } catch (err) {
+                        void err;
+                      }
+                    }
+                  }}
+                />
+                <div className="bp-video-picker-actions">
+                  <button
+                    type="button"
+                    className="bp-btn bp-btn--primary"
+                    data-testid="bp-video-capture"
+                    onClick={() => void onCaptureVideoFrame()}
+                  >
+                    {L('Разобрать этот кадр', 'Analyze this frame')}
+                  </button>
+                  <button type="button" className="bp-btn" data-testid="bp-video-close" onClick={closeVideoPicker}>
+                    {L('Закрыть видео', 'Close video')}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="bp-card bp-export" data-testid="bp-export">

@@ -2099,4 +2099,29 @@ describe('BiomechanicsPosesPanel — RU/EN слой', () => {
     expect(screen.queryByTestId('bp-history-item-pose_snap_1')).toBeNull();
     expect(screen.queryByTestId('bp-history-diff')).toBeNull();
   });
+
+  it('Wave 5: «Кадр из видео» открывает скраббер, разбирает выбранный кадр (RU/EN 0 кириллицы) и освобождает blob URL', async () => {
+    render(<BiomechanicsPosesPanel />);
+    const videoInput = screen.getByTestId('bp-video-file') as HTMLInputElement;
+    const fakeFile = new File([new Uint8Array([0, 0, 0, 24])], 'pose.mp4', { type: 'video/mp4' });
+    fireEvent.change(videoInput, { target: { files: [fakeFile] } });
+    expect(screen.getByTestId('bp-video-picker')).toBeTruthy();
+    expect(screen.getByTestId('bp-video-scrubber')).toBeTruthy();
+
+    act(() => setLocale('en'));
+    expect(screen.getByTestId('bp-video-picker').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    act(() => setLocale('ru'));
+
+    // Задаём ненулевые размеры видеокадра и жмём «Разобрать этот кадр».
+    const videoEl = screen.getByTestId('bp-video-picker').querySelector('video') as HTMLVideoElement;
+    Object.defineProperty(videoEl, 'videoWidth', { configurable: true, value: 960 });
+    Object.defineProperty(videoEl, 'videoHeight', { configurable: true, value: 720 });
+    fireEvent.click(screen.getByTestId('bp-video-capture'));
+    await waitFor(() => expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good'), {
+      timeout: 5000,
+    });
+
+    fireEvent.click(screen.getByTestId('bp-video-close'));
+    expect(screen.queryByTestId('bp-video-picker')).toBeNull();
+  });
 });
