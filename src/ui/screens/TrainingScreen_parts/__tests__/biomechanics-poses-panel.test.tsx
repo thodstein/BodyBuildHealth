@@ -2063,4 +2063,40 @@ describe('BiomechanicsPosesPanel — RU/EN слой', () => {
       'Пороги перенесены с переднего ракурса прототипа на задний',
     );
   });
+
+  it('Wave 4: история поз (he_biomech_poses_history_v1), сохранение, сравнение До/После, удаление и EN без кириллицы', async () => {
+    localStorage.removeItem('he_biomech_poses_history_v1');
+    render(<BiomechanicsPosesPanel />);
+    expect(screen.getByTestId('bp-history')).toBeTruthy();
+    expect((screen.getByTestId('bp-history-save') as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(() => expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good'), {
+      timeout: 5000,
+    });
+
+    const saveBtn = screen.getByTestId('bp-history-save') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(false);
+    fireEvent.click(saveBtn);
+
+    const savedRaw = localStorage.getItem('he_biomech_poses_history_v1');
+    expect(savedRaw).toBeTruthy();
+    const saved = JSON.parse(savedRaw!) as Array<{ id: string; seq: number }>;
+    expect(saved.length).toBe(1);
+    expect(saved[0].id).toBe('pose_snap_1');
+
+    fireEvent.click(screen.getByTestId('bp-history-compare-pose_snap_1'));
+    expect(screen.getByTestId('bp-history-diff')).toBeTruthy();
+    expect(screen.getByTestId('bp-history-diff').textContent).toContain('Локоть Δ');
+
+    // EN проверка: 0 кириллицы в истории и diff.
+    act(() => setLocale('en'));
+    expect(screen.getByTestId('bp-history').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('bp-history-diff').textContent).toContain('Elbow Δ');
+    act(() => setLocale('ru'));
+
+    fireEvent.click(screen.getByTestId('bp-history-delete-pose_snap_1'));
+    expect(screen.queryByTestId('bp-history-item-pose_snap_1')).toBeNull();
+    expect(screen.queryByTestId('bp-history-diff')).toBeNull();
+  });
 });

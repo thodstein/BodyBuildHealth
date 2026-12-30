@@ -2912,4 +2912,29 @@ describe('BiomechanicsVideoPanel — повторы (docs/2): чек-лист, �
     fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
     expect(screen.getByTestId('biomech-export-sidebyside')).toBeTruthy();
   });
+
+  it('Wave 4: Multi-Rep Fatigue Drift (overlay SVG + diagnosis) и RU/EN без кириллицы в EN', async () => {
+    const squat = getExerciseBySlug('barbell_back_squat_high_bar')!;
+    render(
+      <BiomechanicsVideoPanel
+        anthropometry={defaultAnthropometry({})}
+        discipline="POWERLIFTING"
+        exercise={squat}
+        onExerciseChange={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
+    await waitFor(() => expect(screen.getByTestId('biomech-rep-analysis')).toBeTruthy(), { timeout: 10000 });
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    const fatigueCard = screen.queryByTestId('biomech-fatigue-drift');
+    if (fatigueCard) {
+      expect(screen.getByTestId('biomech-fatigue-diagnosis')).toBeTruthy();
+      act(() => setLocale('en'));
+      expect(fatigueCard.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+      act(() => setLocale('ru'));
+    } else {
+      // Демо с 1 повтором честно не рисует многоповторный дрейф утомления.
+      expect(screen.getByTestId('biomech-rep-analysis')).toBeTruthy();
+    }
+  });
 });

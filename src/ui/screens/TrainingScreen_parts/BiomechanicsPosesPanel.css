@@ -949,3 +949,98 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ── История поз и сравнение До / После ─────────────────────────────────── */
+
+.bp-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bp-history-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--bp-line);
+  background: rgba(5, 11, 22, 0.5);
+}
+
+.bp-history-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.bp-history-sub {
+  font-size: 11px;
+  color: var(--bp-muted);
+  font-family: var(--bp-mono);
+}
+
+.bp-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bp-history-actions .bp-btn {
+  min-height: 44px;
+}
+
+.bp-btn--active {
+  border-color: rgba(56, 189, 248, 0.85);
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.bp-history-diff {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(8, 30, 52, 0.5);
+}
+
+.bp-history-diff-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #38bdf8;
+  margin-bottom: 6px;
+}
+
+.bp-history-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+}
+
+.bp-history-diff-cell {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(5, 11, 22, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.bp-history-diff-cell span {
+  color: var(--bp-muted);
+}
+
+.bp-diff-good b {
+  color: #34d399;
+}
+
+.bp-diff-warn b {
+  color: #f5b942;
+}

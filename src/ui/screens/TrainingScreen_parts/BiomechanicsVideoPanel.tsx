@@ -1045,6 +1045,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const [dualMsg, setDualMsg] = useState('');
   // ── Live VBT & Audio Biofeedback ──
   const [liveActive, setLiveActive] = useState(false);
+  const [liveCameraTiltDeg, setLiveCameraTiltDeg] = useState<number | null>(null);
   const [liveMsg, setLiveMsg] = useState('');
   const [liveGuard, setLiveGuard] = useState<LiveGuardState | null>(null);
   const [liveReps, setLiveReps] = useState<LiveRepRecord[]>([]);
@@ -1540,7 +1541,25 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       }
     }
     setLiveActive(false);
+    setLiveCameraTiltDeg(null);
   }, []);
+
+  // Инклинометр камеры (±5° уровень): активен только во время Live VBT сессии.
+  useEffect(() => {
+    if (!liveActive || typeof window === 'undefined') return undefined;
+    const onOrientation = (ev: DeviceOrientationEvent) => {
+      const screenAngle = typeof window.screen?.orientation?.angle === 'number' ? window.screen.orientation.angle : 0;
+      const isLandscape = Math.abs(screenAngle % 180) === 90;
+      const rawTilt = isLandscape ? ev.beta : ev.gamma;
+      if (typeof rawTilt !== 'number' || !Number.isFinite(rawTilt)) return;
+      const clamped = Math.max(-25, Math.min(25, rawTilt));
+      setLiveCameraTiltDeg(Math.round(clamped * 10) / 10);
+    };
+    window.addEventListener('deviceorientation', onOrientation);
+    return () => {
+      window.removeEventListener('deviceorientation', onOrientation);
+    };
+  }, [liveActive]);
 
   useEffect(() => {
     return () => {
@@ -4249,6 +4268,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           onBarLockPoint={handleBarLockPoint}
           onCalibrateScale={handleCalibrateScale}
           barLockPx={barLockPx}
+          cameraTiltDeg={liveCameraTiltDeg}
           kineticChainLeaks={kineticChainLeaks}
           bbOverlay={stageBbOverlay}
           plOverlay={stagePlOverlay}
@@ -4506,6 +4526,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       selectedRep={selectedRep}
                       onSelectRep={selectRepAt}
                       exerciseId={exercise.id}
+                      frames={result.frames}
+                      vbtReps={result.vbt.reps}
                     />
                   )}
                 </div>
@@ -5431,6 +5453,25 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   <span className="bv-live-hud__k">ROM</span>
                   <b className="bv-live-hud__v">{lastLiveRep ? `${lastLiveRep.romCm.toFixed(0)} ${L('см')}` : '—'}</b>
                 </div>
+                <div
+                  className={`bv-live-hud__cell ${
+                    liveCameraTiltDeg == null
+                      ? ''
+                      : Math.abs(liveCameraTiltDeg) <= 2
+                        ? 'bv-live-tilt--good'
+                        : Math.abs(liveCameraTiltDeg) <= 5
+                          ? 'bv-live-tilt--warn'
+                          : 'bv-live-tilt--danger'
+                  }`}
+                  data-testid="biomech-live-inclinometer"
+                >
+                  <span className="bv-live-hud__k">{L('Уровень', 'Level')}</span>
+                  <b className="bv-live-hud__v">
+                    {liveCameraTiltDeg == null
+                      ? L('датчик н/д', 'sensor n/a')
+                      : `${liveCameraTiltDeg > 0 ? '+' : ''}${liveCameraTiltDeg.toFixed(1)}°`}
+                  </b>
+                </div>
               </div>
               <div
                 className={liveInfo.stop ? 'bv-live-hud__cue bv-live-hud__cue--stop' : 'bv-live-hud__cue'}
@@ -5682,7 +5723,9 @@ const RepAnalysisCard: React.FC<{
   selectedRep: number;
   onSelectRep: (index: number) => void;
   exerciseId?: string;
-}> = ({ analysis, selectedRep, onSelectRep, exerciseId }) => {
+  frames?: CvAnalysisResult['frames'];
+  vbtReps?: CvAnalysisResult['vbt']['reps'];
+}> = ({ analysis, selectedRep, onSelectRep, exerciseId, frames, vbtReps }) => {
   const { locale, L } = useBiomechT();
   const reps = analysis.reps;
   const safeSel = reps.length ? Math.max(0, Math.min(reps.length - 1, selectedRep)) : 0;
@@ -5870,25 +5913,147 @@ const RepAnalysisCard: React.FC<{
 
               {analysis.fatigueSummary && analysis.fatigueSummary.repCount >= 2 && (
                 <div
+                  className={`bv-fatigue-card${analysis.fatigueSummary.degrading ? ' bv-fatigue-card--warn' : ''}`}
                   data-testid="biomech-fatigue-drift"
-                  style={{
-                    marginTop: 8,
-                    padding: '8px 10px',
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderStyle: 'solid',
-                    borderColor: analysis.fatigueSummary.degrading
-                      ? 'rgba(245,185,66,0.45)'
-                      : 'var(--bv-line, rgba(96,165,250,0.22))',
-                    background: analysis.fatigueSummary.degrading ? 'rgba(245,185,66,0.08)' : 'rgba(13,26,46,0.55)',
-                    fontSize: 11.5,
-                  }}
                 >
-                  <div style={{ fontWeight: 800, color: 'var(--bv-text, #e6f0ff)' }}>
-                    {L('Дрейф утомления по повторам', 'Multi-rep fatigue drift')} ({analysis.fatigueSummary.repCount})
+                  <div className="bv-fatigue-head">
+                    <b>
+                      {L('Дрейф утомления по повторам', 'Multi-rep fatigue drift')} ({analysis.fatigueSummary.repCount})
+                    </b>
+                    <span className="bv-fatigue-summary-pill">
+                      {L('VL макс.', 'Max VL')} {analysis.fatigueSummary.maxVelocityLossPct.toFixed(0)}%
+                    </span>
                   </div>
-                  <div style={{ color: 'var(--bv-muted, #8fa6c5)', marginTop: 2 }}>
+                  <div className="bv-fatigue-note">
                     {locale === 'en' ? analysis.fatigueSummary.noteEn : analysis.fatigueSummary.noteRu}
+                  </div>
+                  {(() => {
+                    const repList = vbtReps ?? [];
+                    const frameList = frames ?? [];
+                    const firstVbt = repList[0];
+                    const lastVbt = repList[repList.length - 1];
+                    const rep1Pts =
+                      firstVbt && frameList.length
+                        ? frameList.filter((f) => f.tMs >= firstVbt.startMs && f.tMs <= firstVbt.endMs)
+                        : [];
+                    const lastPts =
+                      lastVbt && repList.length >= 2 && frameList.length
+                        ? frameList.filter((f) => f.tMs >= lastVbt.startMs && f.tMs <= lastVbt.endMs)
+                        : [];
+                    if (rep1Pts.length < 2 || lastPts.length < 2) return null;
+                    const xs = [...rep1Pts.map((p) => p.barXCm), ...lastPts.map((p) => p.barXCm)];
+                    const ys = [...rep1Pts.map((p) => p.barYCm), ...lastPts.map((p) => p.barYCm)];
+                    const minX = Math.min(...xs);
+                    const maxX = Math.max(...xs);
+                    const minY = Math.min(...ys);
+                    const maxY = Math.max(...ys);
+                    const spanX = Math.max(8, maxX - minX);
+                    const spanY = Math.max(8, maxY - minY);
+                    const sw = 260;
+                    const sh = 140;
+                    const pad = 16;
+                    const mx = (x: number) => pad + ((x - minX) / spanX) * (sw - pad * 2);
+                    const my = (y: number) => sh - pad - ((y - minY) / spanY) * (sh - pad * 2);
+                    const p1 = rep1Pts.map((p) => `${mx(p.barXCm).toFixed(1)},${my(p.barYCm).toFixed(1)}`).join(' ');
+                    const pN = lastPts.map((p) => `${mx(p.barXCm).toFixed(1)},${my(p.barYCm).toFixed(1)}`).join(' ');
+                    return (
+                      <div className="bv-fatigue-svg-wrap">
+                        <svg
+                          viewBox={`0 0 ${sw} ${sh}`}
+                          className="bv-fatigue-svg"
+                          data-testid="biomech-fatigue-overlay-svg"
+                          role="img"
+                          aria-label={L(
+                            'Сравнение траектории грифа: повтор 1 против последнего',
+                            'Bar path overlay: rep 1 vs last rep',
+                          )}
+                        >
+                          <polyline fill="none" stroke="#22c55e" strokeWidth={2.2} points={p1} />
+                          <polyline fill="none" stroke="#f97316" strokeWidth={2} strokeDasharray="5 3" points={pN} />
+                        </svg>
+                        <div className="bv-fatigue-legend">
+                          <span style={{ color: '#22c55e' }}>━ {L('Повтор 1 (свежий)', 'Rep 1 (fresh)')}</span>
+                          <span style={{ color: '#f97316' }}>
+                            ┄ {L(`Повтор ${repList.length} (утомл.)`, `Rep ${repList.length} (fatigued)`)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  {analysis.fatigueDrift.length >= 2 && (
+                    <div className="bv-fatigue-table">
+                      <div className="bv-fatigue-row bv-fatigue-row--head">
+                        <span>{L('Повт.', 'Rep')}</span>
+                        <span>VL%</span>
+                        <span>{L('Глуб.', 'Depth')}</span>
+                        <span>{L('Наклон', 'Lean')}</span>
+                        <span>{L('Дрейф', 'Drift')}</span>
+                      </div>
+                      {analysis.fatigueDrift.map((pt) => (
+                        <div key={pt.repIndex} className={`bv-fatigue-row bv-fatigue-row--${pt.level}`}>
+                          <span>#{pt.repIndex + 1}</span>
+                          <span>{pt.velocityLossPct.toFixed(1)}%</span>
+                          <span>
+                            {pt.depthDriftCm > 0 ? '+' : ''}
+                            {pt.depthDriftCm.toFixed(1)} {L('см', 'cm')}
+                          </span>
+                          <span>
+                            {pt.torsoLeanDriftDeg == null
+                              ? '—'
+                              : `${pt.torsoLeanDriftDeg > 0 ? '+' : ''}${pt.torsoLeanDriftDeg.toFixed(1)}°`}
+                          </span>
+                          <span>
+                            {pt.barDriftDeltaCm == null
+                              ? '—'
+                              : `${pt.barDriftDeltaCm > 0 ? '+' : ''}${pt.barDriftDeltaCm.toFixed(1)} ${L('см', 'cm')}`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="bv-fatigue-diagnosis" data-testid="biomech-fatigue-diagnosis">
+                    {(() => {
+                      const fs = analysis.fatigueSummary;
+                      const hints: string[] = [];
+                      if (fs.maxTorsoLeanDriftDeg != null && fs.maxTorsoLeanDriftDeg >= 5) {
+                        hints.push(
+                          L(
+                            'Компенсация наклоном корпуса: при утомлении квадрицепсов нагрузка смещается на поясницу/разгибатели.',
+                            'Torso-lean compensation: load shifts toward lumbar/posterior chain as quadriceps fatigue.',
+                          ),
+                        );
+                      }
+                      if (fs.maxDepthDropCm <= -3) {
+                        hints.push(
+                          L(
+                            'Укорочение амплитуды к концу подхода — снижайте вес или фиксируйте паузу внизу.',
+                            'ROM shortening late in the set — reduce load or enforce a controlled bottom pause.',
+                          ),
+                        );
+                      }
+                      if (fs.maxBarDriftDeltaCm != null && fs.maxBarDriftDeltaCm >= 2.5) {
+                        hints.push(
+                          L(
+                            'Рост горизонтального дрейфа грифа — ослабляется стабилизация кора и баланса стопы.',
+                            'Increasing horizontal bar drift — core bracing and foot-balance control are declining.',
+                          ),
+                        );
+                      }
+                      if (fs.maxVelocityLossPct >= 20) {
+                        hints.push(
+                          L(
+                            'Зона высокого нервно-мышечного утомления (VL ≥ 20%).',
+                            'High neuromuscular fatigue zone (VL ≥ 20%).',
+                          ),
+                        );
+                      }
+                      return hints.length
+                        ? hints.join(' ')
+                        : L(
+                            'Техника стабильна по всем повторам подхода — критических компенсаций не выявлено.',
+                            'Technique remained stable across the set — no critical compensations detected.',
+                          );
+                    })()}
                   </div>
                 </div>
               )}

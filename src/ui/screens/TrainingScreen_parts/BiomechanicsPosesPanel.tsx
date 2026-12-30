@@ -101,6 +101,47 @@ const SEVERITY_WORD_EN: Record<PoseCriterionSeverity, string> = {
 
 const POSE_EXPORT_JSON_FILENAME = 'biomech-pose-result.json';
 const POSE_EXPORT_CSV_FILENAME = 'biomech-pose-result.csv';
+const POSE_HISTORY_KEY = 'he_biomech_poses_history_v1';
+const POSE_HISTORY_MAX = 20;
+
+interface PoseHistoryEntry {
+  id: string;
+  seq: number;
+  poseId: BodybuildingPoseId;
+  verdict: BodybuildingPoseResult['verdict'];
+  angles: BodybuildingPoseResult['angles'];
+  symmetry: BodybuildingPoseResult['symmetry'];
+}
+
+function loadPoseHistory(): PoseHistoryEntry[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(POSE_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is PoseHistoryEntry =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as PoseHistoryEntry).id === 'string' &&
+        typeof (item as PoseHistoryEntry).seq === 'number' &&
+        typeof (item as PoseHistoryEntry).poseId === 'string',
+    );
+  } catch (err) {
+    void err;
+    return [];
+  }
+}
+
+function savePoseHistory(entries: PoseHistoryEntry[]): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(POSE_HISTORY_KEY, JSON.stringify(entries.slice(0, POSE_HISTORY_MAX)));
+  } catch (err) {
+    void err;
+  }
+}
 const POSE_DISCLAIMER_RU = 'Скрининговая оценка позы, не судейская оценка и не медицинская диагностика/рекомендация.';
 const POSE_DISCLAIMER_SUB_RU =
   'При боли или травме остановитесь и обратитесь к врачу. Фото обрабатывается локально на устройстве и не отправляется в сеть.';
@@ -492,6 +533,8 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
   const [status, setStatus] = useState<StatusEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
+  const [poseHistory, setPoseHistory] = useState<PoseHistoryEntry[]>(() => loadPoseHistory());
+  const [compareEntryId, setCompareEntryId] = useState<string | null>(null);
 
   const showStatus = useCallback((tone: StatusTone, ru: string, en: string) => {
     setStatus({ tone, ru, en });
@@ -1411,6 +1454,31 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
               >
                 {L('Экспорт CSV', 'Export CSV')}
               </button>
+              <button
+                type="button"
+                className="bp-btn"
+                data-testid="bp-history-save"
+                disabled={!result || !result.personFound}
+                onClick={() => {
+                  if (!result || !result.personFound) return;
+                  const maxSeq = poseHistory.reduce((m, e) => (e.seq > m ? e.seq : m), 0);
+                  const nextSeq = maxSeq + 1;
+                  const entry: PoseHistoryEntry = {
+                    id: `pose_snap_${nextSeq}`,
+                    seq: nextSeq,
+                    poseId: result.poseId,
+                    verdict: result.verdict,
+                    angles: result.angles,
+                    symmetry: result.symmetry,
+                  };
+                  const next = [entry, ...poseHistory].slice(0, POSE_HISTORY_MAX);
+                  setPoseHistory(next);
+                  savePoseHistory(next);
+                  showStatus('ok', `Снимок #${nextSeq} сохранён в историю.`, `Snapshot #${nextSeq} saved to history.`);
+                }}
+              >
+                {L('Сохранить в историю', 'Save to history')}
+              </button>
             </div>
             {!result && (
               <p className="bp-card-empty">
@@ -1420,6 +1488,112 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                 )}
               </p>
             )}
+          </div>
+
+          <div className="bp-card bp-history" data-testid="bp-history">
+            <div className="bp-card-head">
+              <span className="bp-kicker">
+                {L('ИСТОРИЯ ПОЗ', 'POSE HISTORY')} ({poseHistory.length})
+              </span>
+              <span className="bp-card-sub">
+                {L(
+                  'Локально, до 20 снимков · сравнение До/После',
+                  'Offline, up to 20 snapshots · Before/After compare',
+                )}
+              </span>
+            </div>
+            {poseHistory.length === 0 ? (
+              <p className="bp-card-empty">{L('Пока нет сохранённых снимков поз.', 'No saved pose snapshots yet.')}</p>
+            ) : (
+              <ul className="bp-history-list">
+                {poseHistory.map((entry) => {
+                  const def = POSE_DEFINITIONS[entry.poseId];
+                  const activeCompare = compareEntryId === entry.id;
+                  return (
+                    <li key={entry.id} className="bp-history-item" data-testid={`bp-history-item-${entry.id}`}>
+                      <div className="bp-history-meta">
+                        <b>
+                          #{entry.seq} · {poseEn(locale, def?.labelRu ?? entry.poseId)}
+                        </b>
+                        <span className="bp-history-sub">
+                          {entry.verdict} · {L('Δ локти', 'Δ elbows')} {fmt(entry.symmetry.elbowDelta)} ·{' '}
+                          {L('Δ плечи', 'Δ shoulders')} {fmt(entry.symmetry.shoulderDelta)}
+                        </span>
+                      </div>
+                      <div className="bp-history-actions">
+                        <button
+                          type="button"
+                          className={`bp-btn${activeCompare ? ' bp-btn--active' : ''}`}
+                          data-testid={`bp-history-compare-${entry.id}`}
+                          aria-pressed={activeCompare}
+                          onClick={() => setCompareEntryId(activeCompare ? null : entry.id)}
+                        >
+                          {L('Сравнить', 'Compare')}
+                        </button>
+                        <button
+                          type="button"
+                          className="bp-btn"
+                          data-testid={`bp-history-delete-${entry.id}`}
+                          onClick={() => {
+                            const next = poseHistory.filter((item) => item.id !== entry.id);
+                            setPoseHistory(next);
+                            savePoseHistory(next);
+                            if (compareEntryId === entry.id) setCompareEntryId(null);
+                          }}
+                        >
+                          {L('Удалить', 'Delete')}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {(() => {
+              const refEntry = compareEntryId ? (poseHistory.find((e) => e.id === compareEntryId) ?? null) : null;
+              if (!refEntry || !result) return null;
+              const diffCell = (label: string, before: number | null | undefined, after: number | null | undefined) => {
+                if (typeof before !== 'number' || typeof after !== 'number') {
+                  return (
+                    <div key={label} className="bp-history-diff-cell">
+                      <span>{label}</span>
+                      <b>—</b>
+                    </div>
+                  );
+                }
+                const delta = Math.round((after - before) * 10) / 10;
+                const cls = delta < 0 ? 'bp-diff-good' : delta > 0 ? 'bp-diff-warn' : '';
+                return (
+                  <div key={label} className={`bp-history-diff-cell ${cls}`}>
+                    <span>{label}</span>
+                    <b>
+                      {before.toFixed(1)}° → {after.toFixed(1)}° ({delta > 0 ? '+' : ''}
+                      {delta.toFixed(1)}°)
+                    </b>
+                  </div>
+                );
+              };
+              return (
+                <div className="bp-history-diff" data-testid="bp-history-diff">
+                  <div className="bp-history-diff-title">
+                    {L(
+                      `Сравнение До (#${refEntry.seq}) → После (текущая поза)`,
+                      `Compare Before (#${refEntry.seq}) → After (current pose)`,
+                    )}
+                  </div>
+                  <div className="bp-history-diff-grid">
+                    {diffCell(L('Локоть Δ', 'Elbow Δ'), refEntry.symmetry.elbowDelta, result.symmetry.elbowDelta)}
+                    {diffCell(
+                      L('Плечо Δ', 'Shoulder Δ'),
+                      refEntry.symmetry.shoulderDelta,
+                      result.symmetry.shoulderDelta,
+                    )}
+                    {diffCell(L('Колено Δ', 'Knee Δ'), refEntry.symmetry.kneeDelta, result.symmetry.kneeDelta)}
+                    {diffCell(L('ТБС Δ', 'Hip Δ'), refEntry.symmetry.hipDelta, result.symmetry.hipDelta)}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {result && poseDef.kind === 'reference' && result.criteria.length > 0 && (

@@ -34,8 +34,11 @@ import {
   barTrajectoryCm,
   simulateExercise,
   simulateExerciseCurve,
+  type BottomToTopProfile,
+  type SimulationCurve,
   type SimulationFrame,
 } from '../../../engines/biomechanics/simulator';
+import { dtw } from '../../../engines/biomechanics/dtw';
 import { computeTechniqueScore, type TechniqueSample } from '../../../engines/biomechanics/scoring';
 import { optimizeWhatIf, type WhatIfGoal, type WhatIfResult } from '../../../engines/biomechanics/whatif';
 import { evaluateSafeZoneFrames, resolveSafeZoneLimits } from '../../../engines/biomechanics/safe-zone';
@@ -440,6 +443,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   const [isolateSelected, setIsolateSelected] = useState(false);
   const [peelSuperficial, setPeelSuperficial] = useState(false);
   const [ghostFrame, setGhostFrame] = useState<SimulationFrame | null>(null);
+  const [ghostCurve, setGhostCurve] = useState<SimulationCurve | null>(null);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset3D>('SAGITTAL_LEFT');
   const [showSetup, setShowSetup] = useState(true);
   const [selectedBundle, setSelectedBundle] = useState<string | null>(null);
@@ -461,6 +465,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   const [diaryVersion, setDiaryVersion] = useState(0);
   const [compareA, setCompareA] = useState<string>('');
   const [compareB, setCompareB] = useState<string>('');
+  const [diaryDtwPct, setDiaryDtwPct] = useState(50);
   const [diaryMsg, setDiaryMsg] = useState('');
   const syncRef = useRef<BiomechanicsSyncManager | null>(null);
   if (!syncRef.current) syncRef.current = createBiomechanicsSyncManager();
@@ -952,21 +957,27 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
     whatIfGoal,
   ]);
 
+  useEffect(() => {
+    setGhostCurve(null);
+  }, [exerciseSlug]);
+
   const applyWhatIfBest = useCallback(() => {
     if (!whatIfResult) return;
     setEquipment((eq) => ({ ...eq, ...whatIfResult.ghost.bestEquipment }));
     if (whatIfResult.ghost.baselineEquipment) {
-      // Ghost: фиксируем текущую позу как «базовую» для сравнения.
+      // Ghost: фиксируем текущую позу и профиль нагрузки как «базовые» для сравнения.
       setGhostFrame(simFrame);
+      setGhostCurve(curve);
       setShowGhost(true);
     }
     setWhatIfMsg('Лучшая конфигурация применена; в 3D включён Ghost Overlay (базовая поза → новая).');
-  }, [simFrame, whatIfResult]);
+  }, [curve, simFrame, whatIfResult]);
 
   const captureGhost = useCallback(() => {
     setGhostFrame(simFrame);
+    setGhostCurve(curve);
     setShowGhost(true);
-  }, [simFrame]);
+  }, [curve, simFrame]);
 
   const createCustom = useCallback(() => {
     if (!customName.trim()) return;
@@ -1804,6 +1815,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                       style={BTN}
                       onClick={() => {
                         setGhostFrame(null);
+                        setGhostCurve(null);
                         setShowGhost(false);
                       }}
                     >
@@ -2446,6 +2458,14 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 </div>
               </div>
 
+              <BottomToTopProfileCard
+                profile={curve.bottomToTopProfile}
+                ghostProfile={ghostCurve?.bottomToTopProfile ?? null}
+                phasePct={phase}
+                selectedBundle={selectedBundle}
+                onSelectBundle={(id) => setSelectedBundle(id)}
+              />
+
               {selectedCard && (
                 <div style={{ ...CARD, borderColor: selectedCard.color }} data-testid="biomech-bundle-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -2764,6 +2784,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
             <div style={H}>
               {t('Сессии биомеханики')} ({diaryEntries.length})
             </div>
+            {diaryEntries.length >= 2 && <DiaryTrendSvg entries={diaryEntries} />}
             {diaryEntries.length === 0 && (
               <div style={SMALL}>
                 {t('Проанализируйте видео подхода во вкладке «Моё видео» и нажмите «В дневник биомеханики».')}
@@ -2879,18 +2900,30 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 const rScores = refId && refId !== primaryId ? parseRadar(refId) : null;
                 if (!pScores) return null;
                 return (
-                  <div style={{ marginTop: 8 }}>
-                    <BiomechanicsRadarChart
-                      scores={pScores}
-                      compareScores={rScores}
-                      primaryLabel={t('После:').replace(/:$/, '')}
-                      compareLabel={
+                  <>
+                    <div style={{ marginTop: 8 }}>
+                      <BiomechanicsRadarChart
+                        scores={pScores}
+                        compareScores={rScores}
+                        primaryLabel={t('После:').replace(/:$/, '')}
+                        compareLabel={
+                          golden && refId === golden.sessionId ? t('Золотой эталон') : t('До:').replace(/:$/, '')
+                        }
+                        testId="biomech-diary-radar"
+                        compact
+                      />
+                    </div>
+                    <DiaryDtwScrubber
+                      beforeSession={allSess.find((s) => s.id === refId) ?? null}
+                      afterSession={allSess.find((s) => s.id === primaryId) ?? null}
+                      beforeLabel={
                         golden && refId === golden.sessionId ? t('Золотой эталон') : t('До:').replace(/:$/, '')
                       }
-                      testId="biomech-diary-radar"
-                      compact
+                      afterLabel={t('После:').replace(/:$/, '')}
+                      phasePct={diaryDtwPct}
+                      onPhaseChange={setDiaryDtwPct}
                     />
-                  </div>
+                  </>
                 );
               })()}
             </div>
@@ -3340,6 +3373,460 @@ const MetricBox: React.FC<{ label: string; value: string }> = ({ label, value })
     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{value}</div>
   </div>
 );
+
+const BTP_COLORS = ['#38bdf8', '#22c55e', '#f59e0b', '#f472b6'] as const;
+
+export const BottomToTopProfileCard: React.FC<{
+  profile: BottomToTopProfile;
+  ghostProfile?: BottomToTopProfile | null;
+  phasePct: number;
+  selectedBundle: string | null;
+  onSelectBundle: (bundleId: string) => void;
+}> = ({ profile, ghostProfile = null, phasePct, selectedBundle, onSelectBundle }) => {
+  const { locale, L } = useBiomechT();
+  const ranked = profile.rankedMuscles;
+  const pts = profile.romCurvePoints;
+  if (!ranked.length) return null;
+
+  const ghostById = new Map<string, number>();
+  if (ghostProfile) {
+    for (const r of ghostProfile.rankedMuscles) ghostById.set(r.bundleId, r.relativeSharePct);
+  }
+
+  const topZoneLeader = (zone: Record<string, number>) => {
+    let bestId = '';
+    let bestVal = -1;
+    for (const [id, v] of Object.entries(zone)) {
+      if (v > bestVal) {
+        bestVal = v;
+        bestId = id;
+      }
+    }
+    if (!bestId) return '—';
+    const def = getBundleDef(bestId);
+    return `${bundleDisplayName(locale, bestId, def?.nameRu ?? bestId)} · ${bestVal.toFixed(1)}%`;
+  };
+
+  const plotBundles = ranked.slice(0, 4);
+  const svgW = 360;
+  const svgH = 150;
+  const padL = 32;
+  const padR = 12;
+  const padT = 14;
+  const padB = 26;
+  const innerW = svgW - padL - padR;
+  const innerH = svgH - padT - padB;
+  const maxShare = Math.max(25, ...plotBundles.flatMap((b) => pts.map((p) => p.sharesPct[b.bundleId] ?? 0)));
+  const playheadX = padL + Math.max(0, Math.min(1, phasePct / 100)) * innerW;
+
+  return (
+    <div style={CARD} data-testid="biomech-bottom-to-top">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+        <div style={H}>
+          {L('Профиль нагрузки Bottom → Mid → Top и доли пучков', 'Bottom → Mid → Top load profile & muscle shares')}
+        </div>
+        <span style={{ ...SMALL, fontWeight: 700, color: '#38bdf8' }} data-testid="biomech-bottom-to-top-sum">
+          {`Σ = ${profile.totalSharePct.toFixed(1)}%`}
+        </span>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
+        <div style={{ background: 'rgba(56,189,248,0.08)', borderRadius: 8, padding: '6px 8px' }}>
+          <div style={{ fontSize: 10, color: '#94a3b8' }}>{L('Нижняя 0–33%', 'Bottom 0–33%')}</div>
+          <div style={{ fontSize: 11, fontWeight: 700 }}>{topZoneLeader(profile.zones.bottom)}</div>
+        </div>
+        <div style={{ background: 'rgba(34,197,94,0.08)', borderRadius: 8, padding: '6px 8px' }}>
+          <div style={{ fontSize: 10, color: '#94a3b8' }}>{L('Середина 34–66%', 'Mid 34–66%')}</div>
+          <div style={{ fontSize: 11, fontWeight: 700 }}>{topZoneLeader(profile.zones.mid)}</div>
+        </div>
+        <div style={{ background: 'rgba(245,158,11,0.08)', borderRadius: 8, padding: '6px 8px' }}>
+          <div style={{ fontSize: 10, color: '#94a3b8' }}>{L('Верхняя 67–100%', 'Top 67–100%')}</div>
+          <div style={{ fontSize: 11, fontWeight: 700 }}>{topZoneLeader(profile.zones.top)}</div>
+        </div>
+      </div>
+
+      {pts.length >= 2 && (
+        <div style={{ marginTop: 8 }}>
+          <svg
+            viewBox={`0 0 ${svgW} ${svgH}`}
+            data-testid="biomech-bottom-to-top-svg"
+            role="img"
+            aria-label={L('Кривые доли нагрузки по амплитуде Bottom-Mid-Top', 'Bottom-Mid-Top muscle share curves')}
+            style={{ width: '100%', maxWidth: 520, height: 'auto', display: 'block' }}
+          >
+            {[0, 0.5, 1].map((f) => {
+              const gy = padT + innerH * (1 - f);
+              return (
+                <g key={f}>
+                  <line x1={padL} y1={gy} x2={svgW - padR} y2={gy} stroke="rgba(148,163,184,0.18)" strokeWidth={1} />
+                  <text x={padL - 4} y={gy + 3} fontSize={9} fill="#94a3b8" textAnchor="end">
+                    {`${Math.round(maxShare * f)}%`}
+                  </text>
+                </g>
+              );
+            })}
+            <line
+              x1={playheadX}
+              y1={padT}
+              x2={playheadX}
+              y2={svgH - padB}
+              stroke="rgba(248,250,252,0.55)"
+              strokeDasharray="3 3"
+              strokeWidth={1.2}
+            />
+            {plotBundles.map((b, bi) => {
+              const color = BTP_COLORS[bi % BTP_COLORS.length];
+              const poly = pts
+                .map((p) => {
+                  const x = padL + (Math.max(0, Math.min(100, p.romPct)) / 100) * innerW;
+                  const val = p.sharesPct[b.bundleId] ?? 0;
+                  const y = padT + innerH - Math.max(0, Math.min(1, val / maxShare)) * innerH;
+                  return `${x.toFixed(1)},${y.toFixed(1)}`;
+                })
+                .join(' ');
+              return <polyline key={b.bundleId} fill="none" stroke={color} strokeWidth={2} points={poly} />;
+            })}
+            <text x={padL} y={svgH - 8} fontSize={9} fill="#94a3b8">
+              {L('Низ 0%', 'Bottom 0%')}
+            </text>
+            <text x={padL + innerW / 2} y={svgH - 8} fontSize={9} fill="#94a3b8" textAnchor="middle">
+              {L('Середина 50%', 'Mid 50%')}
+            </text>
+            <text x={svgW - padR} y={svgH - 8} fontSize={9} fill="#94a3b8" textAnchor="end">
+              {L('Верх 100%', 'Top 100%')}
+            </text>
+          </svg>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: 4, fontSize: 10.5 }}>
+            {plotBundles.map((b, bi) => {
+              const def = getBundleDef(b.bundleId);
+              return (
+                <span key={b.bundleId} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <span
+                    style={{
+                      width: 10,
+                      height: 3,
+                      borderRadius: 2,
+                      background: BTP_COLORS[bi % BTP_COLORS.length],
+                      display: 'inline-block',
+                    }}
+                  />
+                  {bundleDisplayName(locale, b.bundleId, def?.nameRu ?? b.bundleId)}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ ...SMALL, fontWeight: 700 }}>
+          {L('Ранжирование «Больше → Меньше» (нажмите для выбора в 3D)', 'Ranked High → Low (tap to select in 3D)')}
+        </div>
+        {ranked.slice(0, 10).map((row) => {
+          const def = getBundleDef(row.bundleId);
+          const before = ghostById.get(row.bundleId);
+          const delta = before != null ? Math.round((row.relativeSharePct - before) * 10) / 10 : null;
+          const isSel = selectedBundle === row.bundleId;
+          return (
+            <button
+              key={row.bundleId}
+              type="button"
+              data-testid={`biomech-btp-row-${row.bundleId}`}
+              onClick={() => onSelectBundle(row.bundleId)}
+              style={{
+                minHeight: 44,
+                width: '100%',
+                textAlign: 'left',
+                borderRadius: 8,
+                padding: '6px 8px',
+                borderWidth: 1,
+                borderStyle: 'solid',
+                borderColor: isSel ? '#38bdf8' : 'rgba(148,163,184,0.18)',
+                background: isSel ? 'rgba(56,189,248,0.12)' : 'rgba(255,255,255,0.025)',
+                color: 'inherit',
+                cursor: 'pointer',
+              }}
+            >
+              <div
+                style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4, fontSize: 11.5 }}
+              >
+                <span style={{ fontWeight: 700 }}>
+                  {bundleDisplayName(locale, row.bundleId, def?.nameRu ?? row.bundleId)}
+                </span>
+                <span style={{ fontWeight: 800, color: '#38bdf8' }}>
+                  {row.relativeSharePct.toFixed(1)}%
+                  {delta != null && (
+                    <span
+                      data-testid={`biomech-btp-delta-${row.bundleId}`}
+                      style={{
+                        marginLeft: 6,
+                        fontSize: 10.5,
+                        color: delta > 0 ? '#22c55e' : delta < 0 ? '#f97316' : '#94a3b8',
+                      }}
+                    >
+                      {L(
+                        `Было ${before!.toFixed(1)}% → ${row.relativeSharePct.toFixed(1)}% (${delta > 0 ? '+' : ''}${delta.toFixed(1)}%)`,
+                        `Was ${before!.toFixed(1)}% → ${row.relativeSharePct.toFixed(1)}% (${delta > 0 ? '+' : ''}${delta.toFixed(1)}%)`,
+                      )}
+                    </span>
+                  )}
+                </span>
+              </div>
+              <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
+                {L(
+                  `Низ ${row.bottomSharePct.toFixed(1)}% · Середина ${row.midSharePct.toFixed(1)}% · Верх ${row.topSharePct.toFixed(1)}%`,
+                  `Bottom ${row.bottomSharePct.toFixed(1)}% · Mid ${row.midSharePct.toFixed(1)}% · Top ${row.topSharePct.toFixed(1)}%`,
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+interface ParsedTrackPoint {
+  t: number;
+  barX: number;
+  barY: number;
+  angles: Record<string, number>;
+}
+
+function parsePoseTrackSafe(raw: string | null | undefined): ParsedTrackPoint[] {
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw) as unknown;
+    if (!Array.isArray(arr)) return [];
+    const out: ParsedTrackPoint[] = [];
+    for (const item of arr) {
+      if (item && typeof item === 'object') {
+        const rec = item as Partial<ParsedTrackPoint>;
+        if (typeof rec.t === 'number' && typeof rec.barX === 'number' && typeof rec.barY === 'number') {
+          out.push({
+            t: rec.t,
+            barX: rec.barX,
+            barY: rec.barY,
+            angles: rec.angles && typeof rec.angles === 'object' ? (rec.angles as Record<string, number>) : {},
+          });
+        }
+      }
+    }
+    return out;
+  } catch (err) {
+    void err;
+    return [];
+  }
+}
+
+const DiaryTrendSvg: React.FC<{ entries: BiomechDiaryEntry[] }> = ({ entries }) => {
+  const { L } = useBiomechT();
+  const chrono = useMemo(() => [...entries].sort((a, b) => a.createdAt - b.createdAt), [entries]);
+  if (chrono.length < 2) return null;
+  const w = 360;
+  const h = 130;
+  const padL = 28;
+  const padR = 12;
+  const padT = 14;
+  const padB = 22;
+  const iw = w - padL - padR;
+  const ih = h - padT - padB;
+  const maxMcv = Math.max(0.8, ...chrono.map((e) => e.meanMcv || 0));
+  const maxDrift = Math.max(5, ...chrono.map((e) => Math.abs(e.barDriftMaxCm || 0)));
+  const toLine = (vals: number[], maxVal: number) =>
+    vals
+      .map((v, i) => {
+        const x = padL + (chrono.length === 1 ? iw / 2 : (i / (chrono.length - 1)) * iw);
+        const y = padT + ih - Math.max(0, Math.min(1, v / maxVal)) * ih;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+  const scoreLine = toLine(
+    chrono.map((e) => e.totalScore),
+    100,
+  );
+  const mcvLine = toLine(
+    chrono.map((e) => Math.max(0, e.meanMcv)),
+    maxMcv,
+  );
+  const driftLine = toLine(
+    chrono.map((e) => Math.abs(e.barDriftMaxCm)),
+    maxDrift,
+  );
+  return (
+    <div style={{ margin: '8px 0 10px' }}>
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        data-testid="biomech-diary-trend-svg"
+        role="img"
+        aria-label={L('Динамика оценки, скорости MCV и дрейфа по сессиям', 'Score, MCV and drift progress trend')}
+        style={{ width: '100%', maxWidth: 480, height: 'auto', display: 'block' }}
+      >
+        {[0, 50, 100].map((v) => {
+          const gy = padT + ih * (1 - v / 100);
+          return (
+            <g key={v}>
+              <line x1={padL} y1={gy} x2={w - padR} y2={gy} stroke="rgba(148,163,184,0.16)" strokeWidth={1} />
+              <text x={padL - 4} y={gy + 3} fontSize={9} fill="#94a3b8" textAnchor="end">
+                {v}
+              </text>
+            </g>
+          );
+        })}
+        <polyline fill="none" stroke="#22c55e" strokeWidth={2.2} points={scoreLine} />
+        <polyline fill="none" stroke="#38bdf8" strokeWidth={1.8} strokeDasharray="4 2" points={mcvLine} />
+        <polyline fill="none" stroke="#f59e0b" strokeWidth={1.6} strokeDasharray="2 2" points={driftLine} />
+        {scoreLine.split(' ').map((pt, i) => {
+          const [cx, cy] = pt.split(',').map(Number);
+          return <circle key={i} cx={cx} cy={cy} r={2.8} fill="#22c55e" />;
+        })}
+        <text x={padL} y={h - 6} fontSize={9} fill="#94a3b8">
+          {L(`Сессия 1`, `Session 1`)}
+        </text>
+        <text x={w - padR} y={h - 6} fontSize={9} fill="#94a3b8" textAnchor="end">
+          {L(`Сессия ${chrono.length}`, `Session ${chrono.length}`)}
+        </text>
+      </svg>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 10.5, color: '#94a3b8', marginTop: 4 }}>
+        <span style={{ color: '#22c55e' }}>● {L('Оценка (0–100)', 'Score (0–100)')}</span>
+        <span style={{ color: '#38bdf8' }}>┄ {L('MCV (норм.)', 'MCV (norm.)')}</span>
+        <span style={{ color: '#f59e0b' }}>··· {L('Дрейф грифа (норм., см)', 'Bar drift (norm., cm)')}</span>
+      </div>
+    </div>
+  );
+};
+
+const DiaryDtwScrubber: React.FC<{
+  beforeSession: ReturnType<typeof loadSessions>[number] | null;
+  afterSession: ReturnType<typeof loadSessions>[number] | null;
+  beforeLabel: string;
+  afterLabel: string;
+  phasePct: number;
+  onPhaseChange: (pct: number) => void;
+}> = ({ beforeSession, afterSession, beforeLabel, afterLabel, phasePct, onPhaseChange }) => {
+  const { L } = useBiomechT();
+  const trackA = useMemo(() => parsePoseTrackSafe(beforeSession?.pose_track_json), [beforeSession?.pose_track_json]);
+  const trackB = useMemo(() => parsePoseTrackSafe(afterSession?.pose_track_json), [afterSession?.pose_track_json]);
+
+  const aligned = useMemo(() => {
+    if (trackA.length < 3 || trackB.length < 3) return null;
+    const decimate = (arr: ParsedTrackPoint[], maxLen: number) => {
+      if (arr.length <= maxLen) return arr;
+      const step = (arr.length - 1) / (maxLen - 1);
+      return Array.from({ length: maxLen }, (_, k) => arr[Math.round(k * step)]);
+    };
+    const a = decimate(trackA, 90);
+    const b = decimate(trackB, 90);
+    const res = dtw(
+      a.map((p) => p.barY),
+      b.map((p) => p.barY),
+    );
+    return { a, b, res };
+  }, [trackA, trackB]);
+
+  if (!aligned || aligned.res.path.length === 0) {
+    return (
+      <div style={{ ...SMALL, marginTop: 8 }} data-testid="biomech-diary-dtw-scrubber">
+        {L(
+          'Для синхронного DTW-скраббинга обеим сессиям нужен сохранённый трек (≥3 кадров).',
+          'Both sessions need a saved trajectory track (≥3 frames) for synchronized DTW scrubbing.',
+        )}
+      </div>
+    );
+  }
+
+  const { a, b, res } = aligned;
+  const pathIdx = Math.round((Math.max(0, Math.min(100, phasePct)) / 100) * (res.path.length - 1));
+  const [iA, iB] = res.path[pathIdx];
+  const ptA = a[iA];
+  const ptB = b[iB];
+
+  const allX = [...a.map((p) => p.barX), ...b.map((p) => p.barX)];
+  const allY = [...a.map((p) => p.barY), ...b.map((p) => p.barY)];
+  const minX = Math.min(...allX);
+  const maxX = Math.max(...allX);
+  const minY = Math.min(...allY);
+  const maxY = Math.max(...allY);
+  const spanX = Math.max(10, maxX - minX);
+  const spanY = Math.max(10, maxY - minY);
+  const w = 260;
+  const h = 140;
+  const pad = 16;
+  const mapX = (x: number) => pad + ((x - minX) / spanX) * (w - pad * 2);
+  const mapY = (y: number) => h - pad - ((y - minY) / spanY) * (h - pad * 2);
+  const polyA = a.map((p) => `${mapX(p.barX).toFixed(1)},${mapY(p.barY).toFixed(1)}`).join(' ');
+  const polyB = b.map((p) => `${mapX(p.barX).toFixed(1)},${mapY(p.barY).toFixed(1)}`).join(' ');
+
+  const angleDelta = (k: string): string => {
+    const va = ptA.angles[k];
+    const vb = ptB.angles[k];
+    if (typeof va !== 'number' || typeof vb !== 'number') return '—';
+    const d = Math.round((vb - va) * 10) / 10;
+    return `${d > 0 ? '+' : ''}${d}°`;
+  };
+  const dx = Math.round((ptB.barX - ptA.barX) * 10) / 10;
+  const dy = Math.round((ptB.barY - ptA.barY) * 10) / 10;
+
+  return (
+    <div style={{ marginTop: 10 }} data-testid="biomech-diary-dtw-scrubber">
+      <div style={{ ...SMALL, fontWeight: 700, marginBottom: 4 }}>
+        {L('Синхронный DTW-скраббер «До / После»', 'Synchronized Before / After DTW Scrubber')} · {L('дист.', 'dist.')}{' '}
+        {res.distance.toFixed(1)}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <svg
+          viewBox={`0 0 ${w} ${h}`}
+          role="img"
+          aria-label={L('Наложение траекторий грифа До и После (DTW)', 'DTW overlaid bar paths Before and After')}
+          style={{
+            width: '100%',
+            maxWidth: 300,
+            height: 'auto',
+            borderRadius: 10,
+            background: 'rgba(5,11,22,0.72)',
+            border: '1px solid rgba(148,163,184,0.2)',
+          }}
+        >
+          <polyline fill="none" stroke="#94a3b8" strokeWidth={1.8} strokeDasharray="4 3" points={polyA} />
+          <polyline fill="none" stroke="#22c55e" strokeWidth={2.2} points={polyB} />
+          <circle cx={mapX(ptA.barX)} cy={mapY(ptA.barY)} r={4.5} fill="#94a3b8" stroke="#050b16" strokeWidth={1.2} />
+          <circle cx={mapX(ptB.barX)} cy={mapY(ptB.barY)} r={4.8} fill="#22c55e" stroke="#050b16" strokeWidth={1.2} />
+        </svg>
+        <div style={{ flex: '1 1 180px', fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ color: '#94a3b8' }}>
+            ┄ {beforeLabel} · <span style={{ color: '#22c55e' }}>━ {afterLabel}</span>
+          </div>
+          <div>
+            {L('Δ гриф', 'Δ bar')}: X {dx > 0 ? '+' : ''}
+            {dx} / Y {dy > 0 ? '+' : ''}
+            {dy} {L('см', 'cm')}
+          </div>
+          <div>
+            {L('Δ углы', 'Δ angles')}: {L('ТБС', 'Hip')} {angleDelta('HIP')} · {L('Колено', 'Knee')}{' '}
+            {angleDelta('KNEE')} · {L('Локоть', 'Elbow')} {angleDelta('ELBOW')}
+          </div>
+        </div>
+      </div>
+      <div style={{ marginTop: 6 }}>
+        <div style={SLIDER_LABEL}>
+          <span>{L('Фаза DTW', 'DTW phase')}</span>
+          <span>{Math.round(phasePct)}%</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={phasePct}
+          data-testid="biomech-diary-dtw-slider"
+          aria-label={L('Фаза синхронизации DTW', 'DTW sync phase')}
+          onChange={(e) => onPhaseChange(Number(e.target.value))}
+          style={{ width: '100%', minHeight: 44 }}
+        />
+      </div>
+    </div>
+  );
+};
 
 void getExerciseCatalog;
 void loadSessions;

@@ -1631,6 +1631,91 @@ describe('BiomechanicsLabHub — вкладки «Армрестлинг» и «
     expect(isoBtn.getAttribute('aria-pressed')).toBe('true');
     expect(peelBtn.getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('Wave 4: BottomToTopProfileCard (Σ=100%, кривые, Ghost Было→Стало) + Diary trend SVG & DTW scrubber (RU/EN)', () => {
+    const { container } = render(<BiomechanicsLabHub />);
+    fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
+
+    // Bottom→Mid→Top карточка и SVG с кривыми.
+    const btp = screen.getByTestId('biomech-bottom-to-top');
+    expect(btp).toBeTruthy();
+    expect(screen.getByTestId('biomech-bottom-to-top-svg')).toBeTruthy();
+    expect(screen.getByTestId('biomech-bottom-to-top-sum').textContent).toMatch(/Σ = 100\.0%|Σ = 99\.9%|Σ = 100\.1%/);
+
+    // Фиксируем Ghost (Поза A) и меняем ширину/условия — проверяем отображение дельты Было → Стало.
+    fireEvent.click(screen.getByRole('button', { name: /Зафиксировать Позу [AА]/ }));
+    const deltaEls = btp.querySelectorAll('[data-testid^="biomech-btp-delta-"]');
+    expect(deltaEls.length).toBeGreaterThan(0);
+    expect(deltaEls[0].textContent).toContain('Было');
+
+    // EN проверка: 0 кириллицы в BottomToTopProfileCard.
+    act(() => setLocale('en'));
+    expect(screen.getByTestId('biomech-bottom-to-top').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    act(() => setLocale('ru'));
+
+    // Дневник: 2 сессии с реальными треками → Trend SVG + синхронный DTW-скраббер.
+    const exercise = getExerciseBySlug('barbell_back_squat_high_bar')!;
+    const mkResult = (score: number, mcv: number, drift: number) => ({
+      frames: Array.from({ length: 8 }, (_, i) => ({
+        tMs: i * 250,
+        phasePct: Math.round((i / 7) * 100),
+        barXCm: Math.sin(i * 0.6) * drift,
+        barYCm: 100 - Math.sin((i / 7) * Math.PI) * 55,
+        angles: { KNEE: 170 - Math.sin((i / 7) * Math.PI) * 80, HIP: 175 - Math.sin((i / 7) * Math.PI) * 90 },
+        activations: { quadriceps_femoris: 0.7 },
+        dynamics: { joints: { KNEE: { momentNm: 120 }, HIP: { momentNm: 150 } } },
+      })),
+      score: {
+        total: score,
+        grade: score >= 80 ? 'A' : 'B',
+        components: { trajectory: score, safety: score, rom: score, loadDistribution: score, tempo: score },
+      },
+      defects: [],
+      vbt: {
+        meanConcentricVelocityMps: mcv,
+        peakConcentricVelocityMps: mcv + 0.15,
+        velocityLossPct: 6,
+        estimated1RMKg: 130,
+        rirEstimate: 2,
+        reps: [],
+      },
+      bilateral: { asymmetryPct: 3 },
+      cop: { heelPct: 45, toePct: 55 },
+      verdict: { plus: 'Глубина достаточная', loss: 'Темп ровный', cue: 'Держите корпус' },
+    });
+    saveAnalysisSession({
+      result: mkResult(74, 0.45, 2.5) as any,
+      exercise,
+      videoLocalUri: 'demo://w4-before',
+      plane: 'SAGITTAL',
+      discipline: 'POWERLIFTING',
+      loadWeightKg: 100,
+      createdAt: 1_700_000_000_000,
+      id: 'w4_ses_before',
+    });
+    saveAnalysisSession({
+      result: mkResult(88, 0.58, 1.1) as any,
+      exercise,
+      videoLocalUri: 'demo://w4-after',
+      plane: 'SAGITTAL',
+      discipline: 'POWERLIFTING',
+      loadWeightKg: 105,
+      createdAt: 1_700_086_400_000,
+      id: 'w4_ses_after',
+    });
+
+    fireEvent.click(container.querySelector('[data-biomech-section="diary"]')!);
+    expect(screen.getByTestId('biomech-diary-trend-svg')).toBeTruthy();
+    expect(screen.getByTestId('biomech-diary-dtw-scrubber')).toBeTruthy();
+    const dtwSlider = screen.getByTestId('biomech-diary-dtw-slider') as HTMLInputElement;
+    fireEvent.change(dtwSlider, { target: { value: '25' } });
+    expect(dtwSlider.value).toBe('25');
+
+    // EN проверка дневника (Trend SVG + DTW scrubber) — 0 кириллицы.
+    act(() => setLocale('en'));
+    expect(screen.getByTestId('biomech-diary-dtw-scrubber').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    act(() => setLocale('ru'));
+  });
 });
 
 void act;
