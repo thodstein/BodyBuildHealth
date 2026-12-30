@@ -16,9 +16,21 @@ describe('desktop-shortcuts — список горячих клавиш', () =>
       'hub-5',
       'hub-6',
       'hub-7',
+      'new-tab',
+      'close-tab',
+      'reopen-tab',
+      'next-tab',
+      'prev-tab',
+      'last-tab',
+      'split',
+      'close-split',
+      'focus-pane',
       'back',
       'forward',
       'toggle-sidebar',
+      'quick-add',
+      'focus-mode',
+      'find-in-page',
       'settings',
       'shortcuts-help',
     ]);
@@ -32,9 +44,21 @@ describe('desktop-shortcuts — список горячих клавиш', () =>
       'hub-5': 'Ctrl+5',
       'hub-6': 'Ctrl+6',
       'hub-7': 'Ctrl+7',
+      'new-tab': 'Ctrl+T',
+      'close-tab': 'Ctrl+W',
+      'reopen-tab': 'Ctrl+Shift+T',
+      'next-tab': 'Ctrl+Tab',
+      'prev-tab': 'Ctrl+Shift+Tab',
+      'last-tab': 'Ctrl+9',
+      split: 'Ctrl+\\',
+      'close-split': 'Ctrl+Shift+W',
+      'focus-pane': 'F6',
       back: 'Alt+←',
       forward: 'Alt+→',
       'toggle-sidebar': 'Ctrl+B',
+      'quick-add': 'Ctrl+Shift+N',
+      'focus-mode': 'Ctrl+Shift+F',
+      'find-in-page': 'Ctrl+F',
       settings: 'Ctrl+,',
       'shortcuts-help': 'F1',
     };
@@ -107,6 +131,29 @@ describe('desktop-shortcuts — сопоставление событий', () =
     expect(matchDesktopShortcut({ key: 'F1', shiftKey: true })).toBeNull();
     expect(matchDesktopShortcut({ key: '/', ctrlKey: true, shiftKey: true })).toBeNull();
     expect(matchDesktopShortcut({ key: 'ArrowLeft', altKey: true, ctrlKey: true })).toBeNull();
+  });
+
+  it('8. вкладки и сплит: Ctrl+T/W/9/Tab, Ctrl+Shift+T/W/Tab/N/F, Ctrl+\\, F6, Ctrl+F', () => {
+    expect(matchDesktopShortcut({ key: 't', ctrlKey: true })).toBe('new-tab');
+    expect(matchDesktopShortcut({ key: 'T', metaKey: true })).toBe('new-tab');
+    expect(matchDesktopShortcut({ key: 'w', ctrlKey: true })).toBe('close-tab');
+    expect(matchDesktopShortcut({ key: '9', ctrlKey: true })).toBe('last-tab');
+    expect(matchDesktopShortcut({ key: '', code: 'Digit9', ctrlKey: true })).toBe('last-tab');
+    expect(matchDesktopShortcut({ key: 'Tab', ctrlKey: true })).toBe('next-tab');
+    expect(matchDesktopShortcut({ key: 't', ctrlKey: true, shiftKey: true })).toBe('reopen-tab');
+    expect(matchDesktopShortcut({ key: 'w', ctrlKey: true, shiftKey: true })).toBe('close-split');
+    expect(matchDesktopShortcut({ key: 'Tab', ctrlKey: true, shiftKey: true })).toBe('prev-tab');
+    expect(matchDesktopShortcut({ key: 'n', ctrlKey: true, shiftKey: true })).toBe('quick-add');
+    expect(matchDesktopShortcut({ key: 'f', ctrlKey: true, shiftKey: true })).toBe('focus-mode');
+    expect(matchDesktopShortcut({ key: '\\', ctrlKey: true })).toBe('split');
+    expect(matchDesktopShortcut({ key: '', code: 'Backslash', ctrlKey: true })).toBe('split');
+    expect(matchDesktopShortcut({ key: 'F6' })).toBe('focus-pane');
+    expect(matchDesktopShortcut({ key: 'f', ctrlKey: true })).toBe('find-in-page');
+    expect(matchDesktopShortcut({ key: 't', ctrlKey: true, altKey: true })).toBeNull();
+    expect(matchDesktopShortcut({ key: 'w', altKey: true })).toBeNull();
+    expect(matchDesktopShortcut({ key: 'Tab', altKey: true })).toBeNull();
+    expect(matchDesktopShortcut({ key: 'F6', ctrlKey: true })).toBeNull();
+    expect(matchDesktopShortcut({ key: 'F6', shiftKey: true })).toBeNull();
   });
 });
 

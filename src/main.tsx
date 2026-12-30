@@ -349,10 +349,21 @@ async function bootstrap() {
   if (platform === 'desktop') {
     try {
       await withTimeout(import('./styles-desktop.css'), 5000, 'desktop-css');
+      // Precision Glass Workspace (§11): вторая часть desktop-стилей (токены v2,
+      // таб-лента, сплит, стекло оверлеев, hub-лендинги) — только desktop.
+      await withTimeout(import('./styles-desktop-workspace.css'), 5000, 'desktop-workspace-css');
     } catch (e) {
       console.warn('desktop CSS load failed:', e);
     }
     bootStamp('desktop-css-ok');
+    // Настройки внешности Windows (тема/плотность/стекло/движение) — до первого
+    // рендера, чтобы data-* атрибуты на <html> применились без мигания.
+    try {
+      const prefs = await withTimeout(import('./core/desktop-prefs'), 5000, 'desktop-prefs');
+      prefs.initDesktopPrefs();
+    } catch (e) {
+      console.warn('desktop prefs init failed:', e);
+    }
     // Сворачиваемая боковая навигация (кнопка + Ctrl+B из меню «Вид») —
     // отдельный desktop-only чанк, APK/iOS/web его не импортируют.
     try {

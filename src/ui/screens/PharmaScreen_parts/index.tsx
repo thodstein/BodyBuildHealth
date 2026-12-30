@@ -26,6 +26,9 @@ export const PharmaScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubT
   useEffect(() => {
     if (initialSubTab === 'course') setPage('course');
     else if (initialSubTab === 'reports') setPage('reports');
+    else if (initialSubTab === 'calculators') setPage('calculators');
+    else if (initialSubTab === 'info') setPage('info');
+    else if (initialSubTab === 'main') setPage('main');
   }, [initialSubTab]);
 
   useEffect(() => {

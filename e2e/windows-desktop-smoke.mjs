@@ -347,12 +347,13 @@ try {
     `меню «Вид» переключает навигацию (${JSON.stringify(afterMenu)})`,
   );
 
-  // Precision Console: собственная строка заголовка 48px, сгруппированный
-  // сайдбар, новый «Пульт» на Главной, командная палитра Ctrl+K, горячие
-  // клавиши и история «назад/вперёд».
+  // Precision Glass Workspace (§11): title bar 48px + tab rail 40px = 88px,
+  // рабочее пространство вкладок, сайдбар 256px, палитра Ctrl+K v2.
   const chrome = await window.evaluate(() => {
     const titlebar = document.querySelector('.d-titlebar');
     const tb = titlebar?.getBoundingClientRect();
+    const rail = document.querySelector('.d-tab-rail');
+    const rb = rail?.getBoundingClientRect();
     const main = document.querySelector('main');
     return {
       hasTitlebar: Boolean(titlebar),
@@ -362,6 +363,11 @@ try {
       home: Boolean(document.querySelector('.d-home')),
       kpis: document.querySelectorAll('.d-kpi').length,
       mainTop: Math.round(main?.getBoundingClientRect().y || 0),
+      railH: rb ? Math.round(rb.height) : 0,
+      railTop: rb ? Math.round(rb.y) : 0,
+      tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+      workspace: document.querySelector('.d-workspace')?.getAttribute('data-panes') || '',
+      ambient: Boolean(document.querySelector('.d-ambient')),
       fab: Boolean(document.querySelector('.native-fab-wrap')),
     };
   });
@@ -369,13 +375,18 @@ try {
     chrome.hasTitlebar &&
       chrome.titlebarH === 48 &&
       chrome.hasTrigger &&
-      chrome.mainTop === 48 &&
+      chrome.mainTop === 88 &&
+      chrome.railH === 40 &&
+      chrome.railTop === 48 &&
+      chrome.workspace === '1' &&
+      chrome.ambient &&
       chrome.groups.join(',') === 'Обзор,Тренировки,Здоровье,Личное' &&
       chrome.home &&
       chrome.kpis === 6 &&
       chrome.fab === false,
-    `Windows-оболочка: title bar 48px, группы сайдбара, «Пульт» (${JSON.stringify(chrome)})`,
+    `Windows-оболочка: title bar 48 + tab rail 40, «Пульт» (${JSON.stringify(chrome)})`,
   );
+  check(chrome.tabs === 1, `лента вкладок стартует с одной «Главной» (${chrome.tabs})`);
 
   await window.keyboard.press('Control+K');
   await window.waitForTimeout(450);
@@ -388,67 +399,123 @@ try {
     `палитра команд открывается по Ctrl+K (${JSON.stringify(paletteOpen)})`,
   );
   await window.keyboard.insertText('анализ');
-  await window.waitForTimeout(350);
+  await window.waitForTimeout(450);
   const paletteTop = await window.evaluate(
     () => document.querySelector('.d-palette-item.is-active .d-palette-item-title')?.textContent || '',
   );
   check(paletteTop === 'Анализы', `палитра: лучший результат запроса «анализ» первым (${paletteTop})`);
   await window.keyboard.press('Enter');
-  await window.waitForTimeout(1100);
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('[data-desktop-hub="labs"]')), null, { timeout: 15000 })
+    .catch(() => {});
+  await window.waitForTimeout(500);
   const afterPalette = await window.evaluate(() => ({
     open: Boolean(document.querySelector('.d-palette')),
     active: document.querySelector('nav.tabs [data-tab][aria-current="page"]')?.getAttribute('data-tab') || '',
     desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+    hub: Boolean(document.querySelector('[data-desktop-hub="labs"]')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+    activeTabTitle: document.querySelector('.d-tab.is-active .d-tab-title')?.textContent || '',
+    backDisabled: document.querySelectorAll('.d-titlebar-left .d-titlebar-btn')[0]?.hasAttribute('disabled') === true,
   }));
   check(
-    afterPalette.open === false && afterPalette.active === 'labs' && afterPalette.desktopTab === 'labs',
-    `палитра: Enter открывает «Анализы» (${JSON.stringify(afterPalette)})`,
+    afterPalette.open === false &&
+      afterPalette.active === 'labs' &&
+      afterPalette.desktopTab === 'labs' &&
+      afterPalette.hub === true &&
+      afterPalette.tabs === 2 &&
+      afterPalette.activeTabTitle === 'Анализы' &&
+      afterPalette.backDisabled === true,
+    `палитра: Enter открывает hub «Анализы» новой вкладкой (${JSON.stringify(afterPalette)})`,
   );
 
-  // История: назад → Главная, вперёд → Анализы, затем Ctrl+1 возвращает домой.
-  const historyButtons = await window.evaluate(() => {
+  // История вкладки: карточка хаба → подраздел внутри вкладки → назад/вперёд.
+  await window.evaluate(() => {
+    const card = document.querySelector('[data-desktop-hub="labs"] .d-hub-card');
+    if (card) card.click();
+  });
+  await window
+    .waitForFunction(() => !document.querySelector('[data-desktop-hub="labs"]'), null, { timeout: 15000 })
+    .catch(() => {});
+  await window.waitForTimeout(900);
+  const afterHubCard = await window.evaluate(() => {
     const buttons = Array.from(document.querySelectorAll('.d-titlebar-left .d-titlebar-btn'));
     return {
-      count: buttons.length,
+      hubGone: !document.querySelector('[data-desktop-hub="labs"]'),
+      desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
       backDisabled: buttons[0]?.hasAttribute('disabled') === true,
       forwardDisabled: buttons[1]?.hasAttribute('disabled') === true,
+      tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
     };
   });
   check(
-    historyButtons.count === 2 && historyButtons.backDisabled === false && historyButtons.forwardDisabled === true,
-    `история: кнопка «назад» активна после перехода (${JSON.stringify(historyButtons)})`,
+    afterHubCard.hubGone &&
+      afterHubCard.desktopTab === 'labs' &&
+      afterHubCard.backDisabled === false &&
+      afterHubCard.forwardDisabled === true &&
+      afterHubCard.tabs === 2,
+    `карточка хаба открывает подраздел в той же вкладке (${JSON.stringify(afterHubCard)})`,
   );
-  await window.evaluate(() => {
-    const buttons = Array.from(document.querySelectorAll('.d-titlebar-left .d-titlebar-btn'));
-    buttons[0]?.click();
-  });
-  await window.waitForTimeout(900);
+  await window.evaluate(() => document.querySelectorAll('.d-titlebar-left .d-titlebar-btn')[0]?.click());
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('[data-desktop-hub="labs"]')), null, { timeout: 15000 })
+    .catch(() => {});
+  await window.waitForTimeout(500);
   const afterBack = await window.evaluate(() => ({
-    home: Boolean(document.querySelector('.d-home')),
+    hub: Boolean(document.querySelector('[data-desktop-hub="labs"]')),
     desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+    forwardDisabled:
+      document.querySelectorAll('.d-titlebar-left .d-titlebar-btn')[1]?.hasAttribute('disabled') === true,
   }));
   check(
-    afterBack.home && afterBack.desktopTab === 'home',
-    `история: «назад» возвращает на Главную (${JSON.stringify(afterBack)})`,
+    afterBack.hub && afterBack.desktopTab === 'labs' && afterBack.forwardDisabled === false,
+    `история вкладки: «назад» возвращает на hub (${JSON.stringify(afterBack)})`,
   );
-  await window.evaluate(() => {
-    const buttons = Array.from(document.querySelectorAll('.d-titlebar-left .d-titlebar-btn'));
-    buttons[1]?.click();
-  });
-  await window.waitForTimeout(900);
+  await window.evaluate(() => document.querySelectorAll('.d-titlebar-left .d-titlebar-btn')[1]?.click());
+  await window
+    .waitForFunction(() => !document.querySelector('[data-desktop-hub="labs"]'), null, { timeout: 15000 })
+    .catch(() => {});
+  await window.waitForTimeout(700);
   const afterForward = await window.evaluate(
     () => document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
   );
-  check(afterForward === 'labs', `история: «вперёд» возвращает в Анализы (${afterForward})`);
+  check(afterForward === 'labs', `история вкладки: «вперёд» возвращает в подраздел (${afterForward})`);
+
+  // Сайдбар: «Главная» фокусирует существующую вкладку (без дублей), затем «Анализы» — обратно.
+  await window.evaluate(() => document.querySelector('.nav-btn[data-tab="home"]')?.click());
+  await window.waitForTimeout(600);
+  const afterHomeNav = await window.evaluate(() => ({
+    active: document.querySelector('nav.tabs [data-tab][aria-current="page"]')?.getAttribute('data-tab') || '',
+    home: Boolean(document.querySelector('.d-home')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  check(
+    afterHomeNav.active === 'home' && afterHomeNav.home && afterHomeNav.tabs === 2,
+    `сайдбар: «Главная» переключает на существующую вкладку (${JSON.stringify(afterHomeNav)})`,
+  );
+  await window.evaluate(() => document.querySelector('.nav-btn[data-tab="labs"]')?.click());
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('[data-desktop-hub="labs"]')), null, { timeout: 15000 })
+    .catch(() => {});
+  await window.waitForTimeout(400);
+  const afterLabsFocus = await window.evaluate(() => ({
+    hub: Boolean(document.querySelector('[data-desktop-hub="labs"]')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  check(
+    afterLabsFocus.hub && afterLabsFocus.tabs === 2,
+    `сайдбар: раздел фокусируется без дублей (${JSON.stringify(afterLabsFocus)})`,
+  );
 
   await window.keyboard.press('Control+1');
-  await window.waitForTimeout(900);
+  await window.waitForTimeout(800);
   const afterHotkey = await window.evaluate(() => ({
     desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
     home: Boolean(document.querySelector('.d-home')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
   }));
   check(
-    afterHotkey.desktopTab === 'home' && afterHotkey.home,
+    afterHotkey.desktopTab === 'home' && afterHotkey.home && afterHotkey.tabs === 2,
     `Ctrl+1 открывает Главную (${JSON.stringify(afterHotkey)})`,
   );
 
@@ -466,6 +533,331 @@ try {
   await window.waitForTimeout(350);
   const shortcutsClosed = await window.evaluate(() => Boolean(document.querySelector('.d-dialog')));
   check(shortcutsClosed === false, 'Escape закрывает диалог горячих клавиш');
+
+  // ── Precision Glass Workspace: вкладки, Ctrl+T/W/Shift+T, сплит, switcher ──
+  await window.keyboard.press('Control+T');
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('.d-start')), null, { timeout: 15000 })
+    .catch(() => {});
+  await window.waitForTimeout(450);
+  const startTab = await window.evaluate(() => ({
+    start: Boolean(document.querySelector('.d-start')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+    activeTitle: document.querySelector('.d-tab.is-active .d-tab-title')?.textContent || '',
+    recent: document.querySelectorAll('.d-start-recent').length,
+  }));
+  check(
+    startTab.start && startTab.tabs === 3 && startTab.activeTitle === 'Старт' && startTab.recent >= 2,
+    `Ctrl+T открывает вкладку «Старт» (${JSON.stringify(startTab)})`,
+  );
+
+  await window.keyboard.press('Control+W');
+  await window.waitForTimeout(600);
+  const afterClose = await window.evaluate(() => ({
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+    activeTitle: document.querySelector('.d-tab.is-active .d-tab-title')?.textContent || '',
+  }));
+  check(afterClose.tabs === 2, `Ctrl+W закрывает вкладку (${JSON.stringify(afterClose)})`);
+
+  await window.keyboard.press('Control+Shift+T');
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('.d-start')), null, { timeout: 15000 })
+    .catch(() => {});
+  await window.waitForTimeout(450);
+  const afterReopen = await window.evaluate(() => ({
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+    start: Boolean(document.querySelector('.d-start')),
+  }));
+  check(
+    afterReopen.tabs === 3 && afterReopen.start,
+    `Ctrl+Shift+T возвращает закрытую вкладку (${JSON.stringify(afterReopen)})`,
+  );
+  await window.keyboard.press('Control+W');
+  await window.waitForTimeout(500);
+
+  // Сплит: Ctrl+\ — две панели, разделитель меняет долю стрелкой, закрытие второй панели.
+  await window.keyboard.press('Control+Backslash');
+  await window.waitForTimeout(900);
+  const splitOn = await window.evaluate(() => ({
+    panes: document.querySelector('.d-workspace')?.getAttribute('data-panes') || '',
+    panesDom: document.querySelectorAll('.d-pane').length,
+    separator: Boolean(document.querySelector('.d-split-divider[role="separator"]')),
+    value: document.querySelector('.d-split-divider')?.getAttribute('aria-valuenow') || '',
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  check(
+    splitOn.panes === '2' &&
+      splitOn.panesDom === 2 &&
+      splitOn.separator &&
+      splitOn.value === '50' &&
+      splitOn.tabs === 3,
+    `Ctrl+\\ включает сплит из двух панелей (${JSON.stringify(splitOn)})`,
+  );
+  await window.evaluate(() => document.querySelector('.d-split-divider')?.focus());
+  await window.keyboard.press('ArrowRight');
+  await window.waitForTimeout(300);
+  const splitResized = await window.evaluate(
+    () => document.querySelector('.d-split-divider')?.getAttribute('aria-valuenow') || '',
+  );
+  check(splitResized === '52', `разделитель сплита меняет долю стрелкой (${splitResized})`);
+  await window.keyboard.press('Control+Shift+W');
+  await window.waitForTimeout(700);
+  const splitOff = await window.evaluate(() => ({
+    panes: document.querySelector('.d-workspace')?.getAttribute('data-panes') || '',
+    separator: Boolean(document.querySelector('.d-split-divider')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  check(
+    splitOff.panes === '1' && splitOff.separator === false && splitOff.tabs === 3,
+    `Ctrl+Shift+W закрывает вторую панель (${JSON.stringify(splitOff)})`,
+  );
+  await window.keyboard.press('Control+W');
+  await window.waitForTimeout(500);
+  const backToTwo = await window.evaluate(() => ({
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+    activeTitle: document.querySelector('.d-tab.is-active .d-tab-title')?.textContent || '',
+  }));
+  check(backToTwo.tabs === 2, `после сплита остались две вкладки (${JSON.stringify(backToTwo)})`);
+
+  // Ctrl+Tab switcher: удержание Ctrl показывает оверлей, отпускание активирует.
+  await window.keyboard.down('Control');
+  await window.keyboard.press('Tab');
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('.d-switcher')), null, { timeout: 5000 })
+    .catch(() => {});
+  await window.waitForTimeout(300);
+  const switcherOpen = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-switcher')),
+    cards: document.querySelectorAll('.d-switcher-card').length,
+    activeName: document.querySelector('.d-switcher-card.is-active .d-switcher-name')?.textContent || '',
+  }));
+  await window.keyboard.up('Control');
+  await window.waitForTimeout(700);
+  const switcherAfter = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-switcher')),
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+  }));
+  check(
+    switcherOpen.open &&
+      switcherOpen.cards === 2 &&
+      switcherOpen.activeName === 'Главная' &&
+      switcherAfter.open === false &&
+      switcherAfter.desktopTab === 'home',
+    `Ctrl+Tab: switcher и переключение на «Главную» (${JSON.stringify({ switcherOpen, switcherAfter })})`,
+  );
+
+  // Персистентность: состояние вкладок сохраняется и восстанавливается после reload.
+  await window.waitForTimeout(500);
+  const persisted = await window.evaluate(() => {
+    try {
+      const raw = localStorage.getItem('he_desktop_workspace_v1');
+      const parsed = raw ? JSON.parse(raw) : null;
+      return {
+        version: parsed?.version || 0,
+        tabs: Array.isArray(parsed?.panes?.p1?.tabIds) ? parsed.panes.p1.tabIds.length : 0,
+        activeTab: parsed?.tabs?.[parsed?.panes?.p1?.activeTabId]?.route?.tab || '',
+      };
+    } catch {
+      return { version: 0, tabs: 0, activeTab: '' };
+    }
+  });
+  check(
+    persisted.version === 1 && persisted.tabs === 2 && persisted.activeTab === 'home',
+    `workspace сохранён в he_desktop_workspace_v1 (${JSON.stringify(persisted)})`,
+  );
+  await window.reload({ waitUntil: 'domcontentloaded' });
+  await window.waitForTimeout(600);
+  await window
+    .waitForFunction(
+      () => Boolean(document.querySelector('.d-workspace')) && Boolean(document.querySelector('.d-tab-rail')),
+      null,
+      { timeout: 60000 },
+    )
+    .catch(() => {});
+  await window.waitForTimeout(1200);
+  const restored = await window.evaluate(() => ({
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+    activeTitle: document.querySelector('.d-tab.is-active .d-tab-title')?.textContent || '',
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+  }));
+  check(
+    restored.tabs === 2 && restored.desktopTab === 'home' && restored.activeTitle === 'Главная',
+    `workspace восстановлен после reload (${JSON.stringify(restored)})`,
+  );
+
+  // Стекло: выключение data-glass=off даёт непрозрачный хром без blur.
+  const glassOff = await window.evaluate(() => {
+    const root = document.documentElement;
+    const before = root.getAttribute('data-glass');
+    root.setAttribute('data-glass', 'off');
+    const cs = getComputedStyle(document.querySelector('.d-titlebar'));
+    const off = { bg: cs.backgroundColor, blur: cs.backdropFilter || cs.webkitBackdropFilter };
+    root.setAttribute('data-glass', 'on');
+    const csOn = getComputedStyle(document.querySelector('.d-titlebar'));
+    const on = { bg: csOn.backgroundColor };
+    root.setAttribute('data-glass', before || 'on');
+    return {
+      before,
+      off,
+      on,
+      opaque: off.bg.startsWith('rgb('),
+      density: root.getAttribute('data-density'),
+      motion: root.getAttribute('data-motion'),
+    };
+  });
+  check(
+    (glassOff.before === 'on' || glassOff.before === 'off') &&
+      (glassOff.off.blur === 'none' || glassOff.off.blur === '') &&
+      glassOff.opaque === true &&
+      glassOff.on.bg !== glassOff.off.bg &&
+      Boolean(glassOff.density) &&
+      Boolean(glassOff.motion),
+    `стекло выключается (data-glass=off → непрозрачный хром) (${JSON.stringify(glassOff)})`,
+  );
+
+  // История на вкладку: Alt+← на «Главной» не меняет корневую вкладку, а на
+  // «Анализах» возвращает с подраздела на hub, не затрагивая другие вкладки.
+  await window.keyboard.press('Alt+ArrowLeft');
+  await window.waitForTimeout(500);
+  const homeBack = await window.evaluate(() => ({
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+    home: Boolean(document.querySelector('.d-home')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  check(
+    homeBack.desktopTab === 'home' && homeBack.home && homeBack.tabs === 2,
+    `Alt+← на Главной не меняет корневую вкладку (${JSON.stringify(homeBack)})`,
+  );
+  await window.evaluate(() => {
+    const tab = Array.from(document.querySelectorAll('.d-tab-rail .d-tab')).find(
+      (el) => el.getAttribute('data-section') === 'labs',
+    );
+    if (tab) tab.click();
+  });
+  await window.waitForTimeout(700);
+  const labsBefore = await window.evaluate(() => ({
+    hub: Boolean(document.querySelector('[data-desktop-hub="labs"]')),
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+  }));
+  await window.keyboard.press('Alt+ArrowLeft');
+  await window.waitForTimeout(600);
+  const labsBack = await window.evaluate(() => ({
+    hub: Boolean(document.querySelector('[data-desktop-hub="labs"]')),
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+    home: Boolean(document.querySelector('.d-home')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  await window.keyboard.press('Alt+ArrowRight');
+  await window.waitForTimeout(600);
+  const labsForward = await window.evaluate(() => ({
+    hub: Boolean(document.querySelector('[data-desktop-hub="labs"]')),
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+  }));
+  check(
+    labsBefore.hub &&
+      labsBefore.desktopTab === 'labs' &&
+      labsBack.hub === false &&
+      labsBack.desktopTab === 'labs' &&
+      labsBack.home === false &&
+      labsBack.tabs === 2 &&
+      labsForward.hub &&
+      labsForward.desktopTab === 'labs',
+    `история на вкладку: Alt+←/→ в «Анализах» не трогают другую вкладку (${JSON.stringify({ labsBefore, labsBack, labsForward })})`,
+  );
+
+  // Персист сплита: включить, reload, проверить восстановление, закрыть.
+  await window.keyboard.press('Control+Backslash');
+  await window.waitForTimeout(700);
+  await window.reload({ waitUntil: 'domcontentloaded' });
+  await window.waitForTimeout(600);
+  await window
+    .waitForFunction(
+      () => Boolean(document.querySelector('.d-workspace')) && Boolean(document.querySelector('.d-tab-rail')),
+      null,
+      { timeout: 60000 },
+    )
+    .catch(() => {});
+  await window.waitForTimeout(1000);
+  const splitRestored = await window.evaluate(() => ({
+    panes: document.querySelector('.d-workspace')?.getAttribute('data-panes') || '',
+    separator: Boolean(document.querySelector('.d-split-divider[role="separator"]')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  check(
+    splitRestored.panes === '2' && splitRestored.separator === true,
+    `сплит восстанавливается после reload (${JSON.stringify(splitRestored)})`,
+  );
+  await window.keyboard.press('Control+Shift+W');
+  await window.waitForTimeout(600);
+
+  // Reduced-motion: data-motion=reduced отключает переходы (≈0с).
+  const reducedMotion = await window.evaluate(() => {
+    const root = document.documentElement;
+    const before = root.getAttribute('data-motion');
+    const tab = document.querySelector('.d-tab');
+    const parse = (el) => {
+      if (!el) return 1;
+      const raw = (getComputedStyle(el).transitionDuration || '0s').split(',')[0].trim();
+      return raw.endsWith('ms') ? parseFloat(raw) / 1000 : parseFloat(raw);
+    };
+    root.setAttribute('data-motion', 'reduced');
+    const reduced = parse(tab);
+    root.setAttribute('data-motion', before || 'full');
+    const normal = parse(tab);
+    return { before, reduced, normal };
+  });
+  check(
+    (reducedMotion.before === 'full' || reducedMotion.before === 'reduced') &&
+      reducedMotion.reduced <= 0.001 &&
+      reducedMotion.normal > 0.01,
+    `reduced-motion отключает переходы (${JSON.stringify(reducedMotion)})`,
+  );
+
+  // Поиск по данным в палитре: продукт из FOOD_DB находится с бейджем типа и
+  // открывает «Питание» (маршрут из desktop-data-search).
+  await window.keyboard.press('Control+K');
+  await window.waitForTimeout(400);
+  await window.keyboard.insertText('налим');
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('.d-palette-kind')), null, { timeout: 8000 })
+    .catch(() => {});
+  await window.waitForTimeout(500);
+  const dataSearch = await window.evaluate(() => ({
+    kinds: Array.from(document.querySelectorAll('.d-palette-kind')).map((e) => (e.textContent || '').trim()),
+    rows: Array.from(document.querySelectorAll('.d-palette-item-title')).map((e) => (e.textContent || '').trim()),
+    active: document.querySelector('.d-palette-item.is-active .d-palette-item-title')?.textContent || '',
+  }));
+  check(
+    dataSearch.kinds.length > 0 && dataSearch.rows.some((row) => /налим/i.test(row)) && dataSearch.active.length > 0,
+    `палитра ищет по данным (${JSON.stringify(dataSearch)})`,
+  );
+  await window.keyboard.press('Enter');
+  await window.waitForTimeout(1100);
+  const afterDataHit = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-palette')),
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  check(
+    afterDataHit.open === false && afterDataHit.desktopTab === 'nutrition',
+    `выбор найденного продукта открывает «Питание» (${JSON.stringify(afterDataHit)})`,
+  );
+
+  // Ctrl+F: панель поиска по странице (Electron findInPage через IPC).
+  await window.keyboard.press('Control+F');
+  await window.waitForTimeout(500);
+  const findBar = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-findbar')),
+    api: typeof window.heDesktop?.findInPage === 'function',
+    focused: document.activeElement?.classList.contains('d-findbar-input') === true,
+  }));
+  await window.keyboard.press('Escape');
+  await window.waitForTimeout(300);
+  const findClosed = await window.evaluate(() => Boolean(document.querySelector('.d-findbar')));
+  check(
+    findBar.open && findBar.api && findBar.focused && findClosed === false,
+    `Ctrl+F: панель поиска по странице (${JSON.stringify({ findBar, findClosed })})`,
+  );
 
   // Цвета кнопок окна (titleBarOverlay) синхронизируются с темой; неизвестная
   // тема отклоняется, а не ломает overlay.

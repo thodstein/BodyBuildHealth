@@ -1,0 +1,315 @@
+/**
+ * desktop-hub-nutrition.test.tsx — landing-хаб «Питание» Windows-десктопа.
+ *
+ * Проверяет шапку и стат-чипы по реальному дневнику v2 / воде / цели плана,
+ * честные нули при пустом и битом хранилище, склонения записей, точные
+ * маршруты onOpen для всех карточек и кнопок шапки, флаг sessionStorage
+ * `he:nut-open=add` (и его отказ не ломает переход), type="button".
+ */
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+
+const hoisted = vi.hoisted(() => ({
+  readDiaryV2: null as null | typeof import('../screens/NutritionScreen_parts/diary-storage-v2').readDiaryV2,
+}));
+
+vi.mock('../screens/NutritionScreen_parts/diary-storage-v2', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../screens/NutritionScreen_parts/diary-storage-v2')>();
+  hoisted.readDiaryV2 = actual.readDiaryV2;
+  return { ...actual, readDiaryV2: vi.fn(actual.readDiaryV2) };
+});
+
+import { readDiaryV2, writeDiaryV2 } from '../screens/NutritionScreen_parts/diary-storage-v2';
+import { DesktopHubNutrition } from '../desktop/screens/DesktopHubNutrition';
+
+const mockedReadDiary = vi.mocked(readDiaryV2);
+
+const TODAY = '2026-11-23';
+const TARGETS_KEY = 'he_plan_kbju_targets';
+const WATER_KEY = 'he_water_log';
+const SUB = 'Дневник калорий и БЖУ, план рациона, рецепты и разбор питания — цель и факт в одном месте.';
+
+const CARD_IDS = ['diary', 'mealplan', 'catalog', 'reference', 'charts', 'reports'];
+const CARD_TITLES = ['Дневник и аналитика', 'Мой рацион', 'Кухня и каталог', 'Знания и анализ', 'Графики', 'Отчёты'];
+const CARD_ROUTES = [
+  { tab: 'nutrition', subTab: 'diary', title: 'Дневник питания' },
+  { tab: 'nutrition', subTab: 'mealplan', title: 'Мой рацион' },
+  { tab: 'nutrition', subTab: 'catalog', title: 'Кухня и каталог' },
+  { tab: 'nutrition', subTab: 'reference', title: 'Знания и анализ' },
+  { tab: 'nutrition', subTab: 'charts', title: 'Графики' },
+  { tab: 'nutrition', subTab: 'reports', title: 'Отчёты' },
+];
+
+function norm(value: string | null | undefined): string {
+  return (value ?? '')
+    .replace(/[\u00A0\u202F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function chip(container: HTMLElement, id: string): string {
+  const el = container.querySelector(`.d-page-meta .d-chip[data-chip="${id}"]`);
+  if (!el) throw new Error(`Чип ${id} не найден`);
+  return norm(el.textContent);
+}
+
+/** Дневник за сегодня: 946 ккал, Б 56 · Ж 19 · У 129, 3 записи (+ вчерашний день, который не считаем). */
+function seedDiary() {
+  writeDiaryV2({
+    [TODAY]: {
+      meals: {
+        Завтрак: [
+          { name: 'Овсянка', kcal: 320, p: 12, f: 6, c: 54, qty: 200 },
+          { name: 'Банан', kcal: 105, p: 1.3, f: 0.4, c: 27, qty: 120 },
+        ],
+        Обед: [{ name: 'Курица с рисом', kcal: 520.6, p: 42.4, f: 12.2, c: 48.3, qty: 350 }],
+        Перекус: [],
+      },
+    },
+    '2026-11-22': {
+      meals: {
+        Завтрак: [{ name: 'Вчерашняя каша', kcal: 999, p: 99, f: 99, c: 99, qty: 300 }],
+      },
+    },
+  });
+}
+
+function seedTargets(targets: unknown) {
+  localStorage.setItem(TARGETS_KEY, JSON.stringify(targets));
+}
+
+function seedWater(rows: unknown) {
+  localStorage.setItem(WATER_KEY, JSON.stringify(rows));
+}
+
+function setupRich() {
+  seedDiary();
+  seedTargets({ kcal: 2400, protein: 180, fats: 80, carbs: 260 });
+  seedWater([
+    { date: TODAY, amountMl: 500 },
+    { date: TODAY, amountMl: 250 },
+    { date: '2026-11-22', amountMl: 1500 },
+  ]);
+  const onOpen = vi.fn();
+  const view = render(<DesktopHubNutrition onOpen={onOpen} />);
+  return { onOpen, ...view };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  // Локальное 00:30: UTC-дата отличается, поэтому проверяется именно локальный канон даты.
+  vi.setSystemTime(new Date(2026, 10, 23, 0, 30, 0));
+  localStorage.clear();
+  sessionStorage.clear();
+  mockedReadDiary.mockReset();
+  if (hoisted.readDiaryV2) mockedReadDiary.mockImplementation(hoisted.readDiaryV2);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('DesktopHubNutrition: шапка и стат-чипы', () => {
+  it('1. eyebrow, заголовок, подзаголовок, 4 чипа из дневника/воды/цели и data-desktop-hub="nutrition"', () => {
+    const { container } = setupRich();
+    expect(container.querySelector('.d-hub[data-desktop-hub="nutrition"]')).not.toBeNull();
+    expect(container.querySelector('.d-page-eyebrow')?.textContent).toBe('ПИТАНИЕ');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Питание');
+    expect(norm(container.querySelector('.d-page-sub')?.textContent)).toBe(SUB);
+
+    expect(container.querySelectorAll('.d-page-meta .d-chip').length).toBe(4);
+    expect(chip(container, 'kcal')).toBe('Сегодня: 946 / 2400 ккал');
+    expect(chip(container, 'macros')).toBe('Б 56 г · Ж 19 г · У 129 г');
+    expect(chip(container, 'water')).toBe('Вода 750 мл');
+    expect(chip(container, 'entries')).toBe('3 записи');
+  });
+
+  it('2. без цели плана показывает «Сегодня: N ккал» без «/»', () => {
+    seedDiary();
+    const { container } = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    expect(chip(container, 'kcal')).toBe('Сегодня: 946 ккал');
+    expect(chip(container, 'macros')).toBe('Б 56 г · Ж 19 г · У 129 г');
+    expect(chip(container, 'water')).toBe('Вода 0 мл');
+  });
+
+  it('3. частичная цель {kcal} без макросов читается из сырого he_plan_kbju_targets', () => {
+    seedDiary();
+    seedTargets({ kcal: 2200 });
+    const { container } = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    expect(chip(container, 'kcal')).toBe('Сегодня: 946 / 2200 ккал');
+  });
+
+  it.each([
+    { n: 0, text: '0 записей' },
+    { n: 1, text: '1 запись' },
+    { n: 2, text: '2 записи' },
+    { n: 5, text: '5 записей' },
+    { n: 11, text: '11 записей' },
+    { n: 21, text: '21 запись' },
+  ])('4. склонение числа записей: $n → «$text»', ({ n, text }) => {
+    const items = Array.from({ length: n }, (_, i) => ({
+      name: `Яблоко ${i + 1}`,
+      kcal: 50,
+      p: 0.5,
+      f: 0.2,
+      c: 13,
+      qty: 100,
+    }));
+    writeDiaryV2({ [TODAY]: { meals: { Перекус: items } } });
+    const { container } = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    expect(chip(container, 'entries')).toBe(text);
+  });
+});
+
+describe('DesktopHubNutrition: честные нули и устойчивость', () => {
+  it('5. пустое хранилище → нули; записи за другие даты не учитываются', () => {
+    writeDiaryV2({
+      '2026-11-22': { meals: { Завтрак: [{ name: 'Вчерашняя каша', kcal: 999, p: 99, f: 99, c: 99, qty: 300 }] } },
+    });
+    const { container } = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    expect(chip(container, 'kcal')).toBe('Сегодня: 0 ккал');
+    expect(chip(container, 'macros')).toBe('Б 0 г · Ж 0 г · У 0 г');
+    expect(chip(container, 'water')).toBe('Вода 0 мл');
+    expect(chip(container, 'entries')).toBe('0 записей');
+    expect(container.querySelectorAll('.d-hub-card').length).toBe(6);
+  });
+
+  it('6. полностью пустое хранилище → нули без исключений', () => {
+    let view: ReturnType<typeof render> | null = null;
+    expect(() => {
+      view = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    }).not.toThrow();
+    const container = view!.container;
+    expect(chip(container, 'kcal')).toBe('Сегодня: 0 ккал');
+    expect(chip(container, 'macros')).toBe('Б 0 г · Ж 0 г · У 0 г');
+    expect(chip(container, 'water')).toBe('Вода 0 мл');
+    expect(chip(container, 'entries')).toBe('0 записей');
+  });
+
+  it('7. падение readDiaryV2 и битый JSON воды/цели → честные нули, экран не падает', () => {
+    mockedReadDiary.mockImplementation(() => {
+      throw new Error('storage down');
+    });
+    localStorage.setItem(WATER_KEY, '{broken');
+    localStorage.setItem(TARGETS_KEY, '{broken');
+    let view: ReturnType<typeof render> | null = null;
+    expect(() => {
+      view = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    }).not.toThrow();
+    const container = view!.container;
+    expect(chip(container, 'kcal')).toBe('Сегодня: 0 ккал');
+    expect(chip(container, 'macros')).toBe('Б 0 г · Ж 0 г · У 0 г');
+    expect(chip(container, 'water')).toBe('Вода 0 мл');
+    expect(chip(container, 'entries')).toBe('0 записей');
+    expect(container.querySelectorAll('.d-hub-card').length).toBe(6);
+  });
+
+  it('8. вода: массив с несколькими записями за сегодня суммируется, старый одиночный объект тоже читается', () => {
+    seedWater([
+      { date: TODAY, amountMl: 300 },
+      { date: TODAY, amountMl: 450 },
+      { date: '2026-11-22', amountMl: 2000 },
+      { date: TODAY, amountMl: -500 },
+      { date: TODAY, amountMl: 'bad' },
+    ]);
+    const first = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    expect(chip(first.container, 'water')).toBe('Вода 750 мл');
+    cleanup();
+
+    seedWater({ date: TODAY, amountMl: 900 });
+    const second = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    expect(chip(second.container, 'water')).toBe('Вода 900 мл');
+  });
+});
+
+describe('DesktopHubNutrition: карточки, маршруты и действия шапки', () => {
+  it('9. все карточки: id, структура, иконки, стрелка и type="button"', () => {
+    const { container } = setupRich();
+    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > .d-hub-card'));
+    expect(cards.map((c) => c.getAttribute('data-hub-card'))).toEqual(CARD_IDS);
+    cards.forEach((card, index) => {
+      expect(card.getAttribute('type')).toBe('button');
+      expect(card.className).toBe('d-hub-card');
+      expect(card.querySelector('.d-hub-card-icon svg')).not.toBeNull();
+      expect(card.querySelector('.d-hub-card-body')).not.toBeNull();
+      expect(card.querySelector('.d-hub-card-title')?.textContent).toBe(CARD_TITLES[index]);
+      expect((card.querySelector('.d-hub-card-text')?.textContent ?? '').trim().length).toBeGreaterThan(0);
+      expect((card.querySelector('.d-hub-card-meta')?.textContent ?? '').trim().length).toBeGreaterThan(0);
+      const arrow = card.querySelector('svg.d-hub-card-arrow');
+      expect(arrow).not.toBeNull();
+      expect(arrow?.getAttribute('aria-hidden')).toBe('true');
+    });
+  });
+
+  it('10. клик по каждой карточке вызывает onOpen с точными {tab, subTab, title} в порядке DOM', () => {
+    const { container, onOpen } = setupRich();
+    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > .d-hub-card'));
+    expect(cards.length).toBe(CARD_IDS.length);
+    for (const card of cards) fireEvent.click(card);
+    expect(onOpen.mock.calls.map((call) => call[0])).toEqual(CARD_ROUTES);
+    expect(onOpen).toHaveBeenCalledTimes(CARD_IDS.length);
+  });
+
+  it('11. primary «Записать приём пищи»: ставит he:nut-open=add до onOpen → diary; secondary «Рецепты» → recipes без флага', () => {
+    const { container, onOpen } = setupRich();
+    const actions = container.querySelector('.d-page-actions') as HTMLElement;
+    const buttons = within(actions).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Записать приём пищи', 'Рецепты']);
+    expect(buttons[0].className).toContain('d-btn');
+    expect(buttons[0].className).toContain('d-btn-primary');
+    expect(buttons[1].className).toContain('d-btn');
+    expect(buttons[1].className).not.toContain('d-btn-primary');
+    for (const button of buttons) expect(button.getAttribute('type')).toBe('button');
+
+    let flagDuringOpen: string | null = 'не вызывался';
+    onOpen.mockImplementationOnce(() => {
+      flagDuringOpen = sessionStorage.getItem('he:nut-open');
+    });
+    fireEvent.click(buttons[0]);
+    expect(flagDuringOpen).toBe('add');
+    expect(sessionStorage.getItem('he:nut-open')).toBe('add');
+    expect(onOpen).toHaveBeenNthCalledWith(1, {
+      tab: 'nutrition',
+      subTab: 'diary',
+      title: 'Дневник питания',
+    });
+
+    sessionStorage.clear();
+    fireEvent.click(buttons[1]);
+    expect(onOpen).toHaveBeenNthCalledWith(2, { tab: 'nutrition', subTab: 'recipes', title: 'Рецепты' });
+    expect(sessionStorage.getItem('he:nut-open')).toBeNull();
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('12. отказ sessionStorage.setItem не мешает переходу «Записать приём пищи»', () => {
+    const { container, onOpen } = setupRich();
+    const originalSetItem = Storage.prototype.setItem;
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === 'he:nut-open') throw new Error('QuotaExceededError');
+      originalSetItem.call(this, key, value);
+    });
+
+    const primary = within(container.querySelector('.d-page-actions') as HTMLElement).getAllByRole('button')[0];
+    expect(() => fireEvent.click(primary)).not.toThrow();
+    expect(setSpy).toHaveBeenCalledWith('he:nut-open', 'add');
+    expect(sessionStorage.getItem('he:nut-open')).toBeNull();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'nutrition', subTab: 'diary', title: 'Дневник питания' });
+    setSpy.mockRestore();
+  });
+
+  it('13. все кнопки экрана имеют type="button" (2 в шапке + 6 карточек)', () => {
+    const { container } = setupRich();
+    const buttons = Array.from(container.querySelectorAll('button'));
+    expect(buttons.length).toBe(8);
+    for (const button of buttons) expect(button.getAttribute('type')).toBe('button');
+    expect(container.querySelectorAll('button:not([type="button"])').length).toBe(0);
+  });
+});

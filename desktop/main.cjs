@@ -206,6 +206,10 @@ let lastReminderSyncOk = null;
 let remindersRestored = false;
 let speechCapsPromise = null;
 let pendingDeepLink = null;
+// Готовность renderer к приёму he:deep-link. webContents.isLoading() после
+// перезагрузки страницы (reload) может остаться true — поэтому ведём
+// собственный флаг по did-start-loading / did-finish-load.
+let desktopRendererReady = false;
 const startedFromAutostart = process.argv.includes(AUTOSTART_FLAG);
 const isTestProfile = Boolean(process.env.HE_DESKTOP_USER_DATA);
 const fireReminderArg = parseFireReminderArg(process.argv);
@@ -2211,12 +2215,7 @@ async function recognizeSpeechWav(payload) {
 
 function sendDeepLink(launch) {
   try {
-    if (
-      mainWindow &&
-      !mainWindow.isDestroyed() &&
-      !mainWindow.webContents.isDestroyed() &&
-      !mainWindow.webContents.isLoading()
-    ) {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed() && desktopRendererReady) {
       mainWindow.webContents.send('he:deep-link', launch);
       return true;
     }
@@ -2275,6 +2274,30 @@ function appInfo() {
 
 const TITLEBAR_THEMES = new Set(['dark', 'light', 'amoled']);
 let currentTitleBarTheme = 'dark';
+
+const FIND_IN_PAGE_ACTIONS = new Set(['clearSelection', 'keepSelection', 'activateSelection']);
+const FIND_IN_PAGE_TEXT_MAX = 200;
+const findInPageForwardingWired = new WeakSet();
+
+/** Один раз на webContents: пересылаем результаты findInPage в renderer. */
+function ensureFindInPageForwarding(wc) {
+  if (!wc || findInPageForwardingWired.has(wc)) return;
+  findInPageForwardingWired.add(wc);
+  wc.on('found-in-page', (event, result) => {
+    try {
+      const sender = event?.sender;
+      if (!sender || (typeof sender.isDestroyed === 'function' && sender.isDestroyed())) return;
+      sender.send('he:found-in-page', {
+        requestId: result?.requestId,
+        matches: result?.matches,
+        activeMatchOrdinal: result?.activeMatchOrdinal,
+        finalUpdate: result?.finalUpdate === true,
+      });
+    } catch {
+      /* окно уже закрывается */
+    }
+  });
+}
 
 /** Цвета кнопок окна (Window Controls Overlay) под тему приложения. */
 function applyTitleBarTheme(rawTheme) {
@@ -2536,6 +2559,42 @@ function registerIpc() {
   });
 
   ipcMain.handle('he:speech-recognize', async (_event, payload) => recognizeSpeechWav(payload));
+
+  ipcMain.handle('he:find-in-page', (event, payload) => {
+    try {
+      const text =
+        payload && typeof payload === 'object' && typeof payload.text === 'string' ? payload.text.trim() : '';
+      if (text.length < 1 || text.length > FIND_IN_PAGE_TEXT_MAX) return { requestId: null };
+      const sender = event?.sender;
+      const win = sender ? BrowserWindow.fromWebContents(sender) : null;
+      if (!win || win.isDestroyed()) return null;
+      const wc = win.webContents;
+      if (!wc || wc.isDestroyed()) return null;
+      ensureFindInPageForwarding(wc);
+      const requestId = wc.findInPage(text, {
+        forward: payload.forward !== false,
+        findNext: payload.findNext === true,
+      });
+      return { requestId: Number.isFinite(requestId) ? requestId : null };
+    } catch {
+      return null;
+    }
+  });
+
+  ipcMain.handle('he:stop-find-in-page', (event, action) => {
+    try {
+      const sender = event?.sender;
+      const win = sender ? BrowserWindow.fromWebContents(sender) : null;
+      if (!win || win.isDestroyed()) return false;
+      const wc = win.webContents;
+      if (!wc || wc.isDestroyed()) return false;
+      const validAction = FIND_IN_PAGE_ACTIONS.has(action) ? action : 'clearSelection';
+      wc.stopFindInPage(validAction);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -2851,9 +2910,16 @@ function createWindow() {
     }
   });
   wc.on('will-attach-webview', (event) => event.preventDefault());
-  wc.on('did-finish-load', () => {
+  const markRendererReady = () => {
+    desktopRendererReady = true;
     if (pendingDeepLink) sendDeepLink(pendingDeepLink);
+  };
+  wc.on('did-start-loading', () => {
+    desktopRendererReady = false;
   });
+  wc.on('dom-ready', markRendererReady);
+  wc.on('did-finish-load', markRendererReady);
+  wc.on('did-stop-loading', markRendererReady);
 
   mainWindow.loadURL(`${APP_ORIGIN}/index.html`).catch((error) => {
     console.error('[desktop] failed to load app:', error);

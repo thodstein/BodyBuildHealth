@@ -1,0 +1,2404 @@
+/* ==========================================================================
+ * styles-desktop-workspace.css — Precision Glass Workspace (Windows desktop only).
+ *
+ * Вторая часть desktop-стилей (мастер-план §11): токены v2 (--g-*, --elev-*,
+ * --dur-*, --ease-*), ambient-канва, рабочее пространство вкладок (лента 40px
+ * под title bar 48px → контент с top 88px), сплит, сайдбар 256→56px, оверлеи
+ * на стекле (палитра/switcher/drawer/лист настроек/контекстное меню),
+ * компоненты (PageHeader, Segmented/UnderlineTabs, KpiCard, Drawer, Skeleton,
+ * EmptyState), hub-лендинги и «Старт», движение, плотность, fallback-режимы
+ * (glass off / reduced transparency / reduced motion / forced-colors) и адаптив.
+ *
+ * Подключается динамически из main.tsx только при platform === 'desktop'
+ * после styles-desktop.css. Каждый селектор обязан начинаться с
+ * `html.app-desktop`. Blur — только у оверлеев (≤ 3 одновременно); хром и
+ * сайдбар полупрозрачны над ambient-канвой без backdrop-filter.
+ * ========================================================================== */
+
+/* ==========================================================================
+ * 0. Токены v2 (§11.3.4), темы, плотность, fallback-режимы
+ * ========================================================================== */
+html.app-desktop {
+  --d-rail-h: 40px;
+  --d-top-h: 88px;
+  --d-nav-w: 256px;
+  --d-nav-rail-w: 56px;
+
+  --g-blur-chrome: 28px;
+  --g-blur-overlay: 40px;
+  --g-blur-floating: 24px;
+  --g-chrome-bg: color-mix(in srgb, var(--d-chrome) 72%, transparent);
+  --g-overlay-bg: color-mix(in srgb, var(--d-surface) 78%, transparent);
+  --g-floating-bg: color-mix(in srgb, var(--d-surface) 84%, transparent);
+  --g-border: rgba(255, 255, 255, 0.08);
+  --g-border-strong: rgba(255, 255, 255, 0.14);
+  --g-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --g-ambient-1: color-mix(in srgb, var(--accent) 8%, transparent);
+  --g-ambient-2: rgba(108, 182, 255, 0.06);
+  --g-sheen: color-mix(in srgb, var(--accent) 6%, transparent);
+
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --elev-2: 0 4px 12px rgba(0, 0, 0, 0.3);
+  --elev-3: 0 12px 32px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --elev-4: 0 24px 64px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --elev-5: 0 32px 96px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.4);
+  --glow-accent:
+    0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
+    0 10px 32px color-mix(in srgb, var(--accent) 22%, transparent);
+
+  --dur-1: 90ms;
+  --dur-2: 140ms;
+  --dur-3: 200ms;
+  --dur-4: 280ms;
+  --dur-5: 360ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-full: 999px;
+
+  --w-reading: 760px;
+  --w-standard: 1120px;
+  --w-wide: 1360px;
+  --w-fluid: 100%;
+
+  --d-row-h: 40px;
+  --d-card-pad: 20px;
+
+  --z-content: 1;
+  --z-sidebar: 410;
+  --z-chrome: 500;
+  --z-divider: 520;
+  --z-switcher: 3500;
+  --z-overlay: 4000;
+  --z-dialog: 4100;
+  --z-tooltip: 4200;
+  --z-toast: 4300;
+}
+
+/* Light: светлые поверхности стекла и мягкие тени. */
+html.app-desktop[data-theme='light'] {
+  --g-chrome-bg: color-mix(in srgb, #ffffff 78%, transparent);
+  --g-overlay-bg: color-mix(in srgb, #ffffff 86%, transparent);
+  --g-floating-bg: color-mix(in srgb, #ffffff 90%, transparent);
+  --g-border: rgba(15, 23, 42, 0.1);
+  --g-border-strong: rgba(15, 23, 42, 0.18);
+  --g-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --g-ambient-1: color-mix(in srgb, var(--accent) 5%, transparent);
+  --g-ambient-2: rgba(29, 78, 216, 0.04);
+  --g-sheen: color-mix(in srgb, var(--accent) 4%, transparent);
+  --elev-1: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --elev-2: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --elev-3: 0 12px 28px rgba(15, 23, 42, 0.12);
+  --elev-4: 0 20px 48px rgba(15, 23, 42, 0.18);
+  --elev-5: 0 28px 72px rgba(15, 23, 42, 0.24);
+  --glow-accent:
+    0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 8px 24px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* AMOLED: чёрная канва, без ambient, плотные поверхности. */
+html.app-desktop[data-theme='amoled'] {
+  --d-bg: #000000;
+  --d-chrome: #07070a;
+  --d-chrome-2: #0a0a0f;
+  --d-surface: #0b0b10;
+  --d-surface-2: #101017;
+  --d-surface-3: #16161f;
+  --d-line: rgba(255, 255, 255, 0.09);
+  --d-line-strong: rgba(255, 255, 255, 0.16);
+  --g-chrome-bg: color-mix(in srgb, #07070a 82%, transparent);
+  --g-overlay-bg: color-mix(in srgb, #0b0b10 88%, transparent);
+  --g-floating-bg: color-mix(in srgb, #0b0b10 92%, transparent);
+  --g-border: rgba(255, 255, 255, 0.08);
+  --g-border-strong: rgba(255, 255, 255, 0.16);
+  --g-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --g-ambient-1: transparent;
+  --g-ambient-2: transparent;
+  --g-sheen: color-mix(in srgb, var(--accent) 5%, transparent);
+  --elev-3: 0 12px 32px rgba(0, 0, 0, 0.6);
+  --elev-4: 0 24px 64px rgba(0, 0, 0, 0.72);
+  --elev-5: 0 32px 96px rgba(0, 0, 0, 0.8);
+  --glow-accent:
+    0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
+    0 10px 32px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* Стекло выключено (data-glass="off") — непрозрачные поверхности. */
+html.app-desktop[data-glass='off'] {
+  --g-chrome-bg: var(--d-chrome);
+  --g-overlay-bg: var(--d-surface);
+  --g-floating-bg: var(--d-surface-2);
+}
+html.app-desktop[data-glass='off'] .d-titlebar,
+html.app-desktop[data-glass='off'] .d-tab-rail,
+html.app-desktop[data-glass='off'] .tabs.d-sidebar {
+  background: var(--d-chrome) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.app-desktop[data-glass='off'] .d-palette,
+html.app-desktop[data-glass='off'] .d-dialog,
+html.app-desktop[data-glass='off'] .d-switcher,
+html.app-desktop[data-glass='off'] .d-drawer,
+html.app-desktop[data-glass='off'] .d-sheet,
+html.app-desktop[data-glass='off'] .d-context-menu,
+html.app-desktop[data-glass='off'] .d-palette-overlay,
+html.app-desktop[data-glass='off'] .d-switcher-overlay,
+html.app-desktop[data-glass='off'] .d-dialog-overlay,
+html.app-desktop[data-glass='off'] .d-drawer-overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.app-desktop[data-glass='off'] .d-palette,
+html.app-desktop[data-glass='off'] .d-dialog,
+html.app-desktop[data-glass='off'] .d-switcher,
+html.app-desktop[data-glass='off'] .d-sheet,
+html.app-desktop[data-glass='off'] .d-context-menu {
+  background: var(--d-surface) !important;
+}
+html.app-desktop[data-glass='off'] .d-drawer {
+  background: var(--d-surface-2) !important;
+}
+html.app-desktop[data-glass='off'] .d-ambient {
+  display: none;
+}
+
+/* Плотность compact: строки 40→32, padding карточек 20→14, шрифт тот же. */
+html.app-desktop[data-density='compact'] {
+  --d-row-h: 32px;
+  --d-card-pad: 14px;
+}
+html.app-desktop[data-density='compact'] .d-hub,
+html.app-desktop[data-density='compact'] .d-start {
+  padding: 20px 24px 32px;
+}
+html.app-desktop[data-density='compact'] .d-hub-card {
+  padding: 14px;
+  border-radius: var(--r-md);
+}
+html.app-desktop[data-density='compact'] .d-page-header {
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+}
+html.app-desktop[data-density='compact'] .d-nav-btn,
+html.app-desktop[data-density='compact'] .tabs .nav-btn {
+  min-height: 32px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+html.app-desktop[data-density='compact'] .d-settings-row,
+html.app-desktop[data-density='compact'] .d-shortcut-row {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+html.app-desktop[data-density='compact'] .d-btn {
+  min-height: 32px;
+}
+
+/* Движение выключено (data-motion="reduced") — переходы мгновенные. */
+html.app-desktop[data-motion='reduced'] *,
+html.app-desktop[data-motion='reduced'] *::before,
+html.app-desktop[data-motion='reduced'] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.app-desktop *,
+  html.app-desktop *::before,
+  html.app-desktop *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Системное «уменьшить прозрачность» — как glass off. */
+@media (prefers-reduced-transparency: reduce) {
+  html.app-desktop {
+    --g-chrome-bg: var(--d-chrome);
+    --g-overlay-bg: var(--d-surface);
+    --g-floating-bg: var(--d-surface-2);
+  }
+  html.app-desktop .d-palette,
+  html.app-desktop .d-dialog,
+  html.app-desktop .d-switcher,
+  html.app-desktop .d-drawer,
+  html.app-desktop .d-sheet,
+  html.app-desktop .d-context-menu,
+  html.app-desktop .d-palette-overlay,
+  html.app-desktop .d-switcher-overlay,
+  html.app-desktop .d-dialog-overlay,
+  html.app-desktop .d-drawer-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html.app-desktop .d-palette,
+  html.app-desktop .d-dialog,
+  html.app-desktop .d-switcher,
+  html.app-desktop .d-sheet,
+  html.app-desktop .d-context-menu {
+    background: var(--d-surface) !important;
+  }
+  html.app-desktop .d-drawer {
+    background: var(--d-surface-2) !important;
+  }
+  html.app-desktop .d-ambient {
+    display: none;
+  }
+}
+
+/* Усиленный контраст: плотнее границы и текст. */
+@media (prefers-contrast: more) {
+  html.app-desktop {
+    --g-border: rgba(255, 255, 255, 0.28);
+    --g-border-strong: rgba(255, 255, 255, 0.42);
+    --d-line: rgba(148, 170, 198, 0.32);
+    --d-line-strong: rgba(148, 170, 198, 0.5);
+  }
+  html.app-desktop .d-tab.is-active {
+    border-color: var(--accent);
+  }
+  html.app-desktop .d-hub-card,
+  html.app-desktop .d-kpi2 {
+    border-color: var(--g-border-strong);
+  }
+}
+
+/* Forced colors (Windows high contrast): системные цвета. */
+@media (forced-colors: active) {
+  html.app-desktop .d-titlebar,
+  html.app-desktop .d-tab-rail,
+  html.app-desktop .tabs.d-sidebar,
+  html.app-desktop .d-palette,
+  html.app-desktop .d-dialog,
+  html.app-desktop .d-switcher,
+  html.app-desktop .d-drawer,
+  html.app-desktop .d-sheet,
+  html.app-desktop .d-context-menu,
+  html.app-desktop .d-hub-card,
+  html.app-desktop .d-kpi2 {
+    background: Canvas !important;
+    color: CanvasText !important;
+    border-color: CanvasText !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html.app-desktop .d-ambient {
+    display: none !important;
+  }
+  html.app-desktop .d-tab.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  html.app-desktop :is(button, [role='button'], [role='tab'], [role='option'], [role='menuitem'], a):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+  html.app-desktop .d-btn-primary {
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+}
+
+/* ==========================================================================
+ * 1. Ambient-канва и каркас (title bar 48 + tab rail 40 = 88px сверху)
+ * ========================================================================== */
+html.app-desktop .d-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 600px at 8% 0%, var(--g-ambient-1), transparent 70%),
+    radial-gradient(900px 600px at 96% 100%, var(--g-ambient-2), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--d-bg) 92%, #000 8%), var(--d-bg));
+}
+
+html.app-desktop .app {
+  background: var(--d-bg);
+}
+
+html.app-desktop main {
+  margin-top: var(--d-top-h) !important;
+  margin-left: var(--d-nav-w) !important;
+  background: transparent !important;
+  z-index: var(--z-content);
+}
+
+html.app-desktop .d-titlebar {
+  background: var(--g-chrome-bg);
+  border-bottom: 1px solid var(--g-border);
+  box-shadow: var(--g-highlight);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  z-index: var(--z-chrome);
+}
+
+html.app-desktop .d-titlebar-crumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+html.app-desktop .d-titlebar-crumb-sep {
+  color: var(--d-text-faint);
+  font-size: 13px;
+  line-height: 1;
+}
+
+html.app-desktop .d-titlebar-crumb-sub {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--d-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+
+/* Фокус: двойное кольцо (читается на стекле и карточках). */
+html.app-desktop :is(.d-tab, .d-hub-card, .d-start-recent, .d-start-quick-btn, .d-start-fav, .d-btn):focus-visible {
+  outline: none !important;
+  box-shadow:
+    0 0 0 2px var(--d-bg),
+    0 0 0 4px var(--accent) !important;
+}
+
+/* ==========================================================================
+ * 2. Лента рабочих вкладок (40px)
+ * ========================================================================== */
+html.app-desktop .d-tab-rail {
+  position: fixed;
+  top: var(--d-chrome-h);
+  left: 0;
+  right: 0;
+  height: var(--d-rail-h);
+  z-index: 490;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  padding-right: 12px;
+  padding-top: 4px;
+  background: var(--g-chrome-bg);
+  border-bottom: 1px solid var(--g-border);
+  box-shadow: var(--g-highlight);
+  box-sizing: border-box;
+  user-select: none;
+}
+
+html.app-desktop .d-tab-rail-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+}
+
+html.app-desktop .d-tab-rail-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+html.app-desktop .d-tab {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  max-width: 240px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--d-text-dim);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    opacity var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-tab:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-tab.is-active {
+  background: color-mix(in srgb, var(--d-surface) 85%, transparent);
+  border-color: var(--g-border-strong);
+  color: var(--d-text);
+  box-shadow: var(--g-highlight), var(--elev-1);
+}
+
+html.app-desktop .d-tab.is-active::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 10px;
+  right: 10px;
+  height: 1px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent), transparent);
+  pointer-events: none;
+}
+
+html.app-desktop .d-tab.is-active .d-tab-icon {
+  color: var(--accent);
+  opacity: 1;
+}
+
+html.app-desktop .d-tab.is-secondary {
+  border-style: dashed;
+  border-color: var(--g-border);
+}
+
+html.app-desktop .d-tab-icon {
+  flex: 0 0 auto;
+  opacity: 0.82;
+}
+
+html.app-desktop .d-tab-title {
+  min-width: 0;
+  max-width: 190px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-tab.is-pinned .d-tab-title {
+  max-width: 110px;
+}
+
+html.app-desktop .d-tab.is-preview .d-tab-title {
+  font-style: italic;
+}
+
+html.app-desktop .d-tab-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--d-text-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-tab:hover .d-tab-close,
+html.app-desktop .d-tab:focus-within .d-tab-close,
+html.app-desktop .d-tab.is-active .d-tab-close {
+  opacity: 0.85;
+}
+
+html.app-desktop .d-tab-close:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+  opacity: 1;
+}
+
+html.app-desktop .d-tab-dirty {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+}
+
+html.app-desktop .d-tab.is-dirty .d-tab-close {
+  display: none;
+}
+
+html.app-desktop .d-tab.is-dirty:hover .d-tab-dirty,
+html.app-desktop .d-tab.is-dirty:focus-within .d-tab-dirty {
+  display: none;
+}
+
+html.app-desktop .d-tab.is-dirty:hover .d-tab-close,
+html.app-desktop .d-tab.is-dirty:focus-within .d-tab-close {
+  display: inline-flex;
+}
+
+html.app-desktop .d-tab.is-dragging {
+  opacity: 0.45;
+}
+
+html.app-desktop .d-tab.is-drop-before::after,
+html.app-desktop .d-tab.is-drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+html.app-desktop .d-tab.is-drop-before::after {
+  left: -3px;
+}
+
+html.app-desktop .d-tab.is-drop-after::after {
+  right: -3px;
+}
+
+html.app-desktop .d-tab-rail-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+html.app-desktop .d-tab-rail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--d-text-dim);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-tab-rail-btn:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-tab-rail-btn.is-active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  color: var(--accent);
+}
+
+html.app-desktop .d-tab-split svg {
+  transform: rotate(90deg);
+}
+
+/* ==========================================================================
+ * 3. Сайдбар v2 (256 → 56, поиск-пилюля, избранное, недавние, профиль)
+ * ========================================================================== */
+html.app-desktop .tabs.d-sidebar {
+  top: var(--d-top-h) !important;
+  width: var(--d-nav-w) !important;
+  padding: 12px 12px 12px !important;
+  border-right: 1px solid var(--g-border) !important;
+  background: var(--g-chrome-bg) !important;
+  box-shadow: var(--g-highlight);
+  z-index: var(--z-sidebar) !important;
+}
+
+html.app-desktop .desktop-nav-toggle {
+  top: calc(var(--d-top-h) + 12px) !important;
+  background: var(--d-surface-2);
+  border-color: var(--g-border);
+  z-index: 430;
+}
+
+html.app-desktop .d-side-palette {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  align-self: stretch;
+  /* Справа место под фиксированную кнопку сворачивания сайдбара. */
+  margin-right: 34px;
+  height: 34px;
+  padding: 0 10px;
+  margin-bottom: 2px;
+  border: 1px solid var(--g-border);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--d-surface) 60%, transparent);
+  color: var(--d-text-dim);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-side-palette:hover {
+  background: var(--d-hover);
+  border-color: var(--g-border-strong);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-side-palette-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-side-palette-kbd {
+  flex: 0 0 auto;
+  font-family: var(--d-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-side-section .d-nav-group-title {
+  padding-top: 2px;
+}
+
+html.app-desktop .d-side-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--d-text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-side-link:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-side-link-dot {
+  flex: 0 0 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--r-full);
+  background: var(--d-text-faint);
+}
+
+html.app-desktop .d-side-link-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-side-profile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  padding: 5px 8px;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--d-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-side-profile:hover {
+  background: var(--d-hover);
+  border-color: var(--g-border);
+}
+
+html.app-desktop .d-side-avatar {
+  flex: 0 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+html.app-desktop .d-side-profile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html.app-desktop .d-side-profile-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-side-profile-caption {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--d-text-faint);
+}
+
+/* Мобильный подчёркивающий индикатор .nav-btn::after в сайдбаре не нужен:
+   активный пункт выделяется полосой accent и подложкой. */
+html.app-desktop .tabs .nav-btn::after,
+html.app-desktop .tabs .nav-btn::before {
+  content: none !important;
+  display: none !important;
+}
+
+/* Активный пункт сайдбара: левая полоса accent + мягкий свет. */
+html.app-desktop .tabs .nav-btn.active {
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 10%, transparent) !important;
+}
+
+/* Свёрнутый рельс: скрываем дополнительные секции. */
+html.app-desktop.app-desktop-nav-collapsed .d-side-palette,
+html.app-desktop.app-desktop-nav-collapsed .d-side-section,
+html.app-desktop.app-desktop-nav-collapsed .d-side-profile,
+html.app-desktop.app-desktop-nav-collapsed .d-side-profile-text {
+  display: none !important;
+}
+
+/* ==========================================================================
+ * 4. Рабочее пространство и сплит
+ * ========================================================================== */
+html.app-desktop .d-workspace {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  z-index: var(--z-content);
+}
+
+html.app-desktop .d-pane {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html.app-desktop .d-pane-body,
+html.app-desktop .d-pane-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html.app-desktop .d-pane-screen > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+html.app-desktop .d-split {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+}
+
+html.app-desktop .d-split > .d-pane:first-child {
+  flex: 0 0 var(--d-split-a, 50%);
+}
+
+html.app-desktop .d-split > .d-pane:last-child {
+  flex: 1 1 auto;
+}
+
+html.app-desktop .d-split .d-pane.is-active {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+html.app-desktop .d-split-divider {
+  position: relative;
+  flex: 0 0 9px;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  outline: none;
+  z-index: var(--z-divider);
+}
+
+html.app-desktop .d-split-divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: var(--g-border);
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    width var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-split-divider:hover::before,
+html.app-desktop .d-split.is-dragging .d-split-divider::before,
+html.app-desktop .d-split-divider:focus-visible::before {
+  left: 3px;
+  width: 2px;
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+html.app-desktop .d-split-divider:focus-visible {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+/* ==========================================================================
+ * 5. Компоненты: PageHeader, Chip, KPI v2, табы, drawer, sheet, skeleton,
+ *    empty state, контекстное меню, switcher, confirm, палитра v2
+ * ========================================================================== */
+html.app-desktop .d-hub,
+html.app-desktop .d-start {
+  flex: 1 1 auto;
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 28px 32px 44px;
+  width: 100%;
+  max-width: var(--w-wide);
+  margin: 0 auto;
+}
+
+html.app-desktop .d-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 20px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--d-line);
+}
+
+html.app-desktop .d-page-header-text {
+  min-width: 0;
+}
+
+html.app-desktop .d-page-eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--accent) 78%, var(--d-text));
+}
+
+html.app-desktop .d-page-title {
+  margin: 6px 0 0;
+  font-family: var(--d-font-display);
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--d-text);
+  max-width: 34ch;
+  text-wrap: balance;
+}
+
+html.app-desktop .d-page-sub {
+  margin: 8px 0 0;
+  max-width: 68ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+html.app-desktop .d-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--d-line);
+  background: var(--d-surface-2);
+  color: var(--d-text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+html.app-desktop .d-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+html.app-desktop .d-btn {
+  min-height: 36px;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    transform var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-btn-primary {
+  min-height: 40px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    var(--glow-accent);
+}
+
+html.app-desktop .d-btn-primary:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    var(--glow-accent);
+}
+
+/* Hub-карточки */
+html.app-desktop .d-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+html.app-desktop .d-hub-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: var(--d-card-pad);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--d-line);
+  background: var(--d-surface);
+  color: var(--d-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  box-sizing: border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-hub-card:hover {
+  transform: translateY(-2px);
+  background: var(--d-surface-2);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--d-line));
+  box-shadow: var(--elev-2);
+}
+
+html.app-desktop .d-hub-card:active {
+  transform: translateY(0) scale(0.995);
+}
+
+html.app-desktop .d-hub-card--wide {
+  grid-column: 1 / -1;
+}
+
+html.app-desktop .d-hub-card-icon {
+  flex: 0 0 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+html.app-desktop .d-hub-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+html.app-desktop .d-hub-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-hub-card-text {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-hub-card-meta {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--d-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+html.app-desktop .d-hub-card-arrow {
+  flex: 0 0 auto;
+  color: var(--d-text-faint);
+  margin-top: 2px;
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-hub-card:hover .d-hub-card-arrow {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+
+/* «Старт» (Ctrl+T) */
+html.app-desktop .d-start {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+html.app-desktop .d-start-hero {
+  position: relative;
+  padding: 28px;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--g-border);
+  background: radial-gradient(600px 320px at 0% 0%, var(--g-sheen), transparent 70%), var(--d-surface);
+  box-shadow: var(--g-highlight), var(--elev-2);
+}
+
+html.app-desktop .d-start-eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--accent) 78%, var(--d-text));
+}
+
+html.app-desktop .d-start-title {
+  margin: 8px 0 0;
+  font-family: var(--d-font-display);
+  font-size: 32px;
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--d-text);
+  text-wrap: balance;
+}
+
+html.app-desktop .d-start-sub {
+  margin: 10px 0 0;
+  max-width: 66ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-start-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+html.app-desktop .d-start-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+html.app-desktop .d-start-section-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-start-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+html.app-desktop .d-start-recent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--d-line);
+  background: var(--d-surface);
+  color: var(--d-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-start-recent:hover {
+  background: var(--d-surface-2);
+  border-color: var(--g-border-strong);
+}
+
+html.app-desktop .d-start-recent-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-start-recent-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html.app-desktop .d-start-recent-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-start-recent-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--d-text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-start-recent-chev {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-start-empty {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--d-line);
+  border-radius: var(--r-md);
+  color: var(--d-text-faint);
+  font-size: 13px;
+}
+
+html.app-desktop .d-start-favs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html.app-desktop .d-start-fav {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--d-line);
+  background: var(--d-surface);
+  color: var(--d-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-start-fav:hover {
+  background: var(--d-surface-2);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--d-line));
+}
+
+html.app-desktop .d-start-fav-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-start-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+html.app-desktop .d-start-quick-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--d-line);
+  background: var(--d-surface);
+  color: var(--d-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-start-quick-btn:hover {
+  transform: translateY(-1px);
+  background: var(--d-surface-2);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--d-line));
+}
+
+html.app-desktop .d-start-quick-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--accent);
+}
+
+html.app-desktop .d-start-quick-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.app-desktop .d-start-tips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 6px 16px;
+}
+
+html.app-desktop .d-start-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-start-tip-keys {
+  flex: 0 0 auto;
+  min-width: 86px;
+  padding: 2px 6px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--d-line);
+  background: var(--d-surface-2);
+  font-family: var(--d-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--d-text);
+}
+
+/* KPI v2 */
+html.app-desktop .d-kpi2 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--d-card-pad);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--d-line);
+  background: var(--d-surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-kpi2.is-accent {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--d-line));
+  background: radial-gradient(320px 160px at 0% 0%, var(--g-sheen), transparent 70%), var(--d-surface);
+}
+
+html.app-desktop .d-kpi2-icon {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+html.app-desktop .d-kpi2-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-kpi2-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--d-text);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+html.app-desktop .d-kpi2-unit {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-kpi2-delta {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+html.app-desktop .d-kpi2-delta[data-tone='up'] {
+  color: var(--d-success);
+}
+
+html.app-desktop .d-kpi2-delta[data-tone='down'] {
+  color: var(--d-danger);
+}
+
+html.app-desktop .d-kpi2-delta[data-tone='flat'] {
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-kpi2-sub {
+  font-size: 12px;
+  color: var(--d-text-dim);
+}
+
+/* Segmented / Underline tabs */
+html.app-desktop .d-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 3px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--g-border);
+  background: var(--g-floating-bg);
+  box-sizing: border-box;
+}
+
+html.app-desktop .d-seg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--d-text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-seg-tab:hover:not(:disabled) {
+  color: var(--d-text);
+  background: var(--d-hover);
+}
+
+html.app-desktop .d-seg-tab.is-active {
+  background: var(--d-surface);
+  border-color: var(--g-border-strong);
+  color: var(--d-text);
+  box-shadow: var(--g-highlight), var(--elev-1);
+}
+
+html.app-desktop .d-seg-tab:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+html.app-desktop .d-utabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--d-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html.app-desktop .d-utabs::-webkit-scrollbar {
+  display: none;
+}
+
+html.app-desktop .d-utab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+  color: var(--d-text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-utab:hover:not(:disabled) {
+  color: var(--d-text);
+}
+
+html.app-desktop .d-utab.is-active {
+  color: var(--d-text);
+}
+
+html.app-desktop .d-utab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+html.app-desktop .d-utab:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+html.app-desktop .d-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+html.app-desktop .d-tabs-panel {
+  margin-top: 12px;
+}
+
+/* Skeleton / EmptyState */
+html.app-desktop .d-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+html.app-desktop .d-skeleton-line,
+html.app-desktop .d-skeleton-card {
+  border-radius: var(--r-sm);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--d-surface-2) 88%, transparent),
+    color-mix(in srgb, var(--d-surface-3) 88%, transparent),
+    color-mix(in srgb, var(--d-surface-2) 88%, transparent)
+  );
+  background-size: 200% 100%;
+  background-position: 0% 0;
+  transition: background-position 1400ms linear;
+}
+
+html.app-desktop .d-skeleton-line {
+  height: 14px;
+}
+
+html.app-desktop .d-skeleton-card {
+  height: 96px;
+  border-radius: var(--r-md);
+}
+
+html.app-desktop .d-empty2 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+html.app-desktop .d-empty2-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--d-surface-2) 70%, transparent);
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-empty2-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-empty2-text {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--d-text-dim);
+}
+
+/* Drawer / Sheet / Dialog / Switcher / Context menu — стекло оверлеев. */
+html.app-desktop .d-drawer-overlay,
+html.app-desktop .d-dialog-overlay,
+html.app-desktop .d-switcher-overlay,
+html.app-desktop .d-palette-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  background: rgba(3, 6, 12, 0.5);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-sizing: border-box;
+}
+
+html.app-desktop .d-drawer-overlay {
+  z-index: var(--z-switcher);
+  justify-content: flex-end;
+  align-items: stretch;
+}
+
+html.app-desktop .d-dialog-overlay {
+  z-index: var(--z-dialog);
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+}
+
+html.app-desktop .d-switcher-overlay {
+  z-index: var(--z-switcher);
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+}
+
+html.app-desktop .d-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 100%);
+  max-width: 100%;
+  height: 100%;
+  background: var(--g-floating-bg);
+  backdrop-filter: blur(var(--g-blur-floating)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--g-blur-floating)) saturate(150%);
+  border-left: 1px solid var(--g-border-strong);
+  box-shadow: var(--g-highlight), var(--elev-4);
+  box-sizing: border-box;
+}
+
+html.app-desktop .d-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 12px;
+  border-bottom: 1px solid var(--d-line);
+}
+
+html.app-desktop .d-drawer-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-drawer-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-drawer-close,
+html.app-desktop .d-sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--g-border);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--d-text-dim);
+  cursor: pointer;
+}
+
+html.app-desktop .d-drawer-close:hover,
+html.app-desktop .d-sheet-close:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+
+html.app-desktop .d-drawer-foot {
+  flex: 0 0 auto;
+  padding: 12px 20px;
+  border-top: 1px solid var(--d-line);
+}
+
+html.app-desktop .d-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(880px, 100%);
+  height: min(640px, 100%);
+  border-radius: var(--r-xl);
+  border: 1px solid var(--g-border-strong);
+  background: var(--g-overlay-bg);
+  backdrop-filter: blur(var(--g-blur-overlay)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--g-blur-overlay)) saturate(170%);
+  box-shadow: var(--g-highlight), var(--elev-4);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+html.app-desktop .d-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--d-line);
+}
+
+html.app-desktop .d-sheet-head h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-family: var(--d-font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-sheet-nav {
+  flex: 0 0 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  border-right: 1px solid var(--d-line);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+html.app-desktop .d-sheet-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px 22px;
+}
+
+html.app-desktop .d-settings-sheet {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+
+html.app-desktop .d-settings-sheet .d-sheet-head {
+  flex: 0 0 100%;
+}
+
+html.app-desktop .d-sheet-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--d-text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-sheet-nav-item:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-sheet-nav-item.is-active {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html.app-desktop .d-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--d-line);
+}
+
+html.app-desktop .d-settings-row:last-child {
+  border-bottom: none;
+}
+
+html.app-desktop .d-settings-row-label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-settings-row-label small {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-settings-row-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+html.app-desktop .d-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--d-text-dim);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-seg-btn:hover {
+  color: var(--d-text);
+  background: var(--d-hover);
+}
+
+html.app-desktop .d-seg-btn.is-active {
+  background: var(--d-surface);
+  border-color: var(--g-border-strong);
+  color: var(--d-text);
+  box-shadow: var(--elev-1);
+}
+
+html.app-desktop .d-settings-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--d-text-faint);
+}
+
+/* Контекстное меню вкладок */
+html.app-desktop .d-context-menu {
+  position: fixed;
+  z-index: 4400;
+  min-width: 216px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border-strong);
+  background: var(--g-overlay-bg);
+  backdrop-filter: blur(var(--g-blur-overlay)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--g-blur-overlay)) saturate(170%);
+  box-shadow: var(--g-highlight), var(--elev-4);
+  box-sizing: border-box;
+}
+
+html.app-desktop .d-context-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--d-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+html.app-desktop .d-context-item:hover:not(:disabled),
+html.app-desktop .d-context-item:focus-visible {
+  background: var(--d-hover);
+  outline: none;
+}
+
+html.app-desktop .d-context-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+html.app-desktop .d-context-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--d-line);
+}
+
+/* Switcher Ctrl+Tab */
+html.app-desktop .d-switcher {
+  width: min(600px, 100%);
+  max-height: min(70vh, 520px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--g-border-strong);
+  background: var(--g-overlay-bg);
+  backdrop-filter: blur(var(--g-blur-overlay)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--g-blur-overlay)) saturate(170%);
+  box-shadow: var(--g-highlight), var(--elev-4);
+  overflow: hidden;
+  outline: none;
+  box-sizing: border-box;
+}
+
+html.app-desktop .d-switcher-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 10px;
+}
+
+html.app-desktop .d-switcher-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-switcher-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--d-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+html.app-desktop .d-switcher-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+html.app-desktop .d-switcher-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--d-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-switcher-card.is-active {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+html.app-desktop .d-switcher-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-switcher-card.is-active .d-switcher-icon {
+  color: var(--accent);
+}
+
+html.app-desktop .d-switcher-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html.app-desktop .d-switcher-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-switcher-sub {
+  font-size: 11.5px;
+  color: var(--d-text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-switcher-badges {
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 6px;
+  color: var(--d-text-faint);
+  font-size: 12px;
+}
+
+html.app-desktop .d-switcher-badge-dirty {
+  color: var(--accent);
+  font-size: 16px;
+  line-height: 1;
+}
+
+html.app-desktop .d-switcher-foot {
+  padding: 10px 18px;
+  border-top: 1px solid var(--d-line);
+  font-size: 11.5px;
+  color: var(--d-text-faint);
+}
+
+/* Confirm-диалог закрытия dirty-вкладки */
+html.app-desktop .d-confirm {
+  width: min(420px, 100%);
+}
+
+html.app-desktop .d-confirm-body {
+  padding: 14px 20px 18px;
+}
+
+html.app-desktop .d-confirm-body p {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Палитра v2: бейдж типа данных и строка поиска */
+html.app-desktop .d-palette-kind {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--d-line);
+  background: var(--d-surface-2);
+  color: var(--d-text-faint);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html.app-desktop .d-palette-searching {
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--d-text-faint);
+}
+
+/* Поиск по странице (Ctrl+F): floating-панель под таб-лентой */
+html.app-desktop .d-findbar {
+  position: fixed;
+  top: calc(var(--d-top-h) + 12px);
+  right: 24px;
+  z-index: var(--z-tooltip);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--g-border-strong);
+  background: var(--g-floating-bg);
+  backdrop-filter: blur(var(--g-blur-floating)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--g-blur-floating)) saturate(150%);
+  box-shadow: var(--g-highlight), var(--elev-3);
+  color: var(--d-text-dim);
+  box-sizing: border-box;
+}
+
+html.app-desktop .d-findbar-input {
+  width: 220px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--g-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--d-surface) 70%, transparent);
+  color: var(--d-text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+html.app-desktop .d-findbar-input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+html.app-desktop .d-findbar-count {
+  min-width: 64px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--d-text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+html.app-desktop .d-findbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--d-text-dim);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-findbar-btn:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-settings-overlay {
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+}
+
+html.app-desktop .d-update-banner {
+  top: calc(var(--d-top-h) + 10px) !important;
+  left: calc(var(--d-nav-w) + 24px) !important;
+  right: 24px !important;
+}
+
+html.app-desktop .web-offline {
+  left: calc(var(--d-nav-w) + 20px) !important;
+  bottom: 20px !important;
+}
+
+/* ==========================================================================
+ * 6. Режим фокуса (Ctrl+Shift+F): скрыть chrome, контент по центру
+ * ========================================================================== */
+html.app-desktop[data-focus-mode='on'] .d-titlebar,
+html.app-desktop[data-focus-mode='on'] .d-tab-rail,
+html.app-desktop[data-focus-mode='on'] .tabs.d-sidebar,
+html.app-desktop[data-focus-mode='on'] .desktop-nav-toggle,
+html.app-desktop[data-focus-mode='on'] .d-update-banner {
+  display: none !important;
+}
+
+html.app-desktop[data-focus-mode='on'] main {
+  margin-top: 0 !important;
+  margin-left: 0 !important;
+}
+
+html.app-desktop[data-focus-mode='on'] .d-workspace {
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+html.app-desktop[data-focus-mode='on'] .d-pane-screen > * {
+  max-width: var(--w-reading);
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* ==========================================================================
+ * 7. Адаптивность: 1280 / 1100 / 1007–721 (авто-рельс) / ≤720
+ * ========================================================================== */
+@media (max-width: 1280px) {
+  html.app-desktop .d-hub,
+  html.app-desktop .d-start {
+    padding: 24px 24px 36px;
+  }
+  html.app-desktop .d-page-title {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 1100px) {
+  html.app-desktop .d-titlebar-name,
+  html.app-desktop .d-titlebar-crumbs {
+    display: none;
+  }
+  html.app-desktop .d-command-trigger-label {
+    display: none;
+  }
+  html.app-desktop .d-hub-grid {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+/* 721–1007px: Fluent LeftCompact — сайдбар автоматически становится рельсом. */
+@media (max-width: 1007px) and (min-width: 721px) {
+  html.app-desktop {
+    --d-nav-w: var(--d-nav-rail-w);
+  }
+  html.app-desktop .tabs.d-sidebar {
+    padding: 50px 8px 10px !important;
+    align-items: center !important;
+  }
+  html.app-desktop .d-sidebar-scroll {
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    overflow-x: hidden;
+  }
+  html.app-desktop .d-nav-group {
+    width: 100%;
+    align-items: center;
+    gap: 4px;
+  }
+  html.app-desktop .d-nav-group-title,
+  html.app-desktop .d-nav-label,
+  html.app-desktop .d-nav-kbd,
+  html.app-desktop .d-nav-badge,
+  html.app-desktop .d-sidebar-status,
+  html.app-desktop .d-side-palette,
+  html.app-desktop .d-side-section,
+  html.app-desktop .d-side-profile,
+  html.app-desktop .d-side-profile-text {
+    display: none !important;
+  }
+  html.app-desktop .tabs .nav-btn {
+    justify-content: center !important;
+    gap: 0 !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+    border-radius: 12px !important;
+  }
+  html.app-desktop .d-sidebar-foot {
+    width: 100%;
+    align-items: center;
+  }
+  html.app-desktop .desktop-nav-toggle {
+    left: calc(var(--d-nav-rail-w) / 2 - 15px) !important;
+    top: calc(var(--d-top-h) + 10px) !important;
+  }
+}
+
+@media (max-width: 900px) {
+  html.app-desktop .d-hub,
+  html.app-desktop .d-start {
+    padding: 18px 16px 32px;
+  }
+  html.app-desktop .d-page-header {
+    flex-direction: column;
+    gap: 14px;
+  }
+  html.app-desktop .d-hub-grid,
+  html.app-desktop .d-start-quick,
+  html.app-desktop .d-start-tips {
+    grid-template-columns: 1fr;
+  }
+  html.app-desktop .d-titlebar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  html.app-desktop .d-settings-sheet .d-sheet-nav {
+    flex: 0 0 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--d-line);
+    padding: 8px 10px;
+  }
+  html.app-desktop .d-settings-sheet .d-sheet-body {
+    flex: 1 1 100%;
+  }
+  html.app-desktop .d-drawer {
+    width: 100%;
+    border-left: none;
+  }
+}
+
+@media (max-width: 720px) {
+  html.app-desktop .d-titlebar {
+    grid-template-columns: auto 1fr auto;
+    gap: 6px;
+  }
+  html.app-desktop .d-titlebar-sep {
+    display: none;
+  }
+  html.app-desktop .d-palette-overlay {
+    padding: calc(var(--d-top-h) + 12px) 12px 12px;
+  }
+  html.app-desktop .d-update-banner {
+    left: 12px !important;
+    right: 12px !important;
+  }
+  html.app-desktop .d-switcher {
+    width: 100%;
+  }
+  html.app-desktop .d-start-hero {
+    padding: 20px;
+  }
+  html.app-desktop .d-start-title {
+    font-size: 26px;
+  }
+  html.app-desktop .d-page-title {
+    font-size: 22px;
+  }
+}

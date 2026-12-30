@@ -131,6 +131,12 @@ export interface DesktopSpeechResult {
   error: string;
 }
 
+/** Результат поиска по странице (Ctrl+F, Electron findInPage). */
+export interface DesktopFindInPageResult {
+  matches: number;
+  activeMatchOrdinal: number;
+}
+
 /** Статус фоновых задач напоминаний в Планировщике Windows. */
 export interface DesktopReminderTaskStatus {
   lastSyncAt: number;
@@ -187,6 +193,11 @@ export interface DesktopApi {
   onDeepLink?(callback: (launch: DesktopDeepLink) => void): () => void;
   getSpeechCapabilities?(): Promise<DesktopSpeechCaps | null>;
   recognizeSpeech?(wavBase64: string, lang?: string): Promise<DesktopSpeechResult | null>;
+  findInPage?(
+    text: string,
+    options?: { forward?: boolean; findNext?: boolean },
+  ): Promise<DesktopFindInPageResult | null>;
+  stopFindInPage?(action?: 'clearSelection' | 'keepSelection' | 'activateSelection'): Promise<boolean>;
 }
 
 declare global {
@@ -743,5 +754,45 @@ export async function desktopRecognizeSpeech(wavBase64: string, lang?: string): 
     };
   } catch {
     return null;
+  }
+}
+
+/** Поиск текста на странице (Ctrl+F, Electron webContents.findInPage). */
+export async function desktopFindInPage(
+  text: string,
+  options?: { forward?: boolean; findNext?: boolean },
+): Promise<DesktopFindInPageResult | null> {
+  const api = readApi();
+  if (!api?.findInPage) return null;
+  const query = typeof text === 'string' ? text.trim() : '';
+  if (query.length < 1 || query.length > 200) return null;
+  try {
+    const res = await api.findInPage(query, {
+      forward: options?.forward !== false,
+      findNext: options?.findNext === true,
+    });
+    if (!res || typeof res !== 'object') return null;
+    const matches = Number(res.matches);
+    const activeMatchOrdinal = Number(res.activeMatchOrdinal);
+    if (!Number.isFinite(matches) || !Number.isFinite(activeMatchOrdinal) || matches < 0 || activeMatchOrdinal < 0) {
+      return null;
+    }
+    return { matches: Math.floor(matches), activeMatchOrdinal: Math.floor(activeMatchOrdinal) };
+  } catch {
+    return null;
+  }
+}
+
+/** Снять подсветку/выделение поиска по странице (Electron webContents.stopFindInPage). */
+export async function desktopStopFindInPage(
+  action?: 'clearSelection' | 'keepSelection' | 'activateSelection',
+): Promise<boolean> {
+  const api = readApi();
+  if (!api?.stopFindInPage) return false;
+  const validAction = action === 'keepSelection' || action === 'activateSelection' ? action : 'clearSelection';
+  try {
+    return (await api.stopFindInPage(validAction)) === true;
+  } catch {
+    return false;
   }
 }

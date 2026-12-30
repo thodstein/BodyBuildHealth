@@ -257,6 +257,18 @@ export const SupportScreen: React.FC<{
       setSection('protocols');
       setProtocolTab('women');
       setProtocolView('detail');
+    } else if (initialSubTab === 'calculator') {
+      // Windows-хаб: карточка «Калькулятор поддержки».
+      setTab('main');
+      setSection('generator');
+    } else if (initialSubTab === 'info') {
+      setTab('main');
+      setSection('info');
+    } else if (initialSubTab === 'protocols') {
+      setTab('main');
+      setSection('protocols');
+    } else if (initialSubTab === 'catalog') {
+      setTab('catalog');
     }
   }, [initialSubTab]);
   const [tab, setTab] = useState<SupportTab>(resolveTab());

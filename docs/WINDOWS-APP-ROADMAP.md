@@ -1,10 +1,17 @@
 # Windows-версия (Electron) — остатки и план развития
 
-Снимок состояния: **30.12.2026** (волна «Precision Console»). Документ дополняет
-[`docs/WINDOWS-APP.md`](WINDOWS-APP.md) (архитектура, подпись §4, проверки §6,
-версии и релиз §7) и [`docs/WINDOWS-APP-MASTER-PLAN.md`](WINDOWS-APP-MASTER-PLAN.md)
-(мастер-план продукта/дизайна/внедрения). Здесь — что уже закрыто, что осталось
-(включая подпись) и поэтапный план доработок с критериями приёмки.
+Снимок состояния: **30.12.2026** (волна «Precision Console» + обновлённый план
+редизайна 2.0). Документ дополняет [`docs/WINDOWS-APP.md`](WINDOWS-APP.md)
+(архитектура, подпись §4, проверки §6, версии и релиз §7) и
+[`docs/WINDOWS-APP-MASTER-PLAN.md`](WINDOWS-APP-MASTER-PLAN.md) (мастер-план
+продукта/дизайна/внедрения; полный план редизайна 2.0 — §11). Здесь — что уже
+закрыто, что осталось (включая подпись) и поэтапный план доработок с критериями
+приёмки.
+
+> **Обновление 30.12:** план полного редизайна 2.0 «Precision Glass Workspace»
+> (вкладки, сплит, стекло/свет, раскладки, анимация, компоненты, фазы
+> W4-01…W4-16) сохранён в мастер-плане §11; краткая сводка — §0.3 ниже.
+> **Код по этому плану ещё не писался** — только документ.
 
 ## 0. Фактическое состояние на 30.12.2026
 
@@ -58,8 +65,43 @@
 | «Пульт» на Главной вместо мобильного hero | **Сделано** | `src/core/desktop-home-data.ts` (16 тестов), `DesktopHome.tsx` (21 тест), desktop-only чанк из `DashboardScreen.tsx` |
 | Hub-страницы без постеров (Тренинг/Питание/Анализы/Риски/Фарма/БАДы/Профиль) | **Сделано** | `src/styles-desktop.css` (скрыты постеры/подложки, сетка `auto-fit minmax(300px,1fr)`, выравнивание по верху) |
 | Windows-интеграции: Jump List, прогресс обновления в панели задач, overlay темы | **Сделано** | `desktop/windows-shell.cjs` (30 тестов), `desktop/main.cjs`; цель deep link `labs` |
-| Мастер-план (продукт, дизайн, фичи, фазы, QA) | **Сделано** | `docs/WINDOWS-APP-MASTER-PLAN.md` (416 строк, ссылки на Fluent/title bar/NavigationView/Electron/OSS) |
-| Phase 2–3 (глобальный поиск по данным, workspace-вкладки, кастомизация пульта, thumbar/overlay icon, Windows Hello, MSIX/WNS) | **Запланировано** | см. `docs/WINDOWS-APP-MASTER-PLAN.md` §6 (ID W2-*/W3-*, критерии приёмки) |
+| Мастер-план (продукт, дизайн, фичи, фазы, QA) | **Сделано (обновлён 30.12: + §11 редизайн 2.0)** | `docs/WINDOWS-APP-MASTER-PLAN.md` (~1000 строк: Precision Console + §11 Precision Glass Workspace; ссылки на Fluent/title bar/NavigationView/Electron/OSS) |
+| Phase 2–3 (глобальный поиск по данным, workspace-вкладки, кастомизация пульта, thumbar/overlay icon, Windows Hello, MSIX/WNS) | **Запланировано** | см. `docs/WINDOWS-APP-MASTER-PLAN.md` §6 (ID W2-*/W3-*, критерии приёмки); полный план редизайна 2.0 — §11 (W4-01…W4-16, §0.3) |
+
+## 0.3. План редизайна 2.0 «Precision Glass Workspace» (обновлён 30.12.2026)
+
+| Пункт | Статус | Где смотреть |
+|---|---|---|
+| Концепция и направление | **План сохранён** | Мастер-план §11.1, §11.3: «Graphite Glass & Light» — стекло только на хроме/оверлеях, ambient + rim light, ≤ 2 акцентов, 5 уровней глубины |
+| Бенчмарки лучших приложений и открытого кода | **План сохранён** | §11.2: Microsoft Fluent (Acrylic/Mica/NavigationView/Title bar/Layering), Apple HIG Materials/Motion, WCAG 2.2; Zen Browser, VS Code, AFFiNE, Logseq, AppFlowy, Twenty; Linear/Raycast/Arc/Things/Amie/Whoop/Oura как UX-ориентиры; библиотеки (cmdk/Radix/react-resizable-panels/motion/TanStack Virtual) оценены |
+| Система вкладок и навигации | **План сохранён** | §11.4: три слоя (рабочие вкладки 40px под title bar 48px / сайдбар 256→56px / палитра Ctrl+K); модель workspace с per-tab историей, pinned/singleton/transient/preview/dirty, drag/FLIP, overflow, контекстные меню, Ctrl+Tab switcher, сплит 2 панели, персист `he_desktop_workspace_v1`, single active mount; полная клавиатурная карта |
+| Расположение вкладок и контента | **План сохранён** | §11.4.2 (ASCII-геометрия 1440×900 → 420×720, адаптив), §11.5.1 (7 шаблонов: overview/hub/list-detail/editor/analytics/settings/split), §11.5.2 (карта 18 экранов: Пульт, Тренинг, Питание, Анализы, Риски, Фарма, БАДы, Профиль, Заметки 3-pane, Календарь, Журнал, AI-коуч, Статьи, Магазин, Настройки, Старт), §11.5.3 (SegmentedTabs/UnderlineTabs) |
+| Стекло, свет, токены | **План сохранён** | §11.3.2–11.3.6: материалы glass/chrome/overlay/floating, fallback (reduced transparency/forced-colors/no backdrop-filter/`data-glass=off`), blur-бюджет ≤ 3, токены v2 (`--g-*`, `--elev-*`, `--dur-*`, `--ease-*`), типографика, сетка/плотность/ширины |
+| Анимация | **План сохранён** | §11.7: токены и каталог 20+ анимаций (FLIP вкладок, палитра, drawer, switcher, stagger, KPI count-up, графики, shimmer), только transform/opacity, reduced-motion, 60 FPS |
+| Компоненты и доступность | **План сохранён** | §11.6 (матрица компонентов/состояний/ARIA), §11.8 (контраст, клавиатура, ARIA-роли, reduced-motion/transparency/contrast, масштаб 125–200%) |
+| Архитектура и фазы | **План сохранён** | §11.10 (модули `desktop-workspace.ts`, store, `TabRail`, `TabSwitcher`, `SplitPane`, `Desktop*`, интеграция в `App.tsx` без изменения web/APK), §11.11 (W4-01…W4-16 с файлами и критериями), §11.13 (e2e-добавления, DoD, риски) |
+| Реализация | **Реализована (ядро, 31.12.2026)** | См. §0.4: workspace-вкладки, сплит, switcher, стекло/токены, компоненты, 6 хабов, «Старт», палитра v2 + поиск по данным, лист настроек, find-in-page, guard и e2e обновлены |
+
+## 0.4. Реализация 2.0 «Precision Glass Workspace» (31.12.2026)
+
+| ID | Статус | Файлы / чем подтверждено |
+|---|---|---|
+| W4-01 Токены v2, ambient, материалы, fallback | **Сделано** | `src/styles-desktop-workspace.css` (`--g-*`, `--elev-*`, `--dur-*`, `--ease-*`, ambient, dark/light/amoled, `data-glass=off`, reduced transparency/motion, forced-colors, prefers-contrast), `desktop-prefs.ts` (12 тестов, синхронизация темы с ProPanel); `desktop-glass-tokens.test.ts` (контраст ≥ 4.5:1 в 3 темах, blur-бюджет, скоуп) |
+| W4-02 Модель workspace + store + история + персист + deep links + App | **Сделано** | `desktop-workspace.ts` (38 unit-тестов: инварианты home/start, компактная запись, restore), `desktop-workspace-store.ts` (`he_desktop_workspace_v1`, 6 тестов), `App.tsx` (`renderScreenFor`, `DesktopWorkspaceRoot`, `openSection`), `app-desktop-workspace.test.tsx` (11), deep links `app-desktop-deeplink.test.tsx` (15) |
+| W4-03 Chrome v2: title bar + tab rail + сайдбар v2 + drag/pin/контекст + адаптив | **Сделано** | `DesktopTabRail.tsx` (16 тестов), `DesktopChrome.tsx` (живые бейджи, favorites из контекста вкладки, защита hotkeys в полях/под оверлеями), `DesktopTitleBar.tsx` (крошки), `DesktopSidebar.tsx` (поиск-пилюля/избранное/недавние/профиль, автоскролл активного пункта); FLIP-анимация индикатора — CSS-переходами (без `@keyframes`), визуальный QA 1440/1024/900 снят (светлая/тёмная темы, hub, «Старт», настройки, сплит, палитра) |
+| W4-04 Tab switcher, «Все вкладки», закрытые, команды вкладок | **Сделано** | `DesktopTabSwitcher.tsx` (8 тестов), `desktop-shortcuts.ts` (Ctrl+T/W/Shift+T/Tab/Shift+Tab/9/\\/Shift+W/F6/N/F/F), «⋯»-меню ленты, `desktop-shortcuts.test.ts` (8), Esc/focus-trap/возврат фокуса палитры |
+| W4-05 Split view | **Сделано** | `DesktopSplitPane.tsx` (7 тестов, `role=separator aria-valuenow`, ±2%, Home/End, 50/50, drag, active-pane, F6-фокус панели), персист `splitRatio`, ресайз-адаптив (< 1000px сплит скрыт), персист после reload (e2e); `DesktopWorkspaceRoot.tsx` (8) |
+| W4-06 Шаблоны/компоненты | **Сделано (ядро)** | `DesktopPageHeader`, `DesktopSegmentedTabs`, `DesktopUnderlineTabs`, `DesktopKpiCard`, `DesktopDrawer`, `DesktopSkeleton`, `DesktopEmptyState`, `DesktopStart`; `desktop-ui-kit.test.tsx` (24) + `desktop-start.test.tsx` (10). `DataTable`/`ContextMenu`/`Tooltip` как отдельные компоненты — контекстное меню вкладок встроено в `TabRail` |
+| W4-07 Волна A: Пульт v2, Тренинг hub, Питание hub | **Сделано (лендинги + Пульт)** | «Пульт» — `DesktopHome.tsx` (30.12); `DesktopHubTraining.tsx`/`DesktopHubNutrition.tsx` (`desktop-hub-training.test.tsx` 15, `desktop-hub-nutrition.test.tsx` 18), `DesktopHubLanding.tsx`; внутренние экраны Тренинга/Питания — без переписывания (следующий шаг) |
+| W4-08 Волна B: Анализы, Риски, Фарма, БАДы | **Сделано (лендинги + initialSubTab)** | `DesktopHubLabs/Risks/Pharma/Support.tsx` (`desktop-hubs-health.test.tsx` 50); ветки `initialSubTab` в `LabsScreen`/`RiskScreen`/`PharmaScreen`/`SupportScreen` (переходы из карточек хабов); данных-новых медицинских чисел нет |
+| W4-09 Волна C: 3-pane Заметки, Календарь, Журнал, Коуч, Статьи, Магазин, Профиль, Настройки | **Частично** | Настройки — `DesktopSettingsSheet.tsx` (16 тестов, settings-шаблон); остальные экраны сохранены без изменений (desktop-полировка общими стилями); 3-pane/reader-раскладки — отдельная волна (честно в §2.3 WINDOWS-APP.md) |
+| W4-10 Полировка стекла/света | **Сделано (CSS)** | glass/chrome/overlay/floating в `styles-desktop-workspace.css`, blur только у оверлеев, fallback-режимы, sheen/glow токены; скриншоты 3 тем — при GUI-прогоне |
+| W4-11 Движение | **Сделано (CSS)** | токены `--dur-*`/`--ease-*`, hover-lift, press, crossfade; reduced-motion и `data-motion=reduced` отключают переходы; FLIP-замер 60 FPS — при GUI-прогоне |
+| W4-12 Доступность | **Сделано (код + тесты)** | `role=tablist/tab/tabpanel`, `role=listbox/option` + `aria-activedescendant` (switcher), `role=separator aria-valuenow`, focus-trap drawer/sheet/dialog, Esc/возврат фокуса, двойное фокус-кольцо, клавиатурные альтернативы drag (меню «Переместить влево/вправо»), forced-colors; ручной keyboard-only проход — при GUI-прогоне |
+| W4-13 Производительность | **Сделано (архитектурно)** | single active mount в `DesktopWorkspaceRoot`, неактивные вкладки размонтированы, blur ≤ 3 (только оверлеи), desktop-only lazy-чанки; замеры RAM/FPS/чанков — при профилировании на машине с GUI |
+| W4-14 Поиск по данным + Ctrl+F find-in-page | **Сделано** | `desktop-data-search.ts` (12 тестов: упражнения/продукты/анализы/заметки/задачи/статьи), `DesktopCommandPalette.tsx` v2 (22 теста), IPC `he:find-in-page`/`he:stop-find-in-page` в `desktop/main.cjs`/`preload.cjs`/`desktop-bridge.ts` + `DesktopFindBar.tsx` (`desktop-find-bar.test.tsx`, `desktop-find-in-page.test.ts`) |
+| W4-15 Онбординг, Ctrl+Shift+N, настройки внешности, «Старт» | **Сделано (без онбординг-тура)** | `desktop-prefs.ts` (11 тестов), `DesktopSettingsSheet.tsx`, `DesktopStart.tsx`, Ctrl+Shift+N (палитра быстрых действий); отдельный онбординг-тур — следующий шаг |
+| W4-16 QA и выкатка | **Сделано (локально)** | `desktop_ci.rs` (17 тестов модуля, 64 теста крейта `he-verify`), e2e `windows-desktop-smoke.mjs` расширен (вкладки/история/сплит/switcher/persist/reduced-motion/поиск по данным/find-in-page), docs обновлены, type-check/vitest/verify-гейты зелёные; упакованный smoke — см. отчёт волны |
 
 ## 1. Что уже закрыто
 

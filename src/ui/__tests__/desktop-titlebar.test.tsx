@@ -116,4 +116,45 @@ describe('DesktopTitleBar', () => {
     renderTitleBar({ activeLabel: 'Биометрия', activeLabelEn: undefined });
     expect(document.querySelector('.d-titlebar-context')?.textContent).toBe('Биометрия');
   });
+
+  it('8. крошки: подраздел добавляет разделитель › и .d-titlebar-crumb-sub, не меняя .d-titlebar-context', () => {
+    const { container } = renderTitleBar({ subLabel: 'Дневник', subLabelEn: 'Diary' });
+    expect(container.querySelector('.d-titlebar-context')?.textContent).toBe('Главная');
+    expect(container.querySelector('.d-titlebar-crumb-sep')?.textContent).toBe('›');
+    expect(container.querySelector('.d-titlebar-crumb-sub')?.textContent).toBe('Дневник');
+    expect(container.querySelectorAll('.d-titlebar-left .d-titlebar-btn').length).toBe(2);
+  });
+
+  it('9. крошки: EN-локаль переводит подраздел; без подраздела крошек нет', () => {
+    setLocale('en');
+    const { container, rerender } = render(
+      <DesktopTitleBar
+        activeLabel="Главная"
+        activeLabelEn="Home"
+        subLabel="Дневник"
+        subLabelEn="Diary"
+        onOpenPalette={vi.fn()}
+        onBack={vi.fn()}
+        onForward={vi.fn()}
+        canBack={false}
+        canForward={false}
+        onQuickAdd={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('.d-titlebar-crumb-sub')?.textContent).toBe('Diary');
+    rerender(
+      <DesktopTitleBar
+        activeLabel="Главная"
+        activeLabelEn="Home"
+        onOpenPalette={vi.fn()}
+        onBack={vi.fn()}
+        onForward={vi.fn()}
+        canBack={false}
+        canForward={false}
+        onQuickAdd={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('.d-titlebar-crumb-sub')).toBeNull();
+    expect(container.querySelector('.d-titlebar-crumb-sep')).toBeNull();
+  });
 });

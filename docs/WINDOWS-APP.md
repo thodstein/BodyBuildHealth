@@ -396,6 +396,113 @@ Windows — отдельная платформа `desktop`.
     `ThemeToggle` тренировок), CSS-переменные `--d-*` имеют тёмную и светлую
     версии (контраст проверен: текст ≥ 4.5:1, UI ≥ 3:1).
 
+### 2.3. Precision Glass Workspace (волна 31.12.2026, мастер-план §11)
+
+Редизайн 2.0 Windows-оболочки: рабочее пространство вкладок, сплит, стекло
+оверлеев и steam-компоненты. Всё desktop-only (`html.app-desktop`,
+`isDesktopApp()`, ленивые чанки); web/APK-разметка не менялась.
+
+- **Модель workspace** — `src/core/desktop-workspace.ts` (чистые редьюсеры:
+  singleton/pinned/preview/dirty/transient-вкладки, история на вкладку,
+  сплит `p1`/`p2`, `splitRatio` 0.2–0.8, `recent`/`favorites`/`closed` ≤ 20,
+  лимит 20 вкладок, `serializeWorkspace`/`restoreWorkspace` с валидацией) и
+  `src/core/desktop-workspace-store.ts` (external store + `useDesktopWorkspace`
+  на `useSyncExternalStore`, персист `he_desktop_workspace_v1`, `initDesktopWorkspaceFromStorage`).
+- **Настройки внешности** — `src/core/desktop-prefs.ts`: тема `dark/light/amoled`
+  (общий ключ `he_app_theme`), плотность `comfortable/compact`
+  (`he_desktop_density_v1`), стекло `on/off/auto` (`he_desktop_glass_v1`,
+  `auto` = off при `prefers-reduced-transparency`), движение `full/reduced`
+  (`he_desktop_motion_v1` + системный `prefers-reduced-motion`); атрибуты
+  `data-theme`/`data-density`/`data-glass`/`data-motion` на `<html>`,
+  `initDesktopPrefs()` вызывается из `main.tsx` под гейтом `platform === 'desktop'`.
+- **Chrome v2** — `DesktopChrome.tsx`: title bar 48px (крошки «Раздел ›
+  Подраздел», история активной вкладки), лента вкладок 40px
+  (`DesktopTabRail.tsx`: pinned без крестика, preview курсивом, dirty-точка,
+  second-pane пометка, drag-and-drop перестановка, средняя кнопка, контекстное
+  меню, «⋯»-меню all-tabs/reopen/split, `role=tablist` + roving tabindex,
+  Arrow/Home/End/Delete), сайдбар 256→56px (пилюля поиска Ctrl+K, избранное,
+  недавние, мини-профиль), `DesktopTabSwitcher.tsx` (Ctrl+Tab: удержание Ctrl
+  показывает оверлей, отпускание активирует, Esc отменяет), лист настроек
+  `DesktopSettingsSheet.tsx` (Ctrl+,: внешний вид/Windows/Обновления/
+  Безопасность/Данные/О приложении), `DesktopFindBar.tsx` (Ctrl+F: Electron
+  `findInPage`/`stopFindInPage` через IPC `he:find-in-page`/
+  `he:stop-find-in-page`, счётчик «N из M»), режим фокуса (Ctrl+Shift+F, Esc),
+  подтверждение закрытия dirty-вкладки.
+- **Сплит** — `DesktopSplitPane.tsx` (divider 1px + зона 9px, `role=separator`
+  с `aria-valuenow`, стрелки ±2%, Home/End, Enter/двойной клик — 50/50,
+  перетаскивание указателем, активная панель с accent-кромкой); на узком окне
+  (< 1000px — чтобы каждой панели хватало ~360px с учётом сайдбара; следит за
+  ресайзом окна) сплит не рендерится (показывается активная панель).
+  `DesktopWorkspaceRoot.tsx` рендерит активные вкладки панелей (single active
+  mount: неактивные вкладки размонтированы), вкладка «Старт»
+  (`DesktopStart.tsx`) — лёгкий экран без тяжёлых данных; корневые вкладки
+  («Главная»/«Старт») не переписываются переходами — открывается/фокусируется
+  singleton-вкладка раздела.
+- **Клавиатура** — `desktop-shortcuts.ts` расширен: `Ctrl+T` (новая вкладка
+  «Старт»), `Ctrl+W` (закрыть, pinned/home нельзя, dirty — подтверждение),
+  `Ctrl+Shift+T` (вернуть закрытую), `Ctrl+Tab`/`Ctrl+Shift+Tab` (switcher),
+  `Ctrl+9` (последняя вкладка), `Ctrl+\\` (сплит), `Ctrl+Shift+W` (закрыть
+  вторую панель), `F6` (панель), `Ctrl+Shift+N` (быстрый ввод), `Ctrl+Shift+F`
+  (фокус), `Ctrl+F` (поиск по странице); прежние id сохранены (`Ctrl+1…7` —
+  разделы, `Ctrl+K/P`, `Alt+←/→`, `Ctrl+B` — нативное меню, `F1`).
+- **Компоненты и хабы** — `DesktopPageHeader`, `DesktopSegmentedTabs`,
+  `DesktopUnderlineTabs`, `DesktopKpiCard`, `DesktopDrawer`, `DesktopSkeleton`,
+  `DesktopEmptyState`; desktop-лендинги шести хабов
+  `src/ui/desktop/screens/DesktopHub{Training,Nutrition,Labs,Risks,Pharma,Support}.tsx`
+  (реальные локальные данные + честные пустые состояния; карточки открывают
+  подраздел в текущей вкладке через `DesktopHubLanding.tsx`); legacy-экраны
+  получили ветки `initialSubTab` для переходов из хабов
+  (`TrainingScreen`, `LabsScreen`, `RiskScreen`, `PharmaScreen`, `SupportScreen`).
+- **Палитра v2 и поиск по данным** — `DesktopCommandPalette.tsx` (секция
+  «Открытые вкладки», Ctrl+Enter — новая вкладка, подсказки) +
+  `src/core/desktop-data-search.ts` (ленивые провайдеры: упражнения каталога v2,
+  продукты `FOOD_DB`, анализы дневника, заметки, задачи, статьи; лимиты ≤5/вид,
+  ≤20 всего, min 2 символа, debounce 180 мс в UI, ё→е/регистр).
+- **Стили** — `src/styles-desktop-workspace.css` (desktop-only чанк после
+  `styles-desktop.css`): токены v2 (`--g-*`, `--elev-1…5`, `--glow-accent`,
+  `--dur-1…5`, `--ease-*`, радиусы, ширины, z-index), `--d-top-h: 88px`/
+  `--d-rail-h: 40px`, ambient-канва, темы dark/light/amoled (AMOLED без
+  ambient), glass off / reduced transparency / reduced motion / forced-colors /
+  prefers-contrast, плотность compact, blur только у оверлеев (палитра,
+  switcher, drawer, sheet, dialog, context menu, findbar), фокус-кольцо,
+  адаптив 1280/1100/1007–721 (авто-рельс)/≤900/≤720. `@keyframes` не
+  используются (guard запрещает бесконечные пульсации; skeleton статичный,
+  reduced-motion отключает переходы).
+- **Интеграция в App** — `renderScreenFor(tab, subTab, key, desktopOpen)`:
+  web/APK-ветка вызывает как раньше, desktop рендерит `DesktopWorkspaceRoot`
+  (вкладки/сплит); `go()` из корневых вкладок открывает/фокусирует
+  singleton-вкладку раздела, `openSection()` (сайдбар, палитра, deep links) —
+  фокус существующей вкладки без дублей; `goBack()` на desktop — история
+  активной вкладки; `data-desktop-tab` и `nav.tabs [data-tab][aria-current]`
+  сохранены для e2e.
+- **Пуск и проверки** — `tools/he-verify/src/desktop_ci.rs` расширен (17 тестов
+  модуля; весь крейт `he-verify` — 64 теста: обязательные файлы, needles
+  workspace CSS, скоуп `html.app-desktop`, blur-бюджет, запрет `@keyframes`,
+  ARIA-маркеры TabRail/Switcher/SplitPane, динамические импорты CSS/prefs, IPC
+  find-in-page); e2e `windows-desktop-smoke.mjs` проверяет title bar 48 + rail 40
+  (`main top = 88`), hub-лендинг, историю вкладок, «назад/вперёд», Ctrl+T/W/
+  Shift+T, сплит и разделитель, Ctrl+Tab switcher, персист workspace и сплита
+  после reload, историю на вкладку (Alt+←), reduced-motion, glass off, поиск по
+  данным в палитре и Ctrl+F.
+- **Вне локального объёма (честно):** визуальный QA реального окна на матрице
+  разрешений (1440×900/1024×768/900×700 — снят в этой волне; 768/640/420 — при
+  следующем прогоне) и профилирование FPS/RAM — отдельным шагом; полноценные
+  3-pane раскладки Заметок/Календаря/Журнала/Статей и редизайн их внутренних
+  экранов (W4-09) остаются на следующий шаг — в этой волне они сохранены без
+  изменений (desktop-полировка общими стилями), карта экранов §11.5.2
+  реализована для «Пульта», 6 хабов, «Старта», настроек и сплита. API модели
+  для dirty/preview/заголовка вкладки (`setTabDirty`/`setTabTitle`/`preview`)
+  готов и покрыт тестами, но экраны (редактор заметок и т.п.) его пока не
+  вызывают; избранное наполняется из контекстного меню вкладки (★); kit-
+  компоненты W4-06 (`DesktopPageHeader`, `DesktopSegmentedTabs`,
+  `DesktopUnderlineTabs`, `DesktopKpiCard`, `DesktopDrawer`, `DesktopSkeleton`,
+  `DesktopEmptyState`) покрыты тестами и используют единые классы, а хабы
+  свёрстаны теми же классами вручную — перевод внутренних экранов на компоненты
+  следующий шаг; `useDesktopPaneActive` экспортирован для паузы тяжёлых экранов
+  в сплите, экраны его пока не вызывают. `desktop-workspace-store` — лёгкий
+  core-модуль (~7 КБ gzip), читается App для маршрутизации (как и
+  `desktop-bridge`/`desktop-lock`); всё desktop-UI — в lazy-чанках.
+
 ## 3. Паритет с Android/iOS и честные ограничения
 
 Работает на Windows так же, как в web/APK (тот же `dist/`):
@@ -657,6 +764,10 @@ node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run `
   src/core/__tests__/desktop-command-palette.test.ts `
   src/core/__tests__/desktop-shortcuts.test.ts `
   src/core/__tests__/desktop-nav-history.test.ts `
+  src/core/__tests__/desktop-workspace.test.ts `
+  src/core/__tests__/desktop-prefs.test.ts `
+  src/core/__tests__/desktop-data-search.test.ts `
+  src/core/__tests__/desktop-find-in-page.test.ts `
   src/core/__tests__/desktop-home-data.test.ts `
   src/core/__tests__/desktop-windows-shell.test.ts `
   src/core/__tests__/desktop-update-history.test.ts `
@@ -684,6 +795,19 @@ node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run `
   src/ui/__tests__/desktop-sidebar.test.tsx `
   src/ui/__tests__/desktop-command-palette.test.tsx `
   src/ui/__tests__/desktop-shortcuts-dialog.test.tsx `
+  src/ui/__tests__/desktop-tab-rail.test.tsx `
+  src/ui/__tests__/desktop-tab-switcher.test.tsx `
+  src/ui/__tests__/desktop-split-pane.test.tsx `
+  src/ui/__tests__/desktop-workspace-root.test.tsx `
+  src/ui/__tests__/desktop-glass-tokens.test.ts `
+  src/ui/__tests__/desktop-ui-kit.test.tsx `
+  src/ui/__tests__/desktop-start.test.tsx `
+  src/ui/__tests__/desktop-settings-sheet.test.tsx `
+  src/ui/__tests__/desktop-find-bar.test.tsx `
+  src/ui/__tests__/desktop-hub-training.test.tsx `
+  src/ui/__tests__/desktop-hub-nutrition.test.tsx `
+  src/ui/__tests__/desktop-hubs-health.test.tsx `
+  src/ui/__tests__/app-desktop-workspace.test.tsx `
   src/ui/__tests__/app-desktop-deeplink.test.tsx
 npm run verify:windows-ci
 npm run verify:ios-ci
@@ -699,9 +823,14 @@ npx prettier --check desktop/*.cjs electron-builder.cjs scripts/build-windows*.m
 `dist/` (или упакованный exe через `HE_DESKTOP_EXECUTABLE=...`), поднимает
 локальный фид обновлений (release 9.9.9 + установщик + `SHA256SUMS-windows.txt`,
 dry-run установки) и проверяет `data-platform=desktop`, `window.heDesktop`,
-строку заголовка 48px/группы сайдбара/«Пульт», командную палитру `Ctrl+K`
-(поиск «анализ» → Enter открывает «Анализы»), историю «назад/вперёд»,
-`Ctrl+1`, диалог `F1`, переключение темы title bar, сворачиваемую навигацию,
+строку заголовка 48px + ленту вкладок 40px (контент с top 88px), группы
+сайдбара/«Пульт», командную палитру `Ctrl+K` (поиск «анализ» → Enter открывает
+hub «Анализы» новой вкладкой), карточку хаба → подраздел и историю активной
+вкладки «назад/вперёд», фокус существующей вкладки из сайдбара, `Ctrl+1`,
+диалог `F1`, `Ctrl+T`/`Ctrl+W`/`Ctrl+Shift+T`, сплит `Ctrl+\\` с изменением
+доли стрелкой и `Ctrl+Shift+W`, Ctrl+Tab switcher, персист workspace после
+reload, выключение стекла (`data-glass=off`), панель поиска `Ctrl+F`
+(findInPage), переключение темы title bar, сворачиваемую навигацию,
 настройки трея/автозапуска, закрытие в трей, wake
 lock, сохранение файла через подменённый системный диалог, backup-хранилище,
 планировщик уведомлений, статус фоновых задач, ручная пересинхронизация
@@ -761,6 +890,22 @@ HTTP Range с переиспользованием блоков старого �
   `desktop/deep-links.cjs`/`src/core/desktop-deep-link-target.ts` (цель `labs`);
   `scripts/health-engine-codesign.cer` (публичный сертификат),
   `docs/WINDOWS-APP-MASTER-PLAN.md` (мастер-план), `docs/WINDOWS-APP-ROADMAP.md`;
+- **Precision Glass Workspace (волна 31.12):** `src/core/desktop-workspace.ts`,
+  `desktop-workspace-store.ts`, `desktop-prefs.ts`, `desktop-data-search.ts`;
+  `src/ui/desktop/DesktopChrome.tsx`, `DesktopTitleBar.tsx`, `DesktopSidebar.tsx`,
+  `DesktopTabRail.tsx`, `DesktopTabSwitcher.tsx`, `DesktopSplitPane.tsx`,
+  `DesktopWorkspaceRoot.tsx`, `DesktopHubLanding.tsx`, `DesktopCommandPalette.tsx`,
+  `DesktopStart.tsx`, `DesktopSettingsSheet.tsx`, `DesktopFindBar.tsx`,
+  `DesktopPageHeader.tsx`, `DesktopSegmentedTabs.tsx`, `DesktopUnderlineTabs.tsx`,
+  `DesktopKpiCard.tsx`, `DesktopDrawer.tsx`, `DesktopSkeleton.tsx`,
+  `DesktopEmptyState.tsx`, `screens/DesktopHub{Training,Nutrition,Labs,Risks,Pharma,Support}.tsx`;
+  `src/styles-desktop-workspace.css`; правки `src/App.tsx`, `src/main.tsx`,
+  `src/core/desktop-shortcuts.ts`, `src/core/desktop-bridge.ts`,
+  `desktop/main.cjs`/`preload.cjs` (IPC find-in-page), `TrainingScreen.tsx`,
+  `LabsScreen.tsx`, `RiskScreen.tsx`, `PharmaScreen_parts/index.tsx`,
+  `SupportScreen.tsx` (initialSubTab хабов); тесты `src/core/__tests__/desktop-*`
+  и `src/ui/__tests__/desktop-*`, `app-desktop-workspace.test.tsx`; guard
+  `tools/he-verify/src/desktop_ci.rs`; `e2e/windows-desktop-smoke.mjs`;
 - `src/styles-desktop.css` (desktop-only чанк), `src/core/desktop-shell.ts`
   (desktop-only чанк сворачиваемой навигации), правки `src/main.tsx`
   (динамические импорты только для `platform === 'desktop'`);

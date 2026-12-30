@@ -30,7 +30,14 @@ import {
   type WidgetLaunchInput,
 } from './core/desktop-deep-link-target';
 import { isDesktopAutoLockDue, isDesktopLockEnabled, loadDesktopLock } from './core/desktop-lock';
-import { createNavHistory, type NavHistory } from './core/desktop-nav-history';
+import {
+  getActiveTab,
+  getWorkspaceState,
+  initDesktopWorkspaceFromStorage,
+  useDesktopWorkspace,
+  workspaceActions,
+} from './core/desktop-workspace-store';
+import { isWorkspaceSection, type WorkspaceRoute } from './core/desktop-workspace';
 import {
   setupNativeBackButton,
   runBackInterceptors,
@@ -105,6 +112,10 @@ const JournalScreen = lazyScreen(SCREEN_LOADERS.journal, 'JournalScreen');
 const DesktopAppLock = React.lazy(() => import('./ui/desktop/DesktopAppLock'));
 /** Оболочка Windows-версии (title bar, сайдбар, палитра, шорткаты) — отдельный desktop-only чанк. */
 const DesktopChrome = React.lazy(() => import('./ui/desktop/DesktopChrome'));
+/** Рабочее пространство Windows-версии (вкладки/сплит) — отдельный desktop-only чанк. */
+const DesktopWorkspaceRoot = React.lazy(() => import('./ui/desktop/DesktopWorkspaceRoot'));
+/** Desktop-лендинги шести хабов (Precision Glass Workspace) — отдельный desktop-only чанк. */
+const DesktopHubLanding = React.lazy(() => import('./ui/desktop/DesktopHubLanding'));
 
 const prefetchScreen = (tab: string) => {
   const loader = (SCREEN_LOADERS as Record<string, (() => Promise<any>) | undefined>)[tab];
@@ -230,12 +241,6 @@ const KNOWN_TABS: readonly Tab[] = [
   'notes',
   'journal',
 ];
-
-/** Снимок навигации Windows-оболочки для истории «назад/вперёд». */
-interface NavSnapshot {
-  tab: Tab;
-  subTab: string | null;
-}
 
 /** Возврат после смены пространства: только настоящая вкладка, иначе главная. */
 function restoredStart(): { tab: Tab; subTab: string | null } {
@@ -533,8 +538,20 @@ function LocaleToggle() {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>(BOOT_START.tab);
-  const [subTab, setSubTab] = useState<string | null>(BOOT_START.subTab);
+  // Windows desktop: стартовый маршрут берём из восстановленного рабочего
+  // пространства (he_desktop_workspace_v1); web/APK — прежний BOOT_START.
+  const readDesktopBoot = (): { tab: Tab; subTab: string | null } | null => {
+    if (!isDesktopApp()) return null;
+    const state = getWorkspaceState();
+    const active = getActiveTab(state, state.activePane);
+    if (!active || !isWorkspaceSection(active.route.tab)) return null;
+    return { tab: active.route.tab as Tab, subTab: active.route.subTab ?? null };
+  };
+  const [tab, setTab] = useState<Tab>(() => readDesktopBoot()?.tab ?? BOOT_START.tab);
+  const [subTab, setSubTab] = useState<string | null>(() => {
+    const boot = readDesktopBoot();
+    return boot ? boot.subTab : BOOT_START.subTab;
+  });
   // Глобальный FAB «＋» прячется, когда его просит открытый экран (модуль
   // тренировок: на APK 412 dp он перекрывал кнопки карточек).
   const [fabHidden, setFabHidden] = useState(false);
@@ -571,15 +588,31 @@ export default function App() {
   }, [tab, screenKey]);
   // touchRef removed
   const mainRef = useRef<HTMLElement>(null);
-  // Windows desktop: история переходов для кнопок «назад/вперёд» в строке
-  // заголовка и Alt+←/→ (web/APK её не используют — пушим только на desktop).
-  const navHistoryRef = useRef<NavHistory<NavSnapshot> | null>(null);
-  if (!navHistoryRef.current) {
-    navHistoryRef.current = createNavHistory<NavSnapshot>({
-      initial: { tab: BOOT_START.tab, subTab: BOOT_START.subTab },
-    });
-  }
-  const [, setHistoryTick] = useState(0);
+  // Windows desktop: рабочее пространство (вкладки, сплит, история на вкладку).
+  // Модульный store — единственный источник правды для desktop-навигации;
+  // активный маршрут зеркалится в tab/subTab, чтобы существующие эффекты App
+  // (deep links, баннеры, бейджи) работали без изменений.
+  const isDesktop = isDesktopApp();
+  const workspace = useDesktopWorkspace();
+  const workspaceActiveTab = isDesktop ? getActiveTab(workspace, workspace.activePane) : null;
+  const workspaceSyncRef = useRef('');
+  useEffect(() => {
+    if (!isDesktop) return;
+    initDesktopWorkspaceFromStorage();
+  }, [isDesktop]);
+  useEffect(() => {
+    if (!isDesktop || !workspaceActiveTab) return;
+    const marker = `${workspaceActiveTab.id}|${workspaceActiveTab.route.tab}|${workspaceActiveTab.route.subTab ?? ''}|${workspaceActiveTab.nonce}`;
+    if (workspaceSyncRef.current === marker) return;
+    workspaceSyncRef.current = marker;
+    const nextTab = (isWorkspaceSection(workspaceActiveTab.route.tab)
+      ? workspaceActiveTab.route.tab
+      : 'home') as Tab;
+    const nextSub = workspaceActiveTab.route.subTab ?? null;
+    setTab((prev) => (prev === nextTab ? prev : nextTab));
+    setSubTab((prev) => (prev === nextSub ? prev : nextSub));
+    setScreenKey((k) => k + 1);
+  }, [isDesktop, workspaceActiveTab]);
 
   // App сообщает модулю возврата, где он: в момент перезагрузки (смена
   // пространства) этот экран станет точкой возврата.
@@ -817,14 +850,10 @@ export default function App() {
   const prevTabRef = useRef<Tab>('home');
 
   const go = useCallback(
-    (t: Tab, st: string | null = null, opts?: { fromHistory?: boolean }) => {
+    (t: Tab, st: string | null = null, opts?: { fromHistory?: boolean; title?: string; newTab?: boolean }) => {
       // Чанк экрана тянем заранее: к моменту рендера он уже в памяти.
       prefetchScreen(t);
       if (tab !== t) prevTabRef.current = tab;
-      if (isDesktopApp() && !opts?.fromHistory) {
-        navHistoryRef.current?.push({ tab: t, subTab: st });
-        setHistoryTick((n) => n + 1);
-      }
       // Нижний дашборд: тап по разделу без subTab — всегда возврат на главную
       // раздела. SupportScreen персистит позицию в he_sup_nav_v1 и при ремаунте
       // восстанавливает глубокий каталог — чистим ключ, иначе кнопка «БАДы»
@@ -835,6 +864,25 @@ export default function App() {
         } catch {
           /* ignore */
         }
+      }
+      // Windows desktop: переход идёт в рабочее пространство. Из корневых
+      // вкладок (Главная/Старт) открывается/фокусируется singleton-вкладка
+      // раздела, из остальных — навигация внутри текущей вкладки (её история).
+      if (isDesktopApp()) {
+        const section = (isWorkspaceSection(t) ? t : 'home') as WorkspaceRoute['tab'];
+        const route: WorkspaceRoute = { tab: section, subTab: st };
+        const state = getWorkspaceState();
+        if (opts?.newTab) {
+          workspaceActions.openRoute(route, { newTab: true, title: opts.title, pane: state.activePane });
+        } else {
+          const active = getActiveTab(state, state.activePane);
+          const fromRoot = !active || active.route.tab === 'home' || active.route.tab === 'start';
+          if (fromRoot) workspaceActions.openRoute(route, { pane: state.activePane });
+          else workspaceActions.navigateActive(route, { title: opts?.title });
+        }
+        if (mainRef.current) mainRef.current.scrollTop = 0;
+        window.scrollTo(0, 0);
+        return;
       }
       // Тактильный отклик — ТОЛЬКО APK. В Telegram ветка не выполняется вообще.
       if (isNativeApp() && tab !== t) {
@@ -863,21 +911,30 @@ export default function App() {
   const goRef = useRef(go);
   goRef.current = go;
 
-  // Кнопки «назад/вперёд» строки заголовка Windows-оболочки (Alt+←/→).
-  const desktopBack = useCallback(() => {
-    const prev = navHistoryRef.current?.back() ?? null;
-    if (!prev) return;
-    goRef.current(prev.tab, prev.subTab, { fromHistory: true });
-    setHistoryTick((n) => n + 1);
-  }, []);
-  const desktopForward = useCallback(() => {
-    const next = navHistoryRef.current?.forward() ?? null;
-    if (!next) return;
-    goRef.current(next.tab, next.subTab, { fromHistory: true });
-    setHistoryTick((n) => n + 1);
-  }, []);
-  const canGoBackDesktop = Boolean(navHistoryRef.current?.canBack);
-  const canGoForwardDesktop = Boolean(navHistoryRef.current?.canForward);
+  // Windows desktop: раздел-уровень (сайдбар, палитра, deep link) открывает
+  // или фокусирует singleton-вкладку раздела (без дублей), а не подменяет
+  // текущую вкладку. web/APK — обычный go().
+  const openSection = useCallback(
+    (t: Tab, st: string | null = null) => {
+      prefetchScreen(t);
+      if (!isDesktopApp()) {
+        go(t, st);
+        return;
+      }
+      if (t === 'support' && st == null) {
+        try {
+          localStorage.removeItem('he_sup_nav_v1');
+        } catch {
+          /* ignore */
+        }
+      }
+      const section = (isWorkspaceSection(t) ? t : 'home') as WorkspaceRoute['tab'];
+      workspaceActions.openRoute({ tab: section, subTab: st }, { pane: getWorkspaceState().activePane });
+      if (mainRef.current) mainRef.current.scrollTop = 0;
+      window.scrollTo(0, 0);
+    },
+    [go],
+  );
 
   // Свайпы между вкладками — ТОЛЬКО APK (порядок PRIMARY_NAV, с анимацией).
   // В Telegram ветка не монтируется вообще.
@@ -901,24 +958,32 @@ export default function App() {
     onSwipeRight: () => swipeTo('right'),
   });
 
-  // Назад с самостоятельного экрана: возвращает на вкладку, откуда пришли.
+  // Назад с самостоятельного экрана: на desktop — история активной вкладки,
+  // на web/APK — возврат на вкладку, откуда пришли.
   const goBack = useCallback(() => {
+    if (isDesktopApp()) {
+      workspaceActions.backActive();
+      return;
+    }
     const back = prevTabRef.current;
     go(back && back !== tab ? back : 'home');
   }, [go, tab]);
 
   // handleNavigate: каждая цель указывает tab + subTab (конкретный дневник/отчёт).
-  // subTab пробрасывается в конкретный экран через props.
+  // subTab пробрасывается в конкретный экран через props. openSection=true —
+  // переход уровня раздела (сайдбар/палитра): на desktop открывает/фокусирует
+  // singleton-вкладку раздела.
   const handleNavigate = useCallback(
-    (screen: string) => {
+    (screen: string, options?: { openSection?: boolean }) => {
+      const navigate = options?.openSection ? openSection : go;
       if (screen === 'training:runtime') {
-        go('training', 'runtime');
+        navigate('training', 'runtime');
         return;
       }
       if (screen === 'training:results') {
         // Тап по W2/W3/W4: «Итоги»/лист упражнения дневника (период/упражнение
         // уже лежат в sessionStorage one-shot ключами).
-        go('training', 'results');
+        navigate('training', 'results');
         return;
       }
       if (screen === 'add-meal') {
@@ -931,15 +996,27 @@ export default function App() {
         }
       }
       const target = resolveNavTarget(screen);
-      go(target.tab, target.subTab ?? null);
+      navigate(target.tab, target.subTab ?? null);
     },
-    [go],
+    [go, openSection],
   );
   // Стабильная ссылка для applyWidgetLaunch: эффекты (нативный виджет и
   // desktop deep-link) не должны пересоздаваться при смене вкладки — иначе
   // потреблённый запуск мог бы потеряться между сменой tab и isAlive().
   const handleNavigateRef = useRef(handleNavigate);
   handleNavigateRef.current = handleNavigate;
+  const openSectionRef = useRef(openSection);
+  openSectionRef.current = openSection;
+  // Deep links на desktop открывают/фокусируют вкладку раздела (openSection),
+  // на Android — обычная навигация внутри текущей вкладки (go).
+  const launchGoRef = useRef((t: Tab, st: string | null = null) => {
+    if (isDesktopApp()) openSectionRef.current(t, st);
+    else goRef.current(t, st);
+  });
+  const launchNavigateRef = useRef((screen: string) => {
+    if (isDesktopApp()) handleNavigateRef.current(screen, { openSection: true });
+    else handleNavigateRef.current(screen);
+  });
 
   // APK: виджеты должны получать свежие данные при любом возврате в приложение,
   // а не только когда открыта Главная. Иначе тап по виджету «просто открывает
@@ -1054,7 +1131,7 @@ export default function App() {
         } else {
           storeExerciseSheetDeepLink(launch.exercise);
         }
-        goRef.current('training', 'results');
+        launchGoRef.current('training', 'results');
         return;
       }
       if (target === 'training_run' || target === 'training_quick') {
@@ -1082,7 +1159,7 @@ export default function App() {
           // смонтироваться и подписаться раньше таймера.
           markPendingQuickSet();
         }
-        goRef.current('training', 'runtime');
+        launchGoRef.current('training', 'runtime');
         window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));
         if (target === 'training_quick') {
           window.setTimeout(() => {
@@ -1114,7 +1191,7 @@ export default function App() {
         } catch {
           /* приватный режим */
         }
-        handleNavigateRef.current('nutrition');
+        launchNavigateRef.current('nutrition');
         window.setTimeout(() => {
           if (!isAlive()) return;
           window.dispatchEvent(new Event('he-nutrition-open'));
@@ -1130,7 +1207,7 @@ export default function App() {
         target === 'calendar' ||
         target === 'notes'
       ) {
-        handleNavigateRef.current(target);
+        launchNavigateRef.current(target);
       }
     } catch {
       /* deep-link — необязательный слой */
@@ -1196,11 +1273,11 @@ export default function App() {
         // (id напоминания кладём в sessionStorage he:reminder-focus и он же
         // участвует в ключе дедупа).
         if (launch.target === 'settings') {
-          handleNavigateRef.current('profile-settings');
+          openSectionRef.current('profile', 'settings');
           return;
         }
         if (launch.target === 'labs') {
-          handleNavigateRef.current('labs');
+          openSectionRef.current('labs');
           return;
         }
         if (launch.target === 'reminder' && typeof launch.reminderId === 'number') {
@@ -1323,36 +1400,59 @@ export default function App() {
 
   // Свайпы между вкладками — хук useSwipeTabs выше (только APK).
 
-  const renderContent = () => {
-    if (!initialized) return <ScreenLoading />;
-
-    const key = `screen-${tab}-${subTab || 'main'}-${screenKey}`;
+  // Экраны рендерятся в переиспользуемую функцию: web/APK-ветка вызывает её
+  // с глобальными tab/subTab/screenKey, desktop — из панелей рабочего
+  // пространства со своим key/маршрутом (Precision Glass Workspace §11.4).
+  const renderScreenFor = (
+    screenTab: Tab,
+    screenSub: string | null,
+    key: string,
+    desktopOpen?: (route: WorkspaceRoute, options?: { title?: string; newTab?: boolean }) => void,
+  ) => {
+    // Desktop-хабы (Тренинг/Питание/Анализы/Риски/Фарма/БАДы): на корне
+    // раздела показываем Windows-лендинг вместо legacy-hero (только desktop).
+    if (
+      desktopOpen &&
+      !screenSub &&
+      (screenTab === 'training' ||
+        screenTab === 'nutrition' ||
+        screenTab === 'labs' ||
+        screenTab === 'risks' ||
+        screenTab === 'pharma' ||
+        screenTab === 'support')
+    ) {
+      return (
+        <Suspense fallback={<ScreenLoading />}>
+          <DesktopHubLanding tab={screenTab} onOpen={desktopOpen} />
+        </Suspense>
+      );
+    }
     const content = (() => {
-      switch (tab) {
+      switch (screenTab) {
         case 'home':
           return <DashboardScreen key={key} onNavigate={handleNavigate} />;
         case 'pharma':
-          return <PharmaScreen key={key} initialSubTab={subTab || undefined} />;
+          return <PharmaScreen key={key} initialSubTab={screenSub || undefined} />;
         case 'support':
-          return <SupportScreen key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
+          return <SupportScreen key={key} onNavigate={handleNavigate} initialSubTab={screenSub || undefined} />;
         case 'training':
-          return <TrainingScreen key={key} initialSubTab={subTab || undefined} onFabHiddenChange={setFabHidden} />;
+          return <TrainingScreen key={key} initialSubTab={screenSub || undefined} onFabHiddenChange={setFabHidden} />;
         case 'labs':
           return (
             <InfoErrorBoundary label="Лаборатория">
-              <LabsScreen key={key} initialSubTab={subTab || undefined} />
+              <LabsScreen key={key} initialSubTab={screenSub || undefined} />
             </InfoErrorBoundary>
           );
         case 'risks':
-          return <RiskScreen key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
+          return <RiskScreen key={key} onNavigate={handleNavigate} initialSubTab={screenSub || undefined} />;
         case 'nutrition':
-          return <NutritionScreen key={key} initialSubTab={subTab || undefined} />;
+          return <NutritionScreen key={key} initialSubTab={screenSub || undefined} />;
         case 'marketplace':
           return <MarketplaceScreen key={key} />;
         case 'profile':
           return (
             <InfoErrorBoundary label="Профиль" onRetry={() => window.location.reload()}>
-              <ProfileScreen_v2 key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />
+              <ProfileScreen_v2 key={key} onNavigate={handleNavigate} initialSubTab={screenSub || undefined} />
             </InfoErrorBoundary>
           );
         case 'articles':
@@ -1367,7 +1467,7 @@ export default function App() {
             <InfoErrorBoundary label="Режим тренера" onRetry={() => window.location.reload()}>
               <CoachScreen
                 key={key}
-                initialSubTab={subTab || undefined}
+                initialSubTab={screenSub || undefined}
                 onBack={goBack}
                 onNavigate={handleNavigate}
                 onOpenAthleteSection={(athleteId: string, target: 'log' | 'notes' | 'planner') => {
@@ -1382,13 +1482,13 @@ export default function App() {
         case 'calendar':
           return (
             <InfoErrorBoundary label="Календарь" onRetry={() => window.location.reload()}>
-              <CalendarScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />
+              <CalendarScreen key={key} initialSubTab={screenSub || undefined} onBack={goBack} />
             </InfoErrorBoundary>
           );
         case 'notes':
           return (
             <InfoErrorBoundary label="Заметки" onRetry={() => window.location.reload()}>
-              <NotesScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />
+              <NotesScreen key={key} initialSubTab={screenSub || undefined} onBack={goBack} />
             </InfoErrorBoundary>
           );
         case 'journal':
@@ -1396,7 +1496,7 @@ export default function App() {
             <InfoErrorBoundary label="Журнал" onRetry={() => window.location.reload()}>
               <JournalScreen
                 key={key}
-                initialSubTab={subTab || undefined}
+                initialSubTab={screenSub || undefined}
                 onBack={goBack}
                 onOpenCoach={() => go('coach')}
               />
@@ -1409,6 +1509,21 @@ export default function App() {
     // Ленивый экран может отдать чанк не сразу — показываем тот же скелет,
     // что и на старте, а не пустоту.
     return <Suspense fallback={<ScreenLoading />}>{content}</Suspense>;
+  };
+
+  const renderContent = () => {
+    if (!initialized) return <ScreenLoading />;
+    if (isDesktopApp()) {
+      return (
+        <Suspense fallback={<ScreenLoading />}>
+          <DesktopWorkspaceRoot
+            renderScreen={(route, key, ctx) => renderScreenFor(route.tab as Tab, route.subTab, key, ctx.open)}
+          />
+        </Suspense>
+      );
+    }
+    const key = `screen-${tab}-${subTab || 'main'}-${screenKey}`;
+    return renderScreenFor(tab, subTab, key);
   };
 
   return (
@@ -1537,10 +1652,6 @@ export default function App() {
               activeTab={tab}
               navBadges={navBadges}
               onNavigate={handleNavigate}
-              onBack={desktopBack}
-              onForward={desktopForward}
-              canBack={canGoBackDesktop}
-              canForward={canGoForwardDesktop}
               rightSlot={
                 <>
                   <KvSyncButton />

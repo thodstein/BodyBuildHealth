@@ -5,10 +5,44 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { DESKTOP_COMMANDS, type DesktopCommand } from '../../core/desktop-command-palette';
+import type { DesktopDataHit } from '../../core/desktop-data-search';
 import { setLocale } from '../../data/interactions-labels';
 import { DesktopCommandPalette, type DesktopCommandPaletteProps } from '../desktop/DesktopCommandPalette';
+
+const dataSearchMock = vi.hoisted(() => vi.fn());
+
+vi.mock('../../core/desktop-data-search', () => ({
+  searchDesktopData: dataSearchMock,
+  DESKTOP_DATA_KIND_LABELS: {
+    exercise: 'Упражнение',
+    food: 'Продукт',
+    lab: 'Анализ',
+    note: 'Заметка',
+    task: 'Задача',
+    article: 'Статья',
+  },
+}));
+
+const DATA_HITS: DesktopDataHit[] = [
+  {
+    id: 'exercise:bench_press',
+    kind: 'exercise',
+    title: 'Жим штанги лёжа',
+    subtitle: 'Упражнение · Грудь',
+    route: { tab: 'training', subTab: 'library' },
+    keywords: ['жим'],
+  },
+  {
+    id: 'food:oats',
+    kind: 'food',
+    title: 'Овсяные хлопья',
+    subtitle: 'Продукт · 352 ккал/100 г',
+    route: { tab: 'nutrition', subTab: 'diary' },
+    keywords: ['овсян'],
+  },
+];
 
 const CUSTOM_COMMANDS: DesktopCommand[] = [
   {
@@ -54,11 +88,14 @@ function optionTitles(): string[] {
 
 beforeEach(() => {
   setLocale('ru');
+  dataSearchMock.mockReset();
+  dataSearchMock.mockResolvedValue([]);
 });
 
 afterEach(() => {
   cleanup();
   setLocale('ru');
+  dataSearchMock.mockReset();
 });
 
 describe('DesktopCommandPalette', () => {
@@ -277,5 +314,224 @@ describe('DesktopCommandPalette', () => {
     expect(screen.getByRole('dialog', { name: 'Search and commands' })).not.toBeNull();
     const input = screen.getByRole('combobox', { name: 'Search and commands' }) as HTMLInputElement;
     expect(input.getAttribute('placeholder')).toBe('Section, action or command…');
+  });
+
+  it('14. openTabs: группа «Открытые вкладки» первой, бейдж «активна», выбор вкладки и скрытие при поиске', () => {
+    const { props } = renderPalette({
+      commands: CUSTOM_COMMANDS,
+      openTabs: [
+        { id: 'tab-1', title: 'Тренинг', subtitle: 'Тренировки', active: true },
+        { id: 'tab-2', title: 'Анализы', subtitle: 'Дневник анализов' },
+      ],
+      onSelectTab: vi.fn(),
+    });
+    const tabsGroup = screen.getByRole('group', { name: 'Открытые вкладки' });
+    const tabOptions = within(tabsGroup).getAllByRole('option');
+    expect(tabOptions.length).toBe(2);
+    expect(tabOptions[0].textContent).toContain('Тренинг');
+    expect(tabOptions[0].textContent).toContain('активна');
+    expect(tabOptions[1].textContent).toContain('Анализы');
+    expect(tabOptions[1].textContent).not.toContain('активна');
+    expect(optionTitles().slice(0, 4)).toEqual(['Тренинг', 'Анализы', 'Главная', 'Тренинг']);
+
+    const options = screen.getAllByRole('option');
+    expect(options[0].id).toBe('d-palette-opt-0');
+    expect(options[0].getAttribute('aria-selected')).toBe('true');
+    expect(options[1].id).toBe('d-palette-opt-1');
+    expect(options[2].id).toBe('d-palette-opt-2');
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    expect(input.getAttribute('aria-activedescendant')).toBe('d-palette-opt-0');
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.getAttribute('aria-activedescendant')).toBe('d-palette-opt-1');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(props.onSelectTab).toHaveBeenCalledWith('tab-2');
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(props.onNavigate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getAllByRole('option')[1]);
+    expect(props.onSelectTab).toHaveBeenCalledTimes(2);
+    expect(props.onSelectTab).toHaveBeenLastCalledWith('tab-2');
+
+    fireEvent.change(input, { target: { value: 'тренинг' } });
+    expect(screen.queryByRole('group', { name: 'Открытые вкладки' })).toBeNull();
+    expect(optionTitles()).toEqual(['Тренинг']);
+  });
+
+  it('15. подсказки футера: Ctrl+Enter при onOpenRoute/onOpenInNewTab, Ctrl+Tab при tabSwitchHint', () => {
+    const { rerender } = render(
+      <DesktopCommandPalette
+        open
+        onClose={vi.fn()}
+        onNavigate={vi.fn()}
+        onAction={vi.fn()}
+        commands={CUSTOM_COMMANDS}
+      />,
+    );
+    expect(screen.getByRole('dialog').textContent).not.toContain('Ctrl+Enter');
+    expect(screen.getByRole('dialog').textContent).not.toContain('Ctrl+Tab');
+
+    rerender(
+      <DesktopCommandPalette
+        open
+        onClose={vi.fn()}
+        onNavigate={vi.fn()}
+        onAction={vi.fn()}
+        commands={CUSTOM_COMMANDS}
+        onOpenRoute={vi.fn()}
+        tabSwitchHint
+      />,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Ctrl+Enter');
+    expect(dialog.textContent).toContain('новой вкладке');
+    expect(dialog.textContent).toContain('Ctrl+Tab');
+    expect(dialog.textContent).toContain('вкладки');
+  });
+
+  it('16. поиск по данным: debounce 180 мс, busy-индикатор, группа «Данные» в конце, Enter → onOpenRoute', async () => {
+    dataSearchMock.mockResolvedValue(DATA_HITS);
+    const onOpenRoute = vi.fn();
+    const { props } = renderPalette({ commands: CUSTOM_COMMANDS, enableDataSearch: true, onOpenRoute });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'ж' } });
+    expect(dataSearchMock).not.toHaveBeenCalled();
+    expect(screen.queryByText('Ищем по данным…')).toBeNull();
+
+    fireEvent.change(input, { target: { value: 'жим' } });
+    expect(dataSearchMock).not.toHaveBeenCalled();
+    expect(screen.getByText('Ищем по данным…')).not.toBeNull();
+    expect(document.querySelector('.d-palette-searching')).not.toBeNull();
+
+    await waitFor(() => expect(dataSearchMock).toHaveBeenCalledTimes(1), { timeout: 1500 });
+    expect(dataSearchMock).toHaveBeenCalledWith('жим', { limitPerKind: 4 });
+
+    const dataGroup = await screen.findByRole('group', { name: 'Данные' });
+    expect(screen.queryByText('Ищем по данным…')).toBeNull();
+    const groups = screen.getAllByRole('group');
+    expect(groups[groups.length - 1].getAttribute('aria-label')).toBe('Данные');
+    const dataOptions = within(dataGroup).getAllByRole('option');
+    expect(dataOptions.length).toBe(2);
+    expect(dataOptions[0].textContent).toContain('Жим штанги лёжа');
+    expect(dataOptions[0].textContent).toContain('Упражнение · Грудь');
+    expect(dataOptions[0].querySelector('.d-palette-kind')?.textContent).toBe('Упражнение');
+    expect(dataOptions[1].querySelector('.d-palette-kind')?.textContent).toBe('Продукт');
+
+    const targetIndex = Number(dataOptions[0].id.replace('d-palette-opt-', ''));
+    for (let i = 0; i < targetIndex; i += 1) {
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+    }
+    expect(input.getAttribute('aria-activedescendant')).toBe(dataOptions[0].id);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onOpenRoute).toHaveBeenCalledWith(DATA_HITS[0].route, { newTab: false });
+    expect(props.onNavigate).not.toHaveBeenCalled();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('17. Ctrl+Enter по данным передаёт newTab: true в onOpenRoute', async () => {
+    dataSearchMock.mockResolvedValue(DATA_HITS);
+    const onOpenRoute = vi.fn();
+    renderPalette({ commands: CUSTOM_COMMANDS, enableDataSearch: true, onOpenRoute });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'жим' } });
+    await waitFor(() => expect(dataSearchMock).toHaveBeenCalledTimes(1), { timeout: 1500 });
+    const dataGroup = await screen.findByRole('group', { name: 'Данные' });
+    const option = within(dataGroup).getAllByRole('option')[0];
+    const targetIndex = Number(option.id.replace('d-palette-opt-', ''));
+    for (let i = 0; i < targetIndex; i += 1) {
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+    }
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+    expect(onOpenRoute).toHaveBeenCalledWith(DATA_HITS[0].route, { newTab: true });
+  });
+
+  it('18. data hit без onOpenRoute: fallback onNavigate; при enableDataSearch=false поиск не запускается', async () => {
+    dataSearchMock.mockResolvedValueOnce([DATA_HITS[1]]);
+    const { props, unmount } = renderPalette({ commands: CUSTOM_COMMANDS, enableDataSearch: true });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'овсян' } });
+    await waitFor(() => expect(dataSearchMock).toHaveBeenCalledTimes(1), { timeout: 1500 });
+    const dataGroup = await screen.findByRole('group', { name: 'Данные' });
+    const option = within(dataGroup).getAllByRole('option')[0];
+    expect(option.textContent).toContain('Овсяные хлопья');
+    const targetIndex = Number(option.id.replace('d-palette-opt-', ''));
+    for (let i = 0; i < targetIndex; i += 1) {
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+    }
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(props.onNavigate).toHaveBeenCalledWith('nutrition');
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    unmount();
+
+    dataSearchMock.mockClear();
+    const off = renderPalette({ commands: CUSTOM_COMMANDS });
+    const offInput = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(offInput, { target: { value: 'тренинг' } });
+    fireEvent.keyDown(offInput, { key: 'Enter' });
+    expect(dataSearchMock).not.toHaveBeenCalled();
+    expect(screen.queryByText('Ищем по данным…')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Данные' })).toBeNull();
+    expect(off.props.onNavigate).toHaveBeenCalledWith('training');
+  });
+
+  it('19. устаревший ответ поиска по данным игнорируется', async () => {
+    let resolveFirst: (hits: DesktopDataHit[]) => void = () => {};
+    let resolveSecond: (hits: DesktopDataHit[]) => void = () => {};
+    dataSearchMock
+      .mockImplementationOnce(
+        () =>
+          new Promise<DesktopDataHit[]>((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<DesktopDataHit[]>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+    renderPalette({ commands: CUSTOM_COMMANDS, enableDataSearch: true });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'жим' } });
+    await waitFor(() => expect(dataSearchMock).toHaveBeenCalledTimes(1), { timeout: 1500 });
+
+    fireEvent.change(input, { target: { value: 'присед' } });
+    await act(async () => {
+      resolveFirst([{ ...DATA_HITS[0], id: 'exercise:stale', title: 'Устаревший жим' }]);
+    });
+    expect(screen.queryByText('Устаревший жим')).toBeNull();
+
+    await waitFor(() => expect(dataSearchMock).toHaveBeenCalledTimes(2), { timeout: 1500 });
+    await act(async () => {
+      resolveSecond([{ ...DATA_HITS[0], id: 'exercise:fresh', title: 'Свежий присед' }]);
+    });
+    await waitFor(() => expect(screen.getByText('Свежий присед')).not.toBeNull());
+    expect(screen.queryByText('Устаревший жим')).toBeNull();
+    expect(screen.queryByText('Ищем по данным…')).toBeNull();
+  });
+
+  it('20. Ctrl+Enter по команде с onOpenInNewTab открывает новую вкладку', () => {
+    const onOpenInNewTab = vi.fn();
+    const { props } = renderPalette({ commands: CUSTOM_COMMANDS, onOpenInNewTab });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'тренинг' } });
+    const option = screen.getAllByRole('option')[0];
+    expect(option.textContent).toContain('Тренинг');
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+    expect(onOpenInNewTab).toHaveBeenCalledWith('training', 'Тренинг');
+    expect(props.onNavigate).not.toHaveBeenCalled();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('21. ошибка поиска по данным гасится: индикатор исчезает, палитра не падает', async () => {
+    dataSearchMock.mockRejectedValueOnce(new Error('data search failed'));
+    renderPalette({ commands: CUSTOM_COMMANDS, enableDataSearch: true });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'жим' } });
+    await waitFor(() => expect(dataSearchMock).toHaveBeenCalledTimes(1), { timeout: 1500 });
+    await waitFor(() => expect(screen.queryByText('Ищем по данным…')).toBeNull());
+    expect(screen.queryByRole('group', { name: 'Данные' })).toBeNull();
+    expect(screen.getByText('Ничего не найдено')).not.toBeNull();
   });
 });

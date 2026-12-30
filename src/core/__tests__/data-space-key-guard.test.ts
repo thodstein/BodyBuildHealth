@@ -55,6 +55,10 @@ const KNOWN_DEVICE_LITERALS = new Set<string>([
   'he_desktop_lock_v1',
   'he_desktop_lock_throttle_v1',
   'he_desktop_nav_collapsed_v1',
+  'he_desktop_density_v1',
+  'he_desktop_glass_v1',
+  'he_desktop_motion_v1',
+  'he_desktop_workspace_v1',
 ]);
 
 /**

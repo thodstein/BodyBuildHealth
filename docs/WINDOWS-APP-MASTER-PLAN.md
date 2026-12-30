@@ -1,6 +1,8 @@
-# Windows-приложение Health Engine — мастер-план «Precision Console»
+# Windows-приложение Health Engine — мастер-план: Precision Console → Precision Glass Workspace
 
 > Снимок состояния: **30.12.2026**. Область изменений: **только Windows (Electron)**. APK, iOS, Telegram Mini App и web не меняются: их разметка, стили и поведение остаются прежними, а `npm run verify:apk-design` обязан оставаться зелёным. Документ дополняет [`docs/WINDOWS-APP.md`](WINDOWS-APP.md) (архитектура, подпись, проверки) и [`docs/WINDOWS-APP-ROADMAP.md`](WINDOWS-APP-ROADMAP.md) (остатки и релизный процесс).
+>
+> **Обновление плана 30.12.2026 (после выпуска Precision Console).** Волна 1 (Precision Console) реализована, проверена и запушена: `98fb0a86e` + `da56fc6a1` (42 файла). Следующий целевой уровень — **полный редизайн 2.0 «Precision Glass Workspace»**: система рабочих вкладок и сплита, новая раскладка контента, стекло и свет, анимация как обратная связь, доведённые экраны и компоненты уровня лучших настольных приложений. Полный план 2.0 — **§11** (разделы 11.1–11.13). Пока это только план: код по §11 ещё не писался.
 
 ## 1. Резюме и цель
 
@@ -18,13 +20,13 @@
 | Главная | `DashboardScreen.tsx` на desktop рендерит web-версию (`isNative` false, `DashboardScreen.tsx:114–115`): постер `hero-main.webp` на весь экран, 3 быстрых плитки и алерты; APK-«PRO»-главная (`DashboardScreen.native.tsx`) завязана на Android-виджеты и на Windows не используется |
 | Windows-расширения | Трей, закрытие в трей, автозапуск (`desktop-settings.json`), фоновые напоминания через Планировщик задач, тосты с действиями «Отложить 10 мин»/«Открыть», deep links `healthengine://`, блокировка PIN (PBKDF2) + опциональный Windows Hello через WebAuthn (`DesktopAppLock.tsx`), автоблокировка по бездействию, диктовка tinyasr (офлайн WASM), локальный OCR, видео подхода в IndexedDB, wake lock, обязательные автообновления с SHA-256, Authenticode, blockmap-диффами, историей и откатом (`desktop/updater.cjs`, `desktop/main.cjs`) |
 | Мост и IPC | `window.heDesktop` в `desktop/preload.cjs:51–119` (информация, файлы, бэкапы, уведомления, печать, обновления, настройки, wake lock, видимость окна, бездействие, блокировка, задачи напоминаний, deep links, речь); IPC-обработчики `he:*` в `registerIpc()` (`desktop/main.cjs`) |
-| Подпись и CI | `.github/workflows/windows-build.yml`: `Guard Windows signing secrets`, `Prepare signing certificate`, сборка с `WIN_CSC_LINK`, проверка `Get-AuthenticodeSignature` (при подписи — строго `Valid`), `SHA256SUMS-windows.txt`, blockmap, обязательный `Run desktop smoke test` (без `continue-on-error`), публикация в GitHub Release. В секреты заведён **самоподписанный** Code Signing сертификат (thumbprint `443FFDF739B306DF7EEFEDAC8AEF4B94E0DC188B`, до 2031-12-29; публичная часть `scripts/health-engine-codesign.cer`); правки workflow/доков/скрипта подписи ещё не закоммичены в снимке. Релизы `v3.0.55–v3.0.57` неподписанные, первый подписанный — `3.0.58` (`docs/WINDOWS-APP-ROADMAP.md` §2.1) |
-| Версии | `package.json` содержит `3.0.54`; релизная версия подставляется CI через `scripts/apk-version.mjs` (HEAD `27f2f89ad`, `git describe` = `v3.0.57-2`) |
-| Проверки на снимке | `npm run verify:windows-ci` — OK; `npm run verify:apk-design` — OK; `npm run type-check` — **падает на чужом WIP**: 6 ошибок TS только в `BiomechanicsLabHub.tsx:709` и `BiomechanicsVideoPanel.tsx:86,3146,3186,5793,5917`. Desktop-тесты на начало снимка: 17 файлов `src/core/__tests__/desktop-*.test.ts` + 7 `src/ui/__tests__/*desktop*.test.tsx` (в рабочем дереве уже добавлены тесты новых core-модулей) |
+| Подпись и CI | `.github/workflows/windows-build.yml`: `Guard Windows signing secrets`, `Prepare signing certificate` (проверяет пароль и временно импортирует публичную часть в `LocalMachine\Root`/`TrustedPublisher` раннера), сборка с `WIN_CSC_LINK`, проверка `Get-AuthenticodeSignature` (при подписи — строго `Valid`), `SHA256SUMS-windows.txt`, blockmap, обязательный `Run desktop smoke test` (без `continue-on-error`), публикация в GitHub Release (включая `HealthEngine-code-signing.cer`). В секреты заведён **самоподписанный** Code Signing сертификат (thumbprint `443FFDF739B306DF7EEFEDAC8AEF4B94E0DC188B`, до 2031-12-29; публичная часть `scripts/health-engine-codesign.cer`), всё закоммичено и запушено в `98fb0a86e` (30.12). Релизы `v3.0.55–v3.0.57` неподписанные, первый подписанный — `3.0.58` (ещё не выпущен; `docs/WINDOWS-APP-ROADMAP.md` §2.1) |
+| Версии | `package.json` содержит `3.0.54`; релизная версия подставляется CI через `scripts/apk-version.mjs`. HEAD на момент обновления плана — `745efa2df` (чужие training-studios поверх нашей волны `98fb0a86e` / `da56fc6a1`) |
+| Проверки после Precision Console | `npm run type-check` — exit 0 на финальной проверке (чужие сессии могут периодически ломать свои файлы — не наши); `npm run verify:windows-ci` — OK; `npm run verify:apk-design` — OK; `cargo test --manifest-path tools/he-verify/Cargo.toml --quiet` — 40 passed; целевой vitest — **78 файлов / 1132 теста passed**; упакованный Electron smoke — **PASS, 59 `ok`, 0 `FAIL`, 0 ошибок консоли/страницы** |
 
 Команды Windows-версии: `npm run build:windows`, `npm run e2e:windows`, `npm run verify:windows-ci`, `npm run diagnose:windows`, `npm run sign:windows:local`, `cargo test --manifest-path tools/he-verify/Cargo.toml`.
 
-**Параллельная реализация (рабочее дерево на 30.12, не закоммичено):** уже добавлены `desktop/windows-shell.cjs` (цвета `titleBarOverlay`, Jump List, прогресс обновления на панели задач) и `src/core/desktop-{command-palette,shortcuts,nav-history,home-data}.ts` + тесты к ним (`desktop-{command-palette,shortcuts,nav-history,home-data,windows-shell}.test.ts`); в `desktop/main.cjs` включены `titleBarStyle: 'hidden'` + `titleBarOverlay`, `he:set-titlebar-theme`, `applyJumpList`, `applyTaskbarProgress`; в `preload.cjs`/`desktop-bridge.ts` — `setTitleBarTheme`; в `deep-links.cjs`/`desktop-deep-link-target.ts`/`App.tsx` — цель `labs`. UI-компоненты (`DesktopChrome`, `DesktopTitleBar`, `DesktopSidebar`, `CommandPalette`, `ShortcutsDialog`, `DesktopHome`, `DesktopSettings`), `desktop-theme.ts` и переписанный `styles-desktop.css` ещё не появились. Фазы и статусы в таблицах ниже — целевые; расхождения заготовок с планом (цвета title bar, allowlist тем, `Ctrl+B`) перечислены в §9.
+**Состояние после волны Precision Console (запушено 30.12: `98fb0a86e`, docs `da56fc6a1`):** реализованы и проверены `desktop/windows-shell.cjs` (цвета `titleBarOverlay`, Jump List, прогресс обновления на панели задач), `src/core/desktop-{command-palette,shortcuts,nav-history,home-data}.ts`, UI-оболочка `src/ui/desktop/{DesktopChrome,DesktopTitleBar,DesktopSidebar,DesktopCommandPalette,DesktopShortcutsDialog,DesktopHome,DesktopIcons}.tsx`, переписанный `src/styles-desktop.css` (Precision Console: тёмная/светлая палитра, сайдбар 244/68px, «Пульт», хабы без постеров, адаптив 1008/721–1007/≤720), `desktop/main.cjs` (`titleBarStyle: 'hidden'` + `titleBarOverlay` только `win32`, `he:set-titlebar-theme`, `applyJumpList`, `applyTaskbarProgress`), `preload.cjs`/`desktop-bridge.ts` (`setTitleBarTheme`), `deep-links.cjs`/`desktop-deep-link-target.ts`/`App.tsx` (цель `labs`, история вкладок, `data-desktop-tab`), `electron-builder.cjs` (в asar входит `windows-shell.cjs`), guard `tools/he-verify/src/desktop_ci.rs` (40 тестов) и e2e smoke (59 `ok`). Расхождения заготовок с планом (цвета title bar, тема `amoled`, `Ctrl+B`) сведены (§9). Разделы §1–§10 описывают эту волну и остатки Phase 2/3; **новый полный план редизайна 2.0 — §11**.
 
 ### 1.2. Что не так с текущим desktop-UX (вердикт пользователя: «не редизайн, а тяп-ляп»)
 
@@ -42,6 +44,8 @@
 **«Precision Console»** — desktop-классная оболочка: собственный 48px title bar с нативными caption-кнопками через Window Controls Overlay; сгруппированная левая навигация с адаптацией по ширине; палитра команд `Ctrl+K`; карта горячих клавиш и диалог `F1`; история назад/вперёд; новая главная «Пульт» на реальных локальных данных; хабы без постеров — компактный заголовок, статистика (где есть подтверждённый источник), адаптивная сетка карточек; токены тёмной/светлой темы с WCAG AA; Windows-нативные возможности по фазам. Всё новое — только под `html.app-desktop` / `isDesktopApp()` / desktop-only чанки; мобильные экраны не переразмечаются.
 
 **Не входит в эту волну:** изменение APK/iOS/web; новые внешние зависимости; серверные функции; MSIX/WNS; платная подпись; шифрование локального хранилища (3.6) и телеметрия (4.5) — отложены осознанно (см. §6).
+
+**Следующий уровень (план 2.0, §11):** «Precision Glass Workspace» — полноценные рабочие вкладки с историей/сплитом/закреплением, новая раскладка контента по шаблонам, стеклянный хром и свет, каталог анимаций, доведённые экраны и компоненты. Этот раздел — целевой план; реализация начнётся после выпуска 3.0.58 и закрытия Phase 1 follow-up.
 
 ## 2. Бенчмарки и открытые источники
 
@@ -372,19 +376,23 @@ Title bar overlay (`desktop/windows-shell.cjs`): dark
 
 **Честно о блокерах и отложенном:** SmartScreen-репутация для самоподписанного сертификата на чужих ПК — **внешний блокер** (нужен УЦ/EV или Azure Trusted Signing + время на репутацию); WNS/MSIX и push при закрытой сессии — **внешний блокер** (2.6, отложено ранее); шифрование 3.6 и мониторинг/телеметрия 4.5 — **отложены осознанно**; реальный клик по кнопкам тостов и реальный микрофон в Electron — ручная проверка на ПК (см. `docs/WINDOWS-APP-ROADMAP.md` §2.2–2.3); уменьшение размера установщика (~525–560 МБ) не входит в эту волну.
 
+### Phase 4 — «Precision Glass Workspace» (полный редизайн 2.0, план)
+
+Полный план с вкладками, раскладками, стеклом/светом, анимацией, компонентами и критериями приёмки — **§11** (ID `W4-01…W4-16`). Кратко: W4-01 токены v2 и материалы; W4-02 модель workspace-вкладок; W4-03 chrome v2 (title bar + tab rail + glass-сайдбар); W4-04 tab switcher; W4-05 split view; W4-06 шаблоны/компоненты; W4-07…W4-09 волны экранов; W4-10 стекло/свет; W4-11 движение; W4-12 доступность; W4-13 производительность; W4-14 поиск по данным; W4-15 онбординг/быстрый ввод/плотность; W4-16 QA и выкатка.
+
 ## 7. Техническая архитектура
 
 ### 7.1. Новые модули и их статус
 
-Статус зафиксирован по рабочему дереву на 30.12 (часть Phase 1 уже написана параллельно, UI-компоненты — ещё нет).
+Статус зафиксирован после волны Precision Console (`98fb0a86e`, 30.12): модули Phase 1 реализованы и запушены; целевые доработки Phase 2/3 и редизайн 2.0 (§11) — план.
 
 | Файл | Статус | Ответственность и ключевое API | Фаза |
 |---|---|---|---|
-| `desktop/windows-shell.cjs` | в рабочем дереве | Main-процесс: `titleBarOverlayForTheme(theme)` → `{ color, symbolColor, height: 48 }`; `buildJumpListTasks/applyJumpList` (4 задачи `healthengine://open?target=…`); `taskbarProgressForUpdate(status)`/`applyTaskbarProgress(win, status)`; план: хелперы `setThumbarButtons`/`setOverlayIcon` | W1-01, W2-04, W2-05 |
-| `src/core/desktop-command-palette.ts` | в рабочем дереве | `DESKTOP_COMMANDS`, `searchDesktopCommands`, `groupDesktopCommandHits`, `loadRecentDesktopCommands`/`rememberDesktopCommand` (`he_desktop_recent_commands_v1`, лимит 8), группы `navigation/training/health/personal/actions/system`; действия `toggle-sidebar`, `toggle-theme`, `toggle-locale`, `open-shortcuts`, `check-update`; план: подключение к UI и data-wide провайдеры | W1-03, W2-01 |
-| `src/core/desktop-shortcuts.ts` | в рабочем дереве | `DESKTOP_SHORTCUTS`, `isEditableTarget(target)`, `matchDesktopShortcut(event)` → id; алиасы `Ctrl+P` (палитра), `Ctrl+/`/`Ctrl+?` (справка); **убрать двойное владение `Ctrl+B`** (см. §4.5, §9) | W1-04, W2-09 |
-| `src/core/desktop-nav-history.ts` | в рабочем дереве | `createNavHistory<T>({ initial?, limit? = 50, equals? })` → `push/back/forward/reset`, геттеры `current`, `canBack`, `canForward`, `size` | W1-05 |
-| `src/core/desktop-home-data.ts` | в рабочем дереве | `loadDesktopHomeData(now?)` → `DesktopHomeData` (`date`, `greetingKey`, `name`, `macros`, `workout{weekSessions,weekVolumeKg,trainedToday,lastSession}`, `reminders[]`, `alerts{activeSymptoms,adherence7d,drugWarnings,drugHigh}`, `streakDays`, `weekKcal[7]`, `weekProtein[7]`); каждый источник в `try/catch` | W1-06 |
+| `desktop/windows-shell.cjs` | реализовано (98fb0a86e) | Main-процесс: `titleBarOverlayForTheme(theme)` → `{ color, symbolColor, height: 48 }`; `buildJumpListTasks/applyJumpList` (4 задачи `healthengine://open?target=…`); `taskbarProgressForUpdate(status)`/`applyTaskbarProgress(win, status)`; план: хелперы `setThumbarButtons`/`setOverlayIcon` | W1-01, W2-04, W2-05 |
+| `src/core/desktop-command-palette.ts` | реализовано (98fb0a86e) | `DESKTOP_COMMANDS`, `searchDesktopCommands`, `groupDesktopCommandHits`, `loadRecentDesktopCommands`/`rememberDesktopCommand` (`he_desktop_recent_commands_v1`, лимит 8), группы `navigation/training/health/personal/actions/system`; действия `toggle-sidebar`, `toggle-theme`, `toggle-locale`, `open-shortcuts`, `check-update`; план: подключение к UI и data-wide провайдеры | W1-03, W2-01 |
+| `src/core/desktop-shortcuts.ts` | реализовано (98fb0a86e) | `DESKTOP_SHORTCUTS`, `isEditableTarget(target)`, `matchDesktopShortcut(event)` → id; алиасы `Ctrl+P` (палитра), `Ctrl+/`/`Ctrl+?` (справка); `Ctrl+B` — только нативное меню (renderer игнорирует, см. §9); Phase 4: новые id вкладок/сплита (§11.4.5) | W1-04, W2-09, W4-04 |
+| `src/core/desktop-nav-history.ts` | реализовано (98fb0a86e) | `createNavHistory<T>({ initial?, limit? = 50, equals? })` → `push/back/forward/reset`, геттеры `current`, `canBack`, `canForward`, `size` | W1-05 |
+| `src/core/desktop-home-data.ts` | реализовано (98fb0a86e) | `loadDesktopHomeData(now?)` → `DesktopHomeData` (`date`, `greetingKey`, `name`, `macros`, `workout{weekSessions,weekVolumeKg,trainedToday,lastSession}`, `reminders[]`, `alerts{activeSymptoms,adherence7d,drugWarnings,drugHigh}`, `streakDays`, `weekKcal[7]`, `weekProtein[7]`); каждый источник в `try/catch` | W1-06 |
 | `src/core/desktop-theme.ts` | план | `loadDesktopTheme()`, `applyDesktopTheme(theme)`, `watchDesktopTheme(cb)`; ключ `he_desktop_theme_v1`; `data-desktop-theme` на `<html>`; `data-theme` для встроенных экранов — только после аудита W2-05 | W1-08, W2-05 |
 | `src/ui/desktop/DesktopChrome.tsx` | реализовано | Каркас оболочки: `activeTab`, `navBadges`, `onNavigate` (NAV-цели), `onBack/onForward/canBack/canForward`, `rightSlot`; горячие клавиши (кроме `Ctrl+B` — нативное меню), недавние команды, действия темы/языка/обновлений | W1-01–05 |
 | `DesktopTitleBar.tsx` | реализовано | 48px chrome: brand, back/forward (disabled), контекст раздела, триггер палитры с `Ctrl K`, `rightSlot`, «+» быстрый ввод, spacer под Window Controls Overlay | W1-01 |
@@ -533,3 +541,481 @@ npm run diagnose:windows
 12. **QA:** упакованный `e2e/windows-desktop-smoke.mjs` PASS (`console errors: 0`, `page errors: 0`), скриншоты 1440×900 / 1280×800 / 1024×768 / 900×700 / 640×720 / 420×720 (dark; light — после W2-05) просмотрены, ручной чек-лист окна/меню/клавиатуры пройден.
 13. **Документация:** `docs/WINDOWS-APP.md` и `docs/WINDOWS-APP-ROADMAP.md` ссылаются на этот мастер-план; статус волны и остатки (Phase 2/3, внешние блокеры) зафиксированы честно.
 14. **Бюджеты:** shell-чанк ≤ 40 КБ gzip, home-чанк ≤ 15 КБ gzip, `styles-desktop.css` ≤ 70 КБ raw, новых зависимостей в `package.json` — 0.
+
+---
+
+## 11. Редизайн 2.0 — «Precision Glass Workspace» (полный план)
+
+> Статус: **только план**, код по этому разделу ещё не писался. Обновлён 30.12.2026 после выпуска Precision Console (`98fb0a86e`, `da56fc6a1`). Область — только Windows (Electron): всё новое под `html.app-desktop` / `isDesktopApp()` / desktop-only lazy-чанки; APK, iOS, Telegram и web не переразмечаются, `npm run verify:apk-design` остаётся зелёным.
+
+### 11.1. Отправная точка и цель
+
+**Уже сделано (Precision Console, 98fb0a86e):** 48px title bar с `titleBarOverlay` и нативными кнопками окна; сгруппированный сайдбар (4 группы + футер, 244/68px, авто-рельс 721–1007px, нижний док ≤720px); палитра `Ctrl+K` (37 команд, нечёткий поиск, недавние, быстрый ввод); `F1`-диалог; `Ctrl+1..7`, `Alt+←/→`; «Пульт» на Главной; hub-страницы без постеров; light-токены; Jump List, прогресс в панели задач, тема overlay; 78 файлов / 1132 теста, упакованный smoke 59 `ok`.
+
+**Чего не хватает для уровня топ-приложений:**
+
+1. **Один экран — нет рабочего пространства.** Одновременно открыт только один раздел; нельзя держать рядом «Тренинг» и «Дневник», «Заметки» и «Календарь», сравнивать два отчёта; история одна на всё приложение, а не на экран.
+2. **Сайдбар — единственная навигация.** Разделы не закрепляются, недавние не собираются, нет избранного; 15 пунктов в плоских группах не масштабируются под «рабочее место».
+3. **Внутренние экраны не переработаны.** Оболочка, «Пульт» и 6 hub-страниц — новые; Заметки, Календарь, Журнал, Коуч, Статьи, Магазин, вкладки Профиля — прежние (часть выглядит как мобильная вёрстка, растянутая на монитор).
+4. **Нет стекла и света как системы.** Хром непрозрачный, фон однотонный; нет глубины, кромочного света, иерархии слоёв, осознанного blur-бюджета.
+5. **Движение почти отсутствует.** Нет плавного индикатора вкладок, переходов панелей/страниц, drawer-ов, stagger-появления; нет каталога анимаций и правил reduced-motion.
+6. **Контент не использует ширину и шаблоны.** Hub-страницы с 2–4 карточками пустуют; нет раскладок list-detail/editor/analytics/settings; подвкладки разделов — разнобой легаси-классов.
+7. **Нет плотности, фокус-режима, глобального поиска по данным, сплита, switcher-а вкладок.**
+
+**Целевой опыт:** приложение ощущается как лучший настольный инструмент (Arc × Linear × Raycast × VS Code, но в языке BodyBuildHealth): тихий стеклянный хром, живые вкладки, свет на активном, данные на первом плане, всё делается с клавиатуры за 1–2 действия, ни одного «пустого» или «мобильного» экрана.
+
+**Не входит в редизайн 2.0:** изменение APK/iOS/web; серверные функции; MSIX/WNS; платная подпись (остаются внешними блокерами §9/§6); полная переделка медицинских движков; новые тяжёлые зависимости.
+
+### 11.2. Бенчмарки: у кого и что берём
+
+Изучаем лучшие продукты и открытый код (копирование разрешено, лицензии фиксируем для атрибуции; код не копируем 1:1 — берём паттерны, геометрию и правила).
+
+| Источник | Что смотрим | Что берём в PGW | Что не копируем |
+|---|---|---|---|
+| **Microsoft Learn: Acrylic / Mica / NavigationView / Title bar / Layering** — `learn.microsoft.com/windows/apps/design/style/acrylic`, `.../style/mica`, `.../controls/navigationview`, `.../basics/titlebar-design`, `.../signature-experiences/layering` | Материалы Windows, слоистость, адаптивность навигации (expanded ≥1008, compact 641–1007, minimal ≤640), 48px title bar | Прозрачность только для хрома/оверлеев; пороги адаптива; системные фолбэки (high contrast, reduced transparency); Mica как опция W4-10 | Не тащим WinUI/Fluent UI-рантайм; не делаем непрозрачный Mica вместо своего canvas по умолчанию |
+| **Fluent 2** — `fluent2.microsoft.design` | Тайминги и кривые движения, состояния контролов, токены | Длительности 90–360 мс, `ease-out`/`standard`, состояния hover/active/focus/selected/disabled | Не копируем визуальный язык Fluent целиком |
+| **Apple HIG: Materials / Motion** — `developer.apple.com/design/human-interface-guidelines/materials`, `.../motion` | Стекло как отдельный материал, светлая кромка, глубина, сдержанное движение | Принцип «стекло = хром, контент = плотный»; кромочный свет; плавные shared-element переходы; уважение к reduced motion/transparency | Не копируем Liquid Glass 1:1 и iOS-паттерны |
+| **WCAG 2.2** — `w3.org/TR/WCAG22/` | Контраст 4.5:1 / 3:1, фокус, размеры целей, 1.4.1 (не только цветом) | Контраст на стекле по худшему случаю, видимый фокус, `aria-*`, клавиатурные альтернативы drag-and-drop | — |
+| **zen-browser/desktop** (Zen Browser, MPL-2.0) | Компактный хром, вкладки/пространства, Ctrl+Tab switcher, плавные переходы | Идея Ctrl+Tab switcher с карточками, pinned tabs, контекстные действия; вкладки оставляем горизонтальными (см. 11.12) | Не переносим вертикальные вкладки/«spaces» в эту волну |
+| **microsoft/vscode** (MIT) | Tab strip, pinned/preview/dirty, split editor, Quick Open, «Reopen closed», keybindings | Модель вкладок, split 2 панели, контекстные меню, `Ctrl+W/Shift+T/Tab`, per-tab история | Не копируем editor-DOM и workbench |
+| **toeverything/AFFiNE** (MIT), **logseq/logseq** (AGPL-3.0), **appflowy-io/appflowy** (AGPL-3.0), **twentyhq/twenty** (AGPL-3.0) | Workspace tabs, split view, сайдбар с избранным/недавними, list-detail | 3-pane для заметок, избранное/недавние, «continue where you left off» | Не копируем код; лицензии учитываем только для атрибуции идей |
+| **Linear** (закрытый; UX-паттерны), **Raycast** (закрытый), **Arc** (закрытый), **Things 3**, **Amie / Notion Calendar**, **Whoop / Oura** | Тёмные поверхности, тонкие линии, сдержанный акцент, command menu, glass-палитра, KPI-кольца, воздух и типографика | Структуру сайдбара, плотность и спокойствие, glass-палитру с хинтами, KPI/спарклайны, «сегодня» как центр | Код и бренд-ассеты недоступны/не копируются |
+| **Библиотеки-ориентиры:** `radix-ui/primitives` (MIT), `pacocoursey/cmdk` (MIT), `bvaughn/react-resizable-panels` (MIT), `motiondivision/motion` (MIT), `TanStack/virtual` (MIT) | API/паттерны a11y, палитры, сплита, анимаций, виртуализации | Решаем: свои лёгкие модули для tab rail/model/палитры/FLIP; `react-resizable-panels` или свой divider; `@tanstack/react-virtual` — только для длинных списков при доказанной пользе | Не подключаем cmdk/motion/Fluent UI «по привычке» — бюджет и офлайн |
+
+### 11.3. Дизайн-язык «Graphite Glass & Light»
+
+#### 11.3.1. Принципы
+
+1. **Стекло — хром, не контент.** Blur/прозрачность только у title bar, tab rail, сайдбара, палитры, switcher-а, drawer/листа, context menu, sticky-шапок. Контентные карточки — плотные (100% или 96% opacity), без blur: читаемость и FPS.
+2. **Свет — источник иерархии.** На экране 1–2 мягких источника: ambient на канве (крупные радиальные пятна 5–9%) + rim light на активном (верхняя кромка вкладки, primary-кнопка, активный пункт сайдбара, hero/KPI-карточка). Никакого неона: glow ≤ 24% opacity, радиус ≥ 24px, без пульсаций.
+3. **Глубина слоями.** 5 уровней: canvas → chrome glass → content card → popover/drawer → modal/palette. Каждый уровень: hairline, тень, светлая верхняя кромка; стекло не накладывается на стекло больше 2 раз.
+4. **Один главный акцент на экран.** Primary-действие одно (лайм); остальные — glass/outline/ghost. Данные — герой: числа крупно и `tabular-nums`, подписи мелко.
+5. **Движение — только обратная связь.** Всё ≤ 300 мс; только transform/opacity/filter; reduced-motion → мгновенно.
+6. **Плотность инструмента + воздух Things.** Сетка 4px, ритм 8/12/16/24/32; контент не расползается на 1440 и не душится на 1024.
+7. **Честность.** Пустые состояния объясняют, что делать; loading — skeleton, а не спиннер во весь экран; ошибка — с действием «Повторить».
+
+#### 11.3.2. Материалы (стекло)
+
+| Материал | Где | Состав | Fallback |
+|---|---|---|---|
+| `glass/chrome` | title bar + tab rail (единый слой), сайдбар | `background: var(--g-chrome-bg)` (72% chrome), `backdrop-filter: blur(28px) saturate(160%)`, border `1px var(--g-border)`, `box-shadow: var(--g-highlight), 0 8px 32px rgba(0,0,0,.35)` | при `prefers-reduced-transparency`, `forced-colors`, `@supports not (backdrop-filter)` или `data-glass="off"` — непрозрачный `var(--d-chrome)` |
+| `glass/overlay` | палитра, tab switcher, диалоги, context menu | `background: var(--g-overlay-bg)` (78% surface), `blur(40px) saturate(170%)`, border `1px var(--g-border-strong)`, `var(--elev-4)` | непрозрачный `var(--d-surface)` |
+| `glass/floating` | drawer, sticky-шапка, floating toolbar, баннер обновлений | `background: var(--g-floating-bg)` (84% surface), `blur(24px) saturate(150%)`, `var(--elev-3)` | непрозрачный `var(--d-surface-2)` |
+| `solid/cards` | контентные карточки, таблицы, KPI | `var(--d-surface)` 100%; hover `var(--d-surface-2)`; 1px `var(--d-line)`, опционально верхняя светлая кромка `inset 0 1px 0 rgba(255,255,255,.04)` | — |
+
+**Blur-бюджет:** одновременно ≤ 3 blur-областей (chrome = один объединённый слой; сайдбар; один оверлей). `backdrop-filter` не анимируется. На время перетаскивания/ресайза окна IPC может слать `he:window-resizing` → класс `is-resizing` снимает blur с chrome (измерить; включать только если профилирование покажет просадку). Стекло не размещается поверх видео/3D-канвы (там — плотная подложка).
+
+#### 11.3.3. Свет
+
+- **Ambient canvas** (фиксированный слой под приложением, `pointer-events: none`): тёплый лаймовый источник сверху-слева (900×600px, 7–9% в dark / 4–5% в light), холодный сине-циановый снизу-справа (5–7% / 3–4%), плавный вертикальный градиент. В AMOLED — без ambient (или ≤ 3%).
+- **Активная вкладка:** верхняя кромка `linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent), transparent)` 1px + стеклянная капсула; иконка активной вкладки — accent.
+- **Primary-кнопка:** `box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 8px 28px color-mix(in srgb, var(--accent) 28%, transparent)`; hover — ярче на 6%, без «дыхания».
+- **Активный пункт сайдбара:** левая полоса 2px accent + `background: color-mix(accent 12%)` + мягкий внутренний свет.
+- **Card sheen:** только hero/KPI-карточки; радиальный блик 320px под курсором (CSS-переменные `--mx/--my`, rAF, opacity 4–6%, `--g-sheen`); отключается на touch/reduced-motion.
+- **Фокус:** двойное кольцо `0 0 0 2px var(--d-bg), 0 0 0 4px var(--accent)` — читается на стекле и карточках.
+- **Data-viz:** спарклайны/бары — градиент accent→прозрачный, без glow; кольца — stroke 2px, track 12%.
+- Запрещено: > 2 акцентных glow на экран, пульсирующие элементы, анимированные градиенты, тени-неон на тексте.
+
+#### 11.3.4. Токены v2 (дополнение к §3.2)
+
+| Токен | Dark | Light | AMOLED |
+|---|---|---|---|
+| `--g-blur-chrome` / `--g-blur-overlay` / `--g-blur-floating` | `28px` / `40px` / `24px` | те же | те же |
+| `--g-chrome-bg` | `color-mix(in srgb, var(--d-chrome) 72%, transparent)` | `color-mix(in srgb, #ffffff 78%, transparent)` | `color-mix(in srgb, #07070a 82%, transparent)` |
+| `--g-overlay-bg` | `color-mix(in srgb, var(--d-surface) 78%, transparent)` | `color-mix(in srgb, #ffffff 86%, transparent)` | `color-mix(in srgb, #0b0b10 88%, transparent)` |
+| `--g-floating-bg` | `color-mix(in srgb, var(--d-surface) 84%, transparent)` | `color-mix(in srgb, #ffffff 90%, transparent)` | `color-mix(in srgb, #0b0b10 92%, transparent)` |
+| `--g-border` / `--g-border-strong` | `rgba(255,255,255,.08)` / `.14` | `rgba(15,23,42,.10)` / `.18` | `rgba(255,255,255,.08)` / `.16` |
+| `--g-highlight` | `inset 0 1px 0 rgba(255,255,255,.07)` | `inset 0 1px 0 rgba(255,255,255,.85)` | `inset 0 1px 0 rgba(255,255,255,.05)` |
+| `--g-ambient-1` / `--g-ambient-2` | lime `color-mix(accent 8%, transparent)` / cyan `rgba(108,182,255,.06)` | lime 5% / blue 4% | none / none |
+| `--g-sheen` | `color-mix(in srgb, var(--accent) 6%, transparent)` | 4% | 5% |
+| `--elev-1…5` | `0 1px 2px rgba(0,0,0,.25)` → `0 32px 96px rgba(0,0,0,.55)` (по уровням) | мягкие тени 4–20% | как dark, глубже |
+| `--glow-accent` | `0 0 0 1px color-mix(accent 40%), 0 10px 32px color-mix(accent 22%)` | `0 0 0 1px color-mix(accent 35%), 0 8px 24px color-mix(accent 14%)` | как dark |
+| `--dur-1…5` | `90 / 140 / 200 / 280 / 360ms` | те же | те же |
+| `--ease-out` / `--ease-in-out` / `--ease-spring` | `cubic-bezier(.2,.8,.2,1)` / `cubic-bezier(.4,0,.2,1)` / `cubic-bezier(.34,1.3,.64,1)` (только индикатор вкладки/тултип) | те же | те же |
+| Радиусы | `6 / 10 / 14 / 18 / 24 / 999` (`xs/sm/md/lg/xl/full`) | те же | те же |
+| Плотность | `data-density="comfortable"` (по умолчанию) / `"compact"`: высоты строк 40→32, padding карточек 20→14, шрифт без изменений | те же | те же |
+| z-index | content `1`, sidebar `410`, chrome `500`, split divider `520`, switcher `3500`, overlay `4000`, dialog `4100`, tooltip `4200`, toast `4300`, lock `2147483000` | те же | те же |
+
+Контраст: текст на `solid`-поверхностях — по §3.2 (≥ 4.5:1); на стекле проверяется по худшему случаю (хром всегда над canvas, не над контентом; drawer/палитра — плотность ≥ 78% + затемнение фона 20% → текст ≥ 4.5:1). Светлая тема: `--g-*` светлые, `--d-*` из §3.2. AMOLED: canvas `#000`, без ambient. Тест контраста пар — обязательный unit-тест (токены парсятся из CSS).
+
+#### 11.3.5. Типографика
+
+- `'Segoe UI Variable Display' / 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui` — Windows-native, без web-шрифтов.
+- Шкала: display `32–38/1.05/800` (только «Пульт»/крупные пустые состояния), h1 `26–30/1.15/800/-0.02em`, h2 `18/1.3/700`, h3 `14/1.4/700`, body `13.5–14/1.55/400`, caption `12/1.45/500`, micro `10.5/1.3/800 uppercase tracking .14em`.
+- Числа/KPI/таблицы — `font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1`.
+- Длина строки: чтение 66–74ch; заголовки — `max-width: 30–36ch`, без переноса в одно слово; `text-wrap: balance` для h1/h2 (Chromium поддерживает).
+
+#### 11.3.6. Сетка, ширины, отступы
+
+- 12 колонок, gutter 16px (compact 12), page padding: ≥1280 — 32px, 900–1279 — 24px, ≤899 — 16px.
+- Ширины контента: `--w-reading: 760px`, `--w-standard: 1120px`, `--w-wide: 1360px`, `--w-fluid: 100%`; для 1440 окна контент не шире 1360 (с сайдбаром 256: 1440−256−64=1120 — standard; wide только в сплите/фокусе).
+- Вертикальный ритм: секции 24px, карточки 12–16px, заголовок→контент 16–24px, page header 64–84px.
+- Карточка: radius 16, padding 20 (compact 14), gap 12; hover-подъём 1–2px; максимум 2 уровня вложенности карточек.
+
+### 11.4. Workspace: система вкладок и новая навигация
+
+#### 11.4.1. Модель навигации: три слоя без дублирования
+
+| Слой | Роль | Где | Поведение |
+|---|---|---|---|
+| **Рабочие вкладки** | «Что открыто сейчас» | Горизонтальная лента 40px под title bar | Открытые экраны; у каждой вкладки свой маршрут `(tab, subTab)`, своя история, свой скролл; закрытие/закрепление/перестановка/сплит |
+| **Сайдбар** | «Куда пойти + избранное/недавнее» | Слева: 256px (рельс 56px) | Каталог разделов (4 группы), «Избранное», «Недавние», футер (AI-коуч, синк, версия); клик открывает или фокусирует вкладку |
+| **Палитра Ctrl+K** | «Всё, что можно сделать» | Оверлей по центру | Разделы, быстрые действия, поиск по данным (W4-14), недавние, системные команды |
+
+Правила:
+
+- Клик по разделу в сайдбаре: если singleton-вкладка раздела уже открыта — фокус на неё (повторный клик по активной — возврат на корень раздела); иначе открывается новая вкладка. Singleton-разделы: Главная, Тренинг, Питание, Анализы, Риски, Фарма, БАДы, Профиль, Заметки, Календарь, Журнал, Коуч, Статьи, Магазин.
+- Внутренние переходы (карточка хаба, подраздел, отчёт) происходят **внутри текущей вкладки** и пишутся в её историю. `Ctrl+клик`, средняя кнопка мыши, «Открыть в новой вкладке» (контекстное меню) — новая transient-вкладка.
+- `Ctrl+T` — новая вкладка «Старт»: приветствие, недавние вкладки/документы, быстрые действия, подсказка `Ctrl+K`.
+- Deep links (`healthengine://…`) открывают/фокусируют нужную вкладку и выставляют subTab; дубли не создаются; `settings` открывает «Настройки» (лист) поверх текущей вкладки или отдельную вкладку «Настройки» (решение: отдельная вкладка, чтобы можно было сравнить с экраном); `reminder` — вкладка «Заметки» + фокус напоминания.
+- Кнопки «назад/вперёд» в title bar работают с историей **активной вкладки** (не глобальной). У каждой вкладки — свой `NavHistory` (переиспользуем `src/core/desktop-nav-history.ts`).
+- Закрытие: возврат к соседней левой вкладке, иначе правой, иначе «Главная» (она pinned и не закрывается). `Ctrl+Shift+T` возвращает закрытые (стек до 20) с `(section, subTab, scroll)`.
+- Максимум 20 вкладок (10 pinned + 10 transient); при переполнении transient — предупреждение и закрытие самой старой неактивной (или диалог).
+
+#### 11.4.2. Геометрия окна (1440×900 → 420×720)
+
+```
+┌───────────────────────────────────────────────────────────────────────────────────────┐
+│ ◈ Health Engine  ← →  Раздел › Подраздел      [⌕ Поиск и команды · Ctrl K]  [sync][EN][+] │ 48px title bar (drag) + Window Controls Overlay (~138px справа)
+├───────────────────────────────────────────────────────────────────────────────────────┤
+│ [● Главная] [Тренинг ×] [Дневник тренировок ×] [Заметки ×] … [+]        [⤢ split] [⋯] │ 40px glass tab rail (единый blur с title bar)
+├──────────────────┬────────────────────────────────────────────────────────────────────┤
+│  SIDEBAR 256px   │  CONTENT (свой scroll у панели; padding 32; max-width по шаблону)  │
+│  glass           │  PageHeader: eyebrow · h1 · sub · actions                          │
+│  ▸ Обзор         │  …                                                 (drawer 420px) │
+│  ▸ Тренировки    │                                                                    │
+│  ▸ Здоровье      │                                                                    │
+│  ▸ Личное        │                                                                    │
+│  ★ Избранное     │                                                                    │
+│  ◷ Недавние      │                                                                    │
+│  [AI-коуч]       │                                                                    │
+│  v3.0.58 · ●     │                                                                    │
+└──────────────────┴────────────────────────────────────────────────────────────────────┘
+```
+
+- **Верхний ряд 48px:** бренд (знак 28px + wordmark; wordmark скрывается ≤1100px), история ← →, контекст «Раздел › Подраздел» (скрывается ≤1100px), командный триггер по центру (≥1200px — полный с `Ctrl K`; 900–1199 — иконка + «Поиск»; <900 — только иконка), статус-кластер (sync, язык, «+»), нативный Window Controls Overlay справа (высота 48, `env(titlebar-area-width)`).
+- **Лента вкладок 40px:** `glass/chrome`, единый blur-слой с title bar; высота вкладки 32px, радиус 10px, gap 4px, padding ленты 12px; pinned — иконка (при ≥1400px — иконка + короткий лейбл ≤ 110px), transient — иконка + лейбл ≤ 200px + крестик 18px; активная — капсула `color-mix(surface 85%)` + верхняя световая кромка 1px + тень; hover — `var(--d-hover)`; focus — кольцо; скролл колесом по горизонтали, у краёв fade-маски 24px; активная всегда в зоне видимости (`scrollIntoView({inline:'nearest'})`); справа — кнопка split, меню «⋯» (все вкладки, закрытые, «Закрыть другие/справа»).
+- **Сайдбар:** top 88px, ширина 256px → рельс 56px (кнопка/`Ctrl+B`), авто-рельс 721–1007px (Fluent LeftCompact), ≤720px — горизонтальный нижний док 62px (как сейчас) + вкладки в одну строку с кнопкой «вкладки». Сайдбар: поиск/подсказка палитры (строка 34px, открывает Ctrl+K), группы, «Избранное» (★, drag из разделов/заметок), «Недавние» (5–7 последних вкладок/документов), футер: AI-коуч (compact-кнопка), статус синка, мини-профиль (аватар+имя) → Профиль/Настройки, версия. В рельсе: иконки 20px, тултип с названием и шорткатом, активная — accent-полоса.
+- **Контент:** top 88px, left = ширина сайдбара; скролл — у панели контента (не у body); sticky-шапка/подвкладки при скролле получают `glass/floating` + тень; drawer открывается справа поверх контента (420px, glass/floating), не сдвигая layout; модальные подтверждения — по центру.
+- **Окно < 1000px:** авто-рельс; сетки 2 колонки → 1; таблицы — горизонтальный скролл внутри контейнера; page padding 24/16; командный триггер — иконка; лента вкладок: активная + overflow.
+- **Окно 420–640px:** нижний док; контент 16px; drawer становится full-screen sheet; сплит недоступен (кнопка скрыта); палитра — на весь экран с отступом 12px.
+
+#### 11.4.3. Вкладки: типы, состояния, действия
+
+| Тип | Вид | Закрытие | Пример |
+|---|---|---|---|
+| Pinned (закреплённая) | Иконка (+лейбл при ≥1400), без крестика | Только «Открепить»/контекст | Главная (по умолчанию), любой раздел по ★ |
+| Singleton (раздел) | Иконка + название, крестик при hover | `Ctrl+W`/крестик | Тренинг, Питание, Анализы… |
+| Transient (страница/документ) | Иконка + заголовок + крестик | `Ctrl+W`/крестик/средняя кнопка | Дневник тренировок, Статья, Заметка, Отчёт |
+| Preview | Как transient, заголовок курсивом | Заменяется следующей preview | Одиночный клик по элементу списка (Статьи/Заметки/Библиотека) |
+| Dirty | Точка • вместо крестика (hover → крестик) | Диалог «Сохранить/Не сохранять/Отмена» | Редактор заметки с несохранёнными правками |
+
+- Контекстное меню вкладки: Закрепить/Открепить, Открыть в новой панели (split), Дублировать, Закрыть, Закрыть другие, Закрыть справа, Вернуть закрытую, Копировать ссылку/заголовок (позже).
+- Drag-and-drop: перестановка (FLIP 200ms), перенос во вторую панель (подсветка зоны «Разделить вправо/влево»), вынос за пределы окна — в Phase 5 (мультиокно W3-04, пометить «позже»).
+- Двойной клик по пустому месту ленты — новая вкладка «Старт»; средняя кнопка — закрыть.
+- Заголовок вкладки обновляется экраном через `setActiveTabTitle` (например, «Дневник тренировок», «Анализы · Дневник»); при отсутствии — берётся название раздела.
+- Индикатор активности: верхняя световая кромка, accent-иконка, капсула; в split — активная панель получает тонкую accent-кромку по контуру панели.
+
+#### 11.4.4. Сплит (2 панели)
+
+- Включение: кнопка split в ленте (разделяет вправо), `Ctrl+\\`, drag вкладки к правому/левому краю контента, контекстное меню «Открыть в новой панели».
+- Максимум 2 панели; divider 1px `--g-border` с зоной захвата 8px (hover — accent 2px, курсор `col-resize`), двойной клик — 50/50; min ширина панели 360px (при меньшем окне сплит закрывается автоматически).
+- У каждой панели — своя активная вкладка из общего пула; лента показывает все вкладки, активная относится к активной панели; клик по панели делает её активной.
+- Закрытие второй панели (`Ctrl+Shift+W`, крестик на панели) возвращает её вкладку в ленту; состояние сплита сохраняется в workspace.
+- Клавиатура: `Ctrl+\\` — toggle; `Ctrl+Shift+W` — закрыть вторую панель; `F6` — переключение фокуса между панелями (план).
+- В split-режиме тяжёлые экраны (3D/видео/камера) — только в одной панели; вторая при необходимости показывает лёгкий экран (предупреждение при попытке открыть два тяжёлых).
+
+#### 11.4.5. Клавиатурная карта (полная)
+
+| Комбинация | Действие |
+|---|---|
+| `Ctrl+K` / `Ctrl+P` / `Ctrl+L` | Палитра команд / поиск по данным |
+| `Ctrl+T` | Новая вкладка «Старт» |
+| `Ctrl+W` | Закрыть активную вкладку (pinned — нельзя; dirty — с подтверждением) |
+| `Ctrl+Shift+T` | Вернуть последнюю закрытую вкладку |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Следующая/предыдущая вкладка; удержание `Ctrl` — визуальный switcher с карточками |
+| `Ctrl+1…8` / `Ctrl+9` | Вкладка N / последняя вкладка |
+| `Alt+←` / `Alt+→` | Назад/вперёд в истории активной вкладки |
+| `Ctrl+\\` | Разделить / объединить панели |
+| `Ctrl+Shift+W` | Закрыть вторую панель |
+| `F6` | Переключить фокус между панелями (в split) |
+| `Ctrl+B` | Сайдбар: развернуть/рельс (нативное меню, как сейчас) |
+| `Ctrl+,` | Открыть вкладку «Настройки» |
+| `Ctrl+Shift+N` | Быстрый ввод (палитра действий: еда, вода, вес, давление, тренировка, заметка) |
+| `Ctrl+Shift+F` | Режим фокуса (скрыть chrome, контент по центру; `Esc` — выйти) |
+| `F1` / `Ctrl+/` | Диалог горячих клавиш |
+| `Esc` | Закрыть оверлей/палитру/switcher/выйти из фокуса |
+| `Ctrl+F` | Поиск по странице (Electron `findInPage` через IPC — план W4-14) |
+| `F11` | Полный экран (нативное меню) |
+| `↑↓` / `Home` `End` / `←→` | Навигация в списках, ленте вкладок, таб-барах (roving tabindex) |
+| `Enter` / `Space` | Активация карточки/строки/кнопки |
+| `Delete` | Удалить выбранный элемент списка (где разрешено) |
+
+- `desktop-shortcuts.ts` расширяется; существующие id сохраняются; конфликт `Ctrl+B` — по-прежнему только нативное меню; новые комбинации в e2e и unit-тестах.
+- Все новые команды дублируются в палитре (`Ctrl+Shift+T`, «Разделить», «Закрыть другие», «Режим фокуса», «Плотность», «Стекло вкл/выкл», «Тема»).
+
+#### 11.4.6. Tab switcher, контекстные меню, оверлеи
+
+- **Tab switcher (удержание `Ctrl+Tab`):** `glass/overlay` по центру (560–640px), заголовок «Вкладки», сетка/стек карточек (иконка 20, заголовок 14/700, подпись «Раздел · подраздел», бейдж pinned/dirty); выбор стрелками/мышью; отпускание `Ctrl` активирует; `Esc` отменяет. Без мини-превью (дорого) — только структура.
+- **Палитра (v2):** прежняя + секция «Вкладки» (открытые), «Недавние», поиск по данным с бейджами типа (Упражнение/Продукт/Анализ/Заметка/Задача), справа у элемента — «Открыть в новой вкладке» (Ctrl+Enter), в футере — подсказки клавиш и переключатель «только действия».
+- **Контекстные меню:** `glass/overlay`, radius 12, padding 6, item 32px, иконка 16, разделители 1px; открытие у курсора с `transform-origin`; клавиатура: ↑↓, Enter, Esc, → для подменю (если появятся).
+- **Drawer (детали):** справа 420px (min 360 / max 520), `glass/floating`, заголовок 16/700 + крестик, sticky footer действий; закрывается `Esc`/кликом по backdrop/крестиком; фокус возвращается на элемент-источник.
+- **Sheet/Dialog:** формы — по центру (480–560px), подтверждения — 400px; фокус-трап, `aria-modal`, возврат фокуса.
+- **Toast:** снизу-справа, стек 3, `glass/overlay`, иконка статуса + текст + действие, авто-скрытие 4с (hover — пауза), `aria-live="polite"`.
+
+#### 11.4.7. Персистентность, память, видимость
+
+- Ключ `he_desktop_workspace_v1` (versioned JSON): `{ version: 1, tabs: [{ id, section, subTab, title?, pinned, preview?, history: [{tab,subTab}], historyIndex, scroll }], activeTabId, split: { tabId|null, ratio }, sidebarCollapsed, recentTabs[], closedStack[] (≤20), updatedAt }`.
+- Восстановление при старте: валидация схемы; битые/неизвестные секции отбрасываются; если пусто — `[Главная]`; позиция скролла — после монтирования; `history` — через `createNavHistory`.
+- **Single active mount:** одновременно смонтированы активная вкладка (и вторая панель сплита); неактивные размонтируются, их состояние восстанавливается из существующих сторов/`sessionStorage` (заметки, черновики, выбранные фильтры — где уже есть персист). Для тяжёлых экранов (3D-анатомия, CV-видео, камера, длинные списки) при скрытии вкладки: остановка rAF/таймеров/`MediaRecorder` (hook `useDesktopPaneActive`), освобождение WebGL-контекста при размонтировании.
+- Лимит размера: workspace ≤ 32 КБ JSON (истории обрезаются до 30 записей); при QuotaExceeded — сохраняем только активную вкладку и логируем в диагностику.
+- `rememberScreen`/`space-return`: при смене пространства сохраняется активная вкладка, после возврата — она же.
+- Совместимость с deep links/уведомлениями: обработчики `applyDesktopLaunch` вызывают `workspace.openOrFocus(section, subTab)`; `he:reminder-focus` остаётся.
+
+### 11.5. Раскладка контента и экраны
+
+#### 11.5.1. Шаблоны раскладки (7)
+
+| Шаблон | Анатомия | Ширина | Где применяется |
+|---|---|---|---|
+| `overview` | PageHeader (greeting/дата + primary) → KPI-дека → 12-колоночная bento-сетка (2–3 ряда) | wide 1360 | Главная «Пульт», «Старт» новой вкладки |
+| `hub` | PageHeader (иконка/eyebrow, h1, sub, stat-чипы, действия) → сетка карточек `auto-fit minmax(300px,1fr)`; опционально «продолжить» и «последнее» | wide 1360 | Все 6 хабов, Профиль |
+| `list-detail` | Левая панель списка 320–360px (поиск, фильтры, virtual-список) + правая область детали (reading 720–760) + resizable divider; empty detail — подсказка «Выберите элемент» | fluid | Заметки (3-pane), Статьи, Библиотека упражнений, Рецепты, Каталог фармы/БАДов, Магазин, Дневник тренировок |
+| `editor` | Заголовок + sticky-тулбар (glass) + контент 760 по центру; режим фокуса; панель метаданных справа (опционально 280) | reading 760 | Заметки, Рецепты (просмотр), Статьи (reader) |
+| `analytics` | Панель фильтров (SegmentedControl периода, чипы, поиск) → KPI-ряд (3–5) → графики в карточках (2 кол. → 1) → таблица с sticky header; деталь — drawer 420 | wide 1360 | Анализы, Риски, Аналитика тренировок/питания, Фарма-отчёт, Отчёты |
+| `settings` | Левая категория-навигация 220px (sticky) + правая колонка секций 760–960 + поиск по настройкам; заголовок категории | standard 1120 | Настройки (лист/вкладка), Профиль-настройки |
+| `split` | Две панели (каждая — любой другой шаблон), divider 8px | fluid | Заметки+Календарь, Тренинг+Аналитика, два отчёта, статья+заметка |
+
+#### 11.5.2. Карта экранов (Windows-раскладка)
+
+| Экран | Шаблон | Header и главные действия | Содержимое и раскладка | Детали |
+|---|---|---|---|---|
+| **Главная «Пульт»** | overview | Приветствие + дата; primary «Записать приём пищи»; secondary «Тренировка», «Анализы» | KPI-дека: 6 карточек (кольцо ккал + макросы, белок, вода, тренировки за 7 дней, приверженность, симптомы) с sparkline/кольцом; «Сегодня» (timeline напоминаний + расписание) 7 колонок + «Быстрые действия» 5; «Питание 7 дней» (bars + белок) 7 + «Последняя тренировка» 5; «Контроль» (симптомы/взаимодействия/серия) 4 + «Продолжить» (недавние вкладки) 8 | Пустой профиль — 3 онбординг-карточки (профиль, первый приём пищи, первый замер); sheen на KPI; числа tabular |
+| **Тренинг** | hub → подстраницы | «Тренировки»; stat-чипы (неделя, объём, стрик); «Начать тренировку» | Hub bento: «Следующая тренировка» (2 кол., дата/фокус/упражнения, кнопка «Начать»), «Объём недели» (sparkline), «Последние сессии» (3 строки), «Карта нагрузки» (группы мышц, полосы), «Библиотека» (поиск); карточки-разделы: Планировщик, Дневник, Аналитика, Интеллект, Библиотека | Планировщик — list-detail/календарь; Проведение — фокус-режим (chrome скрыт, таймер крупно); Дневник — list-detail с drawer; Аналитика — analytics; Интеллект — hub→студии как сейчас |
+| **Питание** | hub → diary | «Питание»; стат «сегодня kcal/БЖУ»; primary «+ Записать приём» | Hub: кольцо ккал + макросы (слева 360) + 4 карточки-раздела; Дневник: 2 колонки — сводка/кольцо (360, sticky) + timeline приёмов пищи (карточки с фото/КБЖУ, меню) + Add Food drawer 420 (поиск/скан/фото/шаблоны); Кухня/Рецепты — list-detail; Аналитика — analytics; Знания — reading | В drawer — текущие компоненты AddFood (без переписывания логики); предупреждения и пустые состояния — честные |
+| **Анализы** | hub → analytics | «Лаборатория»; последний забор (дата, маркеры); «Добавить анализы» | Hub: 2 большие карточки (Анализы, Риски/индексы) + «Последние отклонения» (список) + «Динамика» (мини-график); Дневник: фильтры (период, группа, поиск) + таблица маркеров (значение, референс, статус-чип) + detail drawer (тренд, источники); Отчёты | Таблица с sticky header и сортировкой; статус — цвет + текст/иконка (не только цвет); графики — area/line с tooltip |
+| **Риски** | hub → analytics | «Оценка рисков»; чипы систем/механизмов; «Пересчитать» | Сводка (общий индикатор + 6 систем сеткой 3×2 с counts); карточка «Механизм-ориентированная» → рабочая область 2 колонки (вводы/результат); «Другие методы» и «Справочник» — list-detail; Отчёты | Калькуляторы — в `analytics` 2-колоночном виде; предупреждения — inline-баннеры |
+| **Фарма** | hub → list-detail | «Фармакология»; чипы (в курсе, риск, каталог); «Открыть курс» | Hub: «Активный курс» (фаза, неделя, следующая доза, прогресс-бар) широкая, «Риск-индикатор», «Калькуляторы», «Каталог»; Каталог — list-detail (поиск/фильтры слева, карточка вещества справа); Отчёт — analytics | Таблетки/дозировки — только из существующих данных; никаких новых медицинских чисел |
+| **БАДы** | hub → list-detail | «Поддержка»; чипы (приём сегодня, взаимодействия); «Дневник» | Hub: «Стек на сегодня» (timeline с временем), «Взаимодействия» (число конфликтов, список), «Каталог», «Знания»; Каталог — list-detail; Дневник — table; Отчёты | Взаимодействия — с текущими движками; пустые состояния честные |
+| **Профиль** | hub/settings | Имя, роль, пространство; кнопка «Настройки» | Header-карточка (аватар/имя/цели) + быстрые плитки (Профиль, Дневники, Отчёты, Настройки…) + «Последние изменения» | Вкладки профиля получают SegmentedTabs; настройки — settings-шаблон |
+| **Заметки** | 3-pane list-detail + editor | «Заметки»; «+ Новая»; поиск; фильтры | Папки 200px (glass-rail) + список 320px (поиск/фильтры/сортировка, virtual) + редактор (reading 760, toolbar glass: формат/напоминание/папка/экспорт) + метаданные/напоминания в drawer 360; режим фокуса | Черновик/dirty-точка вкладки; drag&drop в папки (W2-11), блокировка/шеринг — как есть |
+| **Календарь** | month/week grid + agenda | «Календарь»; переключатель Month/Week/Agenda; «+ Задача» | Слева календарь-сетка (7 колонок, ячейки 100–120px, события чипами), справа agenda 360 (сегодня/неделя, задачи с чекбоксами); quick-add popover | Выходные/сегодня — мягкая подсветка; клик по дню фильтрует agenda |
+| **Журнал** | timeline + detail | «Журнал»; фильтр по типу/периоду | Лента записей (дата/тип/сводка) 420 + детальная запись справа; пустое состояние — «Добавить запись» | Чат-коуч-заметки — как есть |
+| **AI-коуч** | split | «AI-коуч»; новый чат; история | Слева чат (720, сообщения, composer glass sticky), справа контекст-панель 360 (данные атлета, быстрые промпты, источники) | Источники ответов — ссылками (как сейчас) |
+| **Статьи** | list-detail/editor | «Статьи»; категории-чипы; поиск | Список 360 (категория, время чтения, прогресс) + reader 720–760 (типографика чтения, прогресс-бар, закладки); на ≥1440 — 2 колонки списка? нет — reader остаётся 760 | PDF/видео — как сейчас в системном/встроенном просмотрщике |
+| **Магазин** | grid + filters | «Магазин»; поиск; категории | Фильтр-рейл 240 слева + сетка карточек товаров 3–4 колонки; карточка → detail drawer/страница | Существующая логика корзины без изменений |
+| **Настройки** | settings | «Настройки»; поиск по настройкам | Категории слева 220 (Профиль, Внешний вид, Уведомления, Windows, Обновления, Данные, Приватность); справа секции 760–960; каждая секция — карточки с контролами | Сюда переезжают «Windows-версия», «Обновления», «Безопасность входа»; «Внешний вид»: тема, плотность, стекло, анимации |
+| **Старт (Ctrl+T)** | overview | Приветствие; командный триггер; недавние | Недавние вкладки/документы (карточки), быстрые действия (сетка 8), подсказки клавиш | Лёгкий экран без тяжёлых данных |
+
+#### 11.5.3. Подвкладки (`SegmentedTabs` / `UnderlineTabs`)
+
+- `SegmentedTabs` — pill-сегменты в glass-контейнере (2–5 коротких разделов: «Сегодня / Неделя / Месяц», «Дневник / Аналитика / Рецепты»): контейнер 36px, активный сегмент — `surface` + светлая кромка + мягкая тень, анимация индикатора FLIP 180ms; `role="tablist"`, стрелки ←→, `aria-selected`.
+- `UnderlineTabs` — текст 13/600 + скользящая линия 2px accent (6+ разделов или вложенные: Лаборатория — Анализы / Риски / Отчёты; Профиль — разделы).
+- Заменяют легаси-разнобой (`.tp-head`, `.labs-topnav`, `.pharma-subtabs`, `.risk-topnav`, `.nutrition-tabs-head`, `.support-topbar`) постепенно в W4-07…09; на мобильных ветках остаются прежние классы (desktop-only обёртка/стили).
+
+#### 11.5.4. Состояния
+
+- **Empty:** контурная иконка 40px в glass-круге 56px, заголовок 15/700, 1–2 строки объяснения, одно действие; без стоковых иллюстраций.
+- **Loading:** skeleton-карточки с shimmer (1.4s, 6%→10% opacity) по форме будущего контента; локальные спиннеры только для кнопок (12px).
+- **Error:** inline-баннер (danger tint, glass) с «Повторить» и «Диагностика» (открыть папку/лог); экран не падает — ErrorBoundary сохраняется.
+- **Offline/локально:** статус-пилюля в сайдбаре/футере (точка + «локально»/«синк»), не плавает поверх контента.
+- **Обновления:** floating glass-баннер под tab rail (не закрывает заголовок), прогресс-бар в панели задач остаётся.
+
+### 11.6. Компоненты и состояния (desktop design system)
+
+| Компонент | Варианты / анатомия | Состояния | A11y / клавиатура |
+|---|---|---|---|
+| `TabRail` / `TabItem` | pinned / singleton / transient / preview / dirty / overflow / dragging | rest, hover, active (капсула + световая кромка), focus-visible, dragging (ghost), disabled (n/a) | `role=tablist/tab`, `aria-selected`, `aria-controls`, `←→`, `Home/End`, `Delete`=`Ctrl+W`, `Ctrl+Shift+Tab` |
+| `TitleBar` | brand, history ←→, context crumb, command trigger, status cluster, quick add, WCO spacer | rest/hover/disabled (history) | `aria-label`, `aria-keyshortcuts`, drag/no-drag |
+| `Sidebar` | группы, item (иконка/лейбл/badge/kbd), избранное, недавние, футер, рельс | rest/hover/active (полоса+свет), focus, collapsed (тултип) | `nav`, `aria-current=page`, `title`+kbd, roving tabindex |
+| `CommandTrigger` | полный (иконка+текст+kbd), компакт (иконка+текст), иконочный | rest/hover/focus | `aria-label`, `aria-keyshortcuts=Control+K` |
+| `SegmentedTabs` / `UnderlineTabs` | 2–5 сегментов / 6+ с индикатором | rest/hover/active/focus | `tablist/tab/tabpanel`, стрелки |
+| `PageHeader` | eyebrow, h1, sub, meta-чипы, actions (primary/secondary/ghost/icon) | — | один `h1` на экран |
+| `GlassPanel` | chrome/overlay/floating; border+highlight+blur | — | fallback solid |
+| `Card` | solid, interactive, hero/KPI (sheen), inset | rest/hover (lift 1–2px, border accent), active, focus, disabled, selected | если кликабельна — button/link с `aria-label` |
+| `KpiCard` | label, value+unit, delta, sparkline/ring, sub | rest/hover (sheen), updating (count-up) | `aria-label` с полным значением; `aria-live=polite` при смене |
+| `DataTable` | sticky header, sort, row actions, density (40/32), zebra off | hover row, selected, sorted, empty, loading skeleton | `table` семантика, `aria-sort`, сортировка с клавиатуры |
+| `Drawer` / `Sheet` / `Dialog` | right 420 / center 480–560 / confirm 400 | opening (translate+fade), open, closing | focus-trap, `aria-modal`, Esc, возврат фокуса, inert фон |
+| `ContextMenu` / `Popover` / `Tooltip` | items 32px, divider, icon+kbd; tooltip 500ms | open (scale+fade, origin), hover, disabled | `role=menu/menuitem`, стрелки, Enter, Esc; tooltip `aria-describedby` |
+| `CommandPalette` v2 | секции: Вкладки, Недавние, Разделы, Действия, Данные; footer-хинты | open/close, active item, empty, loading | combobox/listbox, `aria-activedescendant` |
+| `TabSwitcher` | карточки вкладок в стекле | open/active | `role=dialog`, стрелки, Ctrl-release, Esc |
+| `SplitPane` | divider 1px + hit 8px, active-pane rim | hover/drag/reset (double-click) | `role=separator`, `aria-valuenow`, стрелки ←→ (шаг 2%), F6 |
+| `Button` / `IconButton` | primary, secondary(glass), ghost, danger, icon 32/36/40 | rest/hover/active(scale .985)/focus/disabled/loading | `aria-label` для icon; loading=`aria-busy` |
+| `Input` / `SearchField` / `Select` / `Textarea` | 36–40px, glass-подложка на хроме, solid в формах; поиск с иконкой и `Esc` | rest/hover/focus (accent ring)/error/disabled | label, `aria-invalid`, `aria-describedby` |
+| `Switch` / `Checkbox` / `Radio` / `Slider` | 36×20 switch, кастомные контролы (desktop) | rest/hover/focus/checked/disabled | `role=switch/checkbox/slider`, Space/стрелки |
+| `Badge` / `Pill` / `Kbd` / `Avatar` / `ProgressRing` / `Sparkline` / `BarChart` | статусные, счётчики, клавиши, аватары, кольца, графики | — | цвет + текст/иконка; графики — `aria-label` со сводкой |
+| `Skeleton` / `EmptyState` / `Toast` / `UpdateBanner` | см. 11.5.4 | — | `aria-busy`, `role=status`, `aria-live` |
+
+- Размеры: базовые контролы 36px, primary 40px, иконочные кнопки 32–36px; touch-док на ≤720px — 44px+.
+- Все компоненты — в `src/ui/desktop/`, классы `d-*`/`g-*`, стили — в `styles-desktop.css` (или `styles-desktop-workspace.css` при превышении 90 КБ, guard обновляется).
+- Каждый компонент покрыт Vitest (jsdom): рендер, состояния, клавиатура, ARIA (как уже сделано для `Desktop*`).
+
+### 11.7. Анимация и движение
+
+**Токены:** `--dur-1 90ms`, `--dur-2 140ms`, `--dur-3 200ms`, `--dur-4 280ms`, `--dur-5 360ms`; `--ease-out cubic-bezier(.2,.8,.2,1)`, `--ease-in-out cubic-bezier(.4,0,.2,1)`, `--ease-spring cubic-bezier(.34,1.3,.64,1)` (только индикатор вкладки/тултип/переключатель).
+
+| Объект / триггер | Свойства | Параметры | Reduced-motion |
+|---|---|---|---|
+| Активация вкладки (индикатор/капсула) | transform/opacity (FLIP), box-shadow | 200ms ease-out | мгновенно |
+| Открытие вкладки | opacity + translateY(4px) | 180ms ease-out; контент — fade 160ms | fade off |
+| Закрытие вкладки | width/opacity (короткая коллапсация) | 140ms ease-in | мгновенно |
+| Перестановка вкладок (drag) | FLIP transform | 200ms ease-out; ghost — scale 1.02, shadow | без FLIP |
+| Переключение вкладки | crossfade контента + translateY(6px) | 180ms ease-out; старый out 90ms | fade 0ms |
+| Сворачивание сайдбара | width/grid-track + labels opacity | 200ms ease-out; подписи 100ms | мгновенно |
+| Hover пунктов/карточек | background, border-color; lift translateY(-2px)+shadow | 140–160ms ease-out | только цвет |
+| Sheen (hero/KPI) | radial-gradient opacity по указателю | 160ms ease-out; rAF | off |
+| Палитра: открытие/закрытие | overlay fade 140ms; панель opacity + scale(.985→1) | 180ms ease-out (open), 110ms (close) | fade 0ms |
+| Результаты палитры при вводе | opacity 90ms | без layout-анимаций | off |
+| Tab switcher | overlay fade 150ms + карточки opacity + translateY(6px), stagger 16ms (≤6) | 180ms | fade 0ms |
+| Drawer | backdrop fade 160ms; панель translateX(24px→0)+opacity | 220ms ease-out | мгновенно |
+| Dialog | opacity + scale(.97→1) | 160ms ease-out | мгновенно |
+| Context menu / popover | opacity + scale(.96→1), origin у курсора | 120ms ease-out | мгновенно |
+| Tooltip | opacity + translateY(2px) | 120ms, задержка 450ms | мгновенно |
+| Toast | translateX(12px→0)+opacity; hover пауза авто-скрытия | 200ms ease-out | fade 0ms |
+| Skeleton shimmer | background-position/opacity | 1.4s linear infinite | off (статичный скелетон) |
+| KPI при изменении значения | count-up чисел (tabular) | 350ms ease-out, только изменившиеся | мгновенно |
+| Графики (bars/line) | height/scaleY или stroke-dashoffset | 450–500ms ease-out, stagger 20ms | мгновенно |
+| Stagger списков/карточек | opacity + translateY(6px), первые 6 элементов, шаг 24ms | 200ms | off |
+| Кнопки (press) | scale(.985) | 90ms | off |
+| Drag-разделитель split | без анимации (1:1) | — | — |
+| Восстановление сессии | без анимации контента (только chrome fade 200ms) | — | off |
+| Хрома при ресайзе окна | `is-resizing` — снять transitions/blur (если нужно по профилю) | — | — |
+
+**Правила:** анимируем только `transform`, `opacity`, `filter`, цвет/тень; не `width/height/top/left` (исключение — коллапсация вкладки/сайдбара, проверяется профилем; при просадке — замена на transform-обёртку); `will-change` только на время анимации; список stagger только для новых данных (не на каждый рендер); при `prefers-reduced-motion: reduce` и выключенных анимациях Windows — все переходы 0ms, count-up и shimmer off; нет бесконечных пульсаций/параллакса; 60 FPS на 1440×900 (e2e measure + профилировщик).
+
+### 11.8. Доступность
+
+- **Контраст:** все текстовые пары ≥ 4.5:1, крупные/UI ≥ 3:1 в dark/light/amoled; стекло проверяется по худшему случаю; тест токенов парсит CSS и считает по sRGB (как в §3.2).
+- **Клавиатура:** все функции (вкладки, сплит, switcher, палитра, drawer, меню, таблицы) доступны без мыши; видимый фокус (двойное кольцо); логичный порядок; возврат фокуса после закрытия оверлеев; `Esc` закрывает верхний слой; drag-and-drop вкладок/разделителя имеет клавиатурную альтернативу (меню «Переместить влево/вправо», стрелки на разделителе).
+- **ARIA:** `tablist/tab/tabpanel` (вкладки и подвкладки), `combobox/listbox` (палитра), `dialog aria-modal` (switcher, dialogs, drawer), `role=separator aria-valuenow` (сплит), `aria-current=page` (сайдбар), `aria-sort` (таблицы), `aria-live=polite` (toast, KPI), `aria-label` у иконочных кнопок, `lang` при смене языка.
+- **Media-предпочтения:** `prefers-reduced-motion` (11.7), `prefers-reduced-transparency: reduce` → solid, `prefers-contrast: more` → усиленные границы/текст, `forced-colors: active` → системные цвета, фокус `Highlight`.
+- **Масштаб:** 100–200% (Ctrl+ +/-, системный масштаб 125–150%): вёрстка не ломается, таб-лента скроллится, таблицы скроллятся, drawer на узком — sheet.
+- **Размеры:** 36px минимум для десктоп-контролов, 40px primary, 44px в нижнем доке (≤720px).
+- **Не только цветом:** статусы — иконка/текст + цвет; выбранная вкладка — капсула/кромка + `aria-selected`; dirty — точка + `aria-label` «есть несохранённые изменения».
+
+### 11.9. Производительность и бюджеты
+
+- **Blur:** одновременно ≤ 3 blur-области; chrome = один composited слой (title bar + tab rail), сайдбар — второй, оверлей — третий; карточки без blur; `backdrop-filter` не анимируется; при `is-resizing` — отключение blur по необходимости.
+- **Вкладки:** single active mount (плюс вторая панель сплита); неактивные тяжёлые экраны размонтированы; пауза rAF/таймеров/камеры/`MediaRecorder` через `useDesktopPaneActive`; WebGL-контексты освобождаются при unmount; предзагрузка lazy-чанков при hover/focus вкладки/пункта сайдбара.
+- **Списки:** виртуализация при > 100 строк (библиотека упражнений, рецепты, статьи, магазин, маркеры); изображения — lazy + существующий `HeroImg`/picture.
+- **Бюджеты (измерить в e2e/профиле):** shell+workspace JS ≤ 60 КБ gzip дополнительно (сейчас `DesktopChrome` 12.3 КБ gzip); `styles-desktop.css` ≤ 90 КБ raw (сейчас 44.7 КБ); переключение вкладки ≤ 120 мс (кэш) / ≤ 500 мс (lazy); 60 FPS hover/scroll/перетаскивание; RAM в покое ≤ +150 МБ к базе; отсутствие long tasks > 100 мс при переключении.
+- **Настройка:** `he_desktop_glass_v1` = `on|off|auto` (auto: off при `prefers-reduced-transparency`); `he_desktop_density_v1` = `comfortable|compact`; `he_desktop_motion_v1` = `full|reduced` (по умолчанию из системы).
+
+### 11.10. Техническая архитектура и файлы (Phase W4)
+
+**Новые модули (план):**
+
+- `src/core/desktop-workspace.ts` — типы `WorkspaceTab`, `WorkspaceState`, `SplitState`, чистые функции/редьюсеры: `createInitialWorkspace`, `openTab`, `focusTab`, `closeTab`, `closeOthers`, `closeToRight`, `reorderTab`, `pinTab`, `setTabMeta`, `navigateInTab`, `tabBack`, `tabForward`, `toggleSplit`, `closeSplit`, `setSplitRatio`, `reorderPaneTabs`, `reopenClosed`, `serializeWorkspace`, `restoreWorkspace`, `validateWorkspace`. Persistence через инъекцию storage (тесты без DOM), ключ `he_desktop_workspace_v1`.
+- `src/core/desktop-workspace-store.ts` — tiny внешний store (subscribe/getSnapshot) + `useDesktopWorkspace()` для React 18 `useSyncExternalStore`; синхронизация с `App`-роутингом.
+- `src/core/desktop-data-search.ts` (W4-14) — провайдеры поиска по данным (упражнения/продукты/анализы/заметки/задачи) с лимитами и весами; асинхронный, отменяемый.
+- `src/core/desktop-prefs.ts` — тема/плотность/стекло/анимации/фокус-режим (`he_desktop_*`), синхронизация с `data-theme`, `data-density`, `data-glass`, `data-motion`.
+- `src/ui/desktop/TabRail.tsx` — лента вкладок (drag/FLIP, pinned/preview/dirty, overflow, контекстное меню, a11y).
+- `src/ui/desktop/DesktopTabSwitcher.tsx` — `Ctrl+Tab`-оверлей.
+- `src/ui/desktop/DesktopSplitPane.tsx` — 2 панели + resizable divider + active pane + F6.
+- `src/ui/desktop/DesktopDrawer.tsx`, `DesktopSheet.tsx`, `DesktopDialog.tsx`, `DesktopContextMenu.tsx`, `DesktopTooltip.tsx` — оверлеи/меню на glass/floating.
+- `src/ui/desktop/DesktopPageHeader.tsx`, `DesktopSegmentedTabs.tsx`, `DesktopUnderlineTabs.tsx`, `DesktopKpi.tsx`, `DesktopDataTable.tsx`, `DesktopSkeleton.tsx`, `DesktopEmptyState.tsx`, `DesktopToast.tsx` (если заменит общий), `DesktopGlassToggle.tsx` — компоненты 11.6.
+- `src/ui/desktop/DesktopHome.tsx` v2 — «Пульт» на новых KPI/раскладке.
+- `src/ui/desktop/DesktopChrome.tsx` v2 — TitleBar + TabRail + Sidebar + Palette v2 + ShortcutsDialog + TabSwitcher + Split.
+- `src/ui/desktop/DesktopSidebar.tsx` v2 — избранное/недавние/поиск-pill/футер.
+- `src/ui/desktop/screens/` — desktop-хабы/лендинги: `DesktopTrainingHub.tsx`, `DesktopNutritionHub.tsx`, `DesktopLabsHub.tsx`, `DesktopRisksHub.tsx`, `DesktopPharmaHub.tsx`, `DesktopSupportHub.tsx`, `DesktopSettingsSheet.tsx`; подключаются внутри существующих экранов при `isDesktopApp()` (мобильные ветки не меняются).
+- `src/styles-desktop.css` — разделы 0–9 (токены, chrome, workspace, glass, components, screens, motion, responsive, fallback); при > 90 КБ — вынести workspace-часть в `styles-desktop-workspace.css` и расширить guard на оба файла.
+- `desktop/main.cjs` / `preload.cjs`: IPC `he:find-in-page` (опционально W4-14), события `he:window-resizing` (если нужно для blur), команды меню для вкладок/сплита (New/Close/Next/Prev Tab, Split, Reopen) — через `webContents.send('he:desktop-command')` без конфликтующих акселераторов; окно/overlay без изменений.
+
+**Интеграция в `src/App.tsx` (desktop-only ветка):**
+
+- Вынести рендер экрана в переиспользуемую функцию `renderScreenContent({ tab, subTab, screenKey, onNavigate })`, чтобы web/APK-ветка работала как сейчас, а desktop рендерил панель активной вкладки (`WorkspacePane`) с собственным `key` и onNavigate, пишущим в `navigateInTab(activeTabId, target)`.
+- Desktop: `useDesktopWorkspace()`, `DesktopChrome` получает workspace + callbacks; `handleNavigate`/deep links → `openOrFocus`; `goBack/goForward` → `tabBack/tabForward` активной вкладки; `data-desktop-tab` остаётся для e2e.
+- `NAV_TARGETS`/`resolveNavTarget` не меняются (контракт с web/APK и deep links).
+- `rememberScreen/restoreScreen` (space-return) — для desktop сохраняем активную вкладку/маршрут.
+- `slideDir`/`useSwipeTabs` — только APK, не затрагиваются.
+
+**Тесты (план):** `desktop-workspace.test.ts` (≥25: open/focus/close/reorder/pin/preview/split/history/reopen/limits/persist/restore/corrupt/version), `desktop-prefs.test.ts`, `desktop-data-search.test.ts`, UI: `desktop-tab-rail.test.tsx`, `desktop-tab-switcher.test.tsx`, `desktop-split-pane.test.tsx`, `desktop-drawer.test.tsx`, `desktop-segmented-tabs.test.tsx`, `desktop-glass-tokens.test.ts` (парсинг CSS → контраст/наличие fallback-правил); обновить `desktop-chrome`, `desktop-home`, `desktop-sidebar`, `desktop-titlebar`, `desktop-command-palette`; e2e: новые проверки (см. 11.13).
+
+**Guard `tools/he-verify/src/desktop_ci.rs`:** новые файлы/needles, требования к CSS (`.d-tab-rail`, `.d-palette-overlay`, `prefers-reduced-motion`, `prefers-reduced-transparency`, `backdrop-filter` только в chrome/overlay/floating), запрет blur на `.d-card`, наличие `aria-*`-маркеров в компонентах (по аналогии с текущими проверками), обновить fixture.
+
+### 11.11. Фазы W4 (внедрение и критерии приёмки)
+
+| ID | Приоритет | Объём | Файлы | Критерий приёмки |
+|---|---|---|---|---|
+| W4-01 | P0 | Токены v2, ambient canvas, материалы glass, fallback-режимы (`data-glass`, `prefers-reduced-transparency`, `forced-colors`) | `src/styles-desktop.css`, `desktop-prefs.ts`, тест токенов | Токены парсятся тестом, контраст ≥ AA в 3 темах; glass off даёт непрозрачный хром; скриншоты dark/light/amoled |
+| W4-02 | P0 | Модель workspace + store + пер-вкладочная история + персистентность + deep links + интеграция в `App.tsx` (desktop-only) | `desktop-workspace.ts`, store, `App.tsx`, тесты | Unit ≥ 25 зелёных; e2e: открыть 2 вкладки, переключить, закрыть, `Ctrl+Shift+T`, сохранить/восстановить после reload; web/APK-рендер не изменён |
+| W4-03 | P0 | Chrome v2: title bar + tab rail (glass), сайдбар v2 (избранное/недавние/поиск/футер), drag/pin/overflow/контекстное меню, FLIP-индикатор, адаптив 1008/721–1007/≤720 | `DesktopChrome`, `TabRail`, `DesktopSidebar`, `DesktopTitleBar`, CSS | Визуальный QA 1440/1280/1024/900/640/420; вкладки переставляются/закрываются/пинятся; e2e PASS |
+| W4-04 | P1 | Tab switcher (`Ctrl+Tab`), «Все вкладки», закрытые, клавиатурные команды вкладок | `DesktopTabSwitcher`, `desktop-shortcuts.ts`, палитра | Удержание Ctrl+Tab открывает switcher (e2e/скриншот), выбор стрелками, Esc; `Ctrl+W/Shift+T/T/Tab` работают |
+| W4-05 | P1 | Split view: 2 панели, resizable divider, drag-to-split, `Ctrl+\\`, `Ctrl+Shift+W`, F6, персист | `DesktopSplitPane`, workspace, CSS | e2e: разделить, перетащить divider (или клавиатурой), закрыть панель; состояние восстанавливается; на < 900 split недоступен |
+| W4-06 | P1 | Шаблоны/компоненты: PageHeader, Segmented/UnderlineTabs, KpiCard, DataTable, Drawer/Sheet/Dialog, ContextMenu/Tooltip, Skeleton/EmptyState, Button/Input/Switch | `src/ui/desktop/*`, CSS, тесты | Компонентные тесты (ARIA/клавиатура/состояния); визуальный QA компонентов |
+| W4-07 | P1 | Экранная волна A: «Пульт» v2, Тренинг hub, Питание (hub + diary 2 кол. + drawer) | `DesktopHome`, `DesktopTrainingHub`, `DesktopNutritionHub`, `TrainingScreen.tsx`, `NutritionScreen.tsx`, CSS | Скриншоты до/после; реальные данные/empty-state; e2e smoke PASS; мобильные ветки без изменений |
+| W4-08 | P1 | Экранная волна B: Анализы, Риски, Фарма, БАДы (hub/analytics/list-detail + drawer + подвкладки) | `Desktop*Hub`, `LabsScreen.tsx`, `RiskScreen.tsx`, `PharmaScreen_parts/index.tsx`, `SupportHomeView.tsx`, CSS | Скриншоты; реальные данные; никаких новых медицинских чисел; `verify:apk-design` OK |
+| W4-09 | P2 | Экранная волна C: Заметки 3-pane + фокус, Календарь grid+agenda, Журнал, AI-коуч split, Статьи reader, Магазин, Профиль, Настройки (settings-шаблон) | `NotesScreen.tsx`, `CalendarScreen.tsx`, `JournalScreen.tsx`, `CoachScreen.tsx`, `ArticlesScreen.tsx`, `MarketplaceScreen.tsx`, `ProfileScreen_v2.tsx`, `DesktopSettingsSheet.tsx`, CSS | Все 8 экранов в новом шаблоне; скриншоты; существующие функции сохранены (тесты экранов зелёные) |
+| W4-10 | P1 | Полировка стекла/света: palette/dialog/drawer/switcher glass, ambient, rim light, card sheen, fallbacks | CSS, компоненты | Скриншоты dark/light/amoled; glass off; reduced transparency; contrast-тест; ≤ 3 blur-слоёв |
+| W4-11 | P1 | Движение: токены, каталог 11.7, FLIP-индикатор, transition панелей, stagger, reduced-motion | CSS, `TabRail`, `DesktopChrome`, `dom` hooks | Анимации в e2e/записи; reduced-motion отключает; 60 FPS замер |
+| W4-12 | P1 | Доступность: роли, фокус-трап, клавиатурные альтернативы drag, live-regions, high contrast, 125–200% масштаб | компоненты, CSS, тесты | Ручной keyboard-only проход всех ключевых сценариев; axe/контраст-тесты; масштаб 125/150/200% без поломок |
+| W4-13 | P2 | Производительность: single active mount, пауза тяжёлых экранов, виртуализация списков, blur-бюджет, профиль RAM/FPS/чанков | `desktop-workspace-store`, экраны, CSS, отчёт | Метрики в отчёте: переключение вкладки ≤ 120/500 мс, 60 FPS, RAM ≤ +150 МБ, чанки в бюджете |
+| W4-14 | P2 | Поиск по данным в палитре + `Ctrl+F` find-in-page (IPC) | `desktop-data-search.ts`, `DesktopCommandPalette`, main/preload | Поиск находит упражнение/продукт/анализ/заметку/задачу; Ctrl+F открывает нативный поиск; тесты |
+| W4-15 | P2 | Онбординг-тур, быстрый ввод `Ctrl+Shift+N`, настройки внешнего вида (тема/плотность/стекло/анимации), «Старт»-вкладка | `DesktopOnboarding`, палитра, `desktop-prefs`, `DesktopStart` | Тур проходится с клавиатуры и закрывается; настройки сохраняются; Ctrl+Shift+N открывает быстрый ввод |
+| W4-16 | P2 | QA и выкатка: e2e-расширение, визуальная матрица, docs, guard, reviewer/verifier, release notes | `e2e/windows-desktop-smoke.mjs`, docs, guard | e2e PASS с новыми проверками; все проверки зелёные; отчёт reviewer/verifier; docs обновлены |
+
+**Порядок:** W4-01 → W4-02 → W4-03 → (W4-04 ∥ W4-06 ∥ W4-10/W4-11 каркас) → W4-05 → W4-07 → W4-08 → W4-09 → W4-12…W4-16. Каждая фаза заканчивается зелёными проверками и не ломает web/APK (verify:apk-design, их тесты).
+
+**Статус реализации (волна 31.12.2026):** W4-01, W4-02, W4-03, W4-04, W4-05, W4-14 — сделано; W4-06, W4-07, W4-08, W4-10, W4-11, W4-12, W4-13, W4-15, W4-16 — сделано на уровне ядра/лендингов/CSS/guard/e2e (визуальный QA 1440/1024/900 снят; профилирование FPS/RAM — отдельным шагом); W4-09 — частично (лист настроек; 3-pane раскладки Заметок/Календаря/Журнала/Статей и внутренние экраны остальных хабов сохранены без изменений и вынесены в следующий шаг). Подробная таблица «ID → статус → файлы/подтверждение» — `docs/WINDOWS-APP-ROADMAP.md` §0.4, описание — `docs/WINDOWS-APP.md` §2.3.
+
+### 11.12. Решения по умолчанию (чтобы не было развилок)
+
+1. **Вкладки — горизонтальные сверху (40px) под 48px title bar.** Вертикальные вкладки в сайдбаре (Arc-стиль) — возможная опция Phase 5, не в этой волне: сайдбар остаётся каталогом/избранным, а не списком открытых вкладок.
+2. **Pinned по умолчанию — только «Главная»;** остальные закрепляет пользователь (сохраняется в workspace).
+3. **Сплит — максимум 2 панели.** Больше — Phase 5.
+4. **Стекло включено по умолчанию** (dark/light), AMOLED — без ambient/минимальное; выключатель в настройках/палитре; авто-фолбэк при `prefers-reduced-transparency`, `forced-colors`, отсутствии `backdrop-filter`.
+5. **Card sheen** — только hero/KPI-карточки; off при reduced-motion/touch.
+6. **Анимации** — CSS/WAAPI + ручной FLIP; без библиотеки; при доказанной необходимости сложных переходов — `motion` (MIT) отдельным решением.
+7. **Тема** — light/dark переключатель из палитры и настроек; AMOLED — третий вариант `data-theme="amoled"`; `he_app_theme` остаётся совместимым ключом.
+8. **Плотность** — «Комфорт» по умолчанию, «Компактно» — опция (`he_desktop_density_v1`).
+9. **Зависимости** — 0 обязательных новых; `react-resizable-panels`/`@tanstack/react-virtual` допустимы только при доказанной пользе (свой код хуже/дороже), решение фиксируется в отчёте.
+10. **Порядок внедрения экранов** — сначала «Пульт» + Тренинг + Питание (W4-07), потом здоровье (W4-08), потом личное/контент (W4-09).
+11. **Web/APK-ветка `App.tsx` не переписывается**: desktop-workspace живёт в отдельном модуле/ветке, мобильный рендер сохраняет текущие `tab/subTab` и `PRIMARY_NAV`.
+12. **Релиз:** Phase 4 идёт отдельной волной(ами) после 3.0.58; каждая законченная фаза — отдельный коммит/релиз (3.0.59+), чтобы можно было откатиться.
+
+### 11.13. QA-матрица, Definition of Done и риски
+
+**Визуальная матрица (скриншоты + DOM-метрики):** экраны — Главная/Пульт, Тренинг, Питание, Анализы, Риски, Фарма, БАДы, Заметки, Календарь, Настройки, Статьи, Магазин, Профиль, Старт, Палитра, Tab switcher, Shortcuts, Drawer; ширины — 1440×900, 1280×800, 1024×768, 900×700, 768×1024, 640×760, 420×720; темы — dark, light, amoled; режимы — обычный, reduced-motion, reduced-transparency, high-contrast, стекло выкл, плотность compact, масштаб 125/150/200%. Для каждого — отсутствие overflow, контраст, размеры целей, фокус.
+
+**E2E-добавления в `e2e/windows-desktop-smoke.mjs`:**
+
+- открыть 2+ вкладки из сайдбара → `Ctrl+Tab`/`Ctrl+1..` переключает, активная вкладка имеет `aria-selected` и капсулу; закрыть `Ctrl+W`, вернуть `Ctrl+Shift+T`;
+- per-tab история: перейти внутри вкладки, `Alt+←` возвращает только её; переключение вкладок не меняет историю другой;
+- перезапуск/перезагрузка окна (или reload) → вкладки/активная/сплит восстановлены из `he_desktop_workspace_v1`;
+- сплит: `Ctrl+\\`, divider меняется клавиатурой/мышью, `Ctrl+Shift+W` закрывает панель;
+- deep link открывает/фокусирует вкладку (`labs`, `reminder`, `settings`), дублей нет;
+- glass off (`data-glass="off"`) → у хрома нет `backdrop-filter`, непрозрачный фон; reduced-motion → `animation-duration` ≈ 0;
+- палитра: прежние проверки + поиск по данным (W4-14) находит упражнение/продукт/заметку;
+- `document.documentElement.scrollWidth <= innerWidth` во всех проверенных размерах; `console errors: 0`, `page errors: 0`.
+
+**Критерии приёмки (DoD редизайна 2.0):**
+
+1. Вкладки: открытие/фокус/закрытие/закрепление/перестановка/overflow/preview/dirty; ≥ 20 unit-тестов модели; e2e-сценарии выше зелёные; сессия переживает перезапуск.
+2. Навигация: три слоя согласованы; сайдбар открывает/фокусирует вкладки; избранное/недавние работают; deep links не плодят дубли; `rememberScreen` совместим.
+3. Сплит: 2 панели, divider мышью и клавиатурой, персист, авто-выключение на узком окне.
+4. Клавиатура: полная карта 11.4.5 работает (e2e/unit), `F1` обновлён, конфликтов с нативным меню нет (`Ctrl+B` — один владелец).
+5. Экраны: все 16+ экранов из 11.5.2 в новых шаблонах; мобильные ветки не изменены; `verify:apk-design` зелёный.
+6. Стекло/свет: материалы по 11.3.2, ambient/rim/sheen по 11.3.3; ≤ 3 blur-слоёв; fallback-режимы работают; контраст-тест токенов зелёный (dark/light/amoled).
+7. Движение: каталог 11.7 реализован; reduced-motion отключает; 60 FPS на 1440×900; нет анимаций layout-свойств, кроме проверенных коллапсов.
+8. Доступность: keyboard-only проход; ARIA-роли; фокус-трап/возврат; масштаб 125–200%; reduced-transparency/contrast/forced-colors.
+9. Производительность: бюджеты 11.9 соблюдены (JS/CSS, переключение вкладки, RAM, long tasks); single active mount; тяжёлые экраны не работают в фоне.
+10. Поиск по данным + `Ctrl+F` (W4-14) работают; палитра v2 с секцией «Вкладки»/«Недавние».
+11. Настройки внешнего вида (тема/плотность/стекло/анимации) сохраняются; онбординг-тур и `Ctrl+Shift+N` работают.
+12. Проверки: `npm run type-check` (наши файлы — 0 ошибок), целевые vitest + все desktop-* (число файлов/тестов растёт), `cargo test` 40+, `verify:windows-ci` OK, `verify:apk-design` OK, prettier/diff-check чистые, production Vite build, `build-windows`, упакованный smoke PASS; reviewer P0–P3 без открытых P0/P1; verifier PASS; zero-leftovers; docs обновлены.
+13. Бюджеты: shell+workspace ≤ 60 КБ gzip доп., CSS ≤ 90 КБ raw, новых зависимостей 0 (или обоснованное решение), без регрессий времени старта/памяти.
+14. Выкатка: релиз(ы) 3.0.59+ после 3.0.58; release notes с описанием вкладок/стекла/движения; ROADMAP/доки обновлены; откат возможен (фича-флаги `he_desktop_workspace_v1`/`data-glass`/`data-motion`).
+
+**Риски и митигация:**
+
+| Риск | Влияние | Митигация |
+|---|---|---|
+| Сложность состояния вкладок + легаси-экраны (свой `subTab`, `screenKey`, `initialSubTab`) | Потеря состояния/двойные ремаунты, регрессии навигации | Чистая модель `desktop-workspace.ts` + тесты; single active mount; `renderScreenContent` без изменения экранов; e2e на глубокие переходы/историю/deep links; web/APK-ветка не трогается |
+| Память при многих вкладках и тяжёлых экранах (3D-биомеханика, CV-видео, камера) | Рост RAM, зависшие rAF/камера после закрытия вкладки | Размонтирование неактивных; hook `useDesktopPaneActive`; запрет двух тяжёлых панелей в сплите; замеры RAM |
+| Стекло: читаемость и производительность `backdrop-filter` | Плохой текст на светлом/тёмном фоне, просадка FPS | Стекло только на хроме/оверлеях; плотность ≥ 78%; ≤ 3 blur; fallback (solid) + настройка выключения; контраст-тесты; профиль |
+| Свет/анимации превращаются в «неон»/слоп | Визуальный шум, усталость | Правила 11.3.3/11.7 (≤ 2 glow, ≤ 300 мс, только обратная связь), ревью дизайна по скриншотам, reduced-motion |
+| Объём Phase 4 (16 фаз, много экранов) | Не закончить/сломать существующее | Волны по 3–5 экранов, каждая с релизом/коммитом, e2e и ревью; приоритет W4-01…W4-07; честный статус в ROADMAP |
+| Drag-and-drop вкладок/разделителя недоступен с клавиатуры | A11y-регрессия | Клавиатурные альтернативы (меню «Переместить», стрелки divider), тесты и ручной keyboard-only проход |
+| Сплит/вкладки конфликтуют с существующими глобальными модалками/оверлеями (z-index) | Перекрытия | Шкала z-index 11.3.4, стекло-оверлеи выше chrome, lock — выше всего; визуальный регресс-чек |
+| Расхождение токенов/доков с кодом | «План и продукт разошлись» | Контраст-тест парсит CSS; guard проверяет needles; docs обновляются в каждой фазе; этот раздел — источник истины для дизайна |
+
+**Итог:** §11 задаёт полный, проверяемый путь от Precision Console к рабочему пространству уровня топ-приложений: вкладки и сплит, стекло/свет, шаблоны раскладки, каталог движения, компоненты, фазы W4-01…W4-16 с критериями и e2e. Реализация — после выпуска 3.0.58; при старте первым шагом обновить статусы этого раздела и `docs/WINDOWS-APP-ROADMAP.md`.

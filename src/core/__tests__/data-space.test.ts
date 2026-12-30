@@ -86,6 +86,11 @@ describe('классификация ключей', () => {
       'he_desktop_lock_v1',
       'he_desktop_lock_throttle_v1',
       'he_desktop_nav_collapsed_v1',
+      // Precision Glass Workspace: внешность и рабочие вкладки — свойства ПК
+      'he_desktop_density_v1',
+      'he_desktop_glass_v1',
+      'he_desktop_motion_v1',
+      'he_desktop_workspace_v1',
       // Напоминания протоколов/студий/единоборств — локальные будильники устройства
       'he_protocol_reminders_v1',
       'he_protocol_reminder_ids_v1',

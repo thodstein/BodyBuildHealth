@@ -199,13 +199,164 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             ));
         }
     }
+    if let Some(ws_css) = ctx.read("src/styles-desktop-workspace.css") {
+        for raw in ["#00e68a", "#c9f73a"] {
+            if ws_css.to_lowercase().contains(raw) {
+                ctx.fail(format!(
+                    "styles-desktop-workspace.css: сырой акцент {raw} вне var()"
+                ));
+            }
+        }
+        for needle in [
+            ".d-tab-rail",
+            ".d-ambient",
+            ".d-split",
+            ".d-split-divider",
+            ".d-palette-overlay",
+            ".d-switcher",
+            ".d-drawer",
+            ".d-sheet",
+            ".d-context-menu",
+            ".d-hub",
+            ".d-hub-card",
+            ".d-start",
+            ".d-page-header",
+            ".d-kpi2",
+            ".d-seg",
+            ".d-utabs",
+            ".d-findbar",
+            "--g-chrome-bg",
+            "--g-overlay-bg",
+            "--g-floating-bg",
+            "--g-ambient-1",
+            "--elev-4",
+            "--glow-accent",
+            "--dur-3",
+            "--ease-out",
+            "--d-top-h: 88px",
+            "--d-rail-h: 40px",
+            "prefers-reduced-motion",
+            "prefers-reduced-transparency",
+            "forced-colors: active",
+            "prefers-contrast: more",
+            "data-glass='off'",
+            "data-density='compact'",
+            "data-motion='reduced'",
+            "backdrop-filter",
+        ] {
+            if !ws_css.contains(needle) {
+                ctx.fail(format!(
+                    "styles-desktop-workspace.css: нет «{needle}» (Precision Glass Workspace)"
+                ));
+            }
+        }
+        if ws_css.contains("@keyframes") {
+            ctx.fail("styles-desktop-workspace.css: @keyframes запрещены (бесконечные пульсации)");
+        }
+        let unscoped = desktop_css_unscoped_selectors(&ws_css);
+        if !unscoped.is_empty() {
+            ctx.fail(format!(
+                "styles-desktop-workspace.css: {} селектор(ов) без html.app-desktop — {}",
+                unscoped.len(),
+                unscoped.join(" | ")
+            ));
+        }
+        // Blur-бюджет: backdrop-filter с blur() только у оверлеев (палитра,
+        // switcher, drawer, sheet, dialog, context menu, findbar), не у карточек/хрома.
+        let stripped = js_re(r"(?s)/\*.*?\*/")
+            .replace_all(&ws_css, " ")
+            .into_owned();
+        for chunk in stripped.split('}') {
+            if let Some(open) = chunk.rfind('{') {
+                let selector = chunk[..open].trim();
+                let body = &chunk[open + 1..];
+                if body.contains("backdrop-filter") && body.contains("blur(") {
+                    let allowed = [
+                        "d-palette",
+                        "d-dialog",
+                        "d-switcher",
+                        "d-drawer",
+                        "d-sheet",
+                        "d-context-menu",
+                        "d-findbar",
+                        "d-overlay",
+                    ];
+                    if !allowed.iter().any(|token| selector.contains(token)) {
+                        ctx.fail(format!(
+                            "styles-desktop-workspace.css: backdrop-filter вне оверлеев — {}",
+                            selector
+                                .split_whitespace()
+                                .take(8)
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    if let Some(tab_rail) = ctx.read("src/ui/desktop/DesktopTabRail.tsx") {
+        for needle in [
+            "role=\"tablist\"",
+            "role=\"tab\"",
+            "aria-selected",
+            "aria-keyshortcuts",
+            "onDragStart",
+            "onContextMenu",
+            "d-tab-rail",
+        ] {
+            if !tab_rail.contains(needle) {
+                ctx.fail(format!("DesktopTabRail.tsx: нет «{needle}»"));
+            }
+        }
+    }
+    if let Some(switcher) = ctx.read("src/ui/desktop/DesktopTabSwitcher.tsx") {
+        for needle in [
+            "role=\"dialog\"",
+            "aria-modal=\"true\"",
+            "role=\"listbox\"",
+            "aria-selected",
+            "aria-activedescendant",
+        ] {
+            if !switcher.contains(needle) {
+                ctx.fail(format!("DesktopTabSwitcher.tsx: нет «{needle}»"));
+            }
+        }
+    }
+    if let Some(split_pane) = ctx.read("src/ui/desktop/DesktopSplitPane.tsx") {
+        for needle in [
+            "role=\"separator\"",
+            "aria-orientation=\"vertical\"",
+            "aria-valuenow",
+            "aria-valuemin",
+            "aria-valuemax",
+            "d-split-divider",
+        ] {
+            if !split_pane.contains(needle) {
+                ctx.fail(format!("DesktopSplitPane.tsx: нет «{needle}»"));
+            }
+        }
+    }
+    if let Some(workspace_root) = ctx.read("src/ui/desktop/DesktopWorkspaceRoot.tsx") {
+        for needle in [
+            "useDesktopWorkspace",
+            "DesktopSplitPane",
+            "DesktopStart",
+            "d-workspace",
+        ] {
+            if !workspace_root.contains(needle) {
+                ctx.fail(format!("DesktopWorkspaceRoot.tsx: нет «{needle}»"));
+            }
+        }
+    }
     if let Some(app_tsx) = ctx.read("src/App.tsx") {
         for needle in [
             "DesktopChrome",
-            "desktop-nav-history",
+            "DesktopWorkspaceRoot",
+            "DesktopHubLanding",
+            "desktop-workspace-store",
+            "workspaceActions",
             "data-desktop-tab",
-            "desktopBack",
-            "desktopForward",
         ] {
             if !app_tsx.contains(needle) {
                 ctx.fail(format!("src/App.tsx: нет «{needle}» (Windows-оболочка)"));
@@ -231,6 +382,22 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             || main_tsx.contains("import './core/desktop-shell'")
         {
             ctx.fail("src/main.tsx: desktop-shell импортирован статически (попадёт в APK/iOS/web)");
+        }
+        if !main_tsx.contains("import('./styles-desktop-workspace.css')") {
+            ctx.fail("src/main.tsx: нет динамического import('./styles-desktop-workspace.css')");
+        }
+        if main_tsx.contains("import './styles-desktop-workspace.css'") {
+            ctx.fail(
+                "src/main.tsx: styles-desktop-workspace.css импортирован статически (попадёт в APK/iOS/web)",
+            );
+        }
+        if !main_tsx.contains("import('./core/desktop-prefs')") {
+            ctx.fail("src/main.tsx: нет динамического import('./core/desktop-prefs')");
+        }
+        if main_tsx.contains("from './core/desktop-prefs'")
+            || main_tsx.contains("import './core/desktop-prefs'")
+        {
+            ctx.fail("src/main.tsx: desktop-prefs импортирован статически (попадёт в APK/iOS/web)");
         }
     }
 
@@ -371,6 +538,89 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         ),
         ("src/ui/desktop/DesktopHome.tsx", "«Пульт» Windows"),
         ("src/ui/desktop/DesktopIcons.tsx", "иконки Windows-оболочки"),
+        (
+            "src/core/desktop-workspace.ts",
+            "модель рабочего пространства Windows (вкладки/сплит)",
+        ),
+        (
+            "src/core/desktop-workspace-store.ts",
+            "store рабочего пространства Windows",
+        ),
+        (
+            "src/core/desktop-prefs.ts",
+            "настройки внешности Windows (тема/плотность/стекло/движение)",
+        ),
+        (
+            "src/core/desktop-data-search.ts",
+            "поиск по данным в Windows-палитре",
+        ),
+        (
+            "src/styles-desktop-workspace.css",
+            "desktop-стили Precision Glass Workspace",
+        ),
+        ("src/ui/desktop/DesktopTabRail.tsx", "лента вкладок Windows"),
+        (
+            "src/ui/desktop/DesktopTabSwitcher.tsx",
+            "switcher вкладок Ctrl+Tab",
+        ),
+        (
+            "src/ui/desktop/DesktopSplitPane.tsx",
+            "сплит панелей Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopWorkspaceRoot.tsx",
+            "корень рабочего пространства Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopHubLanding.tsx",
+            "лендинги хабов Windows",
+        ),
+        ("src/ui/desktop/DesktopPageHeader.tsx", "PageHeader Windows"),
+        (
+            "src/ui/desktop/DesktopSegmentedTabs.tsx",
+            "SegmentedTabs Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopUnderlineTabs.tsx",
+            "UnderlineTabs Windows",
+        ),
+        ("src/ui/desktop/DesktopKpiCard.tsx", "KpiCard Windows"),
+        ("src/ui/desktop/DesktopDrawer.tsx", "Drawer Windows"),
+        ("src/ui/desktop/DesktopSkeleton.tsx", "Skeleton Windows"),
+        ("src/ui/desktop/DesktopEmptyState.tsx", "EmptyState Windows"),
+        ("src/ui/desktop/DesktopStart.tsx", "вкладка «Старт» Windows"),
+        (
+            "src/ui/desktop/DesktopSettingsSheet.tsx",
+            "лист настроек Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopFindBar.tsx",
+            "поиск по странице Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopHubTraining.tsx",
+            "хаб Тренинг Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopHubNutrition.tsx",
+            "хаб Питание Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopHubLabs.tsx",
+            "хаб Анализы Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopHubRisks.tsx",
+            "хаб Риски Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopHubPharma.tsx",
+            "хаб Фарма Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopHubSupport.tsx",
+            "хаб БАДы Windows",
+        ),
         ("src/styles-desktop.css", "desktop-стили экранов"),
         ("desktop/main.cjs", "main-процесс Electron"),
         ("desktop/preload.cjs", "preload с мостом window.heDesktop"),
@@ -416,6 +666,11 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "he:system-lock",
             "he:lock-now",
             "he:toggle-nav",
+            "he:find-in-page",
+            "he:stop-find-in-page",
+            "found-in-page",
+            "findInPage",
+            "stopFindInPage",
             "CmdOrCtrl+B",
             "he:get-desktop-settings",
             "he:set-desktop-settings",
@@ -482,6 +737,9 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "consumeDeepLink",
             "onDeepLink",
             "onToggleNav",
+            "findInPage",
+            "stopFindInPage",
+            "he:found-in-page",
             "getDesktopSettings",
             "setDesktopSettings",
             "setWakeLock",
@@ -769,6 +1027,7 @@ mod tests {
         temp_fixture(&[
             ".github/workflows/windows-build.yml",
             "src/styles-desktop.css",
+            "src/styles-desktop-workspace.css",
             "src/main.tsx",
             "src/App.tsx",
             "src/core/desktop-shell.ts",
@@ -777,6 +1036,10 @@ mod tests {
             "src/core/desktop-shortcuts.ts",
             "src/core/desktop-nav-history.ts",
             "src/core/desktop-home-data.ts",
+            "src/core/desktop-workspace.ts",
+            "src/core/desktop-workspace-store.ts",
+            "src/core/desktop-prefs.ts",
+            "src/core/desktop-data-search.ts",
             "src/ui/desktop/DesktopWindowsCard.tsx",
             "src/ui/desktop/DesktopSecurityCard.tsx",
             "src/ui/desktop/DesktopUpdateCard.tsx",
@@ -788,6 +1051,27 @@ mod tests {
             "src/ui/desktop/DesktopShortcutsDialog.tsx",
             "src/ui/desktop/DesktopHome.tsx",
             "src/ui/desktop/DesktopIcons.tsx",
+            "src/ui/desktop/DesktopTabRail.tsx",
+            "src/ui/desktop/DesktopTabSwitcher.tsx",
+            "src/ui/desktop/DesktopSplitPane.tsx",
+            "src/ui/desktop/DesktopWorkspaceRoot.tsx",
+            "src/ui/desktop/DesktopHubLanding.tsx",
+            "src/ui/desktop/DesktopPageHeader.tsx",
+            "src/ui/desktop/DesktopSegmentedTabs.tsx",
+            "src/ui/desktop/DesktopUnderlineTabs.tsx",
+            "src/ui/desktop/DesktopKpiCard.tsx",
+            "src/ui/desktop/DesktopDrawer.tsx",
+            "src/ui/desktop/DesktopSkeleton.tsx",
+            "src/ui/desktop/DesktopEmptyState.tsx",
+            "src/ui/desktop/DesktopStart.tsx",
+            "src/ui/desktop/DesktopSettingsSheet.tsx",
+            "src/ui/desktop/DesktopFindBar.tsx",
+            "src/ui/desktop/screens/DesktopHubTraining.tsx",
+            "src/ui/desktop/screens/DesktopHubNutrition.tsx",
+            "src/ui/desktop/screens/DesktopHubLabs.tsx",
+            "src/ui/desktop/screens/DesktopHubRisks.tsx",
+            "src/ui/desktop/screens/DesktopHubPharma.tsx",
+            "src/ui/desktop/screens/DesktopHubSupport.tsx",
             "desktop/main.cjs",
             "desktop/preload.cjs",
             "desktop/windows-shell.cjs",
@@ -990,6 +1274,99 @@ mod tests {
                 .iter()
                 .any(|f| f.contains("ослаблена изоляция") || f.contains("nodeIntegration")),
             "expected isolation failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_workspace_css_unscoped_selector_fails() {
+        let dir = windows_fixture();
+        let css = dir.join("src/styles-desktop-workspace.css");
+        let text = fs::read_to_string(&css).expect("read");
+        fs::write(css, format!("{text}\n.d-card {{ color: red; }}\n")).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("styles-desktop-workspace.css")
+                    && f.contains("без html.app-desktop")),
+            "expected workspace unscoped selector failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_workspace_css_blur_on_card_fails() {
+        let dir = windows_fixture();
+        let css = dir.join("src/styles-desktop-workspace.css");
+        let text = fs::read_to_string(&css).expect("read");
+        fs::write(
+            css,
+            format!("{text}\nhtml.app-desktop .d-hub-card {{ backdrop-filter: blur(10px); }}\n"),
+        )
+        .expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("backdrop-filter вне оверлеев")),
+            "expected blur budget failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_workspace_css_keyframes_fails() {
+        let dir = windows_fixture();
+        let css = dir.join("src/styles-desktop-workspace.css");
+        let text = fs::read_to_string(&css).expect("read");
+        fs::write(
+            css,
+            format!(
+                "{text}\n@keyframes he-pulse {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}\n"
+            ),
+        )
+        .expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("@keyframes запрещены")),
+            "expected keyframes failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_workspace_css_static_import_fails() {
+        let dir = windows_fixture();
+        let main = dir.join("src/main.tsx");
+        let text = fs::read_to_string(&main).expect("read");
+        fs::write(
+            main,
+            format!("{text}\nimport './styles-desktop-workspace.css';\n"),
+        )
+        .expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("styles-desktop-workspace.css") && f.contains("статически")),
+            "expected workspace CSS static import failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn app_without_workspace_root_fails() {
+        let dir = windows_fixture();
+        let app = dir.join("src/App.tsx");
+        let text = fs::read_to_string(&app).expect("read");
+        let patched = text.replace("DesktopWorkspaceRoot", "RemovedWorkspaceRoot");
+        assert!(patched != text, "fixture must contain DesktopWorkspaceRoot");
+        fs::write(app, patched).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("DesktopWorkspaceRoot")),
+            "expected DesktopWorkspaceRoot failure, got {fails:#?}"
         );
     }
 

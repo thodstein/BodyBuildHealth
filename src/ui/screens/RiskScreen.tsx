@@ -125,6 +125,18 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
     if (initialSubTab === 'reports') {
       setMainTab('info');
       setSubTab('reports');
+    } else if (initialSubTab === 'calculations') {
+      // Windows-хаб: карточка «Механизм-ориентированная».
+      setMainTab('calculations');
+      setSubTab('overview');
+    } else if (initialSubTab === 'clinical') {
+      setMainTab('clinical');
+      setSubTab('clinical');
+    } else if (initialSubTab === 'info') {
+      setMainTab('info');
+      setSubTab('info');
+    } else if (initialSubTab === 'tz_spec') {
+      setMainTab('tz_spec');
     }
   }, [initialSubTab]);
   const [calcPage, setCalcPage] = useState<'hero' | 'basic' | 'montecarlo' | 'mdss' | 'clinical'>('hero');

@@ -862,6 +862,25 @@ export const TrainingScreen: React.FC<{
       setPage('tabs');
       setTab('mytraining');
     } else if (
+      initialSubTab === 'library' ||
+      initialSubTab === 'programs' ||
+      initialSubTab === 'methods' ||
+      initialSubTab === 'exercises'
+    ) {
+      // Windows-хаб: карточка «Библиотека» открывает соответствующий раздел зоны.
+      setZone('library');
+      setPage('tabs');
+      setTab(initialSubTab);
+    } else if (initialSubTab === 'intelligence') {
+      // Windows-хаб: «Интеллект тренировки» → Студия нагрузки (переключение студий внутри).
+      setZone('calculators');
+      setPage('tabs');
+      setTab('load_studio');
+    } else if (initialSubTab === 'planner') {
+      // Windows-хаб: «Планировщик» → выбор трека/конструктор.
+      setZone('planner');
+      setPage('planning');
+    } else if (
       initialSubTab &&
       resolveStudioTarget(initialSubTab) &&
       !resolveStudioTarget(initialSubTab)!.frozen &&

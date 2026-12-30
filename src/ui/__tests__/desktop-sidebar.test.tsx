@@ -207,4 +207,68 @@ describe('DesktopSidebar', () => {
     expect(container.querySelector('.d-nav-group-title')?.textContent).toBe('Прочее');
     expect(container.querySelector('.nav-btn .d-nav-label')?.textContent).toBe('Главная');
   });
+
+  it('10. v2: поиск-пилюля палитры, избранное, недавние и мини-профиль', () => {
+    const onOpenPalette = vi.fn();
+    const onSelectRoute = vi.fn();
+    const onProfile = vi.fn();
+    const { container } = renderSidebar({
+      onOpenPalette,
+      favorites: [{ route: { tab: 'labs', subTab: 'diary' }, label: 'Анализы' }],
+      recent: [
+        { route: { tab: 'training', subTab: null }, label: 'Тренинг' },
+        { route: { tab: 'notes', subTab: null }, label: 'Заметки' },
+      ],
+      onSelectRoute,
+      profile: { name: 'Алексей', caption: 'Профиль', onOpen: onProfile },
+      statusText: 'v3.0.58 · локально',
+    });
+    const pill = container.querySelector('.d-side-palette') as HTMLElement;
+    expect(pill.getAttribute('aria-keyshortcuts')).toBe('Control+K');
+    expect(pill.querySelector('.d-side-palette-kbd')?.textContent).toBe('Ctrl K');
+    fireEvent.click(pill);
+    expect(onOpenPalette).toHaveBeenCalledTimes(1);
+    // Дополнительные ссылки не попадают в .nav-btn (контракт существующих тестов).
+    expect(container.querySelectorAll('.d-sidebar-scroll .nav-btn').length).toBe(5);
+    const fav = container.querySelector('[data-side-section="favorites"] .d-side-link') as HTMLElement;
+    expect(fav.getAttribute('data-route-tab')).toBe('labs');
+    expect(fav.textContent).toContain('Анализы');
+    fireEvent.click(fav);
+    expect(onSelectRoute).toHaveBeenLastCalledWith({ tab: 'labs', subTab: 'diary' });
+    const recent = container.querySelectorAll('[data-side-section="recent"] .d-side-link');
+    expect(recent).toHaveLength(2);
+    fireEvent.click(recent[1]);
+    expect(onSelectRoute).toHaveBeenLastCalledWith({ tab: 'notes', subTab: null });
+    const profile = container.querySelector('.d-side-profile') as HTMLElement;
+    expect(profile.querySelector('.d-side-avatar')?.textContent).toBe('А');
+    expect(profile.querySelector('.d-side-profile-name')?.textContent).toBe('Алексей');
+    fireEvent.click(profile);
+    expect(onProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('11. v2: без новых пропсов сайдбар не рендерит пилюлю/секции/профиль', () => {
+    const { container } = renderSidebar();
+    expect(container.querySelector('.d-side-palette')).toBeNull();
+    expect(container.querySelector('.d-side-section')).toBeNull();
+    expect(container.querySelector('.d-side-profile')).toBeNull();
+  });
+
+  it('12. активный пункт прокручивается в зону видимости списка', () => {
+    const scrollSpy = vi.fn();
+    let scrolledTarget: unknown = null;
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolledTarget = this;
+      scrollSpy({ block: 'nearest' });
+    };
+    try {
+      renderSidebar({ activeTab: 'notes' });
+      const active = document.querySelector('.nav-btn[data-tab="notes"]') as HTMLElement;
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(scrolledTarget).toBe(active);
+      expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest' });
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
 });

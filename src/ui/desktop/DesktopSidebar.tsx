@@ -1,14 +1,15 @@
 /**
- * DesktopSidebar.tsx — глобальная навигация Windows-версии (Precision Console).
- *
- * Группы разделов + футер (вторичные кнопки и строка статуса). Сворачивание
- * в иконочный рельс делает внешний класс на <html> (core/desktop-shell.ts),
- * поэтому переключателя внутри нет. Первый <span> в .nav-btn — всегда
- * .d-nav-label (его скрывает CSS в свёрнутом виде).
+ * DesktopSidebar.tsx — глобальная навигация Windows-версии (Precision Glass
+ * Workspace §11.4.1): каталог разделов (4 группы), поиск-пилюля (палитра
+ * Ctrl+K), избранное, недавние, футер (вторичные кнопки, мини-профиль и
+ * строка статуса). Сворачивание в иконочный рельс делает внешний класс на
+ * <html> (core/desktop-shell.ts), поэтому переключателя внутри нет. Первый
+ * <span> в .nav-btn — всегда .d-nav-label (его скрывает CSS в свёрнутом виде).
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { pick, useLocale } from '../../data/interactions-labels';
+import type { WorkspaceRoute } from '../../core/desktop-workspace';
 import { DesktopIcon, type DesktopIconName } from './DesktopIcons';
 
 export interface DesktopNavItem {
@@ -28,12 +29,27 @@ export interface DesktopNavGroup {
   items: DesktopNavItem[];
 }
 
+export interface DesktopSidebarRouteLink {
+  route: WorkspaceRoute;
+  label: string;
+}
+
 export interface DesktopSidebarProps {
   groups: DesktopNavGroup[];
   footerItems?: DesktopNavItem[];
   activeTab: string;
   onSelect: (target: string) => void;
   statusText?: string;
+  /** Строка-пилюля «Поиск и команды» вверху сайдбара (открывает палитру). */
+  onOpenPalette?: () => void;
+  paletteLabel?: string;
+  /** Избранные маршруты (★). */
+  favorites?: DesktopSidebarRouteLink[];
+  /** Недавние маршруты. */
+  recent?: DesktopSidebarRouteLink[];
+  onSelectRoute?: (route: WorkspaceRoute) => void;
+  /** Мини-профиль в футере над статусом. */
+  profile?: { name: string; caption?: string; onOpen: () => void };
 }
 
 function localizedText(locale: 'ru' | 'en', ru: string, en?: string): string {
@@ -53,9 +69,33 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   activeTab,
   onSelect,
   statusText,
+  onOpenPalette,
+  paletteLabel,
+  favorites,
+  recent,
+  onSelectRoute,
+  profile,
 }) => {
   const locale = useLocale();
   const secondaryItems = footerItems ?? [];
+  const favoriteItems = favorites ?? [];
+  const recentItems = recent ?? [];
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Активный пункт всегда в зоне видимости списка (при длинном «Личном» и
+  // высокой шапке футера).
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root) return;
+    const active = root.querySelector<HTMLElement>('.nav-btn.active');
+    if (active && typeof active.scrollIntoView === 'function') {
+      try {
+        active.scrollIntoView({ block: 'nearest' });
+      } catch {
+        /* среда без поддержки опций scrollIntoView */
+      }
+    }
+  }, [activeTab]);
 
   const renderItem = (item: DesktopNavItem, secondary: boolean) => {
     const label = localizedText(locale, item.label, item.labelEn);
@@ -88,22 +128,85 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     );
   };
 
+  const renderRouteLink = (link: DesktopSidebarRouteLink, index: number, kind: 'fav' | 'recent') => {
+    const key = `${kind}:${link.route.tab}|${link.route.subTab ?? ''}:${index}`;
+    return (
+      <button
+        key={key}
+        type="button"
+        className="d-side-link"
+        data-route-tab={link.route.tab}
+        data-route-sub={link.route.subTab ?? ''}
+        title={link.label}
+        onClick={() => onSelectRoute?.(link.route)}
+      >
+        <span className="d-side-link-dot" aria-hidden="true" />
+        <span className="d-side-link-label">{link.label}</span>
+      </button>
+    );
+  };
+
   return (
     <nav
       className="tabs d-sidebar"
       id="desktop-global-nav"
       aria-label={pick(locale, 'Основная навигация', 'Main navigation')}
     >
-      <div className="d-sidebar-scroll">
+      <div className="d-sidebar-scroll" ref={scrollRef}>
+        {onOpenPalette ? (
+          <button
+            type="button"
+            className="d-side-palette"
+            data-act="open-palette"
+            onClick={onOpenPalette}
+            aria-label={paletteLabel || pick(locale, 'Поиск и команды', 'Search and commands')}
+            aria-keyshortcuts="Control+K"
+          >
+            <DesktopIcon name="search" size={15} className="d-side-palette-icon" />
+            <span className="d-side-palette-label">
+              {paletteLabel || pick(locale, 'Поиск и команды', 'Search and commands')}
+            </span>
+            <kbd className="d-side-palette-kbd">Ctrl K</kbd>
+          </button>
+        ) : null}
         {groups.map((group) => (
           <div className="d-nav-group" key={group.id}>
             <div className="d-nav-group-title">{localizedText(locale, group.title, group.titleEn)}</div>
             {group.items.map((item) => renderItem(item, false))}
           </div>
         ))}
+        {favoriteItems.length > 0 ? (
+          <div className="d-nav-group d-side-section" data-side-section="favorites">
+            <div className="d-nav-group-title">{pick(locale, 'Избранное', 'Favorites')}</div>
+            {favoriteItems.map((link, index) => renderRouteLink(link, index, 'fav'))}
+          </div>
+        ) : null}
+        {recentItems.length > 0 ? (
+          <div className="d-nav-group d-side-section" data-side-section="recent">
+            <div className="d-nav-group-title">{pick(locale, 'Недавние', 'Recent')}</div>
+            {recentItems.map((link, index) => renderRouteLink(link, index, 'recent'))}
+          </div>
+        ) : null}
       </div>
       <div className="d-sidebar-foot">
         {secondaryItems.map((item) => renderItem(item, true))}
+        {profile ? (
+          <button
+            type="button"
+            className="d-side-profile"
+            data-act="open-profile"
+            onClick={profile.onOpen}
+            title={profile.name}
+          >
+            <span className="d-side-avatar" aria-hidden="true">
+              {profile.name.trim().slice(0, 1).toUpperCase() || 'A'}
+            </span>
+            <span className="d-side-profile-text">
+              <span className="d-side-profile-name">{profile.name}</span>
+              {profile.caption ? <span className="d-side-profile-caption">{profile.caption}</span> : null}
+            </span>
+          </button>
+        ) : null}
         {statusText ? (
           <div className="d-sidebar-status" title={statusText}>
             {statusText}

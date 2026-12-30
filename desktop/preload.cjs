@@ -48,6 +48,82 @@ function subscribe(channel, callback) {
   };
 }
 
+// Поиск по странице (Ctrl+F): main вызывает webContents.findInPage и присылает
+// результаты из события `found-in-page`. Запросы сопоставляем по requestId,
+// который вернул main (он же requestId события Electron).
+const FIND_IN_PAGE_TIMEOUT_MS = 1500;
+const FIND_EARLY_RESULTS_MAX = 32;
+let findRequestSeq = 0;
+const pendingFindRequests = new Map();
+const earlyFindResults = new Map();
+
+function settleFindRequest(requestId, result) {
+  const pending = pendingFindRequests.get(requestId);
+  if (pending) {
+    pendingFindRequests.delete(requestId);
+    clearTimeout(pending.timer);
+    pending.resolve(result);
+    return;
+  }
+  if (earlyFindResults.size >= FIND_EARLY_RESULTS_MAX) {
+    const oldest = earlyFindResults.keys().next().value;
+    if (oldest !== undefined) earlyFindResults.delete(oldest);
+  }
+  earlyFindResults.set(requestId, result);
+}
+
+ipcRenderer.on('he:found-in-page', (_event, payload) => {
+  try {
+    if (!payload || typeof payload !== 'object') return;
+    if (typeof payload.requestId !== 'number' || !Number.isFinite(payload.requestId)) return;
+    const matches = Number(payload.matches);
+    const activeMatchOrdinal = Number(payload.activeMatchOrdinal);
+    settleFindRequest(payload.requestId, {
+      matches: Number.isFinite(matches) && matches > 0 ? Math.floor(matches) : 0,
+      activeMatchOrdinal:
+        Number.isFinite(activeMatchOrdinal) && activeMatchOrdinal > 0 ? Math.floor(activeMatchOrdinal) : 0,
+    });
+  } catch {
+    /* ignore */
+  }
+});
+
+async function findInPage(text, options) {
+  if (typeof text !== 'string' || text.trim().length === 0) return null;
+  const requestId = ++findRequestSeq;
+  const forward = !(options && options.forward === false);
+  const findNext = Boolean(options && options.findNext === true);
+  try {
+    const response = await ipcRenderer.invoke('he:find-in-page', { requestId, text, forward, findNext });
+    if (!response || typeof response !== 'object') return null;
+    if (typeof response.requestId !== 'number' || !Number.isFinite(response.requestId)) return null;
+    const electronRequestId = response.requestId;
+    const early = earlyFindResults.get(electronRequestId);
+    if (early) {
+      earlyFindResults.delete(electronRequestId);
+      return { matches: early.matches, activeMatchOrdinal: early.activeMatchOrdinal };
+    }
+    return await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pendingFindRequests.delete(electronRequestId);
+        resolve(null);
+      }, FIND_IN_PAGE_TIMEOUT_MS);
+      pendingFindRequests.set(electronRequestId, { resolve, timer });
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function stopFindInPage(action) {
+  const validAction = action === 'keepSelection' || action === 'activateSelection' ? action : 'clearSelection';
+  try {
+    return (await ipcRenderer.invoke('he:stop-find-in-page', validAction)) === true;
+  } catch {
+    return false;
+  }
+}
+
 contextBridge.exposeInMainWorld('heDesktop', {
   isDesktop: true,
   platform: info.platform,
@@ -117,4 +193,6 @@ contextBridge.exposeInMainWorld('heDesktop', {
       wavBase64: String(wavBase64 ?? ''),
       lang: String(lang ?? ''),
     }),
+  findInPage: (text, options) => findInPage(text, options),
+  stopFindInPage: (action) => stopFindInPage(action),
 });

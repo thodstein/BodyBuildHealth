@@ -1,0 +1,526 @@
+/**
+ * desktop-settings-sheet.test.tsx — лист настроек Windows-оболочки:
+ * закрытый → null; заголовок/eyebrow/категории/aria и фокус на закрытии;
+ * переключение категорий и карточки; сегменты внешнего вида → setDesktopPrefs
+ * и атрибуты <html>; маршруты «Данные»/«О приложении»; фолбэк версии;
+ * Escape/подложка/крестик → onClose; фокус-трап, возврат фокуса и блокировка
+ * прокрутки body; стрелки/Home/End на навигации; EN-локаль.
+ */
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+
+const bridge = vi.hoisted(() => ({
+  desktopInfoSync: vi.fn(),
+}));
+
+vi.mock('../../core/desktop-bridge', () => bridge);
+
+vi.mock('../desktop/DesktopWindowsCard', () => ({
+  DesktopWindowsCard: () => React.createElement('div', { 'data-testid': 'mock-windows-card' }, 'Windows card'),
+  default: () => React.createElement('div', { 'data-testid': 'mock-windows-card' }, 'Windows card'),
+}));
+
+vi.mock('../desktop/DesktopUpdateCard', () => ({
+  DesktopUpdateCard: () => React.createElement('div', { 'data-testid': 'mock-updates-card' }, 'Updates card'),
+  default: () => React.createElement('div', { 'data-testid': 'mock-updates-card' }, 'Updates card'),
+}));
+
+vi.mock('../desktop/DesktopSecurityCard', () => ({
+  DesktopSecurityCard: () => React.createElement('div', { 'data-testid': 'mock-security-card' }, 'Security card'),
+  default: () => React.createElement('div', { 'data-testid': 'mock-security-card' }, 'Security card'),
+}));
+
+import { DESKTOP_PREFS_KEYS, resetDesktopPrefsForTests } from '../../core/desktop-prefs';
+import { setLocale } from '../../data/interactions-labels';
+import { DesktopSettingsSheet, type DesktopSettingsSheetProps } from '../desktop/DesktopSettingsSheet';
+
+const HTML_PREF_ATTRS = ['data-theme', 'data-density', 'data-glass', 'data-motion'] as const;
+
+function clearHtmlPrefAttrs(): void {
+  for (const attr of HTML_PREF_ATTRS) document.documentElement.removeAttribute(attr);
+}
+
+function renderSheet(overrides: Partial<DesktopSettingsSheetProps> = {}) {
+  const props: DesktopSettingsSheetProps = {
+    open: true,
+    onClose: vi.fn(),
+    onOpenRoute: vi.fn(),
+    onOpenShortcuts: vi.fn(),
+    ...overrides,
+  };
+  const view = render(<DesktopSettingsSheet {...props} />);
+  return { ...view, props };
+}
+
+beforeEach(() => {
+  setLocale('ru');
+  resetDesktopPrefsForTests();
+  localStorage.clear();
+  document.body.style.overflow = '';
+  clearHtmlPrefAttrs();
+  bridge.desktopInfoSync.mockReset();
+  bridge.desktopInfoSync.mockReturnValue({
+    version: '3.2.1',
+    platform: 'win32',
+    arch: 'x64',
+    electron: '30.0.0',
+    chrome: '124.0.0',
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  setLocale('ru');
+  resetDesktopPrefsForTests();
+  localStorage.clear();
+  document.body.style.overflow = '';
+  clearHtmlPrefAttrs();
+});
+
+describe('DesktopSettingsSheet', () => {
+  it('1. закрытый лист возвращает null и не перехватывает Esc', () => {
+    const { container, props } = renderSheet({ open: false });
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('2. открытый лист: подложка, заголовок, eyebrow, 6 категорий, aria и фокус на закрытии', () => {
+    const { container } = renderSheet();
+    const overlay = container.querySelector('.d-drawer-overlay.d-settings-overlay');
+    expect(overlay).not.toBeNull();
+
+    const dialog = screen.getByRole('dialog', { name: 'Настройки' });
+    expect(dialog.classList.contains('d-sheet')).toBe(true);
+    expect(dialog.classList.contains('d-settings-sheet')).toBe(true);
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('aria-labelledby')).toBe('d-settings-title');
+    expect(container.querySelector('.d-sheet-head .d-home-eyebrow')?.textContent).toBe('WINDOWS');
+
+    const heading = screen.getByRole('heading', { level: 2, name: 'Настройки' });
+    expect(heading.id).toBe('d-settings-title');
+
+    const closeBtn = screen.getByRole('button', { name: 'Закрыть' });
+    expect(closeBtn.classList.contains('d-sheet-close')).toBe(true);
+    expect(closeBtn.querySelector('svg')).not.toBeNull();
+    expect(document.activeElement).toBe(closeBtn);
+
+    const tablist = screen.getByRole('tablist', { name: 'Разделы настроек' });
+    expect(tablist.classList.contains('d-sheet-nav')).toBe(true);
+    expect(tablist.getAttribute('aria-orientation')).toBe('vertical');
+    const tabs = within(tablist).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+      'Внешний вид',
+      'Windows',
+      'Обновления',
+      'Безопасность входа',
+      'Данные',
+      'О приложении',
+    ]);
+    expect(tabs.map((tab) => tab.id)).toEqual([
+      'd-settings-tab-appearance',
+      'd-settings-tab-windows',
+      'd-settings-tab-updates',
+      'd-settings-tab-security',
+      'd-settings-tab-data',
+      'd-settings-tab-about',
+    ]);
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+      'false',
+      'false',
+    ]);
+    expect(tabs.map((tab) => tab.getAttribute('aria-controls'))).toEqual(Array(6).fill('d-settings-panel'));
+    expect(tabs[0].classList.contains('d-sheet-nav-item')).toBe(true);
+    expect(tabs[0].classList.contains('is-active')).toBe(true);
+    expect(tabs[0].tabIndex).toBe(0);
+    expect(tabs[1].tabIndex).toBe(-1);
+
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.id).toBe('d-settings-panel');
+    expect(panel.classList.contains('d-sheet-body')).toBe(true);
+    expect(panel.getAttribute('aria-labelledby')).toBe('d-settings-tab-appearance');
+    expect(document.body.style.overflow).toBe('hidden');
+  });
+
+  it('3. переключение категорий показывает нужную секцию и карточку', () => {
+    const { container, props } = renderSheet();
+    expect(container.querySelector('[data-settings-section="appearance"]')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
+    expect(screen.getByRole('tab', { name: 'Windows' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Внешний вид' }).getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe('d-settings-tab-windows');
+    expect(screen.getByTestId('mock-windows-card')).not.toBeNull();
+    expect(container.querySelector('[data-settings-section="appearance"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Обновления' }));
+    expect(screen.getByTestId('mock-updates-card')).not.toBeNull();
+    expect(screen.queryByTestId('mock-windows-card')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Безопасность входа' }));
+    expect(screen.getByTestId('mock-security-card')).not.toBeNull();
+    expect(screen.queryByTestId('mock-updates-card')).toBeNull();
+
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(props.onOpenRoute).not.toHaveBeenCalled();
+  });
+
+  it('4. «Внешний вид»: сегменты меняют prefs, aria-pressed и атрибуты <html>', () => {
+    const { container } = renderSheet();
+
+    const themeGroup = screen.getByRole('group', { name: 'Тема' });
+    const dark = within(themeGroup).getByRole('button', { name: 'Тёмная' });
+    const light = within(themeGroup).getByRole('button', { name: 'Светлая' });
+    const amoled = within(themeGroup).getByRole('button', { name: 'AMOLED' });
+    expect(dark.classList.contains('d-seg-btn')).toBe(true);
+    expect(dark.classList.contains('is-active')).toBe(true);
+    expect(dark.getAttribute('aria-pressed')).toBe('true');
+    expect(light.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(light);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.theme)).toBe('light');
+    expect(light.getAttribute('aria-pressed')).toBe('true');
+    expect(light.classList.contains('is-active')).toBe(true);
+    expect(dark.getAttribute('aria-pressed')).toBe('false');
+    expect(dark.classList.contains('is-active')).toBe(false);
+
+    fireEvent.click(amoled);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('amoled');
+    expect(amoled.getAttribute('aria-pressed')).toBe('true');
+
+    const densityGroup = screen.getByRole('group', { name: 'Плотность' });
+    const comfortable = within(densityGroup).getByRole('button', { name: 'Комфортная' });
+    const compact = within(densityGroup).getByRole('button', { name: 'Компактная' });
+    expect(comfortable.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(compact);
+    expect(document.documentElement.getAttribute('data-density')).toBe('compact');
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.density)).toBe('compact');
+    expect(compact.getAttribute('aria-pressed')).toBe('true');
+    expect(comfortable.getAttribute('aria-pressed')).toBe('false');
+
+    const glassGroup = screen.getByRole('group', { name: 'Стекло' });
+    const glassOn = within(glassGroup).getByRole('button', { name: 'Вкл' });
+    const glassOff = within(glassGroup).getByRole('button', { name: 'Выкл' });
+    const glassAuto = within(glassGroup).getByRole('button', { name: 'Авто' });
+    expect(glassOn.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(glassAuto);
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.glass)).toBe('auto');
+    expect(glassAuto.getAttribute('aria-pressed')).toBe('true');
+    // «Авто» при обычных системных настройках разрешает стекло.
+    expect(document.documentElement.getAttribute('data-glass')).toBe('on');
+    fireEvent.click(glassOff);
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.glass)).toBe('off');
+    expect(document.documentElement.getAttribute('data-glass')).toBe('off');
+
+    const motionGroup = screen.getByRole('group', { name: 'Анимации' });
+    const full = within(motionGroup).getByRole('button', { name: 'Полные' });
+    const reduced = within(motionGroup).getByRole('button', { name: 'Уменьшенные' });
+    expect(full.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(reduced);
+    expect(document.documentElement.getAttribute('data-motion')).toBe('reduced');
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.motion)).toBe('reduced');
+    expect(reduced.getAttribute('aria-pressed')).toBe('true');
+    expect(full.getAttribute('aria-pressed')).toBe('false');
+
+    expect(container.querySelectorAll('.d-settings-row').length).toBe(5);
+  });
+
+  it('5. кнопка «Горячие клавиши» вызывает onOpenShortcuts и безопасна без обработчика', () => {
+    const { props } = renderSheet();
+    const btn = screen.getByRole('button', { name: 'Горячие клавиши' });
+    expect(btn.classList.contains('d-btn')).toBe(true);
+    expect(btn.querySelector('svg')).not.toBeNull();
+    fireEvent.click(btn);
+    expect(props.onOpenShortcuts).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    const view = renderSheet({ onOpenShortcuts: undefined });
+    expect(() => fireEvent.click(screen.getByRole('button', { name: 'Горячие клавиши' }))).not.toThrow();
+    expect(view.props.onClose).not.toHaveBeenCalled();
+  });
+
+  it('6. «Данные»: кнопки ведут на точные маршруты профиля и показывают заметку local-first', () => {
+    const { props } = renderSheet();
+    fireEvent.click(screen.getByRole('tab', { name: 'Данные' }));
+
+    const exportBtn = screen.getByRole('button', { name: 'Экспорт и резервная копия' });
+    const resetBtn = screen.getByRole('button', { name: 'Сброс данных' });
+    const notifyBtn = screen.getByRole('button', { name: 'Уведомления и напоминания' });
+    for (const btn of [exportBtn, resetBtn, notifyBtn]) expect(btn.classList.contains('d-btn')).toBe(true);
+    expect(resetBtn.classList.contains('d-btn-danger')).toBe(true);
+
+    fireEvent.click(exportBtn);
+    expect(props.onOpenRoute).toHaveBeenNthCalledWith(
+      1,
+      { tab: 'profile', subTab: 'settings-export' },
+      'Экспорт и резервная копия',
+    );
+    fireEvent.click(resetBtn);
+    expect(props.onOpenRoute).toHaveBeenNthCalledWith(2, { tab: 'profile', subTab: 'settings-reset' }, 'Сброс данных');
+    fireEvent.click(notifyBtn);
+    expect(props.onOpenRoute).toHaveBeenNthCalledWith(
+      3,
+      { tab: 'profile', subTab: 'notifications' },
+      'Уведомления и напоминания',
+    );
+    expect(props.onOpenRoute).toHaveBeenCalledTimes(3);
+
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.textContent).toContain('local-first');
+    expect(panel.textContent).toContain('локально на этом компьютере');
+    expect(panel.textContent).toContain('Профиль → Настройки');
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it('7. «О приложении»: название, версия, платформа, маршруты и правовая заметка', () => {
+    const { container, props } = renderSheet();
+    fireEvent.click(screen.getByRole('tab', { name: 'О приложении' }));
+
+    expect(container.querySelector('[data-setting-value="app-name"]')?.textContent).toBe('Health Engine');
+    expect(container.querySelector('[data-setting-value="version"]')?.textContent).toBe('3.2.1');
+    expect(container.querySelector('[data-setting-value="platform"]')?.textContent).toBe('Windows · x64');
+    expect(bridge.desktopInfoSync).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Диагностика обновлений' }));
+    expect(props.onOpenRoute).toHaveBeenNthCalledWith(
+      1,
+      { tab: 'profile', subTab: 'settings-system' },
+      'Диагностика обновлений',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Экспорт настроек' }));
+    expect(props.onOpenRoute).toHaveBeenNthCalledWith(
+      2,
+      { tab: 'profile', subTab: 'settings-export' },
+      'Экспорт настроек',
+    );
+    expect(props.onOpenRoute).toHaveBeenCalledTimes(2);
+
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.textContent).toContain('Не является медицинским изделием');
+    expect(panel.textContent).toContain('не заменяет консультацию врача');
+  });
+
+  it('8. «О приложении» без моста, при исключении и на другой платформе: безопасные значения', () => {
+    bridge.desktopInfoSync.mockReturnValue(null);
+    const first = renderSheet();
+    fireEvent.click(screen.getByRole('tab', { name: 'О приложении' }));
+    expect(first.container.querySelector('[data-setting-value="version"]')?.textContent).toBe('—');
+    expect(first.container.querySelector('[data-setting-value="platform"]')?.textContent).toBe('—');
+    expect(first.container.querySelector('[data-setting-value="app-name"]')?.textContent).toBe('Health Engine');
+    first.unmount();
+
+    bridge.desktopInfoSync.mockImplementation(() => {
+      throw new Error('ipc down');
+    });
+    const second = renderSheet();
+    fireEvent.click(screen.getByRole('tab', { name: 'О приложении' }));
+    expect(second.container.querySelector('[data-setting-value="version"]')?.textContent).toBe('—');
+    expect(second.container.querySelector('[data-setting-value="platform"]')?.textContent).toBe('—');
+    second.unmount();
+
+    bridge.desktopInfoSync.mockReturnValue({
+      version: '3.3.0',
+      platform: 'darwin',
+      arch: 'arm64',
+      electron: '',
+      chrome: '',
+    });
+    const third = renderSheet();
+    fireEvent.click(screen.getByRole('tab', { name: 'О приложении' }));
+    expect(third.container.querySelector('[data-setting-value="version"]')?.textContent).toBe('3.3.0');
+    expect(third.container.querySelector('[data-setting-value="platform"]')?.textContent).toBe('macOS · arm64');
+  });
+
+  it('9. Escape закрывает лист (изнутри диалога и с документа), прочие клавиши — нет', () => {
+    const { props } = renderSheet();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Закрыть' }), { key: 'Escape' });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(props.onClose).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(document, { key: 'Enter' });
+    fireEvent.keyDown(document, { key: 'a' });
+    expect(props.onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('10. крестик и mousedown по подложке закрывают, mousedown внутри листа — нет', () => {
+    const { container, props } = renderSheet();
+    const overlay = container.querySelector('.d-drawer-overlay') as HTMLElement;
+    const dialog = screen.getByRole('dialog');
+
+    fireEvent.mouseDown(dialog);
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.mouseDown(screen.getByRole('heading', { level: 2, name: 'Настройки' }));
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.mouseDown(overlay);
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    expect(props.onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('11. Tab/Shift+Tab удерживают фокус внутри листа и закольцовывают его', () => {
+    renderSheet();
+    const closeBtn = screen.getByRole('button', { name: 'Закрыть' });
+    const lastBtn = screen.getByRole('button', { name: 'Горячие клавиши' });
+    expect(document.activeElement).toBe(closeBtn);
+
+    lastBtn.focus();
+    expect(document.activeElement).toBe(lastBtn);
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(closeBtn);
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(lastBtn);
+
+    const outside = document.createElement('button');
+    outside.textContent = 'outside';
+    document.body.appendChild(outside);
+    try {
+      outside.focus();
+      expect(document.activeElement).toBe(outside);
+      fireEvent.keyDown(document, { key: 'Tab' });
+      expect(document.activeElement).toBe(closeBtn);
+      outside.focus();
+      fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(lastBtn);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('12. блокировка прокрутки body сохраняется и восстанавливается, фокус возвращается на источник', () => {
+    document.body.style.overflow = 'scroll';
+    const trigger = document.createElement('button');
+    trigger.textContent = 'trigger';
+    document.body.appendChild(trigger);
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    const view = renderSheet();
+    expect(document.body.style.overflow).toBe('hidden');
+    const closeBtn = screen.getByRole('button', { name: 'Закрыть' });
+    expect(document.activeElement).toBe(closeBtn);
+
+    view.rerender(
+      <DesktopSettingsSheet
+        open={false}
+        onClose={view.props.onClose}
+        onOpenRoute={view.props.onOpenRoute}
+        onOpenShortcuts={view.props.onOpenShortcuts}
+      />,
+    );
+    expect(document.body.style.overflow).toBe('scroll');
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    trigger.remove();
+  });
+
+  it('13. размонтирование открытого листа возвращает фокус и прокрутку', () => {
+    document.body.style.overflow = 'auto';
+    const trigger = document.createElement('button');
+    trigger.textContent = 'trigger';
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    const view = renderSheet();
+    expect(document.body.style.overflow).toBe('hidden');
+    view.unmount();
+    expect(document.body.style.overflow).toBe('auto');
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
+  });
+
+  it('14. повторное открытие сбрасывает категорию на «Внешний вид» и фокусирует закрытие', () => {
+    const onClose = vi.fn();
+    const onOpenRoute = vi.fn();
+    const { rerender } = render(<DesktopSettingsSheet open onClose={onClose} onOpenRoute={onOpenRoute} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'О приложении' }));
+    expect(screen.getByRole('tab', { name: 'О приложении' }).getAttribute('aria-selected')).toBe('true');
+
+    rerender(<DesktopSettingsSheet open={false} onClose={onClose} onOpenRoute={onOpenRoute} />);
+    rerender(<DesktopSettingsSheet open onClose={onClose} onOpenRoute={onOpenRoute} />);
+    expect(screen.getByRole('tab', { name: 'Внешний вид' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'О приложении' }).getAttribute('aria-selected')).toBe('false');
+    expect(document.querySelector('[data-settings-section="appearance"]')).not.toBeNull();
+    expect(document.querySelector('[data-settings-section="about"]')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Закрыть' }));
+  });
+
+  it('15. стрелки, Home и End переключают категории и переводят фокус по вкладкам', () => {
+    renderSheet();
+    const appearanceTab = screen.getByRole('tab', { name: 'Внешний вид' });
+    appearanceTab.focus();
+
+    fireEvent.keyDown(appearanceTab, { key: 'ArrowDown' });
+    const windowsTab = screen.getByRole('tab', { name: 'Windows' });
+    expect(windowsTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(windowsTab);
+    expect(screen.getByTestId('mock-windows-card')).not.toBeNull();
+
+    fireEvent.keyDown(windowsTab, { key: 'ArrowDown' });
+    const updatesTab = screen.getByRole('tab', { name: 'Обновления' });
+    expect(updatesTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(updatesTab);
+
+    fireEvent.keyDown(updatesTab, { key: 'ArrowUp' });
+    expect(screen.getByRole('tab', { name: 'Windows' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Windows' }));
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Windows' }), { key: 'End' });
+    const aboutTab = screen.getByRole('tab', { name: 'О приложении' });
+    expect(aboutTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(aboutTab);
+
+    fireEvent.keyDown(aboutTab, { key: 'Home' });
+    const firstTab = screen.getByRole('tab', { name: 'Внешний вид' });
+    expect(firstTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(firstTab);
+
+    fireEvent.keyDown(firstTab, { key: 'ArrowUp' });
+    expect(screen.getByRole('tab', { name: 'О приложении' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'О приложении' }), { key: 'ArrowDown' });
+    expect(screen.getByRole('tab', { name: 'Внешний вид' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Внешний вид' }));
+  });
+
+  it('16. EN-локаль: заголовок, категории, подписи и маршруты на английском', () => {
+    setLocale('en');
+    const { container, props } = renderSheet();
+    expect(screen.getByRole('heading', { level: 2, name: 'Settings' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Close' })).not.toBeNull();
+
+    const tabs = within(screen.getByRole('tablist', { name: 'Settings sections' })).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+      'Appearance',
+      'Windows',
+      'Updates',
+      'Sign-in security',
+      'Data',
+      'About',
+    ]);
+    expect(screen.getByRole('group', { name: 'Theme' })).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export and backup' }));
+    expect(props.onOpenRoute).toHaveBeenLastCalledWith(
+      { tab: 'profile', subTab: 'settings-export' },
+      'Export and backup',
+    );
+    expect(screen.getByRole('tabpanel').textContent).toContain('local-first');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    expect(screen.getByRole('button', { name: 'Update diagnostics' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Export settings' })).not.toBeNull();
+    expect(container.querySelector('[data-setting-value="platform"]')?.textContent).toBe('Windows · x64');
+    expect(screen.getByRole('tabpanel').textContent).toContain('not a medical device');
+  });
+});

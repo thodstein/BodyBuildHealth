@@ -112,6 +112,13 @@ const DEVICE_LEVEL_KEYS: ReadonlySet<string> = new Set([
   'he_desktop_lock_v1',
   'he_desktop_lock_throttle_v1',
   'he_desktop_nav_collapsed_v1',
+  // Precision Glass Workspace: настройки внешности (плотность/стекло/движение)
+  // и открытые вкладки — свойства устройства, чтобы вид окна и рабочее
+  // пространство не сбрасывались при переходе в пространство атлета.
+  'he_desktop_density_v1',
+  'he_desktop_glass_v1',
+  'he_desktop_motion_v1',
+  'he_desktop_workspace_v1',
 ]);
 
 export interface DataSpaceRecord {

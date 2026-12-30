@@ -378,9 +378,26 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
   }, []);
   useEffect(() => {
     if (initialSubTab === 'diary') {
-      setMainTab('lab'); setSubTab('journal'); setJournalSubView('diary');
+      setMainTab('lab');
+      setSubTab('journal');
+      setJournalSubView('diary');
     } else if (initialSubTab === 'reports') {
-      setMainTab('lab'); setSubTab('journal'); setJournalSubView('reports');
+      setMainTab('lab');
+      setSubTab('journal');
+      setJournalSubView('reports');
+    } else if (initialSubTab === 'risks') {
+      // Windows-хаб: карточка «Риски и индексы».
+      setMainTab('risks');
+    } else if (
+      initialSubTab === 'overview' ||
+      initialSubTab === 'current' ||
+      initialSubTab === 'catalog' ||
+      initialSubTab === 'journal' ||
+      initialSubTab === 'trends'
+    ) {
+      setMainTab('lab');
+      setSubTab(initialSubTab);
+      if (initialSubTab === 'journal') setJournalSubView('diary');
     }
   }, [initialSubTab]);
   const [selectedArchivedLabReport, setSelectedArchivedLabReport] = useState<any>(null);

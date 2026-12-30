@@ -1,9 +1,10 @@
 /**
- * DesktopTitleBar.tsx — верхняя панель Windows-версии (Precision Console).
+ * DesktopTitleBar.tsx — верхняя панель Windows-версии (Precision Glass
+ * Workspace §11.4.2).
  *
- * Слева: марка, история назад/вперёд и контекст активного раздела.
- * Центр: триггер палитры команд (Ctrl+K). Справа: слот приложения, быстрое
- * действие и распорка под системные кнопки окна.
+ * Слева: марка, история назад/вперёд активной вкладки и крошки «Раздел ›
+ * Подраздел». Центр: триггер палитры команд (Ctrl+K). Справа: слот
+ * приложения, быстрое действие и распорка под системные кнопки окна.
  */
 
 import React from 'react';
@@ -13,6 +14,9 @@ import { DesktopIcon } from './DesktopIcons';
 export interface DesktopTitleBarProps {
   activeLabel: string;
   activeLabelEn?: string;
+  /** Подраздел крошек (например, «Дневник») — необязателен. */
+  subLabel?: string;
+  subLabelEn?: string;
   onOpenPalette: () => void;
   onBack: () => void;
   onForward: () => void;
@@ -25,6 +29,8 @@ export interface DesktopTitleBarProps {
 export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
   activeLabel,
   activeLabelEn,
+  subLabel,
+  subLabelEn,
   onOpenPalette,
   onBack,
   onForward,
@@ -36,6 +42,8 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
   const locale = useLocale();
   const enActive = activeLabelEn && activeLabelEn.trim().length > 0 ? activeLabelEn : activeLabel;
   const contextLabel = pick(locale, activeLabel, enActive);
+  const enSub = subLabelEn && subLabelEn.trim().length > 0 ? subLabelEn : subLabel || '';
+  const subContext = subLabel ? pick(locale, subLabel, enSub) : '';
   const backLabel = pick(locale, 'Назад', 'Back');
   const forwardLabel = pick(locale, 'Вперёд', 'Forward');
   const paletteLabel = pick(locale, 'Поиск и команды', 'Search and commands');
@@ -69,7 +77,21 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
         >
           <DesktopIcon name="forward" size={16} />
         </button>
-        <span className="d-titlebar-context">{contextLabel}</span>
+        <span className="d-titlebar-crumbs">
+          <span className="d-titlebar-context" title={contextLabel}>
+            {contextLabel}
+          </span>
+          {subContext ? (
+            <>
+              <span className="d-titlebar-crumb-sep" aria-hidden="true">
+                ›
+              </span>
+              <span className="d-titlebar-crumb-sub" title={subContext}>
+                {subContext}
+              </span>
+            </>
+          ) : null}
+        </span>
       </div>
 
       <button
