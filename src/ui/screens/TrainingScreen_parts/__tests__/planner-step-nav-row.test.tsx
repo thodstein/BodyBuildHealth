@@ -87,11 +87,13 @@ describe('шаги конструкторов — одна строка с го�
 
   it('legacy mobile flex-wrap в styles.css не трогает горизонтальные скроллеры', () => {
     const exclusions = stylesCss.split(":not([style*='overflow-x'])").length - 1;
+    // Prettier переносит длинные селекторы на две строки — сравниваем по схлопнутым пробелам.
+    const flatStyles = stylesCss.replace(/\s+/g, ' ');
     expect(exclusions).toBe(10);
-    expect(stylesCss).toContain(
+    expect(flatStyles).toContain(
       ".training-screen [style*='display: flex'][style*='gap:']:not([style*='flex-direction: column']):not([style*='overflow-x'])",
     );
-    expect(stylesCss).toContain(
+    expect(flatStyles).toContain(
       ".training-screen [style*='display:flex'][style*='gap:6']:not([style*='flex-direction: column']):not([style*='overflow-x'])",
     );
   });

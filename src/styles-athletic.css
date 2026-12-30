@@ -1362,3 +1362,53 @@ html.app-native[data-apk-theme='light'] .app {
 .training-screen .ad-steps::-webkit-scrollbar {
   display: none !important;
 }
+
+/* === DESIGN V2 ALIASES (Lumen Ledger) — волна 16 / UI-W0 ===
+ * Атлетические поверхности получают палитру v2 (фарфор в light, графит в
+ * dark/amoled) через алиасы; .ath-scope остаётся прежним (свои ink-токены). */
+[data-theme='light'] {
+  --surface-canvas: var(--bg, #f3f1ec);
+  /* Чернила и семантика v2 поверх старых light-значений Athletic (тот же селектор, ниже в файле). */
+  --text: var(--ink, #15171c);
+  --text-primary: var(--ink, #15171c);
+  --text-secondary: var(--ink-dim, #495060);
+  --text-dim: var(--ink-dim, #495060);
+  --text-light: rgba(21, 23, 28, 0.86);
+  --text-faint: var(--ink-faint, #5c6373);
+  --text-muted: var(--ink-dim, #495060);
+  --warning: #8a5a00;
+  --danger: #b42318;
+  --surface-1: #fbfaf7;
+  --surface-2: #f1eee8;
+  --surface-3: #e7e3db;
+  --surface-subtle: rgba(21, 23, 28, 0.04);
+  --surface-hover: rgba(21, 23, 28, 0.07);
+  --border-subtle: rgba(21, 23, 28, 0.12);
+  --border-strong: rgba(21, 23, 28, 0.22);
+  --accent-soft: rgba(0, 107, 69, 0.1);
+  --ok-soft: rgba(19, 122, 56, 0.1);
+  --warn-soft: rgba(138, 90, 0, 0.1);
+  --danger-soft: rgba(180, 35, 24, 0.09);
+  --info-soft: rgba(29, 78, 216, 0.09);
+}
+html.app-native:root[data-apk-theme='light'] {
+  --surface-canvas: var(--bg, #f3f1ec);
+  --surface-1: #fbfaf7;
+  --surface-2: #f1eee8;
+  --surface-3: #e7e3db;
+  --surface-subtle: rgba(21, 23, 28, 0.04);
+  --surface-hover: rgba(21, 23, 28, 0.07);
+  --border-subtle: rgba(21, 23, 28, 0.12);
+  --border-strong: rgba(21, 23, 28, 0.22);
+  --accent-soft: rgba(58, 115, 0, 0.12);
+  --ok-soft: rgba(19, 122, 56, 0.1);
+  --warn-soft: rgba(138, 90, 0, 0.1);
+  --danger-soft: rgba(180, 35, 24, 0.09);
+  --info-soft: rgba(29, 78, 216, 0.09);
+}
+html.app-native:root[data-apk-theme='amoled'] {
+  --surface-canvas: var(--bg, #000000);
+  --surface-1: #08090c;
+  --surface-2: #0d0f13;
+  --surface-3: #14171d;
+}

@@ -102,7 +102,8 @@ describe('темы профиля (светлая/AMOLED)', () => {
     expect(apkLightRules).toContain("html.app-native[data-apk-theme='light'] .pf-hero-glass");
     expect(apkLightRules).toContain("html.app-native[data-apk-theme='amoled'] .pf-head");
     // Токены APK light: текст тёмный на светлой подложке (AA).
-    const m = /html\.app-native\[data-apk-theme='light'\]\s*\{([^}]*)\}/.exec(shared);
+    // В styles.css выше есть общий блок --tp-*/--kv-* на том же селекторе — берём блок с pf-токенами.
+    const m = /html\.app-native\[data-apk-theme='light'\]\s*\{([^}]*--pf-text[^}]*)\}/.exec(shared);
     expect(m).toBeTruthy();
     expect(m![1]).toContain('--pf-text: #0b1526');
     expect(m![1]).toContain('--pf-text-subtle: rgba(11, 21, 38, 0.68)');
