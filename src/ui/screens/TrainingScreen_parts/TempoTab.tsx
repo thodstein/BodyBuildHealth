@@ -21,6 +21,13 @@ import type { TempoApplyMode } from './planner-bridge';
 import { useDataLink } from '../../../core/data-link';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
+import {
+  readTempoDefaults,
+  saveExerciseDefaultTempo,
+  recordRecentTempo,
+  getExerciseDefaultTempo,
+  type TempoDefaultsState,
+} from '../../../engines/studios/tempo-defaults.engine';
 import TempoPacerV2 from './TempoPacerV2';
 
 const ACCENT = 'var(--ts-signal, var(--accent, #00e68a))';
@@ -151,6 +158,7 @@ export const TempoTab: React.FC = () => {
   const [exName, setExName] = useState<string>('');
   const [bridgeMode, setBridgeMode] = useState<TempoApplyMode>(persisted?.mode ?? 'all');
   const [snapInfo, setSnapInfo] = useState(loadTempoPrevSnapshot);
+  const [tempoDefaults, setTempoDefaults] = useState<TempoDefaultsState>(() => readTempoDefaults());
 
   // Живой темпо-метроном (pacer) + аудио/вибро сигнал + таймер отдыха
   const [pacerRunning, setPacerRunning] = useState(false);
@@ -290,10 +298,17 @@ export const TempoTab: React.FC = () => {
     return { ...r, zone: tutZoneForSecs(r.perSet, r.perRep) };
   }, [customTempo, tutReps, tutSets, totalRepTime]);
 
-  const exPick = useMemo(
-    () => (exName.trim() ? tempoForExerciseName(exName.trim(), selectedGoal) : null),
-    [exName, selectedGoal],
+  const savedDefault = useMemo(
+    () => (exName.trim() ? getExerciseDefaultTempo(tempoDefaults, exName) : null),
+    [exName, tempoDefaults],
   );
+  const exPick = useMemo(() => {
+    if (!exName.trim()) return null;
+    if (savedDefault) {
+      return { notation: savedDefault, estimated: false, reason: 'Ваш темп по умолчанию для упражнения' };
+    }
+    return tempoForExerciseName(exName.trim(), selectedGoal);
+  }, [exName, selectedGoal, savedDefault]);
 
   const filteredPresets = MANUAL_TEMPOS.filter((p) => filterGoal === 'all' || p.goal === filterGoal);
 
@@ -314,6 +329,21 @@ export const TempoTab: React.FC = () => {
     return base;
   }, []);
 
+  const applyNotation = (notation: string): boolean => {
+    const t = parseTempoCanon(notation);
+    if (!t) return false;
+    setCustomTempo({ eccentric: t.ecc, bottomPause: t.bot, concentric: t.conc, topPause: t.top });
+    setExplosive(t.explosive);
+    setPacerSec(0);
+    return true;
+  };
+
+  const rememberTempo = (notation: string) => {
+    const next = recordRecentTempo(notation);
+    setTempoDefaults(next);
+    notifyIntelUpdated();
+  };
+
   const applyGoalTempo = (g: TempoGoal) => {
     setSelectedGoal(g);
     const preview = goalPreviewFor(g);
@@ -322,12 +352,37 @@ export const TempoTab: React.FC = () => {
       setCustomTempo({ eccentric: parsed.ecc, bottomPause: parsed.bot, concentric: parsed.conc, topPause: parsed.top });
       setExplosive(parsed.explosive);
       setPacerSec(0);
+      rememberTempo(parsed.notation);
     }
   };
 
   const displayTempoNotation = explosive
     ? `${customTempo.eccentric}-${customTempo.bottomPause}-X-${customTempo.topPause}`
     : formatTempo(customTempo);
+
+  const handleExerciseNameChange = (value: string) => {
+    setExName(value);
+    const saved = getExerciseDefaultTempo(tempoDefaults, value);
+    if (saved) applyNotation(saved);
+  };
+
+  const saveCurrentAsDefault = () => {
+    const name = exName.trim();
+    if (!name || totalRepTime <= 0) return;
+    const next = saveExerciseDefaultTempo(name, displayTempoNotation);
+    if (next) {
+      setTempoDefaults(next);
+      notifyIntelUpdated();
+    }
+  };
+
+  const applyRecentTempo = (notation: string) => {
+    if (!applyNotation(notation)) return;
+    rememberTempo(notation);
+  };
+
+  const notationFor = (t: TempoPhase, isExplosive: boolean) =>
+    isExplosive ? `${t.eccentric}-${t.bottomPause}-X-${t.topPause}` : formatTempo(t);
 
   return (
     <div
@@ -757,7 +812,7 @@ export const TempoTab: React.FC = () => {
         <input
           data-testid="tempo-exercise-input"
           value={exName}
-          onChange={(e) => setExName(e.target.value)}
+          onChange={(e) => handleExerciseNameChange(e.target.value)}
           placeholder="Например: румынская тяга…"
           style={{
             width: '100%',
@@ -786,12 +841,7 @@ export const TempoTab: React.FC = () => {
               type="button"
               data-testid="tempo-exercise-take"
               onClick={() => {
-                const t = parseTempoCanon(exPick.notation);
-                if (t) {
-                  setCustomTempo({ eccentric: t.ecc, bottomPause: t.bot, concentric: t.conc, topPause: t.top });
-                  setExplosive(t.explosive);
-                  setPacerSec(0);
-                }
+                if (applyNotation(exPick.notation)) rememberTempo(exPick.notation);
               }}
               style={{
                 padding: '8px 12px',
@@ -809,6 +859,64 @@ export const TempoTab: React.FC = () => {
             </button>
           </div>
         )}
+        {exName.trim() ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+            <button
+              type="button"
+              data-testid="tempo-default-save"
+              disabled={totalRepTime === 0}
+              onClick={saveCurrentAsDefault}
+              style={{
+                padding: '8px 12px',
+                minHeight: 44,
+                borderRadius: 8,
+                border: '1px solid ' + (savedDefault ? ACCENT : 'rgba(255,255,255,0.12)'),
+                background: savedDefault ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
+                color: totalRepTime === 0 ? 'rgba(255,255,255,0.4)' : savedDefault ? ACCENT : '#fff',
+                cursor: totalRepTime === 0 ? 'default' : 'pointer',
+                fontWeight: 700,
+                fontSize: 11,
+              }}
+            >
+              ⭐ Сделать темпом по умолчанию
+            </button>
+            {savedDefault ? (
+              <span data-testid="tempo-default-current" style={{ fontSize: 10, color: ACCENT }}>
+                По умолчанию для «{exName.trim()}»: <b style={{ fontFamily: 'monospace' }}>{savedDefault}</b>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {tempoDefaults.recentTempos.length > 0 ? (
+          <div
+            data-testid="tempo-recent"
+            style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
+          >
+            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', fontWeight: 700 }}>Недавние:</span>
+            {tempoDefaults.recentTempos.map((notation) => (
+              <button
+                key={notation}
+                type="button"
+                data-testid="tempo-recent-chip"
+                onClick={() => applyRecentTempo(notation)}
+                style={{
+                  padding: '6px 10px',
+                  minHeight: 44,
+                  borderRadius: 8,
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: ACCENT,
+                  cursor: 'pointer',
+                  fontFamily: 'monospace',
+                  fontWeight: 700,
+                  fontSize: 11,
+                }}
+              >
+                {notation}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {/* Библиотека пресетов */}
@@ -892,14 +1000,16 @@ export const TempoTab: React.FC = () => {
                 type="button"
                 aria-pressed={isExact}
                 onClick={() => {
+                  const isExplosive = preset.goal === 'power' || preset.goal === 'strength';
                   setCustomTempo({
                     eccentric: t.eccentric,
                     bottomPause: t.bottomPause,
                     concentric: t.concentric,
                     topPause: t.topPause,
                   });
-                  setExplosive(preset.goal === 'power' || preset.goal === 'strength');
+                  setExplosive(isExplosive);
                   setPacerSec(0);
+                  rememberTempo(notationFor(t, isExplosive));
                 }}
                 style={{
                   width: '100%',

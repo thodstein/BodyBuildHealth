@@ -7,11 +7,18 @@ import { PeriodizationDesignerTab } from './PeriodizationDesignerTab';
 import { TaperPlannerTab } from './TaperPlannerTab';
 import { CompetitionPlansView } from './CompetitionPlansView';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
-import { ComplianceCard, ProgramLibraryList, RuleBuilderStage } from './StudioPeriodizationExtras';
+import {
+  ComplianceCard,
+  ProgramLibraryList,
+  RotationScheduleCard,
+  RuleBuilderStage,
+} from './StudioPeriodizationExtras';
 import { ActionRow, EmptyState, Note, Worksheet } from './StudioKit';
 import { ProgramCompare } from './StudioQualityExtras';
+import { StudioGymSummaryCard } from './StudioGymSummaryCard';
 import { saveTextFileApk } from '../../../core/apk-share';
-import { trySaveUserProgram } from '../../../engines/user-program/program-store';
+import { cloneFromLibrary, trySaveUserProgram } from '../../../engines/user-program/program-store';
+import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import {
   buildProgramImport,
   isProgramExportWithinLimit,
@@ -38,7 +45,20 @@ import {
   simulateProgression,
   type ProgressionRule,
 } from '../../../engines/studios/progression-dsl.engine';
-import { getAllPrograms } from '../../../engines/complete-program-library.engine';
+import { getAllPrograms, type FullProgram } from '../../../engines/complete-program-library.engine';
+import { getProgramsV2 } from '../../../engines/studios/program-library-v2.engine';
+import {
+  applySessionMove,
+  applySessionSkip,
+  DEFAULT_WEEKDAYS,
+  getRotationHistory,
+  loadRotationSchedule,
+  resolveRotationState,
+  resolveScheduleState,
+  saveRotationSchedule,
+  type RotationSchedule,
+} from '../../../engines/studios/rotation-schedule.engine';
+import { localIsoDate } from '../../../core/local-date';
 import { applyToPlanner } from './planner-bridge';
 
 const ACCENT = 'var(--ts-signal, var(--warning, #f59e0b))';
@@ -95,6 +115,32 @@ function notifyUserProgramsChanged(): void {
       /* SSR/тест без window */
     }
   }
+}
+
+/** Шаблон библиотеки (база или v2) по id; null — не найден. */
+function findLibraryProgram(id: string): FullProgram | null {
+  return getAllPrograms().find((p) => p.id === id) ?? getProgramsV2().find((p) => p.id === id) ?? null;
+}
+
+/** Названия тренировочных дней выбранной программы (не больше 7). */
+function programDayLabels(program: UserProgram | null | undefined): string[] {
+  if (!program) return [];
+  const sessionNames = (sessions: Array<{ name?: string }> | undefined): string[] =>
+    (sessions ?? []).map((s, i) => (typeof s?.name === 'string' && s.name.trim() ? s.name : `День ${i + 1}`));
+  let names: string[] = [];
+  if (program.bb) names = sessionNames(program.bb.weeks?.[0]?.sessions);
+  else if (program.arm) names = sessionNames(program.arm.weeks?.[0]?.sessions);
+  else if (program.combat) names = sessionNames(program.combat.weeks?.[0]?.sessions);
+  else if (program.hybrid) names = sessionNames(program.hybrid.bbWeeks?.[0]?.sessions);
+  else if (program.pl?.customWeeks?.[0]?.days) {
+    names = program.pl.customWeeks[0].days.map((d, i) => (d?.name?.trim() ? d.name : `День ${i + 1}`));
+  }
+  const daysRaw = Number(program.meta?.daysPerWeek);
+  const limit = Number.isFinite(daysRaw) && daysRaw > 0 ? Math.min(7, Math.trunc(daysRaw)) : 7;
+  if (names.length === 0 && limit > 0) {
+    names = Array.from({ length: limit }, (_, i) => `День ${i + 1}`);
+  }
+  return names.slice(0, Math.max(0, limit));
 }
 
 function readFileAsText(file: Blob): Promise<string> {
@@ -173,8 +219,8 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
     if (parsed.errors.length === 0 && parsed.rules.length > 0) setRules(parsed.rules);
   };
   const programs = useMemo(
-    () =>
-      getAllPrograms().map((p) => ({
+    () => [
+      ...getAllPrograms().map((p) => ({
         id: p.id,
         name: p.name,
         goal: p.goal,
@@ -182,7 +228,20 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
         daysPerWeek: p.daysPerWeek,
         weeks: p.durationWeeks,
         description: p.description,
+        library: 'base' as const,
       })),
+      ...getProgramsV2().map((p) => ({
+        id: p.id,
+        name: p.name,
+        goal: p.goal,
+        level: p.level,
+        daysPerWeek: p.daysPerWeek,
+        weeks: p.durationWeeks,
+        description: p.description,
+        library: 'v2' as const,
+        sourceNote: p.sourceNote,
+      })),
+    ],
     [],
   );
 
@@ -258,6 +317,113 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
     } catch {
       /* мост планировщика недоступен — карточка остаётся видимой */
     }
+  };
+
+  // L-Pd3: ротации и гибкое расписание (дни недели / ротация A/B/C, переносы).
+  const [rotationSchedule, setRotationSchedule] = useState<RotationSchedule>(() => loadRotationSchedule());
+  const [rotationSaveFailed, setRotationSaveFailed] = useState(false);
+  const todayIso = localIsoDate();
+  const rotationProgram = useMemo(() => {
+    const picked = pickComplianceProgram(complianceInputs.programs, complianceInputs.runtimeSrcRaw);
+    return picked ? programForDivision(picked, divisionForProgram(picked), (id) => getCycleById(id)) : null;
+  }, [complianceInputs]);
+  const rotationDays = useMemo(() => programDayLabels(rotationProgram), [rotationProgram]);
+  const rotationTotalDays = Math.max(1, rotationDays.length);
+  const rotationState = useMemo(
+    () => resolveScheduleState(rotationSchedule, rotationTotalDays, todayIso),
+    [rotationSchedule, rotationTotalDays, todayIso],
+  );
+  const rotationHistory = useMemo(() => getRotationHistory(rotationSchedule, 3), [rotationSchedule]);
+
+  const persistRotation = (next: RotationSchedule): void => {
+    const saved = saveRotationSchedule(next);
+    setRotationSchedule(saved.schedule);
+    setRotationSaveFailed(!saved.ok);
+    if (!saved.ok) showTransferToast('⚠ Не удалось сохранить расписание локально', 'warning');
+  };
+
+  const handleRotationModeChange = (nextMode: RotationSchedule['mode']): void => {
+    if (rotationSchedule.mode === nextMode) return;
+    if (nextMode === 'rotation') {
+      const state = resolveRotationState(rotationSchedule.log, rotationTotalDays, todayIso);
+      persistRotation({ ...rotationSchedule, mode: nextMode, activeDayIndex: state.nextDayIndex });
+      return;
+    }
+    persistRotation({ ...rotationSchedule, mode: nextMode });
+  };
+
+  const handleRotationWeekdayChange = (dayIndex: number, weekday: number): void => {
+    const list = Array.isArray(rotationSchedule.weekdays) ? [...rotationSchedule.weekdays] : [];
+    // Заполняем пропуски до нужного индекса дефолтной сеткой (без «дыр» в массиве).
+    for (let i = 0; i <= dayIndex; i += 1) {
+      const current = list[i];
+      if (typeof current !== 'number' || !Number.isInteger(current) || current < 0 || current > 6) {
+        list[i] = DEFAULT_WEEKDAYS[i % DEFAULT_WEEKDAYS.length];
+      }
+    }
+    list[dayIndex] = weekday;
+    persistRotation({ ...rotationSchedule, weekdays: list });
+  };
+
+  const handleRotationMove = (newDateIso: string): boolean => {
+    if (!newDateIso || newDateIso < todayIso) {
+      showTransferToast('⚠ Дата переноса — не раньше сегодняшней', 'warning');
+      return false;
+    }
+    const nextSession = { date: rotationState.nextDate || todayIso, dayIndex: rotationState.nextDayIndex };
+    const applied = applySessionMove(rotationSchedule, nextSession, newDateIso);
+    if (!applied) {
+      showTransferToast('⚠ Не удалось перенести сессию: проверьте дату', 'warning');
+      return false;
+    }
+    persistRotation(applied);
+    showTransferToast(`Сессия перенесена на ${newDateIso}`, 'success');
+    return true;
+  };
+
+  const handleRotationSkip = (): void => {
+    const nextSession = { date: rotationState.nextDate || todayIso, dayIndex: rotationState.nextDayIndex };
+    const applied = applySessionSkip(rotationSchedule, nextSession);
+    persistRotation(applied);
+    showTransferToast('Сессия пропущена — ротация продолжается со следующей', 'info');
+  };
+
+  // L-Pd2: клонирование v2-шаблона в редактируемую программу (clone → edit → apply).
+  const handleCloneLibraryProgram = (id: string): void => {
+    const source = findLibraryProgram(id);
+    if (!source) return;
+    const cloned = cloneFromLibrary(source);
+    const saved = trySaveUserProgram(cloned, 'Клонировано из библиотеки v2');
+    if (!saved.ok) {
+      const message =
+        saved.reason === 'invalid'
+          ? '❌ Копия не сохранена: программа не прошла проверку формата'
+          : '❌ Копия не сохранена: нет места в хранилище или оно недоступно';
+      setTransferStatus({ tone: 'danger', text: message });
+      showTransferToast(message, 'error');
+      return;
+    }
+    const persisted = saved.programs.find((p) => p.meta.id === cloned.meta.id) ?? cloned;
+    const evicted = saved.evictedIds ?? [];
+    if (evicted.length) {
+      try {
+        cleanupEvictedPrograms(evicted);
+      } catch {
+        /* уборка сирот не должна отменять клонирование */
+      }
+      showTransferToast(
+        `⚠ Лимит 30 программ: удалены старые программы (${evicted.length}) — история и точки очищены`,
+        'warning',
+      );
+    }
+    setExportId(persisted.meta.id);
+    setCompareA(persisted.meta.id);
+    setTransferStatus({
+      tone: 'neutral',
+      text: `Клонировано: ${persisted.meta.title} — сохранено в планировщике` + evictedNote(evicted),
+    });
+    showTransferToast(`✅ Копия сохранена: ${persisted.meta.title}`, 'success');
+    refreshPrograms();
   };
 
   // L-Q3: сравнение двух сохранённых программ (A/B) на реальных данных.
@@ -481,11 +647,14 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
       <div className="ph-hub-body">
         <div style={{ display: mode === 'designer' ? 'block' : 'none' }}>
           <PeriodizationDesignerTab />
-          <Worksheet label="Библиотека программ" desc="Готовые программы: фильтр по цели и уровню, применить в план">
+          <Worksheet
+            label="Библиотека программ"
+            desc="Готовые программы базы и v2-шаблоны: фильтр по цели, уровню и источнику; применить или клонировать"
+          >
             <ProgramLibraryList
               programs={programs}
               onApply={(id) => {
-                const p = getAllPrograms().find((x) => x.id === id);
+                const p = findLibraryProgram(id);
                 if (!p) return;
                 const firstWeek = p.weeks?.[0];
                 const cycle = (firstWeek?.days || []).map((d) => d.exercises.map((e) => e.name));
@@ -499,6 +668,26 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
                   /* мост планировщика недоступен — список остаётся видимым */
                 }
               }}
+              onCloneAndEdit={handleCloneLibraryProgram}
+            />
+          </Worksheet>
+          <Worksheet
+            label="Ротации и гибкое расписание"
+            desc="Дни недели или ротация A/B/C; перенос сессии с сохранением истории"
+          >
+            <RotationScheduleCard
+              programDays={rotationDays}
+              schedule={rotationSchedule}
+              today={todayIso}
+              nextDate={rotationState.nextDate}
+              nextDayIndex={rotationState.nextDayIndex}
+              completedInCycle={rotationState.completedInCycle}
+              history={rotationHistory}
+              onModeChange={handleRotationModeChange}
+              onWeekdayChange={handleRotationWeekdayChange}
+              onMove={handleRotationMove}
+              onSkip={handleRotationSkip}
+              saveFailed={rotationSaveFailed}
             />
           </Worksheet>
           <Worksheet label="Приверженность плану" desc="План против факта по неделям: выполнение и подсказка о делоде">
@@ -646,6 +835,7 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
               </div>
             )}
           </Worksheet>
+          <StudioGymSummaryCard />
         </div>
         {mode === 'progression' && (
           <>

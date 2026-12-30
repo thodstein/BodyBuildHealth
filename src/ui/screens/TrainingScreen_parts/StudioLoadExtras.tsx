@@ -4,8 +4,16 @@
  * Только представление: все числа/флаги/подсказки приходят пропсами из
  * движков; недостающие данные честно показываются прочерком.
  */
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActionRow, EmptyState, MetricRow, Note, StageTitle, StatusTag, type MetricItem } from './StudioKit';
+import { ruCount, RU_SESSIONS } from '../../../engines/ru-plural';
+import { ACWR_ZONE_META, type ACWRZone } from '../../../engines/pro/training-load.engine';
+import { buildLoadTrends, type LoadTrendsResult } from '../../../engines/studios/load-heatmap.engine';
+import {
+  mapTelemetryToCheckIn,
+  type WearableCheckInPrefill,
+  type WearableReadinessTelemetry,
+} from '../../../engines/studios/wearable-readiness.engine';
 import './TrainingStudio.css';
 import './StudioLoadExtras.css';
 
@@ -151,6 +159,11 @@ export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ review, onGo
   );
 };
 
+export interface LoadHeatmapAcwrInfo {
+  ratio: number;
+  zone: ACWRZone;
+}
+
 export interface LoadHeatmapCardProps {
   heatmap: {
     days: { date: string; load: number; sessions: number; level: 0 | 1 | 2 | 3 | 4 }[];
@@ -160,6 +173,10 @@ export interface LoadHeatmapCardProps {
     totalLoad: number;
     streakDays: number;
   };
+  /** L-P5: тренды 7/28/84 дня; без пропа считаются из `heatmap.days` (последний день = today). */
+  trends?: LoadTrendsResult;
+  /** L-P5: ACWR из хаба (ratio + zone); подписи/подсказка зоны — из ACWR_ZONE_META движка. */
+  acwr?: LoadHeatmapAcwrInfo | null;
 }
 
 function fmtLoad(v: number): string {
@@ -173,9 +190,21 @@ function clampLevel(level: number): 0 | 1 | 2 | 3 | 4 {
   return Math.max(0, Math.min(4, n)) as 0 | 1 | 2 | 3 | 4;
 }
 
-export const LoadHeatmapCard: React.FC<LoadHeatmapCardProps> = ({ heatmap }) => {
+export const LoadHeatmapCard: React.FC<LoadHeatmapCardProps> = ({ heatmap, trends, acwr }) => {
   const weeks = heatmap.weeks.filter((w) => Array.isArray(w) && w.length > 0);
   const summary = `Активных дней: ${heatmap.activeDays} · Суммарная нагрузка: ${fmtLoad(heatmap.totalLoad)} AU · Серия: ${heatmap.streakDays} дн · Максимум: ${fmtLoad(heatmap.maxLoad)} AU`;
+
+  const resolvedTrends = useMemo(() => {
+    if (trends) return trends;
+    const lastDay = heatmap.days[heatmap.days.length - 1];
+    return buildLoadTrends(heatmap.days, lastDay?.date ?? '');
+  }, [trends, heatmap.days]);
+
+  const trendWindows = Array.isArray(resolvedTrends?.windows) ? resolvedTrends.windows : [];
+  const hasTrendData = trendWindows.some((w) => w.load > 0 || w.sessions > 0 || w.activeDays > 0);
+  const maxTrendLoad = trendWindows.reduce((m, w) => (Number.isFinite(w.load) && w.load > m ? w.load : m), 0);
+  const acwrMeta =
+    acwr && Number.isFinite(acwr.ratio) && acwr.zone && ACWR_ZONE_META[acwr.zone] ? ACWR_ZONE_META[acwr.zone] : null;
 
   return (
     <section className="tstudio-heatmap-card" aria-label="Карта нагрузки">
@@ -221,6 +250,107 @@ export const LoadHeatmapCard: React.FC<LoadHeatmapCardProps> = ({ heatmap }) => 
             ))}
             <span className="tstudio-small tstudio-muted">больше</span>
           </div>
+        </>
+      )}
+
+      <div className="tstudio-load-trends" role="group" aria-label="Тренды нагрузки 7, 28 и 84 дня">
+        <h3 className="tstudio-review-subtitle">Тренды 7 / 28 / 84 дня</h3>
+        {!hasTrendData ? (
+          <EmptyState title="Нет данных о нагрузке за 7/28/84 дня" hint="Тренды появятся после тренировок с RPE." />
+        ) : (
+          <ul className="tstudio-load-trends-list">
+            {trendWindows.map((w) => {
+              const pct = maxTrendLoad > 0 && w.load > 0 ? Math.max(1, Math.round((w.load / maxTrendLoad) * 100)) : 0;
+              const label = `За ${w.days} дн: нагрузка ${fmtLoad(w.load)} AU, ${ruCount(w.sessions, RU_SESSIONS)}, активных дней: ${w.activeDays}, в среднем ${fmtLoad(w.avgPerWeek)} AU/нед`;
+              return (
+                <li className="tstudio-load-trend-row" key={w.days} data-window={w.days}>
+                  <div className="tstudio-load-trend-head">
+                    <span className="tstudio-load-trend-label">{w.days} дн</span>
+                    <span className="tstudio-load-trend-val">{fmtLoad(w.load)} AU</span>
+                  </div>
+                  <div className="tstudio-load-trend-bar" role="img" aria-label={label} title={label}>
+                    <span className="tstudio-load-trend-fill" style={{ width: `${pct}%` }} data-pct={pct} />
+                  </div>
+                  <div className="tstudio-load-trend-meta tstudio-small tstudio-muted">
+                    {ruCount(w.sessions, RU_SESSIONS)} · активных дней: {w.activeDays} · {fmtLoad(w.avgPerWeek)} AU/нед
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      {acwrMeta && acwr ? (
+        <p className="tstudio-load-acwr tstudio-small">
+          <span className="tstudio-load-acwr-line">
+            ACWR {acwr.ratio.toFixed(2)} — {acwrMeta.label}
+          </span>
+          <span className="tstudio-load-acwr-hint tstudio-muted"> · {acwrMeta.hint}</span>
+        </p>
+      ) : null}
+    </section>
+  );
+};
+
+export interface WearableReadinessNoteProps {
+  telemetry?: WearableReadinessTelemetry | null;
+  /** Подставить сон в чек-ин — вызывается только по явному нажатию кнопки. */
+  onApply?: (prefill: WearableCheckInPrefill) => void;
+}
+
+export const WearableReadinessNote: React.FC<WearableReadinessNoteProps> = ({ telemetry, onApply }) => {
+  const mapping = useMemo(() => mapTelemetryToCheckIn(telemetry), [telemetry]);
+  const [applied, setApplied] = useState(false);
+  useEffect(() => {
+    setApplied(false);
+  }, [mapping]);
+
+  const handleApply = () => {
+    if (!mapping.prefill) return;
+    setApplied(true);
+    onApply?.(mapping.prefill);
+  };
+
+  return (
+    <section
+      className="tstudio-wearable-note"
+      aria-label="Данные носимых для чек-ина"
+      data-has-telemetry={mapping.hasData ? 'true' : 'false'}
+    >
+      <h3 className="tstudio-review-subtitle">Носимые → готовность</h3>
+      {!mapping.hasData ? (
+        <p className="tstudio-small tstudio-muted tstudio-wearable-empty">
+          Нет данных с носимых — заполните чек-ин вручную.
+        </p>
+      ) : (
+        <>
+          <p className="tstudio-small tstudio-wearable-line">{mapping.line}</p>
+          <p className="tstudio-small tstudio-muted tstudio-wearable-source">{mapping.sourceNote}</p>
+          {mapping.prefill ? (
+            <>
+              <p className="tstudio-small tstudio-wearable-map">
+                В чек-ин: сон {fmtLoad(mapping.prefill.sleepHours)} ч
+              </p>
+              <ActionRow>
+                <button type="button" className="tstudio-btn" data-kind="primary" onClick={handleApply}>
+                  Подставить в чек-ин
+                </button>
+              </ActionRow>
+              {applied ? (
+                <p className="tstudio-small tstudio-wearable-applied" role="status">
+                  Сон {fmtLoad(mapping.prefill.sleepHours)} ч подставлен в чек-ин — проверьте поля и нажмите
+                  «Применить».
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p className="tstudio-small tstudio-muted tstudio-wearable-no-sleep">
+              Сон в данных носимых не указан — заполните поле «Сон» в чек-ине вручную.
+            </p>
+          )}
+          <p className="tstudio-small tstudio-muted tstudio-wearable-hint">
+            Носимые не меняют готовность сами — только предзаполняют сон по кнопке.
+          </p>
         </>
       )}
     </section>

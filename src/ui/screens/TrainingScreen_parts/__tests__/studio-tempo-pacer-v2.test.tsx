@@ -35,29 +35,74 @@ afterEach(() => {
 class MockAudioContext {
   static created = 0;
   static starts = 0;
+  static closes = 0;
+  static resumes = 0;
+  static disconnected = 0;
+  static freqs: number[] = [];
+  static lastOsc: { onended: (() => void) | null } | null = null;
   currentTime = 0;
   destination = {};
+  state = 'suspended';
   constructor() {
     MockAudioContext.created++;
   }
+  resume() {
+    MockAudioContext.resumes++;
+    this.state = 'running';
+    return Promise.resolve();
+  }
   createOscillator() {
-    return {
+    const osc: {
+      type: string;
+      frequency: { value: number };
+      connect: () => void;
+      disconnect: () => void;
+      start: () => void;
+      stop: () => void;
+      onended: (() => void) | null;
+    } = {
       type: 'sine',
       frequency: { value: 0 },
       connect: () => {},
+      disconnect: () => {
+        MockAudioContext.disconnected++;
+      },
       start: () => {
         MockAudioContext.starts++;
+        MockAudioContext.freqs.push(osc.frequency.value);
       },
       stop: () => {},
+      onended: null,
     };
+    MockAudioContext.lastOsc = osc;
+    return osc;
   }
   createGain() {
-    return { gain: { value: 0 }, connect: () => {} };
+    return {
+      gain: { value: 0 },
+      connect: () => {},
+      disconnect: () => {
+        MockAudioContext.disconnected++;
+      },
+    };
   }
   close() {
+    MockAudioContext.closes++;
     return Promise.resolve();
   }
 }
+
+function resetAudioMock() {
+  MockAudioContext.created = 0;
+  MockAudioContext.starts = 0;
+  MockAudioContext.closes = 0;
+  MockAudioContext.resumes = 0;
+  MockAudioContext.disconnected = 0;
+  MockAudioContext.freqs = [];
+  MockAudioContext.lastOsc = null;
+}
+
+const PHASES_4: TempoPhases = { eccentric: 1, bottomPause: 1, concentric: 1, topPause: 1 };
 
 function installVibrate() {
   const vibrate = vi.fn();
@@ -174,8 +219,7 @@ describe('TempoPacerV2 — визуальный пейсер', () => {
   });
 
   it('звук и вибрация выключены по умолчанию: AudioContext и vibrate не вызываются', () => {
-    MockAudioContext.created = 0;
-    MockAudioContext.starts = 0;
+    resetAudioMock();
     vi.stubGlobal('AudioContext', MockAudioContext);
     const vibrate = installVibrate();
 
@@ -185,20 +229,24 @@ describe('TempoPacerV2 — визуальный пейсер', () => {
     expect(soundBtn).toHaveAttribute('aria-pressed', 'false');
     expect(vibrateBtn).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('Звук и вибрация выключены по умолчанию')).toBeInTheDocument();
+    expect(screen.getByTestId('tempo-tone-legend').textContent).toContain('фаза = тон');
 
     fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
     act(() => {
       vi.advanceTimersByTime(5000);
     });
     expect(MockAudioContext.created).toBe(0);
+    expect(MockAudioContext.starts).toBe(0);
+    expect(MockAudioContext.freqs).toEqual([]);
+    expect(MockAudioContext.closes).toBe(0);
     expect(vibrate).not.toHaveBeenCalled();
   });
 
   it('включает звук и вибрацию переключателями aria-pressed и тикает метрономом', () => {
-    MockAudioContext.created = 0;
-    MockAudioContext.starts = 0;
+    resetAudioMock();
     vi.stubGlobal('AudioContext', MockAudioContext);
     const vibrate = installVibrate();
+    const metronomeTicks = () => MockAudioContext.freqs.filter((f) => f === 880).length;
 
     render(<TempoPacerV2 phases={PHASES} reps={10} bpm={60} />);
     fireEvent.click(screen.getByRole('button', { name: 'Звук' }));
@@ -207,23 +255,130 @@ describe('TempoPacerV2 — визуальный пейсер', () => {
     expect(screen.getByRole('button', { name: 'Вибрация' })).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
-    // Первый тик сразу на старте (60 BPM → интервал 1000 мс).
+    // На старте: немедленный тик метронома (60 BPM → 1000 мс) + фазовый тон эксцентрики.
     expect(MockAudioContext.created).toBe(1);
-    expect(MockAudioContext.starts).toBe(1);
+    expect(metronomeTicks()).toBe(1);
+    expect(MockAudioContext.freqs).toContain(330);
     expect(vibrate).toHaveBeenCalledTimes(1);
 
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(MockAudioContext.starts).toBe(3);
+    expect(metronomeTicks()).toBe(3);
 
     // BPM 120 → тик каждые 500 мс (плюс немедленный тик при смене).
     fireEvent.change(screen.getByLabelText('BPM'), { target: { value: '120' } });
-    expect(MockAudioContext.starts).toBe(4);
+    expect(metronomeTicks()).toBe(4);
     act(() => {
       vi.advanceTimersByTime(1000);
     });
-    expect(MockAudioContext.starts).toBe(6);
+    expect(metronomeTicks()).toBe(6);
+  });
+
+  it('фазовые тоны: 4 разной частоты по фазам при включённом звуке', () => {
+    resetAudioMock();
+    vi.stubGlobal('AudioContext', MockAudioContext);
+
+    render(<TempoPacerV2 phases={PHASES_4} soundEnabled />);
+    expect(screen.getByTestId('tempo-tone-legend').textContent).toContain('фаза = тон');
+    fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
+    // Тоны фаз (без тиков метронома 880 Гц): 330 → 262 → 587 → 440.
+    for (let i = 0; i < 3; i++) {
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+    }
+    const phaseTones = MockAudioContext.freqs.filter((f) => f !== 880);
+    expect(phaseTones).toEqual([330, 262, 587, 440]);
+    expect(new Set(phaseTones).size).toBe(4);
+  });
+
+  it('без AudioContext в окружении пейсер молчит и не падает', () => {
+    resetAudioMock();
+    vi.stubGlobal('AudioContext', undefined);
+    render(<TempoPacerV2 phases={PHASES_4} soundEnabled />);
+    fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByText('Пауза вверху')).toBeInTheDocument();
+    expect(MockAudioContext.created).toBe(0);
+  });
+
+  it('cleanup: Стоп и размонтирование закрывают AudioContext', () => {
+    resetAudioMock();
+    vi.stubGlobal('AudioContext', MockAudioContext);
+    const { unmount } = render(<TempoPacerV2 phases={PHASES_4} soundEnabled />);
+    fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
+    expect(MockAudioContext.created).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Стоп' }));
+    expect(MockAudioContext.closes).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
+    expect(MockAudioContext.created).toBe(2);
+    unmount();
+    expect(MockAudioContext.closes).toBe(2);
+  });
+
+  it('авто-стоп по числу повторов закрывает аудиоконтекст и не играет лишний тон', () => {
+    resetAudioMock();
+    vi.stubGlobal('AudioContext', MockAudioContext);
+    render(<TempoPacerV2 phases={PHASES_4} reps={1} soundEnabled />);
+    fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
+    expect(MockAudioContext.created).toBe(1);
+    for (let i = 0; i < 4; i++) {
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+    }
+    expect(MockAudioContext.closes).toBe(1);
+    expect(MockAudioContext.created).toBe(1);
+    // Тон верхней паузы (440) на 3-й секунде есть, лишнего тона эксцентрики на финише нет.
+    expect(MockAudioContext.freqs.filter((f) => f !== 880)).toEqual([330, 262, 587, 440]);
+    // Авто-стоп отключил активные ноды (не только закрыл контекст).
+    expect(MockAudioContext.disconnected).toBeGreaterThan(0);
+  });
+
+  it('resume для autoplay-политики; ноды отключаются по onended, на Стоп и при размонтировании', () => {
+    resetAudioMock();
+    vi.stubGlobal('AudioContext', MockAudioContext);
+    const { unmount } = render(<TempoPacerV2 phases={PHASES_4} soundEnabled />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
+    expect(MockAudioContext.created).toBe(1);
+    // Контекст создан после клика, но в autoplay-политике стартует suspended → resume.
+    expect(MockAudioContext.resumes).toBe(1);
+    expect(MockAudioContext.disconnected).toBe(0);
+
+    // Последний созданный осциллятор — фазовый тон (330 Гц); onended отключает osc+gain.
+    const osc = MockAudioContext.lastOsc!;
+    expect(typeof osc.onended).toBe('function');
+    act(() => {
+      osc.onended?.();
+    });
+    expect(MockAudioContext.disconnected).toBe(2);
+    // Повторный onended идемпотентен (ноды не отключаются дважды).
+    act(() => {
+      osc.onended?.();
+    });
+    expect(MockAudioContext.disconnected).toBe(2);
+
+    // Стоп отключает оставшиеся активные ноды (метроном) и закрывает контекст.
+    fireEvent.click(screen.getByRole('button', { name: 'Стоп' }));
+    expect(MockAudioContext.disconnected).toBeGreaterThan(2);
+    expect(MockAudioContext.closes).toBe(1);
+    const afterStop = MockAudioContext.disconnected;
+
+    // Повторный старт создаёт новый контекст и снова вызывает resume.
+    fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
+    expect(MockAudioContext.created).toBe(2);
+    expect(MockAudioContext.resumes).toBe(2);
+
+    // Размонтирование отключает ноды второго контекста и закрывает его.
+    unmount();
+    expect(MockAudioContext.disconnected).toBeGreaterThan(afterStop);
+    expect(MockAudioContext.closes).toBe(2);
   });
 
   it('степпер BPM меняет значение в пределах 40–200, по умолчанию 60', () => {

@@ -17,6 +17,14 @@ import {
 } from './StudioQualityExtras';
 import { ActionRow, Note, Worksheet } from './StudioKit';
 import { ExplainSheet } from './StudioExplainSheet';
+import { GymProfileSheet } from '../SRCBBScreen_parts/session-player/GymProfileSheet';
+import {
+  GYM_ACTIVE_PROFILE_KEY,
+  GYM_PROFILES_KEY,
+  activeGymProfile,
+  defaultGymProfiles,
+  type GymProfile,
+} from '../../../engines/gym-profile.engine';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { loadUserPrograms, trySaveUserProgram } from '../../../engines/user-program/program-store';
@@ -74,6 +82,30 @@ function safeLoadPrograms(): UserProgram[] {
   } catch {
     return [];
   }
+}
+
+/** X-09: активный профиль зала; при недоступном/битом хранилище — дефолтный «Зал». */
+function readActiveGym(): GymProfile {
+  try {
+    return activeGymProfile();
+  } catch {
+    return defaultGymProfiles()[0];
+  }
+}
+
+/** Дефолтный профиль (не сохранён кастомный зал) — показываем честную подсказку. */
+function isDefaultGymProfile(profile: GymProfile): boolean {
+  const d = defaultGymProfiles()[0];
+  if (!d) return true;
+  return (
+    profile.id === d.id &&
+    profile.name === d.name &&
+    profile.barWeightKg === d.barWeightKg &&
+    profile.platesKg.join(',') === d.platesKg.join(',') &&
+    profile.dumbbellStepKg === d.dumbbellStepKg &&
+    profile.machineStepKg === d.machineStepKg &&
+    (profile.equipment || []).join(',') === (d.equipment || []).join(',')
+  );
 }
 
 function toast(message: string, kind: 'success' | 'warning' | 'error' = 'success'): void {
@@ -147,8 +179,20 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
   const [transferStatus, setTransferStatus] = useState<ProgramTransferStatus>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
+  const [gymProfile, setGymProfile] = useState<GymProfile>(() => readActiveGym());
+  const [gymSheetOpen, setGymSheetOpen] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const currentProgramId = program?.meta.id || '';
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === GYM_PROFILES_KEY || e.key === GYM_ACTIVE_PROFILE_KEY) {
+        setGymProfile(readActiveGym());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const handleProgramChange = useCallback(
     (next: UserProgram | null) => {
@@ -478,6 +522,7 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
   const canUndo = undoStack.length > 0;
   const showAutoFix = autoFixItems.length > 0 || !!diff || canUndo;
   const showCompare = programs.length >= 2 && !!aProgram && !!bProgram;
+  const gymIsDefault = isDefaultGymProfile(gymProfile);
 
   return (
     <div
@@ -510,6 +555,38 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
       <div style={{ marginBottom: 10 }}>
         <BBFeedbackCard />
       </div>
+      <Worksheet
+        label="Зал и инвентарь"
+        desc="Активный профиль зала: гриф, блины и шаг веса для калькулятора блинов и выбора веса"
+      >
+        <div className="tstudio-small" data-q="gym-summary">
+          <b>{gymProfile.name}</b> · гриф {gymProfile.barWeightKg} кг · блинов: {gymProfile.platesKg.length} (
+          {gymProfile.platesKg.join(' / ')} кг) · гантели: шаг {gymProfile.dumbbellStepKg} кг · тренажёры: шаг{' '}
+          {gymProfile.machineStepKg} кг
+        </div>
+        {gymProfile.equipment && gymProfile.equipment.length > 0 ? (
+          <div className="tstudio-small tstudio-muted" data-q="gym-equipment">
+            Оборудование: {gymProfile.equipment.join(', ')}
+          </div>
+        ) : null}
+        {gymIsDefault ? (
+          <div className="tstudio-small tstudio-muted" data-q="gym-default-hint">
+            Профиль зала по умолчанию
+          </div>
+        ) : null}
+        <ActionRow>
+          <button
+            type="button"
+            className="tstudio-btn"
+            data-q="open-gym-profile"
+            aria-label="Зал и инвентарь"
+            onClick={() => setGymSheetOpen(true)}
+          >
+            Зал и инвентарь
+          </button>
+        </ActionRow>
+        <Note tone="neutral">аудит оборудования появится, когда движок качества получит список оборудования</Note>
+      </Worksheet>
       <Worksheet
         label="Экспорт и импорт"
         desc="JSON программы (training-studios.program.v1) и аудита (quality-audit.v1) — офлайн, без сервера"
@@ -651,6 +728,11 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
           <ProgramCompare a={sideA} b={sideB} onSwap={aProgram.meta.id !== bProgram.meta.id ? handleSwap : undefined} />
         </section>
       )}
+      <GymProfileSheet
+        open={gymSheetOpen}
+        onClose={() => setGymSheetOpen(false)}
+        onProfileChanged={(profile) => setGymProfile(profile)}
+      />
     </div>
   );
 };

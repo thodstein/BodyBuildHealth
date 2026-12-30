@@ -6,10 +6,12 @@ import { render, screen, fireEvent, cleanup, within } from '@testing-library/rea
 import {
   ComplianceCard,
   ProgramLibraryList,
+  RotationScheduleCard,
   RuleBuilderStage,
   type BuilderRuleLike,
   type ComplianceWeek,
   type ProgramLibraryItem,
+  type RotationScheduleLike,
 } from '../StudioPeriodizationExtras';
 
 afterEach(() => {
@@ -319,6 +321,253 @@ describe('ProgramLibraryList — библиотека программ', () => {
   });
 });
 
+const programsWithV2: ProgramLibraryItem[] = [
+  ...programs,
+  {
+    id: 'lib2_gzclp',
+    name: 'GZCLP — T1/T2/T3 (4 дня)',
+    goal: 'strength',
+    level: 'beginner',
+    daysPerWeek: 4,
+    weeks: 8,
+    description: 'Линейная прогрессия T1/T2/T3',
+    library: 'v2',
+    sourceNote: 'Шаблон по мотивам GZCLP — не официальный план; ориентир.',
+  },
+  {
+    id: 'lib2_ppl6_hypertrophy',
+    name: 'PPL — Push/Pull/Legs 6 дней',
+    goal: 'hypertrophy',
+    level: 'advanced',
+    daysPerWeek: 6,
+    weeks: 8,
+    description: 'Push/Pull/Legs дважды в неделю',
+    library: 'v2',
+    sourceNote: 'Шаблон по мотивам PPL — не официальный план; ориентир.',
+  },
+];
+
+describe('ProgramLibraryList — v2-шаблоны (L-Pd2)', () => {
+  it('фильтр источника «База» / «v2: …» разделяет списки и показывает sourceNote', () => {
+    render(<ProgramLibraryList programs={programsWithV2} onApply={vi.fn()} onCloneAndEdit={vi.fn()} />);
+    const sourceGroup = screen.getByRole('group', { name: 'Источник программ' });
+    expect(within(sourceGroup).getByRole('button', { name: 'Все' }).getAttribute('aria-pressed')).toBe('true');
+    const v2Btn = within(sourceGroup).getByRole('button', { name: 'v2: GZCLP · nSuns · PPL · U/L · RP' });
+    expect(v2Btn.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText('GZCLP — T1/T2/T3 (4 дня)')).not.toBeNull();
+    expect(screen.getByText('Starting Strength')).not.toBeNull();
+    expect(screen.getByText('Шаблон по мотивам GZCLP — не официальный план; ориентир.')).not.toBeNull();
+
+    fireEvent.click(v2Btn);
+    expect(v2Btn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('GZCLP — T1/T2/T3 (4 дня)')).not.toBeNull();
+    expect(screen.getByText('PPL — Push/Pull/Legs 6 дней')).not.toBeNull();
+    expect(screen.queryByText('Starting Strength')).toBeNull();
+
+    fireEvent.click(within(sourceGroup).getByRole('button', { name: 'База' }));
+    expect(screen.getByText('Starting Strength')).not.toBeNull();
+    expect(screen.queryByText('GZCLP — T1/T2/T3 (4 дня)')).toBeNull();
+  });
+
+  it('«Клонировать и редактировать» есть только у v2-строк и вызывает onCloneAndEdit', () => {
+    const onCloneAndEdit = vi.fn();
+    render(<ProgramLibraryList programs={programsWithV2} onApply={vi.fn()} onCloneAndEdit={onCloneAndEdit} />);
+    const table = screen.getByRole('table', { name: 'Библиотека программ' });
+    const baseRow = within(table).getByText('Starting Strength').closest('tr') as HTMLTableRowElement;
+    expect(within(baseRow).queryByRole('button', { name: 'Клонировать и редактировать' })).toBeNull();
+    const v2Row = within(table).getByText('GZCLP — T1/T2/T3 (4 дня)').closest('tr') as HTMLTableRowElement;
+    fireEvent.click(within(v2Row).getByRole('button', { name: 'Клонировать и редактировать' }));
+    expect(onCloneAndEdit).toHaveBeenCalledWith('lib2_gzclp');
+
+    cleanup();
+    render(<ProgramLibraryList programs={programsWithV2} onApply={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Клонировать и редактировать' })).toBeNull();
+  });
+
+  it('у базовой библиотеки без v2-шаблонов фильтра источника нет', () => {
+    render(<ProgramLibraryList programs={programs} onApply={vi.fn()} />);
+    expect(screen.queryByRole('group', { name: 'Источник программ' })).toBeNull();
+  });
+});
+
+const rotationWeekdays: RotationScheduleLike = {
+  version: 1,
+  mode: 'weekdays',
+  weekdays: [0, 2, 4],
+  activeDayIndex: 0,
+  log: [],
+  moved: [],
+};
+
+const rotationBaseProps = {
+  programDays: ['Верх тела', 'Низ тела'],
+  schedule: rotationWeekdays,
+  today: '2026-01-05',
+  nextDate: '2026-01-05',
+  nextDayIndex: 0,
+  onModeChange: vi.fn(),
+  onWeekdayChange: vi.fn(),
+  onMove: vi.fn(),
+};
+
+describe('RotationScheduleCard — ротации и гибкое расписание (L-Pd3)', () => {
+  it('без программы — честное «Выберите программу…», без контролов', () => {
+    render(<RotationScheduleCard {...rotationBaseProps} programDays={[]} nextDate={null} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Ротации и гибкое расписание' })).not.toBeNull();
+    expect(screen.getByText('Выберите программу…')).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'Режим расписания' })).toBeNull();
+    expect(screen.queryByLabelText('Перенести на…')).toBeNull();
+  });
+
+  it('переключатель «Дни недели» / «Ротация A/B/C» с aria-pressed, следующая сессия и выбор дня недели', () => {
+    const onModeChange = vi.fn();
+    const onWeekdayChange = vi.fn();
+    render(
+      <RotationScheduleCard
+        {...rotationBaseProps}
+        completedInCycle={1}
+        history={[]}
+        onModeChange={onModeChange}
+        onWeekdayChange={onWeekdayChange}
+        onSkip={vi.fn()}
+      />,
+    );
+
+    const modes = screen.getByRole('group', { name: 'Режим расписания' });
+    const wdBtn = within(modes).getByRole('button', { name: 'Дни недели' });
+    const rotBtn = within(modes).getByRole('button', { name: 'Ротация A/B/C' });
+    expect(wdBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(rotBtn.getAttribute('aria-pressed')).toBe('false');
+
+    const nextLine = screen.getByText(/Следующая:/);
+    expect(nextLine.textContent).toContain('Верх тела');
+    expect(nextLine.textContent).toContain('2026-01-05');
+    expect(screen.getByText(/В текущем цикле: 1/)).not.toBeNull();
+
+    const day1 = screen.getByRole('group', { name: 'День 1: Верх тела — день недели' });
+    expect(within(day1).getByRole('button', { name: 'Пн' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(day1).getByRole('button', { name: 'Ср' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(within(day1).getByRole('button', { name: 'Сб' }));
+    expect(onWeekdayChange).toHaveBeenCalledWith(0, 5);
+
+    const day2 = screen.getByRole('group', { name: 'День 2: Низ тела — день недели' });
+    expect(within(day2).getByRole('button', { name: 'Ср' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(day2).getByRole('button', { name: 'Пт' }).getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(rotBtn);
+    expect(onModeChange).toHaveBeenCalledWith('rotation');
+    fireEvent.click(wdBtn);
+    expect(onModeChange).toHaveBeenCalledWith('weekdays');
+  });
+
+  it('режим ротации скрывает выбор дней недели и показывает правило круга', () => {
+    const schedule: RotationScheduleLike = {
+      version: 1,
+      mode: 'rotation',
+      weekdays: [0, 2, 4],
+      activeDayIndex: 1,
+      log: [],
+      moved: [],
+    };
+    render(
+      <RotationScheduleCard
+        {...rotationBaseProps}
+        programDays={['A', 'B', 'C']}
+        schedule={schedule}
+        nextDayIndex={1}
+        nextDate="2026-01-05"
+      />,
+    );
+    const modes = screen.getByRole('group', { name: 'Режим расписания' });
+    expect(within(modes).getByRole('button', { name: 'Ротация A/B/C' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(modes).getByRole('button', { name: 'Дни недели' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByRole('group', { name: 'Дни недели программы' })).toBeNull();
+    expect(screen.getByText(/Ротация идёт по кругу/)).not.toBeNull();
+    expect(screen.getByText(/Следующая:/).textContent).toContain('B');
+  });
+
+  it('«Перенести на…»: валидация даты, onMove, статус; пропуск и история до 3 записей', () => {
+    const onMove = vi.fn();
+    const onSkip = vi.fn();
+    const history = [
+      { kind: 'move' as const, date: '2026-01-07', fromDate: '2026-01-05', dayIndex: 0 },
+      { kind: 'skip' as const, date: '2026-01-02', dayIndex: 1 },
+      { kind: 'move' as const, date: '2026-01-01', fromDate: '2025-12-31', dayIndex: 0 },
+      { kind: 'skip' as const, date: '2025-12-29', dayIndex: 0 },
+    ];
+    render(<RotationScheduleCard {...rotationBaseProps} history={history} onMove={onMove} onSkip={onSkip} />);
+
+    const moveBtn = screen.getByRole('button', { name: 'Перенести' });
+    expect(moveBtn).toBeDisabled();
+    const dateInput = screen.getByLabelText('Перенести на…') as HTMLInputElement;
+    expect(dateInput.min).toBe('2026-01-05');
+
+    // прошедшая дата → предупреждение, onMove не вызывается
+    fireEvent.change(dateInput, { target: { value: '2026-01-04' } });
+    fireEvent.click(moveBtn);
+    expect(onMove).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toContain('не раньше');
+
+    // совпадает со следующей сессией → предупреждение
+    fireEvent.change(dateInput, { target: { value: '2026-01-05' } });
+    fireEvent.click(moveBtn);
+    expect(onMove).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toContain('уже стоит');
+
+    // будущая дата → перенос + статус, поле очищается
+    fireEvent.change(dateInput, { target: { value: '2026-01-09' } });
+    fireEvent.click(moveBtn);
+    expect(onMove).toHaveBeenCalledWith('2026-01-09');
+    expect(screen.getByRole('status').textContent).toBe('Сессия перенесена на 2026-01-09');
+    expect((screen.getByLabelText('Перенести на…') as HTMLInputElement).value).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Пропустить' }));
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status').textContent).toContain('Сессия пропущена');
+
+    const list = screen.getByRole('list', { name: 'Последние переносы и пропуски' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items[0].textContent).toContain('Перенос: Верх тела · 2026-01-05 → 2026-01-07');
+    expect(items[1].textContent).toContain('Пропуск: Низ тела · 2026-01-02');
+    expect(items[2].textContent).toContain('Перенос: Верх тела · 2025-12-31 → 2026-01-01');
+    expect(within(list).queryByText(/2025-12-29/)).toBeNull();
+    expect(screen.getByText(/Расписание хранится локально/)).not.toBeNull();
+  });
+
+  it('отклонённый перенос не объявляет успех: onMove=false и нереальная дата 2026-02-31', () => {
+    const onMove = vi.fn(() => false);
+    render(<RotationScheduleCard {...rotationBaseProps} onMove={onMove} />);
+    const input = screen.getByLabelText('Перенести на…') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '2026-01-09' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Перенести' }));
+    expect(onMove).toHaveBeenCalledWith('2026-01-09');
+    const status = screen.getByRole('status').textContent || '';
+    expect(status).toContain('Не удалось перенести');
+    expect(status).not.toContain('Сессия перенесена');
+
+    cleanup();
+    const onMove2 = vi.fn();
+    render(<RotationScheduleCard {...rotationBaseProps} onMove={onMove2} />);
+    const input2 = screen.getByLabelText('Перенести на…') as HTMLInputElement;
+    // 2026-02-31 проходит regex YYYY-MM-DD, но не существует как календарная дата.
+    fireEvent.change(input2, { target: { value: '2026-02-31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Перенести' }));
+    expect(onMove2).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Сессия перенесена/)).toBeNull();
+    // jsdom может нормализовать невалидную дату поля в пустую строку (кнопка disabled) —
+    // успеха нет в любом случае; при сохранённом значении показывается предупреждение.
+    if (input2.value === '2026-02-31') {
+      expect(screen.getByRole('status').textContent).toContain('корректную дату');
+    }
+  });
+
+  it('ошибка сохранения показывается честным Note', () => {
+    render(<RotationScheduleCard {...rotationBaseProps} saveFailed />);
+    expect(screen.getByRole('note').textContent).toContain('Не удалось сохранить расписание локально');
+  });
+});
+
 const goodWeeks: ComplianceWeek[] = [
   { week: 1, planned: 20, done: 18, adherencePct: 90 },
   { week: 2, planned: 20, done: 14, adherencePct: 70 },
@@ -464,7 +713,8 @@ describe('StudioPeriodizationExtras — отсутствие нативных к
     const { container } = render(
       <>
         <RuleBuilderStage rules={baseRules} onChange={vi.fn()} showDsl dslText="rule" />
-        <ProgramLibraryList programs={programs} onApply={vi.fn()} onPreview={vi.fn()} />
+        <ProgramLibraryList programs={programsWithV2} onApply={vi.fn()} onPreview={vi.fn()} onCloneAndEdit={vi.fn()} />
+        <RotationScheduleCard {...rotationBaseProps} history={[{ kind: 'skip', date: '2026-01-02', dayIndex: 0 }]} />
         <ComplianceCard weeks={lowWeeks} onSuggestDeload={vi.fn()} />
       </>,
     );

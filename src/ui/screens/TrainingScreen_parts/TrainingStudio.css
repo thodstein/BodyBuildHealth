@@ -1912,3 +1912,19 @@ html[data-apk-theme='light'] .tstudio :is(.nut-metabolic, .pk-panel) {
 [data-apk-theme='light'] .tstudio :is([style^='color: rgb(244, 114, 182)'], [style*='; color: rgb(244, 114, 182)']) {
   color: #be185d !important;
 }
+/* Тёмная/amoled: мелкие inline-подписи с `opacity: 0.7` (стрелка-глиф «▾» в
+   PeriodizationDesignerTab на синем #60a5fa и буквенный бейдж «A» на #38bdf8 в
+   MetabolicHub) в композите давали 4.02–4.26:1 — поднимаем до 100% непрозрачности
+   (цвета уже приведены к светлым оттенкам правилами выше). Правило узкое —
+   только эти две inline-формы (10/12px + opacity: 0.7), чтобы не трогать
+   остальные приглушённые подписи легаси-виджетов. */
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is(
+    [style^='font-size: 10px; opacity: 0.7;'],
+    [style*='; font-size: 10px; opacity: 0.7;'],
+    [style^='font-size: 12px; opacity: 0.7;'],
+    [style*='; font-size: 12px; opacity: 0.7;']
+  ) {
+  opacity: 1 !important;
+}

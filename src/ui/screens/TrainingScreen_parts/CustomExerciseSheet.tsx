@@ -4,12 +4,26 @@
  * в хранилище здесь нет — готовый черновик уходит родителю через onSave.
  * Мышцы вводятся строками через запятую (родитель сам разберёт их в массив).
  * Медиа: фото/видео до 2 МБ, остаётся на устройстве (data URL), в сеть не
- * отправляется. 44px-поля, механика — две текстовые кнопки с aria-pressed,
+ * отправляется. Фото перед сохранением перекодируется через canvas
+ * (stripImageMetadata), чтобы убрать EXIF/GPS; если очистить не удалось —
+ * честная пометка «Метаданные не удалось очистить — фото сохранено как есть».
+ * Экспорт/импорт своих упражнений: JSON-файл до 1 МБ через saveTextFileApk и
+ * строгий parseCustomExercisesExport (новые id, дубли по названию пропускаются).
+ * 44px-поля, механика — две текстовые кнопки с aria-pressed,
  * без нативных select/checkbox.
  */
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow, Field, InlineSheet, Note } from './StudioKit';
-import { normalizeMediaDataUrl } from '../../../engines/studios/custom-exercise-store';
+import {
+  MAX_CUSTOM_EXERCISES_EXPORT_BYTES,
+  isCustomExercisesExportWithinLimit,
+  loadCustomExercises,
+  normalizeMediaDataUrl,
+  parseCustomExercisesExport,
+  serializeCustomExercisesExport,
+  stripImageMetadata,
+} from '../../../engines/studios/custom-exercise-store';
+import { saveTextFileApk } from '../../../core/apk-share';
 import './TrainingStudio.css';
 import './StudioExerciseExtras.css';
 
@@ -82,12 +96,19 @@ function mergeInitial(initial?: Partial<CustomExerciseDraft>) {
   };
 }
 
+interface TransferStatus {
+  tone: 'ok' | 'error' | 'neutral';
+  text: string;
+}
+
 export const CustomExerciseSheet: React.FC<{
   open: boolean;
   onClose: () => void;
   onSave: (draft: CustomExerciseSaveDraft) => void;
   initial?: Partial<CustomExerciseDraft>;
-}> = ({ open, onClose, onSave, initial }) => {
+  /** Вызывается после успешного импорта (added/skipped) — родитель может обновить список. */
+  onImported?: (result: { added: number; skipped: number }) => void;
+}> = ({ open, onClose, onSave, initial, onImported }) => {
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const nameId = `custom-ex-name-${baseId}`;
   const equipmentId = `custom-ex-equipment-${baseId}`;
@@ -105,6 +126,11 @@ export const CustomExerciseSheet: React.FC<{
   const [notes, setNotes] = useState(() => mergeInitial(initial).notes);
   const [media, setMedia] = useState<MediaDraft | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
+  const [mediaMeta, setMediaMeta] = useState<'stripped' | 'kept' | null>(null);
+  const [mediaPending, setMediaPending] = useState(false);
+  const [transferStatus, setTransferStatus] = useState<TransferStatus | null>(null);
+  const [transferBusy, setTransferBusy] = useState(false);
+  const mediaRequestRef = useRef(0);
 
   useEffect(() => {
     if (!open) return;
@@ -116,8 +142,13 @@ export const CustomExerciseSheet: React.FC<{
     setPattern(next.pattern);
     setMechanic(next.mechanic);
     setNotes(next.notes);
+    mediaRequestRef.current += 1;
     setMedia(null);
     setMediaError(null);
+    setMediaMeta(null);
+    setMediaPending(false);
+    setTransferStatus(null);
+    setTransferBusy(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -126,6 +157,9 @@ export const CustomExerciseSheet: React.FC<{
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files && event.currentTarget.files[0];
     if (!file) return;
+    // Новый выбор файла отменяет незавершённую очистку предыдущего.
+    mediaRequestRef.current += 1;
+    setMediaPending(false);
     if (typeof file.size === 'number' && file.size > MAX_CUSTOM_MEDIA_BYTES) {
       setMediaError('Файл больше 2 МБ — выберите файл поменьше.');
       return;
@@ -149,28 +183,135 @@ export const CustomExerciseSheet: React.FC<{
         const normalized = normalizeMediaDataUrl(result, kind);
         if (!normalized) {
           setMedia(null);
+          setMediaMeta(null);
+          setMediaPending(false);
           setMediaError('Файл не принят: PNG/JPEG/WebP/GIF/MP4 и не больше ~1,5 МБ.');
           return;
         }
-        setMedia({
-          dataUrl: normalized,
-          kind,
-          addedAt: new Date().toISOString(),
-          fileName: file.name || 'файл',
-        });
-        setMediaError(null);
+        const requestId = mediaRequestRef.current + 1;
+        mediaRequestRef.current = requestId;
+        const applyMedia = (dataUrl: string, meta: 'stripped' | 'kept' | null) => {
+          if (mediaRequestRef.current !== requestId) return;
+          setMediaPending(false);
+          setMedia({
+            dataUrl,
+            kind,
+            addedAt: new Date().toISOString(),
+            fileName: file.name || 'файл',
+          });
+          setMediaMeta(meta);
+          setMediaError(null);
+        };
+        if (kind === 'image') {
+          // Фото: перекодируем через canvas, чтобы вырезать EXIF/GPS. Пока
+          // очистка идёт, «Сохранить» заблокирована (mediaPending), иначе
+          // черновик ушёл бы без выбранного фото или со старым. Если
+          // canvas/Image недоступны или декодирование не удалось — честно
+          // сохраняем исходник как есть и показываем пометку.
+          setMedia(null);
+          setMediaMeta(null);
+          setMediaError(null);
+          setMediaPending(true);
+          void stripImageMetadata(normalized)
+            .then((res) => applyMedia(res.dataUrl, res.stripped ? 'stripped' : 'kept'))
+            .catch(() => applyMedia(normalized, 'kept'));
+        } else {
+          // GIF (анимация) и видео не перекодируем — метаданные не очищаются.
+          applyMedia(normalized, null);
+        }
       };
       reader.onerror = () => {
+        setMediaPending(false);
         setMediaError('Не удалось прочитать файл.');
       };
       reader.readAsDataURL(file);
     } catch {
+      setMediaPending(false);
       setMediaError('Не удалось прочитать файл.');
     }
   };
 
+  const handleExportCustom = async () => {
+    if (transferBusy) return;
+    const list = loadCustomExercises();
+    if (list.length === 0) {
+      setTransferStatus({ tone: 'neutral', text: 'Своих упражнений пока нет — экспортировать нечего' });
+      return;
+    }
+    try {
+      const json = serializeCustomExercisesExport();
+      // Не отдаём файл, который наш же импорт отклонит по лимиту 1 МБ.
+      if (!isCustomExercisesExportWithinLimit(json)) {
+        setTransferStatus({
+          tone: 'error',
+          text: 'Файл экспорта больше 1 МБ — импорт такой файл отклонит; уменьшите или уберите медиа',
+        });
+        return;
+      }
+      setTransferBusy(true);
+      const filename = `custom-exercises-${new Date().toISOString().slice(0, 10)}.json`;
+      const outcome = await saveTextFileApk(filename, json, 'application/json;charset=utf-8');
+      if (outcome === 'failed') {
+        setTransferStatus({ tone: 'error', text: '⚠ Не удалось сохранить файл своих упражнений' });
+        return;
+      }
+      setTransferStatus({ tone: 'ok', text: `📤 Сохранено упражнений: ${list.length} → ${filename}` });
+    } catch {
+      setTransferStatus({ tone: 'error', text: '⚠ Не удалось подготовить экспорт своих упражнений' });
+    } finally {
+      setTransferBusy(false);
+    }
+  };
+
+  const handleImportFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files && input.files[0];
+    if (!file) return;
+    // Сброс, чтобы повторный выбор того же файла снова вызвал onChange.
+    try {
+      input.value = '';
+    } catch {
+      /* ignore */
+    }
+    if (typeof file.size === 'number' && file.size > MAX_CUSTOM_EXERCISES_EXPORT_BYTES) {
+      setTransferStatus({ tone: 'error', text: 'Файл больше 1 МБ — импорт отменён' });
+      return;
+    }
+    if (typeof FileReader === 'undefined') {
+      setTransferStatus({ tone: 'error', text: 'Чтение файла недоступно на этом устройстве' });
+      return;
+    }
+    try {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = typeof reader.result === 'string' ? reader.result : '';
+        const result = parseCustomExercisesExport(text);
+        if (!result.ok) {
+          setTransferStatus({ tone: 'error', text: result.error });
+          return;
+        }
+        if (result.added === 0) {
+          setTransferStatus({
+            tone: 'neutral',
+            text: `Новых упражнений нет — все уже есть в библиотеке (пропущено дублей: ${result.skipped})`,
+          });
+        } else {
+          const skippedNote = result.skipped > 0 ? `, пропущено дублей по названию: ${result.skipped}` : '';
+          setTransferStatus({ tone: 'ok', text: `Добавлено своих упражнений: ${result.added}${skippedNote}` });
+        }
+        onImported?.({ added: result.added, skipped: result.skipped });
+      };
+      reader.onerror = () => {
+        setTransferStatus({ tone: 'error', text: 'Не удалось прочитать файл' });
+      };
+      reader.readAsText(file);
+    } catch {
+      setTransferStatus({ tone: 'error', text: 'Не удалось прочитать файл' });
+    }
+  };
+
   const handleSave = () => {
-    if (!trimmedName) return;
+    if (!trimmedName || mediaPending) return;
     const draft: CustomExerciseSaveDraft = {
       name: trimmedName,
       primaryMuscles: primaryMuscles.trim(),
@@ -310,11 +451,23 @@ export const CustomExerciseSheet: React.FC<{
                 <button
                   type="button"
                   className="tstudio-btn tstudio-exercise-media-remove"
-                  onClick={() => setMedia(null)}
+                  onClick={() => {
+                    mediaRequestRef.current += 1;
+                    setMedia(null);
+                    setMediaMeta(null);
+                    setMediaError(null);
+                    setMediaPending(false);
+                  }}
                 >
                   Убрать
                 </button>
               </div>
+            ) : null}
+
+            {mediaPending ? (
+              <p className="tstudio-small tstudio-muted" role="status">
+                Обрабатываем фото: очищаем метаданные…
+              </p>
             ) : null}
 
             {mediaError ? (
@@ -322,8 +475,46 @@ export const CustomExerciseSheet: React.FC<{
                 {mediaError}
               </p>
             ) : null}
+
+            {mediaMeta === 'stripped' ? <Note>Метаданные фото (EXIF/GPS) очищены перекодированием</Note> : null}
+            {mediaMeta === 'kept' ? (
+              <Note tone="warn">Метаданные не удалось очистить — фото сохранено как есть</Note>
+            ) : null}
           </div>
           <Note>Файл остаётся на устройстве, в сеть не отправляется</Note>
+        </Field>
+
+        <Field
+          label="Перенос своих упражнений"
+          hint="Файл JSON до 1 МБ: экспорт всех своих упражнений или импорт из резервной копии"
+        >
+          <div className="tstudio-exercise-media">
+            <div className="tstudio-row">
+              <button type="button" className="tstudio-btn" onClick={handleExportCustom} disabled={transferBusy}>
+                Экспорт своих упражнений (JSON)
+              </button>
+              <label className="tstudio-btn tstudio-exercise-file-btn">
+                Импорт своих упражнений (JSON)
+                <input
+                  type="file"
+                  className="tstudio-exercise-file-input"
+                  accept=".json,application/json"
+                  onChange={handleImportFileChange}
+                />
+              </label>
+            </div>
+            {transferStatus ? (
+              <p
+                className={transferStatus.tone === 'error' ? 'tstudio-exercise-error' : 'tstudio-small tstudio-muted'}
+                role={transferStatus.tone === 'error' ? 'alert' : 'status'}
+              >
+                {transferStatus.text}
+              </p>
+            ) : null}
+          </div>
+          <Note>
+            Импорт создаёт новые id и пропускает упражнения с уже существующими названиями. Файл остаётся на устройстве.
+          </Note>
         </Field>
 
         <ActionRow align="right">
@@ -335,7 +526,7 @@ export const CustomExerciseSheet: React.FC<{
             className="tstudio-btn"
             data-kind="primary"
             onClick={handleSave}
-            disabled={!trimmedName}
+            disabled={!trimmedName || mediaPending}
           >
             Сохранить
           </button>

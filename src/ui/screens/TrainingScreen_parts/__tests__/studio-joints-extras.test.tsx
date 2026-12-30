@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import {
   JointDiarySheet,
@@ -10,6 +10,15 @@ import {
   type JointSymptomDraft,
   type TestBatteryTableProps,
 } from '../StudioJointsExtras';
+import { PainResponseCard } from '../StudioPainResponseCard';
+import { getPlannerApply } from '../planner-bridge';
+import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
+import { PAIN_RESPONSE_KEY } from '../../../../engines/studios/pain-response.engine';
+import {
+  JOINT_SYMPTOM_DISCLAIMER_RU,
+  JOINT_SYMPTOM_LOG_KEY,
+} from '../../../../engines/studios/joint-symptom-log.engine';
+import type { GymProfile } from '../../../../engines/gym-profile.engine';
 
 afterEach(() => {
   cleanup();
@@ -422,5 +431,262 @@ describe('JointReportActions — действия отчёта', () => {
     fireEvent.click(textBtn);
     expect(onCopyText).not.toHaveBeenCalled();
     expect(onDownloadText).not.toHaveBeenCalled();
+  });
+});
+
+/* ── PainResponseCard (J-04) ───────────────────────────────────────────── */
+
+describe('PainResponseCard — pain-contingent авторегуляция и замены', () => {
+  const FIXED_TODAY = '2026-12-30';
+
+  /** Реальная локальная «сегодня» + записи за 2 дня до неё: appliedAt=сейчас = «применено сегодня». */
+  function liveRising(joint = 'knee') {
+    const today = localIsoDate();
+    return {
+      today,
+      entries: [
+        { date: shiftIsoDate(today, -2), joint, pain: 3 },
+        { date: today, joint, pain: 5 },
+      ],
+    };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('красные флаги показаны и не подавляются: баннер danger + danger-пункт без кнопки «Применить»', () => {
+    const entries = [{ date: FIXED_TODAY, joint: 'knee', pain: 9 }];
+    render(<PainResponseCard entries={entries} today={FIXED_TODAY} gymProfile={null} />);
+
+    const alert = screen.getByRole('alert', { name: 'Красные флаги' });
+    expect(alert.textContent).toContain('прекратите нагрузку и обратитесь к врачу');
+    expect(screen.getByText('Колено: красный флаг — остановиться и обратиться к врачу')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Применить' })).toBeNull();
+    expect(screen.getByText(/Нагрузка не корректируется планом/)).toBeInTheDocument();
+
+    const items = screen.getByRole('list', { name: 'Очередь ответов на боль' });
+    const li = within(items)
+      .getAllByRole('listitem')
+      .find((el) => el.getAttribute('data-kind') === 'phase_change');
+    expect(li?.getAttribute('data-severity')).toBe('danger');
+    expect(li?.textContent).toContain('Колено: красный флаг — остановиться и обратиться к врачу');
+
+    // Дисклеймер «не диагноз» на месте
+    expect(screen.getAllByText(JOINT_SYMPTOM_DISCLAIMER_RU).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/снизить нагрузку на сустав/)).toBeNull();
+  });
+
+  it('пустые состояния: нет записей → «Нет записей дневника симптомов»; стабильная боль → «очередь пуста»', () => {
+    const { unmount } = render(<PainResponseCard entries={[]} today={FIXED_TODAY} gymProfile={null} />);
+    expect(screen.getByText('Нет записей дневника симптомов')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    unmount();
+
+    render(
+      <PainResponseCard
+        entries={[
+          { date: '2026-12-28', joint: 'knee', pain: 2 },
+          { date: FIXED_TODAY, joint: 'knee', pain: 2 },
+        ]}
+        today={FIXED_TODAY}
+        gymProfile={null}
+      />,
+    );
+    expect(screen.getByText('Роста боли за последние дни нет — очередь пуста')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Очередь ответов на боль' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Применить' })).toBeNull();
+  });
+
+  it('рост боли: «Применить» шлёт pri; «Отменить» восстанавливает he_planner_apply и не затирает поздние правки программы', () => {
+    const { today, entries } = liveRising();
+    const PROGRAM_BEFORE = JSON.stringify([{ meta: { id: 'p1', title: 'V1' } }]);
+    const PROGRAM_LATER = JSON.stringify([{ meta: { id: 'p1', title: 'V2-поздняя-правка' } }]);
+    localStorage.setItem('he_user_programs', PROGRAM_BEFORE);
+    render(<PainResponseCard entries={entries} today={today} gymProfile={null} />);
+
+    const list = screen.getByRole('list', { name: 'Очередь ответов на боль' });
+    expect(within(list).getByText('Колено: снизить нагрузку на сустав')).toBeInTheDocument();
+    expect(within(list).getAllByText('За 3 дн.: 3→5 (+2)').length).toBeGreaterThanOrEqual(1);
+    expect(within(list).getAllByText(`${today}: боль 5/10`).length).toBeGreaterThanOrEqual(1);
+    expect(
+      within(list).getByText('Колено: перейти в фазу 1 «Разгрузка» (4 фазы возврата к нагрузке)'),
+    ).toBeInTheDocument();
+
+    // P1-1: «Применить» есть только у регрессии; замена — справочный ориентир без кнопки
+    expect(screen.getAllByRole('button', { name: 'Применить' })).toHaveLength(1);
+    const subItem = within(list)
+      .getAllByRole('listitem')
+      .find((el) => el.getAttribute('data-kind') === 'substitute');
+    expect(subItem).toBeTruthy();
+    expect(within(subItem!).queryByRole('button', { name: 'Применить' })).toBeNull();
+    expect(within(subItem!).getByText(/Ориентир для ручной замены/)).toBeInTheDocument();
+    expect(within(subItem!).getAllByText(/план автоматически не отправляется/i).length).toBeGreaterThanOrEqual(1);
+    expect(within(list).getByText(/Справочный шаг/)).toBeInTheDocument();
+    expect(localStorage.getItem('he_planner_apply')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
+    const payload = getPlannerApply();
+    expect(payload?.kind).toBe('pri');
+    expect(payload?.label).toBe('Боль Колено: объём ×0.6, RIR +2');
+    expect(payload?.data).toEqual({ volumeMult: 0.6, rirShift: 2 });
+
+    const store = JSON.parse(localStorage.getItem(PAIN_RESPONSE_KEY) || 'null');
+    expect(store.version).toBe(1);
+    expect(store.applied).toHaveLength(1);
+    expect(store.applied[0].itemId).toBe('regress:knee');
+    // Снимок — ТОЛЬКО he_planner_apply (а не he_user_programs)
+    expect(Object.keys(store.applied[0].undo.keys)).toEqual(['he_planner_apply']);
+
+    expect(screen.getByRole('button', { name: 'Отменить' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: 'Применить' })).toHaveLength(0);
+    expect(screen.getByRole('status').textContent).toContain('Применено в план');
+    expect(screen.getByText(/Применено:/)).toBeInTheDocument();
+
+    // Позже пользователь/редактор правит программу — откат НЕ должен это затирать (no-clobber)
+    localStorage.setItem('he_user_programs', PROGRAM_LATER);
+    fireEvent.click(screen.getByRole('button', { name: 'Отменить' }));
+
+    expect(localStorage.getItem('he_planner_apply')).toBeNull();
+    expect(localStorage.getItem('he_user_programs')).toBe(PROGRAM_LATER);
+    expect(JSON.parse(localStorage.getItem(PAIN_RESPONSE_KEY) || 'null').applied).toEqual([]);
+    expect(screen.getByRole('status').textContent).toContain('прежние данные плана восстановлены');
+    expect(screen.getAllByRole('button', { name: 'Применить' })).toHaveLength(1);
+  });
+
+  it('замена: оборудование зала фильтрует варианты, кнопки «Применить» нет — в план ничего не уходит', () => {
+    const profile: GymProfile = {
+      id: 'home_db',
+      name: 'Дом-гантели',
+      barWeightKg: 20,
+      platesKg: [20, 10, 5, 2.5],
+      dumbbellStepKg: 2.5,
+      machineStepKg: 5,
+      equipment: ['dumbbells'],
+    };
+    const { today, entries } = liveRising('shoulder');
+    render(<PainResponseCard entries={entries} today={today} gymProfile={profile} />);
+
+    const list = screen.getByRole('list', { name: 'Очередь ответов на боль' });
+    expect(within(list).getByText('Тяга гантели в наклоне одной рукой — гантели, шаг веса 2,5 кг')).toBeInTheDocument();
+    expect(within(list).getByText('Лопаточные отжимания (scapular push-up) — своё тело')).toBeInTheDocument();
+    expect(within(list).queryByText(/face pull/)).toBeNull();
+    expect(within(list).getByText(/Замена по типу движения; не медицинская рекомендация/)).toBeInTheDocument();
+
+    const subItem = within(list)
+      .getAllByRole('listitem')
+      .find((el) => el.getAttribute('data-kind') === 'substitute');
+    expect(subItem).toBeTruthy();
+    expect(within(subItem!).queryByRole('button', { name: 'Применить' })).toBeNull();
+    expect(within(subItem!).getByText(/Ориентир для ручной замены/)).toBeInTheDocument();
+
+    // Единственная кнопка применения — регрессия; замены (limiter) в план не отправляются
+    const applyButtons = screen.getAllByRole('button', { name: 'Применить' });
+    expect(applyButtons).toHaveLength(1);
+    fireEvent.click(applyButtons[0]);
+    expect(getPlannerApply()?.kind).toBe('pri');
+    expect(localStorage.getItem(PAIN_RESPONSE_KEY) || '').not.toContain('limiter');
+  });
+
+  it('читает дневник из localStorage по умолчанию и помнит применённое в тот же день между монтированиями', () => {
+    const { today, entries } = liveRising();
+    localStorage.setItem(JOINT_SYMPTOM_LOG_KEY, JSON.stringify(entries));
+    render(<PainResponseCard today={today} gymProfile={null} />);
+    expect(screen.getByText('Колено: снизить нагрузку на сустав')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Применить' })[0]);
+    cleanup();
+
+    render(<PainResponseCard today={today} gymProfile={null} />);
+    expect(screen.getAllByRole('button', { name: 'Отменить' })).toHaveLength(1);
+    expect(screen.getByText(/Применено:/)).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: 'Применить' })).toHaveLength(0);
+  });
+
+  it('старая запись применения (не сегодня) — история: не блокирует повторное «Применить» (P2-3)', () => {
+    const { today, entries } = liveRising();
+    const oldIso = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    localStorage.setItem(
+      PAIN_RESPONSE_KEY,
+      JSON.stringify({
+        version: 1,
+        applied: [
+          {
+            id: 'old-1',
+            itemId: 'regress:knee',
+            joint: 'knee',
+            kind: 'regress',
+            appliedAt: oldIso,
+            undo: { keys: {} },
+          },
+        ],
+      }),
+    );
+    render(<PainResponseCard entries={entries} today={today} gymProfile={null} />);
+    expect(screen.queryByRole('button', { name: 'Отменить' })).toBeNull();
+    expect(screen.queryByText(/Применено:/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Применить' })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
+    expect(screen.getByRole('button', { name: 'Отменить' })).toBeInTheDocument();
+    const store = JSON.parse(localStorage.getItem(PAIN_RESPONSE_KEY) || 'null');
+    expect(store.applied).toHaveLength(2);
+    expect(store.applied[0].id).toBe('old-1');
+    expect(store.applied[1].itemId).toBe('regress:knee');
+  });
+
+  it('сбой записи в localStorage: честная ошибка, пункт не помечен применённым, в план ничего не ушло (P2-4)', () => {
+    const { today, entries } = liveRising();
+    const original = localStorage.setItem;
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === PAIN_RESPONSE_KEY) throw new Error('QuotaExceededError');
+      original.call(localStorage, key, value);
+    });
+    render(<PainResponseCard entries={entries} today={today} gymProfile={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
+    vi.restoreAllMocks();
+
+    expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить применение');
+    expect(screen.queryByRole('button', { name: 'Отменить' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Применить' })).toHaveLength(1);
+    expect(screen.queryByText(/Применено:/)).toBeNull();
+    expect(localStorage.getItem('he_planner_apply')).toBeNull();
+    expect(localStorage.getItem(PAIN_RESPONSE_KEY)).toBeNull();
+  });
+
+  it('откат при сбое восстановления: запись остаётся, повторная «Отменить» срабатывает (P3-7)', () => {
+    const { today, entries } = liveRising();
+    const PREV = JSON.stringify({ kind: 'pri', label: 'prev', data: { volumeMult: 0.9, rirShift: 0 } });
+    localStorage.setItem('he_planner_apply', PREV);
+    render(<PainResponseCard entries={entries} today={today} gymProfile={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
+    expect(getPlannerApply()?.label).toBe('Боль Колено: объём ×0.6, RIR +2');
+
+    // Сбой записи he_planner_apply при откате → снимок не восстановлен, запись сохранена
+    const original = localStorage.setItem;
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_planner_apply') throw new Error('QuotaExceededError');
+      original.call(localStorage, key, value);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Отменить' }));
+    vi.restoreAllMocks();
+
+    expect(screen.getByRole('status').textContent).toContain('Отмена не удалась');
+    expect(screen.getByRole('status').textContent).toContain('запись сохранена');
+    expect(screen.getByRole('button', { name: 'Отменить' })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(PAIN_RESPONSE_KEY) || 'null').applied).toHaveLength(1);
+    expect(getPlannerApply()?.label).toBe('Боль Колено: объём ×0.6, RIR +2');
+
+    // Повтор после восстановления хранилища — снимок восстановлен, запись снята
+    fireEvent.click(screen.getByRole('button', { name: 'Отменить' }));
+    expect(screen.getByRole('status').textContent).toContain('прежние данные плана восстановлены');
+    expect(localStorage.getItem('he_planner_apply')).toBe(PREV);
+    expect(JSON.parse(localStorage.getItem(PAIN_RESPONSE_KEY) || 'null').applied).toEqual([]);
+    expect(screen.getAllByRole('button', { name: 'Применить' })).toHaveLength(1);
   });
 });

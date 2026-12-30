@@ -8,7 +8,8 @@
 
 .tstudio-period-builder .tstudio-btn,
 .tstudio-period-library .tstudio-btn,
-.tstudio-period-compliance .tstudio-btn {
+.tstudio-period-compliance .tstudio-btn,
+.tstudio-period-rotation .tstudio-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -26,7 +27,8 @@
 
 .tstudio-period-builder .tstudio-btn:hover,
 .tstudio-period-library .tstudio-btn:hover,
-.tstudio-period-compliance .tstudio-btn:hover {
+.tstudio-period-compliance .tstudio-btn:hover,
+.tstudio-period-rotation .tstudio-btn:hover {
   background: var(--ts-surface-2);
 }
 
@@ -256,6 +258,14 @@
   overflow-wrap: anywhere;
 }
 
+.tstudio-period-prog-note {
+  color: var(--ts-dim);
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .tstudio-period-prog-actions {
   display: flex;
   flex-wrap: wrap;
@@ -282,6 +292,148 @@
   white-space: nowrap;
 }
 
+/* ── Ротации и гибкое расписание (L-Pd3) ─────────────────────────────── */
+
+.tstudio-period-rotation {
+  min-width: 0;
+}
+
+.tstudio-period-rotation .tstudio-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tstudio-period-rotation-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-bottom: 10px;
+}
+
+.tstudio-period-rotation-next {
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-period-rotation-meta {
+  margin: 0 0 8px;
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.tstudio-period-weekdays {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.tstudio-period-weekday-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ts-rule);
+}
+
+.tstudio-period-weekday-row:first-child {
+  border-top-color: var(--ts-rule-strong);
+}
+
+.tstudio-period-weekday-name {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-period-weekday-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tstudio-period-weekday-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: var(--ts-radius-sm);
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  color: var(--ts-dim);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.tstudio-period-weekday-btn:hover {
+  color: var(--ts-text);
+  background: var(--ts-surface-2);
+}
+
+.tstudio-period-weekday-btn[aria-pressed='true'] {
+  color: var(--ts-text);
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+}
+
+.tstudio-period-rotation-move {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.tstudio-period-rotation-notice {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.tstudio-period-rotation-notice[data-tone='warn'] {
+  color: var(--danger, var(--ts-text));
+}
+
+.tstudio-period-rotation-history-wrap {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.tstudio-period-history-label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ts-dim);
+}
+
+.tstudio-period-rotation-history {
+  margin: 0;
+  padding: 0 0 0 18px;
+  display: grid;
+  gap: 2px;
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-period-rotation-note {
+  margin: 6px 0 0;
+  color: var(--ts-dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 @media (max-width: 640px) {
   .tstudio-period-rule-controls {
     grid-template-columns: minmax(0, 1fr);
@@ -290,5 +442,21 @@
 
   .tstudio-period-filter-label {
     flex-basis: auto;
+  }
+
+  .tstudio-period-weekday-row {
+    align-items: flex-start;
+  }
+
+  .tstudio-period-weekday-name {
+    flex-basis: 100%;
+  }
+
+  .tstudio-period-weekday-btns {
+    width: 100%;
+  }
+
+  .tstudio-period-weekday-btn {
+    flex: 1 1 44px;
   }
 }

@@ -8,11 +8,13 @@ import { TempoTab } from '../TempoTab';
 import { TEMPO_PREV_KEY } from '../planner-bridge-handlers';
 
 const HUB_KEY = 'he_tempo_hub_v1';
+const DEFAULTS_KEY = 'he_studio_tempo_defaults_v1';
 
 beforeEach(() => {
   try {
     localStorage.removeItem(HUB_KEY);
     localStorage.removeItem(TEMPO_PREV_KEY);
+    localStorage.removeItem(DEFAULTS_KEY);
   } catch {
     /* ignore */
   }
@@ -23,6 +25,7 @@ afterEach(() => {
   try {
     localStorage.removeItem(HUB_KEY);
     localStorage.removeItem(TEMPO_PREV_KEY);
+    localStorage.removeItem(DEFAULTS_KEY);
   } catch {
     /* ignore */
   }
@@ -121,5 +124,64 @@ describe('TempoTab (эпик E)', () => {
     fireEvent.click(getByTestId('tempo-rollback'));
     const stored = JSON.parse(localStorage.getItem('he_planner_apply') || 'null');
     expect(stored?.kind).toBe('tempo_rollback');
+  });
+});
+
+describe('TempoTab — E-07: дефолтный темп упражнения и история', () => {
+  it('«Сделать темпом по умолчанию» сохраняет в he_studio_tempo_defaults_v1 и подставляет при вводе упражнения', () => {
+    const { getByTestId, container } = render(<TempoTab />);
+    const input = getByTestId('tempo-exercise-input');
+
+    fireEvent.change(input, { target: { value: 'Жим лёжа' } });
+    // Канон для жима лёжа — 2-0-X-0; «Взять темп» применяет и пишет в историю.
+    expect(getByTestId('tempo-exercise-pick').textContent).toBe('2-0-X-0');
+    fireEvent.click(getByTestId('tempo-exercise-take'));
+    fireEvent.click(getByTestId('tempo-default-save'));
+
+    const stored = JSON.parse(localStorage.getItem(DEFAULTS_KEY) || 'null');
+    expect(stored?.version).toBe(1);
+    expect(stored?.byExercise['жим лёжа']).toBe('2-0-X-0');
+    expect(stored?.recentTempos[0]).toBe('2-0-X-0');
+    expect(getByTestId('tempo-default-current').textContent).toContain('2-0-X-0');
+
+    // Уводим текущий темп на другой цели ...
+    fireEvent.click(getByTestId('goal-technique'));
+    expect(JSON.parse(localStorage.getItem(HUB_KEY) || 'null')?.customTempo).toMatchObject({
+      eccentric: 4,
+      bottomPause: 2,
+      concentric: 2,
+      topPause: 1,
+    });
+    // ... и снова вводим упражнение: сохранённый дефолт подставляется (регистр/пробелы не важны).
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.change(input, { target: { value: '  ЖИМ   Лёжа ' } });
+    const hub = JSON.parse(localStorage.getItem(HUB_KEY) || 'null');
+    expect(hub?.customTempo).toMatchObject({ eccentric: 2, bottomPause: 0, concentric: 1, topPause: 0 });
+    expect(hub?.explosive).toBe(true);
+    expect(getByTestId('tempo-exercise-pick').textContent).toBe('2-0-X-0');
+    expect(container.textContent).toContain('По умолчанию для «ЖИМ   Лёжа»');
+  });
+
+  it('«Недавние»: чипы newest first (максимум 5), клик применяет темп и двигает его в начало', () => {
+    localStorage.setItem(
+      DEFAULTS_KEY,
+      JSON.stringify({
+        version: 1,
+        byExercise: {},
+        recentTempos: ['4-2-2-1', '2-0-X-0', '3-2-1-0', '1-0-1-0', '2-0-1-0', '3-1-1-0'],
+      }),
+    );
+    const { getAllByTestId, getByTestId } = render(<TempoTab />);
+    const chips = getAllByTestId('tempo-recent-chip');
+    // Шестой (старейший) отброшен уже при чтении.
+    expect(chips.map((c) => c.textContent)).toEqual(['4-2-2-1', '2-0-X-0', '3-2-1-0', '1-0-1-0', '2-0-1-0']);
+    expect(getByTestId('tempo-recent').textContent).toContain('Недавние:');
+
+    fireEvent.click(chips[1]);
+    const hub = JSON.parse(localStorage.getItem(HUB_KEY) || 'null');
+    expect(hub?.customTempo).toMatchObject({ eccentric: 2, bottomPause: 0, concentric: 1, topPause: 0 });
+    expect(hub?.explosive).toBe(true);
+    const after = JSON.parse(localStorage.getItem(DEFAULTS_KEY) || 'null');
+    expect(after?.recentTempos).toEqual(['2-0-X-0', '4-2-2-1', '3-2-1-0', '1-0-1-0', '2-0-1-0']);
   });
 });

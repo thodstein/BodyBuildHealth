@@ -2,12 +2,16 @@ import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import {
+  StrengthForecastCard,
   StrengthHistoryCard,
   StrengthProfileCard,
   buildStrengthScorecardText,
+  hasForecastLiftData,
   type StrengthHistoryLike,
   type StrengthProfileLike,
 } from '../StudioStrengthExtras';
+import { matchForecastLiftKey } from '../StandardForecastCard';
+import type { WorkoutLog } from '../../../../core/types';
 
 afterEach(() => {
   cleanup();
@@ -22,6 +26,62 @@ const baseProfile: StrengthProfileLike = {
   parts: [
     { exercise: 'Присед', oneRM: 180, percentile: 82, level: 'Продвинутый' },
     { exercise: 'Жим лёжа', oneRM: 120, percentile: 64, level: 'Средний' },
+  ],
+  patternScores: [
+    {
+      pattern: 'squat',
+      label: 'Присед',
+      score: 82,
+      lifts: [{ exercise: 'squat', label: 'Присед' }],
+      scoredLifts: ['squat'],
+      unscoredLifts: [],
+      relativeStrength: 2.2,
+    },
+    {
+      pattern: 'push',
+      label: 'Жим',
+      score: 64,
+      lifts: [{ exercise: 'bench', label: 'Жим лёжа' }],
+      scoredLifts: ['bench'],
+      unscoredLifts: [],
+      relativeStrength: 1.46,
+    },
+    {
+      pattern: 'pull',
+      label: 'Тяга (pull)',
+      score: null,
+      lifts: [
+        { exercise: 'pullup', label: 'Подтягивания' },
+        { exercise: 'row_bar', label: 'Тяга штанги в наклоне' },
+      ],
+      scoredLifts: [],
+      unscoredLifts: ['pullup', 'row_bar'],
+      relativeStrength: 1.1,
+    },
+  ],
+  extraLifts: [
+    {
+      exercise: 'pullup',
+      label: 'Подтягивания',
+      oneRM: 25,
+      pattern: 'pull',
+      patternLabel: 'Тяга (pull)',
+      hasStandard: false,
+      percentile: null,
+      level: null,
+      relativeStrength: 0.3,
+    },
+    {
+      exercise: 'rdl',
+      label: 'Румынская тяга',
+      oneRM: 110,
+      pattern: 'hinge',
+      patternLabel: 'Задняя цепь',
+      hasStandard: false,
+      percentile: null,
+      level: null,
+      relativeStrength: 1.34,
+    },
   ],
   weakPoints: [
     {
@@ -240,6 +300,11 @@ describe('StrengthProfileCard — профиль силы', () => {
     expect(text).toContain('• OpenPowerlifting');
     expect(text).toContain('Дисклеймер: Не является медицинской рекомендацией');
     expect(text).toContain('Методика: Оценка строится по 1ПМ');
+    expect(text).toContain('• Присед: 82 / 100 (Присед, 2,2×BW)');
+    expect(text).toContain(
+      '• Тяга (pull): нет норматива — не входит в счёт (Подтягивания, Тяга штанги в наклоне, 1,1×BW)',
+    );
+    expect(text).toContain('• Подтягивания: 1ПМ 25 кг, нет норматива — не входит в счёт');
     expect(buildStrengthScorecardText(baseProfile)).toBe(text);
 
     expect(buildStrengthScorecardText({ ...baseProfile, weakPoints: [] })).toContain('Слабых точек по порогам нет');
@@ -255,6 +320,201 @@ describe('StrengthProfileCard — профиль силы', () => {
     expect(noData).toContain('Оценка: — / 100');
     expect(noData).toContain('Симметрия: —');
     expect(noData).toContain('Нет данных для профиля');
+  });
+});
+
+describe('StrengthProfileCard — паттерны и доп. лифты (L-S1, до 14)', () => {
+  it('рисует полосы паттернов с aria и таблицу значений; без норматива — «нет норматива — не входит в счёт»', () => {
+    render(<StrengthProfileCard profile={baseProfile} />);
+
+    const bars = screen.getByRole('group', { name: 'Паттерны силы' });
+    expect(within(bars).getByText('Присед')).not.toBeNull();
+    expect(within(bars).getByText('82 / 100')).not.toBeNull();
+    expect(within(bars).getByText('64 / 100')).not.toBeNull();
+    expect(within(bars).getAllByText('нет норматива — не входит в счёт').length).toBe(1);
+
+    const squatBar = screen.getByRole('img', { name: /Присед: 82 из 100\. Движения: Присед\. 2,2×BW/ });
+    expect(squatBar.querySelector('.tstudio-strength-pattern-fill')).not.toBeNull();
+    expect((squatBar.querySelector('.tstudio-strength-pattern-fill') as HTMLElement).style.width).toBe('82%');
+    const pullBar = screen.getByRole('img', {
+      name: /Тяга \(pull\): нет норматива — не входит в счёт\. Движения: Подтягивания, Тяга штанги в наклоне\. 1,1×BW/,
+    });
+    expect((pullBar.querySelector('.tstudio-strength-pattern-fill') as HTMLElement).style.width).toBe('0%');
+
+    const table = screen.getByRole('table', { name: 'Паттерны силы — таблица значений' });
+    expect(within(table).getAllByText('Присед').length).toBe(2);
+    expect(within(table).getByText('82 / 100')).not.toBeNull();
+    expect(within(table).getByText('64 / 100')).not.toBeNull();
+    expect(within(table).getByText('Подтягивания, Тяга штанги в наклоне')).not.toBeNull();
+    expect(within(table).getByText('нет норматива — не входит в счёт')).not.toBeNull();
+    expect(within(table).getByText('2,2×BW')).not.toBeNull();
+    expect(within(table).getByText('1,46×BW')).not.toBeNull();
+    expect(within(table).getByText('1,1×BW')).not.toBeNull();
+  });
+
+  it('список доп. лифтов: 1ПМ, паттерн, ×BW и честный статус без норматива', () => {
+    render(<StrengthProfileCard profile={baseProfile} />);
+    const table = screen.getByRole('table', { name: 'Дополнительные лифты' });
+    expect(within(table).getByText('Подтягивания')).not.toBeNull();
+    expect(within(table).getByText('25')).not.toBeNull();
+    expect(within(table).getByText('Румынская тяга')).not.toBeNull();
+    expect(within(table).getByText('110')).not.toBeNull();
+    expect(within(table).getByText('Задняя цепь')).not.toBeNull();
+    expect(within(table).getByText('0,3×BW')).not.toBeNull();
+    expect(within(table).getByText('1,34×BW')).not.toBeNull();
+    expect(within(table).getAllByText('нет норматива — не входит в счёт').length).toBe(2);
+  });
+
+  it('лифт с нормативом показывает уровень и перцентиль', () => {
+    render(
+      <StrengthProfileCard
+        profile={{
+          ...baseProfile,
+          extraLifts: [
+            {
+              exercise: 'squat',
+              label: 'Присед (норматив)',
+              oneRM: 150,
+              hasStandard: true,
+              percentile: 61,
+              level: 'intermediate',
+              relativeStrength: 1.83,
+            },
+          ],
+        }}
+      />,
+    );
+    const table = screen.getByRole('table', { name: 'Дополнительные лифты' });
+    expect(within(table).getByText('intermediate · перцентиль 61')).not.toBeNull();
+    expect(within(table).queryByText('нет норматива — не входит в счёт')).toBeNull();
+  });
+
+  it('без паттернов и доп. лифтов — честные текстовые заглушки', () => {
+    const { patternScores, extraLifts, ...rest } = baseProfile;
+    render(<StrengthProfileCard profile={rest} />);
+    expect(screen.getByText('Нет данных по паттернам')).not.toBeNull();
+    expect(screen.getByText(/Дополнительных лифтов нет/)).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'Паттерны силы' })).toBeNull();
+  });
+});
+
+describe('StrengthForecastCard — прогноз нормативов (L-S2)', () => {
+  function makeLog(date: string, exerciseName: string, weight: number, reps: number): WorkoutLog {
+    return {
+      id: `w-${date}`,
+      date,
+      duration: 60,
+      overallRPE: 8,
+      recoveryBefore: 80,
+      split: 'A',
+      exercises: [
+        {
+          id: `e-${date}-${exerciseName}`,
+          date,
+          exerciseId: exerciseName,
+          exerciseName,
+          sets: [{ weight, reps, rir: 2 }],
+          totalVolume: weight * reps,
+          estimated1RM: weight * (1 + reps / 30),
+          isCompound: true,
+        },
+      ],
+    };
+  }
+
+  it('без сессий и без базовых лифтов — «Нет данных для прогноза», без карточки прогноза', () => {
+    const { rerender } = render(<StrengthForecastCard sessions={[]} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Прогноз достижения нормативов' })).not.toBeNull();
+    expect(screen.getByText('Нет данных для прогноза')).not.toBeNull();
+    expect(document.querySelector('.train-stdforecast')).toBeNull();
+
+    const accessoryOnly = [makeLog('2026-01-01', 'Махи гантелями в стороны', 12, 12)];
+    expect(hasForecastLiftData(accessoryOnly)).toBe(false);
+    rerender(<StrengthForecastCard sessions={accessoryOnly} />);
+    expect(screen.getByText('Нет данных для прогноза')).not.toBeNull();
+    expect(document.querySelector('.train-stdforecast')).toBeNull();
+  });
+
+  it('с сессиями приседа/жима/тяги рендерит StandardForecastCard с нормативами', () => {
+    const sessions: WorkoutLog[] = [
+      makeLog('2026-01-01', 'Присед', 100, 5),
+      makeLog('2026-01-08', 'Присед', 105, 5),
+      makeLog('2026-01-01', 'Жим лёжа', 80, 5),
+      makeLog('2026-01-08', 'Жим лёжа', 84, 5),
+      makeLog('2026-01-01', 'Становая тяга', 120, 5),
+      makeLog('2026-01-08', 'Становая тяга', 126, 5),
+    ];
+    expect(hasForecastLiftData(sessions)).toBe(true);
+    const { container } = render(<StrengthForecastCard sessions={sessions} />);
+    expect(container.querySelector('.train-stdforecast')).not.toBeNull();
+    expect(screen.queryByText('Нет данных для прогноза')).toBeNull();
+    const text = container.textContent || '';
+    expect(text).toContain('Прогноз достижения нормативов (IPF');
+    expect(text).toContain('Присед');
+    expect(text).toContain('Жим лёжа');
+    expect(text).toContain('Становая тяга');
+    expect(text).toContain('МС');
+  });
+
+  it('матчер исключает нецелевые движения (жим ногами, тяги блока/в наклоне/гантели/т-грифа, румынскую, гакк, сгибания/разгибания)', () => {
+    const negatives = [
+      'Жим ногами (45°)',
+      'Жим в тренажёре',
+      'Тяга верхнего блока',
+      'Тяга блока',
+      'Тяга вертикального блока',
+      'Тяга штанги в наклоне',
+      'Тяга гантели в наклоне',
+      'Тяга гантели',
+      'Тяга Т-грифа',
+      'Румынская тяга',
+      'Гакк-приседания',
+      'Сгибания ног лёжа',
+      'Разгибания ног в тренажёре',
+      'Подъёмы на носки стоя',
+      'Армейский жим стоя',
+    ];
+    for (const name of negatives) expect(matchForecastLiftKey(name), name).toBeNull();
+
+    const sessions = negatives.map((name, i) => makeLog(`2026-02-${String(i + 1).padStart(2, '0')}`, name, 80, 8));
+    expect(hasForecastLiftData(sessions)).toBe(false);
+    render(<StrengthForecastCard sessions={sessions} />);
+    expect(screen.getByText('Нет данных для прогноза')).not.toBeNull();
+    expect(document.querySelector('.train-stdforecast')).toBeNull();
+  });
+
+  it('матчер распознаёт целевые лифты по фразам (включая «Жим» и «Тяга» отдельными словами)', () => {
+    expect(matchForecastLiftKey('Присед')).toBe('squat');
+    expect(matchForecastLiftKey('Приседания со штангой')).toBe('squat');
+    expect(matchForecastLiftKey('Squat (barbell)')).toBe('squat');
+    expect(matchForecastLiftKey('Жим')).toBe('bench');
+    expect(matchForecastLiftKey('Жим лёжа')).toBe('bench');
+    expect(matchForecastLiftKey('Жим штанги лёжа')).toBe('bench');
+    expect(matchForecastLiftKey('Bench Press')).toBe('bench');
+    expect(matchForecastLiftKey('Становая тяга')).toBe('deadlift');
+    expect(matchForecastLiftKey('Тяга')).toBe('deadlift');
+    expect(matchForecastLiftKey('Тяга штанги')).toBe('deadlift');
+    expect(matchForecastLiftKey('')).toBeNull();
+    expect(matchForecastLiftKey(null)).toBeNull();
+  });
+
+  it('смешанная сессия: жим ногами/тяга блока не попадают в прогноз, жим лёжа остаётся', () => {
+    const sessions = [
+      makeLog('2026-01-01', 'Жим лёжа', 80, 5),
+      makeLog('2026-01-08', 'Жим лёжа', 84, 5),
+      makeLog('2026-01-01', 'Жим ногами (45°)', 250, 10),
+      makeLog('2026-01-08', 'Жим ногами (45°)', 270, 10),
+      makeLog('2026-01-01', 'Тяга верхнего блока', 70, 10),
+      makeLog('2026-01-08', 'Тяга верхнего блока', 75, 10),
+    ];
+    const { container } = render(<StrengthForecastCard sessions={sessions} />);
+    const forecast = container.querySelector('.train-stdforecast');
+    expect(forecast).not.toBeNull();
+    const text = forecast?.textContent || '';
+    expect(text).toContain('Жим лёжа');
+    expect(text).not.toContain('Жим ногами');
+    expect(text).not.toContain('Тяга верхнего блока');
+    expect(text).not.toContain('Становая тяга');
   });
 });
 

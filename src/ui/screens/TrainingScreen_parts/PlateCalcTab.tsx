@@ -8,6 +8,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ruCount, RU_PLATES } from '../../../engines/ru-plural';
 import { calculatePlates, getPlateLoadingOrder, warmupPlateSequence, reversePlateWeight, nearestLoadable, percentTargets, loadPlateHistory, pushPlateHistory, loadPlateLocations, savePlateLocation, removePlateLocation, getActivePlateLocationId, setActivePlateLocationId, type WeightUnit, type PlateInventory, type PlateLocation } from '../../../engines/gym-competition.engine';
+import { activeGymProfile, barbellStepKg, GYM_ACTIVE_PROFILE_KEY, GYM_PROFILES_KEY, type GymProfile } from '../../../engines/gym-profile.engine';
+import { GymProfileSheet } from '../SRCBBScreen_parts/session-player/GymProfileSheet';
 import { PopupNumber, PopupSelect, ExpandableCard, MetricCard } from '../SRCBBScreen_parts/TrainingPopups';
 import { consumePendingPlateWeight } from '../../../engines/pro/intel-signals.engine';
 import { copyOrShareText } from '../../../core/apk-share';
@@ -67,6 +69,38 @@ function kgToDisplay(kg: number, unit: Unit) {
   return unit === 'imperial' ? kgToLb(kg) : kg;
 }
 
+/** X-09: активный профиль зала; при недоступном хранилище — дефолтный «Зал» (20 кг / стандартные блины). */
+function readActiveGym(): GymProfile {
+  try {
+    return activeGymProfile();
+  } catch {
+    return { id: 'gym', name: 'Зал', barWeightKg: 20, platesKg: METRIC_PLATES, dumbbellStepKg: 2.5, machineStepKg: 5 };
+  }
+}
+
+/** id типа грифа из BAR_PRESETS_BOTH по каноническому весу в кг ('custom', если совпадения нет). */
+function barIdForWeightKg(kg: number): string {
+  const hit = Object.keys(BAR_PRESETS_BOTH).find((id) => BAR_PRESETS_BOTH[id].kg === kg);
+  return hit || 'custom';
+}
+
+/**
+ * Набор блинов профиля в отображаемых единицах.
+ * Дефолтный «Зал» в имперском режиме сохраняет прежний стандартный lb-набор
+ * (45/35/25/10/5/2.5), кастомный профиль конвертируется кг → lb.
+ */
+function platesForUnit(profile: GymProfile, unit: Unit): number[] {
+  const kg = (profile?.platesKg || [])
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .sort((a, b) => b - a);
+  if (kg.length === 0) return unit === 'metric' ? METRIC_PLATES : IMPERIAL_PLATES;
+  if (unit === 'metric') return kg;
+  if (kg.join(',') === METRIC_PLATES.join(',')) return IMPERIAL_PLATES;
+  const converted = [...new Set(kg.map(kgToLb).filter((n) => Number.isFinite(n) && n > 0))].sort((a, b) => b - a);
+  return converted.length > 0 ? converted : IMPERIAL_PLATES;
+}
+
 const unitOpts = [
   { id: 'metric', label: 'Метрические (кг)', desc: 'кг · блины 25/20/15/10/5/2.5/1.25 кг' },
   { id: 'imperial', label: 'Имперские (фн)', desc: 'фн · блины 45/35/25/10/5/2.5/1.25 фн' },
@@ -85,8 +119,10 @@ export interface PlateCalcTabProps {
 
 export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApply, applyLabel, exerciseOptions }) => {
   const [unit, setUnit] = useState<Unit>('metric');
-  const [barId, setBarId] = useState('men_olympic');
-  const [barWeight, setBarWeight] = useState(20);
+  const [gymProfile, setGymProfile] = useState<GymProfile>(() => readActiveGym());
+  const [gymOpen, setGymOpen] = useState(false);
+  const [barId, setBarId] = useState(() => barIdForWeightKg(gymProfile.barWeightKg));
+  const [barWeight, setBarWeight] = useState(() => gymProfile.barWeightKg);
   const [targetWeight, setTargetWeight] = useState(100);
   const [customPlates, setCustomPlates] = useState<string>('');
   const [oneRM, setOneRM] = useState<number>(0);
@@ -137,6 +173,25 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
     unitRef.current = unit;
   }, [unit]);
 
+  // X-09: смена зала (в самой шторке или из другого окна по storage) → гриф/блины/шаг пересчитываются.
+  const applyGymProfile = useCallback((profile: GymProfile) => {
+    setGymProfile(profile);
+    const u = unitRef.current;
+    setBarWeight(u === 'metric' ? profile.barWeightKg : kgToLb(profile.barWeightKg));
+    setBarId(barIdForWeightKg(profile.barWeightKg));
+    setCustomPlates('');
+  }, []);
+  const refreshGymProfile = useCallback(() => {
+    applyGymProfile(readActiveGym());
+  }, [applyGymProfile]);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === GYM_PROFILES_KEY || e.key === GYM_ACTIVE_PROFILE_KEY) refreshGymProfile();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [refreshGymProfile]);
+
   useEffect(() => {
     if (initialWeight && initialWeight > 0) setTargetWeight(kgToDisplay(initialWeight, unitRef.current));
   }, [initialWeight]);
@@ -163,9 +218,26 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
   }, [selectedOptId, selectedOptWeight]);
 
   const availablePlates = useMemo(
-    () => customPlates.trim() ? customPlates.split(/[\s,]+/).map(Number).filter(n => n > 0) : (unit === 'metric' ? METRIC_PLATES : IMPERIAL_PLATES),
-    [unit, customPlates]
+    () => customPlates.trim() ? customPlates.split(/[\s,]+/).map(Number).filter(n => n > 0) : platesForUnit(gymProfile, unit),
+    [unit, customPlates, gymProfile]
   );
+
+  // X-09: шаг рабочего веса = два самых маленьких блина отображаемого набора (кг или фн).
+  // Имперский дефолтный набор 45…2.5 фн → 2×2.5 = 5 фн (а не пересчёт 2.5 кг → 5.5 фн).
+  const gymStepDisplay = useMemo(() => {
+    const displayPlates = platesForUnit(gymProfile, unit).map(Number).filter(n => Number.isFinite(n) && n > 0);
+    const minPlate = displayPlates.length > 0 ? Math.min(...displayPlates) : (unit === 'metric' ? 1.25 : 2.5);
+    const step = Math.round(minPlate * 2 * 100) / 100;
+    return step > 0 ? Math.max(0.25, step) : (unit === 'metric' ? 2.5 : 5);
+  }, [gymProfile, unit]);
+  // Канонический кг-шаг профиля — только для подписи/логики в кг.
+  const gymStepKg = useMemo(() => {
+    try {
+      return barbellStepKg(gymProfile);
+    } catch {
+      return 2.5;
+    }
+  }, [gymProfile]);
 
   // P4: инвентарь «номинал:пары» (напр. «25:1, 20:2») → всего блинов = пары×2
   const inventory: PlateInventory | undefined = useMemo(() => {
@@ -241,6 +313,14 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
         {isDumbbellSelected && <span style={{ color: '#f59e0b', marginLeft: 6, fontWeight: 700 }}>{`· гантели: рукоять ${effectiveBarWeight} ${unitLabel}, расчёт на одну гантель (${effectiveBarWeight} ${unitLabel})`}</span>}
       </div>
 
+      {/* X-09: активный зал и инвентарь (gym-profile.engine) */}
+      <div style={{ ...CARD, padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }} data-gym="active-profile">
+        <div style={SMALL} data-gym="active-line">
+          Расчёт по активному залу: <b>{gymProfile.name}</b> · гриф {gymProfile.barWeightKg} кг · шаг {unit === 'metric' ? gymStepKg : gymStepDisplay} {unitLabel}{unit === 'imperial' ? ` (${gymStepKg} кг)` : ''}
+        </div>
+        <button type="button" data-gym="open-profile" onClick={() => setGymOpen(true)} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(0,230,138,0.35)', background: 'rgba(0,230,138,0.08)', color: ACCENT, cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 44 }}>Зал и инвентарь</button>
+      </div>
+
       {/* Ж2: локации */}
       <div style={CARD}>
         <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 8 }}>📍 Локация: гриф/блины/замки свои для каждого зала</div>
@@ -301,7 +381,7 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
           <PopupSelect label="Тип грифа" value={barId} options={barId === 'custom' ? [...barOptions, { id: 'custom', label: 'Свой вес', desc: 'ручной ввод ниже' }] : barOptions} onChange={v => applyBar(v as string)} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-          <PopupNumber label={`Рабочий вес (${unitLabel})`} value={targetWeight} min={barWeight} max={800} suffix={` ${unitLabel}`} onChange={setTargetWeight} />
+          <PopupNumber label={`Рабочий вес (${unitLabel})`} value={targetWeight} min={barWeight} max={800} step={gymStepDisplay} suffix={` ${unitLabel}`} onChange={setTargetWeight} />
           <PopupNumber label={`Вес грифа (${unitLabel})`} value={barWeight} min={1} max={60} suffix={` ${unitLabel}`} onChange={v => { setBarWeight(v || 0); setBarId('custom'); }} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
@@ -606,6 +686,11 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
         Жадный алгоритм: блин большего номинала — первым (минимум числа блинов).
         Если отклонение &gt; 2 {unitLabel} — добавьте блины мелких номиналов (1.25 {unitLabel} или 2.5 {unitLabel}).
       </div>
+      <GymProfileSheet
+        open={gymOpen}
+        onClose={() => setGymOpen(false)}
+        onProfileChanged={(profile) => applyGymProfile(profile)}
+      />
     </div>
   );
 };

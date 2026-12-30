@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import {
   CustomExerciseSheet,
@@ -8,9 +8,28 @@ import {
   type CustomExerciseSaveDraft,
 } from '../CustomExerciseSheet';
 
+// Оборачиваем только stripImageMetadata, чтобы в тесте с ожиданием подменить
+// её управляемым (deferred) Promise; в остальных тестах работает реальная функция.
+const stripImageMetadataMock = vi.hoisted(() => vi.fn());
+const actualStripRef = vi.hoisted(() => ({
+  fn: null as null | ((dataUrl: string) => Promise<{ dataUrl: string; stripped: boolean }>),
+}));
+vi.mock('../../../../engines/studios/custom-exercise-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../engines/studios/custom-exercise-store')>();
+  actualStripRef.fn = actual.stripImageMetadata;
+  stripImageMetadataMock.mockImplementation(actual.stripImageMetadata);
+  return { ...actual, stripImageMetadata: stripImageMetadataMock };
+});
+
+beforeEach(() => {
+  if (actualStripRef.fn) stripImageMetadataMock.mockImplementation(actualStripRef.fn);
+});
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('CustomExerciseSheet — чистый валидатор медиа', () => {
@@ -162,6 +181,105 @@ describe('CustomExerciseSheet — форма своего упражнения',
     expect(draft.media!.kind).toBe('image');
     expect(draft.media!.dataUrl.startsWith('data:image/png;base64,')).toBe(true);
     expect(draft.media!.addedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it('фото без доступного canvas (jsdom): честная пометка, исходник сохраняется как есть', async () => {
+    const onSave = vi.fn();
+    const { container } = render(<CustomExerciseSheet open onClose={() => {}} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Фото' } });
+
+    const file = new File(['fake-image-bytes'], 'exif.png', { type: 'image/png' });
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect(await screen.findByText('Метаданные не удалось очистить — фото сохранено как есть')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0] as CustomExerciseSaveDraft;
+    expect(draft.media!.kind).toBe('image');
+    expect(draft.media!.dataUrl.startsWith('data:image/png;base64,')).toBe(true);
+  });
+
+  it('фото с рабочей canvas-перекодировкой: в черновик уходит очищенный data URL, не исходный', async () => {
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      naturalWidth = 8;
+      naturalHeight = 8;
+      width = 8;
+      height = 8;
+      private currentSrc = '';
+      get src(): string {
+        return this.currentSrc;
+      }
+      set src(value: string) {
+        this.currentSrc = value;
+        if (!value) return;
+        Promise.resolve().then(() => this.onload?.());
+      }
+    }
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 TestWebView');
+    vi.stubGlobal('Image', FakeImage);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    const clean = 'data:image/png;base64,Q0xFQU5FRF9QTkc=';
+    const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(clean);
+
+    const onSave = vi.fn();
+    const { container } = render(<CustomExerciseSheet open onClose={() => {}} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Чистое фото' } });
+
+    const file = new File(['fake-image-bytes'], 'clean.png', { type: 'image/png' });
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect(await screen.findByText('Метаданные фото (EXIF/GPS) очищены перекодированием')).toBeInTheDocument();
+    expect(screen.queryByText('Метаданные не удалось очистить — фото сохранено как есть')).toBeNull();
+    expect(toDataURL).toHaveBeenCalledWith('image/png');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0] as CustomExerciseSaveDraft;
+    expect(draft.media!.dataUrl).toBe(clean);
+    expect(draft.media!.dataUrl.startsWith('data:image/png;base64,ZmFrZS')).toBe(false);
+  });
+
+  it('пока идёт очистка метаданных фото, «Сохранить» заблокирована; после ответа сохраняется новый data URL', async () => {
+    let resolveStrip!: (value: { dataUrl: string; stripped: boolean }) => void;
+    const deferred = new Promise<{ dataUrl: string; stripped: boolean }>((resolve) => {
+      resolveStrip = resolve;
+    });
+    stripImageMetadataMock.mockImplementationOnce(() => deferred);
+
+    const onSave = vi.fn();
+    const { container } = render(<CustomExerciseSheet open onClose={() => {}} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Ожидание фото' } });
+    const save = screen.getByRole('button', { name: 'Сохранить' });
+    expect(save).not.toBeDisabled();
+
+    const file = new File(['fake-image-bytes'], 'slow.png', { type: 'image/png' });
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => expect(stripImageMetadataMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(save).toBeDisabled());
+    expect(screen.getByRole('status')).toHaveTextContent(/Обрабатываем фото/);
+    expect(screen.queryByText('slow.png')).toBeNull();
+    fireEvent.click(save);
+    expect(onSave).not.toHaveBeenCalled();
+
+    const clean = 'data:image/png;base64,Q0xFQU5FRF9TTE9X';
+    resolveStrip({ dataUrl: clean, stripped: true });
+    await waitFor(() => expect(save).not.toBeDisabled());
+    expect(screen.getByText('slow.png')).toBeInTheDocument();
+    expect(screen.getByText('Метаданные фото (EXIF/GPS) очищены перекодированием')).toBeInTheDocument();
+
+    fireEvent.click(save);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0] as CustomExerciseSaveDraft;
+    expect(draft.media!.dataUrl).toBe(clean);
+    expect(draft.media!.kind).toBe('image');
   });
 
   it('отклоняет файл больше 2 МБ и не даёт сохранить его как media', async () => {

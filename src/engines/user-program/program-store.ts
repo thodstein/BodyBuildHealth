@@ -1471,6 +1471,18 @@ export function cloneFromLibrary(program: FullProgram): UserProgram {
     progression: defaultProgression(),
     constraints: { equipment: program.equipmentNeeded ?? [] },
   };
+  // Провенанс шаблонов v2 (sourceNote «по мотивам…») и модель прогрессии сохраняем
+  // в meta.notes/tags: иначе клон v2-программы терял бы источник и прогрессию.
+  const v2 = program as FullProgram & { sourceNote?: unknown };
+  const sourceNote = typeof v2.sourceNote === 'string' ? v2.sourceNote.trim() : '';
+  const progressionModel =
+    typeof program.progressionModel === 'string' && program.progressionModel.trim()
+      ? program.progressionModel.trim()
+      : '';
+  const notesParts: string[] = [];
+  if (sourceNote) notesParts.push(sourceNote);
+  if (sourceNote && progressionModel) notesParts.push(`Прогрессия: ${progressionModel}`);
+  const libraryNotes = notesParts.join(' ');
   const meta = baseMeta({
     title: program.name + ' (копия)',
     author: program.author,
@@ -1481,19 +1493,53 @@ export function cloneFromLibrary(program: FullProgram): UserProgram {
     direction: 'bb',
     source: 'cloned_library',
     parentId: program.id,
-    tags: [program.type],
+    tags: sourceNote ? [program.type, 'библиотека v2'] : [program.type],
+    ...(libraryNotes ? { notes: libraryNotes } : {}),
   });
   return { meta, bb: body };
 }
 
+function formatLibraryMultiplier(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+/**
+ * Заметка недели из библиотечной FullProgram: множители объёма/интенсивности
+ * (в UserWeek нет отдельных полей) и делод — чтобы клон не «схлопывал» недели
+ * вроде объёмной прогрессии RP 1.0 → 1.3 в одинаковые.
+ */
+function libraryWeekProgressionNote(w: ProgramWeek): string | undefined {
+  const vol = typeof w.volumeMultiplier === 'number' && Number.isFinite(w.volumeMultiplier) ? w.volumeMultiplier : null;
+  const intensity =
+    typeof w.intensityMultiplier === 'number' && Number.isFinite(w.intensityMultiplier) ? w.intensityMultiplier : null;
+  if (vol == null && intensity == null) return undefined;
+  const parts: string[] = [];
+  if (typeof w.phase === 'string' && w.phase.trim()) parts.push(`фаза: ${w.phase.trim()}`);
+  const multipliers: string[] = [];
+  if (vol != null) multipliers.push(`объём ×${formatLibraryMultiplier(vol)}`);
+  if (intensity != null) multipliers.push(`интенсивность ×${formatLibraryMultiplier(intensity)}`);
+  parts.push(multipliers.join(', '));
+  if (w.deload) parts.push('делод');
+  return `${parts.join(' · ')} — ориентир шаблона.`;
+}
+
 function weekFromLibrary(w: ProgramWeek, wi: number, weekNumber?: number): UserWeek {
   const phase = normalizePhase(w.phase);
+  const progressionNote = libraryWeekProgressionNote(w);
+  // Rest-дни сохраняем пустыми сессиями: длина недели равна исходному циклу.
+  const sessions = (w.days ?? []).map((d, di) => sessionFromLibrary(d, di));
+  if (progressionNote) {
+    const firstWorking = sessions.find((session) => session.blocks.length > 0);
+    if (firstWorking) {
+      firstWorking.note = firstWorking.note ? `${firstWorking.note} · ${progressionNote}` : progressionNote;
+    }
+  }
   return {
     week: weekNumber ?? w.week ?? wi + 1,
     phase,
     deload: !!w.deload || phase === 'deload',
-    // Rest-дни сохраняем пустыми сессиями: длина недели равна исходному циклу.
-    sessions: (w.days ?? []).map((d, di) => sessionFromLibrary(d, di)),
+    ...(progressionNote ? { note: progressionNote } : {}),
+    sessions,
   };
 }
 

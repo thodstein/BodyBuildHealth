@@ -1,16 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CUSTOM_EXERCISES_EXPORT_FORMAT,
+  CUSTOM_EXERCISES_EXPORT_VERSION,
   CUSTOM_EXERCISES_KEY,
+  MAX_CUSTOM_EXERCISES_EXPORT_BYTES,
   deleteCustomExercise,
   exportCustomExercises,
   importCustomExercises,
+  isCustomExercisesExportWithinLimit,
   loadCustomExercises,
   normalizeMediaDataUrl,
+  parseCustomExercisesExport,
   saveCustomExercise,
+  serializeCustomExercisesExport,
+  stripImageMetadata,
+  stripImageTargetMime,
   updateCustomExercise,
 } from '../custom-exercise-store';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+const WEBP = 'data:image/webp;base64,UklGRg==';
 const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 const MP4 = 'data:video/mp4;base64,AAAAIGZ0eXBpc29t';
 
@@ -21,6 +31,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('custom-exercise-store — load/save', () => {
@@ -311,6 +322,245 @@ describe('custom-exercise-store — импорт/экспорт', () => {
     expect(wrong.added).toBe(0);
     expect(wrong.errors).toHaveLength(1);
     expect(wrong.exercises).toHaveLength(1);
+  });
+});
+
+describe('custom-exercise-store — очистка метаданных фото (EXIF/GPS)', () => {
+  class FakeImage {
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    naturalWidth = 4;
+    naturalHeight = 4;
+    width = 4;
+    height = 4;
+    private currentSrc = '';
+    get src(): string {
+      return this.currentSrc;
+    }
+    set src(value: string) {
+      this.currentSrc = value;
+      if (!value) return;
+      Promise.resolve().then(() => this.onload?.());
+    }
+  }
+
+  const installCanvas = (encoded: string) => {
+    const drawImage = vi.fn();
+    const ctx = { drawImage } as unknown as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);
+    const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(encoded);
+    return { toDataURL, drawImage };
+  };
+
+  it('stripImageTargetMime: PNG → PNG, JPEG/WebP → JPEG, GIF/видео/мусор → null', () => {
+    expect(stripImageTargetMime(PNG)).toBe('image/png');
+    expect(stripImageTargetMime(JPEG)).toBe('image/jpeg');
+    expect(stripImageTargetMime(WEBP)).toBe('image/jpeg');
+    expect(stripImageTargetMime(GIF)).toBeNull();
+    expect(stripImageTargetMime(MP4)).toBeNull();
+    expect(stripImageTargetMime('https://example.com/a.png')).toBeNull();
+    expect(stripImageTargetMime('')).toBeNull();
+  });
+
+  it('в jsdom (canvas/Image недоступны) возвращает исходник как есть и stripped: false', async () => {
+    expect(await stripImageMetadata(PNG)).toEqual({ dataUrl: PNG, stripped: false });
+    expect(await stripImageMetadata(JPEG)).toEqual({ dataUrl: JPEG, stripped: false });
+    expect(await stripImageMetadata(GIF)).toEqual({ dataUrl: GIF, stripped: false });
+    expect(await stripImageMetadata(MP4)).toEqual({ dataUrl: MP4, stripped: false });
+    expect(await stripImageMetadata('not-a-data-url')).toEqual({ dataUrl: 'not-a-data-url', stripped: false });
+  });
+
+  it('PNG перекодируется через canvas в PNG: data URL меняется, stripped: true', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 TestWebView');
+    vi.stubGlobal('Image', FakeImage);
+    const clean = 'data:image/png;base64,Q0xFQU5fUE5H';
+    const { toDataURL, drawImage } = installCanvas(clean);
+
+    const res = await stripImageMetadata(PNG);
+    expect(res).toEqual({ dataUrl: clean, stripped: true });
+    expect(res.dataUrl).not.toBe(PNG);
+    expect(toDataURL).toHaveBeenCalledWith('image/png');
+    expect(drawImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('JPEG и WebP перекодируются в JPEG 0.9', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 TestWebView');
+    vi.stubGlobal('Image', FakeImage);
+    const clean = 'data:image/jpeg;base64,Q0xFQU4tSlBH';
+    const { toDataURL } = installCanvas(clean);
+
+    expect(await stripImageMetadata(JPEG)).toEqual({ dataUrl: clean, stripped: true });
+    expect(toDataURL).toHaveBeenCalledWith('image/jpeg', 0.9);
+    toDataURL.mockClear();
+    expect(await stripImageMetadata(WEBP)).toEqual({ dataUrl: clean, stripped: true });
+    expect(toDataURL).toHaveBeenCalledWith('image/jpeg', 0.9);
+  });
+
+  it('без 2d-контекста (старый WebView) — исходник и stripped: false', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 OldWebView');
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    expect(await stripImageMetadata(PNG)).toEqual({ dataUrl: PNG, stripped: false });
+  });
+
+  it('ошибка декодирования Image — исходник и stripped: false', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 TestWebView');
+    class FailingImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {
+        Promise.resolve().then(() => this.onerror?.());
+      }
+    }
+    vi.stubGlobal('Image', FailingImage);
+    installCanvas('data:image/png;base64,Q0xFQU5fUE5H');
+    expect(await stripImageMetadata(PNG)).toEqual({ dataUrl: PNG, stripped: false });
+  });
+});
+
+describe('custom-exercise-store — строгий экспорт/импорт v1', () => {
+  it('serializeCustomExercisesExport: конверт format/version со всеми упражнениями', () => {
+    saveCustomExercise({ name: 'One', primaryMuscles: ['chest'], equipment: 'barbell' });
+    saveCustomExercise({ name: 'Two' });
+    const json = serializeCustomExercisesExport();
+    const parsed = JSON.parse(json) as {
+      format: string;
+      version: number;
+      exportedAt: string;
+      exercises: Array<{ name: string }>;
+    };
+    expect(parsed.format).toBe(CUSTOM_EXERCISES_EXPORT_FORMAT);
+    expect(parsed.version).toBe(CUSTOM_EXERCISES_EXPORT_VERSION);
+    expect(Number.isFinite(Date.parse(parsed.exportedAt))).toBe(true);
+    expect(parsed.exercises).toHaveLength(2);
+    expect(parsed.exercises.map((e) => e.name)).toEqual(['One', 'Two']);
+    expect(isCustomExercisesExportWithinLimit(json)).toBe(true);
+  });
+
+  it('валидный конверт → новые id, поля и медиа сохранены', () => {
+    const payload = {
+      format: 'he_custom_exercises',
+      version: 1,
+      exercises: [
+        {
+          id: 'orig_id_1',
+          name: '  Жим лёжа  ',
+          primaryMuscles: ['chest'],
+          secondaryMuscles: ['triceps'],
+          equipment: 'barbell',
+          pattern: 'push',
+          mechanic: 'compound',
+          notes: 'заметка',
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'orig_id_2',
+          name: 'Тяга',
+          primaryMuscles: ['lats'],
+          equipment: 'cable',
+          media: { dataUrl: PNG, kind: 'image', addedAt: '2026-01-01T00:00:00.000Z' },
+        },
+      ],
+    };
+    const res = parseCustomExercisesExport(JSON.stringify(payload));
+    expect(res).toEqual({ ok: true, added: 2, skipped: 0 });
+    const stored = loadCustomExercises();
+    expect(stored).toHaveLength(2);
+    expect(stored[0].name).toBe('Жим лёжа');
+    expect(stored[0].id).not.toBe('orig_id_1');
+    expect(stored[0].id).toMatch(/^custom_/);
+    expect(stored[0].primaryMuscles).toEqual(['chest']);
+    expect(stored[0].mechanic).toBe('compound');
+    expect(stored[1].id).not.toBe('orig_id_2');
+    expect(stored[1].media?.dataUrl).toBe(PNG);
+    expect(stored[1].media?.kind).toBe('image');
+  });
+
+  it('принимает устаревший плоский массив из exportCustomExercises', () => {
+    saveCustomExercise({ name: 'Legacy', primaryMuscles: ['back'], equipment: 'cable' });
+    const legacy = exportCustomExercises();
+    localStorage.clear();
+    const res = parseCustomExercisesExport(legacy);
+    expect(res).toEqual({ ok: true, added: 1, skipped: 0 });
+    expect(loadCustomExercises()[0].name).toBe('Legacy');
+  });
+
+  it('дубли по названию (регистр/ё) пропускаются — и против хранилища, и внутри файла', () => {
+    saveCustomExercise({ name: 'Жим Лёжа' });
+    const res = parseCustomExercisesExport(
+      JSON.stringify([{ name: '  жим лежа ' }, { name: 'Новое' }, { name: 'новое' }]),
+    );
+    expect(res).toEqual({ ok: true, added: 1, skipped: 2 });
+    expect(loadCustomExercises().map((e) => e.name)).toEqual(['Жим Лёжа', 'Новое']);
+  });
+
+  it('битый JSON/формат/записи отклоняются с русской ошибкой, хранилище не меняется', () => {
+    saveCustomExercise({ name: 'Keep' });
+    const before = loadCustomExercises();
+    const cases: Array<[string, RegExp]> = [
+      ['{bad', /Некорректный JSON/],
+      ['   ', /пустой/],
+      [JSON.stringify({ foo: 1 }), /формат/],
+      [JSON.stringify({ format: 'other', version: 1, exercises: [] }), /формат/],
+      [JSON.stringify({ format: 'he_custom_exercises', version: 2, exercises: [] }), /формат/],
+      [JSON.stringify({ format: 'he_custom_exercises', version: 1 }), /exercises/],
+      [JSON.stringify({ format: 'he_custom_exercises', version: 1, exercises: [] }), /нет упражнений/],
+      [JSON.stringify([null]), /объект/],
+      [JSON.stringify([{ name: '   ' }]), /пустое название/],
+      [JSON.stringify([{ name: 'X', primaryMuscles: 'chest' }]), /primaryMuscles/],
+      [JSON.stringify([{ name: 'X', secondaryMuscles: [1] }]), /secondaryMuscles/],
+      [JSON.stringify([{ name: 'X', equipment: 42 }]), /equipment/],
+      [JSON.stringify([{ name: 'X', mechanic: 'weird' }]), /mechanic/],
+      [JSON.stringify([{ name: 'X', media: { dataUrl: 'https://evil.example/a.png' } }]), /медиа/],
+      [JSON.stringify([{ name: 'X', media: 'png' }]), /медиа/],
+    ];
+    for (const [text, re] of cases) {
+      const res = parseCustomExercisesExport(text);
+      expect(res.ok, text.slice(0, 48)).toBe(false);
+      if (!res.ok) expect(res.error).toMatch(re);
+      expect(loadCustomExercises()).toEqual(before);
+    }
+  });
+
+  it('ошибка записи localStorage при импорте (квота) → ok:false, хранилище не меняется', () => {
+    saveCustomExercise({ name: 'Keep' });
+    const before = loadCustomExercises();
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    const res = parseCustomExercisesExport(JSON.stringify([{ name: 'Новое' }]));
+    expect(res).toEqual({ ok: false, error: 'Не удалось сохранить: хранилище переполнено' });
+    setItemSpy.mockRestore();
+    expect(loadCustomExercises()).toEqual(before);
+  });
+
+  it('молчаливая потеря записи (read-back mismatch) → ok:false, прежнее значение сохранено', () => {
+    saveCustomExercise({ name: 'Keep' });
+    const realSet = localStorage.setItem.bind(localStorage);
+    const realGet = localStorage.getItem.bind(localStorage);
+    let dropped = false;
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      // Первая запись импорта молча теряется (WebView при переполнении квоты).
+      if (key === CUSTOM_EXERCISES_KEY && !dropped) {
+        dropped = true;
+        return;
+      }
+      realSet(key, value);
+    });
+    const res = parseCustomExercisesExport(JSON.stringify([{ name: 'Новое' }]));
+    expect(res).toEqual({ ok: false, error: 'Не удалось сохранить: хранилище переполнено' });
+    const raw = realGet(CUSTOM_EXERCISES_KEY) || '[]';
+    expect(JSON.parse(raw).map((e: { name: string }) => e.name)).toEqual(['Keep']);
+  });
+
+  it('лимит 1 МБ: большой файл отклоняется без изменения хранилища', () => {
+    saveCustomExercise({ name: 'Keep' });
+    const big = JSON.stringify([{ name: 'X', notes: 'a'.repeat(MAX_CUSTOM_EXERCISES_EXPORT_BYTES) }]);
+    const res = parseCustomExercisesExport(big);
+    expect(res).toEqual({ ok: false, error: 'Файл больше 1 МБ — импорт отменён' });
+    expect(loadCustomExercises()).toHaveLength(1);
+    expect(isCustomExercisesExportWithinLimit('x'.repeat(MAX_CUSTOM_EXERCISES_EXPORT_BYTES + 1))).toBe(false);
+    expect(isCustomExercisesExportWithinLimit('x'.repeat(MAX_CUSTOM_EXERCISES_EXPORT_BYTES))).toBe(true);
   });
 });
 

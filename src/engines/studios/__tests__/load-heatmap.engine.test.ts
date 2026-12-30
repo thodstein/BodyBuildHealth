@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildLoadHeatmap, type HeatmapDay, type LoadHeatmapResult } from '../load-heatmap.engine';
+import {
+  buildLoadHeatmap,
+  buildLoadTrends,
+  LOAD_TREND_WINDOWS,
+  type HeatmapDay,
+  type LoadHeatmapResult,
+} from '../load-heatmap.engine';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 
 const TODAY = '2026-03-15'; // воскресенье
@@ -205,5 +211,112 @@ describe('buildLoadHeatmap — валидация дат и недели', () =>
     expect(b).toEqual(a);
     expect(JSON.stringify(sessions)).toBe(snapshot);
     expectWeeksFlatten(a);
+  });
+});
+
+describe('buildLoadTrends — тренды 7/28/84 дня', () => {
+  const at = (offset: number, load: number, sessions?: number) => {
+    const row: { date: string; load: number; sessions?: number } = { date: shiftIsoDate(TODAY, offset), load };
+    if (sessions !== undefined) row.sessions = sessions;
+    return row;
+  };
+
+  it('суммы, сессии, активные дни и avgPerWeek по границам окон (включительно, без будущего и вне окна)', () => {
+    const r = buildLoadTrends(
+      [
+        at(0, 100, 2), // сегодня
+        at(-6, 50, 1), // первый день 7-дневного окна
+        at(-7, 200, 1), // вне 7, внутри 28
+        at(-27, 300, 3), // первый день 28-дневного окна
+        at(-28, 400, 1), // вне 28, внутри 84
+        at(-83, 500, 2), // первый день 84-дневного окна
+        at(-84, 600, 1), // вне всех окон
+        at(1, 700, 1), // будущее — игнорируется
+      ],
+      TODAY,
+    );
+
+    expect(r.windows.map((w) => w.days)).toEqual([7, 28, 84]);
+    expect(r.windows[0]).toEqual({ days: 7, load: 150, sessions: 3, avgPerWeek: 150, activeDays: 2 });
+    expect(r.windows[1]).toEqual({ days: 28, load: 650, sessions: 7, avgPerWeek: 162.5, activeDays: 4 });
+    expect(r.windows[2]).toEqual({ days: 84, load: 1550, sessions: 10, avgPerWeek: 129.2, activeDays: 6 });
+    expect(LOAD_TREND_WINDOWS).toEqual([7, 28, 84]);
+  });
+
+  it('пустой/мусорный вход и невалидная today — честные нули без NaN', () => {
+    const garbage = [
+      null,
+      42,
+      { date: 'bad', load: 100 },
+      { date: '2026-02-31', load: 100 },
+      { date: TODAY, load: Number.NaN },
+      { date: TODAY, load: Number.POSITIVE_INFINITY },
+      { date: TODAY, load: -50 },
+      { date: TODAY },
+    ];
+    const cases = [
+      buildLoadTrends([], TODAY),
+      buildLoadTrends(null, TODAY),
+      buildLoadTrends(undefined, TODAY),
+      buildLoadTrends('garbage' as unknown as []),
+      buildLoadTrends(garbage as never, TODAY),
+      buildLoadTrends([{ date: TODAY, load: 100 }], 'not-a-date'),
+      buildLoadTrends([{ date: TODAY, load: 100 }], ''),
+    ];
+    for (const r of cases) {
+      expect(r.windows.map((w) => w.days)).toEqual([7, 28, 84]);
+      for (const w of r.windows) {
+        expect(w).toMatchObject({ load: 0, sessions: 0, avgPerWeek: 0, activeDays: 0 });
+        for (const v of [w.load, w.sessions, w.avgPerWeek, w.activeDays]) {
+          expect(Number.isFinite(v)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('без sessions день с нагрузкой = 1 сессия; дубли дат — один активный день; нулевая нагрузка игнорируется', () => {
+    const r = buildLoadTrends(
+      [
+        { date: TODAY, load: 60 },
+        { date: TODAY, load: 40, sessions: 2 },
+        { date: shiftIsoDate(TODAY, -1), load: 30 },
+        { date: shiftIsoDate(TODAY, -2), load: 0, sessions: 5 },
+        { date: shiftIsoDate(TODAY, -3), load: -10, sessions: 1 },
+        { date: shiftIsoDate(TODAY, -4), load: 70, sessions: 0 },
+      ],
+      TODAY,
+    );
+    // today: 60 (1 сессия) + 40 (2) = 100/3; -1: 30/1; -4: 70 (sessions=0 → 1); итого 200 AU, 5 сессий, 3 активных дня.
+    expect(r.windows[0]).toEqual({ days: 7, load: 200, sessions: 5, avgPerWeek: 200, activeDays: 3 });
+  });
+
+  it('принимает дни buildLoadHeatmap (HeatmapDay[]) и окна совпадают с ручным расчётом', () => {
+    const heatmap = buildLoadHeatmap(
+      [
+        { date: TODAY, load: 120 },
+        { date: shiftIsoDate(TODAY, -3), load: 80 },
+        { date: shiftIsoDate(TODAY, -10), load: 500 },
+        { date: shiftIsoDate(TODAY, -40), load: 900 },
+        { date: shiftIsoDate(TODAY, -100), load: 400 }, // вне 84-дневного окна
+      ],
+      { today: TODAY, days: 182 },
+    );
+    const r = buildLoadTrends(heatmap.days, TODAY);
+    const [w7, w28, w84] = r.windows;
+    expect(w7).toMatchObject({ load: 200, sessions: 2, activeDays: 2, avgPerWeek: 200 });
+    expect(w28).toMatchObject({ load: 700, sessions: 3, activeDays: 3, avgPerWeek: 175 });
+    expect(w84).toMatchObject({ load: 1600, sessions: 4, activeDays: 4, avgPerWeek: 133.3 });
+  });
+
+  it('детерминирован и не мутирует вход', () => {
+    const loads = [
+      { date: TODAY, load: 100, sessions: 2 },
+      { date: shiftIsoDate(TODAY, -10), load: 50 },
+    ];
+    const snapshot = JSON.stringify(loads);
+    const a = buildLoadTrends(loads, TODAY);
+    const b = buildLoadTrends(loads, TODAY);
+    expect(b).toEqual(a);
+    expect(JSON.stringify(loads)).toBe(snapshot);
   });
 });

@@ -36,6 +36,23 @@ const PHASE_SHORT_RU: Record<TempoPacerPhase, string> = {
   topPause: 'Верх',
 };
 
+/**
+ * Частоты фазовых звуковых подсказок (Гц) — UI-ориентир для слуха, не наука.
+ * 4 разных тона на 4 фазы; совпадают со старым метрономом TempoTab.
+ */
+export const PHASE_TONE_HZ: Record<TempoPacerPhase, number> = {
+  eccentric: 330,
+  bottomPause: 262,
+  concentric: 587,
+  topPause: 440,
+};
+
+export const PHASE_TONE_SECONDS = 0.12;
+
+export function toneHzForPhase(phase: TempoPacerPhase): number {
+  return PHASE_TONE_HZ[phase];
+}
+
 function normDur(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
 }
@@ -93,21 +110,54 @@ function fmtSecs(v: number): string {
   return raw;
 }
 
+interface OscillatorLike {
+  type?: string;
+  frequency?: { value: number };
+  connect: (node: unknown) => void;
+  disconnect?: () => void;
+  start: () => void;
+  stop: (when?: number) => void;
+  onended?: ((ev?: unknown) => void) | null;
+}
+
+interface GainLike {
+  gain?: { value: number };
+  connect: (node: unknown) => void;
+  disconnect?: () => void;
+}
+
 interface AudioContextLike {
   currentTime?: number;
   destination?: unknown;
-  createOscillator?: () => {
-    type?: string;
-    frequency?: { value: number };
-    connect: (node: unknown) => void;
-    start: () => void;
-    stop: (when?: number) => void;
-  };
-  createGain?: () => {
-    gain?: { value: number };
-    connect: (node: unknown) => void;
-  };
+  state?: string;
+  resume?: () => unknown;
+  createOscillator?: () => OscillatorLike;
+  createGain?: () => GainLike;
   close?: () => unknown;
+}
+
+type ToneOptions = { type?: string; gain?: number; duration?: number };
+
+interface ActiveTone {
+  osc: OscillatorLike;
+  cleanup: () => void;
+}
+
+/** Конструктор AudioContext из окружения; вне браузера/в тестах без мока — null. */
+function audioCtorFromEnv(): (new () => AudioContextLike) | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as { AudioContext?: unknown; webkitAudioContext?: unknown };
+  // Гард: если AudioContext нигде не определён — звука нет, пейсер работает молча.
+  if (
+    typeof AudioContext === 'undefined' &&
+    typeof w.AudioContext !== 'function' &&
+    typeof w.webkitAudioContext !== 'function'
+  ) {
+    return null;
+  }
+  const Ctor =
+    (typeof AudioContext !== 'undefined' ? AudioContext : undefined) ?? w.AudioContext ?? w.webkitAudioContext;
+  return typeof Ctor === 'function' ? (Ctor as new () => AudioContextLike) : null;
 }
 
 export const TempoPacerV2: React.FC<{
@@ -125,8 +175,121 @@ export const TempoPacerV2: React.FC<{
   const [bpm, setBpm] = useState<number>(() => clampBpm(bpmProp));
 
   const audioCtxRef = useRef<AudioContextLike | null>(null);
-  const lastSignalRef = useRef<string>('');
+  const activeTonesRef = useRef<Set<ActiveTone>>(new Set());
+  const lastVibeRef = useRef<string>('');
+  const lastToneRef = useRef<string>('');
   const onStopRef = useRef(onStop);
+
+  const resumeContext = (ctx: AudioContextLike) => {
+    try {
+      const res = ctx.resume?.();
+      if (res && typeof (res as Promise<unknown>).catch === 'function') {
+        void (res as Promise<unknown>).catch(() => {});
+      }
+    } catch {
+      /* resume может быть запрещён политикой автозапуска — пейсер не падает */
+    }
+  };
+
+  const ensureAudio = (): AudioContextLike | null => {
+    try {
+      let ctx = audioCtxRef.current;
+      if (ctx) {
+        // Контекст мог остаться suspended после клика/возврата вкладки.
+        if (ctx.state === 'suspended') resumeContext(ctx);
+        return ctx;
+      }
+      const Ctor = audioCtorFromEnv();
+      if (!Ctor) return null;
+      ctx = new Ctor();
+      audioCtxRef.current = ctx;
+      // Созданный после клика контекст в autoplay-политике сначала suspended.
+      resumeContext(ctx);
+      return ctx;
+    } catch {
+      return null;
+    }
+  };
+
+  const disconnectActiveTones = () => {
+    for (const tone of Array.from(activeTonesRef.current)) {
+      try {
+        tone.osc.stop();
+      } catch {
+        /* уже остановлен/закрыт */
+      }
+      tone.cleanup();
+    }
+    activeTonesRef.current.clear();
+  };
+
+  // Короткий тон заданной частоты: ноды отключаются по onended и при стопе/финише/unmount.
+  const playTone = (freq: number, opts: ToneOptions = {}): void => {
+    try {
+      const ctx = ensureAudio();
+      if (!ctx || typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      if (!osc || !gain) return;
+      try {
+        osc.type = opts.type ?? 'sine';
+      } catch {
+        /* ignore */
+      }
+      try {
+        if (osc.frequency) osc.frequency.value = freq;
+      } catch {
+        /* ignore */
+      }
+      try {
+        if (gain.gain) gain.gain.value = opts.gain ?? 0.08;
+      } catch {
+        /* ignore */
+      }
+      let done = false;
+      const entry: ActiveTone = {
+        osc,
+        cleanup: () => {
+          if (done) return;
+          done = true;
+          activeTonesRef.current.delete(entry);
+          try {
+            osc.disconnect?.();
+          } catch {
+            /* ignore */
+          }
+          try {
+            gain.disconnect?.();
+          } catch {
+            /* ignore */
+          }
+        },
+      };
+      try {
+        osc.onended = () => entry.cleanup();
+      } catch {
+        /* некоторые mock-осцилляторы не дают присвоить onended */
+      }
+      activeTonesRef.current.add(entry);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop((ctx.currentTime || 0) + (opts.duration ?? PHASE_TONE_SECONDS));
+    } catch {
+      /* звук недоступен — пейсер продолжает работать */
+    }
+  };
+
+  const closeAudio = () => {
+    disconnectActiveTones();
+    try {
+      const ctx = audioCtxRef.current;
+      if (ctx && typeof ctx.close === 'function') void ctx.close();
+    } catch {
+      /* ignore */
+    }
+    audioCtxRef.current = null;
+  };
 
   useEffect(() => {
     onStopRef.current = onStop;
@@ -170,7 +333,9 @@ export const TempoPacerV2: React.FC<{
     if (totalSeconds != null && elapsedSec >= totalSeconds) {
       setRunning(false);
       setElapsedSec(0);
-      lastSignalRef.current = '';
+      lastVibeRef.current = '';
+      lastToneRef.current = '';
+      closeAudio();
       onStopRef.current?.();
     }
   }, [running, elapsedSec, totalSeconds]);
@@ -180,7 +345,9 @@ export const TempoPacerV2: React.FC<{
     if (running && cycle <= 0) {
       setRunning(false);
       setElapsedSec(0);
-      lastSignalRef.current = '';
+      lastVibeRef.current = '';
+      lastToneRef.current = '';
+      closeAudio();
     }
   }, [running, cycle]);
 
@@ -189,57 +356,35 @@ export const TempoPacerV2: React.FC<{
     if (!running || !sound) return;
     const intervalMs = Math.max(50, Math.round(60000 / clampBpm(bpm)));
     const tick = () => {
-      try {
-        const w = typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : null;
-        const AudioCtor = w && (w.AudioContext || (w as { webkitAudioContext?: unknown }).webkitAudioContext);
-        if (typeof AudioCtor !== 'function') return;
-        let ctx = audioCtxRef.current;
-        if (!ctx) {
-          ctx = new (AudioCtor as new () => AudioContextLike)();
-          audioCtxRef.current = ctx;
-        }
-        if (!ctx || typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') {
-          return;
-        }
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        if (!osc || !gain) return;
-        try {
-          osc.type = 'square';
-        } catch {
-          /* ignore */
-        }
-        try {
-          if (osc.frequency) osc.frequency.value = 880;
-        } catch {
-          /* ignore */
-        }
-        try {
-          if (gain.gain) gain.gain.value = 0.05;
-        } catch {
-          /* ignore */
-        }
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop((ctx.currentTime || 0) + 0.04);
-      } catch {
-        /* звук недоступен — пейсер продолжает работать */
-      }
+      playTone(880, { type: 'square', gain: 0.05, duration: 0.04 });
     };
     tick();
     const id = window.setInterval(tick, intervalMs);
     return () => window.clearInterval(id);
   }, [running, sound, bpm]);
 
-  // Вибрация на смене фазы/повтора, только при включённой опции.
+  const reachedEnd = running && totalSeconds != null && elapsedSec >= totalSeconds;
+
+  // Фазовая подсказка: короткий тон на смене фазы (у каждой фазы своя частота),
+  // только при включённом звуке (по умолчанию выключен).
   useEffect(() => {
-    if (!running || !vibrate || !current) {
-      if (!running) lastSignalRef.current = '';
+    if (!running || !sound || !current || reachedEnd) {
+      if (!running) lastToneRef.current = '';
       return;
     }
-    if (lastSignalRef.current === phaseSig) return;
-    lastSignalRef.current = phaseSig;
+    if (lastToneRef.current === phaseSig) return;
+    lastToneRef.current = phaseSig;
+    playTone(toneHzForPhase(current.phase), { type: 'sine', gain: 0.08, duration: PHASE_TONE_SECONDS });
+  }, [running, sound, current, phaseSig, reachedEnd]);
+
+  // Вибрация на смене фазы/повтора, только при включённой опции.
+  useEffect(() => {
+    if (!running || !vibrate || !current || reachedEnd) {
+      if (!running) lastVibeRef.current = '';
+      return;
+    }
+    if (lastVibeRef.current === phaseSig) return;
+    lastVibeRef.current = phaseSig;
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate(30);
@@ -247,25 +392,20 @@ export const TempoPacerV2: React.FC<{
     } catch {
       /* вибрация недоступна */
     }
-  }, [running, vibrate, current, phaseSig]);
+  }, [running, vibrate, current, phaseSig, reachedEnd]);
 
   // Закрытие аудиоконтекста при размонтировании.
   useEffect(
     () => () => {
-      try {
-        const ctx = audioCtxRef.current;
-        if (ctx && typeof ctx.close === 'function') void ctx.close();
-      } catch {
-        /* ignore */
-      }
-      audioCtxRef.current = null;
+      closeAudio();
     },
     [],
   );
 
   const handleStart = () => {
     if (!canRun) return;
-    lastSignalRef.current = '';
+    lastVibeRef.current = '';
+    lastToneRef.current = '';
     setElapsedSec(0);
     setRunning(true);
   };
@@ -273,7 +413,9 @@ export const TempoPacerV2: React.FC<{
   const handleStop = () => {
     setRunning(false);
     setElapsedSec(0);
-    lastSignalRef.current = '';
+    lastVibeRef.current = '';
+    lastToneRef.current = '';
+    closeAudio();
     onStopRef.current?.();
   };
 
@@ -356,6 +498,10 @@ export const TempoPacerV2: React.FC<{
           <Stepper label="BPM" value={bpm} onChange={moveBpm} min={40} max={200} step={1} unit="уд/мин" />
         </Field>
         <Note>Звук и вибрация выключены по умолчанию</Note>
+        <p className="tstudio-small tstudio-muted" data-testid="tempo-tone-legend" style={{ margin: '6px 0 0' }}>
+          Звук: фаза = тон (UI-ориентир, не норма) — эксц. {PHASE_TONE_HZ.eccentric} Гц · низ{' '}
+          {PHASE_TONE_HZ.bottomPause} Гц · конц. {PHASE_TONE_HZ.concentric} Гц · верх {PHASE_TONE_HZ.topPause} Гц
+        </p>
       </Worksheet>
     </StudioWorkbench>
   );

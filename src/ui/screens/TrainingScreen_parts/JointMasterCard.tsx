@@ -21,6 +21,8 @@ import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import { localIsoDate } from '../../../core/local-date';
 import { JointDiarySheet, JointReportActions, ProtocolCard, TestBatteryTable } from './StudioJointsExtras';
+import { PainResponseCard } from './StudioPainResponseCard';
+import { StudioGymSummaryCard } from './StudioGymSummaryCard';
 import { ActionRow, Worksheet } from './StudioKit';
 import {
   buildPainLogMapFromSymptoms,
@@ -1565,6 +1567,13 @@ export const JointMasterCard: React.FC = () => {
                 })()}
               </div>
             </Worksheet>
+            <Worksheet
+              label="Авторегуляция по боли"
+              desc="J-04: регрессия, замена, делод и смену фазы — применить в план; красные флаги не скрываются"
+            >
+              <PainResponseCard tick={jointTick} onChanged={() => setJointTick((t) => t + 1)} />
+            </Worksheet>
+            <StudioGymSummaryCard />
             <Worksheet label="Протоколы" desc="Прехаб и мобильность: отметить выполнение или добавить в план">
               {getProtocolsForJoint(joint)
                 .slice(0, 2)

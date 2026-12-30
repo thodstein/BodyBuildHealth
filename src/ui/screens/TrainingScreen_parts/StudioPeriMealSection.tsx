@@ -26,6 +26,9 @@ import {
   suggestPostWorkoutFoods,
   suggestPreWorkoutFoods,
 } from '../../../engines/studios/peri-suggestions.engine';
+import { appendPeriFoodToDiary, type PeriLogKind } from '../../../engines/studios/peri-diary-log.engine';
+import { addMealEntryV2 } from '../NutritionScreen_parts/diary-storage-v2';
+import { toastStore } from '../../../core/toast';
 import { ActionRow, EmptyState, MetricFigure, Note, StatusTag, Stepper, Worksheet } from './StudioKit';
 import { PeriMealSuggestions } from './StudioKidneyPeriExtras';
 
@@ -44,9 +47,17 @@ function sourceLabel(source: string | undefined): string {
   return 'нет данных';
 }
 
-function notify(msg: string, kind: 'success' | 'warning' | 'info' = 'info') {
+function notify(msg: string, kind: 'success' | 'warning' | 'info' | 'error' = 'info') {
   try {
-    (window as any).showToast?.(msg, kind);
+    const w = window as unknown as { showToast?: (message: string, type?: string) => void };
+    if (typeof w.showToast === 'function') {
+      w.showToast(msg, kind);
+      return;
+    }
+    if (kind === 'success') toastStore.success(msg);
+    else if (kind === 'warning') toastStore.warning(msg);
+    else if (kind === 'error') toastStore.error(msg);
+    else toastStore.info(msg);
   } catch {
     /* ignore */
   }
@@ -226,6 +237,28 @@ export const StudioPeriMealSection: React.FC<{ focus?: string }> = ({ focus }) =
     [postCarb, postProtein],
   );
 
+  // R-06: подсказка → дневник питания (слот «До/После тренировки»), с честным
+  // тостом об успехе/ошибке; КБЖУ и запись — в peri-diary-log.engine.
+  const logPeriFood = useCallback(
+    (kind: PeriLogKind, suggestionId: string) => {
+      const list = kind === 'pre' ? preFoods : postFoods;
+      const suggestion = list.find((s) => s.id === suggestionId);
+      if (!suggestion) {
+        notify(`Не удалось найти КБЖУ для ${suggestionId}`, 'error');
+        return;
+      }
+      const result = appendPeriFoodToDiary(suggestion, kind, {
+        write: (dateISO, meal, item) => addMealEntryV2(dateISO, meal, item),
+      });
+      if (result.ok && result.item) {
+        notify(`Записано в дневник: ${result.item.name} · ${result.item.kcal} ккал`, 'success');
+      } else {
+        notify(result.error || `Не удалось найти КБЖУ для ${suggestion.name}`, 'error');
+      }
+    },
+    [preFoods, postFoods],
+  );
+
   const electrolyte = useMemo(
     () =>
       periElectrolyteNote({
@@ -348,6 +381,7 @@ export const StudioPeriMealSection: React.FC<{ focus?: string }> = ({ focus }) =
             <PeriMealSuggestions
               title="Чем закрыть до тренировки"
               suggestions={preFoods}
+              onLog={(id) => logPeriFood('pre', id)}
               emptyHint="Подсказки появятся при наличии цели по углеводам"
             />
           ) : null}
@@ -367,6 +401,7 @@ export const StudioPeriMealSection: React.FC<{ focus?: string }> = ({ focus }) =
             <PeriMealSuggestions
               title="Чем закрыть после тренировки"
               suggestions={postFoods}
+              onLog={(id) => logPeriFood('post', id)}
               emptyHint="Подсказки появятся при наличии цели"
             />
           ) : null}

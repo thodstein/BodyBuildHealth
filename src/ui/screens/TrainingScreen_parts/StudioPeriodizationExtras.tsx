@@ -388,6 +388,10 @@ export interface ProgramLibraryItem {
   daysPerWeek?: number;
   weeks?: number;
   description?: string;
+  /** Источник: базовая библиотека или v2-шаблоны (для фильтра-вкладок). */
+  library?: 'base' | 'v2';
+  /** Провенанс v2-шаблона: «по мотивам…», не официальный план. */
+  sourceNote?: string;
 }
 
 const GOAL_LABELS_RU: Record<string, string> = {
@@ -404,6 +408,11 @@ const LEVEL_LABELS_RU: Record<string, string> = {
   beginner: 'Новичок',
   intermediate: 'Средний',
   advanced: 'Продвинутый',
+};
+
+const LIBRARY_SOURCE_LABELS_RU: Record<string, string> = {
+  base: 'База',
+  v2: 'v2: GZCLP · nSuns · PPL · U/L · RP',
 };
 
 function localizedLabel(map: Record<string, string>, raw?: string): string {
@@ -428,27 +437,34 @@ export const ProgramLibraryList: React.FC<{
   programs: ProgramLibraryItem[];
   onApply: (id: string) => void;
   onPreview?: (id: string) => void;
+  onCloneAndEdit?: (id: string) => void;
   selectedId?: string | null;
-}> = ({ programs, onApply, onPreview, selectedId }) => {
+}> = ({ programs, onApply, onPreview, onCloneAndEdit, selectedId }) => {
   const searchId = useId();
   const [query, setQuery] = useState('');
   const [goalFilter, setGoalFilter] = useState(ALL_FILTER);
   const [levelFilter, setLevelFilter] = useState(ALL_FILTER);
+  const [sourceFilter, setSourceFilter] = useState(ALL_FILTER);
 
   const list = Array.isArray(programs) ? programs : [];
+  const hasV2 = list.some((p) => p.library === 'v2');
+  const sourceValues = hasV2 ? ['base', 'v2'] : [];
   const goalValues = uniqueRawValues(list.map((p) => p.goal));
   const levelValues = uniqueRawValues(list.map((p) => p.level));
+  const activeSource = sourceFilter === ALL_FILTER || sourceValues.includes(sourceFilter) ? sourceFilter : ALL_FILTER;
   const activeGoal = goalFilter === ALL_FILTER || goalValues.includes(goalFilter) ? goalFilter : ALL_FILTER;
   const activeLevel = levelFilter === ALL_FILTER || levelValues.includes(levelFilter) ? levelFilter : ALL_FILTER;
 
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = list.filter((p) => {
+    if (activeSource !== ALL_FILTER && (p.library || 'base') !== activeSource) return false;
     if (activeGoal !== ALL_FILTER && p.goal !== activeGoal) return false;
     if (activeLevel !== ALL_FILTER && p.level !== activeLevel) return false;
     if (!normalizedQuery) return true;
     const haystack = [
       p.name,
       p.description || '',
+      p.sourceNote || '',
       p.goal || '',
       localizedLabel(GOAL_LABELS_RU, p.goal),
       p.level || '',
@@ -467,6 +483,7 @@ export const ProgramLibraryList: React.FC<{
         <div className="tstudio-period-prog">
           <div className="tstudio-period-prog-name">{p.name || DASH}</div>
           {p.description ? <div className="tstudio-period-prog-desc">{p.description}</div> : null}
+          {p.sourceNote ? <div className="tstudio-period-prog-note">{p.sourceNote}</div> : null}
         </div>
       ),
     },
@@ -492,6 +509,11 @@ export const ProgramLibraryList: React.FC<{
           <button type="button" className="tstudio-btn" onClick={() => onApply(p.id)}>
             Применить
           </button>
+          {onCloneAndEdit && p.library === 'v2' ? (
+            <button type="button" className="tstudio-btn" onClick={() => onCloneAndEdit(p.id)}>
+              Клонировать и редактировать
+            </button>
+          ) : null}
           {onPreview ? (
             <button type="button" className="tstudio-btn" onClick={() => onPreview(p.id)}>
               Превью
@@ -523,6 +545,23 @@ export const ProgramLibraryList: React.FC<{
             </Field>
 
             <div className="tstudio-period-filter-row">
+              {sourceValues.length > 0 ? (
+                <div className="tstudio-period-filter-group" role="group" aria-label="Источник программ">
+                  <span className="tstudio-period-filter-label">Библиотека</span>
+                  {[ALL_FILTER, ...sourceValues].map((value) => (
+                    <button
+                      key={`source-${value}`}
+                      type="button"
+                      className="tstudio-period-filter-btn"
+                      aria-pressed={activeSource === value}
+                      onClick={() => setSourceFilter(value)}
+                    >
+                      {value === ALL_FILTER ? ALL_FILTER : LIBRARY_SOURCE_LABELS_RU[value] || value}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
               <div className="tstudio-period-filter-group" role="group" aria-label="Фильтр по цели">
                 <span className="tstudio-period-filter-label">Цель</span>
                 {[ALL_FILTER, ...goalValues].map((value) => (
@@ -696,6 +735,262 @@ export const ComplianceCard: React.FC<{ weeks: ComplianceWeek[]; onSuggestDeload
             </ActionRow>
           ) : null}
         </>
+      ) : null}
+    </StudioWorkbench>
+  );
+};
+
+/* ── Ротации и гибкое расписание (L-Pd3) ───────────────────────────────── */
+
+export type RotationModeLike = 'weekdays' | 'rotation';
+
+export interface RotationLogEntryLike {
+  date: string;
+  dayIndex: number;
+  status?: 'done' | 'missed' | 'moved';
+  movedFrom?: string;
+  movedTo?: string;
+}
+
+export interface RotationMovedLike {
+  id?: string;
+  date: string;
+  dayIndex: number;
+  movedFrom: string;
+}
+
+export interface RotationScheduleLike {
+  version?: number;
+  mode: RotationModeLike;
+  weekdays?: number[];
+  activeDayIndex?: number;
+  log?: RotationLogEntryLike[];
+  moved?: RotationMovedLike[];
+}
+
+export interface RotationHistoryItemLike {
+  kind: 'move' | 'skip';
+  date: string;
+  fromDate?: string;
+  dayIndex: number;
+}
+
+const WEEKDAY_SHORT_RU = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const;
+
+function isIsoDayText(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+/** Реальная календарная дата (отсекает 2026-02-31, проходящее по regex). */
+function isRealIsoDay(value: string): boolean {
+  if (!isIsoDayText(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(year, month - 1, day);
+  return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day;
+}
+
+export const RotationScheduleCard: React.FC<{
+  programDays: string[];
+  schedule: RotationScheduleLike;
+  today: string;
+  nextDate: string | null;
+  nextDayIndex: number;
+  completedInCycle?: number;
+  history?: RotationHistoryItemLike[];
+  onModeChange: (mode: RotationModeLike) => void;
+  onWeekdayChange: (dayIndex: number, weekday: number) => void;
+  /** false — перенос отклонён (тогда успех не объявляется); void/true — принят. */
+  onMove: (newDateIso: string) => boolean | void;
+  onSkip?: () => void;
+  saveFailed?: boolean;
+}> = ({
+  programDays,
+  schedule,
+  today,
+  nextDate,
+  nextDayIndex,
+  completedInCycle,
+  history,
+  onModeChange,
+  onWeekdayChange,
+  onMove,
+  onSkip,
+  saveFailed,
+}) => {
+  const moveInputId = useId();
+  const [moveDate, setMoveDate] = useState('');
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+
+  const days = Array.isArray(programDays) ? programDays.filter((name) => typeof name === 'string') : [];
+  const mode: RotationModeLike = schedule?.mode === 'rotation' ? 'rotation' : 'weekdays';
+  const weekdays = Array.isArray(schedule?.weekdays) ? schedule.weekdays : [];
+  const historyItems = Array.isArray(history) ? history.slice(0, 3) : [];
+  const safeNextIndex = days.length > 0 ? Math.min(Math.max(0, Math.trunc(nextDayIndex) || 0), days.length - 1) : 0;
+  const nextName = days[safeNextIndex] || '';
+  const completed = typeof completedInCycle === 'number' && Number.isFinite(completedInCycle) ? completedInCycle : null;
+
+  const submitMove = () => {
+    const value = moveDate.trim();
+    if (!isRealIsoDay(value)) {
+      setNotice({ tone: 'warn', text: 'Укажите корректную дату переноса.' });
+      return;
+    }
+    if (today && isRealIsoDay(today) && value < today) {
+      setNotice({ tone: 'warn', text: `Дата переноса — не раньше ${today}.` });
+      return;
+    }
+    if (nextDate && value === nextDate) {
+      setNotice({ tone: 'warn', text: 'Сессия уже стоит на эту дату.' });
+      return;
+    }
+    const accepted = onMove(value);
+    if (accepted === false) {
+      setNotice({ tone: 'warn', text: 'Не удалось перенести сессию: проверьте дату.' });
+      return;
+    }
+    setNotice({ tone: 'ok', text: `Сессия перенесена на ${value}` });
+    setMoveDate('');
+  };
+
+  return (
+    <StudioWorkbench className="tstudio-period-rotation">
+      <StageTitle
+        title="Ротации и гибкое расписание"
+        hint="Дни недели или ротация A/B/C; перенос сессии сохраняет историю."
+      />
+
+      {days.length === 0 ? (
+        <EmptyState
+          title="Выберите программу…"
+          hint="Опубликуйте или выберите программу в планировщике — тогда появятся дни для расписания."
+        />
+      ) : (
+        <>
+          <div className="tstudio-period-rotation-modes" role="group" aria-label="Режим расписания">
+            <button
+              type="button"
+              className="tstudio-period-toggle"
+              aria-pressed={mode === 'weekdays'}
+              onClick={() => onModeChange('weekdays')}
+            >
+              Дни недели
+            </button>
+            <button
+              type="button"
+              className="tstudio-period-toggle"
+              aria-pressed={mode === 'rotation'}
+              onClick={() => onModeChange('rotation')}
+            >
+              Ротация A/B/C
+            </button>
+          </div>
+
+          <p className="tstudio-period-rotation-next">
+            Следующая: <b>{nextName || DASH}</b> — {nextDate || DASH}
+          </p>
+          {completed != null ? (
+            <p className="tstudio-period-rotation-meta">В текущем цикле: {fmtNum(completed, 0)} — ориентир.</p>
+          ) : null}
+
+          {mode === 'weekdays' ? (
+            <div className="tstudio-period-weekdays" role="group" aria-label="Дни недели программы">
+              {days.slice(0, WEEKDAY_SHORT_RU.length).map((name, dayIndex) => {
+                const selected = weekdays[dayIndex];
+                return (
+                  <div
+                    className="tstudio-period-weekday-row"
+                    key={`wd-${dayIndex}`}
+                    role="group"
+                    aria-label={`День ${dayIndex + 1}: ${name || DASH} — день недели`}
+                  >
+                    <span className="tstudio-period-weekday-name">{name || `День ${dayIndex + 1}`}</span>
+                    <div className="tstudio-period-weekday-btns">
+                      {WEEKDAY_SHORT_RU.map((label, weekday) => (
+                        <button
+                          key={`wd-${dayIndex}-${weekday}`}
+                          type="button"
+                          className="tstudio-period-weekday-btn"
+                          aria-pressed={selected === weekday}
+                          onClick={() => onWeekdayChange(dayIndex, weekday)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="tstudio-period-rotation-meta">
+              Ротация идёт по кругу: после последнего дня — снова первый; пропуск не задерживает очередь.
+            </p>
+          )}
+
+          <div className="tstudio-period-rotation-move">
+            <Field
+              label="Перенести на…"
+              htmlFor={moveInputId}
+              hint="Дата следующей сессии; исходная запись останется в истории."
+            >
+              <input
+                id={moveInputId}
+                type="date"
+                className="tstudio-input"
+                min={today || undefined}
+                value={moveDate}
+                onChange={(e) => setMoveDate(e.target.value)}
+              />
+            </Field>
+            <ActionRow>
+              <button type="button" className="tstudio-btn" disabled={!moveDate} onClick={submitMove}>
+                Перенести
+              </button>
+              {onSkip ? (
+                <button
+                  type="button"
+                  className="tstudio-btn"
+                  onClick={() => {
+                    onSkip();
+                    setNotice({ tone: 'ok', text: 'Сессия пропущена — ротация продолжится со следующей.' });
+                  }}
+                >
+                  Пропустить
+                </button>
+              ) : null}
+            </ActionRow>
+            {notice ? (
+              <p className="tstudio-period-rotation-notice" role="status" data-tone={notice.tone}>
+                {notice.text}
+              </p>
+            ) : null}
+          </div>
+
+          {historyItems.length > 0 ? (
+            <div className="tstudio-period-rotation-history-wrap">
+              <span className="tstudio-period-history-label">Последние переносы и пропуски</span>
+              <ul className="tstudio-period-rotation-history" aria-label="Последние переносы и пропуски">
+                {historyItems.map((item, index) => {
+                  const label = days[item.dayIndex] || `День ${item.dayIndex + 1}`;
+                  const text =
+                    item.kind === 'move'
+                      ? `Перенос: ${label} · ${item.fromDate || DASH} → ${item.date}`
+                      : `Пропуск: ${label} · ${item.date}`;
+                  return <li key={`hist-${item.kind}-${item.date}-${item.dayIndex}-${index}`}>{text}</li>;
+                })}
+              </ul>
+            </div>
+          ) : null}
+
+          <p className="tstudio-period-rotation-note">Расписание хранится локально на этом устройстве.</p>
+        </>
+      )}
+
+      {saveFailed ? (
+        <Note tone="warn">
+          Не удалось сохранить расписание локально — проверьте доступность хранилища. Текущие настройки показаны до
+          перезагрузки.
+        </Note>
       ) : null}
     </StudioWorkbench>
   );

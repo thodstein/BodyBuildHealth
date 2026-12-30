@@ -1,14 +1,18 @@
 import React from 'react';
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import {
   LoadHeatmapCard,
   ReturnToTrainingCard,
+  WearableReadinessNote,
   WeeklyReviewCard,
   type LoadHeatmapCardProps,
   type ReturnToTrainingCardProps,
   type WeeklyReviewCardProps,
 } from '../StudioLoadExtras';
+import { ACWR_ZONE_META } from '../../../../engines/pro/training-load.engine';
+import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
+import { UnifiedIntelligenceHub } from '../UnifiedIntelligenceHub';
 
 afterEach(() => {
   cleanup();
@@ -182,5 +186,213 @@ describe('ReturnToTrainingCard — возврат после перерыва', 
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByText(BASE.reason)).toBeInTheDocument();
     expect(screen.getByText(/не медицинская норма/)).toBeInTheDocument();
+  });
+});
+
+const TRENDS: NonNullable<LoadHeatmapCardProps['trends']> = {
+  windows: [
+    { days: 7, load: 1100, sessions: 5, avgPerWeek: 1100, activeDays: 4 },
+    { days: 28, load: 1240, sessions: 11, avgPerWeek: 310, activeDays: 8 },
+    { days: 84, load: 1240, sessions: 11, avgPerWeek: 103.3, activeDays: 8 },
+  ],
+};
+
+describe('LoadHeatmapCard — тренды 7/28/84 и полоса ACWR (L-P5)', () => {
+  it('рисует 3 окна с нагрузкой, сессиями, активными днями, avgPerWeek и полосами к максимуму окна', () => {
+    const { container } = render(
+      <LoadHeatmapCard heatmap={HEATMAP} trends={TRENDS} acwr={{ ratio: 1.42, zone: 'optimal' }} />,
+    );
+    expect(screen.getByRole('heading', { name: 'Тренды 7 / 28 / 84 дня' })).toBeInTheDocument();
+    const rows = Array.from(container.querySelectorAll('.tstudio-load-trend-row'));
+    expect(rows.map((r) => r.getAttribute('data-window'))).toEqual(['7', '28', '84']);
+
+    const row7 = container.querySelector('.tstudio-load-trend-row[data-window="7"]') as HTMLElement;
+    expect(row7.textContent).toContain('7 дн');
+    expect(row7.textContent).toContain('1100 AU');
+    expect(row7.textContent).toContain('5 сессий · активных дней: 4 · 1100 AU/нед');
+    expect((row7.querySelector('.tstudio-load-trend-fill') as HTMLElement).style.width).toBe('89%');
+    expect(
+      screen.getByRole('img', {
+        name: /За 7 дн: нагрузка 1100 AU, 5 сессий, активных дней: 4, в среднем 1100 AU\/нед/,
+      }),
+    ).toBeInTheDocument();
+
+    const row28 = container.querySelector('.tstudio-load-trend-row[data-window="28"]') as HTMLElement;
+    expect(row28.textContent).toContain('1240 AU');
+    expect(row28.textContent).toContain('11 сессий · активных дней: 8 · 310 AU/нед');
+    expect((row28.querySelector('.tstudio-load-trend-fill') as HTMLElement).style.width).toBe('100%');
+
+    const row84 = container.querySelector('.tstudio-load-trend-row[data-window="84"]') as HTMLElement;
+    expect(row84.textContent).toContain('11 сессий · активных дней: 8 · 103.3 AU/нед');
+  });
+
+  it('полоса ACWR: «ACWR <ratio> — <зона>» + подсказка зоны из ACWR_ZONE_META; без пропа не рисуется', () => {
+    for (const zone of ['undertrained', 'optimal', 'caution', 'dangerous'] as const) {
+      const { container, unmount } = render(
+        <LoadHeatmapCard heatmap={HEATMAP} trends={TRENDS} acwr={{ ratio: 1.05, zone }} />,
+      );
+      expect(container.textContent).toContain(`ACWR 1.05 — ${ACWR_ZONE_META[zone].label}`);
+      expect(container.textContent).toContain(ACWR_ZONE_META[zone].hint);
+      unmount();
+    }
+    const { container: none } = render(<LoadHeatmapCard heatmap={HEATMAP} trends={TRENDS} />);
+    expect(none.querySelector('.tstudio-load-acwr')).toBeNull();
+    expect(screen.queryByText(/ACWR \d/)).toBeNull();
+  });
+
+  it('без нагрузки за 7/28/84 дня — честное пустое состояние, без рядов и полос', () => {
+    const { container } = render(
+      <LoadHeatmapCard
+        heatmap={HEATMAP}
+        trends={{
+          windows: [
+            { days: 7, load: 0, sessions: 0, avgPerWeek: 0, activeDays: 0 },
+            { days: 28, load: 0, sessions: 0, avgPerWeek: 0, activeDays: 0 },
+            { days: 84, load: 0, sessions: 0, avgPerWeek: 0, activeDays: 0 },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText('Нет данных о нагрузке за 7/28/84 дня')).toBeInTheDocument();
+    expect(screen.getByText('Тренды появятся после тренировок с RPE.')).toBeInTheDocument();
+    expect(container.querySelectorAll('.tstudio-load-trend-row').length).toBe(0);
+    expect(container.querySelector('.tstudio-load-acwr')).toBeNull();
+  });
+
+  it('без пропа trends считает окна сам из heatmap.days (последний день = today)', () => {
+    const { container } = render(<LoadHeatmapCard heatmap={HEATMAP} />);
+    const row7 = container.querySelector('.tstudio-load-trend-row[data-window="7"]') as HTMLElement;
+    expect(row7.textContent).toContain('1100 AU');
+    expect(row7.textContent).toContain('5 сессий · активных дней: 4 · 1100 AU/нед');
+    const row28 = container.querySelector('.tstudio-load-trend-row[data-window="28"]') as HTMLElement;
+    // Fallback считает по фактическим дням heatmap.days: 1200 + 1100 = 2300 AU, 2300 / 4 = 575 AU/нед.
+    expect(row28.textContent).toContain('2300 AU');
+    expect(row28.textContent).toContain('11 сессий · активных дней: 8 · 575 AU/нед');
+    const row84 = container.querySelector('.tstudio-load-trend-row[data-window="84"]') as HTMLElement;
+    expect(row84.textContent).toContain('2300 AU');
+    expect(row84.textContent).toContain('191.7 AU/нед');
+  });
+});
+
+describe('WearableReadinessNote — носимые → готовность (L-P4)', () => {
+  const TELEMETRY = {
+    sleepHours: 7.5,
+    restingHR: 56,
+    morningHRV: 64,
+    source: 'health_connect' as const,
+    date: '2026-12-30',
+  };
+
+  it('без телеметрии — честное пустое состояние без выдуманных чисел', () => {
+    render(<WearableReadinessNote telemetry={null} />);
+    expect(screen.getByText('Нет данных с носимых — заполните чек-ин вручную.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Подставить в чек-ин' })).toBeNull();
+  });
+
+  it('с данными показывает сон/RHR/HRV, источник и значение для чек-ина; без клика onApply не вызывается', () => {
+    const onApply = vi.fn();
+    render(<WearableReadinessNote telemetry={TELEMETRY} onApply={onApply} />);
+    expect(screen.getByText('По данным носимых: сон 7.5 ч · пульс покоя 56 · HRV 64')).toBeInTheDocument();
+    expect(screen.getByText('источник: Health Connect · 2026-12-30')).toBeInTheDocument();
+    expect(screen.getByText('В чек-ин: сон 7.5 ч')).toBeInTheDocument();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it('«Подставить в чек-ин» срабатывает только по клику и показывает подставленное значение', () => {
+    const onApply = vi.fn();
+    render(<WearableReadinessNote telemetry={TELEMETRY} onApply={onApply} />);
+    expect(onApply).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Подставить в чек-ин' }));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenCalledWith({ sleepHours: 7.5 });
+    expect(screen.getByRole('status')).toHaveTextContent('Сон 7.5 ч подставлен в чек-ин');
+  });
+
+  it('только пульс/HRV без сна: данные видны, но кнопки подстановки сна нет', () => {
+    render(
+      <WearableReadinessNote
+        telemetry={{ restingHR: 61, morningHRV: 48, source: 'garmin_import', date: '2026-12-30' }}
+      />,
+    );
+    expect(screen.getByText('По данным носимых: пульс покоя 61 · HRV 48')).toBeInTheDocument();
+    expect(screen.getByText('источник: Garmin / импорт · 2026-12-30')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Подставить в чек-ин' })).toBeNull();
+    expect(screen.getByText(/Сон в данных носимых не указан/)).toBeInTheDocument();
+  });
+});
+
+describe('UnifiedIntelligenceHub — интеграция L-P4/L-P5', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  const seedSessions = (offsets: number[]) => {
+    const list = offsets.map((off, i) => ({
+      date: shiftIsoDate(localIsoDate(), off),
+      sRPE: 6 + (i % 3),
+      durationMin: 60,
+    }));
+    localStorage.setItem('he_srpe_sessions', JSON.stringify(list));
+  };
+
+  it('L-P5: при sRPE-сессиях видны тренды 7/28/84 и полоса ACWR с зоной из канона', () => {
+    seedSessions([0, -1, -2]);
+    const { container } = render(<UnifiedIntelligenceHub />);
+    expect(container.textContent).toContain('Тренды 7 / 28 / 84 дня');
+    expect(container.querySelectorAll('.tstudio-load-trend-row').length).toBe(3);
+    const acwr = container.querySelector('.tstudio-load-acwr');
+    expect(acwr).not.toBeNull();
+    expect(acwr!.textContent).toMatch(/ACWR \d+\.\d{2} — /);
+    const row7 = container.querySelector('.tstudio-load-trend-row[data-window="7"]') as HTMLElement;
+    expect(row7.textContent).toMatch(/\d+ AU/);
+    expect(row7.textContent).toMatch(/активных дней: \d+/);
+  });
+
+  it('L-P5: без sRPE тренды честно пустые и полосы ACWR нет', () => {
+    const { container } = render(<UnifiedIntelligenceHub />);
+    expect(container.textContent).toContain('Нет данных о нагрузке за 7/28/84 дня');
+    expect(container.textContent).toContain('Тренды появятся после тренировок с RPE.');
+    expect(container.querySelector('.tstudio-load-acwr')).toBeNull();
+    expect(container.querySelectorAll('.tstudio-load-trend-row').length).toBe(0);
+  });
+
+  it('L-P4: без телеметрии носимых — честное «Нет данных с носимых»', () => {
+    render(<UnifiedIntelligenceHub />);
+    expect(screen.getByText('Нет данных с носимых — заполните чек-ин вручную.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Подставить в чек-ин' })).toBeNull();
+  });
+
+  it('L-P4: «Подставить в чек-ин» открывает чек-ин со сном из носимых, не применяя рекомендацию и не меняя готовность', () => {
+    localStorage.setItem(
+      'he_wearable_daily',
+      JSON.stringify({
+        date: localIsoDate(),
+        sleepHours: 8.5,
+        restingHR: 54,
+        morningHRV: 70,
+        source: 'apple_health',
+      }),
+    );
+    const { container } = render(<UnifiedIntelligenceHub />);
+    expect(container.textContent).toContain('По данным носимых: сон 8.5 ч · пульс покоя 54 · HRV 70');
+    expect(container.textContent).toContain('источник: Apple Health');
+    const before = JSON.parse(localStorage.getItem('he_unified_intel_snapshot_v2') || '{}');
+    expect(screen.queryByRole('dialog', { name: 'Чек-ин восстановления' })).toBeNull();
+    expect(localStorage.getItem('he_studio_checkin_v1')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Подставить в чек-ин' }));
+
+    expect(screen.getByRole('dialog', { name: 'Чек-ин восстановления' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Сон')).toHaveValue(8.5);
+    expect(localStorage.getItem('he_studio_checkin_v1')).toBeNull();
+    const after = JSON.parse(localStorage.getItem('he_unified_intel_snapshot_v2') || '{}');
+    expect(after.readiness).toBe(before.readiness);
+    expect(after.sleepHours).toBe(before.sleepHours);
+    expect(container.querySelector('.tstudio-wearable-applied')?.textContent).toContain(
+      'Сон 8.5 ч подставлен в чек-ин',
+    );
   });
 });

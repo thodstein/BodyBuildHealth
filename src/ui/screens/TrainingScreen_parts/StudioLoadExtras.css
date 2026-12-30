@@ -166,6 +166,124 @@
   margin-top: 8px;
 }
 
+/* ── Тренды нагрузки 7/28/84 и полоса ACWR ────────────────────────────── */
+.tstudio-load-trends {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ts-rule);
+}
+
+.tstudio-load-trends .tstudio-review-subtitle {
+  margin-bottom: 8px;
+}
+
+.tstudio-load-trends-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.tstudio-load-trend-row {
+  min-width: 0;
+}
+
+.tstudio-load-trend-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tstudio-load-trend-label,
+.tstudio-load-trend-val {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ts-text);
+}
+
+.tstudio-load-trend-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-load-trend-bar {
+  margin-top: 4px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--ts-surface-2);
+  border: 1px solid var(--ts-rule);
+  overflow: hidden;
+}
+
+.tstudio-load-trend-fill {
+  display: block;
+  height: 100%;
+  background: var(--ts-signal);
+  border-radius: 3px;
+}
+
+.tstudio-load-trend-meta {
+  margin: 4px 0 0;
+  line-height: 1.35;
+}
+
+.tstudio-load-acwr {
+  margin: 12px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--ts-rule);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-load-acwr-line {
+  font-weight: 650;
+  color: var(--ts-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Носимые → готовность (L-P4) ──────────────────────────────────────── */
+.tstudio-wearable-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ts-rule);
+  min-width: 0;
+}
+
+.tstudio-wearable-line {
+  margin: 0 0 2px;
+  color: var(--ts-text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-wearable-source {
+  margin: 0 0 6px;
+}
+
+.tstudio-wearable-map {
+  margin: 0 0 6px;
+  font-weight: 650;
+  color: var(--ts-text);
+}
+
+.tstudio-wearable-applied {
+  margin: 6px 0 0;
+  color: var(--ok, var(--accent, var(--ts-signal)));
+  line-height: 1.45;
+}
+
+.tstudio-wearable-empty,
+.tstudio-wearable-no-sleep,
+.tstudio-wearable-hint {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.tstudio-wearable-hint {
+  margin-top: 6px;
+}
+
 /* ── Возврат после перерыва ───────────────────────────────────────────── */
 .tstudio-return-card {
   min-width: 0;

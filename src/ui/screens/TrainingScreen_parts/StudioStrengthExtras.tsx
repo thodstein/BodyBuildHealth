@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ruCount, RU_DAYS } from '../../../engines/ru-plural';
+import type { WorkoutLog } from '../../../core/types';
 import {
   ActionRow,
   BarChart,
@@ -20,6 +21,7 @@ import {
   type LedgerColumn,
   type MetricItem,
 } from './StudioKit';
+import StandardForecastCard, { matchForecastLiftKey } from './StandardForecastCard';
 import './TrainingStudio.css';
 import './StudioStrengthExtras.css';
 
@@ -50,12 +52,44 @@ export interface StrengthProfileRatio {
   note: string;
 }
 
+export type StrengthPattern = 'squat' | 'hinge' | 'push' | 'pull' | 'accessory';
+
+export interface StrengthPatternLift {
+  exercise: string;
+  label: string;
+}
+
+export interface StrengthPatternScore {
+  pattern: StrengthPattern;
+  label: string;
+  /** Средний перцентиль по паттерну (0–100); null — нет движений с нормативом. */
+  score: number | null;
+  lifts: StrengthPatternLift[];
+  scoredLifts?: string[];
+  unscoredLifts?: string[];
+  relativeStrength?: number | null;
+}
+
+export interface StrengthExtraLift {
+  exercise: string;
+  label?: string;
+  oneRM: number;
+  pattern?: StrengthPattern;
+  patternLabel?: string;
+  hasStandard: boolean;
+  percentile?: number | null;
+  level?: string | null;
+  relativeStrength?: number;
+}
+
 export interface StrengthProfileLike {
   hasData: boolean;
   score: number | null;
   classLabel: string;
   symmetry: number | null;
   parts: StrengthProfilePart[];
+  extraLifts?: StrengthExtraLift[];
+  patternScores?: StrengthPatternScore[];
   weakPoints: StrengthProfileWeakPoint[];
   ratios: StrengthProfileRatio[];
   total: number;
@@ -207,6 +241,56 @@ const PROFILE_RATIO_COLUMNS: LedgerColumn<StrengthProfileRatio>[] = [
   { key: 'note', label: 'Комментарий', render: (r) => r.note || DASH },
 ];
 
+const NO_STANDARD_TEXT = 'нет норматива — не входит в счёт';
+
+function patternScoreText(score: number | null | undefined): string {
+  return score != null && Number.isFinite(score) ? `${fmtNum(score, 0)} / 100` : NO_STANDARD_TEXT;
+}
+
+function extraLiftLevelText(lift: StrengthExtraLift): string {
+  if (!lift.hasStandard) return NO_STANDARD_TEXT;
+  const level = lift.level || DASH;
+  return lift.percentile != null && Number.isFinite(lift.percentile)
+    ? `${level} · перцентиль ${fmtNum(lift.percentile, 0)}`
+    : level;
+}
+
+const PATTERN_COLUMNS: LedgerColumn<StrengthPatternScore>[] = [
+  { key: 'pattern', label: 'Паттерн', render: (p) => p.label },
+  {
+    key: 'score',
+    label: 'Балл 0–100',
+    align: 'right',
+    render: (p) => patternScoreText(p.score),
+  },
+  {
+    key: 'lifts',
+    label: 'Доступные движения',
+    render: (p) => (p.lifts.length > 0 ? p.lifts.map((l) => l.label || l.exercise).join(', ') : DASH),
+  },
+  {
+    key: 'relative',
+    label: '×BW',
+    align: 'right',
+    render: (p) =>
+      p.relativeStrength != null && Number.isFinite(p.relativeStrength) ? `${fmtNum(p.relativeStrength, 2)}×BW` : DASH,
+  },
+];
+
+const EXTRA_LIFT_COLUMNS: LedgerColumn<StrengthExtraLift>[] = [
+  { key: 'lift', label: 'Упражнение', render: (e) => e.label || e.exercise },
+  { key: 'oneRM', label: '1ПМ, кг', align: 'right', render: (e) => fmtNum(e.oneRM, 1) },
+  { key: 'pattern', label: 'Паттерн', render: (e) => e.patternLabel || e.pattern || DASH },
+  {
+    key: 'relative',
+    label: '×BW',
+    align: 'right',
+    render: (e) =>
+      e.relativeStrength != null && Number.isFinite(e.relativeStrength) ? `${fmtNum(e.relativeStrength, 2)}×BW` : DASH,
+  },
+  { key: 'level', label: 'Уровень', render: (e) => extraLiftLevelText(e) },
+];
+
 export function buildStrengthScorecardText(profile: StrengthProfileLike): string {
   const lines: string[] = [];
   lines.push('Профиль силы');
@@ -234,6 +318,31 @@ export function buildStrengthScorecardText(profile: StrengthProfileLike): string
           p.level || DASH
         }`,
       );
+    }
+  }
+  lines.push('');
+  lines.push('Паттерны:');
+  const patterns = profile.hasData ? (profile.patternScores ?? []) : [];
+  if (patterns.length === 0) {
+    lines.push(`  ${DASH}`);
+  } else {
+    for (const p of patterns) {
+      const lifts = p.lifts.length > 0 ? p.lifts.map((l) => l.label || l.exercise).join(', ') : DASH;
+      const rel =
+        p.relativeStrength != null && Number.isFinite(p.relativeStrength)
+          ? `, ${fmtNum(p.relativeStrength, 2)}×BW`
+          : '';
+      lines.push(`  • ${p.label}: ${patternScoreText(p.score)} (${lifts}${rel})`);
+    }
+  }
+  lines.push('');
+  lines.push('Дополнительные лифты:');
+  const extras = profile.hasData ? (profile.extraLifts ?? []) : [];
+  if (extras.length === 0) {
+    lines.push(`  ${DASH}`);
+  } else {
+    for (const e of extras) {
+      lines.push(`  • ${e.label || e.exercise}: 1ПМ ${fmtNum(e.oneRM, 1)} кг, ${extraLiftLevelText(e)}`);
     }
   }
   lines.push('');
@@ -295,6 +404,8 @@ export const StrengthProfileCard: React.FC<{
     { label: 'Wilks', value: hasData ? fmtNum(profile.wilks, 1) : DASH },
     { label: 'IPF GL', value: hasData ? fmtNum(profile.ipfgl, 1) : DASH },
   ];
+  const patternScores = hasData ? (profile.patternScores ?? []) : [];
+  const extraLifts = hasData ? (profile.extraLifts ?? []) : [];
 
   return (
     <StudioWorkbench className="tstudio-strength-profile">
@@ -327,6 +438,76 @@ export const StrengthProfileCard: React.FC<{
           rowKey={(p, i) => `${p.exercise}-${i}`}
           empty="Нет данных по упражнениям"
         />
+      </Worksheet>
+
+      <Worksheet label="Паттерны силы" desc="Средний перцентиль по доступным движениям · 0–100">
+        {patternScores.length === 0 ? (
+          <p className="tstudio-strength-none">Нет данных по паттернам</p>
+        ) : (
+          <>
+            <div className="tstudio-strength-patterns" role="group" aria-label="Паттерны силы">
+              {patternScores.map((p) => {
+                const score =
+                  p.score != null && Number.isFinite(p.score) ? Math.max(0, Math.min(100, Math.round(p.score))) : null;
+                const liftNames = p.lifts.length > 0 ? p.lifts.map((l) => l.label || l.exercise).join(', ') : DASH;
+                const rel =
+                  p.relativeStrength != null && Number.isFinite(p.relativeStrength)
+                    ? `${fmtNum(p.relativeStrength, 2)}×BW`
+                    : null;
+                const aria =
+                  score != null
+                    ? `${p.label}: ${fmtNum(score, 0)} из 100. Движения: ${liftNames}${rel ? `. ${rel}` : ''}`
+                    : `${p.label}: нет норматива — не входит в счёт. Движения: ${liftNames}${rel ? `. ${rel}` : ''}`;
+                return (
+                  <div className="tstudio-strength-pattern" key={p.pattern} data-pattern={p.pattern}>
+                    <div className="tstudio-strength-pattern-head">
+                      <span className="tstudio-strength-pattern-name">{p.label}</span>
+                      <span className="tstudio-strength-pattern-val">{patternScoreText(p.score)}</span>
+                    </div>
+                    <div className="tstudio-strength-pattern-track" role="img" aria-label={aria}>
+                      <div
+                        className="tstudio-strength-pattern-fill"
+                        style={{ width: `${score != null ? Math.max(2, score) : 0}%` }}
+                      />
+                    </div>
+                    <div className="tstudio-strength-pattern-meta">
+                      {liftNames}
+                      {rel ? ` · ${rel}` : ''}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <LedgerTable
+              ariaLabel="Паттерны силы — таблица значений"
+              className="tstudio-strength-ledger"
+              columns={PATTERN_COLUMNS}
+              rows={patternScores}
+              rowKey={(p) => p.pattern}
+              empty="Нет данных по паттернам"
+            />
+          </>
+        )}
+      </Worksheet>
+
+      <Worksheet
+        label="Дополнительные лифты"
+        desc="До 14 лифтов всего · сверх 4 базовых (без норматива не входят в счёт)"
+      >
+        {extraLifts.length === 0 ? (
+          <p className="tstudio-strength-none">
+            Дополнительных лифтов нет — норматив приложения есть только для 4 базовых (присед, жим, тяга, жим стоя).
+          </p>
+        ) : (
+          <LedgerTable
+            ariaLabel="Дополнительные лифты"
+            className="tstudio-strength-ledger"
+            columns={EXTRA_LIFT_COLUMNS}
+            rows={extraLifts}
+            rowKey={(e, i) => `${e.exercise}-${i}`}
+            empty="Нет данных по дополнительным лифтам"
+          />
+        )}
       </Worksheet>
 
       <Worksheet label="Слабые точки" desc="Дефицит относительно порогов">
@@ -587,6 +768,59 @@ export const StrengthHistoryCard: React.FC<{
       <Worksheet label="Всего" desc="Накопленный объём">
         <MetricRow ariaLabel="Итоги истории" items={totalMetrics} />
       </Worksheet>
+    </StudioWorkbench>
+  );
+};
+
+/* ── Прогноз достижения нормативов (L-S2) ──────────────────────────────── */
+
+/**
+ * Есть ли в сессиях хотя бы один валидный подход базового лифта (squat/bench/deadlift).
+ * Матчер общий с StandardForecastCard (`matchForecastLiftKey`): исключает «Жим ногами»,
+ * «Тяга верхнего блока», «Тяга штанги в наклоне», «Румынская тяга» и т.п.
+ */
+export function hasForecastLiftData(sessions: WorkoutLog[]): boolean {
+  if (!Array.isArray(sessions)) return false;
+  for (const session of sessions as Array<{
+    exercises?: Array<{
+      exerciseName?: string;
+      exerciseId?: string;
+      sets?: Array<{ weight?: number; reps?: number }>;
+    }>;
+  }>) {
+    for (const ex of session?.exercises || []) {
+      if (!matchForecastLiftKey(ex?.exerciseName || ex?.exerciseId)) continue;
+      for (const set of ex?.sets || []) {
+        const e1rm = (Number(set?.weight) || 0) * (1 + (Number(set?.reps) || 0) / 30);
+        if (Number.isFinite(e1rm) && e1rm > 0) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Карточка прогноза нормативов (внутри — существующий StandardForecastCard); без данных — честное состояние. */
+export const StrengthForecastCard: React.FC<{
+  sessions: WorkoutLog[];
+}> = ({ sessions }) => {
+  const list = Array.isArray(sessions) ? sessions : [];
+  const canForecast = list.length > 0 && hasForecastLiftData(list);
+  return (
+    <StudioWorkbench className="tstudio-strength-forecast">
+      <StageTitle
+        title="Прогноз достижения нормативов"
+        hint="IPF-ориентиры по приседу, жиму и тяге из дневника (StandardForecastCard)"
+      />
+      {canForecast ? (
+        <div className="tstudio-strength-forecast-body">
+          <StandardForecastCard sessions={list} />
+        </div>
+      ) : (
+        <EmptyState
+          title="Нет данных для прогноза"
+          hint="Запишите тренировки с приседом, жимом или тягой (вес и повторы) — прогноз появится автоматически."
+        />
+      )}
     </StudioWorkbench>
   );
 };

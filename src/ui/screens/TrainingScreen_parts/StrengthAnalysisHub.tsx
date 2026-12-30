@@ -30,10 +30,19 @@ import {
 import type { Sex } from '../../../engines/pro/relative-strength.engine';
 import { ActionRow, MetricRow, Note, Worksheet } from './StudioKit';
 import { ExplainButton, ExplainSheet } from './StudioExplainSheet';
-import { StrengthHistoryCard, StrengthProfileCard, buildStrengthScorecardText } from './StudioStrengthExtras';
+import {
+  StrengthForecastCard,
+  StrengthHistoryCard,
+  StrengthProfileCard,
+  buildStrengthScorecardText,
+} from './StudioStrengthExtras';
 import { OplHistoryCard } from './StudioOplCard';
-import { buildStrengthProfile } from '../../../engines/studios/strength-profile.engine';
+import { StudioGymSummaryCard } from './StudioGymSummaryCard';
+import { buildStrengthProfile, resolveExtraLiftId } from '../../../engines/studios/strength-profile.engine';
 import { loadStrengthHistoryFromStorage } from '../../../engines/studios/strength-history.engine';
+import { loadSessions } from '../../../engines/workout-logger.engine';
+import { sessionToWorkoutLog } from '../../../engines/strength-diary.engine';
+import type { WorkoutLog } from '../../../core/types';
 
 function notifyToast(msg: string, kind: 'success' | 'warning' | 'info' = 'info') {
   try {
@@ -260,11 +269,6 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
   const dots = useMemo(() => dotsScore(total, bw, sex), [total, bw, sex]);
   const wilks = useMemo(() => wilksScore(total, bw, sex), [total, bw, sex]);
   const ipfgl = useMemo(() => ipfGLPoints(total, bw, sex), [total, bw, sex]);
-  // L-S1/L-S6: Strength Score + Symmetry + Weak Points + структурные соотношения.
-  const strengthProfile = useMemo(
-    () => buildStrengthProfile({ sex, bw, squat, bench, dead, ohp }),
-    [sex, bw, squat, bench, dead, ohp],
-  );
   // L-S2/L-S4: история e1RM/PR/вехи из дневника (пусто → честное состояние).
   // Перечитываем при изменении дневника (storage/события Intel), а не только на маунте.
   const [histTick, setHistTick] = useState(0);
@@ -277,6 +281,31 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
     };
   }, []);
   const strengthHistory = useMemo(() => loadStrengthHistoryFromStorage(), [histTick]);
+  // L-S1: доп. лифты (до 14 всего) из истории дневника — только справочно, без норматива в Score.
+  const extraLifts = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const ex of strengthHistory.exercises) {
+      const best = ex.bestE1rm;
+      if (best == null || !Number.isFinite(best) || best <= 0) continue;
+      const id = resolveExtraLiftId(ex.exerciseId) ?? resolveExtraLiftId(ex.exerciseName);
+      if (!id) continue;
+      out[id] = Math.max(out[id] ?? 0, best);
+    }
+    return out;
+  }, [strengthHistory]);
+  // L-S1/L-S6: Strength Score + Symmetry + Weak Points + паттерны + структурные соотношения.
+  const strengthProfile = useMemo(
+    () => buildStrengthProfile({ sex, bw, squat, bench, dead, ohp, extras: extraLifts }),
+    [sex, bw, squat, bench, dead, ohp, extraLifts],
+  );
+  // L-S2: прогноз достижения нормативов (StandardForecastCard) по сессиям дневника.
+  const forecastSessions = useMemo<WorkoutLog[]>(() => {
+    try {
+      return loadSessions().map(sessionToWorkoutLog);
+    } catch {
+      return [];
+    }
+  }, [histTick]);
   const [explainTopic, setExplainTopic] = useState<string | null>(null);
 
   // Предупреждение о дисбалансе — из того же analyzeRatios (через профиль силы),
@@ -566,12 +595,15 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
                 }}
               />
               <StrengthHistoryCard history={strengthHistory} />
+              {/* L-S2: прогноз достижения нормативов по дневнику (StandardForecastCard) */}
+              <StrengthForecastCard sessions={forecastSessions} />
               {/* L-S3: кэш OpenPowerlifting и DOTS-история (сеть только по кнопке) */}
               <OplHistoryCard />
               <StrengthAnalyticsCard snapshot={snapshot} onHubPatch={patchHub} />
             </>
           )}
         </Worksheet>
+        {mode === 'analytics' && <StudioGymSummaryCard />}
       </div>
 
       <p

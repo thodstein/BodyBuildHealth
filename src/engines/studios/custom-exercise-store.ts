@@ -6,11 +6,13 @@
  * video/mp4, не больше 2 000 000 символов (~2 МБ). Внешние URL, SVG и прочие
  * схемы отклоняются. Медиа остаётся локальным и никуда не отправляется.
  *
- * Примечание о приватности: вырезать EXIF/геолокацию из уже готового data URL
- * на клиенте без перекодирования байтов (canvas/повторное кодирование) нельзя —
- * поэтому исходные метаданные файла могут сохраняться; ограничивайтесь
- * локальным хранением и не публикуйте data URL наружу. Само приложение медиа
- * не экспортирует в сеть.
+ * Приватность фото: `stripImageMetadata` перекодирует изображение через canvas
+ * (PNG → PNG, JPEG/WebP → JPEG 0.9), чтобы убрать EXIF/GPS из data URL. Если
+ * canvas/Image недоступны (jsdom, очень старый WebView) или декодирование не
+ * удалось, возвращается исходный data URL с `stripped: false` — вызывающий код
+ * обязан честно сказать «Метаданные не удалось очистить — фото сохранено как
+ * есть». GIF (анимация) и видео не перекодируются. Медиа остаётся локальным:
+ * в сеть не отправляется.
  */
 
 export interface CustomExerciseMedia {
@@ -34,6 +36,13 @@ export interface CustomExercise {
 }
 
 export const CUSTOM_EXERCISES_KEY = 'he_custom_exercises_v1';
+
+/** Формат и версия файла экспорта своих упражнений (конверт для импорта/бэкапа). */
+export const CUSTOM_EXERCISES_EXPORT_FORMAT = 'he_custom_exercises';
+export const CUSTOM_EXERCISES_EXPORT_VERSION = 1;
+
+/** Лимит размера файла импорта своих упражнений (1 МБ, UTF-8). */
+export const MAX_CUSTOM_EXERCISES_EXPORT_BYTES = 1024 * 1024;
 
 /** Максимальная длина data URL в символах (~2 МБ; base64 ~1.5 МБ бинарных данных). */
 const MAX_MEDIA_DATA_URL_CHARS = 2_000_000;
@@ -133,6 +142,108 @@ function normalizeMedia(raw: unknown, now: string): CustomExerciseMedia | null {
   return { dataUrl, kind, addedAt };
 }
 
+export interface StripImageMetadataResult {
+  dataUrl: string;
+  stripped: boolean;
+}
+
+/** Таймаут декодирования Image при очистке метаданных (мс). */
+const IMAGE_STRIP_TIMEOUT_MS = 2500;
+
+/**
+ * Во что перекодировать изображение для очистки метаданных:
+ * PNG → PNG (сохраняем прозрачность), JPEG/WebP → JPEG 0.9.
+ * GIF (анимация), видео и не-медиа не перекодируются (null).
+ */
+export function stripImageTargetMime(dataUrl: string): 'image/png' | 'image/jpeg' | null {
+  if (typeof dataUrl !== 'string') return null;
+  const match = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,/i.exec(dataUrl.trim());
+  if (!match) return null;
+  const mime = match[1].toLowerCase();
+  if (mime === 'image/png') return 'image/png';
+  if (mime === 'image/jpeg' || mime === 'image/webp') return 'image/jpeg';
+  return null;
+}
+
+function loadImageForStrip(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const finish = (value: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== null) {
+        try {
+          clearTimeout(timer);
+        } catch {
+          /* ignore */
+        }
+        timer = null;
+      }
+      resolve(value);
+    };
+    try {
+      const img = new Image();
+      img.onload = () => finish(img);
+      img.onerror = () => finish(null);
+      timer = setTimeout(() => finish(null), IMAGE_STRIP_TIMEOUT_MS);
+      img.src = src;
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+/**
+ * Очистить метаданные изображения (EXIF/GPS) перекодированием через canvas.
+ * PNG остаётся PNG (прозрачность), JPEG/WebP перекодируются в JPEG 0.9;
+ * GIF/видео/невалидный data URL возвращаются как есть со `stripped: false`.
+ * При недоступном canvas/Image (jsdom, старый WebView), ошибке декодирования
+ * или таймауте — исходный (нормализованный) data URL и `stripped: false`.
+ */
+export async function stripImageMetadata(dataUrl: string): Promise<StripImageMetadataResult> {
+  const raw = typeof dataUrl === 'string' ? dataUrl : '';
+  const normalized = normalizeMediaDataUrl(raw);
+  if (!normalized) return { dataUrl: raw, stripped: false };
+  const targetMime = stripImageTargetMime(normalized);
+  if (!targetMime) return { dataUrl: normalized, stripped: false };
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
+    return { dataUrl: normalized, stripped: false };
+  }
+  // jsdom без canvas-бэкенда: не дёргаем getContext/Image — иначе шум и
+  // ожидание таймаута на каждый файл (тот же приём, что в core/ocr-engine.ts).
+  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) {
+    return { dataUrl: normalized, stripped: false };
+  }
+  let canvas: HTMLCanvasElement | null = null;
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    canvas = document.createElement('canvas');
+    ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+  } catch {
+    ctx = null;
+  }
+  if (!canvas || !ctx || typeof canvas.toDataURL !== 'function') {
+    return { dataUrl: normalized, stripped: false };
+  }
+  const image = await loadImageForStrip(normalized);
+  if (!image) return { dataUrl: normalized, stripped: false };
+  const width = image.naturalWidth || image.width || 0;
+  const height = image.naturalHeight || image.height || 0;
+  if (!width || !height) return { dataUrl: normalized, stripped: false };
+  try {
+    canvas.width = width;
+    canvas.height = height;
+    ctx.drawImage(image, 0, 0);
+    const encoded = targetMime === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.9);
+    const clean = normalizeMediaDataUrl(typeof encoded === 'string' ? encoded : '');
+    if (!clean) return { dataUrl: normalized, stripped: false };
+    return { dataUrl: clean, stripped: true };
+  } catch {
+    return { dataUrl: normalized, stripped: false };
+  }
+}
+
 function generateId(existing: Set<string>): string {
   for (let attempt = 0; attempt < 1000; attempt += 1) {
     idCounter += 1;
@@ -167,12 +278,33 @@ function sanitizeExercise(raw: unknown, now: string): CustomExercise | null {
   return out;
 }
 
-function persistCustomExercises(list: CustomExercise[]): void {
+/**
+ * Записать список в localStorage с проверкой чтением (некоторые WebView при
+ * переполнении квоты не бросают исключение, а молча теряют запись). При сбое —
+ * best-effort откат прежнего значения; возвращает true только при успехе.
+ */
+function persistCustomExercises(list: CustomExercise[]): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  const payload = JSON.stringify(list);
+  let prev: string | null = null;
   try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(CUSTOM_EXERCISES_KEY, JSON.stringify(list));
+    prev = localStorage.getItem(CUSTOM_EXERCISES_KEY);
   } catch {
-    /* переполнение квоты/запрет хранилища — не роняем UI */
+    prev = null;
+  }
+  try {
+    localStorage.setItem(CUSTOM_EXERCISES_KEY, payload);
+    if (localStorage.getItem(CUSTOM_EXERCISES_KEY) !== payload) throw new Error('read-back mismatch');
+    return true;
+  } catch {
+    // Переполнение квоты/запрет хранилища — не роняем UI, но откатываем прежнее значение.
+    try {
+      if (prev === null) localStorage.removeItem(CUSTOM_EXERCISES_KEY);
+      else localStorage.setItem(CUSTOM_EXERCISES_KEY, prev);
+    } catch {
+      /* откат не удался — хранение недоступно */
+    }
+    return false;
   }
 }
 
@@ -348,4 +480,164 @@ export function importCustomExercises(json: string): {
 /** Сериализовать свои упражнения в JSON (для бэкапа/экспорта). */
 export function exportCustomExercises(): string {
   return JSON.stringify(loadCustomExercises());
+}
+
+export type CustomExercisesParseResult = { ok: true; added: number; skipped: number } | { ok: false; error: string };
+
+/** Размер строки в байтах UTF-8 (без TextEncoder — по длине строки). */
+function utf8ByteLength(text: string): number {
+  try {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(text).length;
+  } catch {
+    /* ignore */
+  }
+  return text.length;
+}
+
+/** Проверить, что JSON экспорта укладывается в лимит импорта (1 МБ, UTF-8). */
+export function isCustomExercisesExportWithinLimit(json: string): boolean {
+  if (typeof json !== 'string') return false;
+  return utf8ByteLength(json) <= MAX_CUSTOM_EXERCISES_EXPORT_BYTES;
+}
+
+/**
+ * Сериализовать свои упражнения в версионированный конверт для файла экспорта:
+ * `{ format: 'he_custom_exercises', version: 1, exportedAt, exercises: [...] }`.
+ */
+export function serializeCustomExercisesExport(): string {
+  return JSON.stringify({
+    format: CUSTOM_EXERCISES_EXPORT_FORMAT,
+    version: CUSTOM_EXERCISES_EXPORT_VERSION,
+    exportedAt: nowIso(),
+    exercises: loadCustomExercises(),
+  });
+}
+
+function normalizeExerciseNameKey(name: string): string {
+  return name.trim().toLowerCase().replace(/ё/g, 'е');
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+/** Строгая проверка записи из файла импорта; возвращает текст ошибки или null. */
+function validateExportItem(raw: unknown, index: number): string | null {
+  const rec = toRecord(raw);
+  if (!rec) return `Запись ${index + 1}: ожидался объект упражнения`;
+  const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+  if (!name) return `Запись ${index + 1}: пустое название упражнения`;
+  if ('id' in rec && rec.id !== undefined && typeof rec.id !== 'string') {
+    return `Запись ${index + 1}: поле id должно быть строкой`;
+  }
+  if ('primaryMuscles' in rec && !isStringArray(rec.primaryMuscles)) {
+    return `Запись ${index + 1}: primaryMuscles должен быть массивом строк`;
+  }
+  if ('secondaryMuscles' in rec && !isStringArray(rec.secondaryMuscles)) {
+    return `Запись ${index + 1}: secondaryMuscles должен быть массивом строк`;
+  }
+  for (const field of ['equipment', 'pattern', 'notes', 'createdAt', 'updatedAt'] as const) {
+    if (field in rec && rec[field] !== undefined && typeof rec[field] !== 'string') {
+      return `Запись ${index + 1}: поле ${field} должно быть строкой`;
+    }
+  }
+  if ('mechanic' in rec && rec.mechanic !== undefined) {
+    if (parseMechanic(rec.mechanic) === undefined) {
+      return `Запись ${index + 1}: mechanic должен быть compound или isolation`;
+    }
+  }
+  if ('media' in rec && rec.media !== undefined && rec.media !== null) {
+    const media = toRecord(rec.media);
+    if (!media || typeof media.dataUrl !== 'string') {
+      return `Запись ${index + 1}: некорректное медиа`;
+    }
+    if (!normalizeMediaDataUrl(media.dataUrl)) {
+      return `Запись ${index + 1}: медиа должно быть base64 PNG/JPEG/WebP/GIF/MP4 до ~1,5 МБ`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Строгий импорт файла своих упражнений (JSON, до 1 МБ UTF-8):
+ *  - принимает версионированный конверт `{ format: 'he_custom_exercises', version: 1,
+ *    exercises: [...] }` или устаревший плоский массив из exportCustomExercises();
+ *  - проверяет все записи целиком: при любом нарушении импорт отменяется
+ *    (`{ ok: false, error }`), хранилище не меняется;
+ *  - валидные записи получают новые сгенерированные id (импортированные id
+ *    игнорируются), дубликаты по названию (без учёта регистра/ё) пропускаются.
+ */
+export function parseCustomExercisesExport(text: string): CustomExercisesParseResult {
+  if (typeof text !== 'string') return { ok: false, error: 'Файл не прочитан — импорт отменён' };
+  const trimmed = text.replace(/^\uFEFF/, '').trim();
+  if (!trimmed) return { ok: false, error: 'Файл пустой — импорт отменён' };
+  if (!isCustomExercisesExportWithinLimit(trimmed)) {
+    return { ok: false, error: 'Файл больше 1 МБ — импорт отменён' };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return { ok: false, error: 'Некорректный JSON — импорт отменён' };
+  }
+
+  let list: unknown[];
+  if (Array.isArray(parsed)) {
+    list = parsed;
+  } else {
+    const obj = toRecord(parsed);
+    if (!obj) {
+      return { ok: false, error: 'Неизвестный формат файла: ожидается экспорт своих упражнений' };
+    }
+    if (obj.format !== CUSTOM_EXERCISES_EXPORT_FORMAT || obj.version !== CUSTOM_EXERCISES_EXPORT_VERSION) {
+      return {
+        ok: false,
+        error: 'Неподдерживаемый формат файла: нужен экспорт своих упражнений (format he_custom_exercises, версия 1)',
+      };
+    }
+    if (!Array.isArray(obj.exercises)) {
+      return { ok: false, error: 'Повреждённый файл экспорта: поле exercises должно быть массивом' };
+    }
+    list = obj.exercises;
+  }
+
+  if (list.length === 0) return { ok: false, error: 'В файле нет упражнений — импортировать нечего' };
+  for (let i = 0; i < list.length; i += 1) {
+    const error = validateExportItem(list[i], i);
+    if (error) return { ok: false, error };
+  }
+
+  const current = loadCustomExercises();
+  const ids = new Set(current.map((e) => e.id));
+  const names = new Set(current.map((e) => normalizeExerciseNameKey(e.name)));
+  const now = nowIso();
+  const merged = [...current];
+  let added = 0;
+  let skipped = 0;
+
+  for (const item of list) {
+    const rec = item as Record<string, unknown>;
+    const name = (rec.name as string).trim();
+    const nameKey = normalizeExerciseNameKey(name);
+    if (names.has(nameKey)) {
+      skipped += 1;
+      continue;
+    }
+    const id = generateId(ids);
+    // Импортированный id игнорируется: запись всегда получает новый локальный id.
+    const record = sanitizeExercise({ ...rec, id, name, createdAt: now, updatedAt: now }, now);
+    if (!record) {
+      skipped += 1;
+      continue;
+    }
+    ids.add(record.id);
+    names.add(nameKey);
+    merged.push(record);
+    added += 1;
+  }
+
+  if (added > 0 && !persistCustomExercises(merged)) {
+    return { ok: false, error: 'Не удалось сохранить: хранилище переполнено' };
+  }
+  return { ok: true, added, skipped };
 }

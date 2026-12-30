@@ -1,0 +1,144 @@
+/* StudioPainResponseCard.css — J-04: pain-contingent авторегуляция и замены.
+ * Только scoped-классы `.tstudio-painresp-*` и токены темы из TrainingStudio.css.
+ */
+
+.tstudio-painresp {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tstudio-painresp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.tstudio-painresp-title {
+  margin: 0;
+  font-family: var(--ts-display);
+  font-size: clamp(19px, 2.4vw, 22px);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.tstudio-painresp-sub {
+  margin: 4px 0 0;
+  max-width: 72ch;
+  color: var(--ts-dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tstudio-painresp-redflags {
+  display: grid;
+  gap: 6px;
+}
+
+.tstudio-painresp-redflags .tstudio-note,
+.tstudio-painresp .tstudio-note {
+  margin: 0;
+}
+
+.tstudio-painresp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.tstudio-painresp-item {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ts-rule-strong);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+}
+
+.tstudio-painresp-item[data-severity='danger'] {
+  border-left-color: var(--danger, #ef4444);
+}
+
+.tstudio-painresp-item[data-severity='warn'] {
+  border-left-color: var(--warning, #f59e0b);
+}
+
+.tstudio-painresp-item[data-severity='info'] {
+  border-left-color: var(--info, #38bdf8);
+}
+
+.tstudio-painresp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tstudio-painresp-joint {
+  color: var(--ts-dim);
+  font-size: 12.5px;
+}
+
+.tstudio-painresp-item-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tstudio-painresp-why {
+  margin: 0;
+  max-width: 76ch;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tstudio-painresp-evidence {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-painresp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.tstudio-painresp-applied-note {
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-painresp-stop {
+  margin: 0;
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.tstudio-painresp-status {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--ts-signal);
+  background: var(--ts-surface-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+@media (max-width: 560px) {
+  .tstudio-painresp-item {
+    padding: 12px;
+  }
+}

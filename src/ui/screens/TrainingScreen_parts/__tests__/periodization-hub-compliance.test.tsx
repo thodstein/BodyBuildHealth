@@ -319,6 +319,189 @@ describe('PeriodizationHub — ComplianceCard на реальных данных
   });
 });
 
+describe('PeriodizationHub — ротации и гибкое расписание (L-Pd3)', () => {
+  it('без программы карточка показывает честное «Выберите программу…»', () => {
+    const { container } = render(<PeriodizationHub initialMode="designer" />);
+    const region = container.querySelector('.tstudio-period-rotation') as HTMLElement;
+    expect(region).not.toBeNull();
+    expect(within(region).getByRole('heading', { name: 'Ротации и гибкое расписание' })).toBeTruthy();
+    expect(within(region).getByText('Выберите программу…')).toBeTruthy();
+    expect(within(region).queryByRole('group', { name: 'Режим расписания' })).toBeNull();
+  });
+
+  it('выбранная программа: следующая сессия, режимы и дни недели сохраняются в he_studio_rotation_v1', () => {
+    localStorage.setItem(
+      'he_user_programs',
+      JSON.stringify([makeBbProgram('p-rot', 'Ротация', [{ week: 1, sessions: 2 }])]),
+    );
+    const { container } = render(<PeriodizationHub initialMode="designer" />);
+    const region = container.querySelector('.tstudio-period-rotation') as HTMLElement;
+    expect(within(region).queryByText('Выберите программу…')).toBeNull();
+
+    const nextText = within(region).getByText(/Следующая:/).textContent || '';
+    expect(nextText).toContain('Следующая:');
+    expect(nextText).toMatch(/День [12]/);
+    expect(nextText).toMatch(/\d{4}-\d{2}-\d{2}/);
+
+    fireEvent.click(within(region).getByRole('button', { name: 'Ротация A/B/C' }));
+    expect(within(region).getByRole('button', { name: 'Ротация A/B/C' }).getAttribute('aria-pressed')).toBe('true');
+    expect(JSON.parse(localStorage.getItem('he_studio_rotation_v1') || 'null')).toMatchObject({
+      version: 1,
+      mode: 'rotation',
+    });
+
+    fireEvent.click(within(region).getByRole('button', { name: 'Дни недели' }));
+    expect(JSON.parse(localStorage.getItem('he_studio_rotation_v1') || 'null').mode).toBe('weekdays');
+
+    const day1 = within(region).getByRole('group', { name: /День 1:/ });
+    fireEvent.click(within(day1).getByRole('button', { name: 'Сб' }));
+    const stored = JSON.parse(localStorage.getItem('he_studio_rotation_v1') || 'null');
+    expect(stored.weekdays[0]).toBe(5);
+    expect(within(day1).getByRole('button', { name: 'Сб' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('перенос следующей сессии: toast «Сессия перенесена на …», история сохранена, видна в списке', () => {
+    localStorage.setItem(
+      'he_user_programs',
+      JSON.stringify([makeBbProgram('p-move', 'Перенос', [{ week: 1, sessions: 2 }])]),
+    );
+    const toast = vi.fn();
+    (window as any).showToast = toast;
+    const today = localIsoDate();
+    const target = shiftIsoDate(today, 5);
+    const { container } = render(<PeriodizationHub initialMode="designer" />);
+    const region = container.querySelector('.tstudio-period-rotation') as HTMLElement;
+    fireEvent.click(within(region).getByRole('button', { name: 'Ротация A/B/C' }));
+
+    const input = within(region).getByLabelText('Перенести на…') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: target } });
+    fireEvent.click(within(region).getByRole('button', { name: 'Перенести' }));
+
+    expect(toast).toHaveBeenCalledWith(`Сессия перенесена на ${target}`, 'success');
+    const stored = JSON.parse(localStorage.getItem('he_studio_rotation_v1') || 'null');
+    expect(stored.moved).toHaveLength(1);
+    expect(stored.moved[0]).toMatchObject({ date: target, movedFrom: today, dayIndex: 0 });
+    // Исходная запись не удалена: оригинал с movedTo + перенесённая запись с movedFrom.
+    const original = stored.log.find((e: any) => e.movedTo === target);
+    expect(original).toMatchObject({ date: today, dayIndex: 0, status: 'moved', movedTo: target });
+    const moved = stored.log.find((e: any) => e.movedFrom === today);
+    expect(moved).toMatchObject({ date: target, dayIndex: 0, status: 'moved', movedFrom: today });
+
+    // Следующая сессия показывает перенесённую дату, история — в UI.
+    expect(within(region).getByText(/Следующая:/).textContent).toContain(target);
+    const history = within(region).getByRole('list', { name: 'Последние переносы и пропуски' });
+    expect(history.textContent).toContain('Перенос:');
+    expect(history.textContent).toContain(target);
+  });
+
+  it('отклонённый перенос (нереальная дата 2026-02-31) без ложного успеха и без записи в историю', () => {
+    localStorage.setItem(
+      'he_user_programs',
+      JSON.stringify([makeBbProgram('p-bad-date', 'Плохая дата', [{ week: 1, sessions: 2 }])]),
+    );
+    const toast = vi.fn();
+    (window as any).showToast = toast;
+    const { container } = render(<PeriodizationHub initialMode="designer" />);
+    const region = container.querySelector('.tstudio-period-rotation') as HTMLElement;
+    fireEvent.click(within(region).getByRole('button', { name: 'Ротация A/B/C' }));
+    const input = within(region).getByLabelText('Перенести на…') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '2026-02-31' } });
+    fireEvent.click(within(region).getByRole('button', { name: 'Перенести' }));
+
+    expect(toast).not.toHaveBeenCalledWith(expect.stringContaining('Сессия перенесена'), expect.anything());
+    const stored = JSON.parse(localStorage.getItem('he_studio_rotation_v1') || 'null');
+    expect(stored?.moved ?? []).toHaveLength(0);
+    expect(within(region).queryByText(/Сессия перенесена/)).toBeNull();
+  });
+
+  it('пропуск сессии пишется в журнал (missed) и ротация продолжается со следующего дня', () => {
+    localStorage.setItem(
+      'he_user_programs',
+      JSON.stringify([makeBbProgram('p-skip', 'Пропуск', [{ week: 1, sessions: 3 }])]),
+    );
+    const { container } = render(<PeriodizationHub initialMode="designer" />);
+    const region = container.querySelector('.tstudio-period-rotation') as HTMLElement;
+    fireEvent.click(within(region).getByRole('button', { name: 'Ротация A/B/C' }));
+    expect(within(region).getByText(/Следующая:/).textContent).toContain('День 1');
+
+    fireEvent.click(within(region).getByRole('button', { name: 'Пропустить' }));
+    const stored = JSON.parse(localStorage.getItem('he_studio_rotation_v1') || 'null');
+    expect(stored.log.some((e: any) => e.status === 'missed' && e.dayIndex === 0)).toBe(true);
+    expect(within(region).getByText(/Следующая:/).textContent).toContain('День 2');
+    expect(within(region).getByRole('list', { name: 'Последние переносы и пропуски' }).textContent).toContain(
+      'Пропуск:',
+    );
+  });
+});
+
+describe('PeriodizationHub — библиотека v2: GZCLP/nSuns/PPL/U/L/RP (L-Pd2)', () => {
+  it('фильтр источника показывает v2-шаблоны; «Применить» шлёт split в планировщик тем же путём', () => {
+    const { container } = render(<PeriodizationHub initialMode="designer" />);
+    const library = container.querySelector('.tstudio-period-library') as HTMLElement;
+    const sourceGroup = within(library).getByRole('group', { name: 'Источник программ' });
+    fireEvent.click(within(sourceGroup).getByRole('button', { name: 'v2: GZCLP · nSuns · PPL · U/L · RP' }));
+
+    const table = within(library).getByRole('table', { name: 'Библиотека программ' });
+    const gzclpRow = within(table).getByText('GZCLP — T1/T2/T3 (4 дня)').closest('tr') as HTMLTableRowElement;
+    expect(within(gzclpRow).getByText(/Шаблон по мотивам GZCLP/)).not.toBeNull();
+
+    fireEvent.click(within(gzclpRow).getByRole('button', { name: 'Применить' }));
+    const payload = JSON.parse(localStorage.getItem('he_planner_apply') || 'null');
+    expect(payload).toMatchObject({ kind: 'split', label: 'Программа: GZCLP — T1/T2/T3 (4 дня)' });
+    expect(payload.data.name).toBe('GZCLP — T1/T2/T3 (4 дня)');
+    expect(payload.data.cycle[0]).toEqual(expect.arrayContaining(['Приседания со штангой']));
+  });
+
+  it('«Клонировать и редактировать» создаёт копию в he_user_programs и выбирает её в хабе', () => {
+    const toast = vi.fn();
+    (window as any).showToast = toast;
+    const { container } = render(<PeriodizationHub initialMode="designer" />);
+    const library = container.querySelector('.tstudio-period-library') as HTMLElement;
+    const sourceGroup = within(library).getByRole('group', { name: 'Источник программ' });
+    fireEvent.click(within(sourceGroup).getByRole('button', { name: 'v2: GZCLP · nSuns · PPL · U/L · RP' }));
+    const table = within(library).getByRole('table', { name: 'Библиотека программ' });
+    const rpRow = within(table)
+      .getByText('RP-стиль гипертрофия — 4 дня, 5 недель')
+      .closest('tr') as HTMLTableRowElement;
+    fireEvent.click(within(rpRow).getByRole('button', { name: 'Клонировать и редактировать' }));
+
+    const stored = JSON.parse(localStorage.getItem('he_user_programs') || '[]');
+    expect(stored).toHaveLength(1);
+    expect(stored[0].meta.parentId).toBe('lib2_rp_hypertrophy');
+    expect(stored[0].meta.source).toBe('cloned_library');
+    expect(stored[0].meta.title).toContain('RP-стиль гипертрофия');
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('Копия сохранена'), 'success');
+    // Выбрана в хабе: показана как текущая программа экспорта и статус клонирования.
+    expect(container.querySelector('[data-export="program-current"]')?.textContent).toContain('RP-стиль гипертрофия');
+    expect(container.querySelector('[data-export="program-transfer-status"]')?.textContent).toContain('Клонировано');
+  });
+
+  it('квота хранилища при клонировании: честная ошибка без ложного «сохранено»', () => {
+    const toast = vi.fn();
+    (window as any).showToast = toast;
+    const { container } = render(<PeriodizationHub initialMode="designer" />);
+    const library = container.querySelector('.tstudio-period-library') as HTMLElement;
+    const sourceGroup = within(library).getByRole('group', { name: 'Источник программ' });
+    fireEvent.click(within(sourceGroup).getByRole('button', { name: 'v2: GZCLP · nSuns · PPL · U/L · RP' }));
+    const table = within(library).getByRole('table', { name: 'Библиотека программ' });
+    const gzclpRow = within(table).getByText('GZCLP — T1/T2/T3 (4 дня)').closest('tr') as HTMLTableRowElement;
+
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string) => {
+      if (key === 'he_user_programs') throw new Error('QuotaExceededError');
+    });
+    try {
+      fireEvent.click(within(gzclpRow).getByRole('button', { name: 'Клонировать и редактировать' }));
+    } finally {
+      setItemSpy.mockRestore();
+    }
+    expect(localStorage.getItem('he_user_programs')).toBeNull();
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('Копия не сохранена'), 'error');
+    expect(container.querySelector('[data-export="program-transfer-status"]')?.textContent).toContain(
+      'Копия не сохранена',
+    );
+  });
+});
+
 describe('PeriodizationHub — сравнение программ A/B (L-Q3)', () => {
   it('показывает две сохранённые программы в таблице, меняет A/B и не даёт выбрать одну программу с двух сторон', () => {
     localStorage.setItem(
@@ -377,5 +560,13 @@ describe('PeriodizationHub — сравнение программ A/B (L-Q3)', 
     render(<PeriodizationHub initialMode="designer" />);
     expect(screen.getByText('Нужно минимум две программы')).toBeTruthy();
     expect(screen.queryByRole('table', { name: 'Сравнение программ A и B' })).toBeNull();
+  });
+});
+
+describe('PeriodizationHub — сводка активного зала (X-09)', () => {
+  it('в режиме «Дизайнер» рядом с экспортом смонтирована карточка «Зал и инвентарь»', () => {
+    const { container } = render(<PeriodizationHub initialMode="designer" />);
+    expect(container.querySelector('[data-gym="summary"]')?.textContent).toContain('Зал');
+    expect(screen.getByRole('button', { name: 'Зал и инвентарь' })).not.toBeNull();
   });
 });

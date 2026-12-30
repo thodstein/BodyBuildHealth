@@ -89,6 +89,8 @@ import {
   type CoachReportInput,
 } from '../../../engines/pro/intelligence-coach-report.engine';
 import { isCapacitorNative } from '../../../core/app-platform';
+import { WEARABLE_UPDATED_EVENT } from '../../../core/health-telemetry-bridge';
+import { readWearableDaily } from '../../../engines/bb/bb-wearable.engine';
 import { saveTextFile, shareText } from '../../../core/native-bridge';
 import { loadReadinessHistory, appendReadinessToday } from './readiness-history';
 import { getCalibrationStats } from '../../../engines/rir-calibration.engine';
@@ -125,11 +127,11 @@ import {
 } from '../../../engines/ru-plural';
 import { CheckInSheet, CheckInSummaryCard, type CheckInInput, type CheckInRecommendation } from './CheckInSheet';
 import { ExplainButton } from './StudioExplainSheet';
-import { LoadHeatmapCard, ReturnToTrainingCard, WeeklyReviewCard } from './StudioLoadExtras';
+import { LoadHeatmapCard, ReturnToTrainingCard, WearableReadinessNote, WeeklyReviewCard } from './StudioLoadExtras';
 import { Worksheet } from './StudioKit';
 import { AiCoachSheet } from './AiCoachSheet';
 import { buildWeeklyReview } from '../../../engines/studios/weekly-review.engine';
-import { buildLoadHeatmap } from '../../../engines/studios/load-heatmap.engine';
+import { buildLoadHeatmap, buildLoadTrends } from '../../../engines/studios/load-heatmap.engine';
 import { evaluateReturnToTraining } from '../../../engines/studios/return-to-training.engine';
 import { buildStrengthHistory } from '../../../engines/studios/strength-history.engine';
 
@@ -309,6 +311,10 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
   const [checkInRec, setCheckInRec] = useState<CheckInRecommendation | null>(null);
+  // L-P4: предзаполнение сна в чек-ине из носимых — только по явному клику (не трогает готовность).
+  const [checkInPrefill, setCheckInPrefill] = useState<{ sleepHours: number } | null>(null);
+  // L-P4: телеметрия носимых read-only (последний дневной замер he_wearable_daily).
+  const [wearableTelemetry, setWearableTelemetry] = useState(() => readWearableDaily());
   const refs = useStickySection(active, setActive);
   // E10: гард на scrollIntoView — в окружениях без этого API (jsdom/старые WebView)
   // клик по навигационной плитке не должен ронять обработчик.
@@ -656,6 +662,17 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
       /* битый JSON или приватный режим — работаем без восстановления */
     }
   }, [today, checkInRec]);
+
+  // L-P4: заметка носимых обновляется при синхронизации Health/импорте (только чтение).
+  useEffect(() => {
+    const refreshWearable = () => setWearableTelemetry(readWearableDaily());
+    window.addEventListener(WEARABLE_UPDATED_EVENT, refreshWearable);
+    window.addEventListener('storage', refreshWearable);
+    return () => {
+      window.removeEventListener(WEARABLE_UPDATED_EVENT, refreshWearable);
+      window.removeEventListener('storage', refreshWearable);
+    };
+  }, []);
 
   const dailyLoads: DayLoad[] = useMemo(() => toDailyLoads(sessions), [sessions]);
   const acwr = useMemo(
@@ -1455,6 +1472,8 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
 
   // L-P5: календарь нагрузки/heatmap за 182 дня (только реальные sRPE-сессии).
   const heatmap = useMemo(() => buildLoadHeatmap(sessions as any[], { today, days: 182 }), [sessions, today]);
+  // L-P5: тренды 7/28/84 дня по тем же дням heatmap (реальные sRPE-сессии).
+  const loadTrends = useMemo(() => buildLoadTrends(heatmap.days, today), [heatmap, today]);
 
   // L-P3: недельный разбор «нагрузка ↔ вес ↔ сила» из живых данных.
   const weeklyReview = useMemo(() => {
@@ -1649,12 +1668,28 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
 
       <Worksheet label="Чек-ин" desc="Утренняя готовность → вердикт и авто-регуляция">
         <CheckInSummaryCard rec={checkInRec} onOpen={() => setCheckInOpen(true)} />
+        <WearableReadinessNote
+          telemetry={wearableTelemetry}
+          onApply={(prefill) => {
+            setCheckInPrefill(prefill);
+            setCheckInOpen(true);
+          }}
+        />
         <ReturnToTrainingCard result={returnToTraining} />
       </Worksheet>
       <CheckInSheet
         open={checkInOpen}
-        onClose={() => setCheckInOpen(false)}
-        initial={{ sleepHours, sleepQuality, stress, doms, readiness }}
+        onClose={() => {
+          setCheckInOpen(false);
+          setCheckInPrefill(null);
+        }}
+        initial={{
+          sleepHours: checkInPrefill?.sleepHours ?? sleepHours,
+          sleepQuality,
+          stress,
+          doms,
+          readiness,
+        }}
         onApply={(rec: CheckInRecommendation & { input: CheckInInput }) => {
           setCheckInRec(rec);
           setReadiness(rec.input.readiness);
@@ -1662,6 +1697,7 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
           setSleepQuality(rec.input.sleepQuality);
           setStress(rec.input.stress);
           setDoms(rec.input.doms);
+          setCheckInPrefill(null);
           setCheckInOpen(false);
           try {
             localStorage.setItem('he_studio_checkin_v1', JSON.stringify({ date: today, rec, input: rec.input }));
@@ -1794,7 +1830,11 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
         style={{ scrollMarginTop: 56 }}
       >
         <Worksheet label="Календарь нагрузки" desc="182 дня: активные дни, загрузка и серия">
-          <LoadHeatmapCard heatmap={heatmap} />
+          <LoadHeatmapCard
+            heatmap={heatmap}
+            trends={loadTrends}
+            acwr={hasLoadData ? { ratio: acwr.ratio, zone: acwr.zone } : null}
+          />
         </Worksheet>
         <div style={{ ...CARD, borderLeft: `3px solid #3b82f6` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>

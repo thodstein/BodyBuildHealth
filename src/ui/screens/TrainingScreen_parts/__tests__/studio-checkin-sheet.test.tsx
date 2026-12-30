@@ -142,6 +142,16 @@ describe('CheckInSheet — лист чек-ина', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onApply).toHaveBeenCalledTimes(1);
   });
+
+  it('предзаполнение сна через initial (из носимых): значение видно, рекомендация не применяется до «Применить»', () => {
+    const onApply = vi.fn();
+    render(<CheckInSheet open onClose={() => {}} onApply={onApply} initial={{ ...GOOD, sleepHours: 8.5 }} />);
+    expect(screen.getByLabelText('Сон')).toHaveValue(8.5);
+    expect(onApply).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApply.mock.calls[0][0].input).toEqual(expect.objectContaining({ sleepHours: 8.5 }));
+  });
 });
 
 describe('CheckInSummaryCard — сводка', () => {

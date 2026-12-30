@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildStrengthProfile,
+  resolveExtraLiftId,
   type StrengthProfileInput,
   type StrengthProfileResult,
 } from '../strength-profile.engine';
+import { liftRelativeStrength } from '../../pro/relative-strength.engine';
 
 function expectAllNumbersFinite(value: unknown): void {
   if (typeof value === 'number') {
@@ -45,6 +47,8 @@ describe('strength-profile.engine', () => {
     expect(result.score).toBeNull();
     expect(result.symmetry).toBeNull();
     expect(result.parts).toEqual([]);
+    expect(result.extraLifts).toEqual([]);
+    expect(result.patternScores).toEqual([]);
     expect(result.weakPoints).toEqual([]);
     expect(result.total).toBe(0);
     expect(result.dots).toBe(0);
@@ -95,6 +99,14 @@ describe('strength-profile.engine', () => {
     expect(result.sources).toContain('getStrengthPercentile: нормативы приложения');
     expect(result.methodology).toContain('getStrengthPercentile');
     expect(result.methodology).toContain('analyzeRatios');
+    expect(result.extraLifts).toEqual([]);
+    expect(
+      result.patternScores.map((p) => ({ pattern: p.pattern, score: p.score, lifts: p.lifts.map((l) => l.exercise) })),
+    ).toEqual([
+      { pattern: 'squat', score: 42, lifts: ['squat'] },
+      { pattern: 'hinge', score: 42, lifts: ['deadlift'] },
+      { pattern: 'push', score: 34, lifts: ['bench', 'overhead_press'] },
+    ]);
     expectAllNumbersFinite(result);
   });
 
@@ -322,5 +334,197 @@ describe('strength-profile.engine', () => {
     expect(broken.wilks).toBe(0);
     expect(broken.ipfgl).toBe(0);
     expectAllNumbersFinite(broken);
+  });
+});
+
+describe('strength-profile.engine — доп. лифты до 14 и паттерны (L-S1)', () => {
+  const ALL_EXTRAS: Record<string, number> = {
+    pullup: 90,
+    row: 100, // алиас → row_bar
+    dip: 110, // алиас → dips_chest
+    front_squat: 140,
+    rdl: 120,
+    hip_thrust: 160,
+    lateral_raise: 15,
+    biceps_curl: 45, // алиас → curl_bar
+    triceps_ext: 30, // алиас → overhead_tricep_ext
+    calf_raise: 100,
+  };
+
+  function avgRs(values: number[], bw: number): number {
+    const rs = values.map((v) => liftRelativeStrength(v, bw));
+    return Math.round((rs.reduce((s, v) => s + v, 0) / rs.length) * 100) / 100;
+  }
+
+  it('resolveExtraLiftId: id/алиасы/подстрока → канонический id, чужие и базовые лифты → null', () => {
+    expect(resolveExtraLiftId('pullup')).toBe('pullup');
+    expect(resolveExtraLiftId('row')).toBe('row_bar');
+    expect(resolveExtraLiftId('Тяга штанги в наклоне (прямой хват)')).toBe('row_bar');
+    expect(resolveExtraLiftId('biceps_curl')).toBe('curl_bar');
+    expect(resolveExtraLiftId('triceps_ext')).toBe('overhead_tricep_ext');
+    expect(resolveExtraLiftId('Подъёмы на носки стоя')).toBe('calf_raise');
+    // Сидя — другое движение (каталог `calf_raise_seated`): не мапится на «стоя».
+    expect(resolveExtraLiftId('Подъёмы на носки сидя')).toBeNull();
+    expect(resolveExtraLiftId('Подъёмы на носки сидя (тренажёр)')).toBeNull();
+    expect(resolveExtraLiftId('calf_raise_seated')).toBeNull();
+    expect(resolveExtraLiftId('squat')).toBeNull();
+    expect(resolveExtraLiftId('Отжимания на брусьях (трицепсовый стиль)')).toBeNull();
+    expect(resolveExtraLiftId('неизвестное упражнение')).toBeNull();
+    expect(resolveExtraLiftId('')).toBeNull();
+  });
+
+  it('10 доп. лифтов (4 базовых + 10 = 14): не входят в score/weakPoints, помечены hasStandard=false', () => {
+    const base = buildStrengthProfile({ ...NORMAL_MALE, bw: 80 });
+    const result = buildStrengthProfile({ ...NORMAL_MALE, bw: 80, extras: ALL_EXTRAS });
+
+    expect(result.parts).toEqual(base.parts);
+    expect(result.score).toBe(base.score);
+    expect(result.weakPoints).toEqual(base.weakPoints);
+    expect(result.symmetry).toBe(base.symmetry);
+
+    expect(result.extraLifts.map((e) => e.exercise)).toEqual([
+      'pullup',
+      'row_bar',
+      'dips_chest',
+      'front_squat',
+      'rdl',
+      'hip_thrust',
+      'lateral_raise',
+      'curl_bar',
+      'overhead_tricep_ext',
+      'calf_raise',
+    ]);
+    expect(result.extraLifts).toHaveLength(10);
+    expect(result.extraLifts.every((e) => e.hasStandard === false)).toBe(true);
+    expect(result.extraLifts.every((e) => e.percentile === null && e.level === null)).toBe(true);
+    expect(result.extraLifts.every((e) => e.label.length > 0 && e.patternLabel.length > 0)).toBe(true);
+    expect(result.extraLifts.find((e) => e.exercise === 'front_squat')?.relativeStrength).toBe(
+      liftRelativeStrength(140, 80),
+    );
+
+    // 4 базовых + 10 доп. = 14 уникальных лифтов в паттернах.
+    const allLiftIds = new Set(result.patternScores.flatMap((p) => p.lifts.map((l) => l.exercise)));
+    expect(allLiftIds.size).toBe(14);
+
+    expect(result.patternScores.map((p) => ({ pattern: p.pattern, score: p.score }))).toEqual([
+      { pattern: 'squat', score: 42 },
+      { pattern: 'hinge', score: 42 },
+      { pattern: 'push', score: 34 },
+      { pattern: 'pull', score: null },
+      { pattern: 'accessory', score: null },
+    ]);
+
+    const byPattern = new Map(result.patternScores.map((p) => [p.pattern, p]));
+    const squat = byPattern.get('squat')!;
+    expect(squat.scoredLifts).toEqual(['squat']);
+    expect(squat.unscoredLifts).toEqual(['front_squat']);
+    expect(squat.relativeStrength).toBe(avgRs([160, 140], 80));
+
+    const hinge = byPattern.get('hinge')!;
+    expect(hinge.scoredLifts).toEqual(['deadlift']);
+    expect(hinge.unscoredLifts).toEqual(['rdl', 'hip_thrust']);
+    expect(hinge.lifts.map((l) => l.exercise)).toEqual(['deadlift', 'rdl', 'hip_thrust']);
+    expect(hinge.relativeStrength).toBe(avgRs([200, 120, 160], 80));
+
+    const push = byPattern.get('push')!;
+    expect(push.scoredLifts).toEqual(['bench', 'overhead_press']);
+    expect(push.unscoredLifts).toEqual(['dips_chest']);
+    expect(push.relativeStrength).toBe(avgRs([100, 70, 110], 80));
+
+    const pull = byPattern.get('pull')!;
+    expect(pull.score).toBeNull();
+    expect(pull.scoredLifts).toEqual([]);
+    expect(pull.unscoredLifts).toEqual(['pullup', 'row_bar']);
+    expect(pull.relativeStrength).toBe(avgRs([90, 100], 80));
+
+    const accessory = byPattern.get('accessory')!;
+    expect(accessory.score).toBeNull();
+    expect(accessory.scoredLifts).toEqual([]);
+    expect(accessory.unscoredLifts).toEqual(['lateral_raise', 'curl_bar', 'overhead_tricep_ext', 'calf_raise']);
+    expect(accessory.relativeStrength).toBe(avgRs([15, 45, 30, 100], 80));
+
+    expect(result.methodology).toContain('нет норматива — не входит в счёт');
+    expect(result.methodology).toContain('hasStandard=false');
+    expect(result.sources).toContain('liftRelativeStrength: относительная сила ×BW (relative-strength.engine)');
+    expectAllNumbersFinite(result);
+  });
+
+  it('массив extras тоже принимается: дубли берут максимум, битые/неизвестные пропускаются', () => {
+    const result = buildStrengthProfile({
+      ...NORMAL_MALE,
+      bw: 80,
+      extras: [
+        { exercise: 'rdl', oneRM: 120 },
+        { exercise: 'rdl', oneRM: 100 },
+        { exercise: 'unknown_lift', oneRM: 999 },
+        { exercise: 'pullup', oneRM: Number.NaN },
+        { exercise: 'pullup', oneRM: -50 },
+        { exercise: 'front_squat', oneRM: 0 },
+        { exercise: 'calf_raise_seated', oneRM: 90 },
+        { exercise: 'Подъёмы на носки сидя', oneRM: 90 },
+      ],
+    });
+
+    expect(result.extraLifts.map((e) => [e.exercise, e.oneRM])).toEqual([['rdl', 120]]);
+    expect(result.patternScores.find((p) => p.pattern === 'hinge')?.unscoredLifts).toEqual(['rdl']);
+    expect(result.patternScores.some((p) => p.pattern === 'pull')).toBe(false);
+    expect(result.patternScores.some((p) => p.pattern === 'accessory')).toBe(false);
+    expectAllNumbersFinite(result);
+  });
+
+  it('только доп. лифты без базовых: hasData=true, score/symmetry=null, паттерны без норматива', () => {
+    const result = buildStrengthProfile({
+      sex: 'female',
+      bw: 60,
+      squat: 0,
+      bench: 0,
+      dead: 0,
+      ohp: 0,
+      extras: { pullup: 20, rdl: 80 },
+    });
+
+    expect(result.hasData).toBe(true);
+    expect(result.score).toBeNull();
+    expect(result.symmetry).toBeNull();
+    expect(result.parts).toEqual([]);
+    expect(result.weakPoints).toEqual([]);
+    expect(result.total).toBe(0);
+    expect(result.classLabel).toBe('—');
+    expect(result.extraLifts.map((e) => e.exercise)).toEqual(['pullup', 'rdl']);
+    expect(
+      result.patternScores.map((p) => ({
+        pattern: p.pattern,
+        score: p.score,
+        unscored: p.unscoredLifts,
+      })),
+    ).toEqual([
+      { pattern: 'hinge', score: null, unscored: ['rdl'] },
+      { pattern: 'pull', score: null, unscored: ['pullup'] },
+    ]);
+    expect(result.patternScores.every((p) => p.score === null)).toBe(true);
+    expect(result.patternScores.every((p) => p.relativeStrength != null && p.relativeStrength > 0)).toBe(true);
+    expectAllNumbersFinite(result);
+  });
+
+  it('канонические id доп. лифтов существуют и уникальны; паттерны только по доступным лифтам', () => {
+    const ids = [
+      'pullup',
+      'row_bar',
+      'dips_chest',
+      'front_squat',
+      'rdl',
+      'hip_thrust',
+      'lateral_raise',
+      'curl_bar',
+      'overhead_tricep_ext',
+      'calf_raise',
+    ];
+    expect(new Set(ids).size).toBe(10);
+    const extras: Record<string, number> = {};
+    for (const id of ids) extras[id] = 50;
+    const result = buildStrengthProfile({ ...NORMAL_MALE, extras });
+    expect(result.extraLifts.map((e) => e.exercise)).toEqual(ids);
+    expect(result.patternScores.map((p) => p.pattern)).toEqual(['squat', 'hinge', 'push', 'pull', 'accessory']);
+    expect(result.patternScores.every((p) => p.lifts.length > 0)).toBe(true);
   });
 });

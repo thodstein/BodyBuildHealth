@@ -1,6 +1,7 @@
 ﻿import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { FOOD_DB } from '../../../../core/nutrition-database';
 
 const { addStudioPhotoSpy } = vi.hoisted(() => ({ addStudioPhotoSpy: vi.fn() }));
 
@@ -56,6 +57,11 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  try {
+    delete (window as any).showToast;
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('StudioProteinKidneySection — PlanCtx-мост и KDIGO/what-if', () => {
@@ -193,6 +199,131 @@ describe('StudioPeriMealSection — симметричная пара и пар�
     expect(focused).not.toBeNull();
     expect(focused?.textContent).toContain('После тренировки');
     expect(focused?.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('R-06: кнопка «Записать» до тренировки создаёт дневник с нуля, пишет КБЖУ/дату/слот и тост', () => {
+    const toastSpy = vi.fn();
+    (window as any).showToast = toastSpy;
+    writePeriSync({
+      source: 'plan',
+      tonnageKg: 12000,
+      durationMin: 70,
+      intensity: 'medium',
+      sets: 20,
+      dayLabel: 'День A',
+      signature: 'sig-r06',
+    } as any);
+    const diaryUpdated = vi.fn();
+    window.addEventListener('he-diary-updated', diaryUpdated);
+
+    render(<StudioPeriMealSection />);
+    const preCard = document.querySelectorAll('.tstudio-peri-card')[0] as HTMLElement;
+    const suggestionName = preCard.querySelector('.tstudio-peri-suggestion-name')?.textContent || '';
+    const logBtn = within(preCard).getAllByRole('button', { name: 'Записать' })[0];
+    fireEvent.click(logBtn);
+    window.removeEventListener('he-diary-updated', diaryUpdated);
+
+    expect(diaryUpdated).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('nutrition_diary_v2')).not.toBeNull();
+    const diary = JSON.parse(localStorage.getItem('nutrition_diary_v2') || '{}');
+    expect(diary.__version).toBe(2);
+    const day = diary[localIsoDate()];
+    expect(day?.meals?.['До тренировки']).toHaveLength(1);
+    const item = day.meals['До тренировки'][0];
+    expect(item.name).toBe(suggestionName);
+    expect(item.foodId).toBeTruthy();
+    expect(item.time).toMatch(/^\d{2}:\d{2}$/);
+    expect(item.source).toBe('db');
+    const food = FOOD_DB.find((f) => f.id === item.foodId);
+    expect(food).toBeDefined();
+    expect(item.kcal).toBe(Math.round((food!.kcal * item.qty) / 100));
+    expect(item.p).toBeCloseTo((food!.protein * item.qty) / 100, 1);
+    expect(item.f).toBeCloseTo((food!.fat * item.qty) / 100, 1);
+    expect(item.c).toBeCloseTo((food!.carbs * item.qty) / 100, 1);
+    expect(toastSpy).toHaveBeenCalledWith(`Записано в дневник: ${item.name} · ${item.kcal} ккал`, 'success');
+  });
+
+  it('R-06: подсказка после тренировки пишется в слот «После тренировки»', () => {
+    const toastSpy = vi.fn();
+    (window as any).showToast = toastSpy;
+    writePeriSync({
+      source: 'plan',
+      tonnageKg: 12000,
+      durationMin: 70,
+      intensity: 'medium',
+      sets: 20,
+      dayLabel: 'День A',
+      signature: 'sig-r06-post',
+    } as any);
+    render(<StudioPeriMealSection />);
+    const postCard = document.querySelectorAll('.tstudio-peri-card')[1] as HTMLElement;
+    const logBtn = within(postCard).getAllByRole('button', { name: 'Записать' })[0];
+    fireEvent.click(logBtn);
+
+    const diary = JSON.parse(localStorage.getItem('nutrition_diary_v2') || '{}');
+    const items = diary[localIsoDate()]?.meals?.['После тренировки'];
+    expect(items).toHaveLength(1);
+    expect(items[0].kcal).toBeGreaterThan(0);
+    expect(toastSpy).toHaveBeenCalledWith(expect.stringMatching(/^Записано в дневник: .+ · \d+ ккал$/), 'success');
+  });
+
+  it('R-06: продукт без КБЖУ в FOOD_DB → ошибка, дневник не создаётся', () => {
+    const toastSpy = vi.fn();
+    (window as any).showToast = toastSpy;
+    writePeriSync({
+      source: 'plan',
+      tonnageKg: 12000,
+      durationMin: 70,
+      intensity: 'medium',
+      sets: 20,
+      dayLabel: 'День A',
+      signature: 'sig-r06-missing',
+    } as any);
+    render(<StudioPeriMealSection />);
+    const preCard = document.querySelectorAll('.tstudio-peri-card')[0] as HTMLElement;
+    const nameEl = preCard.querySelector('.tstudio-peri-suggestion-name')?.textContent || '';
+    const originalFoods = [...FOOD_DB];
+    for (let i = FOOD_DB.length - 1; i >= 0; i--) {
+      if (FOOD_DB[i].name === nameEl) FOOD_DB.splice(i, 1);
+    }
+    try {
+      const logBtn = within(preCard).getAllByRole('button', { name: 'Записать' })[0];
+      fireEvent.click(logBtn);
+    } finally {
+      FOOD_DB.length = 0;
+      FOOD_DB.push(...originalFoods);
+    }
+    expect(localStorage.getItem('nutrition_diary_v2')).toBeNull();
+    expect(toastSpy).toHaveBeenCalledWith(`Не удалось найти КБЖУ для ${nameEl}`, 'error');
+  });
+
+  it('R-06: квота localStorage → честный тост об ошибке, без записи', () => {
+    const toastSpy = vi.fn();
+    (window as any).showToast = toastSpy;
+    writePeriSync({
+      source: 'plan',
+      tonnageKg: 12000,
+      durationMin: 70,
+      intensity: 'medium',
+      sets: 20,
+      dayLabel: 'День A',
+      signature: 'sig-r06-quota',
+    } as any);
+    render(<StudioPeriMealSection />);
+    const preCard = document.querySelectorAll('.tstudio-peri-card')[0] as HTMLElement;
+    const logBtn = within(preCard).getAllByRole('button', { name: 'Записать' })[0];
+    const original = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'nutrition_diary_v2') throw new DOMException('quota', 'QuotaExceededError');
+      original(key, value);
+    });
+    try {
+      fireEvent.click(logBtn);
+      expect(localStorage.getItem('nutrition_diary_v2')).toBeNull();
+      expect(toastSpy).toHaveBeenCalledWith('Не сохранилось: хранилище переполнено', 'error');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
