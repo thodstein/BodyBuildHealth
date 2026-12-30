@@ -146,3 +146,21 @@ dark/amoled/light), `contrast-web.json`, `contrast-native.json`. QA-прогон
 - UI-W2: редизайн «Сегодня»/«Профиль»/вторичных экранов (убрать двойные шапки старых экранов под ContextBar).
 - UI-W3…W5: экраны «Тренировка», «Питание», «Здоровье» (включая 7-ю студию) — перевести сегменты хаба на новый контент.
 - UI-W7: удалить мёртвый CSS/компонент `NativeFab`, подчистить оставшиеся легаси-находки контраста.
+
+## 6. CI, E2E и релизы
+
+- Коммиты волны: `20deda5b4` (feat: код, тесты, стили, `apk_markers.rs`), `e23c5bdaf` (docs: этот отчёт +
+  `DESIGN-V2.md`, `[skip ci]`). Т.к. в push попал head-коммит с `[skip ci]`, GitHub не запустил workflow для этого
+  push (skip-инструкция действует на весь push); пустой коммит `e9929f47f` перезапустил CI Pipeline — он выявил
+  падение `e2e:bb-auto`: Playwright-смоуки кликали старую подпись нижнего бара «Тренинг» (и «БАДы»/`data-tab="risks"`
+  напрямую). `android-apk` через `workflow_dispatch` (run `52850382682`) прошёл успешно и опубликовал **v3.0.59**.
+- **E2E-смоуки переведены на новую оболочку** (13 файлов: `bb-auto-smoke/visual`, `nutrition-planner-smoke`,
+  `ta-planner-smoke`, `manual-planner-smoke`, `combat-planner-smoke/visual`, `support-hub-smoke`,
+  `support-a11y-audit`, `risk-3d-visual`, `arm-auto-smoke/visual`, `arm-3d-visual`): вход в «Тренировку»/«Питание» —
+  по видимым пунктам `nav[data-lx-nav] [data-tab=...]`, «БАДы»/«Риски» — через хаб «Здоровье» (`data-tab="health"` →
+  `[data-screen="health"] [data-tab=...]`), ожидание готовности учитывает новые подписи. Локально пройдены все 7
+  CI-смоуков (bb-auto, nutrition, ta-planner, manual, combat, support-hub, support-a11y — 0 ошибок).
+- Коммит `2bd96d79b` (e2e): **CI Pipeline** run `52852495768` — success (verify + deploy, шаг Playwright E2E smokes —
+  success); **android-apk** run `52852495614` — success (`prepare`/`build`/`release`/`smoke`/`publish`), опубликован
+  GitHub Release **v3.0.60** (`app-debug.apk` 496 МБ, `app-release.apk` 482 МБ, `web-bundle-v3.0.60.zip` 449 МБ).
+  Код приложения в v3.0.59 и v3.0.60 идентичен (v3.0.60 = v3.0.59 + правки e2e-скриптов).
