@@ -373,7 +373,7 @@ export function calcPALPro(input: MetabolicInput): number {
 }
 
 // ——— Вода ——— (EFSA 2010 + IOM 2004 + Baker 2017)
-// IOM: 35мл/кг 18-30л, 33мл/кг женщины, 30мл/кг >60л — более точно чем lean*40/fat*20 (экспериментальная модель)
+// IOM: 35мл/кг мужчины ≤60 лет, 33мл/кг женщины ≤60 лет, 30мл/кг >60 лет — более точно чем lean*40/fat*20 (экспериментальная модель)
 // Baker 2017: Na/Cl/K/Mg полный панель
 export function calcWater(input: MetabolicInput) {
   const weightSafe = Number.isFinite(input.weight) && input.weight > 0 ? input.weight : 0;
