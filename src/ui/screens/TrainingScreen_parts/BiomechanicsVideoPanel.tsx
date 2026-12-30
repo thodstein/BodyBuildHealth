@@ -78,10 +78,22 @@ import {
   analyzeWeightliftingFromCv,
   computeBbSessionReport,
   evaluatePlJudgeLights,
+  rateExerciseBiomechanics,
   type BbSessionReport,
+  type ExerciseBiomechRating,
   type PlJudgeLightsReport,
   type WlAnalysis,
 } from '../../../engines/biomechanics/disciplines';
+import {
+  assessPelvicHipBiomechanics,
+  computeAchillesSplit,
+  computeFullSpineMoments,
+  computeScapulothoracicRhythm,
+  type AchillesSplitResult,
+  type FullSpineMomentsResult,
+  type PelvicHipBiomechResult,
+  type ScapulothoracicRhythmResult,
+} from '../../../engines/biomechanics/inverse-dynamics';
 import { detectKineticChainLeaks } from '../../../engines/biomechanics/scoring';
 import { simulateExercise, simulateExerciseCurve } from '../../../engines/biomechanics/simulator';
 import { getGoldenReference, loadSessions, saveAnalysisSession } from '../../../engines/biomechanics/store';
@@ -116,7 +128,9 @@ import { readThermalStatus } from '../../../core/thermal-native';
 import { planCompetitionAttempts } from '../../../engines/biomechanics/vbt';
 import { Biomechanics3DView, type EquipmentArchetype3D } from './Biomechanics3DView';
 import {
+  BiomechanicsRadarChart,
   BiomechanicsVideoStage,
+  type BiomechanicsRadarScores,
   type StageBbOverlay,
   type StagePlOverlay,
   type StageWlOverlay,
@@ -159,7 +173,14 @@ import {
   type WhatIfDragJointKind,
   type WhatIfScope,
 } from '../../../engines/biomechanics/video-whatif';
-import { containFitRect, drawPoseOverlay, type OverlayChip, type OverlayPoint } from './BiomechanicsVideoOverlay';
+import {
+  containFitRect,
+  drawDisciplineHudOverlay,
+  drawPoseOverlay,
+  drawSideBySideExportFrame,
+  type OverlayChip,
+  type OverlayPoint,
+} from './BiomechanicsVideoOverlay';
 import type {
   Anthropometry,
   DisciplineProfile,
@@ -970,6 +991,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const [archiveFilter, setArchiveFilter] = useState<'all' | 'current'>('all');
   const [sessions, setSessions] = useState<VideoProSession[]>(() => loadVideoSessions());
   const [floorLineY, setFloorLineY] = useState<number | null>(null);
+  const [barLockPx, setBarLockPx] = useState<{ x: number; y: number } | null>(null);
+  const [trimStartIdx, setTrimStartIdx] = useState(0);
+  const [trimEndIdx, setTrimEndIdx] = useState(0);
   const [plPlan, setPlPlan] = useState<PlCompetitionCommandPlan | null>(null);
   const [lengthenedPartials, setLengthenedPartials] = useState(false);
   /** Контекстная дисциплина видео-разбора (автосинхрон с демо-треком / выбранным видом спорта). */
@@ -1142,6 +1166,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         setCalibration(calib);
         setAnalyzedLoadKg(loadKg);
         setFrameIdx(0);
+        setTrimStartIdx(0);
+        setTrimEndIdx(Math.max(0, frames.length - 1));
         setPlaying(false);
         setNudgeX(0);
         setNudgeY(0);
@@ -2353,6 +2379,18 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           'Skeleton and angles are not drawn so the pose is not replaced with fiction',
         ),
       });
+      if (stageBbOverlay || stagePlOverlay || stageWlOverlay) {
+        drawDisciplineHudOverlay(ctx, {
+          width: W,
+          height: H,
+          sourceSize: srcSize,
+          locale,
+          barTrail: barNorm ? trailNorm : null,
+          bb: stageBbOverlay ?? null,
+          pl: stagePlOverlay ?? null,
+          wl: stageWlOverlay ?? null,
+        });
+      }
     };
     let res: BurnInRecordResult | null = null;
     try {
@@ -2817,6 +2855,156 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     );
   }, [L, calibration, exercise, origin, rawFrames, result, runAnalysis]);
 
+  const handleApplyManualTrim = useCallback(() => {
+    if (!rawFrames.length || !result) return;
+    const s = Math.max(0, Math.min(rawFrames.length - 1, Math.min(trimStartIdx, trimEndIdx)));
+    const e = Math.max(0, Math.min(rawFrames.length - 1, Math.max(trimStartIdx, trimEndIdx)));
+    if (e - s + 1 < 3) {
+      setStatusMsg(L('Обрезка диапазона: оставьте минимум 3 кадра.', 'Range trim: keep at least 3 frames.'));
+      return;
+    }
+    const sliced = rawFrames.slice(s, e + 1);
+    runAnalysis(
+      sliced,
+      calibration,
+      exercise,
+      L(
+        `Диапазон обрезан: кадры ${s + 1}–${e + 1} (PTS ${Math.round(sliced[0].tMs)}–${Math.round(sliced[sliced.length - 1].tMs)} мс)`,
+        `Range trimmed: frames ${s + 1}–${e + 1} (PTS ${Math.round(sliced[0].tMs)}–${Math.round(sliced[sliced.length - 1].tMs)} ms)`,
+      ),
+      origin,
+    );
+  }, [L, calibration, exercise, origin, rawFrames, result, runAnalysis, trimEndIdx, trimStartIdx]);
+
+  const handleBarLockPoint = useCallback(
+    (xPx: number, yPx: number) => {
+      if (!Number.isFinite(xPx) || !Number.isFinite(yPx)) return;
+      setBarLockPx({ x: xPx, y: yPx });
+      if (!rawFrames.length || !result) return;
+      const curRaw = rawFrames[Math.max(0, Math.min(rawFrames.length - 1, safeIdx))];
+      const dx = curRaw?.barPx ? xPx - curRaw.barPx.x : 0;
+      const dy = curRaw?.barPx ? yPx - curRaw.barPx.y : 0;
+      const seeded = rawFrames.map((f, i) => {
+        if (i === safeIdx) return { ...f, barPx: { x: xPx, y: yPx } };
+        if (f.barPx) return { ...f, barPx: { x: f.barPx.x + dx, y: f.barPx.y + dy } };
+        return f;
+      });
+      runAnalysis(
+        seeded,
+        calibration,
+        exercise,
+        L(
+          `Захват снаряда 1-Tap (${Math.round(xPx)}, ${Math.round(yPx)} px): трек грифа пересчитан`,
+          `1-Tap barbell lock (${Math.round(xPx)}, ${Math.round(yPx)} px): bar track recalculated`,
+        ),
+        origin,
+      );
+    },
+    [L, calibration, exercise, origin, rawFrames, result, runAnalysis, safeIdx],
+  );
+
+  const handleCalibrateScale = useCallback(
+    (cmPerPx: number, distPx: number, refCm: number) => {
+      if (!Number.isFinite(cmPerPx) || cmPerPx <= 0 || !Number.isFinite(distPx) || distPx <= 0) return;
+      const nextCalib: CvAnalysisOptions['calibration'] = {
+        mode: 'segment',
+        pixelLength: distPx,
+        knownCm: refCm > 0 ? refCm : 45,
+      };
+      setCalibration(nextCalib);
+      if (!rawFrames.length || !result) return;
+      runAnalysis(
+        rawFrames,
+        nextCalib,
+        exercise,
+        L(
+          `Калибровка ${Math.round(refCm)} см (${Math.round(distPx)} px = ${cmPerPx.toFixed(3)} см/px): VBT и ROM пересчитаны`,
+          `Calibrated ${Math.round(refCm)} cm (${Math.round(distPx)} px = ${cmPerPx.toFixed(3)} cm/px): VBT and ROM recalculated`,
+        ),
+        origin,
+      );
+    },
+    [L, exercise, origin, rawFrames, result, runAnalysis],
+  );
+
+  const exportSideBySideSnapshot = useCallback(async () => {
+    if (!result || !frame || !rawFrames.length) return;
+    setExportMsg('');
+    try {
+      const W = 960;
+      const H = 540;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        setExportMsg(
+          L('Canvas 2D недоступен для Side-by-Side экспорта.', 'Canvas 2D is unavailable for Side-by-Side export.'),
+        );
+        return;
+      }
+      const curRaw = rawFrames[safeIdx];
+      const rep0Idx =
+        result.vbt.reps.length >= 2
+          ? Math.max(
+              0,
+              result.frames.findIndex((f) => f.tMs >= result.vbt.reps[0].bottomMs),
+            )
+          : 0;
+      const leftRaw = whatIfResult && isWhatIfEdited(whatIfEdits) ? curRaw : (rawFrames[rep0Idx] ?? curRaw);
+      const leftSrc = { width: leftRaw?.width || 640, height: leftRaw?.height || 360 };
+      const rightSrc = { width: curRaw?.width || 640, height: curRaw?.height || 360 };
+      const isWhatIfPair = !!(whatIfResult && isWhatIfEdited(whatIfEdits));
+      drawSideBySideExportFrame(ctx, {
+        width: W,
+        height: H,
+        locale,
+        title: `${exerciseDisplayName(locale, exercise)} · ${isWhatIfPair ? L('Факт vs What-If', 'Fact vs What-If') : L('Повтор 1 vs текущий кадр', 'Rep 1 vs current frame')}`,
+        deltaText: `${L('Оценка', 'Score')}: ${Math.round(result.score.total)}/100 · MCV ${result.vbt.meanConcentricVelocityMps.toFixed(2)} ${L('м/с', 'm/s')}`,
+        left: {
+          label: isWhatIfPair ? L('Факт', 'Fact') : L('Повтор 1', 'Rep 1'),
+          landmarks: leftRaw?.landmarks ?? null,
+          sourceSize: leftSrc,
+          bar:
+            leftRaw?.barPx && leftSrc.width > 0 && leftSrc.height > 0
+              ? { x: leftRaw.barPx.x / leftSrc.width, y: leftRaw.barPx.y / leftSrc.height }
+              : null,
+          showAngleArcs: true,
+        },
+        right: {
+          label: isWhatIfPair ? L('Правка What-If', 'What-If Edit') : `${L('Кадр', 'Frame')} ${safeIdx + 1}`,
+          landmarks: isWhatIfPair && whatIfResult?.editedPose ? whatIfResult.editedPose : (curRaw?.landmarks ?? null),
+          sourceSize: rightSrc,
+          bar:
+            curRaw?.barPx && rightSrc.width > 0 && rightSrc.height > 0
+              ? { x: curRaw.barPx.x / rightSrc.width, y: curRaw.barPx.y / rightSrc.height }
+              : null,
+          showAngleArcs: true,
+        },
+      });
+      const dataUrl = typeof canvas.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
+      if (!dataUrl || !dataUrl.includes(',')) {
+        setExportMsg(
+          L('PNG Side-by-Side недоступен в этом окружении.', 'PNG Side-by-Side is unavailable in this environment.'),
+        );
+        return;
+      }
+      const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      const ok = await shareBiomechFile(`biomech_${exercise.slug}_sidebyside.png`, bytes, 'image/png');
+      setExportMsg(
+        ok
+          ? L('Side-by-Side PNG сохранён локально (офлайн).', 'Side-by-Side PNG saved locally (offline).')
+          : L('Не удалось сохранить Side-by-Side PNG.', 'Failed to save Side-by-Side PNG.'),
+      );
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setExportMsg(L(`Ошибка Side-by-Side экспорта: ${msg}`, `Side-by-Side export error: ${msg}`));
+    }
+  }, [L, exercise, frame, locale, rawFrames, result, safeIdx, whatIfEdits, whatIfResult]);
+
   const handlePlCommands = useCallback(() => {
     const phaseNow: PlCompetitionPhase = !frame
       ? 'HOLD_START'
@@ -2854,6 +3042,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     lastWhatIfResultRef.current = result;
     resetWhatIf();
     setFloorLineY(null);
+    setBarLockPx(null);
     setPlPlan(null);
   }, [result, resetWhatIf]);
 
@@ -3264,6 +3453,58 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       })),
     };
   }, [result, wlReport]);
+
+  const goldenRadarScores = useMemo<BiomechanicsRadarScores | null>(() => {
+    const g = getGoldenReference();
+    if (!g) return null;
+    const found = loadSessions().find((s) => s.id === g.sessionId && s.exercise_id === exercise.id);
+    if (!found) return null;
+    try {
+      const sub = JSON.parse(found.sub_scores_json) as Partial<BiomechanicsRadarScores>;
+      if (
+        typeof sub.trajectory === 'number' &&
+        typeof sub.safety === 'number' &&
+        typeof sub.rom === 'number' &&
+        typeof sub.loadDistribution === 'number' &&
+        typeof sub.tempo === 'number'
+      ) {
+        return {
+          trajectory: sub.trajectory,
+          safety: sub.safety,
+          rom: sub.rom,
+          loadDistribution: sub.loadDistribution,
+          tempo: sub.tempo,
+        };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, [exercise.id, result]);
+
+  const videoAdvancedPhysics = useMemo(() => {
+    if (!result || !frame) return null;
+    const kneeFlex = Math.max(0, 180 - (frame.angles.KNEE ?? 170));
+    const ankleMoment = Math.abs(frame.dynamics.joints.ANKLE?.momentNm ?? 0);
+    const achilles = computeAchillesSplit(kneeFlex, ankleMoment);
+    const shoulderAbd = Math.max(0, 180 - (frame.angles.SHOULDER ?? 170));
+    const shrugCm = Math.max(0, frame.scapularElevationCm ?? 0);
+    const scapula = computeScapulothoracicRhythm(shoulderAbd, shrugCm);
+    const pelvicDrop = Math.abs(result.fullBodyMetrics?.meanAbs?.pelvicTiltDeg ?? 0);
+    const hipFlex = Math.max(0, 180 - (frame.angles.HIP ?? 175));
+    const hipIrot = Math.max(0, frame.kneeValgusDeg ?? 0);
+    const pelvicHip = assessPelvicHipBiomechanics(pelvicDrop, hipFlex, hipIrot);
+    const spine = computeFullSpineMoments({
+      l4l5MomentNm: frame.dynamics.l4l5.momentNm,
+      l4l5CompressionN: frame.dynamics.l4l5.compressionN,
+      l4l5ShearN: frame.dynamics.l4l5.shearN,
+      trunkLeanDeg: frame.trunkFromVerticalDeg ?? 25,
+      cervicalFlexDeg: Math.abs(result.fullBodyMetrics?.meanAbs?.headTiltDeg ?? 0),
+      bodyMassKg: anthropometry.bodyWeightKg,
+      loadKg: analyzedLoadKg,
+    });
+    return { achilles, scapula, pelvicHip, spine };
+  }, [analyzedLoadKg, anthropometry.bodyWeightKg, frame, result]);
 
   const isSynthetic = origin === 'demo';
   const worldFrameCount = useMemo(
@@ -4005,6 +4246,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           onRunDemo={runDemo}
           exerciseName={exerciseDisplayName(locale, exercise)}
           onFloorLineChange={setFloorLineY}
+          onBarLockPoint={handleBarLockPoint}
+          onCalibrateScale={handleCalibrateScale}
+          barLockPx={barLockPx}
           kineticChainLeaks={kineticChainLeaks}
           bbOverlay={stageBbOverlay}
           plOverlay={stagePlOverlay}
@@ -4113,6 +4357,14 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       <ScoreBar key={k} label={COMP_LABEL[k] ? L(COMP_LABEL[k]) : k} value={v} />
                     ))}
                   </div>
+
+                  <BiomechanicsRadarChart
+                    scores={result.score.components}
+                    compareScores={goldenRadarScores}
+                    primaryLabel={L('Текущий подход', 'Current set')}
+                    compareLabel={L('Золотой эталон', 'Golden Reference')}
+                    compact
+                  />
 
                   <div className="bv-meta-grid">
                     <div className="bv-meta">
@@ -4434,6 +4686,14 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   </div>
 
                   {result.cop.sixPoint && <FootCop6Card cop={result.cop.sixPoint} />}
+                  {videoAdvancedPhysics && (
+                    <AdvancedPhysicsCard
+                      achilles={videoAdvancedPhysics.achilles}
+                      scapula={videoAdvancedPhysics.scapula}
+                      pelvicHip={videoAdvancedPhysics.pelvicHip}
+                      spine={videoAdvancedPhysics.spine}
+                    />
+                  )}
 
                   <button
                     type="button"
@@ -4698,6 +4958,14 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       >
                         {burning ? L('⏳ Запись burn-in…') : L('Видео burn-in (локально)')}
                       </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={exportSideBySideSnapshot}
+                        data-testid="biomech-export-sidebyside"
+                      >
+                        {L('🎬 Side-by-Side PNG')}
+                      </button>
                     </div>
                     <div className="bv-card-sub">
                       {L(
@@ -4800,6 +5068,73 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             <span className="bv-chip" data-testid="biomech-floor-line-badge">
               {L('Пол:', 'Floor:')} {Math.round(floorLineY)} px
             </span>
+          )}
+          {result && rawFrames.length >= 4 && (
+            <div
+              style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 4, width: '100%' }}
+              data-testid="biomech-video-trim-range"
+            >
+              <label
+                style={{
+                  fontSize: 11,
+                  color: 'var(--bv-muted, #8fa6c5)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                {L('Старт', 'Start')} #{trimStartIdx + 1}
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0, rawFrames.length - 3)}
+                  step={1}
+                  value={Math.min(trimStartIdx, Math.max(0, rawFrames.length - 3))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setTrimStartIdx(v);
+                    if (v + 2 > trimEndIdx) setTrimEndIdx(Math.min(rawFrames.length - 1, v + 2));
+                  }}
+                  aria-label={L('Начало обрезки диапазона', 'Range trim start')}
+                  data-testid="biomech-video-trim-start"
+                  style={{ width: 96, minHeight: 44 }}
+                />
+              </label>
+              <label
+                style={{
+                  fontSize: 11,
+                  color: 'var(--bv-muted, #8fa6c5)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                {L('Конец', 'End')} #{trimEndIdx + 1}
+                <input
+                  type="range"
+                  min={Math.min(rawFrames.length - 1, 2)}
+                  max={Math.max(0, rawFrames.length - 1)}
+                  step={1}
+                  value={Math.max(Math.min(rawFrames.length - 1, 2), Math.min(trimEndIdx, rawFrames.length - 1))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setTrimEndIdx(v);
+                    if (v - 2 < trimStartIdx) setTrimStartIdx(Math.max(0, v - 2));
+                  }}
+                  aria-label={L('Конец обрезки диапазона', 'Range trim end')}
+                  data-testid="biomech-video-trim-end"
+                  style={{ width: 96, minHeight: 44 }}
+                />
+              </label>
+              <button
+                type="button"
+                className="bv-btn bv-btn--ghost"
+                onClick={handleApplyManualTrim}
+                data-testid="biomech-video-trim-apply"
+              >
+                {L('✂ Применить диапазон', '✂ Apply range')}
+              </button>
+            </div>
           )}
           <div className="bv-tl-slider-wrap">
             <input
@@ -6174,6 +6509,229 @@ export const FootCop6Card: React.FC<{ cop: FootCop6Point }> = ({ cop }) => {
           </div>
           <div style={{ color: '#8fa6c5' }}>
             {L('Индекс пронации', 'Pronation index')}: {cop.pronationIndex.toFixed(2)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Wave 3: MuscleView 5-Star Rating Card & OpenSim Advanced Full-Body Physics
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const ExerciseRatingCard: React.FC<{ rating: ExerciseBiomechRating }> = ({ rating }) => {
+  const { locale, L } = useBiomechT();
+  const fullStars = Math.round(rating.stars);
+  const starStr = `${'★'.repeat(Math.max(1, Math.min(5, fullStars)))}${'☆'.repeat(Math.max(0, 5 - fullStars))}`;
+  const gradeColor =
+    rating.grade === 'S' ? '#34d399' : rating.grade === 'A' ? '#38bdf8' : rating.grade === 'B' ? '#f5b942' : '#f87171';
+
+  return (
+    <div style={DASH_CARD_STYLE} data-testid="biomech-muscleview-rating">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+        <div style={{ fontSize: 13, fontWeight: 900, color: '#e6f0ff' }}>
+          ⭐ {L('Оценка биомеханики (4 критерия · 5★)', 'Biomechanics Rating (4 criteria · 5★)')}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ color: '#f5b942', fontSize: 14, letterSpacing: 1 }} aria-label={`${rating.stars}/5`}>
+            {starStr}
+          </span>
+          <b style={{ color: gradeColor, fontSize: 13 }}>
+            {rating.overall.toFixed(1)}/5.0 · {rating.grade}
+          </b>
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 8 }}>
+        {rating.criteria.map((c) => {
+          const pct = Math.max(0, Math.min(100, (c.score / 5) * 100));
+          return (
+            <div
+              key={c.key}
+              style={{
+                padding: '6px 8px',
+                borderRadius: 10,
+                background: 'rgba(5,11,22,0.48)',
+                border: '1px solid rgba(96,165,250,0.16)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 800 }}>
+                <span style={{ color: '#e6f0ff' }}>{locale === 'en' ? c.labelEn : c.labelRu}</span>
+                <span style={{ color: '#38bdf8' }}>{c.score.toFixed(1)}/5</span>
+              </div>
+              <div
+                style={{
+                  height: 5,
+                  borderRadius: 99,
+                  background: 'rgba(255,255,255,0.08)',
+                  marginTop: 4,
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${pct}%`,
+                    height: '100%',
+                    background: pct >= 80 ? '#34d399' : pct >= 60 ? '#38bdf8' : '#f5b942',
+                  }}
+                />
+              </div>
+              <div style={{ fontSize: 10.5, color: '#8fa6c5', marginTop: 4 }}>
+                {locale === 'en' ? c.rationaleEn : c.rationaleRu}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ fontSize: 11, color: '#8fa6c5' }}>{locale === 'en' ? rating.summaryEn : rating.summaryRu}</div>
+    </div>
+  );
+};
+
+export const AdvancedPhysicsCard: React.FC<{
+  achilles: AchillesSplitResult;
+  scapula: ScapulothoracicRhythmResult;
+  pelvicHip: PelvicHipBiomechResult;
+  spine: FullSpineMomentsResult;
+}> = ({ achilles, scapula, pelvicHip, spine }) => {
+  const { locale, L } = useBiomechT();
+  const scapColor =
+    scapula.status === 'IMPINGEMENT_RISK' ? '#f87171' : scapula.status === 'SHRUG_WARNING' ? '#f5b942' : '#34d399';
+  const faiColor = pelvicHip.faiRisk === 'HIGH' ? '#f87171' : pelvicHip.faiRisk === 'MODERATE' ? '#f5b942' : '#34d399';
+
+  return (
+    <div style={DASH_CARD_STYLE} data-testid="biomech-advanced-physics">
+      <div style={{ fontSize: 13, fontWeight: 900, color: '#e6f0ff' }}>
+        🦴{' '}
+        {L(
+          'Расширенная физика полного тела (Ахилл · Лопатка · ТБС · Позвоночник)',
+          'Advanced Full-Body Physics (Achilles · Scapula · Hip · Spine)',
+        )}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
+        {/* 1. Achilles Gastroc vs Soleus Split */}
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: 10,
+            background: 'rgba(5,11,22,0.5)',
+            border: '1px solid rgba(96,165,250,0.16)',
+          }}
+        >
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#e6f0ff' }}>
+            {L('Ахилл: Икроножная vs Камбаловидная', 'Achilles: Gastroc vs Soleus')}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 4 }}>
+            <span style={{ color: '#38bdf8' }}>
+              {L('Икроножная', 'Gastroc')} {achilles.gastrocnemiusPct.toFixed(0)}%
+            </span>
+            <span style={{ color: '#34d399' }}>
+              {L('Камбаловидная', 'Soleus')} {achilles.soleusPct.toFixed(0)}%
+            </span>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              height: 6,
+              borderRadius: 99,
+              overflow: 'hidden',
+              marginTop: 4,
+              background: 'rgba(255,255,255,0.08)',
+            }}
+          >
+            <div style={{ width: `${achilles.gastrocnemiusPct}%`, background: '#38bdf8' }} />
+            <div style={{ width: `${achilles.soleusPct}%`, background: '#34d399' }} />
+          </div>
+          <div style={{ fontSize: 10.5, color: '#8fa6c5', marginTop: 4 }}>
+            {Math.round(achilles.totalAchillesForceN)} {L('Н', 'N')} ·{' '}
+            {locale === 'en' ? achilles.noteEn : achilles.noteRu}
+          </div>
+        </div>
+
+        {/* 2. Scapulothoracic 2:1 Rhythm */}
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: 10,
+            background: 'rgba(5,11,22,0.5)',
+            border: '1px solid rgba(96,165,250,0.16)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 800 }}>
+            <span style={{ color: '#e6f0ff' }}>{L('Лопаточно-плечевой ритм 2:1', 'Scapulothoracic 2:1 Rhythm')}</span>
+            <span style={{ color: scapColor }}>{scapula.ratioGhToSt.toFixed(1)}:1</span>
+          </div>
+          <div style={{ fontSize: 11, color: '#e6f0ff', marginTop: 4 }}>
+            GH {Math.round(scapula.glenohumeralDeg)}° · ST {Math.round(scapula.scapulothoracicDeg)}° ·{' '}
+            {L('шраг', 'shrug')} +{scapula.shrugCm.toFixed(1)} {L('см', 'cm')}
+          </div>
+          <div style={{ fontSize: 10.5, color: '#8fa6c5', marginTop: 4 }}>
+            {locale === 'en' ? scapula.noteEn : scapula.noteRu}
+          </div>
+        </div>
+
+        {/* 3. Trendelenburg / Hip FAI */}
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: 10,
+            background: 'rgba(5,11,22,0.5)',
+            border: '1px solid rgba(96,165,250,0.16)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 800 }}>
+            <span style={{ color: '#e6f0ff' }}>
+              {L('Таз (Тренделенбург) и ТБС (FAI)', 'Pelvis (Trendelenburg) & Hip FAI')}
+            </span>
+            <span style={{ color: faiColor }}>FAI: {pelvicHip.faiRisk}</span>
+          </div>
+          <div style={{ fontSize: 11, color: '#e6f0ff', marginTop: 4 }}>
+            {L('Перекос таза', 'Pelvic drop')} {pelvicHip.pelvicDropDeg.toFixed(1)}° · {L('ТБС', 'Hip')}{' '}
+            {Math.round(pelvicHip.hipFlexDeg)}°
+          </div>
+          <div style={{ fontSize: 10.5, color: '#8fa6c5', marginTop: 4 }}>
+            {locale === 'en' ? pelvicHip.noteEn : pelvicHip.noteRu}
+          </div>
+        </div>
+
+        {/* 4. Multi-segment Spine (C1-C7 / T1-T12 / L4-L5 / L5-S1) */}
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: 10,
+            background: 'rgba(5,11,22,0.5)',
+            border: '1px solid rgba(96,165,250,0.16)',
+          }}
+        >
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#e6f0ff' }}>
+            {L('Позвоночник: C1–C7 · T1–T12 · L5–S1', 'Spine Moments: C1–C7 · T1–T12 · L5–S1')}
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: 4,
+              fontSize: 11,
+              marginTop: 4,
+              color: '#e6f0ff',
+            }}
+          >
+            <span>
+              C1–C7: <b>{Math.round(spine.c1c7.momentNm)}</b> {L('Н·м', 'N·m')}
+            </span>
+            <span>
+              T1–T12: <b>{Math.round(spine.t1t12.momentNm)}</b> {L('Н·м', 'N·m')}
+            </span>
+            <span>
+              L4–L5: <b>{Math.round(spine.l4l5.momentNm)}</b> {L('Н·м', 'N·m')}
+            </span>
+            <span>
+              L5–S1: <b>{Math.round(spine.l5s1.momentNm)}</b> {L('Н·м', 'N·m')}
+            </span>
+          </div>
+          <div style={{ fontSize: 10.5, color: '#8fa6c5', marginTop: 4 }}>
+            {locale === 'en' ? spine.noteEn : spine.noteRu}
           </div>
         </div>
       </div>

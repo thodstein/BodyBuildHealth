@@ -11,7 +11,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { degToRad } from '../../../engines/biomechanics/kinematics';
+import { degToRad, smoothRetargetQuaternions } from '../../../engines/biomechanics/kinematics';
 import { heatmapColor } from '../../../engines/biomechanics/muscles';
 import type { SimulationFrame } from '../../../engines/biomechanics/simulator';
 import type { EquipmentConfig, MuscleMode } from '../../../engines/biomechanics/types';
@@ -89,6 +89,10 @@ export interface Biomechanics3DViewProps {
   onSelectBundle?: (bundleId: string) => void;
   /** Выбранный пучок (bundleId из рига `muscle_<id>`) — подсветка в HUD сцены; null/undefined — подсказка. */
   selectedBundleId?: string | null;
+  /** Изоляция выбранного пучка: приглушает остальные мышцы до 12% X-ray стекла. */
+  isolateSelected?: boolean;
+  /** Снять поверхностный слой: поверхностные мышцы становятся 12% X-ray стеклом, открывая глубокие стабилизаторы. */
+  peelSuperficial?: boolean;
   height?: number;
   /** Секция сцены активна: скрытая вкладка не крутит rAF/рендер (экономия GPU/батареи в APK). */
   active?: boolean;
@@ -136,6 +140,19 @@ interface SceneRefs {
   restHipsY: number;
   envRT: THREE.WebGLRenderTarget | null;
   pmrem: THREE.PMREMGenerator | null;
+  contactShadow: THREE.Mesh | null;
+  camAnim: {
+    fromPos: THREE.Vector3;
+    toPos: THREE.Vector3;
+    fromTarget: THREE.Vector3;
+    toTarget: THREE.Vector3;
+    startMs: number;
+    durationMs: number;
+  } | null;
+  camInitialized: boolean;
+  lastRetargetQuats: Record<string, Q4>;
+  lastGhostRetargetQuats: Record<string, Q4>;
+  muscleActivations: Map<string, number>;
   raf: number;
   pause: () => void;
   resume: () => void;
@@ -363,22 +380,34 @@ const RIG_BONE_COUNT = Object.keys(RIG_PARENTS).length;
 
 const IDENTITY_Q: Q4 = { x: 0, y: 0, z: 0, w: 1 };
 
-/** Применяет мировые кватернионы ретаргетинга к костям .glb (локальные = inv(parentWorld) * world). */
+/** Применяет мировые кватернионы ретаргетинга к костям .glb (локальные = inv(parentWorld) * world) со SLERP-сглаживанием. */
 function applyRetarget(
   root: THREE.Object3D,
   retarget: NonNullable<Biomechanics3DViewProps['retarget']>,
   restHipsY = 0.955,
+  prevQuats?: Record<string, Q4>,
+  slerpAlpha = 0.42,
 ): void {
   const bones: Record<string, THREE.Object3D> = {};
   root.traverse((o) => {
     if (o.name) bones[o.name] = o;
   });
-  const qOf = (name: string): Q4 => (retarget.quaternions[name] ? normQ(retarget.quaternions[name]) : IDENTITY_Q);
+  const rawMap: Record<string, Q4> = {};
+  for (const name of Object.keys(RIG_PARENTS)) {
+    rawMap[name] = retarget.quaternions[name] ? normQ(retarget.quaternions[name]) : IDENTITY_Q;
+  }
+  const worldQ =
+    prevQuats && Object.keys(prevQuats).length > 0 ? smoothRetargetQuaternions(prevQuats, rawMap, slerpAlpha) : rawMap;
+  if (prevQuats) {
+    for (const name of Object.keys(worldQ)) {
+      prevQuats[name] = worldQ[name];
+    }
+  }
   for (const [name, parent] of Object.entries(RIG_PARENTS)) {
     const bone = bones[name];
     if (!bone) continue;
-    const qw = qOf(name);
-    const pw = parent ? qOf(parent) : IDENTITY_Q;
+    const qw = worldQ[name] ?? IDENTITY_Q;
+    const pw = parent ? (worldQ[parent] ?? IDENTITY_Q) : IDENTITY_Q;
     const local = mulQ(invQ(pw), qw);
     bone.quaternion.set(local.x, local.y, local.z, local.w);
   }
@@ -549,7 +578,7 @@ interface PoseEquipmentTargets {
     | 'bodyweight'
     | 'none';
   barPos: [number, number, number] | null;
-  benchKind: 'flat' | 'board' | 'incline' | 'decline' | 'rear_elevated' | 'hip_thrust' | null;
+  benchKind: 'flat' | 'utility_flat' | 'board' | 'incline' | 'decline' | 'rear_elevated' | 'hip_thrust' | null;
   benchInclineRad: number;
   benchOffsetZ: number;
   boardPos: [number, number, number] | null;
@@ -788,30 +817,30 @@ function applyPose(
     }
   }
 
-  // ── 0C) Скамья Скотта (seat y=0.49 z=-0.26, 45° arm pad y=0.90 z=0.20, J-hooks z=0.42) ──
+  // ── 0C) Скамья Скотта (seat y=0.49 z=-0.26, 45° arm pad y=0.90 z=0.20, J-hooks z=0.42; сдвиг +8 см для плотного упора трицепсов) ──
   if (arch === 'preacher_bench' || slug.includes('preacher')) {
     const curl = smoothT(phase / 100);
     if (hips) {
-      hips.position.set(0, 0.53, -0.26);
-      hips.rotation.set(degToRad(18), 0, 0);
+      hips.position.set(0, 0.53, -0.2);
+      hips.rotation.set(degToRad(20), 0, 0);
     }
-    if (spine) spine.rotation.set(0.12, 0, 0);
-    if (chest) chest.rotation.set(0.1, 0, 0);
-    if (neck) neck.rotation.set(-0.22, 0, 0);
+    if (spine) spine.rotation.set(0.14, 0, 0);
+    if (chest) chest.rotation.set(0.12, 0, 0);
+    if (neck) neck.rotation.set(-0.24, 0, 0);
     root.updateMatrixWorld(true);
     for (const side of ['Left', 'Right'] as const) {
       const s = side === 'Left' ? -1 : 1;
       solveLegIK(
         bones,
         side,
-        new THREE.Vector3(s * 0.22, 0.068, 0.14),
+        new THREE.Vector3(s * 0.22, 0.068, 0.18),
         new THREE.Vector3(s * 0.22, 0.42, 0.88),
         0,
         s * 0.14,
       );
     }
-    const elbowY = 0.86;
-    const elbowZ = 0.22;
+    const elbowY = 0.88;
+    const elbowZ = 0.28;
     const foreAngle = degToRad(155 - 108 * curl);
     const wristY = elbowY - Math.cos(Math.PI - foreAngle) * 0.25;
     const wristZ = elbowZ + Math.sin(Math.PI - foreAngle) * 0.25;
@@ -829,6 +858,7 @@ function applyPose(
     }
     out.kind = isDumbbellLike ? 'dumbbell' : 'ez_bar';
     out.machineNode = 'equip_preacher_bench';
+    out.machinePos = [0, 0, 0.08];
     if (isDumbbellLike) {
       out.showDumbbells = true;
       out.dumbbellRotMode = 'barbell';
@@ -940,7 +970,7 @@ function applyPose(
         );
       }
       out.kind = 'machine';
-      out.benchKind = 'flat';
+      out.benchKind = 'utility_flat';
       out.benchOffsetZ = -0.25;
       out.showCalfBlockPos = [0, 0, 0.3];
       return out;
@@ -1027,7 +1057,7 @@ function applyPose(
     out.kind = 'barbell';
     out.barPos = [0, hipY + 0.09, 0.14];
     out.benchKind = 'hip_thrust';
-    out.benchOffsetZ = -0.58;
+    out.benchOffsetZ = -0.44;
     return out;
   }
 
@@ -1184,7 +1214,7 @@ function applyPose(
       const rw = solveArmIK(bones, 'Right', 1, rTarget, new THREE.Vector3(0.25, -0.75, -0.6), 'supinated');
       const implPos: [number, number, number] = rw ? [rw.x, rw.y, rw.z] : [rTarget.x, rTarget.y, rTarget.z];
       out.kind = 'arm_implement';
-      out.benchKind = 'flat';
+      out.benchKind = 'utility_flat';
       out.benchOffsetZ = -0.18;
       out.showArmImplementPos = implPos;
       if (slug.includes('pronation')) {
@@ -1227,18 +1257,19 @@ function applyPose(
       'open',
     );
     const rSh = worldPos('RightUpperArm');
-    // Rolling Thunder: ручка [0,0,0], штырь и диски свисают до y=-0.44 → старт ручки y=0.46 (штырь у пола y=0.02).
+    // Rolling Thunder: ручка [0,0,0], штырь и диски свисают до y=-0.44 → старт ручки y=0.46 (штырь у пола y=0.02),
+    // позиция x=+0.12 перед правым бедром исключает клиппинг дисков о бедро и читается в 3/4 справа.
     const handleY = 0.46 + 0.36 * lift;
     const rw = solveArmIK(
       bones,
       'Right',
       1,
-      new THREE.Vector3(0.06, handleY, rSh.z + 0.08),
-      new THREE.Vector3(0.35, -0.1, -0.92),
+      new THREE.Vector3(0.12, handleY, rSh.z + 0.12),
+      new THREE.Vector3(0.45, -0.1, -0.88),
       'barbell',
     );
     out.kind = 'arm_implement';
-    out.showArmImplementPos = rw ? [rw.x, rw.y, rw.z] : [0.06, handleY, 0.16];
+    out.showArmImplementPos = rw ? [rw.x, rw.y, rw.z] : [0.12, handleY, 0.2];
     return out;
   }
 
@@ -1277,7 +1308,7 @@ function applyPose(
         'pronated',
       );
     }
-    out.benchKind = 'flat';
+    out.benchKind = 'utility_flat';
     out.benchOffsetZ = 0;
     if (isDumbbellLike) {
       out.kind = 'dumbbell';
@@ -1326,7 +1357,7 @@ function applyPose(
     }
     out.kind = 'dumbbell';
     out.showDumbbells = true;
-    out.benchKind = isIncline ? 'incline' : 'flat';
+    out.benchKind = isIncline ? 'incline' : 'utility_flat';
     out.benchOffsetZ = 0;
     return out;
   }
@@ -1862,7 +1893,15 @@ function applyPose(
       out.kind = 'barbell';
       out.barPos = [0, barY, barZ];
     }
-    out.benchKind = isBoard ? 'board' : isDecline ? 'decline' : isIncline ? 'incline' : 'flat';
+    out.benchKind = isBoard
+      ? 'board'
+      : isDecline
+        ? 'decline'
+        : isIncline
+          ? 'incline'
+          : isDumbbellLike
+            ? 'utility_flat'
+            : 'flat';
     out.benchInclineRad = inclineRad;
     out.benchOffsetZ = 0;
     if (isBoard) out.boardPos = [0, ms.y + 0.13, ms.z + 0.08];
@@ -2347,12 +2386,49 @@ function applyPose(
     return out;
   }
 
-  // ── 13) Тяга в наклоне (barbell_row / t_bar_row / dumbbell_row) ──
+  // ── 13) Тяга в наклоне (barbell_row / t_bar_row / dumbbell_row / dumbbell_one_arm_row) ──
   if (
     slug === 'barbell_row_bent_over' ||
     slug.includes('t_bar_row') ||
     (slug.includes('row') && !slug.includes('seated') && !slug.includes('upright') && !slug.includes('cable'))
   ) {
+    const isOneArmDbRow =
+      isDumbbellLike &&
+      (slug.includes('one_arm') || slug.includes('single_arm') || slug.includes('kroc') || slug.includes('bench_row'));
+    if (isOneArmDbRow) {
+      // Тяга гантели одной рукой с упором левого колена и левой ладони в плоскую скамью (equip_flat_utility_bench, y=0.44m).
+      const leanRad = degToRad(74);
+      if (hips) {
+        hips.position.set(0.06, 0.86, -0.2);
+        hips.rotation.set(leanRad * 0.25, 0, 0);
+      }
+      if (spine) spine.rotation.set(leanRad * 0.4, 0, 0);
+      if (chest) chest.rotation.set(leanRad * 0.35, 0, 0);
+      if (neck) neck.rotation.set(-leanRad * 0.7, 0, 0);
+      root.updateMatrixWorld(true);
+      // Левая нога коленом на скамье (стопа сзади), правая стопа на полу сбоку.
+      solveLegIK(bones, 'Left', new THREE.Vector3(-0.04, 0.46, -0.56), new THREE.Vector3(-0.06, 0.2, 0.97), 0.75, 0);
+      solveLegIK(bones, 'Right', new THREE.Vector3(0.32, 0.068, -0.18), new THREE.Vector3(0.18, 0.15, 0.96), 0, 0.18);
+      // Левая рука упирается в передний край скамьи (y=0.45m), правая тянет гантель к поясу.
+      solveArmIK(bones, 'Left', -1, new THREE.Vector3(-0.04, 0.45, 0.32), new THREE.Vector3(-0.4, 0.2, -0.88), 'open');
+      const rSh = worldPos('RightUpperArm');
+      const rowY = rSh.y - 0.46 + 0.28 * bell;
+      const rowZ = rSh.z + 0.04 - 0.12 * bell;
+      solveArmIK(
+        bones,
+        'Right',
+        1,
+        new THREE.Vector3(0.28, rowY, rowZ),
+        new THREE.Vector3(0.38, 0.58, -0.72),
+        'dumbbell',
+      );
+      out.kind = 'dumbbell';
+      out.showDumbbells = true;
+      out.dumbbellSingleRight = true;
+      out.benchKind = 'utility_flat';
+      out.benchOffsetZ = 0.02;
+      return out;
+    }
     const leanRad = degToRad(52 + 5 * bell);
     if (hips) {
       hips.position.set(0, restHipsY - 0.09, -0.08);
@@ -2780,6 +2856,7 @@ const KNOWN_EQUIPMENT_NODES = [
   'equip_plate_450',
   'equip_dumbbell',
   'equip_bench_pad',
+  'equip_flat_utility_bench',
   'equip_incline_bench',
   'equip_cable_stack',
   'equip_plyo_platform',
@@ -2975,19 +3052,23 @@ function mountEquipmentForTargets(
     }
   }
 
-  // Скамья (горизонтальная / наклонная / обратная / с доски / подставка задней ноги / ягодичный мост).
+  // Скамья (горизонтальная со стойками / плоская утилитарная без стоек / наклонная / с доски / подставка задней ноги / ягодичный мост).
   if (targets.benchKind === 'incline' && state.equipNodes.has('equip_incline_bench')) {
     showNode('equip_incline_bench', 0, 0, targets.benchOffsetZ, 0, 1);
   } else if (targets.benchKind === 'rear_elevated' && state.equipNodes.has('equip_split_squat_stand')) {
     showNode('equip_split_squat_stand', 0, 0, targets.benchOffsetZ, 0, 1);
+  } else if (targets.benchKind === 'utility_flat' || targets.benchKind === 'hip_thrust') {
+    const utilityName = state.equipNodes.has('equip_flat_utility_bench')
+      ? 'equip_flat_utility_bench'
+      : 'equip_bench_pad';
+    showNode(utilityName, 0, 0, targets.benchOffsetZ, targets.benchKind === 'hip_thrust' ? Math.PI / 2 : 0, 1);
   } else if (
     targets.benchKind === 'flat' ||
     targets.benchKind === 'decline' ||
     targets.benchKind === 'board' ||
-    targets.benchKind === 'rear_elevated' ||
-    targets.benchKind === 'hip_thrust'
+    targets.benchKind === 'rear_elevated'
   ) {
-    showNode('equip_bench_pad', 0, 0, targets.benchOffsetZ, targets.benchKind === 'hip_thrust' ? Math.PI / 2 : 0, 1);
+    showNode('equip_bench_pad', 0, 0, targets.benchOffsetZ, 0, 1);
   } else if (targets.benchKind === 'incline') {
     showNode('equip_bench_pad', 0, 0, targets.benchOffsetZ, 0, 1);
   }
@@ -3148,6 +3229,8 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
   footCop6 = null,
   onSelectBundle,
   selectedBundleId = null,
+  isolateSelected = false,
+  peelSuperficial = false,
   height = 380,
   active = true,
   fullBodyFrame = null,
@@ -3159,6 +3242,12 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
   const [modelReady, setModelReady] = useState(false);
   const [equipReady, setEquipReady] = useState(false);
   const [fps, setFps] = useState(0);
+  const [hoveredMuscle, setHoveredMuscle] = useState<{
+    bundleId: string;
+    activation: number;
+    x: number;
+    y: number;
+  } | null>(null);
   const onSelectRef = useRef(onSelectBundle);
   onSelectRef.current = onSelectBundle;
   const frameRef = useRef(simulation);
@@ -3244,6 +3333,42 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     axes.position.set(-1.2, 0.005, 1.2);
     scene.add(axes);
 
+    // Мягкий студийный контактный овал-тень под атлетом (чистая DataTexture без 2D-canvas, освобождается в cleanup).
+    let contactShadow: THREE.Mesh | null = null;
+    try {
+      const sz = 64;
+      const bytes = new Uint8Array(sz * sz * 4);
+      const half = (sz - 1) * 0.5;
+      for (let y = 0; y < sz; y++) {
+        for (let x = 0; x < sz; x++) {
+          const dx = (x - half) / half;
+          const dy = (y - half) / half;
+          const r = Math.min(1, Math.hypot(dx, dy));
+          const falloff = (1 - r) * (1 - r);
+          const idx = (y * sz + x) * 4;
+          bytes[idx] = 2;
+          bytes[idx + 1] = 6;
+          bytes[idx + 2] = 14;
+          bytes[idx + 3] = Math.round(falloff * 0.68 * 255);
+        }
+      }
+      const shadowTex = new THREE.DataTexture(bytes, sz, sz, THREE.RGBAFormat);
+      shadowTex.needsUpdate = true;
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: shadowTex,
+        transparent: true,
+        depthWrite: false,
+      });
+      const shadowMesh = new THREE.Mesh(new THREE.CircleGeometry(0.76, 48), shadowMat);
+      shadowMesh.rotation.x = -Math.PI / 2;
+      shadowMesh.position.set(0, 0.002, 0);
+      shadowMesh.renderOrder = 1;
+      scene.add(shadowMesh);
+      contactShadow = shadowMesh;
+    } catch {
+      /* контактная тень опциональна */
+    }
+
     const camera = new THREE.PerspectiveCamera(38, w / h, 0.05, 40);
     camera.position.set(-3.2, 1.05, 0.4);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -3289,11 +3414,24 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       restHipsY: 0.955,
       envRT,
       pmrem,
+      contactShadow,
+      camAnim: null,
+      camInitialized: false,
+      lastRetargetQuats: {},
+      lastGhostRetargetQuats: {},
+      muscleActivations: new Map(),
       raf: 0,
       pause: () => undefined,
       resume: () => undefined,
     };
     refs.current = state;
+
+    const onControlsStart = () => {
+      state.camAnim = null;
+    };
+    if (typeof controls.addEventListener === 'function') {
+      controls.addEventListener('start', onControlsStart);
+    }
 
     // Загрузка риггированной анатомии (.glb) — единственного источника геометрии тела.
     const loader = new GLTFLoader();
@@ -3313,17 +3451,36 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
           const mesh = o as THREE.Mesh;
           mesh.frustumCulled = false;
           const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-          if (mat && 'emissive' in mat) {
-            mesh.material = (mat as THREE.MeshStandardMaterial).clone();
-          }
           if (mesh.name.startsWith('muscle_')) {
             const id = mesh.name.slice('muscle_'.length);
             mesh.userData.bundleId = id;
+            const std = mat && 'emissive' in mat ? (mat as THREE.MeshStandardMaterial) : null;
+            const phys = new THREE.MeshPhysicalMaterial({
+              color: std?.color ? std.color.clone() : new THREE.Color('#9a4138'),
+              map: std?.map ?? null,
+              normalMap: std?.normalMap ?? null,
+              roughnessMap: std?.roughnessMap ?? null,
+              aoMap: std?.aoMap ?? null,
+              roughness: 0.44,
+              metalness: 0.02,
+              sheen: 0.35,
+              sheenRoughness: 0.55,
+              sheenColor: new THREE.Color('#f8d4cc'),
+              clearcoat: 0.08,
+              clearcoatRoughness: 0.45,
+            });
+            mesh.material = phys;
+            if (std && typeof std.dispose === 'function') std.dispose();
             state.muscles.set(id, mesh);
-          } else if (mesh.name === 'body_skin_surface') {
-            state.bodyMesh = mesh;
-          } else if (mesh.name === 'skeleton_frame') {
-            state.skeletonMeshes.push(mesh);
+          } else {
+            if (mat && 'emissive' in mat) {
+              mesh.material = (mat as THREE.MeshStandardMaterial).clone();
+            }
+            if (mesh.name === 'body_skin_surface') {
+              state.bodyMesh = mesh;
+            } else if (mesh.name === 'skeleton_frame') {
+              state.skeletonMeshes.push(mesh);
+            }
           }
         });
         root.add(model);
@@ -3466,12 +3623,13 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       },
     );
 
-    // Raycasting выбора пучка касанием/кликом.
+    // Raycasting выбора и живого hover-тултипа пучка касанием/кликом/наведением.
     const raycaster = new THREE.Raycaster();
-    const onPointer = (ev: PointerEvent) => {
+    const pickMuscleAt = (clientX: number, clientY: number): { id: string; rect: DOMRect } | null => {
       const rect = renderer.domElement.getBoundingClientRect();
-      const nx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-      const ny = -((ev.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
       const visible: THREE.Mesh[] = [];
       for (const m of state.muscles.values()) {
@@ -3484,12 +3642,48 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
         if (vis) visible.push(m);
       }
       const hits = raycaster.intersectObjects(visible, false);
-      if (hits.length > 0) {
-        const id = (hits[0].object as THREE.Mesh).userData.bundleId as string | undefined;
-        if (id) onSelectRef.current?.(id);
+      if (hits.length === 0) return null;
+      // В X-ray режиме (изоляция / снятие поверхностных) приоритет непрозрачной мышце за стеклом.
+      const opaqueHit = hits.find((h) => {
+        const m = h.object as THREE.Mesh;
+        const mm = Array.isArray(m.material) ? m.material[0] : m.material;
+        return !mm || !mm.transparent || mm.opacity > 0.25;
+      });
+      const targetHit = opaqueHit ?? hits[0];
+      const id = (targetHit.object as THREE.Mesh).userData.bundleId as string | undefined;
+      return id ? { id, rect } : null;
+    };
+    const onPointer = (ev: PointerEvent) => {
+      const hit = pickMuscleAt(ev.clientX, ev.clientY);
+      if (hit) onSelectRef.current?.(hit.id);
+    };
+    let lastHoverMs = 0;
+    const onPointerMove = (ev: PointerEvent) => {
+      if (ev.buttons !== 0) {
+        setHoveredMuscle((prev) => (prev ? null : prev));
+        return;
       }
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : 0;
+      if (nowMs > 0 && nowMs - lastHoverMs < 32) return;
+      lastHoverMs = nowMs;
+      const hit = pickMuscleAt(ev.clientX, ev.clientY);
+      if (!hit) {
+        setHoveredMuscle((prev) => (prev ? null : prev));
+        return;
+      }
+      const localX = ev.clientX - hit.rect.left;
+      const localY = ev.clientY - hit.rect.top;
+      const clampedX = Math.max(8, Math.min(Math.max(8, hit.rect.width - 178), localX + 12));
+      const clampedY = Math.max(8, Math.min(Math.max(8, hit.rect.height - 54), localY - 40));
+      const act = state.muscleActivations.get(hit.id) ?? 0;
+      setHoveredMuscle({ bundleId: hit.id, activation: act, x: clampedX, y: clampedY });
+    };
+    const onPointerLeave = () => {
+      setHoveredMuscle(null);
     };
     renderer.domElement.addEventListener('pointerdown', onPointer);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
     const resize = () => {
       if (!container) return;
@@ -3513,6 +3707,16 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     const tick = () => {
       if (!running || disposed) return;
       state.raf = requestAnimationFrame(tick);
+      if (state.camAnim) {
+        const anim = state.camAnim;
+        const tNow = typeof performance !== 'undefined' ? performance.now() : anim.startMs + anim.durationMs;
+        const rawT = anim.durationMs > 0 ? Math.max(0, Math.min(1, (tNow - anim.startMs) / anim.durationMs)) : 1;
+        const inv = 1 - rawT;
+        const eased = 1 - inv * inv * inv; // cubic ease-out
+        camera.position.lerpVectors(anim.fromPos, anim.toPos, eased);
+        controls.target.lerpVectors(anim.fromTarget, anim.toTarget, eased);
+        if (rawT >= 1) state.camAnim = null;
+      }
       controls.update();
       renderer.render(scene, camera);
       fpsFrames++;
@@ -3543,6 +3747,11 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       cancelAnimationFrame(state.raf);
       try {
         renderer.domElement.removeEventListener('pointerdown', onPointer);
+        renderer.domElement.removeEventListener('pointermove', onPointerMove);
+        renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
+        if (typeof controls.removeEventListener === 'function') {
+          controls.removeEventListener('start', onControlsStart);
+        }
       } catch {
         /* ignore */
       }
@@ -3617,7 +3826,9 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     const poseTargets = applyPose(s.root, frame, s.restHipsY, poseCtxRef.current);
     const hasEditedRetarget = !!(retarget && retarget.quaternions && Object.keys(retarget.quaternions).length > 0);
     if (hasEditedRetarget && retarget) {
-      applyRetarget(s.root, retarget, s.restHipsY);
+      applyRetarget(s.root, retarget, s.restHipsY, s.lastRetargetQuats, 0.42);
+    } else {
+      s.lastRetargetQuats = {};
     }
     const hasGhostRetarget = !!(
       ghostRetarget &&
@@ -3629,10 +3840,13 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       s.ghostRoot.visible = ghostVisible;
       if (ghostVisible) {
         if (hasGhostRetarget && ghostRetarget) {
-          applyRetarget(s.ghostRoot, ghostRetarget, s.restHipsY);
+          applyRetarget(s.ghostRoot, ghostRetarget, s.restHipsY, s.lastGhostRetargetQuats, 0.42);
         } else if (ghostFrameRef.current) {
+          s.lastGhostRetargetQuats = {};
           applyPose(s.ghostRoot, ghostFrameRef.current, s.restHipsY, poseCtxRef.current);
         }
+      } else {
+        s.lastGhostRetargetQuats = {};
       }
     }
     const musclesVisible = renderMode === 'MUSCLES_3D_PBR' || renderMode === 'COMBINED_3D_FORCES';
@@ -3651,6 +3865,7 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       }
     }
     const fleshBase = new THREE.Color('#9a4138');
+    s.muscleActivations.clear();
     for (const [id, mesh] of s.muscles) {
       const entry = frame.heatmap[id];
       const overrideVal =
@@ -3664,21 +3879,39 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
           : fullAct !== undefined
             ? fullAct
             : (entry?.activation ?? 0);
+      s.muscleActivations.set(id, act);
       const heatCol = new THREE.Color(heatmapColor(act));
       const mix = Math.max(0, Math.min(1, (act - 0.08) / 0.35));
       const color = fleshBase.clone().lerp(heatCol, mix);
-      const mat = mesh.material as THREE.MeshStandardMaterial;
+      const isSelected = !!selectedBundleId && id === selectedBundleId;
+      const isSuperficial = !DEEP_BUNDLES.has(id);
+      const dimByIsolate = !!isolateSelected && !!selectedBundleId && !isSelected;
+      const dimByPeel = !!peelSuperficial && isSuperficial && !isSelected;
+      const isXrayDimmed = dimByIsolate || dimByPeel;
+      const mat = mesh.material as THREE.MeshPhysicalMaterial;
       if (mat) {
+        const prevTransparent = mat.transparent;
         mat.color.copy(color);
         mat.emissive.copy(heatCol);
-        mat.emissiveIntensity = 0.04 + act * 0.65;
         mat.roughness = 0.44;
         mat.metalness = 0.02;
         mat.envMapIntensity = 1.15;
+        if (isXrayDimmed) {
+          mat.transparent = true;
+          mat.opacity = 0.12;
+          mat.depthWrite = false;
+          mat.emissiveIntensity = 0.02 + act * 0.12;
+        } else {
+          mat.transparent = false;
+          mat.opacity = 1;
+          mat.depthWrite = true;
+          mat.emissiveIntensity = isSelected ? Math.max(0.42, 0.16 + act * 0.72) : 0.04 + act * 0.65;
+        }
+        if (mat.transparent !== prevTransparent) mat.needsUpdate = true;
       }
-      // Слои: 0 — кожа; 1 — поверхностные; 2 — поверхностные+глубокие; 3 — скелет.
+      // Слои: 0 — кожа; 1 — поверхностные (при peelSuperficial открываем и глубокие); 2 — все; 3 — скелет.
       let visible = musclesVisible && depth !== 0 && depth !== 3;
-      if (depth === 1) {
+      if (depth === 1 && !peelSuperficial) {
         // Оставляем только поверхностные пучки (определяется по имени/группе через manifest-независимый список).
         visible = visible && !DEEP_BUNDLES.has(id);
       }
@@ -3893,13 +4126,16 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     loadSourceType,
     pulleyOriginCm,
     benchInclineDeg,
+    selectedBundleId,
+    isolateSelected,
+    peelSuperficial,
     fullBodyFrame,
     modelReady,
     equipReady,
     failed,
   ]);
 
-  // ── Пресеты камеры (с авто-кадрированием высоких упражнений и обходом башен тренажёров на -X) ──
+  // ── Пресеты камеры (с плавным ease-out 260 мс, авто-кадрированием высоких/арм-упражнений и обходом башен на -X) ──
   useEffect(() => {
     const s = refs.current;
     if (!s) return;
@@ -3949,6 +4185,17 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       target = [0, 1.14, 0];
       scaleDist(3.9);
     } else if (
+      (arch === 'arm_implement' ||
+        slug.includes('rolling_thunder') ||
+        slug.includes('hub_lift') ||
+        slug.includes('pinch') ||
+        slug.includes('silver_bullet')) &&
+      activePreset === 'SAGITTAL_LEFT'
+    ) {
+      // Открытый правый ракурс 3/4 (+X): рабочая кисть, 60-мм ручка Rolling Thunder и штырь с дисками без перекрытия.
+      target = [0.08, 0.72, 0.12];
+      pos = [2.15, 1.12, 1.85];
+    } else if (
       (slug === 'leg_extension_machine' ||
         slug === 'leg_curl_seated' ||
         slug === 'leg_curl_lying' ||
@@ -3963,9 +4210,30 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       target = [0, 0.78, 0.14];
       pos = [2.75, 1.25, 1.85];
     }
-    s.camera.position.set(...pos);
-    s.controls.target.set(...target);
-    s.controls.update();
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!s.camInitialized || reducedMotion) {
+      s.camAnim = null;
+      s.camera.position.set(...pos);
+      s.controls.target.set(...target);
+      s.controls.update();
+      s.camInitialized = true;
+    } else {
+      const fromTarget =
+        typeof s.controls.target.clone === 'function'
+          ? s.controls.target.clone()
+          : new THREE.Vector3(s.controls.target.x, s.controls.target.y, s.controls.target.z);
+      s.camAnim = {
+        fromPos: s.camera.position.clone(),
+        toPos: new THREE.Vector3(...pos),
+        fromTarget,
+        toTarget: new THREE.Vector3(...target),
+        startMs: typeof performance !== 'undefined' ? performance.now() : 0,
+        durationMs: 260,
+      };
+    }
   }, [cameraPreset, exerciseSlug, equipmentArchetype]);
 
   const modeLabel = L(RENDER_MODE_LABEL_RU[renderMode] ?? 'мышцы', RENDER_MODE_LABEL_EN[renderMode] ?? 'muscles');
@@ -4148,6 +4416,45 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
       >
         {fps > 0 ? `${fps} FPS · ${modeLabel} · WebGL2` : `WebGL2 PBR · ${modeLabel}`}
       </div>
+
+      {/* Живой hover-тултип пучка при наведении курсора на 3D-сцену. */}
+      {hoveredMuscle ? (
+        <div
+          data-testid="biomech-3d-hover-tooltip"
+          style={{
+            ...HUD_PANEL,
+            left: hoveredMuscle.x,
+            top: hoveredMuscle.y,
+            zIndex: 5,
+            padding: '5px 8px',
+            maxWidth: 184,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            boxShadow: '0 6px 18px rgba(2,6,14,0.6)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+            <span
+              aria-hidden="true"
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: heatmapColor(hoveredMuscle.activation),
+                flexShrink: 0,
+              }}
+            />
+            <span style={{ fontSize: 11, fontWeight: 700, color: '#f8fafc', overflowWrap: 'anywhere' }}>
+              {hoveredMuscle.bundleId}
+            </span>
+          </div>
+          <div style={{ fontSize: 10, color: '#cbd5e1' }}>
+            {DEEP_BUNDLES.has(hoveredMuscle.bundleId) ? L('глубокий', 'deep') : L('поверхностный', 'superficial')} ·{' '}
+            {Math.round(hoveredMuscle.activation * 100)}%
+          </div>
+        </div>
+      ) : null}
 
       {/* Низ-лево: выбранный в 3D-сцене пучок или подсказка управления камерой. */}
       {selectedId ? (

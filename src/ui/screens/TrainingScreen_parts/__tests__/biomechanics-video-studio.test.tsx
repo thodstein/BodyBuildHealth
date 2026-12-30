@@ -2898,5 +2898,18 @@ describe('BiomechanicsVideoPanel — повторы (docs/2): чек-лист, �
     fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
     await waitFor(() => expect(screen.getByTestId('biomech-pl-pro-dashboard')).toBeTruthy(), { timeout: 10000 });
     expect(screen.queryByTestId('biomech-wl-pro-dashboard')).toBeNull();
+
+    // Wave 3: 5-осевой радар в Score, расширенная физика в Metrics, триммер диапазона и Side-by-Side экспорт.
+    expect(screen.getByTestId('biomech-performance-radar')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    expect(screen.getByTestId('biomech-advanced-physics')).toBeTruthy();
+    expect(screen.getByTestId('biomech-video-trim-start')).toBeTruthy();
+    expect(screen.getByTestId('biomech-video-trim-end')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('biomech-video-trim-start'), { target: { value: '2' } });
+    fireEvent.change(screen.getByTestId('biomech-video-trim-end'), { target: { value: '12' } });
+    fireEvent.click(screen.getByTestId('biomech-video-trim-apply'));
+    expect(screen.getByTestId('biomech-video-status').textContent).toMatch(/Диапазон обрезан/);
+    fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
+    expect(screen.getByTestId('biomech-export-sidebyside')).toBeTruthy();
   });
 });

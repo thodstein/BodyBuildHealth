@@ -40,8 +40,10 @@ import {
   makeDiscImageData,
 } from '../synthetic-tracks';
 import {
+  analyzeVbt,
   analyzeWeightliftingFromCv,
   computeBbSessionReport,
+  nonUniformSavitzkyGolayDerivatives,
   smartSetDetector as smartSetDetectorFromIndex,
 } from '../index';
 import { getExerciseBySlug } from '../exercises';
@@ -920,6 +922,59 @@ describe('CV full-body descriptive metrics (2D MediaPipe-33, без порого
       expect(cells.length).toBe(header.length);
       for (const [rowKey] of fields) expect(row[rowKey]).toBeNull();
       expect(cells.slice(-6)).toEqual(['', '', '', '', '', '']);
+    }
+  });
+});
+
+describe('Wave 3 — True Non-Uniform VFR Savitzky-Golay (DoD-9 ≤ 1.5% across 30/60/120 FPS)', () => {
+  it('recovers exact velocity and acceleration (< 1.5% error) on variable-dt 30/60/120 FPS VFR tracks', () => {
+    const scenarios: Array<{ label: string; dtsMs: number[]; durationSec: number; halfWindow: number }> = [
+      { label: '30 FPS VFR', dtsMs: [33.3, 41.7, 25.0, 33.3, 50.0, 29.0], durationSec: 1.8, halfWindow: 3 },
+      { label: '60 FPS VFR', dtsMs: [16.7, 8.3, 33.3, 16.7, 25.0, 12.5], durationSec: 1.6, halfWindow: 4 },
+      { label: '120 FPS VFR', dtsMs: [8.33, 4.17, 16.67, 8.33, 12.5, 6.25], durationSec: 1.4, halfWindow: 5 },
+    ];
+
+    for (const sc of scenarios) {
+      const timesSec: number[] = [];
+      const yCm: number[] = [];
+      const samples: Array<{ tMs: number; xCm: number; yCm: number }> = [];
+      let t = 0;
+      let idx = 0;
+      // Квадратичная траектория подъёма: y(t) = 20 + 35*t + 45*t^2 (см)
+      // Точная скорость v(t) = 0.35 + 0.90*t (м/с), ускорение a(t) = 0.90 (м/с^2).
+      while (t <= sc.durationSec) {
+        const y = 20 + 35 * t + 45 * t * t;
+        timesSec.push(t);
+        yCm.push(y);
+        samples.push({ tMs: t * 1000, xCm: 0, yCm: y });
+        t += sc.dtsMs[idx++ % sc.dtsMs.length] / 1000;
+      }
+
+      const sg = nonUniformSavitzkyGolayDerivatives(timesSec, yCm, sc.halfWindow, 2);
+      const vbt = analyzeVbt(samples, { loadKg: 100, exerciseSlug: 'squat', sgHalfWindow: sc.halfWindow });
+      expect(sg.length).toBe(timesSec.length);
+      expect(vbt.frames.length).toBe(timesSec.length);
+
+      let maxVelErrPct = 0;
+      let maxAccErrPct = 0;
+      let maxVbtVelErrPct = 0;
+      let maxVbtAccErrPct = 0;
+      for (let i = sc.halfWindow; i < timesSec.length - sc.halfWindow; i++) {
+        const exactV = 0.35 + 0.9 * timesSec[i];
+        const exactA = 0.9;
+        const sgVelErr = (Math.abs(sg[i].velocity / 100 - exactV) / exactV) * 100;
+        const sgAccErr = (Math.abs(sg[i].acceleration / 100 - exactA) / exactA) * 100;
+        const vbtVelErr = (Math.abs(vbt.frames[i].vyMps - exactV) / exactV) * 100;
+        const vbtAccErr = (Math.abs(vbt.frames[i].ayMps2 - exactA) / exactA) * 100;
+        if (sgVelErr > maxVelErrPct) maxVelErrPct = sgVelErr;
+        if (sgAccErr > maxAccErrPct) maxAccErrPct = sgAccErr;
+        if (vbtVelErr > maxVbtVelErrPct) maxVbtVelErrPct = vbtVelErr;
+        if (vbtAccErr > maxVbtAccErrPct) maxVbtAccErrPct = vbtAccErr;
+      }
+      expect(maxVelErrPct, `${sc.label} SG velocity error %`).toBeLessThan(1.5);
+      expect(maxAccErrPct, `${sc.label} SG acceleration error %`).toBeLessThan(1.5);
+      expect(maxVbtVelErrPct, `${sc.label} VBT velocity error %`).toBeLessThan(1.5);
+      expect(maxVbtAccErrPct, `${sc.label} VBT acceleration error %`).toBeLessThan(1.5);
     }
   });
 });

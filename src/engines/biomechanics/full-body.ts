@@ -21,6 +21,7 @@ import {
   segmentMassKg,
 } from './anthropometry';
 import { forceLengthFactor, getBundleDef, momentArmAt, normalizedFiberLength } from './muscles';
+import { muscleSourceForBundle, muscleSourceValues } from './muscle-source-registry';
 import type { Anthropometry, JointKey, MuscleMode, Vec3 } from './types';
 
 // ── Публичные типы каталога полного тела ─────────────────────────────────────
@@ -817,10 +818,50 @@ interface MuscleMetrics {
   mode: MuscleMode;
 }
 
+export interface FullBodyOpenSimWeight {
+  /** Безразмерный коэффициент силы пучка (0.78..1.00 из OpenSim PCSA/Fmax или 0.90 для NOT_FOUND). */
+  weight: number;
+  sourced: boolean;
+  pcsaCm2: number | null;
+  fmaxN: number | null;
+  sourceRef: string | null;
+}
+
+/**
+ * Весовой коэффициент OpenSim (Rajagopal 2016 / Holzbaur 2005 / Ward 2009 / Christophy 2012 /
+ * Vasavada 1998) для proposed-пучка по верифицированному реестру `muscle-source-registry.ts`.
+ * Детерминированно: при наличии PCSA_CM2 и/или FMAX_N возвращает нормированный коэффициент
+ * [0.78..1.00], при NOT_FOUND — честный модельный fallback 0.90.
+ */
+export function getFullBodyOpenSimWeight(bundleId: string): FullBodyOpenSimWeight {
+  const pcsaList = muscleSourceValues(bundleId, 'PCSA_CM2');
+  const fmaxList = muscleSourceValues(bundleId, 'FMAX_N');
+  const rec = muscleSourceForBundle(bundleId);
+  const pcsa = pcsaList.length ? pcsaList.reduce((sum, item) => sum + item.value, 0) / pcsaList.length : null;
+  const fmax = fmaxList.length ? fmaxList.reduce((sum, item) => sum + item.value, 0) / fmaxList.length : null;
+  if (pcsa === null && fmax === null) {
+    return { weight: 0.9, sourced: false, pcsaCm2: null, fmaxN: null, sourceRef: null };
+  }
+  const pcsaNorm = pcsa !== null ? clampNum(pcsa / PCSA_REF_CM2, 0.2, 1) : null;
+  const fmaxNorm = fmax !== null ? clampNum(fmax / 1200, 0.2, 1) : null;
+  const combined =
+    pcsaNorm !== null && fmaxNorm !== null ? 0.5 * pcsaNorm + 0.5 * fmaxNorm : (pcsaNorm ?? fmaxNorm ?? 0.6);
+  const weight = Math.round((0.78 + 0.22 * combined) * 1000) / 1000;
+  const sourceRef = rec?.values?.[0]?.sourceId ?? null;
+  return {
+    weight,
+    sourced: true,
+    pcsaCm2: pcsa !== null ? Math.round(pcsa * 100) / 100 : null,
+    fmaxN: fmax !== null ? Math.round(fmax * 10) / 10 : null,
+    sourceRef,
+  };
+}
+
 /**
  * Нормированная модельная оценка пучка на фазе:
  * - existing: MUSCLE_CATALOG (PCSA / моментное плечо / сила–длина) как модельные коэффициенты;
- * - proposed: оценка по амплитуде/угловой скорости/роли/покрытию суставов (без Ньютонов).
+ * - proposed: оценка по амплитуде/угловой скорости/роли/покрытию суставов + OpenSim PCSA/Fmax
+ *   вес из `muscle-source-registry.ts` (без абсолютных Ньютонов).
  * tensionNorm ≥ 0 всегда: мышца только тянет (PULL), никаких «толкающих» отрицательных сил.
  */
 function evaluateMuscleMetrics(
@@ -886,8 +927,9 @@ function evaluateMuscleMetrics(
       activation = clampNum(roleBase * roleWeight * coverage * 0.85, 0, 1);
     }
   } else {
-    // proposed-пучок вне MUSCLE_CATALOG: нормированная модельная оценка без абсолютных сил.
-    activation = clampNum(roleBase * roleWeight * coverage * 0.9, 0, 1);
+    // proposed-пучок вне MUSCLE_CATALOG: нормированная модельная оценка с OpenSim PCSA/Fmax весом.
+    const openSim = getFullBodyOpenSimWeight(sm.bundleId);
+    activation = clampNum(roleBase * roleWeight * coverage * openSim.weight, 0, 1);
   }
 
   const tensionNorm = clampNum(activation * tensionScale, 0, 1);

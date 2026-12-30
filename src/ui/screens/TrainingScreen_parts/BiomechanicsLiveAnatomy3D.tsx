@@ -32,11 +32,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { heatmapColor } from '../../../engines/biomechanics/muscles';
 import type { HmrExternalPose } from '../../../engines/biomechanics/hmr-retarget';
 import {
+  HMR_BUNDLE_CELLS,
   HMR_GROUP_TO_ENGINE_GROUPS,
   HMR_LAYER_IDS,
   HMR_MODEL_FILES,
   HMR_PALETTE,
   HMR_STRUCTURES,
+  hmrCellsForBundle,
   hmrStructureByCell,
   type HmrLayerId,
   type HmrStructure,
@@ -68,8 +70,12 @@ export interface BiomechanicsLiveAnatomy3DProps {
   className?: string;
   /** Выбранная группа движка (28 groupId из full-body-muscles.json) — amber-подсветка её мышц. */
   selectedGroupId?: string | null;
+  /** Выбранный пучок движка (bundleId из 107) — amber-подсветка его ячеек палитры. */
+  selectedBundleId?: string | null;
   /** Heatmap по группам движка (0..1): ячейки мышц группы окрашиваются `heatmapColor`. */
   heatmapByGroup?: Readonly<Record<string, number>> | null;
+  /** Живая по-пучковая активация 0..1 (102/107 пучков через `HMR_BUNDLE_CELLS`) — динамически красит палитру 512 ячеек. */
+  muscleActivations?: Readonly<Record<string, number>> | null;
   showMuscles?: boolean;
   showBones?: boolean;
   showConnective?: boolean;
@@ -243,6 +249,29 @@ export function paletteColorForStructure(
   return colorHex;
 }
 
+/**
+ * Агрегирует по-пучковые активации 0..1 (`muscleActivations`) в карту `cell → maxActivation` (0..1)
+ * через `HMR_BUNDLE_CELLS` (102 из 107 пучков). Невалидные/NaN значения игнорируются.
+ */
+export function computeBundlePaletteCells(
+  muscleActivations: Readonly<Record<string, number>> | null | undefined,
+): Map<number, number> {
+  const out = new Map<number, number>();
+  if (!muscleActivations || typeof muscleActivations !== 'object') return out;
+  for (const [bundleId, rawVal] of Object.entries(muscleActivations)) {
+    if (typeof rawVal !== 'number' || !Number.isFinite(rawVal)) continue;
+    if (!Object.prototype.hasOwnProperty.call(HMR_BUNDLE_CELLS, bundleId)) continue;
+    const act = Math.max(0, Math.min(1, rawVal));
+    if (act < 0.04) continue;
+    const cells = HMR_BUNDLE_CELLS[bundleId];
+    for (const cell of cells) {
+      const prev = out.get(cell);
+      if (prev === undefined || act > prev) out.set(cell, act);
+    }
+  }
+  return out;
+}
+
 /** Заливает ячейку палитры (4 px × 8 строк shade) базовым цветом с линейным градиентом SHADE_MIN..1. */
 export function paintCell(bytes: Uint8Array, cell: number, rgb: readonly [number, number, number]): void {
   if (!Number.isInteger(cell) || cell < 0 || cell >= HMR_PALETTE.cells) return;
@@ -387,7 +416,9 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
     sex,
     active,
     selectedGroupId,
+    selectedBundleId,
     heatmapByGroup,
+    muscleActivations,
     showMuscles,
     showBones,
     showConnective,
@@ -675,7 +706,7 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
       }
     };
 
-    /** Перекраска ячеек палитры (heatmap/amber) без пересоздания сцены — только слой мышц. */
+    /** Перекраска ячеек палитры (heatmapByGroup / muscleActivations 102/107 / amber) без пересоздания сцены. */
     const applyPalette = () => {
       if (!paletteData || !paletteBase || !paletteTex) return;
       paletteData.set(paletteBase);
@@ -688,6 +719,18 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
           const colorHex = paletteColorForStructure(s, selected, heat);
           if (!colorHex) continue;
           paintCell(paletteData, s.cell, parseHexRgb(colorHex));
+        }
+      }
+      if (p.muscleActivations && typeof p.muscleActivations === 'object') {
+        const byCell = computeBundlePaletteCells(p.muscleActivations);
+        for (const [cell, act] of byCell) {
+          paintCell(paletteData, cell, parseHexRgb(heatmapColor(act)));
+        }
+      }
+      if (typeof p.selectedBundleId === 'string' && p.selectedBundleId) {
+        const amberRgb = parseHexRgb(AMBER_HEX);
+        for (const cell of hmrCellsForBundle(p.selectedBundleId)) {
+          paintCell(paletteData, cell, amberRgb);
         }
       }
       paletteTex.needsUpdate = true;
@@ -723,14 +766,32 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
           }
         }
         const pelvisPos = external.pelvisPosition;
+        const pelvisRot = (external as { pelvisRotation?: readonly [number, number, number, number] }).pelvisRotation;
         if (
-          Array.isArray(pelvisPos) &&
-          pelvisPos.length === 3 &&
-          pelvisPos.every((v) => typeof v === 'number' && Number.isFinite(v))
+          (Array.isArray(pelvisPos) &&
+            pelvisPos.length === 3 &&
+            pelvisPos.every((v) => typeof v === 'number' && Number.isFinite(v))) ||
+          (Array.isArray(pelvisRot) &&
+            pelvisRot.length === 4 &&
+            pelvisRot.every((v) => typeof v === 'number' && Number.isFinite(v)))
         ) {
           for (const r of restPose) {
             if (r.bone.name === 'pelvis') {
-              r.bone.position.set(pelvisPos[0], pelvisPos[1], pelvisPos[2]);
+              if (
+                Array.isArray(pelvisPos) &&
+                pelvisPos.length === 3 &&
+                pelvisPos.every((v) => typeof v === 'number' && Number.isFinite(v))
+              ) {
+                r.bone.position.set(pelvisPos[0], pelvisPos[1], pelvisPos[2]);
+              }
+              if (
+                Array.isArray(pelvisRot) &&
+                pelvisRot.length === 4 &&
+                pelvisRot.every((v) => typeof v === 'number' && Number.isFinite(v)) &&
+                (!quats || !quats.pelvis)
+              ) {
+                r.bone.quaternion.set(pelvisRot[0], pelvisRot[1], pelvisRot[2], pelvisRot[3]).normalize();
+              }
               break;
             }
           }
@@ -1248,7 +1309,19 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
 
   useEffect(() => {
     stateRef.current?.applyVisuals();
-  }, [selectedGroupId, heatmapByGroup, showMuscles, showBones, showConnective, showShell, view, zoom, fitNonce]);
+  }, [
+    selectedGroupId,
+    selectedBundleId,
+    heatmapByGroup,
+    muscleActivations,
+    showMuscles,
+    showBones,
+    showConnective,
+    showShell,
+    view,
+    zoom,
+    fitNonce,
+  ]);
 
   useEffect(() => {
     stateRef.current?.applyAnimation();

@@ -14,6 +14,12 @@ import type { Locale } from './BiomechanicsI18n';
 export const MOTION_EN_DICT: Record<string, string> = {
   // ── Сцена: ракурсы, кикер, заметка ──
   '3D-АНАТОМИЯ · HD': '3D ANATOMY · HD',
+  'ЖИВОЙ 3D-РИГ · 118 КОСТЕЙ': 'LIVE 3D RIG · 118 BONES',
+  'Живой 3D-риг (118 костей)': 'Live 3D rig (118 bones)',
+  'Живой 3D-риг (118 костей): LBS-ретаргет позы и живая Heatmap 102/107 пучков по фазе':
+    'Live 3D rig (118 bones): LBS pose retargeting and real-time 102/107 bundle Heatmap by phase',
+  'Живой 3D-риг (118 костей · LBS-скиннинг · 102/107 пучков): ретаргет позы FullBodyFrame и живая Heatmap палитры по фазе; анатомическая справка, не диагноз.':
+    'Live 3D rig (118 bones · LBS skinning · 102/107 bundles): FullBodyFrame pose retargeting and live palette Heatmap by phase; anatomical reference, not a diagnosis.',
   'КИНЕМАТИКА 3D': 'KINEMATICS 3D',
   'ПОЛНОЕ ТЕЛО · MOTION STUDIO': 'FULL BODY · MOTION STUDIO',
   'Ракурс 3/4: камера спереди-справа (в 2D-фолбэке проекция u = 0.86·z + 0.5·x, v = y)':

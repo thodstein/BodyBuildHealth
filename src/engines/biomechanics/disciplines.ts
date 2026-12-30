@@ -8,7 +8,7 @@ import { GRAVITY } from './anthropometry';
 import type { CvAnalysisResult } from './cv-pipeline';
 import type { MuscleLoadRankingRow } from './muscles';
 import type { BottomToTopProfile, SimulationCurve } from './simulator';
-import type { DisciplineProfile } from './types';
+import type { DisciplineProfile, ExerciseBiomechanicsConfig } from './types';
 import {
   estimateOneRmFromVelocity,
   fitLoadVelocityRegression,
@@ -1469,6 +1469,210 @@ export function disciplineLabel(d: DisciplineProfile): string {
 
 export function disciplineColor(d: DisciplineProfile): string {
   return d === 'BODYBUILDING' ? '#22c55e' : d === 'POWERLIFTING' ? '#38bdf8' : '#f59e0b';
+}
+
+// ── MuscleView 4-критериальный 5-звёздочный рейтинг упражнения (все 844 упражнения) ──
+
+export type ExerciseRatingCriterionKey = 'stability' | 'overload' | 'activeRom' | 'resistanceMatch';
+
+export interface ExerciseRatingCriterion {
+  key: ExerciseRatingCriterionKey;
+  score: number;
+  labelRu: string;
+  labelEn: string;
+  rationaleRu: string;
+  rationaleEn: string;
+}
+
+export interface ExerciseBiomechRating {
+  stability: number;
+  overload: number;
+  activeRom: number;
+  resistanceMatch: number;
+  /** Итоговая оценка 1.0–5.0. */
+  overall: number;
+  /** Округление до 0.5 звезды (1.0..5.0) для UI-звёзд. */
+  stars: number;
+  grade: 'S' | 'A' | 'B' | 'C';
+  criteria: ExerciseRatingCriterion[];
+  summaryRu: string;
+  summaryEn: string;
+}
+
+function clampRating(v: number): number {
+  return round1(Math.max(1, Math.min(5, v)));
+}
+
+/**
+ * Детерминированный 4-критериальный рейтинг упражнения (MuscleView-стандарт, 1.0–5.0 ★):
+ * оценивает `stability`, `overload`, `activeRom`, `resistanceMatch` и итоговый балл `overall`
+ * для любого из 844 упражнений каталога (как нативных, так и синтезированных адаптером).
+ */
+export function rateExerciseBiomechanics(config: ExerciseBiomechanicsConfig): ExerciseBiomechRating {
+  const slug = (config.slug || '').toLowerCase();
+  const name = `${config.name_ru || ''} ${config.name_en || ''}`.toLowerCase();
+  const pattern = config.kinematic_model?.pattern ?? 'squat';
+  const loadType = config.load_source?.type ?? 'FREE_WEIGHT';
+
+  const isMachine =
+    loadType === 'LEVER_MACHINE' ||
+    /(machine|smith|hack|pendulum|leg_press|pec_deck|chest_supported|preacher|seated_calf|lever|тренаж)/.test(
+      `${slug} ${name}`,
+    );
+  const isCable =
+    loadType === 'CABLE_PULLEY' || /(cable|pulley|crossover|lat_pulldown|pushdown|блок|кроссовер)/.test(slug);
+  const isDumbbell = /(dumbbell|db_|гантел)/.test(`${slug} ${name}`);
+  const isBodyweight = /(pullup|chinup|dip|pushup|plank|bodyweight|подтяг|отжим|турник|брусь)/.test(`${slug} ${name}`);
+  const isBarbell = loadType === 'FREE_WEIGHT' && !isDumbbell && !isBodyweight && !isMachine && !isCable;
+  const isSupported =
+    isMachine ||
+    /(bench|seated|incline|decline|preacher|chest_supported|lying|prone|supine|сидя|лёжа|скамь)/.test(
+      `${slug} ${name}`,
+    );
+  const isUnilateral =
+    config.kinematic_model?.bilateral === false ||
+    pattern === 'lunge' ||
+    /(single|unilateral|bulgarian|split|one_arm|one_leg|step_up|выпад|одной|болгар)/.test(`${slug} ${name}`);
+  const isBallistic =
+    pattern === 'olympic' || /(snatch|clean|jerk|swing|jump|plyo|рывок|толчок)/.test(`${slug} ${name}`);
+
+  // 1. Stability (внешняя опора и контроль траектории, 1.0–5.0).
+  let stability = 3.6;
+  if (isMachine) stability = 4.8;
+  else if (isCable && isSupported) stability = 4.6;
+  else if (isCable) stability = 4.2;
+  else if (isSupported && !isUnilateral) stability = 4.3;
+  else if (isBarbell && !isBallistic) stability = 3.7;
+  else if (isDumbbell) stability = 3.5;
+  else if (isBodyweight) stability = 3.6;
+  if (isUnilateral) stability -= 0.55;
+  if (isBallistic) stability -= 0.65;
+  if (config.plane_support === 'SAGITTAL' || config.plane_support === 'FRONTAL') stability += 0.1;
+  stability = clampRating(stability);
+
+  // 2. Overload (потенциал прогрессии нагрузки и микрошага, 1.0–5.0).
+  let overload = 3.8;
+  if (isBarbell) overload = 4.8;
+  else if (isMachine) overload = 4.6;
+  else if (isCable) overload = 4.3;
+  else if (isDumbbell) overload = 4.0;
+  else if (isBodyweight) overload = 3.3;
+  if (pattern === 'squat' || pattern === 'hinge' || pattern === 'press' || pattern === 'pull') overload += 0.15;
+  if (pattern === 'isolation' || pattern === 'curl') overload -= 0.2;
+  if (isBallistic) overload -= 0.15;
+  overload = clampRating(overload);
+
+  // 3. Active ROM (активная амплитуда и стимул в растянутой позиции по jointCurves, 1.0–5.0).
+  const curves = config.kinematic_model?.jointCurves ?? [];
+  let maxExcursion = 0;
+  let totalExcursion = 0;
+  for (const c of curves) {
+    if (!c) continue;
+    const exc = Math.abs((c.startDeg ?? 0) - (c.bottomDeg ?? 0));
+    if (exc > maxExcursion) maxExcursion = exc;
+    totalExcursion += exc;
+  }
+  const curveBonus = curves.length > 0 ? Math.min(1.4, maxExcursion / 75 + totalExcursion / 320) : 0.7;
+  const stretchBonus =
+    (config.bb_profile?.smh_fiber_length_threshold ?? 0.7) >= 0.72 ||
+    config.bb_profile?.supports_lengthened_partials ||
+    /(rdl|romanian|incline|overhead|fly|pullover|preacher|bulgarian|deep|deficit|stretch|присед|румын|наклон)/.test(
+      slug,
+    )
+      ? 0.45
+      : 0.15;
+  const activeRom = clampRating(2.9 + curveBonus + stretchBonus);
+
+  // 4. Resistance Match (совпадение профиля сопротивления с кривой силы целевых мышц, 1.0–5.0).
+  let resistanceMatch = 3.7;
+  if (isCable) resistanceMatch = 4.7;
+  else if (isMachine) resistanceMatch = 4.5;
+  else if (pattern === 'hinge' || pattern === 'press') resistanceMatch = 4.1;
+  else if (pattern === 'squat' || pattern === 'lunge') resistanceMatch = 4.0;
+  else if (pattern === 'pull') resistanceMatch = 4.2;
+  else if ((pattern === 'isolation' || pattern === 'curl') && isDumbbell) resistanceMatch = 3.4;
+  else if (isBallistic) resistanceMatch = 3.6;
+  if (config.muscle_bundles?.some((m) => (m.pcsa_weight ?? 0) >= 0.45)) resistanceMatch += 0.15;
+  resistanceMatch = clampRating(resistanceMatch);
+
+  const overall = clampRating((stability + overload + activeRom + resistanceMatch) / 4);
+  const stars = Math.round(overall * 2) / 2;
+  const grade: ExerciseBiomechRating['grade'] =
+    overall >= 4.4 ? 'S' : overall >= 3.8 ? 'A' : overall >= 3.1 ? 'B' : 'C';
+
+  const criteria: ExerciseRatingCriterion[] = [
+    {
+      key: 'stability',
+      score: stability,
+      labelRu: 'Стабильность',
+      labelEn: 'Stability',
+      rationaleRu: isMachine
+        ? 'Фиксированная опора тренажёра снимает лимит стабилизаторов и позволяет приложить максимум усилия.'
+        : isUnilateral
+          ? 'Унилатеральная стойка повышает требования к балансу и стабилизации таза.'
+          : 'Свободный вектор нагрузки требует активного контроля корпуса и траектории.',
+      rationaleEn: isMachine
+        ? 'External machine support removes stability bottlenecks for high target-muscle output.'
+        : isUnilateral
+          ? 'Unilateral stance raises balance and pelvic stabilization demands.'
+          : 'Free-path loading demands active trunk bracing and trajectory control.',
+    },
+    {
+      key: 'overload',
+      score: overload,
+      labelRu: 'Потенциал прогрессии',
+      labelEn: 'Overload Potential',
+      rationaleRu: isBarbell
+        ? 'Штанга обеспечивает точную микропрогрессию и высокий потолок внешнего отягощения.'
+        : isMachine || isCable
+          ? 'Блочная/рычажная система позволяет точно дозировать вес без потери техники.'
+          : 'Ограничивается шагом гантелей или массой тела; требует прогрессии объёма/темпа.',
+      rationaleEn: isBarbell
+        ? 'Barbell loading supports fine micro-loading and a high absolute ceiling.'
+        : isMachine || isCable
+          ? 'Stack/lever loading allows clean incremental progression with minimal setup fatigue.'
+          : 'Bounded by dumbbell steps or bodyweight; progress via tempo, ROM, or added load.',
+    },
+    {
+      key: 'activeRom',
+      score: activeRom,
+      labelRu: 'Активная амплитуда (ROM)',
+      labelEn: 'Active ROM',
+      rationaleRu: `Суммарная угловая экскурсия суставов ~${Math.round(maxExcursion)}° обеспечивает ${activeRom >= 4.2 ? 'глубокий стимул в растянутой позиции (SMH)' : 'контролируемую рабочую амплитуду'}.`,
+      rationaleEn: `Peak joint excursion ~${Math.round(maxExcursion)}° delivers ${activeRom >= 4.2 ? 'strong lengthened-position stimulus (SMH)' : 'controlled working range of motion'}.`,
+    },
+    {
+      key: 'resistanceMatch',
+      score: resistanceMatch,
+      labelRu: 'Профиль сопротивления',
+      labelEn: 'Resistance Match',
+      rationaleRu: isCable
+        ? 'Тросовый вектор держит ровное натяжение по всей дуге без «мёртвых зон» вверху.'
+        : isMachine
+          ? 'Эксцентрик/рычаг тренажёра согласует момент с силовой кривой целевой мышцы.'
+          : 'Гравитационный вектор нагружает преимущественно нижнюю/среднюю часть амплитуды.',
+      rationaleEn: isCable
+        ? 'Cable line of pull maintains consistent tension across the full arc without lockout dead zones.'
+        : isMachine
+          ? 'Cam/lever geometry matches external torque to the target muscle strength curve.'
+          : 'Gravity-aligned moment arm peaks in the stretched/mid portion of the lift.',
+    },
+  ];
+
+  const titleRu = config.name_ru || config.slug;
+  const titleEn = config.name_en || config.slug;
+  return {
+    stability,
+    overload,
+    activeRom,
+    resistanceMatch,
+    overall,
+    stars,
+    grade,
+    criteria,
+    summaryRu: `${titleRu}: рейтинг ${overall}/5.0 (${grade}) — стабильность ${stability}, прогрессия ${overload}, ROM ${activeRom}, профиль ${resistanceMatch}.`,
+    summaryEn: `${titleEn}: rated ${overall}/5.0 (${grade}) — stability ${stability}, overload ${overload}, ROM ${activeRom}, resistance match ${resistanceMatch}.`,
+  };
 }
 
 // ── ББ: индекс Momentum Ratio для VBT-повтора (обёртка) ──

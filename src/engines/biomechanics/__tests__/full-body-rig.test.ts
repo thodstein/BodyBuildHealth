@@ -207,7 +207,7 @@ describe('full-body rig: 35 bones / 107 muscle bundles (anatomy_athlete.glb + ma
     }
   });
 
-  it('equipment_atlas.glb is a valid glTF 2.0 with all 28 apparatus nodes, zero primitives, 0 flipped rigid tris, and <= 11 MB', () => {
+  it('equipment_atlas.glb is a valid glTF 2.0 with all 29 apparatus nodes, zero primitives, 0 flipped rigid tris, and <= 8.5 MB', () => {
     const equipmentGlb = new Uint8Array(readFileSync(EQUIPMENT_PATH));
     expect(validateGlbBufferLayout(equipmentGlb)).toEqual([]);
     const summary = readGlbSummary(equipmentGlb);
@@ -243,6 +243,7 @@ describe('full-body rig: 35 bones / 107 muscle bundles (anatomy_athlete.glb + ma
       'equip_arm_implement',
       'equip_strongman_log',
       'equip_atlas_stone',
+      'equip_flat_utility_bench',
     ];
     for (const nodeName of expectedNodes) {
       expect(summary!.meshNames, `mesh ${nodeName}`).toContain(nodeName);
@@ -256,7 +257,7 @@ describe('full-body rig: 35 bones / 107 muscle bundles (anatomy_athlete.glb + ma
       }
     }
     expect(summary!.primitiveNames).toEqual([]);
-    expect(equipmentGlb.byteLength).toBeLessThanOrEqual(11 * 1024 * 1024);
+    expect(equipmentGlb.byteLength).toBeLessThanOrEqual(8.5 * 1024 * 1024);
     // Проверяем согласованность обхода треугольников (winding) на жёстких/неупрощённых снарядах.
     const binStart =
       20 + equipmentGlb[12] + (equipmentGlb[13] << 8) + (equipmentGlb[14] << 16) + (equipmentGlb[15] << 24) + 8;
@@ -309,6 +310,7 @@ describe('full-body rig: 35 bones / 107 muscle bundles (anatomy_athlete.glb + ma
       'equip_arm_implement',
       'equip_strongman_log',
       'equip_atlas_stone',
+      'equip_flat_utility_bench',
     ]);
     for (const mesh of json.meshes) {
       if (!strictWindingMeshes.has(String(mesh.name))) continue;

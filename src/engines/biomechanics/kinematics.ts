@@ -506,6 +506,74 @@ export function normalizeQuat(q: Quat): Quat {
   return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n };
 }
 
+/** Умножение кватернионов a * b (сначала b, затем a). */
+export function multiplyQuat(a: Quat, b: Quat): Quat {
+  return {
+    x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+    y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+    w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  };
+}
+
+/** Сопряжённый (обратный для единичного) кватернион. */
+export function conjugateQuat(q: Quat): Quat {
+  return { x: -q.x, y: -q.y, z: -q.z, w: q.w };
+}
+
+/**
+ * Разложение кватерниона на Swing и Twist относительно продольной оси кости `twistAxis`
+ * (алгоритм Dobrowolski / Kalidokit): q = swing * twist.
+ * Позволяет ограничивать скручивание (пронация/супинация, аксиальная ротация) независимо от взмаха.
+ */
+export function decomposeSwingTwist(
+  q: Quat,
+  twistAxis: Vec3,
+): { swing: Quat; twist: Quat; twistAngleDeg: number; swingAngleDeg: number } {
+  const qn = normalizeQuat(q);
+  const qCanon: Quat = qn.w < 0 ? { x: -qn.x, y: -qn.y, z: -qn.z, w: -qn.w } : qn;
+  const axis = normalize3(twistAxis);
+  const proj = qCanon.x * axis.x + qCanon.y * axis.y + qCanon.z * axis.z;
+  const twistRaw: Quat = { x: axis.x * proj, y: axis.y * proj, z: axis.z * proj, w: qCanon.w };
+  const twistNorm = Math.hypot(twistRaw.x, twistRaw.y, twistRaw.z, twistRaw.w);
+  const twist: Quat =
+    twistNorm > 1e-8
+      ? {
+          x: twistRaw.x / twistNorm,
+          y: twistRaw.y / twistNorm,
+          z: twistRaw.z / twistNorm,
+          w: twistRaw.w / twistNorm,
+        }
+      : { ...IDENTITY_QUAT };
+  const swing = normalizeQuat(multiplyQuat(qCanon, conjugateQuat(twist)));
+  const twistSign = twist.x * axis.x + twist.y * axis.y + twist.z * axis.z >= 0 ? 1 : -1;
+  const twistSin = Math.hypot(twist.x, twist.y, twist.z);
+  const twistAngleDeg = twistSign * radToDeg(2 * Math.atan2(twistSin, Math.abs(twist.w)));
+  const swingSin = Math.hypot(swing.x, swing.y, swing.z);
+  const swingAngleDeg = radToDeg(2 * Math.atan2(swingSin, Math.abs(swing.w)));
+  return { swing, twist, twistAngleDeg, swingAngleDeg };
+}
+
+/** Ограничивает скручивание (twist) вокруг `twistAxis` диапазоном [minDeg, maxDeg]. */
+export function clampTwistAngle(q: Quat, twistAxis: Vec3, minDeg: number, maxDeg: number): Quat {
+  const lo = Math.min(minDeg, maxDeg);
+  const hi = Math.max(minDeg, maxDeg);
+  const { swing, twistAngleDeg } = decomposeSwingTwist(q, twistAxis);
+  if (twistAngleDeg >= lo && twistAngleDeg <= hi) return normalizeQuat(q);
+  const clamped = clamp(twistAngleDeg, lo, hi);
+  const clampedTwist = quatFromAxisAngle(twistAxis, degToRad(clamped));
+  return normalizeQuat(multiplyQuat(swing, clampedTwist));
+}
+
+/** Ограничивает угол взмаха (swing) кости до `maxSwingDeg` с сохранением допустимого twist. */
+export function clampSwingAngle(q: Quat, twistAxis: Vec3, maxSwingDeg: number): Quat {
+  const limit = clamp(maxSwingDeg, 0, 180);
+  const { swing, twist, swingAngleDeg } = decomposeSwingTwist(q, twistAxis);
+  if (swingAngleDeg <= limit || swingAngleDeg < 1e-6) return normalizeQuat(q);
+  const clampedSwing = slerp(IDENTITY_QUAT, swing, limit / swingAngleDeg);
+  return normalizeQuat(multiplyQuat(clampedSwing, twist));
+}
+
 /** SLERP между кватернионами (кратчайшая дуга). */
 export function slerp(qa: Quat, qb: Quat, t: number): Quat {
   const a = normalizeQuat(qa);
@@ -727,19 +795,213 @@ export function estimateRootOffsetModel(
   };
 }
 
-/** SLERP-сглаживание набора кватернионов суставов. */
+export interface JointRomClampRule {
+  maxSwingDeg: number;
+  twistMinDeg: number;
+  twistMaxDeg: number;
+  twistAxis: Vec3;
+}
+
+/**
+ * Анатомические пределы swing/twist для всех костей Humanoid-рига (Kalidokit-класс):
+ * предотвращают противоестественное выворачивание/перекручивание костей на шумном видео.
+ */
+export const ANATOMICAL_BONE_ROM_LIMITS: Readonly<Record<string, JointRomClampRule>> = {
+  Hips: { maxSwingDeg: 65, twistMinDeg: -45, twistMaxDeg: 45, twistAxis: { x: 0, y: 1, z: 0 } },
+  Spine: { maxSwingDeg: 85, twistMinDeg: -40, twistMaxDeg: 40, twistAxis: { x: 0, y: 1, z: 0 } },
+  Chest: { maxSwingDeg: 60, twistMinDeg: -45, twistMaxDeg: 45, twistAxis: { x: 0, y: 1, z: 0 } },
+  Neck: { maxSwingDeg: 65, twistMinDeg: -70, twistMaxDeg: 70, twistAxis: { x: 0, y: 1, z: 0 } },
+  LeftUpperArm: { maxSwingDeg: 175, twistMinDeg: -85, twistMaxDeg: 95, twistAxis: { x: 0, y: -1, z: 0 } },
+  RightUpperArm: { maxSwingDeg: 175, twistMinDeg: -95, twistMaxDeg: 85, twistAxis: { x: 0, y: -1, z: 0 } },
+  LeftForearm: { maxSwingDeg: 165, twistMinDeg: -85, twistMaxDeg: 85, twistAxis: { x: 0, y: -1, z: 0 } },
+  RightForearm: { maxSwingDeg: 165, twistMinDeg: -85, twistMaxDeg: 85, twistAxis: { x: 0, y: -1, z: 0 } },
+  LeftUpperLeg: { maxSwingDeg: 145, twistMinDeg: -45, twistMaxDeg: 50, twistAxis: { x: 0, y: -1, z: 0 } },
+  RightUpperLeg: { maxSwingDeg: 145, twistMinDeg: -50, twistMaxDeg: 45, twistAxis: { x: 0, y: -1, z: 0 } },
+  LeftLowerLeg: { maxSwingDeg: 160, twistMinDeg: -25, twistMaxDeg: 25, twistAxis: { x: 0, y: -1, z: 0 } },
+  RightLowerLeg: { maxSwingDeg: 160, twistMinDeg: -25, twistMaxDeg: 25, twistAxis: { x: 0, y: -1, z: 0 } },
+  LeftFoot: { maxSwingDeg: 85, twistMinDeg: -30, twistMaxDeg: 30, twistAxis: { x: 0, y: 0, z: 1 } },
+  RightFoot: { maxSwingDeg: 85, twistMinDeg: -30, twistMaxDeg: 30, twistAxis: { x: 0, y: 0, z: 1 } },
+};
+
+/** SLERP-сглаживание набора кватернионов суставов (Map). */
 export function smoothJointQuaternions(
   prev: Map<string, Quat> | undefined,
   next: Map<string, Quat>,
   alpha = 0.35,
 ): Map<string, Quat> {
   if (!prev) return new Map(next);
+  const t = clamp(alpha, 0, 1);
   const out = new Map<string, Quat>();
   for (const [name, q] of next) {
     const p = prev.get(name);
-    out.set(name, p ? slerp(p, q, clamp(alpha, 0, 1)) : q);
+    out.set(name, p ? slerp(p, q, t) : normalizeQuat(q));
   }
   return out;
+}
+
+/**
+ * Универсальное SLERP-сглаживание ретаргета для `Map<string, Quat>` ИЛИ `Record<string, Quat>`.
+ * Безопасно для 30/60/120 FPS потоков: кратчайшая дуга, гарантированные unit-кватернионы.
+ */
+export function smoothRetargetQuaternions(
+  prev: Map<string, Quat> | null | undefined,
+  next: Map<string, Quat>,
+  alpha?: number,
+): Map<string, Quat>;
+export function smoothRetargetQuaternions(
+  prev: Record<string, Quat> | null | undefined,
+  next: Record<string, Quat>,
+  alpha?: number,
+): Record<string, Quat>;
+export function smoothRetargetQuaternions(
+  prev: Map<string, Quat> | Record<string, Quat> | null | undefined,
+  next: Map<string, Quat> | Record<string, Quat>,
+  alpha = 0.35,
+): Map<string, Quat> | Record<string, Quat> {
+  const t = clamp(alpha, 0, 1);
+  if (next instanceof Map) {
+    const prevMap = prev instanceof Map ? prev : prev ? new Map<string, Quat>(Object.entries(prev)) : undefined;
+    return smoothJointQuaternions(prevMap, next, t);
+  }
+  const out: Record<string, Quat> = {};
+  for (const [name, q] of Object.entries(next)) {
+    const p = prev instanceof Map ? prev.get(name) : prev?.[name];
+    out[name] = p ? slerp(p, q, t) : normalizeQuat(q);
+  }
+  return out;
+}
+
+export interface WorldRigRetargetResult {
+  quaternions: Map<string, Quat>;
+  record: Record<string, Quat>;
+  rootOffset: Vec3;
+  clampedBones: string[];
+  forearmTwistDeg: { left: number; right: number };
+}
+
+/**
+ * Kalidokit-класс 3D ретаргетинга world_landmarks → Humanoid/GLB риг:
+ *  - автоматическое приведение MediaPipe world_landmarks к локальному базису модели (если coords !== 'MODEL');
+ *  - swing-twist декомпозиция + строгий анатомический ROM clamping на КАЖДОЙ кости (`ANATOMICAL_BONE_ROM_LIMITS`);
+ *  - пронация/супинация предплечья по треугольнику wrist–index–pinky (при видимости кисти);
+ *  - опциональное SLERP-сглаживание с предыдущим кадром и оценка смещения таза над полом.
+ */
+export function retargetWorldLandmarksToRig(
+  worldLandmarks: PoseLandmark[],
+  opts: RetargetOptions & {
+    anthropometry?: Anthropometry;
+    prevRootOffset?: Vec3 | null;
+    clampAllJoints?: boolean;
+  } = {},
+): WorldRigRetargetResult {
+  const modelLandmarks = opts.coords === 'MODEL' ? worldLandmarks : modelLandmarksFromWorld(worldLandmarks);
+  const base = retargetPoseToQuaternions(modelLandmarks, {
+    ...opts,
+    coords: 'MODEL',
+    previous: undefined,
+  });
+
+  // Вычисляем пронацию/супинацию предплечья по нормали кисти (wrist→index × wrist→pinky), если кисть видна.
+  const computeForearmTwist = (
+    elbowIdx: number,
+    wristIdx: number,
+    indexIdx: number,
+    pinkyIdx: number,
+    sideSign: number,
+  ): number => {
+    const elbow = modelLandmarks?.[elbowIdx];
+    const wrist = modelLandmarks?.[wristIdx];
+    const idx = modelLandmarks?.[indexIdx];
+    const pinky = modelLandmarks?.[pinkyIdx];
+    if (!elbow || !wrist || !idx || !pinky) return 0;
+    if ((idx.visibility ?? 1) < 0.35 || (pinky.visibility ?? 1) < 0.35) return 0;
+    const armAxis = sub3(wrist, elbow);
+    const vIdx = sub3(idx, wrist);
+    const vPnk = sub3(pinky, wrist);
+    if (norm3(armAxis) < 1e-4 || norm3(vIdx) < 1e-4 || norm3(vPnk) < 1e-4) return 0;
+    const axisN = normalize3(armAxis);
+    const palmNormal = cross3(vIdx, vPnk);
+    if (norm3(palmNormal) < 1e-5) return 0;
+    // Проецируем вектор от мизинца к указательному на плоскость, перпендикулярную предплечью.
+    const across = sub3(idx, pinky);
+    const acrossProj = sub3(across, scale3(axisN, dot3(across, axisN)));
+    if (norm3(acrossProj) < 1e-5) return 0;
+    const acrossN = normalize3(acrossProj);
+    const refForward: Vec3 = { x: 0, y: 0, z: 1 };
+    const refProj = sub3(refForward, scale3(axisN, dot3(refForward, axisN)));
+    const refN = norm3(refProj) > 1e-5 ? normalize3(refProj) : { x: 1, y: 0, z: 0 };
+    const sinVal = dot3(cross3(refN, acrossN), axisN);
+    const cosVal = clamp(dot3(refN, acrossN), -1, 1);
+    return clamp(sideSign * radToDeg(Math.atan2(sinVal, cosVal)), -85, 85);
+  };
+
+  const leftTwist = computeForearmTwist(MP.LEFT_ELBOW, MP.LEFT_WRIST, MP.LEFT_INDEX, MP.LEFT_PINKY, 1);
+  const rightTwist = computeForearmTwist(MP.RIGHT_ELBOW, MP.RIGHT_WRIST, MP.RIGHT_INDEX, MP.RIGHT_PINKY, -1);
+
+  if (Math.abs(leftTwist) > 1 && base.has('LeftForearm')) {
+    const q = base.get('LeftForearm') as Quat;
+    base.set(
+      'LeftForearm',
+      normalizeQuat(multiplyQuat(q, quatFromAxisAngle({ x: 0, y: -1, z: 0 }, degToRad(leftTwist)))),
+    );
+  }
+  if (Math.abs(rightTwist) > 1 && base.has('RightForearm')) {
+    const q = base.get('RightForearm') as Quat;
+    base.set(
+      'RightForearm',
+      normalizeQuat(multiplyQuat(q, quatFromAxisAngle({ x: 0, y: -1, z: 0 }, degToRad(rightTwist)))),
+    );
+  }
+
+  // Swing-twist ROM clamping на каждой кости рига.
+  const clampedBones: string[] = [];
+  if (opts.clampAllJoints !== false) {
+    for (const [name, q] of base) {
+      const rule = ANATOMICAL_BONE_ROM_LIMITS[name];
+      if (!rule) continue;
+      const before = decomposeSwingTwist(q, rule.twistAxis);
+      const needsClamp =
+        before.swingAngleDeg > rule.maxSwingDeg + 0.25 ||
+        before.twistAngleDeg < rule.twistMinDeg - 0.25 ||
+        before.twistAngleDeg > rule.twistMaxDeg + 0.25;
+      if (needsClamp) {
+        const swingFixed = clampSwingAngle(q, rule.twistAxis, rule.maxSwingDeg);
+        const bothFixed = clampTwistAngle(swingFixed, rule.twistAxis, rule.twistMinDeg, rule.twistMaxDeg);
+        base.set(name, bothFixed);
+        clampedBones.push(name);
+      }
+    }
+  }
+
+  const smoothed = opts.previous ? smoothRetargetQuaternions(opts.previous, base, opts.smooth ?? 0.35) : base;
+  const record: Record<string, Quat> = {};
+  for (const [k, v] of smoothed) record[k] = v;
+
+  const fallbackAnthro: Anthropometry = opts.anthropometry ?? {
+    heightCm: 178,
+    bodyWeightKg: 80,
+    sex: 'MALE',
+    thighCm: 44,
+    shankCm: 43,
+    torsoCm: 52,
+    upperArmCm: 33,
+    forearmCm: 27,
+    footLengthCm: 27,
+  };
+  const rootOffset = estimateRootOffsetModel(
+    modelLandmarks,
+    fallbackAnthro,
+    opts.prevRootOffset ?? null,
+    opts.smooth ?? 0.35,
+  );
+
+  return {
+    quaternions: smoothed,
+    record,
+    rootOffset,
+    clampedBones,
+    forearmTwistDeg: { left: round2(leftTwist), right: round2(rightTwist) },
+  };
 }
 
 /**

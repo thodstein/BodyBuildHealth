@@ -54,6 +54,11 @@ vi.mock('three/examples/jsm/controls/OrbitControls.js', () => {
       this.y = y;
       this.z = z;
     }
+    clone() {
+      const t = new FakeTarget();
+      t.set(this.x, this.y, this.z);
+      return t;
+    }
   }
   return {
     OrbitControls: class {
@@ -66,6 +71,8 @@ vi.mock('three/examples/jsm/controls/OrbitControls.js', () => {
       maxPolarAngle = 0;
       enabled = true;
       constructor(_camera: unknown, _domElement: unknown) {}
+      addEventListener() {}
+      removeEventListener() {}
       update() {}
       dispose() {}
     },
@@ -285,6 +292,58 @@ describe('Biomechanics3DView — RU/EN (итерация 15)', () => {
         loadSourceType="LEVER_MACHINE"
         pulleyOriginCm={{ x: 60, y: 180 }}
         footCop6={{ heelL: 0.48, heelR: 0.5, meta1L: 0.3, meta1R: 0.32, meta5L: 0.22, meta5R: 0.18 }}
+      />,
+    );
+    expect(screen.getByTestId('biomech-3d-hud')).toBeTruthy();
+  });
+
+  it('Wave 3: принимает isolateSelected, peelSuperficial, flat utility bench (hip_thrust / dumbbell_one_arm_row) и arm_implement без ошибок', () => {
+    const sim = makeSimulation();
+    const { rerender } = render(
+      <Biomechanics3DView
+        simulation={sim}
+        renderMode="MUSCLES_3D_PBR"
+        layerDepth={1}
+        showForces={false}
+        showTrajectory={false}
+        showGhost={false}
+        exerciseSlug="hip_thrust_barbell"
+        selectedBundleId="gluteus_maximus_superior"
+        isolateSelected={true}
+        peelSuperficial={true}
+      />,
+    );
+    expect(screen.getByTestId('biomech-3d-selected').textContent).toContain('gluteus_maximus_superior');
+
+    // Смена на Rolling Thunder (+X 3/4 авто-кадрирование) и тягу гантели одной рукой с плоской скамьёй.
+    rerender(
+      <Biomechanics3DView
+        simulation={sim}
+        renderMode="MUSCLES_3D_PBR"
+        layerDepth={2}
+        showForces={false}
+        showTrajectory={false}
+        showGhost={false}
+        exerciseSlug="rolling_thunder_lift"
+        equipmentArchetype="arm_implement"
+        cameraPreset="SAGITTAL_LEFT"
+        isolateSelected={false}
+        peelSuperficial={false}
+      />,
+    );
+    expect(screen.getByTestId('biomech-3d-hud')).toBeTruthy();
+
+    rerender(
+      <Biomechanics3DView
+        simulation={sim}
+        renderMode="MUSCLES_3D_PBR"
+        layerDepth={2}
+        showForces={false}
+        showTrajectory={false}
+        showGhost={false}
+        exerciseSlug="dumbbell_one_arm_row"
+        equipmentArchetype="dumbbell_free"
+        cameraPreset="THREE_QUARTER"
       />,
     );
     expect(screen.getByTestId('biomech-3d-hud')).toBeTruthy();

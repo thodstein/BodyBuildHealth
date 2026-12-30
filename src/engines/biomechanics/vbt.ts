@@ -4,7 +4,7 @@
  * темп по фазам, Sticking Point, мощность Вт/Вт·кг, Velocity Loss, RIR и «1ПМ дня» (LVP).
  */
 import { GRAVITY } from './anthropometry';
-import { oneEuroFilterSeries, savitzkyGolayDerivatives } from './filters';
+import { nonUniformSavitzkyGolayDerivatives, oneEuroFilterSeries, type OneEuroConfig } from './filters';
 
 export interface VbtSample {
   /** Аппаратный PTS кадра, мс. */
@@ -82,6 +82,10 @@ export interface VbtOptions {
   exerciseSlug?: string;
   /** Точки load–velocity разминочных подходов для индивидуального LVP-1ПМ. */
   lvpPoints?: LvpPoint[];
+  /** Опциональная предварительная фильтрация One Euro (по умолчанию используется безынерционный VFR Савицкий–Голей). */
+  oneEuroConfig?: OneEuroConfig | false;
+  /** Полуширина окна неравномерного VFR Савицкого–Голея (кадров в каждую сторону). */
+  sgHalfWindow?: number;
 }
 
 /** Минимальная пороговая скорость (MVT) по типу упражнения, м/с. */
@@ -118,13 +122,18 @@ export function analyzeVbt(samples: VbtSample[], opts: VbtOptions): VbtSummary {
   const ys = sorted.map((s) => s.yCm);
   const medDt = medianDtMs(sorted.map((s) => s.tMs));
   const fps = 1000 / Math.max(1, medDt);
-  // Частота среза One Euro адаптируется к частоте кадров и скорости движения.
-  const fx = oneEuroFilterSeries(xs, tSec, { minCutoff: 1.2, beta: 0.02, dCutoff: 1.0 });
-  const fy = oneEuroFilterSeries(ys, tSec, { minCutoff: 1.2, beta: 0.02, dCutoff: 1.0 });
+  // Безынерционный неравномерный VFR Савицкий–Голей по реальным PTS (DoD-9 ≤ 1.5% на 30/60/120 FPS).
+  // При явном запросе (например, экстремально шумный веб-поток) допустим предварительный One Euro.
+  const srcX = opts.oneEuroConfig ? oneEuroFilterSeries(xs, tSec, opts.oneEuroConfig) : xs;
+  const srcY = opts.oneEuroConfig ? oneEuroFilterSeries(ys, tSec, opts.oneEuroConfig) : ys;
+  const adaptiveHalfW = fps >= 95 ? 5 : fps >= 48 ? 4 : 3;
+  const halfW = Math.max(
+    1,
+    Math.min(Math.max(1, Math.floor((sorted.length - 1) / 2)), opts.sgHalfWindow ?? adaptiveHalfW),
+  );
   // Для траектории по кадрам: производные в см/с → м/с.
-  const dy = savitzkyGolayDerivatives(tSec, fy, 7, 2);
-  const dx = savitzkyGolayDerivatives(tSec, fx, 7, 2);
-  void fps;
+  const dy = nonUniformSavitzkyGolayDerivatives(tSec, srcY, halfW, 2);
+  const dx = nonUniformSavitzkyGolayDerivatives(tSec, srcX, halfW, 2);
 
   const frames: VbtProcessedFrame[] = dy.map((p, i) => {
     const vy = p.velocity / 100;
@@ -136,8 +145,8 @@ export function analyzeVbt(samples: VbtSample[], opts: VbtOptions): VbtSummary {
     return {
       tMs: sorted[i].tMs,
       dtMs,
-      xCm: fx[i],
-      yCm: fy[i],
+      xCm: dx[i]?.value ?? srcX[i],
+      yCm: p.value,
       vxMps: vx,
       vyMps: vy,
       axMps2: dx[i]?.acceleration ? dx[i].acceleration / 100 : 0,
@@ -194,8 +203,19 @@ export function analyzeVbt(samples: VbtSample[], opts: VbtOptions): VbtSummary {
     }
   }
 
-  // Отбрасываем очень короткие шумовые «повторы» (<80 мс концентрики).
-  const filtered = rawReps.filter((r) => frames[r.endIdx].tMs - frames[r.bottomIdx].tMs >= 80);
+  // Отбрасываем очень короткие шумовые «повторы» (<80 мс концентрики или <3 см вертикального хода).
+  const filtered = rawReps.filter((r) => {
+    const durMs = frames[r.endIdx].tMs - frames[r.bottomIdx].tMs;
+    if (durMs < 80) return false;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let k = r.bottomIdx; k <= r.endIdx; k++) {
+      const y = frames[k].yCm;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    return maxY - minY >= 3.0;
+  });
 
   const reps: VbtRep[] = [];
   const firstY = frames[0]?.yCm ?? 0;

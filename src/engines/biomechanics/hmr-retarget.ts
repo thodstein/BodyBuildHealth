@@ -50,11 +50,14 @@ export type HmrQuat = [number, number, number, number];
 
 /**
  * Внешняя поза для живого рига HMR: локальные rest-кватернионы костей по именам узлов GLB
- * (x, y, z, w) + необязательная локальная позиция таза (метры, относительно root).
+ * (x, y, z, w) + необязательная локальная позиция таза (метры, относительно root)
+ * и опциональный кватернион наклона/ротации таза `pelvisRotation`.
  */
 export interface HmrExternalPose {
   quaternions: Record<string, HmrQuat>;
   pelvisPosition?: [number, number, number];
+  /** Наклон/ротация таза (unit-кватернион, identity на нейтральном кадре). */
+  pelvisRotation?: HmrQuat;
 }
 
 // ── Константы rest-позиций HMR v1.2.0 (CC BY 4.0) ────────────────────────────
@@ -630,6 +633,127 @@ function resolveParentWorld(bone: string, worldQ: ReadonlyMap<string, HmrQuat>):
   return (cur && worldQ.get(cur)) || IDENTITY_QUAT;
 }
 
+function clampHmr(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function safeUnitQuat(q: HmrQuat): HmrQuat {
+  return normalizeQuat(q) ?? IDENTITY_QUAT;
+}
+
+function quatFromAxisAngleHmr(axis: Vec3Tuple, angleRad: number): HmrQuat {
+  const n = normalize3(axis);
+  if (!n || !Number.isFinite(angleRad) || Math.abs(angleRad) < 1e-9) return IDENTITY_QUAT;
+  const half = angleRad * 0.5;
+  const s = Math.sin(half);
+  return safeUnitQuat([n[0] * s, n[1] * s, n[2] * s, Math.cos(half)]);
+}
+
+function slerpHmrQuat(a: HmrQuat, b: HmrQuat, t: number): HmrQuat {
+  const qa = safeUnitQuat(a);
+  let qb = safeUnitQuat(b);
+  let cos = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
+  if (cos < 0) {
+    qb = [-qb[0], -qb[1], -qb[2], -qb[3]];
+    cos = -cos;
+  }
+  const alpha = clampHmr(t, 0, 1);
+  if (cos > 0.9995) {
+    return safeUnitQuat([
+      qa[0] + (qb[0] - qa[0]) * alpha,
+      qa[1] + (qb[1] - qa[1]) * alpha,
+      qa[2] + (qb[2] - qa[2]) * alpha,
+      qa[3] + (qb[3] - qa[3]) * alpha,
+    ]);
+  }
+  const theta = Math.acos(clampHmr(cos, -1, 1));
+  const sinT = Math.sin(theta);
+  const wa = Math.sin((1 - alpha) * theta) / sinT;
+  const wb = Math.sin(alpha * theta) / sinT;
+  return safeUnitQuat([
+    qa[0] * wa + qb[0] * wb,
+    qa[1] * wa + qb[1] * wb,
+    qa[2] * wa + qb[2] * wb,
+    qa[3] * wa + qb[3] * wb,
+  ]);
+}
+
+function findJointAngleDeg(
+  frame: FullBodyFrame,
+  joint: string,
+  side: 'LEFT' | 'RIGHT' | 'MIDLINE' | 'ANY',
+  dofFilter?: string,
+): number | null {
+  if (!Array.isArray(frame.joints)) return null;
+  for (const row of frame.joints) {
+    if (!row || row.joint !== joint || !row.specified) continue;
+    if (side !== 'ANY' && row.side !== side) continue;
+    if (dofFilter && row.dof !== dofFilter) continue;
+    if (typeof row.angleDeg === 'number' && Number.isFinite(row.angleDeg)) return row.angleDeg;
+  }
+  return null;
+}
+
+/**
+ * Вычисляет локальный кватернион наклона/ротации таза (anterior/posterior tilt, obliquity, axial yaw)
+ * по углам SACROILIAC / LUMBAR и асимметрии HIP L/R. На нейтральном кадре строго identity.
+ */
+function computePelvisRotation(frame: FullBodyFrame, store: FramePointStore): HmrQuat {
+  const hipL = pickPoint(store, 'HIP', 'LEFT');
+  const hipR = pickPoint(store, 'HIP', 'RIGHT');
+  const siPitchDeg = findJointAngleDeg(frame, 'SACROILIAC', 'ANY') ?? 0;
+  let rollRad = 0;
+  let yawRad = 0;
+  if (hipL && hipR) {
+    const dx = hipL[0] - hipR[0]; // +X left в HMR
+    const dy = hipL[1] - hipR[1];
+    const dz = hipL[2] - hipR[2];
+    const width = Math.hypot(dx, dz);
+    if (width > 1e-4) {
+      rollRad = clampHmr(Math.atan2(dy, width), (-20 * Math.PI) / 180, (20 * Math.PI) / 180);
+      yawRad = clampHmr(Math.atan2(dz, Math.max(1e-4, Math.abs(dx))), (-35 * Math.PI) / 180, (35 * Math.PI) / 180);
+    }
+  }
+  const pitchRad = clampHmr((siPitchDeg * Math.PI) / 180, (-35 * Math.PI) / 180, (35 * Math.PI) / 180);
+  if (Math.abs(pitchRad) < 1e-6 && Math.abs(rollRad) < 1e-6 && Math.abs(yawRad) < 1e-6) return IDENTITY_QUAT;
+  const qPitch = quatFromAxisAngleHmr([1, 0, 0], pitchRad);
+  const qYaw = quatFromAxisAngleHmr([0, 1, 0], yawRad);
+  const qRoll = quatFromAxisAngleHmr([0, 0, 1], rollRad);
+  return safeUnitQuat(quatMul(qYaw, quatMul(qPitch, qRoll)));
+}
+
+/** SLERP-сглаживание живой позы 118-костного рига HMR между кадрами. */
+export function smoothHmrPose(
+  prev: HmrExternalPose | null | undefined,
+  next: HmrExternalPose,
+  alpha = 0.35,
+): HmrExternalPose {
+  if (!prev) return next;
+  const t = clampHmr(alpha, 0, 1);
+  const quaternions: Record<string, HmrQuat> = {};
+  for (const [bone, q] of Object.entries(next.quaternions)) {
+    const p = prev.quaternions[bone];
+    quaternions[bone] = p ? slerpHmrQuat(p, q, t) : safeUnitQuat(q);
+  }
+  let pelvisPosition = next.pelvisPosition;
+  if (prev.pelvisPosition && next.pelvisPosition) {
+    pelvisPosition = [
+      prev.pelvisPosition[0] + (next.pelvisPosition[0] - prev.pelvisPosition[0]) * t,
+      prev.pelvisPosition[1] + (next.pelvisPosition[1] - prev.pelvisPosition[1]) * t,
+      prev.pelvisPosition[2] + (next.pelvisPosition[2] - prev.pelvisPosition[2]) * t,
+    ];
+  }
+  const pelvisRotation =
+    prev.pelvisRotation && next.pelvisRotation
+      ? slerpHmrQuat(prev.pelvisRotation, next.pelvisRotation, t)
+      : next.pelvisRotation;
+  return {
+    quaternions,
+    ...(pelvisPosition ? { pelvisPosition } : {}),
+    ...(pelvisRotation ? { pelvisRotation } : {}),
+  };
+}
+
 function applyAimBone(
   bone: string,
   restDir: Vec3Read,
@@ -731,6 +855,33 @@ export function retargetFullBodyFrameToHmr(
       quaternions,
       worldQ,
     );
+
+    // Лопаточно-плечевой ритм 2:1 (Inman/Codman): если SCAPULOTHORACIC не задан явно в спеке,
+    // а плечо отведено/поднято выше 30°, добавляем анатомическое вращение лопатки и ключицы.
+    const explicitScap = findJointAngleDeg(frame, 'SCAPULOTHORACIC', side);
+    if (explicitScap === null) {
+      const shAbd = findJointAngleDeg(frame, 'SHOULDER', side, 'abduction_adduction') ?? 0;
+      const shFlex = findJointAngleDeg(frame, 'SHOULDER', side, 'flexion_extension') ?? 0;
+      const elevDeg = Math.max(Math.abs(shAbd), Math.abs(shFlex));
+      if (elevDeg > 30) {
+        const stRad = clampHmr((((elevDeg - 30) / 3) * Math.PI) / 180, 0, (50 * Math.PI) / 180);
+        const sideSign = side === 'LEFT' ? 1 : -1;
+        const girdleKey = `girdle_${suffix}`;
+        const scapKey = `scapula_${suffix}`;
+        const qGirdle = quaternions[girdleKey];
+        if (qGirdle) {
+          const girdleMod = quatFromAxisAngleHmr([0, 0, sideSign], stRad * 0.35);
+          quaternions[girdleKey] = safeUnitQuat(quatMul(qGirdle, girdleMod));
+          worldQ.set(girdleKey, safeUnitQuat(quatMul(worldQ.get(girdleKey) ?? IDENTITY_QUAT, girdleMod)));
+        }
+        const qScap = quaternions[scapKey];
+        if (qScap) {
+          const scapMod = quatFromAxisAngleHmr([0, 0, sideSign], stRad * 0.65);
+          quaternions[scapKey] = safeUnitQuat(quatMul(qScap, scapMod));
+          worldQ.set(scapKey, safeUnitQuat(quatMul(worldQ.get(scapKey) ?? IDENTITY_QUAT, scapMod)));
+        }
+      }
+    }
   }
 
   // Конечности (L/R): плечо/локоть/кисть, пальцы кисти и ТБС/колено/стопа/пальцы ног.
@@ -750,6 +901,21 @@ export function retargetFullBodyFrameToHmr(
       worldQ,
     );
     applyAimBone(`forearm_${suffix}`, mirror(REST_DIR_LIMB.forearm), dirBetween(elbow, wrist), quaternions, worldQ);
+
+    // Пронация/супинация предплечья (PROXIMAL_RADIOULNAR / DISTAL_RADIOULNAR): скручивание
+    // вокруг продольной оси предплечья с анатомическим клампом ±85° (на нейтральном кадре = 0°).
+    const pronDeg =
+      findJointAngleDeg(frame, 'PROXIMAL_RADIOULNAR', side) ?? findJointAngleDeg(frame, 'DISTAL_RADIOULNAR', side);
+    const forearmKey = `forearm_${suffix}`;
+    if (pronDeg !== null && Math.abs(pronDeg) > 1e-4 && quaternions[forearmKey]) {
+      const clampedRad = (clampHmr(pronDeg, -85, 85) * Math.PI) / 180;
+      const sideSign = side === 'LEFT' ? 1 : -1;
+      const twistAxis = mirror(REST_DIR_LIMB.forearm);
+      const qTwist = quatFromAxisAngleHmr(twistAxis, sideSign * clampedRad);
+      quaternions[forearmKey] = safeUnitQuat(quatMul(quaternions[forearmKey], qTwist));
+      worldQ.set(forearmKey, safeUnitQuat(quatMul(worldQ.get(forearmKey) ?? IDENTITY_QUAT, qTwist)));
+    }
+
     applyAimBone(`hand_${suffix}`, mirror(REST_DIR_LIMB.hand), dirBetween(wrist, fingerMcp), quaternions, worldQ);
 
     // Пальцы кисти: все 4 пальца идут по одной линии кадра (FINGER_MCP→FINGER_PIP→FINGER_DIP);
@@ -781,7 +947,13 @@ export function retargetFullBodyFrameToHmr(
 
   if (Object.keys(quaternions).length === 0) return null;
   const pelvisPosition = computePelvisPosition(store, anthropometry);
-  return pelvisPosition ? { quaternions, pelvisPosition } : { quaternions };
+  const pelvisRotation = computePelvisRotation(frame, store);
+  const hasPelvisRot = quatAngleDeg(pelvisRotation) > 1e-4;
+  return {
+    quaternions,
+    ...(pelvisPosition ? { pelvisPosition } : {}),
+    ...(hasPelvisRot ? { pelvisRotation } : {}),
+  };
 }
 
 /**

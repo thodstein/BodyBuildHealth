@@ -1627,3 +1627,385 @@ export function drawPoseOverlay(ctx: CanvasRenderingContext2D, opts: PoseOverlay
     ctx.restore();
   }
 }
+
+// ── Wave 3 Burn-In Discipline HUD & Side-by-Side Export Canvas Helpers ────────
+
+export interface DisciplineHudOverlayOptions {
+  width: number;
+  height: number;
+  sourceSize?: OverlaySourceSize | null;
+  mirrorX?: boolean;
+  uiScale?: number;
+  locale?: Locale;
+  /** Нормированная траектория грифа (0..1) для BB SMH-зоны / WL 5-фазной S-кривой. */
+  barTrail?: ReadonlyArray<OverlayPoint | null | undefined> | null;
+  bb?: {
+    smhIndex?: number | null;
+    turnaroundMode?: string | null;
+    momentumPct?: number | null;
+    effectiveTutSec?: number | null;
+    sfr?: number | null;
+  } | null;
+  pl?: {
+    lights: readonly [boolean, boolean, boolean];
+    verdict?: string | null;
+    violationRu?: string | null;
+    violationEn?: string | null;
+    parallelNormY?: number | null;
+    belowParallel?: boolean | null;
+  } | null;
+  wl?: {
+    phases?: ReadonlyArray<WlPhaseSegment> | null;
+    barLoopCm?: number | null;
+    peakHeightPct?: number | null;
+    catchDropCm?: number | null;
+    powerWPerKg?: number | null;
+  } | null;
+}
+
+/**
+ * Отрисовка про-оверлея дисциплины (3 огня IPF/WRPF, 5-фазная S-кривая ТА, SMH-зона ББ)
+ * на Canvas 2D поверх кадра для burn-in экспорта. Чистая детерминированная функция.
+ */
+export function drawDisciplineHudOverlay(ctx: CanvasRenderingContext2D, opts: DisciplineHudOverlayOptions): void {
+  const locale: Locale = opts.locale ?? 'ru';
+  const width = Number.isFinite(opts.width) && opts.width > 0 ? opts.width : 640;
+  const height = Number.isFinite(opts.height) && opts.height > 0 ? opts.height : 360;
+  const ui =
+    typeof opts.uiScale === 'number' && Number.isFinite(opts.uiScale) && opts.uiScale > 0
+      ? opts.uiScale
+      : Math.max(1, Math.min(1.6, Math.max(width, height) / 720));
+  const sourceW = opts.sourceSize && opts.sourceSize.width > 0 ? opts.sourceSize.width : width;
+  const sourceH = opts.sourceSize && opts.sourceSize.height > 0 ? opts.sourceSize.height : height;
+  const fit = containFitRect(width, height, sourceW, sourceH);
+  const mirror = !!opts.mirrorX;
+  const mapX = (nx: number) => fit.x + (mirror ? 1 - nx : nx) * fit.w;
+  const mapY = (ny: number) => fit.y + ny * fit.h;
+  const fontFamily = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  const margin = Math.max(8, Math.round(10 * ui));
+
+  const trailPts: Array<OverlayPoint | null> = Array.isArray(opts.barTrail)
+    ? opts.barTrail.map((p) =>
+        p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: mapX(p.x), y: mapY(p.y) } : null,
+      )
+    : [];
+  const validTrail = trailPts.filter((p): p is OverlayPoint => p !== null);
+
+  ctx.save();
+  try {
+    // ── BB: SMH Stretch Zone & HUD pill ──
+    if (opts.bb) {
+      if (validTrail.length >= 2) {
+        let minY = Infinity;
+        let maxY = -Infinity;
+        let bottomPt = validTrail[0];
+        for (const pt of validTrail) {
+          if (pt.y < minY) minY = pt.y;
+          if (pt.y > maxY) {
+            maxY = pt.y;
+            bottomPt = pt;
+          }
+        }
+        const span = Math.max(18 * ui, maxY - minY);
+        const topY = clamp(maxY - span * 0.35, margin, height - margin - 18 * ui);
+        const botY = clamp(maxY + 8 * ui, topY + 14 * ui, height - margin);
+        fillPanel(
+          ctx,
+          margin,
+          topY,
+          width - margin * 2,
+          botY - topY,
+          Math.round(8 * ui),
+          'rgba(52, 211, 153, 0.14)',
+          'rgba(52, 211, 153, 0.55)',
+          1.4,
+        );
+        ctx.fillStyle = opts.bb.turnaroundMode === 'BOUNCE' ? OVERLAY_COLORS.danger : OVERLAY_COLORS.good;
+        ctx.beginPath();
+        ctx.arc(bottomPt.x, bottomPt.y, Math.max(5, 6 * ui), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const parts: string[] = [];
+      if (typeof opts.bb.smhIndex === 'number' && Number.isFinite(opts.bb.smhIndex)) {
+        parts.push(`SMH ${Math.round(opts.bb.smhIndex)}`);
+      }
+      if (opts.bb.turnaroundMode) {
+        parts.push(
+          opts.bb.turnaroundMode === 'BOUNCE'
+            ? pick(locale, 'Отбив', 'Bounce')
+            : opts.bb.turnaroundMode === 'PAUSE'
+              ? pick(locale, 'Пауза', 'Pause')
+              : pick(locale, 'Контроль', 'Controlled'),
+        );
+      }
+      if (typeof opts.bb.momentumPct === 'number' && Number.isFinite(opts.bb.momentumPct)) {
+        parts.push(`${pick(locale, 'Инерция', 'Momentum')} ${Math.round(opts.bb.momentumPct)}%`);
+      }
+      if (typeof opts.bb.sfr === 'number' && Number.isFinite(opts.bb.sfr)) {
+        parts.push(`SFR ${opts.bb.sfr.toFixed(1)}`);
+      }
+      if (parts.length) {
+        const text = parts.join(' · ');
+        const fpx = Math.max(11, Math.round(12 * ui));
+        ctx.font = `800 ${fpx}px ${fontFamily}`;
+        const bw = Math.min(width - margin * 2, Math.ceil(measureText(ctx, text)) + Math.round(20 * ui));
+        const bh = Math.round(26 * ui);
+        const bx = Math.max(margin, width - margin - bw);
+        const by = margin;
+        fillPanel(ctx, bx, by, bw, bh, Math.round(8 * ui), OVERLAY_COLORS.plateStrong, OVERLAY_COLORS.good, 1.6);
+        ctx.fillStyle = OVERLAY_COLORS.text;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, bx + bw / 2, by + bh / 2);
+      }
+    }
+
+    // ── PL: 3 IPF/WRPF Referee Lights + Parallel Line ──
+    if (opts.pl) {
+      if (typeof opts.pl.parallelNormY === 'number' && Number.isFinite(opts.pl.parallelNormY)) {
+        const py = clamp(mapY(opts.pl.parallelNormY), margin, height - margin);
+        const lineColor = opts.pl.belowParallel === false ? OVERLAY_COLORS.danger : OVERLAY_COLORS.good;
+        ctx.save();
+        setDash(ctx, [Math.round(8 * ui), Math.round(5 * ui)]);
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = Math.max(2, 2.4 * ui);
+        ctx.beginPath();
+        ctx.moveTo(margin, py);
+        ctx.lineTo(width - margin, py);
+        ctx.stroke();
+        ctx.restore();
+        setDash(ctx, []);
+      }
+      const whiteCount = opts.pl.lights.filter(Boolean).length;
+      const good = whiteCount >= 2;
+      const verdictText = good ? pick(locale, 'ЗАСЧИТАНО', 'GOOD LIFT') : pick(locale, 'НЕ ЗАСЧИТАНО', 'NO LIFT');
+      const fpx = Math.max(11, Math.round(12 * ui));
+      ctx.font = `800 ${fpx}px ${fontFamily}`;
+      const orbR = Math.max(7, Math.round(8 * ui));
+      const orbStep = orbR * 2 + Math.round(6 * ui);
+      const lightsW = orbStep * 3 + Math.round(8 * ui);
+      const verdictW = Math.ceil(measureText(ctx, verdictText));
+      const bw = Math.min(width - margin * 2, lightsW + verdictW + Math.round(22 * ui));
+      const bh = Math.round(32 * ui);
+      const bx = Math.max(margin, width - margin - bw);
+      const by = margin;
+      fillPanel(
+        ctx,
+        bx,
+        by,
+        bw,
+        bh,
+        Math.round(10 * ui),
+        OVERLAY_COLORS.plateStrong,
+        good ? OVERLAY_COLORS.good : OVERLAY_COLORS.danger,
+        1.8,
+      );
+      opts.pl.lights.forEach((isWhite, i) => {
+        const ox = bx + Math.round(12 * ui) + orbR + i * orbStep;
+        const oy = by + bh / 2;
+        ctx.fillStyle = isWhite ? '#f8fafc' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(ox, oy, orbR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isWhite ? '#cbd5e1' : '#fca5a5';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+      ctx.fillStyle = good ? OVERLAY_COLORS.good : '#fca5a5';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(verdictText, bx + Math.round(14 * ui) + lightsW, by + bh / 2);
+    }
+
+    // ── WL: 5-Phase Colored S-Curve + Bar Loop + Power HUD ──
+    if (opts.wl) {
+      if (validTrail.length >= 2) {
+        const plumbX = validTrail[0].x;
+        ctx.save();
+        setDash(ctx, [Math.round(6 * ui), Math.round(5 * ui)]);
+        ctx.strokeStyle = 'rgba(230, 240, 255, 0.45)';
+        ctx.lineWidth = Math.max(1.4, 1.6 * ui);
+        ctx.beginPath();
+        ctx.moveTo(plumbX, margin);
+        ctx.lineTo(plumbX, height - margin);
+        ctx.stroke();
+        ctx.restore();
+        setDash(ctx, []);
+
+        const segs = segmentBarPathByWlPhases(trailPts, opts.wl.phases);
+        const total = trailPts.length;
+        const defaultSpans: WlPhaseSegment[] = [
+          { name: 'first_pull', startFrameIdx: 0, endFrameIdx: Math.max(1, Math.round((total - 1) * 0.25)) },
+          {
+            name: 'transition',
+            startFrameIdx: Math.max(0, Math.round((total - 1) * 0.25)),
+            endFrameIdx: Math.max(1, Math.round((total - 1) * 0.42)),
+          },
+          {
+            name: 'second_pull',
+            startFrameIdx: Math.max(0, Math.round((total - 1) * 0.42)),
+            endFrameIdx: Math.max(1, Math.round((total - 1) * 0.65)),
+          },
+          {
+            name: 'turnover',
+            startFrameIdx: Math.max(0, Math.round((total - 1) * 0.65)),
+            endFrameIdx: Math.max(1, Math.round((total - 1) * 0.82)),
+          },
+          { name: 'catch', startFrameIdx: Math.max(0, Math.round((total - 1) * 0.82)), endFrameIdx: total - 1 },
+        ];
+        const spans = opts.wl.phases && opts.wl.phases.length > 0 ? opts.wl.phases : defaultSpans;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(3, 3.6 * ui);
+        spans.forEach((sp, si) => {
+          const s = Math.max(0, Math.min(total - 1, Math.floor(sp.startFrameIdx)));
+          const e = Math.max(s, Math.min(total - 1, Math.ceil(sp.endFrameIdx)));
+          ctx.strokeStyle = segs[si]?.color ?? WL_PHASE_COLORS[sp.name] ?? OVERLAY_COLORS.cyan;
+          ctx.beginPath();
+          let started = false;
+          for (let i = s; i <= e; i += 1) {
+            const p = trailPts[i];
+            if (!p) continue;
+            if (!started) {
+              ctx.moveTo(p.x, p.y);
+              started = true;
+            } else {
+              ctx.lineTo(p.x, p.y);
+            }
+          }
+          if (started) ctx.stroke();
+        });
+        ctx.restore();
+      }
+      const wlParts: string[] = [];
+      if (typeof opts.wl.barLoopCm === 'number' && Number.isFinite(opts.wl.barLoopCm)) {
+        wlParts.push(`Loop ${opts.wl.barLoopCm.toFixed(1)} ${pick(locale, 'см', 'cm')}`);
+      }
+      if (typeof opts.wl.peakHeightPct === 'number' && Number.isFinite(opts.wl.peakHeightPct)) {
+        wlParts.push(`${pick(locale, 'Пик', 'Peak')} ${Math.round(opts.wl.peakHeightPct)}%`);
+      }
+      if (typeof opts.wl.catchDropCm === 'number' && Number.isFinite(opts.wl.catchDropCm)) {
+        wlParts.push(`Drop ${opts.wl.catchDropCm.toFixed(1)} ${pick(locale, 'см', 'cm')}`);
+      }
+      if (typeof opts.wl.powerWPerKg === 'number' && Number.isFinite(opts.wl.powerWPerKg)) {
+        wlParts.push(`${opts.wl.powerWPerKg.toFixed(1)} ${pick(locale, 'Вт/кг', 'W/kg')}`);
+      }
+      if (wlParts.length) {
+        const text = wlParts.join(' · ');
+        const fpx = Math.max(11, Math.round(12 * ui));
+        ctx.font = `800 ${fpx}px ${fontFamily}`;
+        const bw = Math.min(width - margin * 2, Math.ceil(measureText(ctx, text)) + Math.round(20 * ui));
+        const bh = Math.round(26 * ui);
+        const bx = Math.max(margin, width - margin - bw);
+        const by = margin;
+        fillPanel(ctx, bx, by, bw, bh, Math.round(8 * ui), OVERLAY_COLORS.plateStrong, '#f472b6', 1.6);
+        ctx.fillStyle = OVERLAY_COLORS.text;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, bx + bw / 2, by + bh / 2);
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+export interface SideBySidePaneOptions {
+  label: string;
+  landmarks?: ReadonlyArray<OverlayLandmark | null | undefined> | null;
+  sourceSize?: OverlaySourceSize | null;
+  bar?: { x: number; y: number } | null;
+  trail?: ReadonlyArray<OverlayPoint> | null;
+  whatIf?: PoseOverlayWhatIfOptions | null;
+  chips?: ReadonlyArray<OverlayChip> | null;
+  showAngleArcs?: boolean;
+}
+
+export interface SideBySideExportOptions {
+  width: number;
+  height: number;
+  locale?: Locale;
+  title?: string;
+  deltaText?: string;
+  left: SideBySidePaneOptions;
+  right: SideBySidePaneOptions;
+}
+
+/**
+ * Рендерит Side-by-Side кадр для экспорта (Факт vs What-If / Повтор 1 vs Повтор N)
+ * на едином Canvas 2D без DOM/WebGL. Чистая детерминированная функция.
+ */
+export function drawSideBySideExportFrame(ctx: CanvasRenderingContext2D, opts: SideBySideExportOptions): void {
+  const locale: Locale = opts.locale ?? 'ru';
+  const width = Number.isFinite(opts.width) && opts.width > 0 ? opts.width : 960;
+  const height = Number.isFinite(opts.height) && opts.height > 0 ? opts.height : 540;
+  const ui = Math.max(0.9, Math.min(1.5, Math.max(width, height) / 760));
+  const fontFamily = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  const headerH = opts.title ? Math.round(34 * ui) : 0;
+  const footerH = opts.deltaText ? Math.round(32 * ui) : 0;
+  const paneY = headerH;
+  const paneH = Math.max(60, height - headerH - footerH);
+  const paneW = Math.max(60, Math.floor(width / 2));
+
+  ctx.save();
+  try {
+    // Dark blueprint backdrop.
+    ctx.fillStyle = '#050b16';
+    ctx.fillRect(0, 0, width, height);
+
+    if (opts.title) {
+      ctx.fillStyle = '#0b1628';
+      ctx.fillRect(0, 0, width, headerH);
+      ctx.font = `800 ${Math.max(12, Math.round(13.5 * ui))}px ${fontFamily}`;
+      ctx.fillStyle = OVERLAY_COLORS.text;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(opts.title, width / 2, headerH / 2);
+    }
+
+    const renderPane = (pane: SideBySidePaneOptions, ox: number, pw: number) => {
+      ctx.save();
+      if (typeof ctx.translate === 'function') ctx.translate(ox, paneY);
+      drawPoseOverlay(ctx, {
+        landmarks: pane.landmarks,
+        width: pw,
+        height: paneH,
+        sourceSize: pane.sourceSize,
+        locale,
+        uiScale: Math.max(0.85, ui * 0.9),
+        bar: pane.bar,
+        trail: pane.trail,
+        whatIf: pane.whatIf,
+        showAngleArcs: pane.showAngleArcs,
+        status: { title: pane.label, tone: ox === 0 ? 'info' : 'warn' },
+        chips: pane.chips,
+        showFrame: true,
+      });
+      ctx.restore();
+    };
+
+    renderPane(opts.left, 0, paneW);
+    renderPane(opts.right, paneW, width - paneW);
+
+    // Center divider line.
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+    ctx.lineWidth = Math.max(2, Math.round(2 * ui));
+    ctx.beginPath();
+    ctx.moveTo(paneW, paneY);
+    ctx.lineTo(paneW, paneY + paneH);
+    ctx.stroke();
+
+    if (opts.deltaText) {
+      ctx.fillStyle = '#0b1628';
+      ctx.fillRect(0, height - footerH, width, footerH);
+      ctx.font = `700 ${Math.max(11, Math.round(12 * ui))}px ${fontFamily}`;
+      ctx.fillStyle = OVERLAY_COLORS.cyan;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(opts.deltaText, width / 2, height - footerH / 2);
+    }
+  } finally {
+    ctx.restore();
+  }
+}

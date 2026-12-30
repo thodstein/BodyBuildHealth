@@ -3447,3 +3447,171 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ── Wave 3: 1-Tap Barbell Lock, 2-Point Plate Caliper & 5-Axis Performance Radar ── */
+
+.bv-bar-lock-outer {
+  fill: rgba(245, 185, 66, 0.14);
+  stroke: #f5b942;
+  stroke-width: 2.2;
+  stroke-dasharray: 6 3;
+}
+
+.bv-bar-lock-inner {
+  fill: #38bdf8;
+  stroke: #050b16;
+  stroke-width: 1.8;
+}
+
+.bv-bar-lock-cross {
+  stroke: rgba(245, 185, 66, 0.85);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.bv-bar-lock-pill {
+  fill: rgba(5, 11, 22, 0.94);
+  stroke: #f5b942;
+  stroke-width: 1.3;
+}
+
+.bv-bar-lock-text {
+  fill: #fde68a;
+  font-family: var(--bv-mono);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.bv-calibrate-line {
+  stroke: #38bdf8;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.bv-calibrate-jaw {
+  stroke: #fde68a;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.bv-calibrate-pill {
+  fill: rgba(5, 11, 22, 0.94);
+  stroke: #38bdf8;
+  stroke-width: 1.4;
+}
+
+.bv-calibrate-pin {
+  fill: #38bdf8;
+  stroke: #fde68a;
+  stroke-width: 2;
+}
+
+/* 5-Axis Performance Radar Chart (MyGym / ТЗ §6.4) */
+.bv-radar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  background: linear-gradient(180deg, rgba(11, 22, 40, 0.88), rgba(5, 11, 22, 0.94));
+  box-sizing: border-box;
+}
+
+.bv-radar--compact {
+  padding: 8px 10px;
+}
+
+.bv-radar-title {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--bv-text, #e6f0ff);
+  overflow-wrap: anywhere;
+}
+
+.bv-radar-svg {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  display: block;
+}
+
+.bv-radar-ring {
+  fill: none;
+  stroke: rgba(96, 165, 250, 0.2);
+  stroke-width: 1;
+}
+
+.bv-radar-axis {
+  stroke: rgba(96, 165, 250, 0.24);
+  stroke-width: 1;
+}
+
+.bv-radar-label {
+  fill: #cbd5e1;
+  font-family: var(--bv-sans, system-ui, sans-serif);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.bv-radar-val {
+  fill: #38bdf8;
+  font-family: var(--bv-mono, ui-monospace, monospace);
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.bv-radar-poly--primary {
+  fill: rgba(56, 189, 248, 0.26);
+  stroke: #38bdf8;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.bv-radar-poly--compare {
+  fill: rgba(245, 185, 66, 0.14);
+  stroke: #f5b942;
+  stroke-width: 1.8;
+  stroke-dasharray: 5 3;
+  stroke-linejoin: round;
+}
+
+.bv-radar-dot {
+  fill: #38bdf8;
+  stroke: #050b16;
+  stroke-width: 1.5;
+}
+
+.bv-radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  font-size: 11px;
+  color: var(--bv-muted, #8fa6c5);
+}
+
+.bv-radar-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bv-radar-leg i {
+  width: 12px;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.bv-radar-leg--primary i {
+  background: #38bdf8;
+}
+
+.bv-radar-leg--compare i {
+  background: #f5b942;
+}

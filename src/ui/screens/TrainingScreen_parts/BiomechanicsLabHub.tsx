@@ -101,17 +101,27 @@ import {
   analyzeWeightliftingLift,
   computeBbSessionReport,
   evaluatePlJudgeLights,
+  rateExerciseBiomechanics,
 } from '../../../engines/biomechanics/disciplines';
+import {
+  assessPelvicHipBiomechanics,
+  computeAchillesSplit,
+  computeFullSpineMoments,
+  computeScapulothoracicRhythm,
+} from '../../../engines/biomechanics/inverse-dynamics';
 import { planPlCompetitionCommands, speakCueQueue } from '../../../engines/biomechanics/live';
 import { Biomechanics3DView, type CameraPreset3D, type RenderMode3D } from './Biomechanics3DView';
+import { BiomechanicsRadarChart, type BiomechanicsRadarScores } from './BiomechanicsVideoStage';
 
 // 3D-анимация TalkToFit (MIT) — ленивый чанк: грузится только при переключении источника 3D упражнения.
 const BiomechanicsTalkToFit3D = React.lazy(() =>
   import('./BiomechanicsTalkToFit3D').then((m) => ({ default: m.BiomechanicsTalkToFit3D })),
 );
 import {
+  AdvancedPhysicsCard,
   BbProDashboard,
   BiomechanicsVideoPanel,
+  ExerciseRatingCard,
   FootCop6Card,
   PlProDashboard,
   WlProDashboard,
@@ -427,6 +437,8 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   const [showForces, setShowForces] = useState(true);
   const [showTrajectory, setShowTrajectory] = useState(true);
   const [showGhost, setShowGhost] = useState(false);
+  const [isolateSelected, setIsolateSelected] = useState(false);
+  const [peelSuperficial, setPeelSuperficial] = useState(false);
   const [ghostFrame, setGhostFrame] = useState<SimulationFrame | null>(null);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset3D>('SAGITTAL_LEFT');
   const [showSetup, setShowSetup] = useState(true);
@@ -659,6 +671,26 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   const safeLimits = useMemo(() => resolveSafeZoneLimits(simExercise, rehab), [simExercise, rehab]);
   const simVerdict = useMemo(() => translateCoachVerdict(simScore.verdict, locale), [simScore, locale]);
   const safeView = useMemo(() => translateSafeZone(safeEval, locale), [safeEval, locale]);
+
+  // ── Wave 3: MuscleView 5-Star Rating & OpenSim Advanced Full-Body Physics ──
+  const exerciseRating = useMemo(() => rateExerciseBiomechanics(exercise), [exercise]);
+  const simAdvancedPhysics = useMemo(() => {
+    const kneeFlex = Math.max(0, 180 - simFrame.pose.angles.kneeDeg);
+    const achilles = computeAchillesSplit(kneeFlex, simFrame.dynamics.joints.ANKLE.momentNm);
+    const shoulderAbd = Math.max(0, 180 - simFrame.pose.angles.shoulderDeg);
+    const scapula = computeScapulothoracicRhythm(shoulderAbd, 0);
+    const hipFlex = Math.max(0, 180 - simFrame.pose.angles.hipDeg);
+    const pelvicHip = assessPelvicHipBiomechanics(0, hipFlex, 0);
+    const spine = computeFullSpineMoments({
+      l4l5MomentNm: simFrame.dynamics.l4l5.momentNm,
+      l4l5CompressionN: simFrame.dynamics.l4l5.compressionN,
+      l4l5ShearN: simFrame.dynamics.l4l5.shearN,
+      trunkLeanDeg: simFrame.pose.angles.trunkFromVerticalDeg,
+      bodyMassKg: anthropometry.bodyWeightKg,
+      loadKg,
+    });
+    return { achilles, scapula, pelvicHip, spine };
+  }, [anthropometry.bodyWeightKg, loadKg, simFrame]);
 
   // ── Wave 2: Единые Pro-дашборды дисциплин (ББ / ПЛ / ТА) для 3D-симулятора ──
   const simBbReport = useMemo(() => {
@@ -1578,6 +1610,8 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     trajectory={trajectory}
                     onSelectBundle={(id) => setSelectedBundle(id)}
                     selectedBundleId={selectedBundle}
+                    isolateSelected={isolateSelected}
+                    peelSuperficial={peelSuperficial}
                     height={
                       immersive
                         ? Math.max(340, Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.62))
@@ -1631,6 +1665,24 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                         disabled={!ghostFrame}
                       >
                         {t('Призрак')}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="biomech-3d-isolate"
+                        aria-pressed={isolateSelected}
+                        style={isolateSelected ? BTN_ON : BTN}
+                        onClick={() => setIsolateSelected((v) => !v)}
+                      >
+                        {L('🎯 Изолировать мышцу', '🎯 Isolate muscle')}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="biomech-3d-peel"
+                        aria-pressed={peelSuperficial}
+                        style={peelSuperficial ? BTN_ON : BTN}
+                        onClick={() => setPeelSuperficial((v) => !v)}
+                      >
+                        {L('🔬 Снять поверхностный слой', '🔬 Peel superficial layer')}
                       </button>
                     </div>
                     <div style={{ ...ROW, marginTop: 6 }}>
@@ -2291,8 +2343,19 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 </div>
               </div>
 
-              {/* Wave 2: 6-точечный CoP стоп + Pro-дашборд выбранной дисциплины (ББ / ПЛ / ТА) */}
+              {/* Wave 2 + Wave 3: 5-осевой радар, MuscleView 5★ рейтинг, 6-точечный CoP, расширенная физика и Pro-дашборды */}
+              <BiomechanicsRadarChart
+                scores={simScore.components}
+                primaryLabel={exerciseDisplayName(locale, exercise)}
+              />
+              <ExerciseRatingCard rating={exerciseRating} />
               {simFrame.cop.sixPoint && <FootCop6Card cop={simFrame.cop.sixPoint} />}
+              <AdvancedPhysicsCard
+                achilles={simAdvancedPhysics.achilles}
+                scapula={simAdvancedPhysics.scapula}
+                pelvicHip={simAdvancedPhysics.pelvicHip}
+                spine={simAdvancedPhysics.spine}
+              />
               {simBbReport && (
                 <BbProDashboard
                   report={simBbReport}
@@ -2783,6 +2846,53 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   {comparison.loadDeltaKg} {u('кг')}. {translateLabhubMessage(comparison.note, locale)}
                 </div>
               )}
+              {(() => {
+                const allSess = loadSessions();
+                const parseRadar = (id: string): BiomechanicsRadarScores | null => {
+                  const rec = allSess.find((s) => s.id === id);
+                  if (!rec) return null;
+                  try {
+                    const sub = JSON.parse(rec.sub_scores_json) as Partial<BiomechanicsRadarScores>;
+                    if (
+                      typeof sub.trajectory === 'number' &&
+                      typeof sub.safety === 'number' &&
+                      typeof sub.rom === 'number' &&
+                      typeof sub.loadDistribution === 'number' &&
+                      typeof sub.tempo === 'number'
+                    ) {
+                      return {
+                        trajectory: sub.trajectory,
+                        safety: sub.safety,
+                        rom: sub.rom,
+                        loadDistribution: sub.loadDistribution,
+                        tempo: sub.tempo,
+                      };
+                    }
+                    return null;
+                  } catch {
+                    return null;
+                  }
+                };
+                const primaryId = compareB || diaryEntries[0]?.sessionId || '';
+                const refId = compareA || golden?.sessionId || diaryEntries[1]?.sessionId || '';
+                const pScores = parseRadar(primaryId);
+                const rScores = refId && refId !== primaryId ? parseRadar(refId) : null;
+                if (!pScores) return null;
+                return (
+                  <div style={{ marginTop: 8 }}>
+                    <BiomechanicsRadarChart
+                      scores={pScores}
+                      compareScores={rScores}
+                      primaryLabel={t('После:').replace(/:$/, '')}
+                      compareLabel={
+                        golden && refId === golden.sessionId ? t('Золотой эталон') : t('До:').replace(/:$/, '')
+                      }
+                      testId="biomech-diary-radar"
+                      compact
+                    />
+                  </div>
+                );
+              })()}
             </div>
           )}
 

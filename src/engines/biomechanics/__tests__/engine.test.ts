@@ -42,7 +42,24 @@ import {
   evaluatePlJudgeLights,
   generateRefereeCommands,
   judgePowerliftingLift,
+  rateExerciseBiomechanics,
 } from '../disciplines';
+import {
+  assessPelvicHipBiomechanics,
+  computeAchillesSplit,
+  computeFullSpineMoments,
+  computeScapulothoracicRhythm,
+} from '../inverse-dynamics';
+import {
+  ANATOMICAL_BONE_ROM_LIMITS,
+  clampSwingAngle,
+  clampTwistAngle,
+  decomposeSwingTwist,
+  quatFromAxisAngle,
+  retargetWorldLandmarksToRig,
+  smoothRetargetQuaternions,
+  type Quat,
+} from '../kinematics';
 import {
   analyzeVbt,
   estimateOneRmFromVelocity,
@@ -1802,5 +1819,137 @@ describe('Wave 2: RelativeSharePct, BottomToTopProfile, 14 ErrorRules, 6-point C
     expect(wl.violations.some((v) => v.code === 'STRIPPER_PULL')).toBe(true);
     expect(typeof wl.barLoopFrameIdx).toBe('number');
     expect(typeof analyzeWeightliftingFromCv).toBe('function');
+  });
+});
+
+describe('Wave 3 — Kalidokit-grade retargeting, OpenSim physics & MuscleView 5-star rating', () => {
+  it('swing-twist decomposition, anatomical clamping & SLERP smoother work for Map and Record', () => {
+    const qTwist120 = quatFromAxisAngle({ x: 0, y: -1, z: 0 }, (120 * Math.PI) / 180);
+    const dec = decomposeSwingTwist(qTwist120, { x: 0, y: -1, z: 0 });
+    expect(Math.abs(dec.twistAngleDeg)).toBeCloseTo(120, 1);
+    expect(dec.swingAngleDeg).toBeLessThan(1);
+
+    const clampedT = clampTwistAngle(qTwist120, { x: 0, y: -1, z: 0 }, -85, 85);
+    const decClamped = decomposeSwingTwist(clampedT, { x: 0, y: -1, z: 0 });
+    expect(Math.abs(decClamped.twistAngleDeg)).toBeLessThanOrEqual(85.1);
+
+    const qSwing140 = quatFromAxisAngle({ x: 1, y: 0, z: 0 }, (140 * Math.PI) / 180);
+    const clampedS = clampSwingAngle(qSwing140, { x: 0, y: -1, z: 0 }, 85);
+    expect(decomposeSwingTwist(clampedS, { x: 0, y: -1, z: 0 }).swingAngleDeg).toBeLessThanOrEqual(85.5);
+
+    const prevRec: Record<string, Quat> = { LeftForearm: { x: 0, y: 0, z: 0, w: 1 } };
+    const nextRec: Record<string, Quat> = { LeftForearm: clampedT };
+    const smoothRec = smoothRetargetQuaternions(prevRec, nextRec, 0.5);
+    const qMid = smoothRec.LeftForearm;
+    expect(Math.hypot(qMid.x, qMid.y, qMid.z, qMid.w)).toBeCloseTo(1, 5);
+    expect(Math.abs(decomposeSwingTwist(qMid, { x: 0, y: -1, z: 0 }).twistAngleDeg)).toBeCloseTo(42.5, 1);
+
+    const prevMap = new Map<string, Quat>([['LeftForearm', { x: 0, y: 0, z: 0, w: 1 }]]);
+    const nextMap = new Map<string, Quat>([['LeftForearm', clampedT]]);
+    const smoothMap = smoothRetargetQuaternions(prevMap, nextMap, 0.5);
+    expect(smoothMap.get('LeftForearm')?.w).toBeCloseTo(qMid.w, 5);
+
+    // retargetWorldLandmarksToRig: noisy/valid 33 world landmarks produce unit quats within anatomical limits.
+    const lm = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0.99 }));
+    lm[0] = { x: 0, y: -0.65, z: 0.05, visibility: 0.99 };
+    lm[11] = { x: -0.2, y: -0.45, z: 0, visibility: 0.99 };
+    lm[12] = { x: 0.2, y: -0.45, z: 0, visibility: 0.99 };
+    lm[13] = { x: -0.25, y: -0.15, z: 0.02, visibility: 0.99 };
+    lm[14] = { x: 0.25, y: -0.15, z: 0.02, visibility: 0.99 };
+    lm[15] = { x: -0.28, y: 0.12, z: 0.08, visibility: 0.99 };
+    lm[16] = { x: 0.28, y: 0.12, z: 0.08, visibility: 0.99 };
+    lm[17] = { x: -0.32, y: 0.18, z: 0.06, visibility: 0.99 };
+    lm[18] = { x: 0.32, y: 0.18, z: 0.06, visibility: 0.99 };
+    lm[19] = { x: -0.24, y: 0.18, z: 0.14, visibility: 0.99 };
+    lm[20] = { x: 0.24, y: 0.18, z: 0.14, visibility: 0.99 };
+    lm[23] = { x: -0.12, y: 0, z: 0, visibility: 0.99 };
+    lm[24] = { x: 0.12, y: 0, z: 0, visibility: 0.99 };
+    lm[25] = { x: -0.12, y: 0.44, z: 0.04, visibility: 0.99 };
+    lm[26] = { x: 0.12, y: 0.44, z: 0.04, visibility: 0.99 };
+    lm[27] = { x: -0.12, y: 0.86, z: 0, visibility: 0.99 };
+    lm[28] = { x: 0.12, y: 0.86, z: 0, visibility: 0.99 };
+    lm[31] = { x: -0.12, y: 0.9, z: 0.16, visibility: 0.99 };
+    lm[32] = { x: 0.12, y: 0.9, z: 0.16, visibility: 0.99 };
+    const rig = retargetWorldLandmarksToRig(lm);
+    expect(rig.quaternions.size).toBeGreaterThanOrEqual(10);
+    expect(Object.keys(rig.record).length).toBe(rig.quaternions.size);
+    for (const [bone, q] of rig.quaternions) {
+      expect(Math.hypot(q.x, q.y, q.z, q.w), bone).toBeCloseTo(1, 5);
+      const rule = ANATOMICAL_BONE_ROM_LIMITS[bone];
+      if (rule) {
+        const d = decomposeSwingTwist(q, rule.twistAxis);
+        expect(d.swingAngleDeg, `${bone} swing`).toBeLessThanOrEqual(rule.maxSwingDeg + 0.5);
+        expect(d.twistAngleDeg, `${bone} twist min`).toBeGreaterThanOrEqual(rule.twistMinDeg - 0.5);
+        expect(d.twistAngleDeg, `${bone} twist max`).toBeLessThanOrEqual(rule.twistMaxDeg + 0.5);
+      }
+    }
+  });
+
+  it('OpenSim physics: Achilles split, Scapulothoracic 2:1 rhythm, Trendelenburg/FAI & Full Spine moments', () => {
+    const straight = computeAchillesSplit(5, 120);
+    const flexed = computeAchillesSplit(80, 120);
+    expect(straight.dominant).toBe('GASTROCNEMIUS');
+    expect(straight.gastrocnemiusPct).toBeGreaterThan(58);
+    expect(flexed.dominant).toBe('SOLEUS');
+    expect(flexed.soleusPct).toBeGreaterThan(68);
+    expect(straight.gastrocnemiusPct + straight.soleusPct).toBeCloseTo(100, 1);
+    expect(flexed.gastrocnemiusForceN + flexed.soleusForceN).toBeCloseTo(flexed.totalAchillesForceN, 0);
+
+    const scapOk = computeScapulothoracicRhythm(90, 1.0);
+    const scapShrug = computeScapulothoracicRhythm(90, 4.2);
+    expect(scapOk.status).toBe('NORMAL');
+    expect(scapOk.ratioGhToSt).toBeGreaterThan(1.7);
+    expect(scapOk.ratioGhToSt).toBeLessThan(3.0);
+    expect(scapShrug.shrugExcessive).toBe(true);
+    expect(scapShrug.status).toBe('IMPINGEMENT_RISK');
+
+    const pelvNormal = assessPelvicHipBiomechanics(1.5, 95, 5);
+    const pelvRisk = assessPelvicHipBiomechanics(9.0, 120, 22);
+    expect(pelvNormal.trendelenburgPositive).toBe(false);
+    expect(pelvNormal.faiRisk).toBe('LOW');
+    expect(pelvRisk.trendelenburgPositive).toBe(true);
+    expect(pelvRisk.trendelenburgSeverity).toBe('MODERATE');
+    expect(pelvRisk.faiRisk).toBe('HIGH');
+    expect(pelvRisk.noteEn.toLowerCase()).toContain('not a diagnosis');
+
+    const spine = computeFullSpineMoments({
+      l4l5MomentNm: 260,
+      trunkLeanDeg: 45,
+      thoracicKyphosisDeltaDeg: 16,
+      cervicalFlexDeg: 35,
+      bodyMassKg: 85,
+      loadKg: 140,
+    });
+    expect(spine.l5s1.momentNm).toBeGreaterThan(spine.l4l5.momentNm);
+    expect(spine.t1t12.kyphosisWarning).toBe(true);
+    expect(spine.c1c7.neckWarning).toBe(true);
+    expect(spine.c1c7.forwardHeadStressFactor).toBeGreaterThan(2.5);
+  });
+
+  it('MuscleView 4-criteria 5-star rating covers all 69 flagship exercises deterministically', () => {
+    const all = getBuiltinExercises();
+    expect(all.length).toBeGreaterThanOrEqual(69);
+    for (const ex of all) {
+      const r = rateExerciseBiomechanics(ex);
+      expect(r.stability, ex.slug).toBeGreaterThanOrEqual(1);
+      expect(r.stability, ex.slug).toBeLessThanOrEqual(5);
+      expect(r.overload, ex.slug).toBeGreaterThanOrEqual(1);
+      expect(r.overload, ex.slug).toBeLessThanOrEqual(5);
+      expect(r.activeRom, ex.slug).toBeGreaterThanOrEqual(1);
+      expect(r.activeRom, ex.slug).toBeLessThanOrEqual(5);
+      expect(r.resistanceMatch, ex.slug).toBeGreaterThanOrEqual(1);
+      expect(r.resistanceMatch, ex.slug).toBeLessThanOrEqual(5);
+      expect(r.overall, ex.slug).toBeGreaterThanOrEqual(1);
+      expect(r.overall, ex.slug).toBeLessThanOrEqual(5);
+      expect(r.criteria).toHaveLength(4);
+      expect(r.summaryRu.length).toBeGreaterThan(10);
+      expect(r.summaryEn.length).toBeGreaterThan(10);
+      expect(rateExerciseBiomechanics(ex)).toEqual(r);
+    }
+    const legPress = getExerciseBySlug('leg_press_45');
+    const lunge = getExerciseBySlug('bulgarian_split_squat');
+    if (legPress && lunge) {
+      expect(rateExerciseBiomechanics(legPress).stability).toBeGreaterThan(rateExerciseBiomechanics(lunge).stability);
+    }
   });
 });

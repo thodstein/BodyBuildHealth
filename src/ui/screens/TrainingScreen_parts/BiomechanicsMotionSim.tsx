@@ -70,6 +70,8 @@ import { representativeBundleIdForAnatomyKey, type AnatomySex } from '../../../d
 import { getProfile } from '../../../core/profile-manager';
 import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
 import { BiomechanicsOpenAnatomy3D } from './BiomechanicsOpenAnatomy3D';
+import { BiomechanicsLiveAnatomy3D, type LiveAnatomyPickInfo } from './BiomechanicsLiveAnatomy3D';
+import { retargetFullBodyFrameToHmr } from '../../../engines/biomechanics/hmr-retarget';
 import { biomechT, useBiomechT, type Locale } from './BiomechanicsI18n';
 import {
   motionEn,
@@ -1236,9 +1238,8 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
   const [showGrid, setShowGrid] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [fitNonce, setFitNonce] = useState(0);
-  // 3D-сцена по умолчанию — HD Open Anatomy (open-anatomy-3d); «Кинематика» — прежняя риггированная
-  // схема anatomy_athlete.glb. При отказе WebGL/GLB/декодера — честный SVG-фолбэк (jsdom, старый WebView).
-  const [sceneMode, setSceneMode] = useState<'hq' | 'kinematic'>('hq');
+  // 3D-сцена по умолчанию — HD-анатомия (147 структур); доступны «Живой 3D-риг (118 костей)» и «Кинематика» (35/107).
+  const [sceneMode, setSceneMode] = useState<'hq' | 'live' | 'kinematic'>('hq');
   const [scene3dFailed, setScene3dFailed] = useState(false);
   const anatomySex = useMemo<AnatomySex>(() => {
     try {
@@ -1688,12 +1689,39 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
     const bundleId = representativeBundleIdForAnatomyKey(key, declared);
     if (bundleId) setSelectedMuscleId(bundleId);
   };
-  const changeSceneMode = (mode: 'hq' | 'kinematic') => {
+  // Клик по мышце 118-костного живого рига: выбираем активный пучок из совпавшей группы движка.
+  const handlePickLiveStructure = (info: LiveAnatomyPickInfo) => {
+    if (!frame || !info.engineGroupIds.length) return;
+    const groupSet = new Set(info.engineGroupIds);
+    const activeMatch = frame.muscles.find((m) => m.role !== 'idle' && groupSet.has(String(m.groupId)));
+    const anyMatch = activeMatch ?? frame.muscles.find((m) => groupSet.has(String(m.groupId)));
+    if (anyMatch?.bundleId) setSelectedMuscleId(String(anyMatch.bundleId));
+  };
+  const changeSceneMode = (mode: 'hq' | 'live' | 'kinematic') => {
     if (mode === sceneMode) return;
     setSceneMode(mode);
     setScene3dFailed(false);
   };
   const handle3dUnavailable = () => setScene3dFailed(true);
+
+  const liveExternalPose = useMemo(
+    () => (sceneMode === 'live' && frame ? retargetFullBodyFrameToHmr(frame, resolvedAnthropometry) : null),
+    [sceneMode, frame, resolvedAnthropometry],
+  );
+  const liveMuscleActivations = useMemo(() => {
+    if (sceneMode !== 'live' || !frame) return null;
+    const out: Record<string, number> = {};
+    for (const m of frame.muscles) {
+      if (!m?.bundleId) continue;
+      const v = Number.isFinite(m.activationNorm)
+        ? m.activationNorm
+        : Number.isFinite(m.tensionNorm)
+          ? m.tensionNorm
+          : 0;
+      if (v > 0) out[m.bundleId] = Math.max(0, Math.min(1, v));
+    }
+    return out;
+  }, [sceneMode, frame]);
 
   const chooseCurve = (key: string) => {
     setCurveKey(key);
@@ -1888,13 +1916,21 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
       : selectedPull.color
     : '#38bdf8';
 
-  // Сцена: HD Open Anatomy (webgl-hq) / кинематическая схема (webgl-3d) / честный SVG-фолбэк.
-  const sceneKind = scene3dFailed ? 'svg-fallback' : sceneMode === 'hq' ? 'webgl-hq' : 'webgl-3d';
+  // Сцена: HD-анатомия (webgl-hq) / живой 118-костный риг (webgl-live) / кинематическая схема (webgl-3d) / SVG-фолбэк.
+  const sceneKind = scene3dFailed
+    ? 'svg-fallback'
+    : sceneMode === 'hq'
+      ? 'webgl-hq'
+      : sceneMode === 'live'
+        ? 'webgl-live'
+        : 'webgl-3d';
   const sceneKicker = scene3dFailed
     ? '2D FALLBACK'
     : sceneMode === 'hq'
       ? motionEn(locale, '3D-АНАТОМИЯ · HD')
-      : motionEn(locale, 'КИНЕМАТИКА 3D');
+      : sceneMode === 'live'
+        ? motionEn(locale, 'ЖИВОЙ 3D-РИГ · 118 КОСТЕЙ')
+        : motionEn(locale, 'КИНЕМАТИКА 3D');
   const sceneNote = scene3dFailed
     ? motionEn(
         locale,
@@ -1905,10 +1941,15 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
           locale,
           '3D-анатомия · HD (147 структур / 41 группа мышц): Heatmap по группам из кадров FullBodyFrame; анатомическая поза статична · анатомическая справка, не диагноз; модельная оценка, не медицинская диагностика.',
         )
-      : motionEn(
-          locale,
-          'Кинематическая схема: риггированный anatomy_athlete.glb (35 костей / 107 пучков), поза из FullBodyFrame, линии тяги PULL; модельная оценка, не медицинская диагностика.',
-        );
+      : sceneMode === 'live'
+        ? motionEn(
+            locale,
+            'Живой 3D-риг (118 костей · LBS-скиннинг · 102/107 пучков): ретаргет позы FullBodyFrame и живая Heatmap палитры по фазе; анатомическая справка, не диагноз.',
+          )
+        : motionEn(
+            locale,
+            'Кинематическая схема: риггированный anatomy_athlete.glb (35 костей / 107 пучков), поза из FullBodyFrame, линии тяги PULL; модельная оценка, не медицинская диагностика.',
+          );
 
   return (
     <section
@@ -2088,6 +2129,19 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                         onClick={() => changeSceneMode('hq')}
                       >
                         {L('HD Анатомия')}
+                      </button>
+                      <button
+                        type="button"
+                        className={sceneMode === 'live' ? 'bm-view-btn bm-view-btn--on' : 'bm-view-btn'}
+                        data-testid="motion-stage-live"
+                        aria-pressed={sceneMode === 'live'}
+                        title={motionEn(
+                          locale,
+                          'Живой 3D-риг (118 костей): LBS-ретаргет позы и живая Heatmap 102/107 пучков по фазе',
+                        )}
+                        onClick={() => changeSceneMode('live')}
+                      >
+                        {motionEn(locale, 'Живой 3D-риг (118 костей)')}
                       </button>
                       <button
                         type="button"
@@ -2605,6 +2659,21 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     active
                     locale={locale}
                     onPickAnatomyKey={handlePickAnatomyKey}
+                    onUnavailable={handle3dUnavailable}
+                  />
+                ) : sceneMode === 'live' ? (
+                  <BiomechanicsLiveAnatomy3D
+                    className="bm-open-anatomy"
+                    sex={anatomySex}
+                    externalPose={liveExternalPose}
+                    muscleActivations={showPull ? liveMuscleActivations : null}
+                    selectedBundleId={selectedMuscleKey || null}
+                    view={view}
+                    zoom={zoom}
+                    fitNonce={fitNonce}
+                    active
+                    locale={locale}
+                    onPickStructure={handlePickLiveStructure}
                     onUnavailable={handle3dUnavailable}
                   />
                 ) : (

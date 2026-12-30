@@ -30,10 +30,8 @@ import { computeInverseDynamics } from './inverse-dynamics';
 import {
   computeAnglesFromSagittalPoints,
   computeJointAngles,
-  estimateRootOffsetModel,
-  modelLandmarksFromWorld,
   projectToSagittalPlane,
-  retargetPoseToQuaternions,
+  retargetWorldLandmarksToRig,
   solveSquatGeometryForDepth,
   type JointAngles,
   type Quat,
@@ -177,6 +175,8 @@ export interface CvTelemetryFrame {
   kneeValgusDeg: number;
   heelLiftCm: number;
   lumbarDeltaDeg: number;
+  /** Избыточный подъём плеч/лопаток (шраг) относительно базового положения, см. */
+  scapularElevationCm?: number;
   dynamics: InverseDynamicsResult;
   activations: Record<string, number>;
   /** Нормированная длина волокна пучка (normLength: 1.0 = длина покоя) на кадре. */
@@ -1505,23 +1505,39 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
     const trunkFromVerticalDeg = Number.isFinite(trunkDeg)
       ? trunkDeg
       : Math.atan2(pShoulder.x - midHip.x, Math.max(1e-6, pShoulder.y - midHip.y)) * (180 / Math.PI);
-    // Ретаргетинг 3D world_landmarks → кватернионы костей (SLERP + ROM Clamping) для Split-Screen 3D.
+    // Ретаргетинг 3D world_landmarks → кватернионы костей (Kalidokit swing-twist + ROM Clamping + SLERP) для Split-Screen 3D.
     let retarget: CvTelemetryFrame['retarget'];
     const wlmFrame = patchedFrames[i].worldLandmarks;
     if (wlmFrame && wlmFrame.length >= 33) {
-      const modelLm = modelLandmarksFromWorld(wlmFrame);
-      const quats = retargetPoseToQuaternions(modelLm, {
+      const rigRes = retargetWorldLandmarksToRig(wlmFrame, {
         previous: prevRetargetQuats,
+        prevRootOffset,
+        anthropometry: a,
         smooth: 0.35,
         romLimits: { KNEE: [20, 180], ELBOW: [0, 180] },
-        coords: 'MODEL',
       });
-      prevRetargetQuats = quats;
-      prevRootOffset = estimateRootOffsetModel(modelLm, a, prevRootOffset, 0.35);
-      const qObj: Record<string, Quat> = {};
-      for (const [name, q] of quats) qObj[name] = { x: q.x, y: q.y, z: q.z, w: q.w };
-      retarget = { quaternions: qObj, rootOffset: prevRootOffset };
+      prevRetargetQuats = rigRes.quaternions;
+      prevRootOffset = rigRes.rootOffset;
+      retarget = { quaternions: rigRes.record, rootOffset: rigRes.rootOffset };
     }
+    // Элевация лопаток (шраг, см): вертикальное сближение плеча и уха относительно старта серии.
+    const earShoulderDistCm = (() => {
+      const ear = lm?.[7]?.visibility && (lm[7].visibility ?? 0) >= 0.5 ? lm[7] : lm?.[8];
+      const sh = lm?.[11]?.visibility && (lm[11].visibility ?? 0) >= 0.5 ? lm[11] : lm?.[12];
+      if (!ear || !sh || (ear.visibility ?? 0) < 0.5 || (sh.visibility ?? 0) < 0.5) return null;
+      return Math.max(0, (sh.y - ear.y) * f.height * cmPerPx);
+    })();
+    const baselineEarShoulderCm = (() => {
+      const firstLm = resolvedLandmarks[0];
+      const ear0 = firstLm?.[7]?.visibility && (firstLm[7].visibility ?? 0) >= 0.5 ? firstLm[7] : firstLm?.[8];
+      const sh0 = firstLm?.[11]?.visibility && (firstLm[11].visibility ?? 0) >= 0.5 ? firstLm[11] : firstLm?.[12];
+      if (!ear0 || !sh0 || (ear0.visibility ?? 0) < 0.5 || (sh0.visibility ?? 0) < 0.5) return null;
+      return Math.max(0, (sh0.y - ear0.y) * patchedFrames[0].height * cmPerPx);
+    })();
+    const scapularElevationCm =
+      earShoulderDistCm !== null && baselineEarShoulderCm !== null
+        ? round2(Math.max(0, baselineEarShoulderCm - earShoulderDistCm))
+        : 0;
     telemetry.push({
       tMs: f.tMs,
       dtMs: i > 0 ? f.tMs - patchedFrames[i - 1].tMs : medianDt,
@@ -1542,6 +1558,7 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
       kneeValgusDeg: round2(kneeValgusDeg),
       heelLiftCm: round2(heelLiftCm),
       lumbarDeltaDeg: round2(lumbarDeltaDeg),
+      scapularElevationCm,
       dynamics,
       activations: actMap,
       bundleNormLengths: normLenMap,

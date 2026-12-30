@@ -26,6 +26,7 @@ import {
   quatAngleDeg,
   retargetFullBodyFrameToHmr,
   retargetHmrForMotionSpec,
+  smoothHmrPose,
   type HmrExternalPose,
   type HmrQuat,
 } from '../hmr-retarget';
@@ -723,5 +724,51 @@ describe('hmr-retarget — 5 FULL_BODY-спек на фазах 0/50/100', () =>
     if (thumbProx) {
       expect(Math.abs(Math.hypot(thumbProx[0], thumbProx[1], thumbProx[2], thumbProx[3]) - 1)).toBeLessThan(1e-6);
     }
+  });
+
+  it('Wave 3: forearm pronation/supination twist, scapulothoracic 2:1 coupling, pelvic rotation & smoothHmrPose', () => {
+    const base = neutralFrame();
+    const basePose = expectUnitPose(retargetFullBodyFrameToHmr(base), 48);
+    expect(basePose.pelvisRotation).toBeUndefined();
+
+    // 1. Forearm pronation/supination twist (PROXIMAL_RADIOULNAR) + ±85° anatomical clamp.
+    const pronated = cloneFrame(base);
+    pronated.joints = pronated.joints.map((j) =>
+      j.joint === 'PROXIMAL_RADIOULNAR' && j.side === 'RIGHT' ? { ...j, specified: true, angleDeg: 60 } : j,
+    );
+    const overPronated = cloneFrame(base);
+    overPronated.joints = overPronated.joints.map((j) =>
+      j.joint === 'PROXIMAL_RADIOULNAR' && j.side === 'RIGHT' ? { ...j, specified: true, angleDeg: 150 } : j,
+    );
+    const clampedMax = cloneFrame(base);
+    clampedMax.joints = clampedMax.joints.map((j) =>
+      j.joint === 'PROXIMAL_RADIOULNAR' && j.side === 'RIGHT' ? { ...j, specified: true, angleDeg: 85 } : j,
+    );
+    const p60 = expectUnitPose(retargetFullBodyFrameToHmr(pronated), 48);
+    const p150 = expectUnitPose(retargetFullBodyFrameToHmr(overPronated), 48);
+    const p85 = expectUnitPose(retargetFullBodyFrameToHmr(clampedMax), 48);
+    expect(quatAngleBetween(basePose.quaternions.forearm_r, p60.quaternions.forearm_r)).toBeCloseTo(60, 1);
+    expect(quatAngleBetween(p150.quaternions.forearm_r, p85.quaternions.forearm_r)).toBeLessThan(1e-3);
+
+    // 2. Scapulothoracic 2:1 coupling when SHOULDER is elevated > 30° without explicit SCAPULOTHORACIC.
+    const raised = cloneFrame(base);
+    raised.joints = raised.joints.map((j) =>
+      j.joint === 'SHOULDER' && j.side === 'RIGHT'
+        ? { ...j, specified: true, dof: 'abduction_adduction', angleDeg: 120 }
+        : j,
+    );
+    const pRaised = expectUnitPose(retargetFullBodyFrameToHmr(raised), 48);
+    expect(quatAngleBetween(basePose.quaternions.scapula_r, pRaised.quaternions.scapula_r)).toBeGreaterThan(10);
+    expect(quatAngleBetween(basePose.quaternions.girdle_r, pRaised.quaternions.girdle_r)).toBeGreaterThan(5);
+
+    // 3. Pelvic tilt/rotation on non-neutral SACROILIAC & smoothHmrPose SLERP.
+    const tilted = cloneFrame(base);
+    tilted.joints = tilted.joints.map((j) => (j.joint === 'SACROILIAC' ? { ...j, specified: true, angleDeg: 12 } : j));
+    const pTilted = expectUnitPose(retargetFullBodyFrameToHmr(tilted), 48);
+    expect(pTilted.pelvisRotation).toBeDefined();
+    expect(quatAngleDeg(pTilted.pelvisRotation as HmrQuat)).toBeCloseTo(12, 1);
+
+    const blended = smoothHmrPose(basePose, p60, 0.5);
+    expect(quatAngleBetween(basePose.quaternions.forearm_r, blended.quaternions.forearm_r)).toBeCloseTo(30, 1);
   });
 });

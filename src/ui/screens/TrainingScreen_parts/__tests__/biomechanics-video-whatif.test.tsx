@@ -2,12 +2,14 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BiomechanicsVideoPanel } from '../BiomechanicsVideoPanel';
-import { BiomechanicsVideoStage } from '../BiomechanicsVideoStage';
+import { BiomechanicsRadarChart, BiomechanicsVideoStage } from '../BiomechanicsVideoStage';
 import { BiomechanicsVideoWhatIfPanel } from '../BiomechanicsVideoWhatIfPanel';
 import {
   computeAngleArcGeometry,
   computeCameraFramingStatus,
   computeSparklineSeries,
+  drawDisciplineHudOverlay,
+  drawSideBySideExportFrame,
   sampleSplinePoints2D,
   segmentBarPathByWlPhases,
 } from '../BiomechanicsVideoOverlay';
@@ -1078,5 +1080,133 @@ describe('Kinovea Stage + Overlay helpers + upgraded WhatIfPanel', () => {
     expect(screen.getByTestId('bv-compare-mode-ref').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByTestId('bv-compare-mode-whatif'));
     expect(screen.getByTestId('bv-compare-mode-whatif').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('Wave 3: 1-Tap Barbell Lock reticle, 2-Point 45cm Caliper, 5-Axis Radar SVG, and Burn-In/Side-by-Side Canvas helpers', () => {
+    const pose = makeStagePose();
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const onBarLockPoint = vi.fn();
+    const onCalibrateScale = vi.fn();
+    const fakeResult = {
+      frames: [{ tMs: 0, phasePct: 50, angles: { KNEE: 95, HIP: 110, ANKLE: 72 }, barYCm: 80, barVyMps: 0.5 }],
+      planeView: 'SAGITTAL',
+      meanFps: 30,
+      calibration: { cmPerPx: 0.25 },
+      score: { total: 85, grade: 'A' },
+    } as unknown as CvAnalysisResult;
+    const fakeFrame = fakeResult.frames[0] as CvTelemetryFrame;
+
+    render(
+      <BiomechanicsVideoStage
+        videoUrl={null}
+        fileName=""
+        videoRef={videoRef}
+        result={fakeResult}
+        rawFrames={[{ tMs: 0, width: 640, height: 360, landmarks: pose, barPx: { x: 0.5, y: 0.4 } }]}
+        frameIdx={0}
+        frame={fakeFrame}
+        activeDefects={[]}
+        validity={{ valid: 10, low: 0, na: 0, total: 10 }}
+        synthetic
+        busy={false}
+        progress={0}
+        nudgeX={0}
+        nudgeY={0}
+        onRunDemo={vi.fn()}
+        onBarLockPoint={onBarLockPoint}
+        onCalibrateScale={onCalibrateScale}
+        calibrationRefCm={45}
+      />,
+    );
+
+    const svg = screen.getByTestId('biomech-scene-svg');
+
+    // 1-Tap Barbell Lock.
+    fireEvent.click(screen.getByTestId('bv-tool-bar-lock'));
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 320, clientY: 140 }));
+    expect(screen.getByTestId('bv-bar-lock-reticle')).toBeTruthy();
+    expect(onBarLockPoint).toHaveBeenCalledWith(320, 140);
+
+    // 2-Point 45 cm Plate Calibration (90 px -> 45 / 90 = 0.5 cm/px).
+    fireEvent.click(screen.getByTestId('bv-tool-calibrate'));
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 }));
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 190, clientY: 100 }));
+    expect(screen.getByTestId('bv-calibrate-caliper')).toBeTruthy();
+    expect(screen.getByTestId('bv-calibrate-value').textContent).toContain('45 см · 90 px');
+    expect(onCalibrateScale).toHaveBeenCalledWith(0.5, 90, 45);
+
+    // 5-Axis Performance Radar Chart with comparison ghost polygon.
+    render(
+      <BiomechanicsRadarChart
+        title="Оценка техники"
+        scores={{ trajectory: 88, safety: 92, rom: 80, loadDistribution: 76, tempo: 84 }}
+        compareScores={{ trajectory: 95, safety: 95, rom: 90, loadDistribution: 90, tempo: 90 }}
+        primaryLabel="Текущий"
+        compareLabel="Эталон"
+      />,
+    );
+    const radar = screen.getByTestId('biomech-performance-radar');
+    expect(radar.textContent).toContain('Траектория');
+    expect(radar.textContent).toContain('88');
+    expect(screen.getByTestId('biomech-performance-radar-compare')).toBeTruthy();
+
+    // Burn-In Discipline HUD & Side-by-Side Export Canvas helpers (pure Canvas2D calls).
+    const texts: string[] = [];
+    const mockCtx: any = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      globalAlpha: 1,
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      beginPath: vi.fn(),
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      arcTo: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      fillRect: vi.fn(),
+      setLineDash: vi.fn(),
+      measureText: vi.fn((t: string) => ({ width: String(t).length * 7 })),
+      fillText: vi.fn((t: string) => texts.push(String(t))),
+    };
+
+    drawDisciplineHudOverlay(mockCtx, {
+      width: 960,
+      height: 540,
+      locale: 'en',
+      barTrail: [
+        { x: 0.5, y: 0.7 },
+        { x: 0.53, y: 0.5 },
+        { x: 0.49, y: 0.25 },
+      ],
+      bb: { smhIndex: 86, turnaroundMode: 'PAUSE', momentumPct: 6, sfr: 4.1 },
+      pl: { lights: [true, true, true], parallelNormY: 0.65, belowParallel: true },
+      wl: { barLoopCm: 4.2, peakHeightPct: 78, catchDropCm: 12, powerWPerKg: 31.4 },
+    });
+    expect(texts.some((t) => t.includes('GOOD LIFT'))).toBe(true);
+    expect(texts.some((t) => t.includes('SMH 86'))).toBe(true);
+    expect(texts.some((t) => t.includes('31.4 W/kg'))).toBe(true);
+
+    drawSideBySideExportFrame(mockCtx, {
+      width: 960,
+      height: 540,
+      locale: 'en',
+      title: 'Fact vs What-If',
+      deltaText: 'Knee -12 deg',
+      left: { label: 'Fact', landmarks: pose, bar: { x: 0.5, y: 0.4 } },
+      right: { label: 'Edited', landmarks: pose, bar: { x: 0.5, y: 0.35 }, showAngleArcs: true },
+    });
+    expect(texts).toContain('Fact vs What-If');
+    expect(texts).toContain('Knee -12 deg');
+    expect(mockCtx.translate).toHaveBeenCalled();
   });
 });

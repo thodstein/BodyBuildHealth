@@ -2155,3 +2155,42 @@ describe('BiomechanicsMotionSim — locale для HQ-сцены BiomechanicsOpen
     }
   });
 });
+
+describe('BiomechanicsMotionSim — Wave 3: Живой 3D-риг (118 костей) в Motion Studio (RU/EN)', () => {
+  afterEach(() => {
+    cleanup();
+    setLocale('ru');
+  });
+
+  it('кнопка motion-stage-live переключает data-scene-mode="live", взаимоисключающе с HQ/Kinematic, EN без кириллицы и утечек брендов', () => {
+    render(<BiomechanicsMotionSim />);
+    const stage = screen.getByTestId('motion-stage');
+    const hqBtn = screen.getByTestId('motion-stage-hq');
+    const liveBtn = screen.getByTestId('motion-stage-live');
+    const kinBtn = screen.getByTestId('motion-stage-kinematic');
+
+    expect(stage.getAttribute('data-scene-mode')).toBe('hq');
+    expect(hqBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(liveBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(liveBtn.textContent).toBe('Живой 3D-риг (118 костей)');
+
+    fireEvent.click(liveBtn);
+    expect(stage.getAttribute('data-scene-mode')).toBe('live');
+    expect(liveBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(hqBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(kinBtn.getAttribute('aria-pressed')).toBe('false');
+    // В jsdom WebGL недоступен → честная деградация в SVG-фолбэк при выбранном live-режиме (без примитивов).
+    expect(stage.getAttribute('data-scene')).toBe('svg-fallback');
+    expect(liveBtn.getAttribute('title') ?? '').toContain('118 костей');
+    expect(stage.textContent ?? '').not.toMatch(/Open Anatomy|BodyParts3D|CC BY 4\.0|TalkToFit/i);
+
+    act(() => setLocale('en'));
+    expect(liveBtn.textContent).toBe('Live 3D rig (118 bones)');
+    expect(liveBtn.textContent).not.toMatch(CYRILLIC_RE);
+    expect(liveBtn.getAttribute('title') ?? '').toContain('118 bones');
+    expect(liveBtn.getAttribute('title') ?? '').not.toMatch(CYRILLIC_RE);
+    const noteEn = screen.getByTestId('motion-scene-note').textContent ?? '';
+    expect(noteEn).not.toMatch(CYRILLIC_RE);
+    expect(noteEn).not.toMatch(/Open Anatomy|BodyParts3D|CC BY 4\.0|TalkToFit/i);
+  });
+});

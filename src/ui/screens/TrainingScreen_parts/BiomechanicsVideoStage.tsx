@@ -39,7 +39,27 @@ export type VideoDemoVariant =
 /** Суставы и элементы, доступные для drag-правки прямо на видео. */
 export type WhatIfJointDragKind = 'elbow' | 'knee' | 'hip' | 'shoulder' | 'wrist' | 'ankle' | 'torso' | 'bar';
 
-export type StageToolMode = 'whatif' | 'goniometer' | 'ruler' | 'floor';
+export type StageToolMode = 'whatif' | 'goniometer' | 'ruler' | 'floor' | 'bar_lock' | 'calibrate';
+
+/** 5-осевые баллы техники для Performance Radar (MyGym / ТЗ §6.4; 0–100 по каждой оси). */
+export interface BiomechanicsRadarScores {
+  trajectory: number;
+  safety: number;
+  rom: number;
+  loadDistribution: number;
+  tempo: number;
+}
+
+export interface BiomechanicsRadarChartProps {
+  scores: BiomechanicsRadarScores;
+  /** Опциональный полигон сравнения (Эталон / What-If / прошлый подход). */
+  compareScores?: BiomechanicsRadarScores | null;
+  primaryLabel?: string;
+  compareLabel?: string;
+  title?: string;
+  testId?: string;
+  compact?: boolean;
+}
 
 export type StageCompareMode = 'rep_vs_rep' | 'fact_vs_ref' | 'fact_vs_whatif';
 
@@ -190,6 +210,14 @@ export interface BiomechanicsVideoStageProps {
   wlOverlay?: StageWlOverlay | null;
   /** Эталонный кадр для Side-by-Side сравнения «Факт vs Эталон». Опционально. */
   compareReferenceFrame?: StageCompareReference | null;
+  /** Kinovea 1-Tap Barbell Lock: колбэк при клике/drag по блину или грифу (px исходного кадра). */
+  onBarLockPoint?: (xPx: number, yPx: number) => void;
+  /** Внешняя точка захвата снаряда (px исходного кадра), если задана из панели. */
+  barLockPx?: { x: number; y: number } | null;
+  /** Kinovea 2-Point Plate Calibration: колбэк при замере отрезка калибровки (по умолчанию 45 см). */
+  onCalibrateScale?: (cmPerPx: number, distPx: number, refCm: number) => void;
+  /** Эталонная длина калибровки в см (по умолчанию 45 см — олимпийский блин 450 мм). */
+  calibrationRefCm?: number;
 }
 
 const SCENE_W = 640;
@@ -397,6 +425,8 @@ type ActiveDragState =
     }
   | { kind: 'goniometer'; index: number; pointerId?: number }
   | { kind: 'ruler'; index: number; pointerId?: number }
+  | { kind: 'barLock'; pointerId?: number }
+  | { kind: 'calibrate'; index: number; pointerId?: number }
   | { kind: 'floor'; pointerId?: number };
 
 interface FitTransform {
@@ -696,6 +726,10 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   plOverlay = null,
   wlOverlay = null,
   compareReferenceFrame = null,
+  onBarLockPoint,
+  barLockPx = null,
+  onCalibrateScale,
+  calibrationRefCm = 45,
 }) => {
   const { locale, L } = useBiomechT();
   const clipId = `bv-loupe-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -717,6 +751,8 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [gonioPts, setGonioPts] = useState<OverlayPoint[]>([]);
   const [rulerPts, setRulerPts] = useState<OverlayPoint[]>([]);
+  const [barLockScenePt, setBarLockScenePt] = useState<OverlayPoint | null>(null);
+  const [calibratePts, setCalibratePts] = useState<OverlayPoint[]>([]);
   const [customFloorNormY, setCustomFloorNormY] = useState<number | null>(null);
   const [pointerPreview, setPointerPreview] = useState<OverlayPoint | null>(null);
 
@@ -1392,6 +1428,36 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
       return;
     }
 
+    if (drag.kind === 'barLock') {
+      const clamped = { x: clampScene(pt.x, 8, SCENE_W - 8), y: clampScene(pt.y, 8, SCENE_H - 8) };
+      setBarLockScenePt(clamped);
+      const n = sceneToNorm(clamped.x, clamped.y, rawFit);
+      const xPx = Math.round(n.x * rawFit.fw);
+      const yPx = Math.round(n.y * rawFit.fh);
+      setLoupeState({ x: clamped.x, y: clamped.y, readout: `${xPx}, ${yPx} px` });
+      onBarLockPoint?.(xPx, yPx);
+      e.preventDefault();
+      return;
+    }
+
+    if (drag.kind === 'calibrate') {
+      const clamped = { x: clampScene(pt.x, 8, SCENE_W - 8), y: clampScene(pt.y, 8, SCENE_H - 8) };
+      setCalibratePts((prev) => {
+        const next = prev.map((p, idx) => (idx === drag.index ? clamped : p));
+        if (next.length === 2) {
+          const n1 = sceneToNorm(next[0].x, next[0].y, rawFit);
+          const n2 = sceneToNorm(next[1].x, next[1].y, rawFit);
+          const distPx = Math.hypot((n2.x - n1.x) * rawFit.fw, (n2.y - n1.y) * rawFit.fh);
+          const safeRef = Number.isFinite(calibrationRefCm) && calibrationRefCm > 0 ? calibrationRefCm : 45;
+          if (distPx >= 4) onCalibrateScale?.(safeRef / distPx, Math.round(distPx * 10) / 10, safeRef);
+        }
+        return next;
+      });
+      setLoupeState({ x: clamped.x, y: clamped.y, readout: `C${drag.index + 1}` });
+      e.preventDefault();
+      return;
+    }
+
     if (drag.kind === 'floor') {
       const norm = sceneToNorm(SCENE_W / 2, clampScene(pt.y, 12, SCENE_H - 6), rawFit);
       setCustomFloorNormY(norm.y);
@@ -1428,20 +1494,40 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     whatIf.onJointDrag(joint, side, step);
   };
 
-  // Клик на пустом месте SVG в режимах Угломер / Линейка.
+  // Клик на пустом месте SVG в режимах Угломер / Линейка / Захват снаряда / Калибровка.
   const onSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!isPrimaryButton(e)) return;
+    const pt = clientToSceneCoords(svgRef.current, e.clientX, e.clientY);
+    const clamped = { x: clampScene(pt.x, 8, SCENE_W - 8), y: clampScene(pt.y, 8, SCENE_H - 8) };
     if (toolMode === 'goniometer') {
-      const pt = clientToSceneCoords(svgRef.current, e.clientX, e.clientY);
-      const clamped = { x: clampScene(pt.x, 8, SCENE_W - 8), y: clampScene(pt.y, 8, SCENE_H - 8) };
       setGonioPts((prev) => (prev.length >= 3 ? [clamped] : [...prev, clamped]));
       e.preventDefault();
       return;
     }
     if (toolMode === 'ruler') {
-      const pt = clientToSceneCoords(svgRef.current, e.clientX, e.clientY);
-      const clamped = { x: clampScene(pt.x, 8, SCENE_W - 8), y: clampScene(pt.y, 8, SCENE_H - 8) };
       setRulerPts((prev) => (prev.length >= 2 ? [clamped] : [...prev, clamped]));
+      e.preventDefault();
+      return;
+    }
+    if (toolMode === 'bar_lock') {
+      setBarLockScenePt(clamped);
+      const n = sceneToNorm(clamped.x, clamped.y, rawFit);
+      onBarLockPoint?.(Math.round(n.x * rawFit.fw), Math.round(n.y * rawFit.fh));
+      e.preventDefault();
+      return;
+    }
+    if (toolMode === 'calibrate') {
+      setCalibratePts((prev) => {
+        const next = prev.length >= 2 ? [clamped] : [...prev, clamped];
+        if (next.length === 2) {
+          const n1 = sceneToNorm(next[0].x, next[0].y, rawFit);
+          const n2 = sceneToNorm(next[1].x, next[1].y, rawFit);
+          const distPx = Math.hypot((n2.x - n1.x) * rawFit.fw, (n2.y - n1.y) * rawFit.fh);
+          const safeRef = Number.isFinite(calibrationRefCm) && calibrationRefCm > 0 ? calibrationRefCm : 45;
+          if (distPx >= 4) onCalibrateScale?.(safeRef / distPx, Math.round(distPx * 10) / 10, safeRef);
+        }
+        return next;
+      });
       e.preventDefault();
     }
   };
@@ -1451,7 +1537,7 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
       onHandlePointerMove(e);
       return;
     }
-    if (toolMode === 'goniometer' || toolMode === 'ruler') {
+    if (toolMode === 'goniometer' || toolMode === 'ruler' || toolMode === 'calibrate') {
       setPointerPreview(clientToSceneCoords(svgRef.current, e.clientX, e.clientY));
     }
   };
@@ -1748,9 +1834,63 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     L,
   ]);
 
+  // ── Точка 1-Tap Barbell Lock и расчёт 2-точечной калибровки (45 см) ──
+  const resolvedBarLock = useMemo(() => {
+    if (barLockScenePt) {
+      const n = sceneToNorm(barLockScenePt.x, barLockScenePt.y, rawFit);
+      return {
+        x: barLockScenePt.x,
+        y: barLockScenePt.y,
+        xPx: Math.round(n.x * rawFit.fw),
+        yPx: Math.round(n.y * rawFit.fh),
+      };
+    }
+    if (barLockPx && Number.isFinite(barLockPx.x) && Number.isFinite(barLockPx.y) && rawFit.fw > 0 && rawFit.fh > 0) {
+      const pt = normToScene(barLockPx.x / rawFit.fw, barLockPx.y / rawFit.fh, rawFit);
+      return {
+        x: clampScene(pt.x, 8, SCENE_W - 8),
+        y: clampScene(pt.y, 8, SCENE_H - 8),
+        xPx: Math.round(barLockPx.x),
+        yPx: Math.round(barLockPx.y),
+      };
+    }
+    return null;
+  }, [barLockScenePt, barLockPx, rawFit]);
+
+  const calibrateResult = useMemo(() => {
+    if (calibratePts.length < 2) return null;
+    const [p1, p2] = calibratePts;
+    const n1 = sceneToNorm(p1.x, p1.y, rawFit);
+    const n2 = sceneToNorm(p2.x, p2.y, rawFit);
+    const distPx = Math.hypot((n2.x - n1.x) * rawFit.fw, (n2.y - n1.y) * rawFit.fh);
+    const safeRef = Number.isFinite(calibrationRefCm) && calibrationRefCm > 0 ? calibrationRefCm : 45;
+    const scale = distPx >= 4 ? safeRef / distPx : 0;
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    const vx = p2.x - p1.x;
+    const vy = p2.y - p1.y;
+    const vlen = Math.hypot(vx, vy) || 1;
+    const nx = (-vy / vlen) * 8;
+    const ny = (vx / vlen) * 8;
+    return {
+      distPx,
+      scale,
+      refCm: safeRef,
+      mx,
+      my,
+      jaw1a: { x: p1.x - nx, y: p1.y - ny },
+      jaw1b: { x: p1.x + nx, y: p1.y + ny },
+      jaw2a: { x: p2.x - nx, y: p2.y - ny },
+      jaw2b: { x: p2.x + nx, y: p2.y + ny },
+      label: `${safeRef.toFixed(0)} ${L('см', 'cm')} · ${Math.round(distPx)} px`,
+      sub: scale > 0 ? `${scale.toFixed(3)} ${L('см/px', 'cm/px')}` : '—',
+    };
+  }, [calibratePts, rawFit, calibrationRefCm, L]);
+
   const showDisciplineHud = !!(result && frame && (bbOverlay || plOverlay || wlOverlay));
 
-  const svgInteractiveCanvas = toolMode === 'goniometer' || toolMode === 'ruler';
+  const svgInteractiveCanvas =
+    toolMode === 'goniometer' || toolMode === 'ruler' || toolMode === 'bar_lock' || toolMode === 'calibrate';
   const showToolsBar = !!(result && frame && showCoachToolbar);
   const showRepPanel = !!(
     result &&
@@ -1875,6 +2015,30 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           </button>
           <button
             type="button"
+            className={toolMode === 'bar_lock' ? 'bv-coach-btn bv-coach-btn--on' : 'bv-coach-btn'}
+            aria-pressed={toolMode === 'bar_lock'}
+            data-testid="bv-tool-bar-lock"
+            onClick={() => {
+              setToolMode('bar_lock');
+              setPointerPreview(null);
+            }}
+          >
+            {L('Захват снаряда', 'Bar lock')}
+          </button>
+          <button
+            type="button"
+            className={toolMode === 'calibrate' ? 'bv-coach-btn bv-coach-btn--on' : 'bv-coach-btn'}
+            aria-pressed={toolMode === 'calibrate'}
+            data-testid="bv-tool-calibrate"
+            onClick={() => {
+              setToolMode('calibrate');
+              setPointerPreview(null);
+            }}
+          >
+            {L(`Калибровка ${Math.round(calibrationRefCm)} см`, `Calibrate ${Math.round(calibrationRefCm)} cm`)}
+          </button>
+          <button
+            type="button"
             className={showGhost ? 'bv-coach-btn bv-coach-btn--ghost-on' : 'bv-coach-btn'}
             aria-pressed={showGhost}
             data-testid="bv-tool-ghost"
@@ -1918,7 +2082,11 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           >
             {L('Сравнить', 'Compare')}
           </button>
-          {(gonioPts.length > 0 || rulerPts.length > 0 || customFloorNormY != null) && (
+          {(gonioPts.length > 0 ||
+            rulerPts.length > 0 ||
+            customFloorNormY != null ||
+            barLockScenePt != null ||
+            calibratePts.length > 0) && (
             <button
               type="button"
               className="bv-coach-btn bv-coach-btn--clear"
@@ -1926,12 +2094,27 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
               onClick={() => {
                 setGonioPts([]);
                 setRulerPts([]);
+                setBarLockScenePt(null);
+                setCalibratePts([]);
                 setCustomFloorNormY(null);
                 setPointerPreview(null);
               }}
             >
               {L('Сбросить замеры', 'Clear marks')}
             </button>
+          )}
+          {toolMode === 'bar_lock' && (
+            <span className="bv-coach-hint">
+              {L('Нажмите на блин/втулку грифа для 1-Tap захвата', 'Tap the barbell plate/sleeve for 1-Tap lock')}
+            </span>
+          )}
+          {toolMode === 'calibrate' && (
+            <span className="bv-coach-hint">
+              {L(
+                `Отметьте 2 края блина (${Math.round(calibrationRefCm)} см) для калибровки масштаба`,
+                `Mark 2 edges of the plate (${Math.round(calibrationRefCm)} cm) to calibrate scale`,
+              )}
+            </span>
           )}
           {toolMode === 'goniometer' && (
             <span className="bv-coach-hint">
@@ -2762,6 +2945,135 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
               </g>
             )}
 
+            {/* ── Kinovea 1-Tap Barbell Lock target reticle ── */}
+            {resolvedBarLock && (
+              <g
+                className="bv-bar-lock"
+                data-testid="bv-bar-lock-reticle"
+                style={{ cursor: 'move', touchAction: 'none', pointerEvents: 'all' }}
+                onPointerDown={(e) => {
+                  if (!isPrimaryButton(e)) return;
+                  dragRef.current = {
+                    kind: 'barLock',
+                    pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined,
+                  };
+                  capturePointer(e);
+                  e.stopPropagation();
+                  e.preventDefault();
+                }}
+                onPointerMove={onHandlePointerMove}
+                onPointerUp={onHandlePointerUp}
+              >
+                <circle cx={resolvedBarLock.x} cy={resolvedBarLock.y} r={22} fill="transparent" />
+                <circle className="bv-bar-lock-outer" cx={resolvedBarLock.x} cy={resolvedBarLock.y} r={16} />
+                <circle className="bv-bar-lock-inner" cx={resolvedBarLock.x} cy={resolvedBarLock.y} r={5} />
+                <line
+                  className="bv-bar-lock-cross"
+                  x1={resolvedBarLock.x - 22}
+                  y1={resolvedBarLock.y}
+                  x2={resolvedBarLock.x + 22}
+                  y2={resolvedBarLock.y}
+                />
+                <line
+                  className="bv-bar-lock-cross"
+                  x1={resolvedBarLock.x}
+                  y1={resolvedBarLock.y - 22}
+                  x2={resolvedBarLock.x}
+                  y2={resolvedBarLock.y + 22}
+                />
+                <g
+                  transform={`translate(${clampScene(resolvedBarLock.x + 18, 6, SCENE_W - 134).toFixed(1)} ${clampScene(resolvedBarLock.y - 11, 6, SCENE_H - 26).toFixed(1)})`}
+                >
+                  <rect className="bv-bar-lock-pill" width={126} height={22} rx={6} />
+                  <text className="bv-bar-lock-text" x={63} y={14.5} textAnchor="middle">
+                    {L(
+                      `Захват · ${resolvedBarLock.xPx},${resolvedBarLock.yPx}`,
+                      `Lock · ${resolvedBarLock.xPx},${resolvedBarLock.yPx}`,
+                    )}
+                  </text>
+                </g>
+              </g>
+            )}
+
+            {/* ── Kinovea 2-Point Plate Caliper (калибровка 45 см) ── */}
+            {calibratePts.length > 0 && (
+              <g className="bv-calibrate" data-testid="bv-calibrate-caliper">
+                {calibratePts.length === 1 && pointerPreview && toolMode === 'calibrate' && (
+                  <line
+                    className="bv-measure-line-preview"
+                    x1={calibratePts[0].x}
+                    y1={calibratePts[0].y}
+                    x2={pointerPreview.x}
+                    y2={pointerPreview.y}
+                  />
+                )}
+                {calibratePts.length === 2 && calibrateResult && (
+                  <>
+                    <line
+                      className="bv-calibrate-line"
+                      x1={calibratePts[0].x}
+                      y1={calibratePts[0].y}
+                      x2={calibratePts[1].x}
+                      y2={calibratePts[1].y}
+                    />
+                    <line
+                      className="bv-calibrate-jaw"
+                      x1={calibrateResult.jaw1a.x}
+                      y1={calibrateResult.jaw1a.y}
+                      x2={calibrateResult.jaw1b.x}
+                      y2={calibrateResult.jaw1b.y}
+                    />
+                    <line
+                      className="bv-calibrate-jaw"
+                      x1={calibrateResult.jaw2a.x}
+                      y1={calibrateResult.jaw2a.y}
+                      x2={calibrateResult.jaw2b.x}
+                      y2={calibrateResult.jaw2b.y}
+                    />
+                    <g
+                      transform={`translate(${clampScene(calibrateResult.mx - 62, 6, SCENE_W - 130).toFixed(1)} ${clampScene(calibrateResult.my - 32, 6, SCENE_H - 38).toFixed(1)})`}
+                    >
+                      <rect className="bv-calibrate-pill" width={124} height={32} rx={7} />
+                      <text
+                        className="bv-measure-text"
+                        x={62}
+                        y={13.5}
+                        textAnchor="middle"
+                        data-testid="bv-calibrate-value"
+                      >
+                        {calibrateResult.label}
+                      </text>
+                      <text className="bv-measure-sub" x={62} y={26} textAnchor="middle">
+                        {calibrateResult.sub}
+                      </text>
+                    </g>
+                  </>
+                )}
+                {calibratePts.map((pt, idx) => (
+                  <g
+                    key={`cp-${idx}`}
+                    style={{ cursor: 'move', touchAction: 'none', pointerEvents: 'all' }}
+                    onPointerDown={(e) => {
+                      if (!isPrimaryButton(e)) return;
+                      dragRef.current = {
+                        kind: 'calibrate',
+                        index: idx,
+                        pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined,
+                      };
+                      capturePointer(e);
+                      e.stopPropagation();
+                      e.preventDefault();
+                    }}
+                    onPointerMove={onHandlePointerMove}
+                    onPointerUp={onHandlePointerUp}
+                  >
+                    <circle cx={pt.x} cy={pt.y} r={18} fill="transparent" />
+                    <circle className="bv-calibrate-pin" cx={pt.x} cy={pt.y} r={6} />
+                  </g>
+                ))}
+              </g>
+            )}
+
             {/* ── Круглая лупа 2× при перетаскивании ── */}
             {loupePos && loupeState && (
               <g className="bv-loupe" data-testid="bv-loupe-magnifier" aria-hidden="true">
@@ -3399,6 +3711,124 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           </div>
         )}
       </div>
+    </div>
+  );
+};
+
+export const BiomechanicsRadarChart: React.FC<BiomechanicsRadarChartProps> = ({
+  scores,
+  compareScores = null,
+  primaryLabel,
+  compareLabel,
+  title,
+  testId = 'biomech-performance-radar',
+  compact = false,
+}) => {
+  const { L } = useBiomechT();
+  const axes: ReadonlyArray<{ key: keyof BiomechanicsRadarScores; label: string }> = [
+    { key: 'trajectory', label: L('Траектория', 'Trajectory') },
+    { key: 'safety', label: L('Безопасность', 'Safety') },
+    { key: 'rom', label: L('Амплитуда', 'ROM') },
+    { key: 'loadDistribution', label: L('Нагрузка', 'Load dist.') },
+    { key: 'tempo', label: L('Темп', 'Tempo') },
+  ];
+
+  const cx = 140;
+  const cy = 118;
+  const maxR = compact ? 68 : 76;
+  const clampVal = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0);
+  const angleFor = (idx: number) => -Math.PI / 2 + (idx * Math.PI * 2) / axes.length;
+  const pointAt = (idx: number, ratio: number) => {
+    const a = angleFor(idx);
+    return { x: cx + Math.cos(a) * maxR * ratio, y: cy + Math.sin(a) * maxR * ratio };
+  };
+  const polyFor = (src: BiomechanicsRadarScores) =>
+    axes
+      .map((ax, i) => {
+        const pt = pointAt(i, clampVal(src[ax.key]) / 100);
+        return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+      })
+      .join(' ');
+  const ringFor = (ratio: number) =>
+    axes
+      .map((_, i) => {
+        const pt = pointAt(i, ratio);
+        return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+      })
+      .join(' ');
+
+  const primaryPoints = polyFor(scores);
+  const comparePoints = compareScores ? polyFor(compareScores) : null;
+  const ariaSummary = axes.map((ax) => `${ax.label}: ${Math.round(clampVal(scores[ax.key]))}`).join(', ');
+
+  return (
+    <div className={compact ? 'bv-radar bv-radar--compact' : 'bv-radar'} data-testid={testId}>
+      {title && <div className="bv-radar-title">{title}</div>}
+      <svg
+        viewBox="0 0 280 236"
+        className="bv-radar-svg"
+        role="img"
+        aria-label={`${title || L('5-осевой радар техники', '5-axis technique radar')}: ${ariaSummary}`}
+      >
+        {[0.25, 0.5, 0.75, 1].map((r) => (
+          <polygon key={r} className="bv-radar-ring" points={ringFor(r)} />
+        ))}
+        {axes.map((ax, i) => {
+          const end = pointAt(i, 1);
+          const lbl = pointAt(i, 1.26);
+          const val = Math.round(clampVal(scores[ax.key]));
+          const anchor = Math.abs(lbl.x - cx) < 12 ? 'middle' : lbl.x > cx ? 'start' : 'end';
+          return (
+            <g key={ax.key}>
+              <line className="bv-radar-axis" x1={cx} y1={cy} x2={end.x.toFixed(1)} y2={end.y.toFixed(1)} />
+              <text
+                className="bv-radar-label"
+                x={clampScene(lbl.x, 12, 268).toFixed(1)}
+                y={clampScene(lbl.y, 14, 224).toFixed(1)}
+                textAnchor={anchor}
+              >
+                {ax.label}
+              </text>
+              <text
+                className="bv-radar-val"
+                x={clampScene(lbl.x, 12, 268).toFixed(1)}
+                y={clampScene(lbl.y + 11, 24, 234).toFixed(1)}
+                textAnchor={anchor}
+              >
+                {val}
+              </text>
+            </g>
+          );
+        })}
+        {comparePoints && (
+          <polygon
+            className="bv-radar-poly bv-radar-poly--compare"
+            points={comparePoints}
+            data-testid={`${testId}-compare`}
+          />
+        )}
+        <polygon className="bv-radar-poly bv-radar-poly--primary" points={primaryPoints} />
+        {axes.map((ax, i) => {
+          const pt = pointAt(i, clampVal(scores[ax.key]) / 100);
+          return (
+            <circle key={`d-${ax.key}`} className="bv-radar-dot" cx={pt.x.toFixed(1)} cy={pt.y.toFixed(1)} r={3.6} />
+          );
+        })}
+      </svg>
+      {(primaryLabel || compareScores) && (
+        <div className="bv-radar-legend">
+          <span className="bv-radar-leg bv-radar-leg--primary">
+            <i aria-hidden="true" />
+            {primaryLabel || L('Текущий подход', 'Current set')}
+          </span>
+          {compareScores && (
+            <span className="bv-radar-leg bv-radar-leg--compare">
+              <i aria-hidden="true" />
+              {compareLabel || L('Эталон / Сравнение', 'Reference / Compare')}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 };

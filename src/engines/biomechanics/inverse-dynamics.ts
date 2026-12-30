@@ -252,3 +252,336 @@ export function analyticJointMoment(
 export function kneeAngleFromPoints(hip: Vec2, knee: Vec2, ankle: Vec2): number {
   return angleAt(hip, knee, ankle);
 }
+
+// ── OpenSim + ТЗ §6.2: расширенная клинико-биомеханическая физика ────────
+
+export interface AchillesSplitResult {
+  kneeFlexDeg: number;
+  ankleMomentNm: number;
+  achillesArmCm: number;
+  totalAchillesForceN: number;
+  gastrocnemiusPct: number;
+  soleusPct: number;
+  gastrocnemiusForceN: number;
+  soleusForceN: number;
+  dominant: 'GASTROCNEMIUS' | 'SOLEUS' | 'BALANCED';
+  noteRu: string;
+  noteEn: string;
+}
+
+function clampVal(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function smoothstep01(edge0: number, edge1: number, x: number): number {
+  const t = clampVal((x - edge0) / Math.max(1e-6, edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function round1(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+/**
+ * Разделение нагрузки ахиллова сухожилия между икроножной (gastrocnemius, двусуставная)
+ * и камбаловидной (soleus, односуставная) по углу сгибания колена (Rajagopal 2016 / Cresswell 1995):
+ * при прямом колене доминирует gastrocnemius (~62%), при сгибании > 60° из-за активной
+ * недостаточности икроножной доминирует soleus (~66–76%). Модельная оценка, не диагноз.
+ */
+export function computeAchillesSplit(
+  kneeFlexDeg: number,
+  ankleMomentNm: number,
+  achillesArmCm = 5.0,
+): AchillesSplitResult {
+  const flex = clampVal(Number.isFinite(kneeFlexDeg) ? kneeFlexDeg : 0, 0, 150);
+  const moment = Number.isFinite(ankleMomentNm) ? Math.abs(ankleMomentNm) : 0;
+  const armCm = clampVal(Number.isFinite(achillesArmCm) ? achillesArmCm : 5.0, 3.5, 7.0);
+  const gastrocShare = clampVal(0.62 - 0.38 * smoothstep01(15, 85, flex), 0.24, 0.64);
+  const soleusShare = 1 - gastrocShare;
+  const totalN = moment / (armCm / 100);
+  const gastrocN = totalN * gastrocShare;
+  const soleusN = totalN * soleusShare;
+  const gastrocPct = round1(gastrocShare * 100);
+  const soleusPct = round1(100 - gastrocPct);
+  const dominant: AchillesSplitResult['dominant'] =
+    gastrocPct >= 54 ? 'GASTROCNEMIUS' : soleusPct >= 54 ? 'SOLEUS' : 'BALANCED';
+
+  const noteRu =
+    dominant === 'GASTROCNEMIUS'
+      ? `Прямое колено (${Math.round(flex)}°): преобладает двусуставная икроножная (${gastrocPct}% против ${soleusPct}% камбаловидной; модельная оценка по Rajagopal 2016).`
+      : dominant === 'SOLEUS'
+        ? `Согнутое колено (${Math.round(flex)}°): активная недостаточность икроножной переносит нагрузку на камбаловидную (${soleusPct}% против ${gastrocPct}%; модельная оценка по Rajagopal 2016).`
+        : `Умеренное сгибание колена (${Math.round(flex)}°): сбалансированный вклад икроножной (${gastrocPct}%) и камбаловидной (${soleusPct}%).`;
+  const noteEn =
+    dominant === 'GASTROCNEMIUS'
+      ? `Extended knee (${Math.round(flex)}°): biarticular gastrocnemius dominates (${gastrocPct}% vs ${soleusPct}% soleus; Rajagopal 2016 model estimate).`
+      : dominant === 'SOLEUS'
+        ? `Flexed knee (${Math.round(flex)}°): gastrocnemius active insufficiency shifts load to soleus (${soleusPct}% vs ${gastrocPct}%; Rajagopal 2016 model estimate).`
+        : `Moderate knee flexion (${Math.round(flex)}°): balanced gastrocnemius (${gastrocPct}%) and soleus (${soleusPct}%) share.`;
+
+  return {
+    kneeFlexDeg: round1(flex),
+    ankleMomentNm: round1(moment),
+    achillesArmCm: round2(armCm),
+    totalAchillesForceN: round1(totalN),
+    gastrocnemiusPct: gastrocPct,
+    soleusPct,
+    gastrocnemiusForceN: round1(gastrocN),
+    soleusForceN: round1(soleusN),
+    dominant,
+    noteRu,
+    noteEn,
+  };
+}
+
+export interface ScapulothoracicRhythmResult {
+  shoulderAbductionDeg: number;
+  glenohumeralDeg: number;
+  scapulothoracicDeg: number;
+  expectedStDeg: number;
+  ratioGhToSt: number;
+  shrugCm: number;
+  shrugExcessive: boolean;
+  status: 'NORMAL' | 'SHRUG_WARNING' | 'IMPINGEMENT_RISK';
+  noteRu: string;
+  noteEn: string;
+}
+
+/**
+ * Лопаточно-плечевой ритм 2:1 (Inman/Codman) и скрининг шрага (верхней элевации лопатки):
+ * выше 30° отведения на каждые 2° плечевого сустава приходится ~1° ротации лопатки;
+ * избыточный шраг (> 3.0 см) повышает нагрузку на верхнюю трапецию и риск субакромиального конфликта.
+ * Биомеханическая скрининговая эвристика, не медицинский диагноз.
+ */
+export function computeScapulothoracicRhythm(
+  shoulderAbductionDeg: number,
+  scapularElevationCm = 0,
+): ScapulothoracicRhythmResult {
+  const abd = clampVal(Number.isFinite(shoulderAbductionDeg) ? shoulderAbductionDeg : 0, 0, 180);
+  const shrug = clampVal(Number.isFinite(scapularElevationCm) ? Math.max(0, scapularElevationCm) : 0, 0, 12);
+  // Фаза установки (0–30°): лопатка почти стабильна (~15% движения); выше 30° — ритм 2:1 (GH:ST).
+  const expectedSt = abd <= 30 ? abd * 0.15 : 4.5 + (abd - 30) / 3;
+  // Избыточный шраг уменьшает эффективную «чистую» ротацию вниз/наружу и перегружает верхнюю трапецию.
+  const actualSt = clampVal(expectedSt + shrug * 1.4, 0, 65);
+  const ghDeg = Math.max(0, abd - expectedSt);
+  const ratio = expectedSt > 0.5 ? ghDeg / expectedSt : 2.0;
+  const shrugExcessive = shrug > 3.0;
+  const impingementRisk = (abd >= 75 && shrug > 4.5) || (abd >= 90 && shrug > 3.5);
+  const status: ScapulothoracicRhythmResult['status'] = impingementRisk
+    ? 'IMPINGEMENT_RISK'
+    : shrugExcessive
+      ? 'SHRUG_WARNING'
+      : 'NORMAL';
+
+  const noteRu =
+    status === 'IMPINGEMENT_RISK'
+      ? `Отведение ${Math.round(abd)}° с подъёмом плеч +${round1(shrug)} см: нарушение ритма 2:1 и скрининговый риск субакромиального конфликта — опусти лопатки (не диагноз).`
+      : status === 'SHRUG_WARNING'
+        ? `Зафиксирован шраг +${round1(shrug)} см (> 3.0 см) при отведении ${Math.round(abd)}°: избыточное включение верхней трапеции — стабилизируй лопатки книзу.`
+        : `Лопаточно-плечевой ритм в норме (GH ${round1(ghDeg)}° : ST ${round1(expectedSt)}°, соотношение ~${round2(ratio)}:1; модельная оценка).`;
+  const noteEn =
+    status === 'IMPINGEMENT_RISK'
+      ? `Abduction ${Math.round(abd)}° with +${round1(shrug)} cm shrug: altered 2:1 rhythm and screening impingement risk — depress scapulae (not a medical diagnosis).`
+      : status === 'SHRUG_WARNING'
+        ? `Excessive scapular elevation +${round1(shrug)} cm (> 3.0 cm) at ${Math.round(abd)}° abduction: upper-trap dominance — pack scapulae down.`
+        : `Scapulothoracic rhythm nominal (GH ${round1(ghDeg)}° : ST ${round1(expectedSt)}°, ratio ~${round2(ratio)}:1; model estimate).`;
+
+  return {
+    shoulderAbductionDeg: round1(abd),
+    glenohumeralDeg: round1(ghDeg),
+    scapulothoracicDeg: round1(actualSt),
+    expectedStDeg: round1(expectedSt),
+    ratioGhToSt: round2(ratio),
+    shrugCm: round2(shrug),
+    shrugExcessive,
+    status,
+    noteRu,
+    noteEn,
+  };
+}
+
+export interface PelvicHipBiomechResult {
+  pelvicDropDeg: number;
+  trendelenburgPositive: boolean;
+  trendelenburgSeverity: 'NONE' | 'MILD' | 'MODERATE';
+  hipFlexDeg: number;
+  hipInternalRotDeg: number;
+  faiRisk: 'LOW' | 'MODERATE' | 'HIGH';
+  noteRu: string;
+  noteEn: string;
+}
+
+/**
+ * Скрининг перекоса таза (признак Тренделенбурга > 4°) и геометрии FAI (импинджмента ТБС
+ * при глубоком сгибании > 110° + внутренней ротации бедра > 15°).
+ * Биомеханическая скрининговая эвристика, НЕ медицинский диагноз.
+ */
+export function assessPelvicHipBiomechanics(
+  pelvicDropDeg: number,
+  hipFlexDeg: number,
+  hipInternalRotDeg = 0,
+): PelvicHipBiomechResult {
+  const drop = clampVal(Number.isFinite(pelvicDropDeg) ? Math.abs(pelvicDropDeg) : 0, 0, 35);
+  const flex = clampVal(Number.isFinite(hipFlexDeg) ? hipFlexDeg : 0, 0, 160);
+  const irot = clampVal(Number.isFinite(hipInternalRotDeg) ? hipInternalRotDeg : 0, -45, 60);
+
+  const trendelenburgSeverity: PelvicHipBiomechResult['trendelenburgSeverity'] =
+    drop > 8 ? 'MODERATE' : drop > 4 ? 'MILD' : 'NONE';
+  const trendelenburgPositive = trendelenburgSeverity !== 'NONE';
+
+  const faiRisk: PelvicHipBiomechResult['faiRisk'] =
+    flex >= 115 && irot >= 18 ? 'HIGH' : (flex >= 105 && irot >= 12) || (flex >= 125 && irot >= 8) ? 'MODERATE' : 'LOW';
+
+  const partsRu: string[] = [];
+  const partsEn: string[] = [];
+  if (trendelenburgPositive) {
+    partsRu.push(`перекос таза ${round1(drop)}° (> 4°, паттерн Тренделенбурга — слабость средней ягодичной)`);
+    partsEn.push(`pelvic drop ${round1(drop)}° (> 4°, Trendelenburg pattern — gluteus medius deficit)`);
+  }
+  if (faiRisk !== 'LOW') {
+    partsRu.push(
+      `глубокое сгибание ТБС ${Math.round(flex)}° + внутр. ротация ${Math.round(irot)}° (скрининг FAI: ${faiRisk})`,
+    );
+    partsEn.push(
+      `deep hip flexion ${Math.round(flex)}° + internal rotation ${Math.round(irot)}° (FAI screening: ${faiRisk})`,
+    );
+  }
+  const noteRu = partsRu.length
+    ? `Скрининг ТБС/таза (не диагноз): ${partsRu.join('; ')}. Проверь ширину стойки и разворот носков.`
+    : `Положение таза (${round1(drop)}°) и сгибание ТБС (${Math.round(flex)}°) в комфортном биомеханическом диапазоне (скрининговая оценка).`;
+  const noteEn = partsEn.length
+    ? `Pelvic/hip screening (not a diagnosis): ${partsEn.join('; ')}. Review stance width and toe-out angle.`
+    : `Pelvic tilt (${round1(drop)}°) and hip flexion (${Math.round(flex)}°) within nominal biomechanical window (screening estimate).`;
+
+  return {
+    pelvicDropDeg: round1(drop),
+    trendelenburgPositive,
+    trendelenburgSeverity,
+    hipFlexDeg: round1(flex),
+    hipInternalRotDeg: round1(irot),
+    faiRisk,
+    noteRu,
+    noteEn,
+  };
+}
+
+export interface FullSpineMomentsInput {
+  l4l5MomentNm: number;
+  l4l5CompressionN?: number;
+  l4l5ShearN?: number;
+  /** Наклон корпуса от вертикали, градусы (0° — строго вертикально, 90° — горизонтально). */
+  trunkLeanDeg: number;
+  /** Изменение грудного кифоза относительно старта, градусы. */
+  thoracicKyphosisDeltaDeg?: number;
+  /** Сгибание шеи вперёд относительно линии корпуса, градусы. */
+  cervicalFlexDeg?: number;
+  bodyMassKg?: number;
+  loadKg?: number;
+}
+
+export interface FullSpineMomentsResult {
+  l5s1: { momentNm: number; compressionN: number; shearN: number };
+  l4l5: { momentNm: number; compressionN: number; shearN: number };
+  t1t12: { momentNm: number; kyphosisDeltaDeg: number; kyphosisWarning: boolean; loadFactor: number };
+  c1c7: { momentNm: number; flexDeg: number; forwardHeadStressFactor: number; neckWarning: boolean };
+  noteRu: string;
+  noteEn: string;
+}
+
+/**
+ * Многосегментная модель моментов позвоночника (C1–C7, T1–T12, L4–L5, L5–S1) по ТЗ §6.2:
+ * опирается на момент L4–L5, наклон корпуса, дельту грудного кифоза и сгибание шеи
+ * (de Leva 1996 + Chaffin + Hansraj). Модельная оценка, не медицинский диагноз.
+ */
+export function computeFullSpineMoments(input: FullSpineMomentsInput): FullSpineMomentsResult {
+  const l4Moment = Math.max(0, Number.isFinite(input.l4l5MomentNm) ? input.l4l5MomentNm : 0);
+  const bw = clampVal(Number.isFinite(input.bodyMassKg) ? (input.bodyMassKg as number) : 80, 40, 180);
+  const load = Math.max(0, Number.isFinite(input.loadKg) ? (input.loadKg as number) : 0);
+  const leanDeg = clampVal(Number.isFinite(input.trunkLeanDeg) ? Math.abs(input.trunkLeanDeg) : 0, 0, 90);
+  const leanRad = (leanDeg * Math.PI) / 180;
+  const kyphosis = clampVal(
+    Number.isFinite(input.thoracicKyphosisDeltaDeg) ? (input.thoracicKyphosisDeltaDeg as number) : 0,
+    -20,
+    45,
+  );
+  const cervFlex = clampVal(
+    Number.isFinite(input.cervicalFlexDeg) ? Math.abs(input.cervicalFlexDeg as number) : 0,
+    0,
+    65,
+  );
+  const cervRad = (cervFlex * Math.PI) / 180;
+
+  const upperMass = bw * 0.55 + load;
+  const estL4Comp = upperMass * GRAVITY * Math.cos(leanRad) + l4Moment / ERECTOR_INTERNAL_ARM_M;
+  const estL4Shear = upperMass * GRAVITY * Math.sin(leanRad);
+  const l4Comp =
+    typeof input.l4l5CompressionN === 'number' && Number.isFinite(input.l4l5CompressionN)
+      ? Math.max(0, input.l4l5CompressionN)
+      : estL4Comp;
+  const l4Shear =
+    typeof input.l4l5ShearN === 'number' && Number.isFinite(input.l4l5ShearN)
+      ? Math.max(0, input.l4l5ShearN)
+      : estL4Shear;
+
+  // L5–S1: более длинное плечо к мысу крестца (~1.08×) и дополнительный сдвиг по наклону крестца.
+  const l5s1Moment = l4Moment * 1.08;
+  const l5s1Comp = l4Comp * 1.04;
+  const l5s1Shear = l4Shear + l4Comp * 0.14 * Math.sin(Math.min(Math.PI / 2, leanRad + 0.35));
+
+  // T1–T12: ~52–68% поясничного момента + рост рычага при грудном кифозе (округлении).
+  const kyphFactor = 1 + Math.max(0, kyphosis) * 0.015;
+  const tMoment = l4Moment * (0.54 + 0.12 * Math.sin(leanRad)) * kyphFactor;
+  const kyphWarning = kyphosis > 12;
+
+  // C1–C7: масса головы+шеи ~6.94% массы тела (de Leva 1996); нагрузка растёт с углом сгибания (Hansraj).
+  const headMassKg = bw * 0.0694;
+  const headLeverM = 0.025 + 0.12 * Math.sin(cervRad) + 0.03 * Math.sin(leanRad);
+  const cMoment = headMassKg * GRAVITY * headLeverM;
+  const forwardHeadStressFactor = round2(1 + 3.9 * smoothstep01(0, 60, cervFlex));
+  const neckWarning = cervFlex > 25;
+
+  const warningsRu: string[] = [];
+  const warningsEn: string[] = [];
+  if (l5s1Comp > 3400) {
+    warningsRu.push(`компрессия L5–S1 ~${Math.round(l5s1Comp)} Н (> 3400 Н NIOSH)`);
+    warningsEn.push(`L5–S1 compression ~${Math.round(l5s1Comp)} N (> 3400 N NIOSH)`);
+  }
+  if (kyphWarning) {
+    warningsRu.push(`округление T1–T12 +${round1(kyphosis)}°`);
+    warningsEn.push(`T1–T12 thoracic rounding +${round1(kyphosis)}°`);
+  }
+  if (neckWarning) {
+    warningsRu.push(`сгибание C1–C7 ${Math.round(cervFlex)}° (×${forwardHeadStressFactor})`);
+    warningsEn.push(`C1–C7 flexion ${Math.round(cervFlex)}° (×${forwardHeadStressFactor})`);
+  }
+
+  const noteRu = warningsRu.length
+    ? `Сегментная оценка позвоночника (модель, не диагноз): ${warningsRu.join('; ')}.`
+    : `Сегментная нагрузка позвоночника C1–C7 / T1–T12 / L4–L5 / L5–S1 в контролируемых границах (модельная оценка).`;
+  const noteEn = warningsEn.length
+    ? `Multi-segment spine estimate (model, not diagnosis): ${warningsEn.join('; ')}.`
+    : `Spine load across C1–C7 / T1–T12 / L4–L5 / L5–S1 within controlled model bounds.`;
+
+  return {
+    l5s1: { momentNm: round1(l5s1Moment), compressionN: round1(l5s1Comp), shearN: round1(l5s1Shear) },
+    l4l5: { momentNm: round1(l4Moment), compressionN: round1(l4Comp), shearN: round1(l4Shear) },
+    t1t12: {
+      momentNm: round1(tMoment),
+      kyphosisDeltaDeg: round1(kyphosis),
+      kyphosisWarning: kyphWarning,
+      loadFactor: round2(kyphFactor),
+    },
+    c1c7: {
+      momentNm: round2(cMoment),
+      flexDeg: round1(cervFlex),
+      forwardHeadStressFactor,
+      neckWarning,
+    },
+    noteRu,
+    noteEn,
+  };
+}

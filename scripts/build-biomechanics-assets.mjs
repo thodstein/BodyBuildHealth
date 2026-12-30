@@ -3225,69 +3225,147 @@ function buildEquipmentGlb() {
     );
   }
 
-  // 26. Снаряд армлифтинга / Rolling Thunder 60 мм (equip_arm_implement: ось ручки по X в [0,0,0], пин свисает до y = -0.44 м).
+  // 26. Снаряд армлифтинга / Rolling Thunder 60 мм (equip_arm_implement: ось вращающейся ручки по X в [0,0,0], пин + 3 калиброванных блина свисают до y = -0.44 м).
   {
     const gripSleeve = createLatheMesh(
       [
         [0.016, -0.078],
-        [0.03, -0.078],
-        [0.03, 0.078],
+        [0.028, -0.078],
+        [0.03, -0.072],
+        [0.03, 0.072],
+        [0.028, 0.078],
         [0.016, 0.078],
       ],
-      28,
+      32,
       'x',
     );
+    const gripRings = mergeStaticParts([
+      createLatheMesh(
+        [
+          [0.029, -0.078],
+          [0.032, -0.078],
+          [0.032, -0.07],
+          [0.029, -0.07],
+        ],
+        28,
+        'x',
+      ),
+      createLatheMesh(
+        [
+          [0.029, 0.07],
+          [0.032, 0.07],
+          [0.032, 0.078],
+          [0.029, 0.078],
+        ],
+        28,
+        'x',
+      ),
+    ]);
     const stirrup = createSweepTube(
       [
-        [-0.088, 0, 0],
-        [-0.094, -0.052, 0],
-        [-0.052, -0.098, 0],
-        [0, -0.112, 0],
-        [0.052, -0.098, 0],
-        [0.094, -0.052, 0],
-        [0.088, 0, 0],
+        [-0.094, 0, 0],
+        [-0.1, -0.056, 0],
+        [-0.056, -0.104, 0],
+        [0, -0.118, 0],
+        [0.056, -0.104, 0],
+        [0.1, -0.056, 0],
+        [0.094, 0, 0],
       ],
-      0.0085,
-      12,
+      0.01,
+      14,
       true,
     );
-    const axle = createTubeBetween([-0.092, 0, 0], [0.092, 0, 0], 0.011, 14);
-    const carabiner = translateGeo(rotateGeoX(createTorusMesh(0.024, 0.006, 20, 10), Math.PI * 0.5), 0, -0.142, 0);
+    const axle = createTubeBetween([-0.102, 0, 0], [0.102, 0, 0], 0.013, 16);
+    const carabiner = translateGeo(rotateGeoX(createTorusMesh(0.028, 0.0075, 22, 10), Math.PI * 0.5), 0, -0.15, 0);
+    const pinCollar = createLatheMesh(
+      [
+        [0.025, -0.292],
+        [0.044, -0.292],
+        [0.044, -0.264],
+        [0.025, -0.264],
+      ],
+      24,
+      'y',
+    );
     const loadPin = createLatheMesh(
       [
         [0, -0.44],
-        [0.072, -0.44],
-        [0.072, -0.428],
-        [0.024, -0.428],
-        [0.024, -0.165],
-        [0, -0.165],
+        [0.086, -0.44],
+        [0.086, -0.426],
+        [0.025, -0.426],
+        [0.025, -0.178],
+        [0, -0.178],
       ],
-      22,
+      24,
       'y',
     );
-    const plates = mergeStaticParts([
+    const plateRims = mergeStaticParts([
       createLatheMesh(
         [
-          [0.025, -0.424],
-          [0.14, -0.424],
-          [0.145, -0.418],
-          [0.145, -0.386],
-          [0.14, -0.38],
-          [0.025, -0.38],
+          [0.168, -0.424],
+          [0.178, -0.424],
+          [0.178, -0.382],
+          [0.168, -0.382],
         ],
-        28,
+        32,
         'y',
       ),
       createLatheMesh(
         [
-          [0.025, -0.376],
-          [0.125, -0.376],
-          [0.13, -0.37],
-          [0.13, -0.342],
-          [0.125, -0.336],
-          [0.025, -0.336],
+          [0.148, -0.378],
+          [0.158, -0.378],
+          [0.158, -0.34],
+          [0.148, -0.34],
         ],
-        28,
+        32,
+        'y',
+      ),
+      createLatheMesh(
+        [
+          [0.128, -0.336],
+          [0.138, -0.336],
+          [0.138, -0.3],
+          [0.128, -0.3],
+        ],
+        32,
+        'y',
+      ),
+    ]);
+    const plates = mergeStaticParts([
+      createLatheMesh(
+        [
+          [0.026, -0.424],
+          [0.17, -0.424],
+          [0.174, -0.418],
+          [0.174, -0.388],
+          [0.17, -0.382],
+          [0.026, -0.382],
+        ],
+        32,
+        'y',
+      ),
+      createLatheMesh(
+        [
+          [0.026, -0.378],
+          [0.15, -0.378],
+          [0.154, -0.372],
+          [0.154, -0.346],
+          [0.15, -0.34],
+          [0.026, -0.34],
+        ],
+        32,
+        'y',
+      ),
+      createLatheMesh(
+        [
+          [0.026, -0.336],
+          [0.13, -0.336],
+          [0.134, -0.33],
+          [0.134, -0.306],
+          [0.13, -0.3],
+          [0.026, -0.3],
+        ],
+        32,
         'y',
       ),
     ]);
@@ -3295,8 +3373,13 @@ function buildEquipmentGlb() {
       'equip_arm_implement',
       g.addStaticMultiPrimMesh('equip_arm_implement', [
         { ...gripSleeve, material: matRubber, uvScale: 6.0 },
-        { ...mergeStaticParts([stirrup, axle, carabiner, loadPin]), material: matChrome, uvScale: 5.5 },
+        {
+          ...mergeStaticParts([stirrup, axle, carabiner, pinCollar, loadPin, plateRims]),
+          material: matChrome,
+          uvScale: 5.5,
+        },
         { ...plates, material: matCastIron, uvScale: 4.0 },
+        { ...gripRings, material: matAccent, uvScale: 5.0 },
       ]),
     );
   }
@@ -3424,6 +3507,84 @@ function buildEquipmentGlb() {
     addNode(
       'equip_atlas_stone',
       g.addStaticMultiPrimMesh('equip_atlas_stone', [{ ...stoneMesh, material: matConcrete, uvScale: 3.5 }]),
+    );
+  }
+
+  // 29. Низкопрофильная горизонтальная скамья без стоек (equip_flat_utility_bench: опора y = 0, верх подушки y = 0.44 м, ширина 0.32 м, длина 1.22 м, центр X = 0).
+  {
+    const frame = [
+      // Центральная сварная балка и подложка под подушку.
+      createBeveledRectMesh(0.08, 0.08, 0.96, 0.012, [0, 0.315, 0], 2),
+      createBeveledRectMesh(0.27, 0.018, 1.14, 0.005, [0, 0.364, 0], 1),
+      // Задняя Т-образная опора и передняя опора.
+      createBeveledRectMesh(0.075, 0.28, 0.075, 0.01, [0, 0.165, -0.44], 2),
+      createBeveledRectMesh(0.46, 0.06, 0.075, 0.01, [0, 0.052, -0.44], 2),
+      createBeveledRectMesh(0.075, 0.28, 0.075, 0.01, [0, 0.165, 0.44], 2),
+      createBeveledRectMesh(0.32, 0.06, 0.075, 0.01, [0, 0.052, 0.44], 2),
+      // Косынки усиления.
+      createTubeBetween([0, 0.2, -0.42], [0, 0.31, -0.26], 0.022, 12),
+      createTubeBetween([0, 0.2, 0.42], [0, 0.31, 0.26], 0.022, 12),
+    ];
+    const chrome = [
+      // Передняя транспортная рукоять и ось задних роликов.
+      createSweepTube(
+        [
+          [-0.08, 0.29, 0.47],
+          [-0.08, 0.29, 0.56],
+          [0.08, 0.29, 0.56],
+          [0.08, 0.29, 0.47],
+        ],
+        0.012,
+        12,
+        true,
+      ),
+      createTubeBetween([-0.24, 0.045, -0.5], [0.24, 0.045, -0.5], 0.01, 12),
+    ];
+    const leather = [
+      // Плотная прошитая подушка: ширина 0.32 м, толщина 0.068 м, длина 1.22 м, верх ровно y = 0.44 м.
+      createBeveledRectMesh(0.32, 0.068, 1.22, 0.018, [0, 0.406, 0], 3),
+    ];
+    const rubber = [
+      // Резиновые опоры на пол (y = 0) + два задних транспортных ролика.
+      createBeveledRectMesh(0.11, 0.024, 0.1, 0.006, [-0.19, 0.012, -0.44], 1),
+      createBeveledRectMesh(0.11, 0.024, 0.1, 0.006, [0.19, 0.012, -0.44], 1),
+      createBeveledRectMesh(0.11, 0.024, 0.1, 0.006, [-0.12, 0.012, 0.44], 1),
+      createBeveledRectMesh(0.11, 0.024, 0.1, 0.006, [0.12, 0.012, 0.44], 1),
+      createLatheMesh(
+        [
+          [0.01, -0.014],
+          [0.042, -0.014],
+          [0.045, -0.008],
+          [0.045, 0.008],
+          [0.042, 0.014],
+          [0.01, 0.014],
+        ],
+        20,
+        'x',
+        [-0.21, 0.045, -0.5],
+      ),
+      createLatheMesh(
+        [
+          [0.01, -0.014],
+          [0.042, -0.014],
+          [0.045, -0.008],
+          [0.045, 0.008],
+          [0.042, 0.014],
+          [0.01, 0.014],
+        ],
+        20,
+        'x',
+        [0.21, 0.045, -0.5],
+      ),
+    ];
+    addNode(
+      'equip_flat_utility_bench',
+      g.addStaticMultiPrimMesh('equip_flat_utility_bench', [
+        { ...mergeStaticParts(frame), material: matGraphite, uvScale: 2.8 },
+        { ...mergeStaticParts(chrome), material: matChrome, uvScale: 5.5 },
+        { ...mergeStaticParts(leather), material: matLeather, uvScale: 4.0 },
+        { ...mergeStaticParts(rubber), material: matRubber, uvScale: 4.5 },
+      ]),
     );
   }
 

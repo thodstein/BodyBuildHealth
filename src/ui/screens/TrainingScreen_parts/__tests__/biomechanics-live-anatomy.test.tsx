@@ -27,6 +27,7 @@ import {
   type HmrGroupId,
 } from '../../../../data/biomechanics/human-muscle-rig-map';
 import {
+  computeBundlePaletteCells,
   disposeObject,
   groundOffsetForMinY,
   hmrCellFromUv,
@@ -586,5 +587,26 @@ describe('BiomechanicsLiveAnatomy3D — чистые хелперы ядра (п
     expect(skel.dispose).toHaveBeenCalledTimes(1);
     expect(geomSpy).toHaveBeenCalled();
     expect(matSpy).toHaveBeenCalled();
+  });
+
+  it('Wave 3: computeBundlePaletteCells — раскрашивает ячейки 512-палитры по 102/107 пучкам, max при пересечении, отсечка < 0.04 и clamp 0..1', () => {
+    expect(computeBundlePaletteCells(null).size).toBe(0);
+    expect(computeBundlePaletteCells(undefined).size).toBe(0);
+    const cells = computeBundlePaletteCells({
+      rectus_femoris: 0.72,
+      vastus_lateralis: 0.35,
+      biceps_brachii_longum: 0.02, // ниже порога 0.04 — игнорируется
+      gluteus_maximus_superior: 3.5, // клампится к 1
+      unknown_bundle_xyz: 0.9,
+      soleus: Number.NaN,
+    });
+    expect(cells.size).toBeGreaterThan(0);
+    for (const v of cells.values()) {
+      expect(v).toBeGreaterThanOrEqual(0.04);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+    // Проверяем, что максимальная активация gluteus_maximus_superior попала ровно как 1.
+    expect([...cells.values()]).toContain(1);
+    expect([...cells.values()]).toContain(0.72);
   });
 });

@@ -16,6 +16,7 @@ import {
   FULL_BODY_REGIONS,
   evaluateFullBodyCurve,
   getFullBodyCatalogStats,
+  getFullBodyOpenSimWeight,
   simulateFullBodyCurve,
   simulateFullBodyMotion,
   summarizeFullBodyDynamics,
@@ -2734,5 +2735,25 @@ describe('EN-поля кадра и спецификации (labelEn / sourceTe
         expect(line, `${file}: limitationsEn[${i}] без кириллицы`).not.toMatch(/[А-Яа-яЁё]/);
       });
     }
+  });
+
+  it('Wave 3: getFullBodyOpenSimWeight подмешивает верифицированные PCSA/Fmax OpenSim в proposed-пучки', () => {
+    const oblique = getFullBodyOpenSimWeight('external_oblique');
+    expect(oblique.sourced).toBe(true);
+    expect(oblique.weight).toBeGreaterThanOrEqual(0.78);
+    expect(oblique.weight).toBeLessThanOrEqual(1.0);
+    expect(oblique.pcsaCm2 !== null || oblique.fmaxN !== null).toBe(true);
+    expect(oblique.sourceRef).toBeTruthy();
+
+    const missing = getFullBodyOpenSimWeight('definitely_unknown_bundle');
+    expect(missing).toEqual({ weight: 0.9, sourced: false, pcsaCm2: null, fmaxN: null, sourceRef: null });
+
+    // Детерминизм и корректный диапазон [0..1] на полном кадре.
+    const frame = simulateFullBodyMotion(spec, 50);
+    const obFrame = frame.muscles.find((m) => m.bundleId === 'external_oblique');
+    expect(obFrame?.activationNorm).toBeGreaterThan(0);
+    expect(obFrame?.activationNorm).toBeLessThanOrEqual(1);
+    expect(obFrame?.tensionNorm).toBeGreaterThanOrEqual(0);
+    expect(obFrame?.tensionNorm).toBeLessThanOrEqual(obFrame?.activationNorm ?? 0);
   });
 });

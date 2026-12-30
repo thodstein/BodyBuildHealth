@@ -27,6 +27,7 @@ export * from './live';
 export * from './closed-loop';
 export * from './video-capture';
 export * from './full-body';
+export * from './hmr-retarget';
 export * from './poses';
 export * from './clip-edit';
 export * from './video-whatif';

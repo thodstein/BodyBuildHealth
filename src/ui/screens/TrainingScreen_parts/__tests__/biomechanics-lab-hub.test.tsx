@@ -1617,6 +1617,19 @@ describe('BiomechanicsLabHub — вкладки «Армрестлинг» и «
     fireEvent.click(container.querySelector('[data-biomech-discipline="WEIGHTLIFTING"]')!);
     expect(screen.getByTestId('biomech-wl-pro-dashboard')).toBeTruthy();
     expect(screen.getByTestId('biomech-wl-phases')).toBeTruthy();
+
+    // Wave 3: 5-осевой радар, MuscleView 5★ рейтинг, расширенная физика и 3D isolate/peel.
+    expect(screen.getByTestId('biomech-performance-radar')).toBeTruthy();
+    expect(screen.getByTestId('biomech-muscleview-rating')).toBeTruthy();
+    expect(screen.getByTestId('biomech-advanced-physics')).toBeTruthy();
+    const isoBtn = screen.getByTestId('biomech-3d-isolate');
+    const peelBtn = screen.getByTestId('biomech-3d-peel');
+    expect(isoBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(peelBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(isoBtn);
+    fireEvent.click(peelBtn);
+    expect(isoBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(peelBtn.getAttribute('aria-pressed')).toBe('true');
   });
 });
 
