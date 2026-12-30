@@ -4,6 +4,13 @@
  * Сам шедулинг — native-bridge (scheduleWeeklyReminders/cancelScheduledReminders).
  */
 import { jsDayToCapacitorWeekday, type WeeklyReminder } from '../../../core/native-bridge';
+import {
+  dedupeWeeklySlots,
+  formatHm,
+  isQuietActive,
+  shiftWeeklySlot,
+  type QuietHoursPrefs,
+} from '../../../core/quiet-hours';
 
 export const REMINDER_KEY = 'he_pharma_remind_v1';
 /** База id (день Пн=0…Вс=6 → BASE+idx). */
@@ -60,16 +67,43 @@ function parseTime(time: string): { hour: number; minute: number } {
   return { hour, minute };
 }
 
-/** Построить недельные повторы из префов (пусто — нечего шедулить). */
-export function buildReminderItems(p: RemindPrefs, title: string, body: string): WeeklyReminder[] {
+/**
+ * Построить недельные повторы из префов (пусто — нечего шедулить).
+ * `quiet` — тихие часы: слоты в окне переносятся на его окончание (Вс 23:30 → Пн 08:00),
+ * слившиеся повторы дедуплицируются (остаётся первый id). Без quiet/выключено — как раньше.
+ */
+export function buildReminderItems(
+  p: RemindPrefs,
+  title: string,
+  body: string,
+  quiet?: QuietHoursPrefs | null,
+): WeeklyReminder[] {
   if (!p.enabled || p.days.length === 0) return [];
   const { hour, minute } = parseTime(p.time);
-  return p.days.map((d) => ({
-    id: reminderIdForDay(d),
-    weekday: jsDayToCapacitorWeekday(d),
-    hour,
-    minute,
-    title,
-    body,
-  }));
+  const active = isQuietActive(quiet);
+  const items = p.days.map((d) => {
+    const base: WeeklyReminder = {
+      id: reminderIdForDay(d),
+      weekday: jsDayToCapacitorWeekday(d),
+      hour,
+      minute,
+      title,
+      body,
+    };
+    if (!active) return base;
+    const t = shiftWeeklySlot(base.weekday, hour, minute, quiet);
+    return { ...base, weekday: t.weekday, hour: t.hour, minute: t.minute };
+  });
+  return active ? dedupeWeeklySlots(items) : items;
+}
+
+/**
+ * Фактическое время первого выбранного дня с учётом тихих часов (`HH:MM`):
+ * для статуса «Поставлено: N дн. в HH:MM». Нет дней/тихие часы выключены → сырое `p.time`.
+ */
+export function effectivePharmaTime(p: RemindPrefs, quiet?: QuietHoursPrefs | null): string {
+  if (p.days.length === 0 || !isQuietActive(quiet)) return p.time;
+  const { hour, minute } = parseTime(p.time);
+  const t = shiftWeeklySlot(jsDayToCapacitorWeekday(p.days[0]), hour, minute, quiet);
+  return formatHm({ hour: t.hour, minute: t.minute });
 }

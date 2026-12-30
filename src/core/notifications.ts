@@ -21,6 +21,30 @@ import { isCapacitorNative, isDesktopApp } from './app-platform';
 import { desktopNotify } from './desktop-bridge';
 import { readCoachReminderSettings } from '../engines/coach/coach-reminders.engine';
 import { noteOccurrenceDates } from '../engines/coach/coach-notes.engine';
+import {
+  DEFAULT_QUIET_END,
+  DEFAULT_QUIET_START,
+  dedupeWeeklySlots,
+  formatHm,
+  normalizeQuietTime,
+  parseHm,
+  quietShiftNoResurrect,
+  shiftDailyTime,
+  shiftTimeOutOfQuietHours,
+  shiftWeeklySlot,
+  type QuietHoursPrefs,
+} from './quiet-hours';
+
+// Публичный контракт тихих часов остаётся на прежнем месте (core/notifications);
+// сама реализация — в чистом модуле quiet-hours без зависимостей от приложения.
+export {
+  DEFAULT_QUIET_END,
+  DEFAULT_QUIET_START,
+  normalizeQuietTime,
+  quietShiftNoResurrect,
+  shiftTimeOutOfQuietHours,
+} from './quiet-hours';
+export type { QuietHoursPrefs } from './quiet-hours';
 
 export const NOTIFY_PREFS_KEY = 'he_notify_prefs_v1';
 export const NOTIFY_DUE_IDS_KEY = 'he_notify_due_ids_v1';
@@ -40,6 +64,14 @@ const COMBAT_REMINDER_ID_BASE = 660_000;
 const COMBAT_REMINDER_ID_END = 660_200;
 /** Сохранённое расписание единоборств: гейт авто-пересборки, когда tracked id пуст. */
 const COMBAT_REMINDER_SCHEDULE_KEY = 'he_combat_reminder_schedule_v1';
+/** Отслеживаемые напоминания студий (`he_studio_reminder_ids_v1`, канал 770000+). */
+export const STUDIO_REMINDER_IDS_KEY = 'he_studio_reminder_ids_v1';
+const STUDIO_REMINDER_ID_BASE = 770_000;
+const STUDIO_REMINDER_ID_END = 780_000;
+/** Отслеживаемые напоминания протоколов (`he_protocol_reminder_ids_v1`, канал 780000+). */
+export const PROTOCOL_REMINDER_IDS_KEY = 'he_protocol_reminder_ids_v1';
+const PROTOCOL_REMINDER_ID_BASE = 780_000;
+const PROTOCOL_REMINDER_ID_END = 790_000;
 /** База id разовых напоминаний о заметках/задачах (не пересекается с 41000/42000/730000). */
 export const NOTIFY_DUE_ID_BASE = 690_000;
 /** Фиксированный диапазон разовых напоминаний тренера: 730000..730049. */
@@ -50,9 +82,6 @@ function coachReminderIdRange(): number[] {
 }
 /** Время напоминания о заметках со сроком по умолчанию (локальное). */
 export const DEFAULT_NOTE_REMINDER_TIME = '09:00';
-/** Границы тихих часов по умолчанию (локальное время): 22:00–08:00. */
-export const DEFAULT_QUIET_START = '22:00';
-export const DEFAULT_QUIET_END = '08:00';
 
 export interface FeatureNotifyPrefs {
   version: 1;
@@ -82,11 +111,6 @@ function normalizeHm(value: unknown, fallback: string): string {
 /** `HH:MM` из пользовательского ввода/хранилища; битое значение → 09:00. */
 export function normalizeNoteReminderTime(value: unknown): string {
   return normalizeHm(value, DEFAULT_NOTE_REMINDER_TIME);
-}
-
-/** `HH:MM` границы тихих часов; битое значение → fallback (22:00 / 08:00). */
-export function normalizeQuietTime(value: unknown, fallback: string = DEFAULT_QUIET_START): string {
-  return normalizeHm(value, fallback);
 }
 
 export function emptyFeatureNotifyPrefs(): FeatureNotifyPrefs {
@@ -360,11 +384,6 @@ export interface PlanDueOptions {
   limit?: number;
 }
 
-/** Настройки тихих часов (подмножество `FeatureNotifyPrefs`). */
-export type QuietHoursPrefs = Pick<FeatureNotifyPrefs, 'quietEnabled' | 'quietStart' | 'quietEnd'>;
-
-const TIME_RE = /^(\d{1,2}):(\d{2})$/;
-
 function localDateTimeMs(dateIso: string, hour: number, minute: number): number | null {
   if (!isIsoDate(dateIso)) return null;
   const [y, m, d] = dateIso.split('-').map(Number);
@@ -372,21 +391,7 @@ function localDateTimeMs(dateIso: string, hour: number, minute: number): number 
   return Number.isFinite(t) ? t : null;
 }
 
-function parseHm(v: unknown): { hour: number; minute: number } | null {
-  if (typeof v !== 'string') return null;
-  const m = TIME_RE.exec(v.trim());
-  if (!m) return null;
-  const hour = Number(m[1]);
-  const minute = Number(m[2]);
-  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-  return { hour, minute };
-}
-
 const DEFAULT_NOTE_REMINDER_HM: { hour: number; minute: number } = { hour: 9, minute: 0 };
-
-function formatHm(hm: { hour: number; minute: number }): string {
-  return `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`;
-}
 
 /**
  * Эффективное время напоминания заметки, нормализованное `HH:MM`:
@@ -643,90 +648,6 @@ function noteSnoozedCandidateAt(
   const timeKeyedUntil = validSnoozeUntil(snooze, noteSnoozeKey(id, due, hm));
   if (timeKeyedUntil != null) return timeKeyedUntil > rawAtMs ? timeKeyedUntil : rawAtMs;
   return snoozedCandidateAt(rawAtMs, noteSnoozeKey(id, due), snooze);
-}
-
-/**
- * Перенос времени из тихих часов на их окончание (локальное время).
- *
- *  • ночной интервал (`start > end`, напр. 22:00–08:00): вечерняя часть → конец
- *    интервала на следующий день, утренняя → в этот же день;
- *  • дневной интервал (`start < end`, напр. 13:00–15:00): → конец в этот же день;
- *  • ровно в `end` уже не тихо; `start === end` — пустой интервал, без переноса;
- *  • выключено/битые значения — время не меняется;
- *  • результат никогда не окажется в прошлом относительно `now` (при необходимости
- *    переносится на следующие сутки на то же локальное время окончания).
- */
-export function shiftTimeOutOfQuietHours(
-  atMs: number,
-  prefs: QuietHoursPrefs | null | undefined,
-  now?: number,
-): number {
-  if (!Number.isFinite(atMs) || !prefs || prefs.quietEnabled !== true) return atMs;
-  const start = parseHm(prefs.quietStart ?? DEFAULT_QUIET_START);
-  const end = parseHm(prefs.quietEnd ?? DEFAULT_QUIET_END);
-  if (!start || !end) return atMs;
-  const startMin = start.hour * 60 + start.minute;
-  const endMin = end.hour * 60 + end.minute;
-  if (startMin === endMin) return atMs;
-
-  const at = new Date(atMs);
-  if (!Number.isFinite(at.getTime())) return atMs;
-  const curMs = (at.getHours() * 60 + at.getMinutes()) * 60_000 + at.getSeconds() * 1000 + at.getMilliseconds();
-  const startMs = startMin * 60_000;
-  const endMs = endMin * 60_000;
-  const overnight = startMin > endMin;
-  const inQuiet = overnight ? curMs >= startMs || curMs < endMs : curMs >= startMs && curMs < endMs;
-  if (!inQuiet) return atMs;
-
-  const endDate = new Date(at.getFullYear(), at.getMonth(), at.getDate(), end.hour, end.minute, 0, 0);
-  // Ночной интервал: вечер (>= start) переносится на следующее утро.
-  if (overnight && curMs >= startMs) endDate.setDate(endDate.getDate() + 1);
-  let shifted = endDate.getTime();
-  if (!Number.isFinite(shifted)) return atMs;
-  const nowMs = typeof now === 'number' && Number.isFinite(now) ? now : Date.now();
-  // Не планируем в прошлое: если конец тихих часов уже прошёл — следующие сутки
-  // на то же локальное время (шагаем по календарным дням, чтобы пережить DST).
-  if (shifted <= nowMs) {
-    const approxDays = Math.max(1, Math.floor((nowMs - shifted) / 86_400_000));
-    endDate.setDate(endDate.getDate() + approxDays);
-    shifted = endDate.getTime();
-    while (shifted <= nowMs) {
-      endDate.setDate(endDate.getDate() + 1);
-      shifted = endDate.getTime();
-    }
-  }
-  return shifted;
-}
-
-/**
- * Перенос из тихих часов на естественный конец интервала, но БЕЗ переноса
- * прошедших суток на будущее: если естественный конец уже прошёл (вчерашнее
- * сырое срабатывание), возвращается исходное время — вызывающий отбросит его
- * как прошедшее. Нужен для пересборки расписания: напоминание 07:00 в тихих
- * 22:00–08:00, пересобранное в 07:05, остаётся на 08:00, а вчерашнее 07:00
- * в 06:00 не «воскресает» на сегодняшние 08:00.
- */
-export function quietShiftNoResurrect(atMs: number, prefs: QuietHoursPrefs | null | undefined, now: number): number {
-  if (!Number.isFinite(atMs) || !prefs || prefs.quietEnabled !== true) return atMs;
-  const start = parseHm(prefs.quietStart ?? DEFAULT_QUIET_START);
-  const end = parseHm(prefs.quietEnd ?? DEFAULT_QUIET_END);
-  if (!start || !end) return atMs;
-  const startMin = start.hour * 60 + start.minute;
-  const endMin = end.hour * 60 + end.minute;
-  if (startMin === endMin) return atMs;
-  const at = new Date(atMs);
-  if (!Number.isFinite(at.getTime())) return atMs;
-  const curMs = (at.getHours() * 60 + at.getMinutes()) * 60_000 + at.getSeconds() * 1000 + at.getMilliseconds();
-  const startMs = startMin * 60_000;
-  const endMs = endMin * 60_000;
-  const overnight = startMin > endMin;
-  const inQuiet = overnight ? curMs >= startMs || curMs < endMs : curMs >= startMs && curMs < endMs;
-  if (!inQuiet) return atMs;
-  const endDate = new Date(at.getFullYear(), at.getMonth(), at.getDate(), end.hour, end.minute, 0, 0);
-  if (overnight && curMs >= startMs) endDate.setDate(endDate.getDate() + 1);
-  const naturalEnd = endDate.getTime();
-  if (!Number.isFinite(naturalEnd) || naturalEnd <= now) return atMs;
-  return naturalEnd;
 }
 
 export interface PlanDueNotificationsInfo {
@@ -1061,7 +982,8 @@ export function initDueNotificationsSync(): void {
     // (взвешивание/еда/тренировка 42000+, инъекции 41000+, тренер 730000+,
     // отдых 8801, силовой план 640000+, ББ-авто 650000+, единоборства 660000+,
     // заметки/задачи 690000+). Снимаем все
-    // через cancelAllUserNotifications — он же чистит tracked/SS/BB/combat-ключи и гасит
+    // через cancelAllUserNotifications — он же чистит tracked/SS/BB/combat/studio/protocol-ключи,
+    // расписание единоборств и гасит
     // he_coach_reminders, чтобы UI не показывал включённый канал при выключенном
     // мастере. Сбой отмены оставляет id/ключи до следующего запуска.
     void cancelAllUserNotifications().catch(() => undefined);
@@ -1580,6 +1502,10 @@ export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStored
   // шаги 640000+/650000+/660000+ не зависели от формы ответа capability.
   const supportsLocalReminders = cap.platform === 'native' || isDesktopApp();
 
+  // Тихие часы (he_notify_prefs_v1) для легаси-каналов: слоты, попавшие в окно,
+  // ставятся на его окончание; выключено/битые префы → времена не меняются.
+  const quiet = loadFeatureNotifyPrefs();
+
   // 1) Параметры: взвешивание, приёмы пищи, тренировки (диапазон 42000+).
   // Без сохранённого ключа префов все напоминания выключены — тяжёлый модуль
   // reminders на старте не импортируем.
@@ -1593,8 +1519,18 @@ export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStored
     if (hasStoredReminderPrefs) {
       const reminders = await import('./reminders');
       const prefs = reminders.loadReminderPrefs();
-      const dailySlots = reminders.dailySlots(prefs);
-      const weeklySlots = reminders.weeklySlots(prefs);
+      // Эффективные слоты с учётом тихих часов; слившиеся недельные слоты
+      // дедуплицируются (id не меняются, лишний id уже снят общим cancel выше).
+      const dailySlots = reminders.dailySlots(prefs).map((s) => {
+        const t = shiftDailyTime(s.hour, s.minute, quiet);
+        return { ...s, hour: t.hour, minute: t.minute };
+      });
+      const weeklySlots = dedupeWeeklySlots(
+        reminders.weeklySlots(prefs).map((s) => {
+          const t = shiftWeeklySlot(s.weekday, s.hour, s.minute, quiet);
+          return { ...s, weekday: t.weekday, hour: t.hour, minute: t.minute };
+        }),
+      );
       if (dailySlots.length > 0 || weeklySlots.length > 0) {
         const bridge = await import('./native-bridge');
         await bridge.cancelScheduledReminders(reminders.allReminderIds());
@@ -1647,14 +1583,20 @@ export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStored
         const bridge = await import('./native-bridge');
         await bridge.cancelScheduledReminders([...PHARMA_REMINDER_IDS]);
         if (!isMasterNotificationsEnabled()) return out;
-        const weekly = pharma.days.map((d) => ({
-          id: PHARMA_REMINDER_IDS[d] ?? 41000 + d,
-          weekday: bridge.jsDayToCapacitorWeekday(d),
-          hour: pharma.hour,
-          minute: pharma.minute,
-          title: 'Инъекции по курсу',
-          body: 'День приёма — отметься в дневнике курса',
-        }));
+        const weekly = dedupeWeeklySlots(
+          pharma.days.map((d) => {
+            const base = {
+              id: PHARMA_REMINDER_IDS[d] ?? 41000 + d,
+              weekday: bridge.jsDayToCapacitorWeekday(d),
+              hour: pharma.hour,
+              minute: pharma.minute,
+              title: 'Инъекции по курсу',
+              body: 'День приёма — отметься в дневнике курса',
+            };
+            const t = shiftWeeklySlot(base.weekday, base.hour, base.minute, quiet);
+            return { ...base, weekday: t.weekday, hour: t.hour, minute: t.minute };
+          }),
+        );
         const n = await bridge.scheduleWeeklyReminders(weekly);
         out.pharma = typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
       }
@@ -1803,10 +1745,33 @@ function readCombatReminderIds(): number[] {
 }
 
 function clearCombatReminderIds(): void {
+  clearTrackedStorageKey(COMBAT_REMINDER_IDS_KEY);
+}
+
+function clearTrackedStorageKey(key: string): void {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.removeItem(COMBAT_REMINDER_IDS_KEY);
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
   } catch {
     /* ignore */
+  }
+}
+
+/** Валидация id трекаемого канала: целые числа в полуинтервале [min, max), без дублей. */
+function normalizeTrackedIdsByRange(arr: unknown, min: number, max: number): number[] {
+  if (!Array.isArray(arr)) return [];
+  return Array.from(
+    new Set(arr.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= min && x < max)),
+  );
+}
+
+/** Безопасное чтение tracked id канала из localStorage (битый JSON/чужие значения → []). */
+function readTrackedReminderIdsByRange(key: string, min: number, max: number): number[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (!raw) return [];
+    return normalizeTrackedIdsByRange(JSON.parse(raw) as unknown, min, max);
+  } catch {
+    return [];
   }
 }
 
@@ -1839,12 +1804,44 @@ function normalizeTrackedDueIds(arr: unknown): number[] {
   );
 }
 
+/** Переопределения tracked id каналов, уже удалённых из хранилища вызывающим кодом. */
+export interface TrackedReminderOverrides {
+  studio?: number[];
+  protocol?: number[];
+  combat?: number[];
+}
+
+/**
+ * Отмена через native-bridge: строгий вариант (реальный мост отдаёт false при сбое
+ * плагина — тогда tracked-ключи не чистим), с откатом на best-effort cancel для
+ * частичных моков/старых сборок. Любая ошибка → false.
+ */
+async function cancelScheduledViaBridge(ids: number[]): Promise<boolean> {
+  try {
+    const bridge = await import('./native-bridge');
+    let strict: ((list: number[]) => Promise<boolean>) | undefined;
+    try {
+      // В vitest мок без экспорта бросает при чтении свойства — читаем в try.
+      const candidate = (bridge as { cancelScheduledRemindersStrict?: unknown }).cancelScheduledRemindersStrict;
+      if (typeof candidate === 'function') strict = candidate as (list: number[]) => Promise<boolean>;
+    } catch {
+      strict = undefined;
+    }
+    if (strict) return (await strict(ids)) === true;
+    await bridge.cancelScheduledReminders(ids);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Cancel-only помощник: снимает все будильники пользователя (параметры 42000+,
  * курс 41000+, тренер 730000+, таймер отдыха 8801, силовой план 640000+,
- * ББ-авто 650000+, единоборства 660000+, разовые заметки/задачи 690000+),
+ * ББ-авто 650000+, единоборства 660000+, разовые заметки/задачи 690000+,
+ * студии 770000+, протоколы 780000+),
  * НО НЕ мутирует сохранённые настройки: не трогает he_coach_reminders,
- * tracked/SS/BB/combat-ключи, prefs и snooze.
+ * tracked/SS/BB/combat/studio/protocol-ключи, prefs и snooze.
  * Нужен перед перезагрузкой после импорта профиля / восстановления копии,
  * когда состояние напоминаний должно пережить reload и быть пересобрано заново.
  * Возвращает true, только если мост реально принял отмену.
@@ -1852,6 +1849,7 @@ function normalizeTrackedDueIds(arr: unknown): number[] {
 export async function cancelUserNotificationAlarms(
   trackedDueOverride?: number[],
   trackedSSOverride?: number[],
+  trackedOverrides?: TrackedReminderOverrides,
 ): Promise<boolean> {
   dueSyncEpoch++;
   let paramsIds: number[] = [];
@@ -1864,7 +1862,18 @@ export async function cancelUserNotificationAlarms(
   const ssIds =
     trackedSSOverride && trackedSSOverride.length > 0 ? normalizeSSReminderIds(trackedSSOverride) : readSSReminderIds();
   const bbIds = readBBReminderIds();
-  const combatIds = readCombatReminderIds();
+  const combatIds =
+    trackedOverrides?.combat && trackedOverrides.combat.length > 0
+      ? normalizeCombatReminderIds(trackedOverrides.combat)
+      : readCombatReminderIds();
+  const studioIds =
+    trackedOverrides?.studio && trackedOverrides.studio.length > 0
+      ? normalizeTrackedIdsByRange(trackedOverrides.studio, STUDIO_REMINDER_ID_BASE, STUDIO_REMINDER_ID_END)
+      : readTrackedReminderIdsByRange(STUDIO_REMINDER_IDS_KEY, STUDIO_REMINDER_ID_BASE, STUDIO_REMINDER_ID_END);
+  const protocolIds =
+    trackedOverrides?.protocol && trackedOverrides.protocol.length > 0
+      ? normalizeTrackedIdsByRange(trackedOverrides.protocol, PROTOCOL_REMINDER_ID_BASE, PROTOCOL_REMINDER_ID_END)
+      : readTrackedReminderIdsByRange(PROTOCOL_REMINDER_IDS_KEY, PROTOCOL_REMINDER_ID_BASE, PROTOCOL_REMINDER_ID_END);
   const dueIds =
     trackedDueOverride && trackedDueOverride.length > 0 ? normalizeTrackedDueIds(trackedDueOverride) : readTrackedIds();
   clearWebTimers();
@@ -1877,16 +1886,12 @@ export async function cancelUserNotificationAlarms(
       ...ssIds,
       ...bbIds,
       ...combatIds,
+      ...studioIds,
+      ...protocolIds,
       ...dueIds,
     ]),
   );
-  try {
-    const bridge = await import('./native-bridge');
-    await bridge.cancelScheduledReminders(ids);
-    return true;
-  } catch {
-    return false;
-  }
+  return cancelScheduledViaBridge(ids);
 }
 
 /**
@@ -1894,11 +1899,12 @@ export async function cancelUserNotificationAlarms(
  * взвешивание/еда/тренировка (42000+), инъекции курса (41000+), напоминания
  * тренера (730000+), таймер отдыха (8801), напоминания силового плана (640000+,
  * tracked ids), ББ-авто (650000+, tracked ids), единоборства (660000+, tracked
- * ids) и разовые заметки/задачи (690000+, tracked ids), а также гасим
+ * ids), студии (770000+, tracked ids), протоколы (780000+, tracked ids) и
+ * разовые заметки/задачи (690000+, tracked ids), а также гасим
  * сохранённую настройку напоминаний тренера.
  * trackedDueOverride/trackedSSOverride — id, уже убранные из хранилища вызывающим
  * кодом (например, «Очистить дневники» удаляет ключи синхронно), чтобы всё равно
- * их отменить.
+ * их отменить; options.studio/protocol/combat — то же для каналов 770000+/780000+/660000+.
  * preserveState: true — cancel-only режим (см. cancelUserNotificationAlarms):
  * снять будильники, не меняя сохранённые настройки напоминаний/tracked-ключи.
  * Возвращает true, только если отмена прошла успешно.
@@ -1906,10 +1912,10 @@ export async function cancelUserNotificationAlarms(
 export async function cancelAllUserNotifications(
   trackedDueOverride?: number[],
   trackedSSOverride?: number[],
-  options?: { preserveState?: boolean },
+  options?: { preserveState?: boolean } & TrackedReminderOverrides,
 ): Promise<boolean> {
   if (options?.preserveState === true) {
-    return cancelUserNotificationAlarms(trackedDueOverride, trackedSSOverride);
+    return cancelUserNotificationAlarms(trackedDueOverride, trackedSSOverride, options);
   }
   const myEpoch = ++dueSyncEpoch;
   let paramsIds: number[] = [];
@@ -1922,26 +1928,30 @@ export async function cancelAllUserNotifications(
   const ssIds =
     trackedSSOverride && trackedSSOverride.length > 0 ? normalizeSSReminderIds(trackedSSOverride) : readSSReminderIds();
   const bbIds = readBBReminderIds();
-  const combatIds = readCombatReminderIds();
-  const ids = [
-    ...paramsIds,
-    ...PHARMA_REMINDER_IDS,
-    ...COACH_REMINDER_IDS,
-    REST_TIMER_NOTIFICATION_ID,
-    ...ssIds,
-    ...bbIds,
-    ...combatIds,
-  ];
-  let cancelOk = false;
-  try {
-    const bridge = await import('./native-bridge');
-    await bridge.cancelScheduledReminders(ids);
-    cancelOk = true;
-  } catch {
-    // Сбой отмены: не гасим настройку тренера и не чистим SS/tracked-ключи —
-    // следующий вызов повторит отмену.
-    cancelOk = false;
-  }
+  const combatIds =
+    options?.combat && options.combat.length > 0 ? normalizeCombatReminderIds(options.combat) : readCombatReminderIds();
+  const studioIds =
+    options?.studio && options.studio.length > 0
+      ? normalizeTrackedIdsByRange(options.studio, STUDIO_REMINDER_ID_BASE, STUDIO_REMINDER_ID_END)
+      : readTrackedReminderIdsByRange(STUDIO_REMINDER_IDS_KEY, STUDIO_REMINDER_ID_BASE, STUDIO_REMINDER_ID_END);
+  const protocolIds =
+    options?.protocol && options.protocol.length > 0
+      ? normalizeTrackedIdsByRange(options.protocol, PROTOCOL_REMINDER_ID_BASE, PROTOCOL_REMINDER_ID_END)
+      : readTrackedReminderIdsByRange(PROTOCOL_REMINDER_IDS_KEY, PROTOCOL_REMINDER_ID_BASE, PROTOCOL_REMINDER_ID_END);
+  const ids = Array.from(
+    new Set([
+      ...paramsIds,
+      ...PHARMA_REMINDER_IDS,
+      ...COACH_REMINDER_IDS,
+      REST_TIMER_NOTIFICATION_ID,
+      ...ssIds,
+      ...bbIds,
+      ...combatIds,
+      ...studioIds,
+      ...protocolIds,
+    ]),
+  );
+  const cancelOk = await cancelScheduledViaBridge(ids);
   if (cancelOk) {
     try {
       const coach = await import('../engines/coach/coach-reminders.engine');
@@ -1961,6 +1971,11 @@ export async function cancelAllUserNotifications(
     clearSSReminderIds();
     clearBBReminderIds();
     clearCombatReminderIds();
+    // Расписание единоборств — гейт авто-пересборки: после полной отмены оно не
+    // должно воскрешать напоминания на следующем старте.
+    clearTrackedStorageKey(COMBAT_REMINDER_SCHEDULE_KEY);
+    clearTrackedStorageKey(STUDIO_REMINDER_IDS_KEY);
+    clearTrackedStorageKey(PROTOCOL_REMINDER_IDS_KEY);
   }
   return cancelOk;
 }

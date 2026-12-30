@@ -12,12 +12,13 @@
 import { isIsoDate, localIsoDate, localIsoDateOffset } from './local-date';
 import { getProfile } from './profile-manager';
 import {
-  dailySlots,
+  effectiveDailySlots,
+  effectiveWeeklySlots,
   loadReminderPrefs,
-  parseReminderTime,
   summarizeOtherReminderChannels,
   type OtherReminderSummary,
 } from './reminders';
+import { loadQuietHoursPrefs } from './quiet-hours';
 import { getDailyMacros, getNutritionStats, getWeeklyHistory } from '../engines/nutrition-tracker.engine';
 import { loadSessions } from '../engines/workout-logger.engine';
 import { getSymptomDiaryStats } from '../engines/symptom-diary.engine';
@@ -235,10 +236,13 @@ function compareReminders(a: DesktopHomeReminder, b: DesktopHomeReminder): numbe
 
 function readReminders(now: Date): DesktopHomeReminder[] {
   const out: DesktopHomeReminder[] = [];
+  // Тихие часы (`he_notify_prefs_v1`): пульт показывает фактические времена
+  // срабатывания; выключено/битые префы → времена как в настройках.
+  const quiet = loadQuietHoursPrefs();
 
   try {
     const prefs = loadReminderPrefs();
-    for (const slot of dailySlots(prefs)) {
+    for (const slot of effectiveDailySlots(prefs, quiet)) {
       if (slot.kind === 'weigh') {
         out.push({ time: clock(slot.hour, slot.minute), title: 'Взвешивание', kind: 'weigh' });
       } else if (slot.kind === 'meal') {
@@ -246,10 +250,13 @@ function readReminders(now: Date): DesktopHomeReminder[] {
         out.push({ time: clock(slot.hour, slot.minute), title, kind: 'meal' });
       }
     }
-    const mondayDay = (now.getDay() + 6) % 7;
-    if (prefs.workout.enabled && prefs.workout.days.includes(mondayDay)) {
-      const t = parseReminderTime(prefs.workout.time, 18);
-      out.push({ time: clock(t.hour, t.minute), title: 'Тренировка', kind: 'workout' });
+    // Тренировка на сегодня: недельные слоты уже сдвинуты с учётом тихих часов
+    // (слот «вчера 23:30» после переноса может прийтись на сегодняшние 08:00).
+    const todayCapacitorWeekday = now.getDay() + 1;
+    for (const slot of effectiveWeeklySlots(prefs, quiet)) {
+      if (slot.weekday === todayCapacitorWeekday) {
+        out.push({ time: clock(slot.hour, slot.minute), title: 'Тренировка', kind: 'workout' });
+      }
     }
   } catch {
     /* префы недоступны — остальные каналы всё равно собираем */

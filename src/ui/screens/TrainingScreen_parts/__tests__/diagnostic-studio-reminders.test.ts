@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { icsUnfold } from '../../../../engines/ics-format';
 import { createDiagCase, type DiagnosticCase } from '../diagnostic-studio-case';
 import {
@@ -102,5 +102,76 @@ describe('diagnostic-studio-reminders: ретесты → уведомления
     expect(res.failed + res.skipped).toBeGreaterThan(0);
     expect(res.skipped).toBeGreaterThanOrEqual(1);
     expect(await cancelDiagRetestReminders(c)).toBe(0);
+  });
+});
+
+describe('diagnostic-studio-reminders: тихие часы', () => {
+  const quiet22 = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+  const caseQuiet = (): DiagnosticCase => ({
+    ...createDiagCase('bb', new Date('2026-12-28T10:00:00.000Z')),
+    retests: [
+      { id: 'r_day', factId: 'OHS', dueAt: '2027-01-10' }, // date-only → 09:00 локально
+      { id: 'r_late', factId: 'Присед', dueAt: '2027-01-05T23:30:00' }, // локальное 23:30
+    ],
+  });
+  const now = new Date(2026, 11, 28, 12, 0, 0).getTime();
+
+  afterEach(() => {
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
+  });
+
+  it('дневное окно 08:00–10:00: date-only 09:00 → 10:00; вечерний 23:30 вне окна не меняется', () => {
+    const events = pendingRetestEvents(caseQuiet(), now, 'ru', {
+      quietEnabled: true,
+      quietStart: '08:00',
+      quietEnd: '10:00',
+    });
+    expect(events.find((e) => e.retestId === 'r_day')!.atMs).toBe(new Date(2027, 0, 10, 10, 0, 0).getTime());
+    expect(events.find((e) => e.retestId === 'r_late')!.atMs).toBe(new Date(2027, 0, 5, 23, 30, 0).getTime());
+  });
+
+  it('ночное окно 22:00–08:00: ISO ...T23:30:00 → следующий день 08:00; date-only 09:00 без сдвига', () => {
+    const events = pendingRetestEvents(caseQuiet(), now, 'ru', quiet22);
+    expect(events.find((e) => e.retestId === 'r_late')!.atMs).toBe(new Date(2027, 0, 6, 8, 0, 0).getTime());
+    expect(events.find((e) => e.retestId === 'r_day')!.atMs).toBe(new Date(2027, 0, 10, 9, 0, 0).getTime());
+  });
+
+  it('тихие часы выключены (null/чистый localStorage) → времена как раньше', () => {
+    const c = caseQuiet();
+    const raw = pendingRetestEvents(c, now, 'ru', null);
+    expect(raw.find((e) => e.retestId === 'r_late')!.atMs).toBe(new Date(2027, 0, 5, 23, 30, 0).getTime());
+    expect(raw.find((e) => e.retestId === 'r_day')!.atMs).toBe(new Date(2027, 0, 10, 9, 0, 0).getTime());
+    expect(pendingRetestEvents(c, now)).toEqual(raw);
+  });
+
+  it('тихие часы из localStorage: ICS DTSTART отражает сдвинутое время', () => {
+    localStorage.setItem(
+      'he_notify_prefs_v1',
+      JSON.stringify({ quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' }),
+    );
+    const ics = buildDiagRetestIcs(caseQuiet(), new Date(now), 'ru');
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const utc = (d: Date) =>
+      `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(
+        d.getUTCMinutes(),
+      )}${pad(d.getUTCSeconds())}Z`;
+    expect(ics).toContain(`DTSTART:${utc(new Date(2027, 0, 6, 8, 0, 0))}`);
+    // Ночной слот 23:30 больше не стоит на 23:30.
+    expect(ics).not.toContain(`DTSTART:${utc(new Date(2027, 0, 5, 23, 30, 0))}`);
+  });
+
+  it('scheduleDiagRetestReminders: сдвинутый в будущее слот не пропускается (skipped 0)', async () => {
+    const res = await scheduleDiagRetestReminders(
+      { ...caseQuiet(), retests: [{ id: 'r_late', factId: 'Присед', dueAt: '2027-01-05T23:30:00' }] },
+      now,
+      'ru',
+      quiet22,
+    );
+    expect(res.skipped).toBe(0);
+    expect(res.failed + res.scheduled).toBe(1);
   });
 });

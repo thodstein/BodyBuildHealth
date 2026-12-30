@@ -265,6 +265,116 @@ describe('combat-reminders · planCombatReminders', () => {
     expect(res[1].date).toBe('2027-03-12');
     expect(planCombatReminders(null, fights, { todayIso: '2027-03-01', maxItems: 0 })).toEqual([]);
   });
+
+  it('тихие часы: hour 23 с окном 22:00–08:00 → следующий день 08:00 (atMs совпадает); выключено — прежние atISO', () => {
+    const fights = [fight('2027-03-15', 'Кубок', 'f1')];
+    const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+    const now = new Date(2027, 2, 1, 12, 0, 0).getTime();
+    const shifted = planCombatReminders(null, fights, {
+      todayIso: '2027-03-01',
+      settings: { enabled: true, leadDays: [3, 0], hour: 23 },
+      quietPrefs: quiet,
+      now,
+    });
+    expect(shifted.map((r) => ({ date: r.date, atISO: r.atISO }))).toEqual([
+      { date: '2027-03-13', atISO: '2027-03-13T08:00:00' },
+      { date: '2027-03-16', atISO: '2027-03-16T08:00:00' },
+    ]);
+    expect(shifted.map((r) => r.atMs)).toEqual([
+      new Date(2027, 2, 13, 8, 0, 0).getTime(),
+      new Date(2027, 2, 16, 8, 0, 0).getTime(),
+    ]);
+    // Ключ дедупа/окно остаются по исходной дате окна, а не по сдвинутой дате.
+    expect(shifted.map((r) => r.key)).toEqual(['fight_f1@2027-03-12', 'fight_f1@2027-03-15']);
+    expect(shifted.map((r) => r.leadDays)).toEqual([3, 0]);
+
+    // Выключенные тихие часы — прежние дата/atISO/atMs.
+    const raw = planCombatReminders(null, fights, {
+      todayIso: '2027-03-01',
+      settings: { enabled: true, leadDays: [3, 0], hour: 23 },
+      quietPrefs: { ...quiet, quietEnabled: false },
+      now,
+    });
+    expect(raw.map((r) => r.date)).toEqual(['2027-03-12', '2027-03-15']);
+    expect(raw.map((r) => r.atISO)).toEqual(['2027-03-12T23:00:00', '2027-03-15T23:00:00']);
+    expect(raw.map((r) => r.atMs)).toEqual([
+      new Date(2027, 2, 12, 23, 0, 0).getTime(),
+      new Date(2027, 2, 15, 23, 0, 0).getTime(),
+    ]);
+  });
+
+  it('тихие часы из localStorage и no-resurrect: прошедший сегодняшний слот 07:00 не переносится на завтра и не планируется', () => {
+    const fights = [fight('2027-03-12', 'Бой', 'f1')];
+    localStorage.setItem(
+      'he_notify_prefs_v1',
+      JSON.stringify({ quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' }),
+    );
+    const res = planCombatReminders(null, fights, {
+      todayIso: '2027-03-12',
+      settings: { enabled: true, leadDays: [0], hour: 7 },
+      now: new Date(2027, 2, 12, 9, 0, 0).getTime(),
+    });
+    expect(res).toEqual([]);
+
+    // А вечерний слот сегодня 23:00, чей естественный конец тихих часов ещё впереди, переносится на 08:00.
+    const evening = planCombatReminders(null, fights, {
+      todayIso: '2027-03-12',
+      settings: { enabled: true, leadDays: [0], hour: 23 },
+      now: new Date(2027, 2, 12, 12, 0, 0).getTime(),
+    });
+    expect(evening).toHaveLength(1);
+    expect(evening[0].date).toBe('2027-03-13');
+    expect(evening[0].atISO).toBe('2027-03-13T08:00:00');
+    expect(evening[0].key).toBe('fight_f1@2027-03-12');
+  });
+
+  it('тихие часы: сдвиг через полночь не теряется при resync-дате (lead 3, 23:00 → 08:00 следующего дня)', () => {
+    const fights = [fight('2027-03-15', 'Кубок', 'f1')];
+    const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+    const settings = { enabled: true, leadDays: [3], hour: 23 };
+    // Окно 2027-03-12 23:00 сдвинуто на 2027-03-13 08:00; в 07:00 оно ещё впереди.
+    const early = planCombatReminders(null, fights, {
+      todayIso: '2027-03-13',
+      settings,
+      quietPrefs: quiet,
+      now: new Date(2027, 2, 13, 7, 0, 0).getTime(),
+    });
+    expect(early).toHaveLength(1);
+    expect(early[0].date).toBe('2027-03-13');
+    expect(early[0].atISO).toBe('2027-03-13T08:00:00');
+    expect(early[0].atMs).toBe(new Date(2027, 2, 13, 8, 0, 0).getTime());
+    expect(early[0].key).toBe('fight_f1@2027-03-12');
+    expect(early[0].leadDays).toBe(3);
+    expect(early[0].daysLeft).toBe(0);
+
+    // В 09:00 тот же сдвинутый момент уже прошёл — не планируется.
+    const late = planCombatReminders(null, fights, {
+      todayIso: '2027-03-13',
+      settings,
+      quietPrefs: quiet,
+      now: new Date(2027, 2, 13, 9, 0, 0).getTime(),
+    });
+    expect(late).toEqual([]);
+  });
+
+  it('прошедший сегодняшний слот без тихих часов тоже не планируется', () => {
+    const fights = [fight('2027-03-12', 'Бой', 'f1')];
+    const past = planCombatReminders(null, fights, {
+      todayIso: '2027-03-12',
+      settings: { enabled: true, leadDays: [0], hour: 7 },
+      quietPrefs: null,
+      now: new Date(2027, 2, 12, 9, 0, 0).getTime(),
+    });
+    expect(past).toEqual([]);
+    const future = planCombatReminders(null, fights, {
+      todayIso: '2027-03-12',
+      settings: { enabled: true, leadDays: [0], hour: 10 },
+      quietPrefs: null,
+      now: new Date(2027, 2, 12, 9, 0, 0).getTime(),
+    });
+    expect(future).toHaveLength(1);
+    expect(future[0].atISO).toBe('2027-03-12T10:00:00');
+  });
 });
 
 describe('combat-reminders · форматирование RU', () => {
@@ -458,6 +568,30 @@ describe('combat-reminders · syncCombatReminders (best-effort)', () => {
     expect(cancel).toHaveBeenCalledWith([660000, 660001, 660002, 660003]);
     expect(schedule).toHaveBeenCalledTimes(1);
     expect(loadTrackedCombatReminderIds()).toEqual([660000]);
+  });
+
+  it('тихие часы: sync передаёт quietPrefs/now в план и ставит сдвинутые Date (23:00 → 08:00)', async () => {
+    const schedule = vi.fn(async (_items: unknown[]) => ({ ok: true }));
+    const deps = {
+      isNative: () => true,
+      getCapability: async () => ({ permission: 'granted' as const }),
+      schedule,
+    };
+    const res = await syncCombatReminders({
+      plan: null,
+      fights,
+      todayIso: '2027-03-01',
+      settings: { enabled: true, leadDays: [1], hour: 23 },
+      quietPrefs: { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' },
+      now: new Date(2027, 2, 1, 12, 0, 0).getTime(),
+      deps,
+    });
+    expect(res.status).toBe('scheduled');
+    expect(res.reminders).toHaveLength(1);
+    expect(res.reminders[0].date).toBe('2027-03-15');
+    expect(res.reminders[0].atISO).toBe('2027-03-15T08:00:00');
+    const items = schedule.mock.calls[0][0] as Array<{ id: number; at: Date }>;
+    expect(items[0].at.getTime()).toBe(new Date(2027, 2, 15, 8, 0, 0).getTime());
   });
 
   it('prompt → requestPermission → granted; denied/unsupported — честные статусы без постановки', async () => {

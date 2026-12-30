@@ -2940,4 +2940,46 @@ describe('rescheduleStoredReminderAlarms — возврат параметров
     expect(h.notif.schedule).not.toHaveBeenCalled();
     expect(h.notif.cancel).not.toHaveBeenCalled();
   });
+
+  it('тихие часы: слоты 42000+ и 41000+ ставятся на конец окна (07:30/23:30 → 08:00)', async () => {
+    setMaster(true);
+    h.native = true;
+    localStorage.setItem(
+      'he_notify_prefs_v1',
+      JSON.stringify({ quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' }),
+    );
+    localStorage.setItem(
+      'he_reminders_v1',
+      JSON.stringify({
+        weigh: { enabled: true, time: '07:30' },
+        meals: { enabled: true, times: ['23:30', '13:00', '19:00'] },
+        workout: { enabled: true, time: '23:30', days: [0, 2] },
+      }),
+    );
+    localStorage.setItem('he_pharma_remind_v1', JSON.stringify({ enabled: true, time: '23:30', days: [0, 4] }));
+    h.scheduleDaily.mockResolvedValue(4);
+    h.scheduleWeekly.mockResolvedValue(2);
+
+    const res = await rescheduleStoredReminderAlarms();
+
+    expect(res.params).toBe(6);
+    expect(res.pharma).toBe(2);
+    expect(h.scheduleDaily).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 42000, hour: 8, minute: 0 }),
+      expect.objectContaining({ id: 42001, hour: 8, minute: 0 }),
+      expect.objectContaining({ id: 42002, hour: 13, minute: 0 }),
+      expect.objectContaining({ id: 42003, hour: 19, minute: 0 }),
+    ]);
+    const weeklyCalls = h.scheduleWeekly.mock.calls.map((c: unknown[]) => c[0] as Array<Record<string, number>>);
+    // Параметры: Пн 23:30 → Вт 08:00 (weekday 3), Ср 23:30 → Чт 08:00 (weekday 5).
+    expect(weeklyCalls[0]).toEqual([
+      expect.objectContaining({ id: 42004, weekday: 3, hour: 8, minute: 0 }),
+      expect.objectContaining({ id: 42006, weekday: 5, hour: 8, minute: 0 }),
+    ]);
+    // Курс: Пн → Вт (weekday 3), Пт → Сб (weekday 7).
+    expect(weeklyCalls[1]).toEqual([
+      expect.objectContaining({ id: 41000, weekday: 3, hour: 8, minute: 0 }),
+      expect.objectContaining({ id: 41004, weekday: 7, hour: 8, minute: 0 }),
+    ]);
+  });
 });

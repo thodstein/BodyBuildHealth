@@ -14,6 +14,7 @@ import { icsFoldLine, icsProperty } from '../../../engines/ics-format';
 import type { DiagnosticCase, DiagCaseRetest } from './diagnostic-studio-case';
 import { retestDueMs } from './diagnostic-studio-case-sync';
 import { diagText, type DiagLocale } from './diagnostic-studio-i18n';
+import { loadQuietHoursPrefs, quietShiftNoResurrect, type QuietHoursPrefs } from '../../../core/quiet-hours';
 
 export const DIAG_RETEST_ID_BASE = 760_000;
 export const DIAG_RETEST_ID_SPAN = 5_000;
@@ -38,17 +39,25 @@ function retestTitle(locale: DiagLocale, r: DiagCaseRetest): string {
   return diagText(locale, `Повторная проверка: ${r.factId}`, `Retest: ${r.factId}`);
 }
 
-/** Незакрытые ретесты с валидной датой → события для уведомлений/календаря. */
+/**
+ * Незакрытые ретесты с валидной датой → события для уведомлений/календаря.
+ * `quiet` — тихие часы: undefined → из `he_notify_prefs_v1`, явный null → выключены;
+ * срабатывания в окне переносятся на его конец (без воскрешения прошедших).
+ */
 export function pendingRetestEvents(
   c: DiagnosticCase,
   now: number = Date.now(),
   locale: DiagLocale = 'ru',
+  quiet?: QuietHoursPrefs | null,
 ): DiagRetestEvent[] {
+  const quietPrefs = quiet === undefined ? loadQuietHoursPrefs() : quiet;
   const out: DiagRetestEvent[] = [];
   for (const r of c.retests) {
     if (r.doneAt) continue;
-    const atMs = retestDueMs(r.dueAt);
-    if (atMs == null) continue;
+    const rawAtMs = retestDueMs(r.dueAt);
+    if (rawAtMs == null) continue;
+    const atMs = quietShiftNoResurrect(rawAtMs, quietPrefs, now);
+    if (!Number.isFinite(atMs)) continue;
     const due = new Date(atMs);
     const when = `${String(due.getDate()).padStart(2, '0')}.${String(due.getMonth() + 1).padStart(2, '0')}.${due.getFullYear()}`;
     const title = retestTitle(locale, r);
@@ -82,8 +91,13 @@ function icsUtc(ms: number): string {
 }
 
 /** Календарь ретестов кейса (.ics). Пустой список → пустой VCALENDAR (валидный). */
-export function buildDiagRetestIcs(c: DiagnosticCase, now: Date = new Date(), locale: DiagLocale = 'ru'): string {
-  const events = pendingRetestEvents(c, now.getTime(), locale);
+export function buildDiagRetestIcs(
+  c: DiagnosticCase,
+  now: Date = new Date(),
+  locale: DiagLocale = 'ru',
+  quiet?: QuietHoursPrefs | null,
+): string {
+  const events = pendingRetestEvents(c, now.getTime(), locale, quiet);
   const stamp = icsUtc(now.getTime());
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -132,8 +146,9 @@ export async function scheduleDiagRetestReminders(
   c: DiagnosticCase,
   now: number = Date.now(),
   locale: DiagLocale = 'ru',
+  quiet?: QuietHoursPrefs | null,
 ): Promise<DiagReminderResult> {
-  const events = pendingRetestEvents(c, now, locale);
+  const events = pendingRetestEvents(c, now, locale, quiet);
   let scheduled = 0;
   let skipped = 0;
   let failed = 0;

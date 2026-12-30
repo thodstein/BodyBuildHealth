@@ -21,12 +21,12 @@ import {
 import {
   REMINDER_DAYS_RU,
   allReminderIds,
-  dailySlots,
   defaultReminderPrefs,
+  effectiveDailySlots,
+  effectiveWeeklySlots,
   loadReminderPrefs,
   saveReminderPrefsChecked,
   summarizeOtherReminderChannels,
-  weeklySlots,
   type ReminderPrefs,
 } from '../../core/reminders';
 import { getProfile, updateProfile, useProfileRefresh, hasStoredProfile } from '../../core/profile-manager';
@@ -41,6 +41,7 @@ import {
   noteSnoozeKey,
   readNotifySnoozeRaw,
   requestNotifyPermission,
+  rescheduleStoredReminderAlarms,
   saveFeatureNotifyPrefsChecked,
   sendTestNotification,
   syncDueNotifications,
@@ -175,6 +176,23 @@ function rescheduleOtherChannels(): void {
       return typeof fn === 'function' ? fn() : undefined;
     })
     .catch(() => undefined);
+}
+
+/**
+ * Смена тихих часов должна пересобрать УЖЕ поставленные легаси-напоминания
+ * (параметры 42000+, фарма 41000+, ББ 650000+, СС 640000+, единоборства
+ * 660000+, поддержка 43000+), а не оставлять старые времена до перезагрузки.
+ * Ошибки каналов гасим, чтобы не ломать UI карточки; на web поддержка — no-op.
+ */
+function rescheduleQuietDependentChannels(): void {
+  void Promise.allSettled([
+    Promise.resolve()
+      .then(() => rescheduleStoredReminderAlarms())
+      .catch(() => undefined),
+    import('../../core/support-reminders')
+      .then((m) => m.syncSupportDiaryNativeReminders(m.loadSupReminderSettings(), loadFeatureNotifyPrefs()))
+      .catch(() => undefined),
+  ]);
 }
 
 const RU_REMINDERS = ['напоминание', 'напоминания', 'напоминаний'] as const;
@@ -486,7 +504,10 @@ export const RemindersCard: React.FC = () => {
 
     try {
       await cancelScheduledReminders(allReminderIds());
-      const daily: DailyReminder[] = dailySlots(next).map((s) =>
+      // Тихие часы применяем сразу: слоты ставим уже эффективными временами,
+      // без гонки с пересборкой остальных каналов в rescheduleOtherChannels().
+      const quiet = loadFeatureNotifyPrefs();
+      const daily: DailyReminder[] = effectiveDailySlots(next, quiet).map((s) =>
         s.kind === 'weigh'
           ? {
               id: s.id,
@@ -503,7 +524,7 @@ export const RemindersCard: React.FC = () => {
               body: 'Пора поесть — отметьте приём в дневнике питания',
             },
       );
-      const weekly: WeeklyReminder[] = weeklySlots(next).map((s) => ({
+      const weekly: WeeklyReminder[] = effectiveWeeklySlots(next, quiet).map((s) => ({
         id: s.id,
         weekday: s.weekday,
         hour: s.hour,
@@ -747,6 +768,7 @@ export const RemindersCard: React.FC = () => {
     setFeaturePrefsState(saved);
     setFeatureStatus(null);
     syncDueAndUpdateStatus();
+    rescheduleQuietDependentChannels();
   };
 
   const setQuietTime = (which: 'quietStart' | 'quietEnd', time: string) => {
@@ -762,6 +784,7 @@ export const RemindersCard: React.FC = () => {
     setFeaturePrefsState(saved);
     setFeatureStatus(null);
     syncDueAndUpdateStatus();
+    rescheduleQuietDependentChannels();
   };
 
   const testNotification = async () => {

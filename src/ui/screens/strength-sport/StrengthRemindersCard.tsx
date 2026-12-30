@@ -6,6 +6,7 @@
  */
 import React from 'react';
 import { isDesktopApp } from '../../../core/app-platform';
+import { isQuietActive, loadQuietHoursPrefs } from '../../../core/quiet-hours';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import {
   buildSSReminderPlan,
@@ -60,6 +61,13 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
   const { L } = useSsT();
   const desktop = isDesktopApp();
   const reminders = React.useMemo(() => buildSSReminderPlan(plan), [plan]);
+  const quiet = loadQuietHoursPrefs();
+  const quietNote = isQuietActive(quiet)
+    ? L(
+        ` С учётом тихих часов: срабатывания в ${quiet.quietStart}–${quiet.quietEnd} перенесены на ${quiet.quietEnd}.`,
+        ` Quiet hours ${quiet.quietStart}–${quiet.quietEnd}: notifications in that window are moved to ${quiet.quietEnd}.`,
+      )
+    : '';
   const [status, setStatus] = React.useState<SSSyncRemindersResult | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [cancelMsg, setCancelMsg] = React.useState<string | null>(null);
@@ -186,6 +194,7 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
                 'В APK — локальные уведомления (приходят в фоне). В веб/TG напоминания не отправляются — используйте календарь и .ics. Время тренировок 09:00/18:00, старта 09:00, взвешивания 07:00 — условное, уточните расписание. Напоминания — помощник, не медицинская рекомендация.',
                 'In APK — local notifications (arrive in the background). On web/TG reminders are not sent — use the calendar and .ics. Session times 09:00/18:00, competition 09:00 and weigh-in 07:00 are tentative — check the schedule. Reminders are an aid, not medical advice.',
               )}
+          {quietNote}
         </InfoBanner>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

@@ -6,6 +6,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { isDesktopApp } from '../../../core/app-platform';
+import { isQuietActive, loadQuietHoursPrefs } from '../../../core/quiet-hours';
 import {
   buildBBReminderPlan,
   cancelBBReminders,
@@ -69,6 +70,10 @@ export const BbRemindersCard: React.FC<BbRemindersCardProps> = ({ plan, syncImpl
   const [status, setStatus] = useState<BBSyncRemindersResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [cancelMsg, setCancelMsg] = useState<string | null>(null);
+  const quiet = loadQuietHoursPrefs();
+  const quietNote = isQuietActive(quiet)
+    ? ` Тихие часы ${quiet.quietStart}–${quiet.quietEnd}: срабатывания в окне перенесены на ${quiet.quietEnd}.`
+    : '';
 
   const onEnable = async () => {
     if (!plan || busy) return;
@@ -122,6 +127,7 @@ export const BbRemindersCard: React.FC<BbRemindersCardProps> = ({ plan, syncImpl
         {desktop
           ? 'Тренировки — в 18:00, недельный чек-ин — в конце недели в 09:00 (время условное). На Windows — локальные уведомления через планировщик Windows (приходят в фоне, в т.ч. при закрытом приложении). Напоминания — помощник, не медицинская рекомендация.'
           : 'Тренировки — в 18:00, недельный чек-ин — в конце недели в 09:00 (время условное). В APK — локальные уведомления, в веб — превью расписания. Напоминания — помощник, не медицинская рекомендация.'}
+        {quietNote}
       </div>
 
       {reminders.length === 0 ? (

@@ -86,11 +86,12 @@ describe('классификация ключей', () => {
       'he_desktop_lock_v1',
       'he_desktop_lock_throttle_v1',
       'he_desktop_nav_collapsed_v1',
-      // Напоминания протоколов/студий — локальные будильники устройства
+      // Напоминания протоколов/студий/единоборств — локальные будильники устройства
       'he_protocol_reminders_v1',
       'he_protocol_reminder_ids_v1',
       'he_studio_reminders_v1',
       'he_studio_reminder_ids_v1',
+      'he_combat_reminder_ids_v1',
     ]) {
       expect(isDeviceLevelKey(k), k).toBe(true);
     }
@@ -147,6 +148,7 @@ describe('преобразование ключей', () => {
       'he_protocol_reminder_ids_v1',
       'he_studio_reminders_v1',
       'he_studio_reminder_ids_v1',
+      'he_combat_reminder_ids_v1',
     ]) {
       expect(toPhysicalKey(sid, k), k).toBe(k);
     }

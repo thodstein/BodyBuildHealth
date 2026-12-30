@@ -17,6 +17,16 @@ import {
   localDateKey,
 } from '../engines/injection-schedule.engine';
 import { getInjectionDiary } from '../engines/injection-diary.engine';
+import {
+  dedupeWeeklySlots,
+  formatHm,
+  isQuietActive,
+  loadQuietHoursPrefs,
+  parseHm,
+  shiftDailyTime,
+  shiftWeeklySlot,
+  type QuietHoursPrefs,
+} from './quiet-hours';
 
 export const REMINDERS_KEY = 'he_reminders_v1';
 /** База id: 0 — вес, 1..3 — приёмы пищи, 4..10 — дни тренировки. */
@@ -188,6 +198,30 @@ export function weeklySlots(p: ReminderPrefs): WeeklySlot[] {
   }));
 }
 
+/**
+ * Ежедневные слоты с учётом тихих часов: времена, попавшие в окно, переносятся
+ * на его окончание (id/kind/index сохраняются; выключенные тихие часы → как есть).
+ */
+export function effectiveDailySlots(p: ReminderPrefs, quiet: QuietHoursPrefs | null | undefined): DailySlot[] {
+  return dailySlots(p).map((s) => {
+    const t = shiftDailyTime(s.hour, s.minute, quiet);
+    return { ...s, hour: t.hour, minute: t.minute };
+  });
+}
+
+/**
+ * Недельные слоты тренировки с учётом тихих часов: каждый слот сдвигается
+ * (Вс 23:30 → Пн 08:00), слившиеся повторы дедуплицируются (остаётся первый id).
+ */
+export function effectiveWeeklySlots(p: ReminderPrefs, quiet: QuietHoursPrefs | null | undefined): WeeklySlot[] {
+  return dedupeWeeklySlots(
+    weeklySlots(p).map((s) => {
+      const t = shiftWeeklySlot(s.weekday, s.hour, s.minute, quiet);
+      return { ...s, weekday: t.weekday, hour: t.hour, minute: t.minute };
+    }),
+  );
+}
+
 /* ── Другие каналы напоминаний (честная сводка для центра) ── */
 
 export interface OtherReminderSummary {
@@ -225,14 +259,20 @@ function normalizeSummaryTime(v: unknown, fallback: string): string {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-function parsePharmaSummary(raw: unknown): { enabled: boolean; days: number; time: string } {
-  if (!raw || typeof raw !== 'object') return { enabled: false, days: 0, time: '09:00' };
+function parsePharmaSummary(raw: unknown): { enabled: boolean; days: number; time: string; dayList: number[] } {
+  if (!raw || typeof raw !== 'object') return { enabled: false, days: 0, time: '09:00', dayList: [] };
   const p = raw as Record<string, unknown>;
   const time = normalizeSummaryTime(p.time, '09:00');
-  const days = Array.isArray(p.days)
-    ? new Set(p.days.filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6)).size
-    : 2; // как loadRemindPrefs: дни по умолчанию [0, 3]
-  return { enabled: p.enabled === true, days, time };
+  const dayList = Array.isArray(p.days)
+    ? [
+        ...new Set(
+          p.days
+            .filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6)
+            .map((d) => d as number),
+        ),
+      ].sort((a, b) => a - b)
+    : [0, 3]; // как loadRemindPrefs: дни по умолчанию [0, 3]
+  return { enabled: p.enabled === true, days: dayList.length, time, dayList };
 }
 
 function parseSupplementsSummary(raw: unknown): { enabled: boolean; count: number; times: string[] } {
@@ -252,8 +292,33 @@ export function summarizeOtherReminderChannels(now: Date = new Date()): OtherRem
   const safeNow = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
   const today = localDateKey(safeNow);
 
-  const pharma = parsePharmaSummary(readJsonValue('he_pharma_remind_v1'));
-  const supplements = parseSupplementsSummary(readJsonValue('he_sup_reminder_v1'));
+  const pharmaBase = parsePharmaSummary(readJsonValue('he_pharma_remind_v1'));
+  const supplementsBase = parseSupplementsSummary(readJsonValue('he_sup_reminder_v1'));
+  let pharma = { enabled: pharmaBase.enabled, days: pharmaBase.days, time: pharmaBase.time };
+  let supplements = { enabled: supplementsBase.enabled, count: supplementsBase.count, times: supplementsBase.times };
+  // Тихие часы (he_notify_prefs_v1): сводка показывает фактические времена
+  // срабатывания, а не сырые настройки. Выключено → значения как раньше.
+  const quiet = loadQuietHoursPrefs();
+  if (isQuietActive(quiet)) {
+    if (pharmaBase.dayList.length > 0) {
+      const hm = parseHm(pharmaBase.time);
+      if (hm) {
+        const shifted = shiftWeeklySlot(jsDayToCapacitorWeekday(pharmaBase.dayList[0]), hm.hour, hm.minute, quiet);
+        pharma = { ...pharma, time: formatHm({ hour: shifted.hour, minute: shifted.minute }) };
+      }
+    }
+    if (supplementsBase.times.length > 0) {
+      const times: string[] = [];
+      for (const raw of supplementsBase.times) {
+        const hm = parseHm(raw);
+        if (!hm) continue;
+        const shifted = shiftDailyTime(hm.hour, hm.minute, quiet);
+        const text = formatHm({ hour: shifted.hour, minute: shifted.minute });
+        if (!times.includes(text)) times.push(text);
+      }
+      supplements = { enabled: supplements.enabled, count: times.length, times };
+    }
+  }
 
   let injections = { active: 0, dueToday: 0, missed: 0 };
   try {

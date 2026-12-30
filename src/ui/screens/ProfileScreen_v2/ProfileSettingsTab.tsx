@@ -970,7 +970,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       let notifyFailed = false;
       try {
         const mod = await import('../../../core/notifications');
-        await mod.cancelAllUserNotifications();
+        if ((await mod.cancelAllUserNotifications()) === false) notifyFailed = true;
       } catch {
         notifyFailed = true;
       }
@@ -1160,20 +1160,65 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       } catch {
         trackedSS = [];
       }
+      // Напоминания студий (770000+), протоколов (780000+) и единоборств (660000+):
+      // их ключи тоже удаляются синхронно ниже — id забираем заранее.
+      let trackedStudio: number[] = [];
+      let trackedProtocol: number[] = [];
+      let trackedCombat: number[] = [];
+      try {
+        const raw = localStorage.getItem('he_studio_reminder_ids_v1');
+        const arr = raw ? (JSON.parse(raw) as unknown) : [];
+        if (Array.isArray(arr)) {
+          trackedStudio = arr.filter(
+            (x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 770000 && x < 780000,
+          );
+        }
+      } catch {
+        trackedStudio = [];
+      }
+      try {
+        const raw = localStorage.getItem('he_protocol_reminder_ids_v1');
+        const arr = raw ? (JSON.parse(raw) as unknown) : [];
+        if (Array.isArray(arr)) {
+          trackedProtocol = arr.filter(
+            (x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 780000 && x < 790000,
+          );
+        }
+      } catch {
+        trackedProtocol = [];
+      }
+      try {
+        const raw = localStorage.getItem('he_combat_reminder_ids_v1');
+        const arr = raw ? (JSON.parse(raw) as unknown) : [];
+        if (Array.isArray(arr)) {
+          trackedCombat = arr.filter(
+            (x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 660000 && x < 660200,
+          );
+        }
+      } catch {
+        trackedCombat = [];
+      }
+      // Снимаем ВСЕ пользовательские напоминания ДО чистки ключей: cancel читает
+      // tracked id из storage (плюс захваченные overrides) и сам чистит tracked-ключи
+      // только после успешной отмены. false = сбой отмены → честный warning в тосте.
+      // Вне APK — no-op. (взвешивание/еда/тренировка, инъекции, тренер, заметки/задачи,
+      // таймер отдыха, студии/протоколы/единоборства).
+      let notifyFailed = false;
+      try {
+        const mod = await import('../../../core/notifications');
+        const cancelled = await mod.cancelAllUserNotifications(trackedDue, trackedSS, {
+          studio: trackedStudio,
+          protocol: trackedProtocol,
+          combat: trackedCombat,
+        });
+        if (cancelled === false) notifyFailed = true;
+      } catch {
+        notifyFailed = true;
+      }
       // Общий с «Сбросить всё» контур: live/архивы/цели/метрики/алерты/he_wd_*/he_draft_*,
       // активный рутинг в sessionStorage и snooze; настройки напоминаний дневников — как раньше.
       const clearResult = clearProfileDiaryStorage({ includeNotificationSettings: true });
       const clearFailed = clearResult.failedLocal.length > 0 || clearResult.failedSession.length > 0;
-      // Снимаем ВСЕ пользовательские напоминания (взвешивание/еда/тренировка,
-      // инъекции, тренер, заметки/задачи, таймер отдыха) — вне APK тихий no-op.
-      let notifyFailed = false;
-      try {
-        const mod = await import('../../../core/notifications');
-        if (trackedSS.length > 0) await mod.cancelAllUserNotifications(trackedDue, trackedSS);
-        else await mod.cancelAllUserNotifications(trackedDue);
-      } catch {
-        notifyFailed = true;
-      }
       // Фото веса, фото прогресса отчётов и фото студии лежат в IndexedDB — без их очистки данные остаются не пустыми.
       let photoFailed = false;
       let reportPhotoFailed = false;

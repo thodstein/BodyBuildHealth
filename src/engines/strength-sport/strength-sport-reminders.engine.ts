@@ -9,7 +9,13 @@
  */
 import type { StrengthSportPlan } from './strength-sport.types';
 import { sessionDateIso } from './strength-sport-export';
-import { isIsoDate } from '../../core/local-date';
+import { isIsoDate, localIsoDate } from '../../core/local-date';
+import {
+  formatLocalIsoSeconds,
+  loadQuietHoursPrefs,
+  quietShiftNoResurrect,
+  type QuietHoursPrefs,
+} from '../../core/quiet-hours';
 import { isCapacitorNative, isDesktopApp } from '../../core/app-platform';
 import {
   cancelDesktopReminders,
@@ -41,6 +47,8 @@ export interface SSReminderPlanOpts {
   now?: Date;
   horizonDays?: number;
   maxItems?: number;
+  /** Тихие часы: undefined — из `he_notify_prefs_v1`; явный null — выключены. */
+  quietPrefs?: QuietHoursPrefs | null;
 }
 
 type SSNotifyPermission = 'granted' | 'denied' | 'prompt' | 'unsupported';
@@ -72,8 +80,6 @@ const SS_SESSION_TAG_RU: Record<string, string> = {
   overhead_day: 'Жим',
   event_day: 'Ивент',
 };
-
-const pad2 = (n: number): string => String(n).padStart(2, '0');
 
 function localAtMs(dateISO: string, hour: number): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateISO);
@@ -110,10 +116,12 @@ export function buildSSReminderPlan(
   if (!plan || typeof plan !== 'object') return [];
   const rawNow = opts?.now;
   const now = rawNow instanceof Date && Number.isFinite(rawNow.getTime()) ? rawNow : new Date();
+  const nowMs = now.getTime();
+  const quiet = opts?.quietPrefs === undefined ? loadQuietHoursPrefs() : opts.quietPrefs;
   const rawHorizon = opts?.horizonDays;
   const horizonDays =
     typeof rawHorizon === 'number' && Number.isFinite(rawHorizon) ? Math.max(0, rawHorizon) : DEFAULT_HORIZON_DAYS;
-  const horizonEndMs = now.getTime() + horizonDays * 86_400_000;
+  const horizonEndMs = nowMs + horizonDays * 86_400_000;
   const rawMax = opts?.maxItems;
   const maxItems =
     typeof rawMax === 'number' && Number.isFinite(rawMax)
@@ -121,11 +129,16 @@ export function buildSSReminderPlan(
       : DEFAULT_MAX_ITEMS;
   if (maxItems <= 0) return [];
 
-  const inWindow = (dateISO: string, hour: number): boolean => {
-    if (!isIsoDate(dateISO)) return false;
-    const atMs = localAtMs(dateISO, hour);
-    if (atMs == null) return false;
-    return atMs >= now.getTime() && atMs <= horizonEndMs;
+  // Слот в окне [now, now + horizonDays] с учётом тихих часов: время в окне
+  // переносится на его конец (без воскрешения), дата/atISO — по факту сдвига.
+  const shiftedSlot = (dateISO: string, hour: number): { dateISO: string; atISO: string } | null => {
+    if (!isIsoDate(dateISO)) return null;
+    const rawAtMs = localAtMs(dateISO, hour);
+    if (rawAtMs == null) return null;
+    const atMs = quietShiftNoResurrect(rawAtMs, quiet, nowMs);
+    if (!Number.isFinite(atMs) || atMs < nowMs || atMs > horizonEndMs) return null;
+    const dt = new Date(atMs);
+    return { dateISO: localIsoDate(dt), atISO: formatLocalIsoSeconds(dt) };
   };
 
   const drafts: SSReminderDraft[] = [];
@@ -137,14 +150,15 @@ export function buildSSReminderPlan(
       const dateISO = sessionDateIso(plan, wk, sess);
       if (!dateISO || !isIsoDate(dateISO)) continue;
       const hour = sess.time === 'evening' ? 18 : 9;
-      if (!inWindow(dateISO, hour)) continue;
+      const slot = shiftedSlot(dateISO, hour);
+      if (!slot) continue;
       const rawTag = String(sess.sessionTag || '');
       const tag = SS_SESSION_TAG_RU[rawTag] ?? (rawTag || 'Сессия');
       const exercisesCount = Array.isArray(sess.exercises) ? sess.exercises.length : 0;
       drafts.push({
         kind: 'session',
-        dateISO,
-        atISO: `${dateISO}T${pad2(hour)}:00:00`,
+        dateISO: slot.dateISO,
+        atISO: slot.atISO,
         title: `Тренировка: ${tag}`,
         body: `Неделя ${wk.week} · ${sess.character ?? ''} · ${exercisesCount} упр.`,
       });
@@ -155,11 +169,12 @@ export function buildSSReminderPlan(
   const rawComp = snap?.competitionDate ?? (plan as any).competitionDate;
   const compDate = typeof rawComp === 'string' && isIsoDate(rawComp) ? rawComp : null;
   if (compDate) {
-    if (inWindow(compDate, 9)) {
+    const compSlot = shiftedSlot(compDate, 9);
+    if (compSlot) {
       drafts.push({
         kind: 'competition',
-        dateISO: compDate,
-        atISO: `${compDate}T09:00:00`,
+        dateISO: compSlot.dateISO,
+        atISO: compSlot.atISO,
         title: 'Старт: соревнование',
         body: 'Соревновательный день · время условное (09:00), уточните расписание',
       });
@@ -167,11 +182,12 @@ export function buildSSReminderPlan(
     // Взвешивание за 2 ч до старта — правило ТА (IWF TCRR 2025); для стронга
     // правила в репозитории не заданы → нет данных, напоминание не добавляем.
     const isTA = plan.mode === 'weightlifting' || snap?.weightCutProtocolSS?.weighInType === 'same_day_2h';
-    if (isTA && inWindow(compDate, 7)) {
+    const weighSlot = isTA ? shiftedSlot(compDate, 7) : null;
+    if (weighSlot) {
       drafts.push({
         kind: 'weigh_in',
-        dateISO: compDate,
-        atISO: `${compDate}T07:00:00`,
+        dateISO: weighSlot.dateISO,
+        atISO: weighSlot.atISO,
         title: 'Взвешивание (за 2 ч до старта — IWF TCRR 2025)',
         body: 'Взвешивание начинается за 2 ч до старта; время условное (07:00), уточните расписание',
       });

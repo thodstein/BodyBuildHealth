@@ -34,6 +34,12 @@
  *    старта не планируется: у неё нет даты).
  */
 import { isIsoDate, localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
+import {
+  formatLocalIsoSeconds,
+  loadQuietHoursPrefs,
+  quietShiftNoResurrect,
+  type QuietHoursPrefs,
+} from '../../core/quiet-hours';
 import { isCapacitorNative, isDesktopApp } from '../../core/app-platform';
 import {
   cancelDesktopReminders,
@@ -185,6 +191,10 @@ export interface PlanCombatRemindersOpts {
   todayIso?: string;
   settings?: Partial<CombatReminderSettings> | null;
   maxItems?: number;
+  /** Тихие часы: undefined — из `he_notify_prefs_v1`; явный null — выключены. */
+  quietPrefs?: QuietHoursPrefs | null;
+  /** Текущий момент (ms) для тихих часов; без него — Date.now(). */
+  now?: number;
 }
 
 export const COMBAT_REMINDER_KIND_LABEL_RU: Record<CombatReminderKind, string> = {
@@ -241,7 +251,10 @@ function resolvePlanSettings(input: Partial<CombatReminderSettings> | null | und
  *  • дедуп по `key = sourceId@date`; бой из журнала подавляет безликое
  *    `plan_fight_<date>` на ту же дату (тапер/взвешивание плана остаются);
  *  • сортировка по дате → виду → id события → окну; id уведомлений BASE+i;
- *  • `todayIso` инжектируется, Date.now/RNG не используются.
+ *  • `todayIso` инжектируется; системные часы (Date.now) внутри НЕ читаются:
+ *    фильтр прошлого — по явному `opts.now`, а без него — по локальному началу
+ *    суток `todayIso` (воспроизводимо). Продакшн-вызовы (syncCombatReminders, карточка)
+ *    передают `now: Date.now()`; RNG не используется.
  */
 export function planCombatReminders(
   plan: CombatPlan | null | undefined,
@@ -251,6 +264,12 @@ export function planCombatReminders(
   const todayIso = typeof opts.todayIso === 'string' && isIsoDate(opts.todayIso) ? opts.todayIso : localIsoDate();
   const settings = resolvePlanSettings(opts.settings);
   if (!settings.enabled || settings.leadDays.length === 0) return [];
+  const quiet = opts.quietPrefs === undefined ? loadQuietHoursPrefs() : opts.quietPrefs;
+  // Детерминизм: план не читает системные часы. Явный opts.now — фильтр прошлого
+  // по нему; без него — локальное начало суток todayIso (воспроизводимо для тестов
+  // и пересчёта на дату). syncCombatReminders/карточка передают сюда now.
+  const nowMs =
+    typeof opts.now === 'number' && Number.isFinite(opts.now) ? opts.now : (localDateTimeMs(todayIso, 0) ?? 0);
   const rawMax = opts.maxItems;
   const maxItems =
     typeof rawMax === 'number' && Number.isFinite(rawMax)
@@ -275,15 +294,25 @@ export function planCombatReminders(
     if (seenEvents.has(eventKey)) continue;
     seenEvents.add(eventKey);
     for (const lead of settings.leadDays) {
-      const date = shiftIsoDate(e.date, -lead);
-      if (!isIsoDate(date)) continue;
-      const daysLeft = daysBetweenIso(todayIso, date);
-      if (daysLeft == null || daysLeft < 0) continue;
-      const key = `${e.id}@${date}`;
+      const leadDate = shiftIsoDate(e.date, -lead);
+      if (!isIsoDate(leadDate)) continue;
+      const rawDaysLeft = daysBetweenIso(todayIso, leadDate);
+      if (rawDaysLeft == null) continue;
+      const key = `${e.id}@${leadDate}`;
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
-      const atMs = localDateTimeMs(date, settings.hour);
-      if (atMs == null) continue;
+      const rawAtMs = localDateTimeMs(leadDate, settings.hour);
+      if (rawAtMs == null) continue;
+      // Тихие часы: срабатывание в окне переносится на его конец (без воскрешения
+      // прошедших); date/atISO — по фактическому моменту (день может смениться).
+      const atMs = quietShiftNoResurrect(rawAtMs, quiet, nowMs);
+      // Прошедшее (в т.ч. сегодняшний слот, чьё время уже прошло) не планируем.
+      if (!Number.isFinite(atMs) || atMs <= nowMs) continue;
+      const dt = new Date(atMs);
+      const date = localIsoDate(dt);
+      // daysLeft — по исходному окну; перенос через полночь из вчера даёт 0
+      // (валидация расписания не принимает отрицательные дни).
+      const daysLeft = Math.max(0, rawDaysLeft);
       const text = e.text;
       const { title, body } = formatCombatReminderNotification({
         kind: e.kind,
@@ -299,7 +328,7 @@ export function planCombatReminders(
         date,
         leadDays: lead,
         daysLeft,
-        atISO: `${date}T${pad2(settings.hour)}:00:00`,
+        atISO: formatLocalIsoSeconds(dt),
         atMs,
         title,
         body,
@@ -584,6 +613,10 @@ export interface SyncCombatRemindersOptions {
   todayIso?: string;
   settings?: Partial<CombatReminderSettings> | null;
   maxItems?: number;
+  /** Тихие часы: undefined — из `he_notify_prefs_v1`; явный null — выключены. */
+  quietPrefs?: QuietHoursPrefs | null;
+  /** Текущий момент (ms) для тихих часов при планировании; без него — Date.now(). */
+  now?: number;
   deps?: CombatReminderDeps;
 }
 
@@ -832,11 +865,21 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
     const deps = opts.deps;
     const { native, desktop } = resolvePlatformFlags(deps);
 
+    // now: явный opts.now; при инжектированной дате (тесты/пересчёт) — начало тех
+    // суток; в реальном запуске (todayIso не передан) — настоящий момент.
+    const nowMs =
+      typeof opts.now === 'number' && Number.isFinite(opts.now)
+        ? opts.now
+        : typeof opts.todayIso === 'string' && isIsoDate(opts.todayIso)
+          ? (localDateTimeMs(opts.todayIso, 0) ?? Date.now())
+          : Date.now();
     const reminders = settings.enabled
       ? planCombatReminders(opts.plan ?? null, opts.fights ?? null, {
           todayIso: today,
           settings,
           maxItems: opts.maxItems,
+          quietPrefs: opts.quietPrefs,
+          now: nowMs,
         })
       : [];
     const schedule: CombatReminderSchedule = { version: 1, todayIso: today, settings, reminders };
@@ -1170,7 +1213,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
  * план → null, журнал → [], синк честно идёт дальше.
  */
 export async function resyncCombatRemindersFromStored(
-  opts: { todayIso?: string; deps?: CombatReminderDeps } = {},
+  opts: { todayIso?: string; now?: number; deps?: CombatReminderDeps } = {},
 ): Promise<SyncCombatRemindersResult | null> {
   const tracked = loadTrackedCombatReminderIds();
   const schedule = loadCombatReminderSchedule();
@@ -1189,7 +1232,16 @@ export async function resyncCombatRemindersFromStored(
     fights = [];
   }
   try {
-    return await syncCombatReminders({ plan, fights, todayIso: opts.todayIso, deps: opts.deps });
+    // В реальном запуске (без инжектированной даты) — настоящий момент; с явной
+    // датой (тесты/пересчёт) — начало тех суток, чтобы результат был воспроизводим.
+    const todayIso = typeof opts.todayIso === 'string' && isIsoDate(opts.todayIso) ? opts.todayIso : localIsoDate();
+    const nowMs =
+      typeof opts.now === 'number' && Number.isFinite(opts.now)
+        ? opts.now
+        : opts.todayIso !== undefined
+          ? (localDateTimeMs(todayIso, 0) ?? Date.now())
+          : Date.now();
+    return await syncCombatReminders({ plan, fights, todayIso, now: nowMs, deps: opts.deps });
   } catch {
     return null;
   }

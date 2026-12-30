@@ -10,12 +10,14 @@ import { NativeIcon, type NativeIconName } from '../native/NativeIcons';
 import { NativeEmptyArt } from '../native/NativeEmpty';
 import { scheduleWeeklyReminders, cancelScheduledReminders } from '../../core/native-bridge';
 import { isMasterNotificationsEnabled } from '../../core/notifications';
+import { loadQuietHoursPrefs } from '../../core/quiet-hours';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../core/apk-share';
 import { localIsoDate } from '../../core/local-date';
 import {
   loadRemindPrefs,
   saveRemindPrefs,
   buildReminderItems,
+  effectivePharmaTime,
   allReminderIds,
   REMINDER_DAYS_RU,
   type RemindPrefs,
@@ -204,10 +206,13 @@ export const RemindCard: React.FC = () => {
         setStatus(null);
         return;
       }
+      const quiet = loadQuietHoursPrefs();
       const n = await scheduleWeeklyReminders(
-        buildReminderItems(next, 'Инъекции по курсу', 'День приёма — отметься в дневнике курса'),
+        buildReminderItems(next, 'Инъекции по курсу', 'День приёма — отметься в дневнике курса', quiet),
       );
-      setStatus(n > 0 ? `Поставлено: ${n} дн. в ${next.time}` : 'Пуши недоступны на этом устройстве');
+      setStatus(
+        n > 0 ? `Поставлено: ${n} дн. в ${effectivePharmaTime(next, quiet)}` : 'Пуши недоступны на этом устройстве',
+      );
     } catch {
       setStatus('Не удалось поставить напоминания');
     } finally {

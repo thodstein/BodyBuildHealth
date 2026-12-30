@@ -11,6 +11,8 @@ import {
   allReminderIds,
   dailySlots,
   defaultReminderPrefs,
+  effectiveDailySlots,
+  effectiveWeeklySlots,
   loadReminderPrefs,
   mealId,
   parseReminderTime,
@@ -138,6 +140,56 @@ describe('id и слоты', () => {
     expect(slots).toHaveLength(2);
     expect(slots[0]).toMatchObject({ id: workoutId(0), weekday: 2, hour: 18, minute: 0 });
     expect(slots[1]).toMatchObject({ id: workoutId(6), weekday: 1 });
+  });
+});
+
+describe('эффективные слоты с тихими часами', () => {
+  const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+
+  it('effectiveDailySlots: 07:00 → 08:00, 23:30 → 08:00, id/kind/index сохраняются', () => {
+    const p = prefs({
+      weigh: { enabled: true, time: '07:00' },
+      meals: { enabled: true, times: ['07:30', '13:00', '23:30'] },
+    });
+    const slots = effectiveDailySlots(p, quiet);
+    expect(slots.map((s) => [s.id, s.kind, s.index, s.hour, s.minute])).toEqual([
+      [weighId(), 'weigh', 0, 8, 0],
+      [mealId(0), 'meal', 0, 8, 0],
+      [mealId(1), 'meal', 1, 13, 0],
+      [mealId(2), 'meal', 2, 8, 0],
+    ]);
+    expect(dailySlots(p)).not.toEqual(slots);
+  });
+
+  it('effectiveDailySlots: тихие часы выключены → как dailySlots', () => {
+    const p = prefs({
+      weigh: { enabled: true, time: '07:00' },
+      meals: { enabled: true, times: ['23:30', '13:00', '19:00'] },
+    });
+    expect(effectiveDailySlots(p, { ...quiet, quietEnabled: false })).toEqual(dailySlots(p));
+    expect(effectiveDailySlots(p, null)).toEqual(dailySlots(p));
+    expect(effectiveDailySlots(p, undefined)).toEqual(dailySlots(p));
+  });
+
+  it('effectiveWeeklySlots: Пн 07:00 → Пн 08:00 (weekday 2), Вс 23:30 → Пн 08:00 (weekday 1 → 2)', () => {
+    const mon = effectiveWeeklySlots(prefs({ workout: { enabled: true, time: '07:00', days: [0] } }), quiet);
+    expect(mon).toEqual([{ id: workoutId(0), weekday: 2, hour: 8, minute: 0 }]);
+
+    const sun = effectiveWeeklySlots(prefs({ workout: { enabled: true, time: '23:30', days: [6] } }), quiet);
+    expect(sun).toEqual([{ id: workoutId(6), weekday: 2, hour: 8, minute: 0 }]);
+
+    // Соседний день при 23:30 уходит на следующий день (Пн → Вт, weekday 3).
+    const shifted = effectiveWeeklySlots(prefs({ workout: { enabled: true, time: '23:30', days: [0] } }), quiet);
+    expect(shifted).toEqual([{ id: workoutId(0), weekday: 3, hour: 8, minute: 0 }]);
+  });
+
+  it('effectiveWeeklySlots: выключено → как weeklySlots; слившиеся слоты дедуплицируются', () => {
+    const p = prefs({ workout: { enabled: true, time: '23:30', days: [0, 6] } });
+    expect(effectiveWeeklySlots(p, { ...quiet, quietEnabled: false })).toEqual(weeklySlots(p));
+    expect(effectiveWeeklySlots(p, null)).toEqual(weeklySlots(p));
+    // Дубли дня в сырых префах после сдвига дают одинаковый weekday+время → один слот.
+    const dup = prefs({ workout: { enabled: true, time: '23:30', days: [6, 6] } });
+    expect(effectiveWeeklySlots(dup, quiet)).toEqual([{ id: workoutId(6), weekday: 2, hour: 8, minute: 0 }]);
   });
 });
 
@@ -282,5 +334,54 @@ describe('сводка других каналов напоминаний', () =
     expect(summary.pharma).toEqual({ enabled: false, days: 2, time: '09:00' });
     expect(summary.supplements).toEqual({ enabled: false, count: 0, times: [] });
     expect(summary.coachTasks).toEqual({ enabled: false });
+  });
+
+  it('тихие часы включены: сводка показывает фактические времена (курс и добавки)', () => {
+    localStorage.setItem(
+      'he_notify_prefs_v1',
+      JSON.stringify({ quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' }),
+    );
+    localStorage.setItem('he_pharma_remind_v1', JSON.stringify({ enabled: true, time: '23:30', days: [0, 4] }));
+    localStorage.setItem(
+      'he_sup_reminder_v1',
+      JSON.stringify({ enabled: true, time: '23:30', smartEnabled: true, smartTime: '08:00' }),
+    );
+    const summary = summarizeOtherReminderChannels(now);
+    expect(summary.pharma).toEqual({ enabled: true, days: 2, time: '08:00' });
+    // 23:30 → 08:00 и 08:00 → 08:00 сливаются: одна фактическая точка, count честный.
+    expect(summary.supplements).toEqual({ enabled: true, count: 1, times: ['08:00'] });
+  });
+
+  it('тихие часы: дневное окно 13:00–15:00 (14:00 → 15:00), без дней — сырое время, выкл — как раньше', () => {
+    localStorage.setItem(
+      'he_notify_prefs_v1',
+      JSON.stringify({ quietEnabled: true, quietStart: '13:00', quietEnd: '15:00' }),
+    );
+    localStorage.setItem('he_pharma_remind_v1', JSON.stringify({ enabled: true, time: '14:00', days: [1] }));
+    localStorage.setItem(
+      'he_sup_reminder_v1',
+      JSON.stringify({ enabled: true, time: '14:00', smartEnabled: true, smartTime: '09:00' }),
+    );
+    const day = summarizeOtherReminderChannels(now);
+    expect(day.pharma).toEqual({ enabled: true, days: 1, time: '15:00' });
+    expect(day.supplements).toEqual({ enabled: true, count: 2, times: ['15:00', '09:00'] });
+
+    // Курс без выбранных дней: переносить нечего, время остаётся сырым.
+    localStorage.setItem('he_pharma_remind_v1', JSON.stringify({ enabled: true, time: '14:00', days: [] }));
+    expect(summarizeOtherReminderChannels(now).pharma).toEqual({ enabled: true, days: 0, time: '14:00' });
+
+    // Тихие часы выключены: сырые значения как раньше.
+    localStorage.setItem(
+      'he_notify_prefs_v1',
+      JSON.stringify({ quietEnabled: false, quietStart: '22:00', quietEnd: '08:00' }),
+    );
+    localStorage.setItem('he_pharma_remind_v1', JSON.stringify({ enabled: true, time: '23:30', days: [0, 4] }));
+    localStorage.setItem(
+      'he_sup_reminder_v1',
+      JSON.stringify({ enabled: true, time: '23:30', smartEnabled: true, smartTime: '08:00' }),
+    );
+    const off = summarizeOtherReminderChannels(now);
+    expect(off.pharma).toEqual({ enabled: true, days: 2, time: '23:30' });
+    expect(off.supplements).toEqual({ enabled: true, count: 2, times: ['23:30', '08:00'] });
   });
 });

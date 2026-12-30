@@ -31,7 +31,7 @@ vi.mock('../../../core/desktop-bridge', async (importOriginal) => {
   };
 });
 
-import type { StrengthSportPlan } from '../strength-sport.types';
+import type { StrengthSportInput, StrengthSportPlan } from '../strength-sport.types';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
 import {
   SS_REMINDER_IDS_KEY,
@@ -443,5 +443,96 @@ describe('cancelSSReminders / loadTrackedSSReminderIds', () => {
     expect(loadTrackedSSReminderIds()).toEqual([]);
     localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([41000, 690000, 730000, 'x']));
     expect(loadTrackedSSReminderIds()).toEqual([]);
+  });
+});
+
+describe('тихие часы в напоминаниях ТА/стронга', () => {
+  const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+  // startDate/competitionDate/sessionTime читает builder, но их нет в StrengthSportInput —
+  // расширяем тип пересечением вместо any (excess-property check для литерала).
+  const eveningPlan = (): StrengthSportPlan => {
+    const input: StrengthSportInput & {
+      sessionTime?: 'morning' | 'evening';
+      startDate?: string;
+      competitionDate?: string;
+    } = {
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      daysPerWeek: 3,
+      startDate: '2027-01-04',
+      competitionDate: '2027-01-20',
+      sessionTime: 'evening',
+      workMax: { snatch: 80, cleanJerk: 100, backSquat: 140, deadlift: 180 },
+    };
+    return buildStrengthSportPlan(input);
+  };
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it('quiet 22–08: сессии 09:00/18:00 и старт 09:00 не меняются, взвешивание 07:00 → 08:00', () => {
+    const plan = eveningPlan();
+    const base = buildSSReminderPlan(plan, { now: NOW, quietPrefs: null });
+    expect(base).toEqual(buildSSReminderPlan(plan, { now: NOW }));
+    const shifted = buildSSReminderPlan(plan, { now: NOW, quietPrefs: quiet });
+
+    expect(shifted.filter((r) => r.kind === 'session')).toEqual(base.filter((r) => r.kind === 'session'));
+    expect(shifted.find((r) => r.kind === 'competition')).toEqual(base.find((r) => r.kind === 'competition'));
+
+    const weighBase = base.find((r) => r.kind === 'weigh_in')!;
+    const weighShifted = shifted.find((r) => r.kind === 'weigh_in')!;
+    expect(weighBase.atISO).toBe('2027-01-20T07:00:00');
+    expect(weighShifted.dateISO).toBe('2027-01-20');
+    expect(weighShifted.atISO).toBe('2027-01-20T08:00:00');
+    expect(weighShifted.id).toBe(weighBase.id);
+  });
+
+  it('quiet 16:00–19:00: вечерняя сессия 18:00 → 19:00 того же дня; старт/взвешивание вне окна', () => {
+    const plan = eveningPlan();
+    const base = buildSSReminderPlan(plan, { now: NOW, quietPrefs: null });
+    const shifted = buildSSReminderPlan(plan, {
+      now: NOW,
+      quietPrefs: { quietEnabled: true, quietStart: '16:00', quietEnd: '19:00' },
+    });
+    const bSessions = base.filter((r) => r.kind === 'session');
+    const sSessions = shifted.filter((r) => r.kind === 'session');
+    expect(bSessions.length).toBeGreaterThan(0);
+    expect(bSessions.every((r) => r.atISO.endsWith('T18:00:00'))).toBe(true);
+    expect(sSessions.length).toBe(bSessions.length);
+    expect(sSessions.every((r, i) => r.dateISO === bSessions[i].dateISO)).toBe(true);
+    expect(sSessions.every((r) => r.atISO.endsWith('T19:00:00'))).toBe(true);
+    expect(shifted.find((r) => r.kind === 'competition')!.atISO).toBe('2027-01-20T09:00:00');
+    expect(shifted.find((r) => r.kind === 'weigh_in')!.atISO).toBe('2027-01-20T07:00:00');
+  });
+
+  it('quiet 08:00–10:00: старт и утренние сессии 09:00 → 10:00, взвешивание 07:00 без сдвига', () => {
+    const plan = makePlan('weightlifting'); // утренние сессии 09:00
+    const shifted = buildSSReminderPlan(plan, {
+      now: NOW,
+      quietPrefs: { quietEnabled: true, quietStart: '08:00', quietEnd: '10:00' },
+    });
+    const comp = shifted.find((r) => r.kind === 'competition')!;
+    expect(comp.dateISO).toBe('2027-01-20');
+    expect(comp.atISO).toBe('2027-01-20T10:00:00');
+    const sessions = shifted.filter((r) => r.kind === 'session');
+    expect(sessions.length).toBeGreaterThan(0);
+    expect(sessions.every((r) => r.atISO.endsWith('T10:00:00'))).toBe(true);
+    expect(shifted.find((r) => r.kind === 'weigh_in')!.atISO).toBe('2027-01-20T07:00:00');
+  });
+
+  it('sync при тихих часах: at.getTime() совпадает со сдвинутым atISO (07:00 → 08:00)', async () => {
+    const plan = makePlan('weightlifting');
+    const schedule = vi.fn(async (_items: Array<{ id: number; at: Date; title: string; body: string }>) => ({
+      ok: true,
+    }));
+    const res = await syncSSReminders(plan, { now: NOW, quietPrefs: quiet }, { isNative: () => false, schedule });
+    expect(res.status).toBe('scheduled');
+    const weigh = res.reminders.find((r) => r.kind === 'weigh_in')!;
+    expect(weigh.atISO).toBe('2027-01-20T08:00:00');
+    const items = schedule.mock.calls[0][0] as Array<{ id: number; at: Date }>;
+    const item = items.find((it) => it.id === weigh.id)!;
+    expect(item.at.getTime()).toBe(new Date(2027, 0, 20, 8, 0, 0).getTime());
   });
 });

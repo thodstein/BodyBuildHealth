@@ -312,3 +312,100 @@ describe('support-reminders: пропущенные напоминания и we
     ).toEqual([]);
   });
 });
+
+describe('support-reminders: тихие часы', () => {
+  const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+
+  beforeEach(() => {
+    localStorage.clear();
+    nativeMock.isNative.mockReturnValue(false);
+    nativeMock.isDesktop.mockReturnValue(false);
+    nativeMock.scheduleDailyReminders.mockClear();
+    nativeMock.scheduleDailyReminders.mockResolvedValue(2);
+    nativeMock.cancelScheduledReminders.mockClear();
+  });
+
+  it('supportReminderSlotItems: 08:00 без сдвига, 23:30 → 08:00, id/канал сохраняются', () => {
+    const slots = supportReminderSlotItems(
+      { ...enabledSettings, time: '08:00', smartEnabled: true, smartTime: '23:30' },
+      quiet,
+    );
+    expect(slots.map((s) => [s.id, s.channel, s.time, s.hour, s.minute])).toEqual([
+      [43000, 'primary', '08:00', 8, 0],
+      [43001, 'smart', '08:00', 8, 0],
+    ]);
+
+    const withSlots: SupReminderSettings = {
+      ...enabledSettings,
+      slotReminders: { morning: '07:00', night: '23:30' },
+    };
+    const slotItems = supportReminderSlotItems(withSlots, quiet);
+    expect(
+      slotItems.filter((s) => s.channel === 'morning' || s.channel === 'night').map((s) => [s.id, s.channel, s.time]),
+    ).toEqual([
+      [43002, 'morning', '08:00'],
+      [43005, 'night', '08:00'],
+    ]);
+
+    // Выключено/без аргумента — сырые времена как раньше.
+    expect(supportReminderSlotItems(enabledSettings, { ...quiet, quietEnabled: false })).toEqual(
+      supportReminderSlotItems(enabledSettings),
+    );
+    expect(supportReminderSlotItems(enabledSettings, null)).toEqual(supportReminderSlotItems(enabledSettings));
+  });
+
+  it('syncSupportDiaryNativeReminders: передаёт сдвинутые hour/minute в планировщик', async () => {
+    nativeMock.isNative.mockReturnValue(true);
+    const res = await syncSupportDiaryNativeReminders(
+      { ...enabledSettings, time: '23:30', smartEnabled: false },
+      quiet,
+    );
+    expect(res).toEqual({ native: true, scheduled: 2 });
+    expect(nativeMock.scheduleDailyReminders).toHaveBeenCalledWith([
+      { id: 43000, hour: 8, minute: 0, title: 'BodyBuildHealth', body: 'Пора принять БАДы!' },
+    ]);
+  });
+
+  it('buildSupportWebPushJobs: 23:30 → следующий день 08:00 (дата/время в ключе); прошедшее не воскрешается', () => {
+    const now = new Date(2026, 11, 21, 12, 0, 0); // Пн 21.12.2026 12:00
+    const jobs = buildSupportWebPushJobs(
+      { enabled: true, time: '23:30', smartEnabled: false, smartTime: '08:00' },
+      now.getTime(),
+      2,
+      quiet,
+    );
+    expect(jobs.map((j) => j.key)).toEqual(['support:primary:2026-12-22:08:00', 'support:primary:2026-12-23:08:00']);
+    expect(jobs[0].atMs).toBe(new Date(2026, 11, 22, 8, 0, 0).getTime());
+    expect(jobs.every((j) => j.atMs > now.getTime())).toBe(true);
+
+    // 07:00 при now 09:00: естественный конец (08:00) уже прошёл → слот не воскрешается.
+    const lateNow = new Date(2026, 11, 21, 9, 0, 0);
+    const earlyJobs = buildSupportWebPushJobs(
+      { enabled: true, time: '07:00', smartEnabled: false, smartTime: '08:00' },
+      lateNow.getTime(),
+      1,
+      quiet,
+    );
+    expect(earlyJobs).toEqual([]);
+
+    // Выключенные тихие часы — прежние ключи/время.
+    const rawJobs = buildSupportWebPushJobs(
+      { enabled: true, time: '23:30', smartEnabled: false, smartTime: '08:00' },
+      now.getTime(),
+      1,
+      { ...quiet, quietEnabled: false },
+    );
+    expect(rawJobs.map((j) => j.key)).toEqual(['support:primary:2026-12-21:23:30']);
+    expect(rawJobs[0].atMs).toBe(new Date(2026, 11, 21, 23, 30, 0).getTime());
+  });
+
+  it('missedSupportReminders: с тихими часами 23:30 срабатывает в 08:00 (время и порог — фактические)', () => {
+    const now = new Date(2026, 11, 21, 9, 0, 0);
+    const settings: SupReminderSettings = { enabled: true, time: '23:30', smartEnabled: false, smartTime: '08:00' };
+    expect(missedSupportReminders(settings, {}, now, quiet)).toEqual([{ channel: 'primary', time: '08:00' }]);
+    // Без тихих часов 23:30 ещё впереди — пропущенного нет.
+    expect(missedSupportReminders(settings, {}, now)).toEqual([]);
+    // До 08:00 фактическое напоминание ещё не наступило.
+    expect(missedSupportReminders(settings, {}, new Date(2026, 11, 21, 7, 59, 0), quiet)).toEqual([]);
+  });
+});

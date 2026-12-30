@@ -17,6 +17,12 @@ import {
   scheduleDesktopReminders,
 } from '../../core/desktop-reminder-driver';
 import { isIsoDate, localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
+import {
+  formatLocalIsoSeconds,
+  loadQuietHoursPrefs,
+  quietShiftNoResurrect,
+  type QuietHoursPrefs,
+} from '../../core/quiet-hours';
 
 export const BB_REMINDER_IDS_KEY = 'he_bb_reminder_ids_v1';
 export const BB_REMINDER_SOURCE_KEY = 'he_bb_reminder_source_v1';
@@ -46,6 +52,8 @@ export interface BBReminderPlanOpts {
   maxItems?: number;
   workoutHour?: number;
   checkinHour?: number;
+  /** Тихие часы: undefined — из `he_notify_prefs_v1`; явный null — выключены. */
+  quietPrefs?: QuietHoursPrefs | null;
 }
 
 /** Компактный снимок плана для пересборки напоминаний на старте (без всего плана). */
@@ -91,10 +99,6 @@ export interface BBSyncRemindersResult {
   ids: number[];
   note: string;
   reminders: BBReminder[];
-}
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
 }
 
 function normalizeHour(value: unknown, fallback: number): number {
@@ -204,10 +208,12 @@ export function buildBBReminderPlan(planOrSource: any, opts?: BBReminderPlanOpts
   if (source.weeks.length === 0) return [];
   const rawNow = opts?.now;
   const now = rawNow instanceof Date && Number.isFinite(rawNow.getTime()) ? rawNow : new Date();
+  const nowMs = now.getTime();
+  const quiet = opts?.quietPrefs === undefined ? loadQuietHoursPrefs() : opts.quietPrefs;
   const rawHorizon = opts?.horizonDays;
   const horizonDays =
     typeof rawHorizon === 'number' && Number.isFinite(rawHorizon) ? Math.max(0, rawHorizon) : DEFAULT_HORIZON_DAYS;
-  const horizonEndMs = now.getTime() + horizonDays * 86_400_000;
+  const horizonEndMs = nowMs + horizonDays * 86_400_000;
   const rawMax = opts?.maxItems;
   const maxItems =
     typeof rawMax === 'number' && Number.isFinite(rawMax)
@@ -222,13 +228,17 @@ export function buildBBReminderPlan(planOrSource: any, opts?: BBReminderPlanOpts
   const drafts: ReminderDraft[] = [];
   const pushDraft = (kind: BBReminderKind, dateISO: string, hour: number, title: string, body: string) => {
     if (!isIsoDate(dateISO)) return;
-    const atMs = localAtMs(dateISO, hour);
-    if (atMs == null) return;
-    if (atMs < now.getTime() || atMs > horizonEndMs) return;
+    const rawAtMs = localAtMs(dateISO, hour);
+    if (rawAtMs == null) return;
+    // Тихие часы: срабатывание в окне переносится на его конец (без воскрешения
+    // прошедших); дата/atISO — по факту перенесённого момента (может смениться день).
+    const atMs = quietShiftNoResurrect(rawAtMs, quiet, nowMs);
+    if (!Number.isFinite(atMs) || atMs < nowMs || atMs > horizonEndMs) return;
+    const dt = new Date(atMs);
     drafts.push({
       kind,
-      dateISO,
-      atISO: `${dateISO}T${pad2(hour)}:00:00`,
+      dateISO: localIsoDate(dt),
+      atISO: formatLocalIsoSeconds(dt),
       title,
       body,
     });

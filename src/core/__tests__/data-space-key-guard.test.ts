@@ -47,6 +47,7 @@ const KNOWN_DEVICE_LITERALS = new Set<string>([
   'he_note_media_key_v1',
   'he_notify_prefs_v1',
   'he_notify_due_ids_v1',
+  'he_combat_reminder_ids_v1',
   'he_protocol_reminders_v1',
   'he_protocol_reminder_ids_v1',
   'he_studio_reminders_v1',

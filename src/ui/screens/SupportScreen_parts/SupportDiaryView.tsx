@@ -11,6 +11,7 @@ import { localIsoDate } from '../../../core/local-date';
 import { printHtmlApk } from '../../../core/apk-share';
 import { isNativeApp } from '../../../core/app-platform';
 import { intakeDoseUnits } from '../../../core/support-diary-units';
+import { loadQuietHoursPrefs } from '../../../core/quiet-hours';
 import {
   buildSupportWebPushJobs,
   dismissSupportRemindersToday,
@@ -1128,7 +1129,7 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
   const [missedList, setMissedList] = useState<MissedSupportReminder[]>(() => {
     const settings = loadSupReminderSettings();
     const state = loadSupReminderState();
-    const list = missedSupportReminders(settings, state, new Date());
+    const list = missedSupportReminders(settings, state, new Date(), loadQuietHoursPrefs());
     if (list.length === 0) return [];
     const progress = computeDayProgress(
       loadDiary().find((e) => e.date === todayLocalStr()),
@@ -1159,7 +1160,7 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
   // APK: системные ежедневные уведомления (работают в фоне)
   useEffect(() => {
     let alive = true;
-    void syncSupportDiaryNativeReminders(reminderSettings)
+    void syncSupportDiaryNativeReminders(reminderSettings, loadQuietHoursPrefs())
       .then((res) => {
         if (alive && res.native) setNativeSchedule(res);
       })
@@ -1182,7 +1183,9 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
   const settingsRef = useRef(reminderSettings);
   settingsRef.current = reminderSettings;
   useEffect(() => {
-    const unregister = registerWebPushJobProvider(() => buildSupportWebPushJobs(settingsRef.current));
+    const unregister = registerWebPushJobProvider(() =>
+      buildSupportWebPushJobs(settingsRef.current, Date.now(), 7, loadQuietHoursPrefs()),
+    );
     return () => {
       if (typeof unregister === 'function') unregister();
     };
@@ -1218,7 +1221,9 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
     if (nativePlatform) return;
     if (typeof window === 'undefined' || !('Notification' in window)) return;
     if (reminderPermission !== 'granted') return;
-    const activeJobs = supportReminderSlotItems(reminderSettings).filter((j) => nextSupReminderDate(j.time));
+    const activeJobs = supportReminderSlotItems(reminderSettings, loadQuietHoursPrefs()).filter((j) =>
+      nextSupReminderDate(j.time),
+    );
     if (activeJobs.length === 0) return;
     const timers: number[] = [];
     const arm = (job: { channel: SupportReminderChannel; time: string; body: string }) => {
@@ -1810,6 +1815,14 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       return out;
     });
   };
+
+  // Фактическое время основного напоминания с учётом тихих часов (для web-превью).
+  const quietPrefs = loadQuietHoursPrefs();
+  const primaryReminderTime = (() => {
+    if (!reminderSettings.enabled) return reminderSettings.time;
+    const primary = supportReminderSlotItems(reminderSettings, quietPrefs).find((s) => s.channel === 'primary');
+    return primary ? primary.time : reminderSettings.time;
+  })();
 
   return (
     <div
@@ -2701,9 +2714,9 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                         : L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')
                       : reminderPermission === 'granted'
                         ? LF('✅ Установлено на {time} · {countdown}', {
-                            time: reminderSettings.time,
+                            time: primaryReminderTime,
                             countdown: supReminderCountdown(
-                              nextSupReminderDate(reminderSettings.time, new Date()) || new Date(),
+                              nextSupReminderDate(primaryReminderTime, new Date()) || new Date(),
                               new Date(),
                               locale,
                             ),

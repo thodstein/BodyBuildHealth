@@ -323,6 +323,66 @@ describe('D-10: sync/cancel/resync и разрешения', () => {
     expect(arg.notifications[0].schedule.at.getTime()).toBe(new Date(expected[0].atISO).getTime());
     expect(bridgeMocks.desktopScheduleNotification).not.toHaveBeenCalled();
   });
+
+  it('тихие часы: 18:00/09:00 вне окна 22:00–08:00 не меняются; 23:00/07:00 сдвигаются на 08:00', () => {
+    const plan = buildBBPlan(makeInput());
+    const base = buildBBReminderPlan(plan, { now: NOW, horizonDays: 21, quietPrefs: null });
+    localStorage.setItem(
+      'he_notify_prefs_v1',
+      JSON.stringify({ quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' }),
+    );
+    // Дефолтные 18:00 и 09:00 не попадают в тихие часы — расписание идентично.
+    expect(buildBBReminderPlan(plan, { now: NOW, horizonDays: 21 })).toEqual(base);
+    localStorage.removeItem('he_notify_prefs_v1');
+
+    const shifted = buildBBReminderPlan(plan, {
+      now: NOW,
+      horizonDays: 21,
+      quietPrefs: { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' },
+      workoutHour: 23,
+      checkinHour: 7,
+    });
+    const workouts = shifted.filter((r) => r.kind === 'workout');
+    const checkins = shifted.filter((r) => r.kind === 'weekly_checkin');
+    expect(workouts.length).toBeGreaterThan(0);
+    expect(checkins).toHaveLength(2);
+    // Тренировка D 23:00 → D+1 08:00: дата и atISO сдвигаются вместе.
+    expect(workouts[0].dateISO).toBe('2026-12-22');
+    expect(workouts[0].atISO).toBe('2026-12-22T08:00:00');
+    expect(workouts.every((r) => r.atISO.endsWith('T08:00:00'))).toBe(true);
+    expect(workouts.every((r) => r.dateISO === r.atISO.slice(0, 10))).toBe(true);
+    // Чек-ин 07:00 → 08:00 того же дня.
+    expect(checkins[0].dateISO).toBe('2026-12-27');
+    expect(checkins[0].atISO).toBe('2026-12-27T08:00:00');
+    // Сортировка по atISO сохранена.
+    const sorted = [...shifted].sort((a, b) => a.atISO.localeCompare(b.atISO));
+    expect(shifted.map((r) => r.atISO)).toEqual(sorted.map((r) => r.atISO));
+  });
+
+  it('syncBBReminders: с тихими часами планирует сдвинутые Date (23:00 → следующий день 08:00)', async () => {
+    const plan = buildBBPlan(makeInput());
+    const scheduled: Array<{ id: number; at: Date }> = [];
+    const schedule = vi.fn(async (items: Array<{ id: number; at: Date }>) => {
+      scheduled.push(...items);
+      return { ok: true };
+    });
+    const res = await syncBBReminders(
+      plan,
+      {
+        now: NOW,
+        horizonDays: 7,
+        quietPrefs: { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' },
+        workoutHour: 23,
+        checkinHour: 7,
+      },
+      { schedule },
+    );
+    expect(res.status).toBe('scheduled');
+    const firstWorkout = res.reminders.find((r) => r.kind === 'workout')!;
+    expect(firstWorkout.atISO).toBe('2026-12-22T08:00:00');
+    const item = scheduled.find((it) => it.id === firstWorkout.id)!;
+    expect(item.at.getTime()).toBe(new Date(2026, 11, 22, 8, 0, 0).getTime());
+  });
 });
 
 describe('D-10: картинка-сводка плана', () => {

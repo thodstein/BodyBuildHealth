@@ -777,6 +777,8 @@ describe('тихие часы и другие каналы', () => {
     );
     await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
     expect(screen.getByRole('switch', { name: 'Тихие часы' }).getAttribute('aria-checked')).toBe('true');
+    // Смена тихих часов пересобирает уже поставленные легаси-каналы (параметры/фарма/…).
+    await waitFor(() => expect(nm.rescheduleStoredReminderAlarms).toHaveBeenCalledTimes(1));
 
     fireEvent.change(screen.getByLabelText('Начало тихих часов'), { target: { value: '23:00' } });
     await waitFor(() =>
@@ -790,6 +792,7 @@ describe('тихие часы и другие каналы', () => {
         quietEnd: '08:00',
       }),
     );
+    await waitFor(() => expect(nm.rescheduleStoredReminderAlarms).toHaveBeenCalledTimes(2));
     fireEvent.change(screen.getByLabelText('Конец тихих часов'), { target: { value: '07:30' } });
     await waitFor(() =>
       expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenLastCalledWith({
@@ -802,6 +805,7 @@ describe('тихие часы и другие каналы', () => {
         quietEnd: '07:30',
       }),
     );
+    await waitFor(() => expect(nm.rescheduleStoredReminderAlarms).toHaveBeenCalledTimes(3));
     expect((screen.getByLabelText('Начало тихих часов') as HTMLInputElement).value).toBe('23:00');
     expect((screen.getByLabelText('Конец тихих часов') as HTMLInputElement).value).toBe('07:30');
     expect(nm.syncDueNotifications.mock.calls.length).toBeGreaterThanOrEqual(3);
@@ -987,6 +991,7 @@ describe('честность записи префов напоминаний (�
     await waitFor(() => expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenCalledTimes(3));
     expect(screen.getByRole('switch', { name: 'Тихие часы' }).getAttribute('aria-checked')).toBe('true');
     expect(nm.syncDueNotifications).not.toHaveBeenCalled();
+    expect(nm.rescheduleStoredReminderAlarms).not.toHaveBeenCalled();
   });
 });
 
@@ -1175,11 +1180,19 @@ describe('Очистить дневники', () => {
       'he_weight_log_archive',
       'he_notify_prefs_v1',
       'he_notify_due_ids_v1',
+      'he_studio_reminder_ids_v1',
+      'he_protocol_reminder_ids_v1',
+      'he_combat_reminder_ids_v1',
+      'he_combat_reminder_settings_v1',
+      'he_combat_reminder_schedule_v1',
     ];
     for (const k of keys) localStorage.setItem(k, '[]');
     // Разовые напоминания заметок/задач (690000+): id должны уйти в отмену,
     // даже если ключ с ними уже удалён синхронно в цикле очистки.
     localStorage.setItem('he_notify_due_ids_v1', JSON.stringify([690000, 690001]));
+    localStorage.setItem('he_studio_reminder_ids_v1', JSON.stringify([770000, 770001]));
+    localStorage.setItem('he_protocol_reminder_ids_v1', JSON.stringify([780000]));
+    localStorage.setItem('he_combat_reminder_ids_v1', JSON.stringify([660000, 660001]));
     localStorage.setItem('he_draft_weight', '{"kg":80}');
     sessionStorage.setItem('he_draft_sleep', '{"hours":7}');
     localStorage.setItem('he_other_key', 'keep');
@@ -1204,7 +1217,11 @@ describe('Очистить дневники', () => {
       );
 
       await waitFor(() => expect(nm.cancelAllUserNotifications).toHaveBeenCalled());
-      expect(nm.cancelAllUserNotifications).toHaveBeenCalledWith([690000, 690001]);
+      expect(nm.cancelAllUserNotifications).toHaveBeenCalledWith([690000, 690001], [], {
+        studio: [770000, 770001],
+        protocol: [780000],
+        combat: [660000, 660001],
+      });
       await waitFor(() => expect(bm.cancelScheduledReminders).toHaveBeenCalled());
       const ids = bm.cancelScheduledReminders.mock.calls[0][0] as number[];
       expect(ids).toEqual(expect.arrayContaining([42000, 42010, 41000, 41006]));

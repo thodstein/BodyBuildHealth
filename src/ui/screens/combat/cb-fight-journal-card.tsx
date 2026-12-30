@@ -7,7 +7,7 @@
  * трогает). Здесь только форма, список и честные сообщения. Никаких нативных
  * контролов, подтверждений и выдуманных чисел.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { CombatPlan } from '../../../engines/combat/combat.types';
 import {
   COMBAT_FIGHT_VALIDATION_ERROR,
@@ -79,11 +79,18 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
   );
   const [reminderStatus, setReminderStatus] = useState<string | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
+  // Тик раз в минуту: превью и .ics отсекают прошедшие сегодняшние слоты, поэтому
+  // план пересчитывается по актуальному now, а не остаётся замороженным с монтажа.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const reminders = useMemo(() => upcomingCombatReminders(plan, fights, localIsoDate()), [plan, fights]);
   const plannedReminders = useMemo(
-    () => planCombatReminders(plan, fights, { todayIso: localIsoDate(), settings: reminderSettings }),
-    [plan, fights, reminderSettings],
+    () => planCombatReminders(plan, fights, { todayIso: localIsoDate(), settings: reminderSettings, now: nowTick }),
+    [plan, fights, reminderSettings, nowTick],
   );
   const sorted = useMemo(
     () =>
@@ -196,6 +203,7 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
         fights,
         todayIso: localIsoDate(),
         settings: reminderSettings,
+        now: Date.now(),
       });
       setReminderSchedule(loadCombatReminderSchedule());
       const warn =
@@ -216,7 +224,11 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
   const onDownloadRemindersIcs = async () => {
     if (reminderBusy) return;
     const todayIso = localIsoDate();
-    const list = planCombatReminders(plan, fights, { todayIso, settings: reminderSettings });
+    const list = planCombatReminders(plan, fights, {
+      todayIso,
+      settings: reminderSettings,
+      now: Date.now(),
+    });
     if (list.length === 0) {
       setReminderStatus(L('Нет будущих напоминаний для .ics', 'No upcoming reminders for .ics'));
       return;

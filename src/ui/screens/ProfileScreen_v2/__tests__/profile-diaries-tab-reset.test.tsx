@@ -489,6 +489,22 @@ describe('profile-reset — snooze и честные сбои хранилищ',
     expect(settingsSets.removeLocalKeys).toContain('he_notify_prefs_v1');
   });
 
+  it('напоминания студий/протоколов/единоборств волн 13–15 снимаются только с настройками напоминаний', () => {
+    const waveKeys = [
+      'he_studio_reminders_v1',
+      'he_studio_reminder_ids_v1',
+      'he_protocol_reminders_v1',
+      'he_protocol_reminder_ids_v1',
+      'he_combat_reminder_ids_v1',
+      'he_combat_reminder_settings_v1',
+      'he_combat_reminder_schedule_v1',
+    ];
+    const diarySets = collectProfileDiaryKeySets();
+    for (const k of waveKeys) expect(diarySets.removeLocalKeys, k).not.toContain(k);
+    const settingsSets = collectProfileDiaryKeySets({ includeNotificationSettings: true });
+    for (const k of waveKeys) expect(settingsSets.removeLocalKeys, k).toContain(k);
+  });
+
   it('сбой removeItem попадает в failedLocal/failedSession, а не считается успехом', () => {
     localStorage.setItem('he_weight_log', '[]');
     sessionStorage.setItem('he_routine_active', '1');

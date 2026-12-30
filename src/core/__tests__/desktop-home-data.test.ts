@@ -426,3 +426,59 @@ describe('desktop-home-data: битые данные не роняют', () => {
     expect(data.weekProtein).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 });
+
+describe('desktop-home-data: тихие часы в напоминаниях', () => {
+  const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+
+  it('дневные слоты 07:30/23:30 → 08:00; выключенные тихие часы — сырые времена', () => {
+    freezeNow();
+    saveReminderPrefs({
+      ...defaultReminderPrefs(),
+      weigh: { enabled: true, time: '07:30' },
+      meals: { enabled: true, times: ['09:00', '13:00', '23:30'] },
+    });
+    expect(loadDesktopHomeData(NOW).reminders).toEqual([
+      { time: '07:30', title: 'Взвешивание', kind: 'weigh' },
+      { time: '09:00', title: 'Завтрак', kind: 'meal' },
+      { time: '13:00', title: 'Обед', kind: 'meal' },
+      { time: '23:30', title: 'Ужин', kind: 'meal' },
+    ]);
+
+    localStorage.setItem('he_notify_prefs_v1', JSON.stringify(quiet));
+    expect(loadDesktopHomeData(NOW).reminders).toEqual([
+      { time: '08:00', title: 'Взвешивание', kind: 'weigh' },
+      { time: '08:00', title: 'Ужин', kind: 'meal' },
+      { time: '09:00', title: 'Завтрак', kind: 'meal' },
+      { time: '13:00', title: 'Обед', kind: 'meal' },
+    ]);
+  });
+
+  it('тренировка Пн 23:30 → Вт 08:00: в понедельник её нет, во вторник — 08:00', () => {
+    freezeNow();
+    saveReminderPrefs({
+      ...defaultReminderPrefs(),
+      workout: { enabled: true, time: '23:30', days: [0] },
+    });
+    expect(loadDesktopHomeData(NOW).reminders).toEqual([{ time: '23:30', title: 'Тренировка', kind: 'workout' }]);
+
+    localStorage.setItem('he_notify_prefs_v1', JSON.stringify(quiet));
+    expect(loadDesktopHomeData(NOW).reminders).toEqual([]);
+    const nextDay = new Date(2026, 10, 24, 10, 0, 0); // Вт 24.11.2026
+    expect(loadDesktopHomeData(nextDay).reminders).toEqual([{ time: '08:00', title: 'Тренировка', kind: 'workout' }]);
+  });
+
+  it('БАДы 23:30 → 08:00 и сливаются с 08:00; выключено — сырые времена', () => {
+    freezeNow();
+    localStorage.setItem(
+      'he_sup_reminder_v1',
+      JSON.stringify({ enabled: true, time: '23:30', smartEnabled: true, smartTime: '08:00' }),
+    );
+    expect(loadDesktopHomeData(NOW).reminders).toEqual([
+      { time: '08:00', title: 'БАДы', kind: 'supplement' },
+      { time: '23:30', title: 'БАДы', kind: 'supplement' },
+    ]);
+
+    localStorage.setItem('he_notify_prefs_v1', JSON.stringify(quiet));
+    expect(loadDesktopHomeData(NOW).reminders).toEqual([{ time: '08:00', title: 'БАДы', kind: 'supplement' }]);
+  });
+});

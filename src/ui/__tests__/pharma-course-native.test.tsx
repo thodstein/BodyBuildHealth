@@ -12,6 +12,7 @@ import {
   reminderIdForDay,
   allReminderIds,
   defaultRemindPrefs,
+  effectivePharmaTime,
 } from '../screens/PharmaScreen_parts/pharma-reminders';
 import { jsDayToCapacitorWeekday } from '../../core/native-bridge';
 
@@ -91,6 +92,60 @@ describe('pharma-reminders (чистая логика)', () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({ id: 41000, weekday: 2, hour: 8, minute: 30, title: 'T' });
     expect(items[1]).toMatchObject({ id: 41003, weekday: 5 });
+  });
+
+  it('тихие часы 22:00–08:00: 23:30 → следующий день 08:00, 07:00 → 08:00 того же дня', () => {
+    const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+    // 23:30: Пн (jsDay 0 → Capacitor 2) → Вт 08:00 (weekday 3).
+    const late = buildReminderItems({ enabled: true, time: '23:30', days: [0] }, 'T', 'B', quiet);
+    expect(late).toHaveLength(1);
+    expect(late[0]).toMatchObject({ id: 41000, weekday: 3, hour: 8, minute: 0, title: 'T', body: 'B' });
+    // 07:00: Пн → Пн 08:00 (weekday 2, день не меняется).
+    const early = buildReminderItems({ enabled: true, time: '07:00', days: [0] }, 'T', 'B', quiet);
+    expect(early[0]).toMatchObject({ id: 41000, weekday: 2, hour: 8, minute: 0 });
+    // Вс 23:30 → Пн 08:00 (weekday 1 → 2).
+    const sunday = buildReminderItems({ enabled: true, time: '23:30', days: [6] }, 'T', 'B', quiet);
+    expect(sunday[0]).toMatchObject({ id: 41006, weekday: 2, hour: 8, minute: 0 });
+  });
+
+  it('тихие часы: дубли дней схлопываются (первый id), выключено → сырые повторы', () => {
+    const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+    const dup = buildReminderItems({ enabled: true, time: '23:30', days: [0, 0] }, 'T', 'B', quiet);
+    expect(dup).toHaveLength(1);
+    expect(dup[0].id).toBe(41000);
+    // 08:00 — ровно граница окна: без сдвига.
+    const boundary = buildReminderItems({ enabled: true, time: '08:00', days: [0, 3] }, 'T', 'B', quiet);
+    expect(boundary.map((x) => [x.id, x.weekday, x.hour, x.minute])).toEqual([
+      [41000, 2, 8, 0],
+      [41003, 5, 8, 0],
+    ]);
+    // Выключено/без аргумента → ровно как раньше (дубли дней не схлопываются).
+    const off = buildReminderItems({ enabled: true, time: '23:30', days: [0, 0] }, 'T', 'B', {
+      ...quiet,
+      quietEnabled: false,
+    });
+    expect(off).toHaveLength(2);
+    expect(off[0]).toMatchObject({ weekday: 2, hour: 23, minute: 30 });
+    expect(buildReminderItems({ enabled: true, time: '23:30', days: [0] }, 'T', 'B')).toEqual([
+      { id: 41000, weekday: 2, hour: 23, minute: 30, title: 'T', body: 'B' },
+    ]);
+  });
+
+  it('effectivePharmaTime: фактическое время первого дня; выключено/без дней → сырое p.time', () => {
+    const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+    expect(effectivePharmaTime({ enabled: true, time: '23:30', days: [0, 4] }, quiet)).toBe('08:00');
+    expect(effectivePharmaTime({ enabled: true, time: '09:30', days: [0] }, quiet)).toBe('09:30');
+    expect(effectivePharmaTime({ enabled: true, time: '23:30', days: [] }, quiet)).toBe('23:30');
+    expect(effectivePharmaTime({ enabled: true, time: '23:30', days: [0] }, { ...quiet, quietEnabled: false })).toBe(
+      '23:30',
+    );
+    expect(effectivePharmaTime({ enabled: true, time: '23:30', days: [0] })).toBe('23:30');
+    expect(
+      effectivePharmaTime(
+        { enabled: true, time: '14:00', days: [0] },
+        { quietEnabled: true, quietStart: '13:00', quietEnd: '15:00' },
+      ),
+    ).toBe('15:00');
   });
 });
 

@@ -71,6 +71,7 @@ import {
   HOME_SPACE_ID,
   athleteSpaceId,
   emptyRegistry,
+  isDeviceLevelKey,
   serializeRegistry,
   toPhysicalKey,
   upsertSpace,
@@ -200,6 +201,10 @@ describe('importBackup — честная замена данных', () => {
 
   it('he_combat_reminder_ids_v1: tracked id единоборств не уезжают в копию, не перетираются из неё и не удаляются restore-ом', async () => {
     const local = JSON.stringify([660000, 660001]);
+    // Ключ — данные устройства (канал 660000+ на этом телефоне): не префиксуется
+    // под атлетом, как studio/protocol-напоминания.
+    expect(isDeviceLevelKey('he_combat_reminder_ids_v1')).toBe(true);
+    expect(toPhysicalKey(athleteSpaceId('a1'), 'he_combat_reminder_ids_v1')).toBe('he_combat_reminder_ids_v1');
     localStorage.setItem('he_combat_reminder_ids_v1', local);
     localStorage.setItem('he_profile_v2', 'old-profile');
 

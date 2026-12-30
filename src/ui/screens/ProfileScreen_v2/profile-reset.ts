@@ -47,6 +47,10 @@ export const PROFILE_DIARY_REMOVE_KEYS = [
  * Настройки напоминаний, которые снимает именно «Очистить дневники» в настройках.
  * `he_notify_snooze_v1` общий для заметок/задач/тренера и живёт здесь, а не в
  * дневниковом контуре: обычный сброс дневников чужие snooze не стирает.
+ * Напоминания студий/протоколов/единоборств (`he_studio_*`, `he_protocol_*`,
+ * `he_combat_reminder_ids_v1`, `he_combat_reminder_settings_v1`,
+ * `he_combat_reminder_schedule_v1`) — тоже настройки и состояние уведомлений
+ * устройства: снимаются только вместе с остальными настройками напоминаний.
  */
 export const PROFILE_DIARY_NOTIFICATION_SETTINGS_KEYS = [
   'he_reminders_v1',
@@ -54,6 +58,13 @@ export const PROFILE_DIARY_NOTIFICATION_SETTINGS_KEYS = [
   'he_notify_prefs_v1',
   'he_notify_due_ids_v1',
   'he_ss_reminder_ids_v1',
+  'he_studio_reminders_v1',
+  'he_studio_reminder_ids_v1',
+  'he_protocol_reminders_v1',
+  'he_protocol_reminder_ids_v1',
+  'he_combat_reminder_ids_v1',
+  'he_combat_reminder_settings_v1',
+  'he_combat_reminder_schedule_v1',
   'he_notify_snooze_v1',
 ] as const;
 

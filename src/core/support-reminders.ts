@@ -20,6 +20,7 @@ import { isDesktopApp, isNativeApp } from './app-platform';
 import { cancelScheduledReminders, scheduleDailyReminders, type DailyReminder } from './native-bridge';
 import type { WebPushJob } from './web-push';
 import { SUPPORT_DOSE_SLOT_IDS, type SupportDoseSlotId } from './support-diary-units';
+import { formatHm, isQuietActive, quietShiftNoResurrect, shiftDailyTime, type QuietHoursPrefs } from './quiet-hours';
 
 export const SUP_REMINDER_KEY = 'he_sup_reminder_v1';
 export const SUP_REMINDER_STATE_KEY = 'he_sup_reminder_state_v1';
@@ -190,13 +191,27 @@ export interface SupportReminderSlot {
   body: string;
 }
 
-/** Активные ежедневные слоты: primary=43000, smart=43001, слоты=43002..43005. */
-export function supportReminderSlotItems(settings: SupReminderSettings): SupportReminderSlot[] {
+/**
+ * Активные ежедневные слоты: primary=43000, smart=43001, слоты=43002..43005.
+ * `quiet` — тихие часы: время слота в окне переносится на его окончание
+ * (например, 23:30 → 08:00); id/канал сохраняются. Без quiet/выключено — как есть.
+ */
+export function supportReminderSlotItems(
+  settings: SupReminderSettings,
+  quiet?: QuietHoursPrefs | null,
+): SupportReminderSlot[] {
   const out: SupportReminderSlot[] = [];
+  const quietActive = isQuietActive(quiet);
   const push = (id: number, channel: SupportReminderChannel, rawTime: string, body: string) => {
     const time = normalizeSupReminderTime(rawTime, '');
     if (!time) return;
     const [h, m] = time.split(':').map(Number);
+    if (quietActive) {
+      const t = shiftDailyTime(h, m, quiet);
+      const effective = formatHm({ hour: t.hour, minute: t.minute });
+      out.push({ id, channel, time: effective, hour: t.hour, minute: t.minute, title: 'BodyBuildHealth', body });
+      return;
+    }
     out.push({ id, channel, time, hour: h, minute: m, title: 'BodyBuildHealth', body });
   };
   if (settings.enabled) push(SUPPORT_REMINDER_ID_BASE, 'primary', settings.time, 'Пора принять БАДы!');
@@ -228,6 +243,7 @@ export interface NativeSupportScheduleResult {
  */
 export async function syncSupportDiaryNativeReminders(
   settings: SupReminderSettings,
+  quiet?: QuietHoursPrefs | null,
 ): Promise<NativeSupportScheduleResult> {
   const native = isNativeApp() || isDesktopApp();
   if (!native) return { native: false, scheduled: 0 };
@@ -236,7 +252,7 @@ export async function syncSupportDiaryNativeReminders(
   } catch {
     /* отмена старого не должна блокировать постановку нового */
   }
-  const slots = supportReminderSlotItems(settings);
+  const slots = supportReminderSlotItems(settings, quiet);
   if (slots.length === 0) return { native: true, scheduled: 0 };
   try {
     const items: DailyReminder[] = slots.map((s) => ({
@@ -270,6 +286,7 @@ export function buildSupportWebPushJobs(
   settings: SupReminderSettings,
   nowMs: number = Date.now(),
   horizonDays = 7,
+  quiet?: QuietHoursPrefs | null,
 ): WebPushJob[] {
   const slots = supportReminderSlotItems(settings);
   if (slots.length === 0) return [];
@@ -278,13 +295,18 @@ export function buildSupportWebPushJobs(
   const jobs: WebPushJob[] = [];
   for (let offset = 0; offset < days; offset++) {
     const day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
-    const dateKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
     for (const slot of slots) {
       const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), slot.hour, slot.minute, 0, 0);
-      const atMs = at.getTime();
+      let atMs = at.getTime();
+      // Тихие часы: срабатывание в окне переносится на его конец (без воскрешения
+      // уже прошедших слотов); ключ задачи строится по фактическому моменту.
+      atMs = quietShiftNoResurrect(atMs, quiet, nowMs);
       if (!Number.isFinite(atMs) || atMs <= nowMs) continue;
+      const eff = new Date(atMs);
+      const dateKey = `${eff.getFullYear()}-${String(eff.getMonth() + 1).padStart(2, '0')}-${String(eff.getDate()).padStart(2, '0')}`;
+      const hm = formatHm({ hour: eff.getHours(), minute: eff.getMinutes() });
       jobs.push({
-        key: `support:${slot.channel}:${dateKey}:${slot.time}`.slice(0, 120),
+        key: `support:${slot.channel}:${dateKey}:${hm}`.slice(0, 120),
         title: slot.title,
         body: slot.body,
         atMs,
@@ -312,12 +334,13 @@ export function missedSupportReminders(
   settings: SupReminderSettings,
   state: SupReminderState,
   now: Date = new Date(),
+  quiet?: QuietHoursPrefs | null,
 ): MissedSupportReminder[] {
   const today = dateKeyOf(now);
   if (state.dismissedDate === today) return [];
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const missed: MissedSupportReminder[] = [];
-  for (const slot of supportReminderSlotItems(settings)) {
+  for (const slot of supportReminderSlotItems(settings, quiet)) {
     const slotMin = slot.hour * 60 + slot.minute;
     if (slotMin > nowMin) continue; // ещё не наступило
     if (firedDateForChannel(state, slot.channel) === today) continue; // уже отработало

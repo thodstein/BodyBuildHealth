@@ -98,6 +98,8 @@ const DEVICE_LEVEL_KEYS: ReadonlySet<string> = new Set([
   'he_protocol_reminder_ids_v1',
   'he_studio_reminders_v1',
   'he_studio_reminder_ids_v1',
+  // 13–15: отслеживаемые id напоминаний единоборств (канал 660000+), как studio/protocol.
+  'he_combat_reminder_ids_v1',
   // Замок по биометрии — свойство ТЕЛЕФОНА. Если оставить эти ключи в
   // пространстве, при входе в данные атлета проверка блокировки (App.tsx)
   // находит пустые флаги и тихо открывает приложение без замка — ровно в тот

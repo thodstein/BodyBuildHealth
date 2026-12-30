@@ -367,6 +367,11 @@ describe('ProfileSettingsTab — честный UX и замена confirm/alert
       'he_notify_prefs_v1',
       'he_notify_due_ids_v1',
       'he_ss_reminder_ids_v1',
+      'he_studio_reminder_ids_v1',
+      'he_protocol_reminder_ids_v1',
+      'he_combat_reminder_ids_v1',
+      'he_combat_reminder_settings_v1',
+      'he_combat_reminder_schedule_v1',
       'he_notify_snooze_v1',
       'he_wd_units_v1',
       'he_wd_cols_v1',
@@ -374,6 +379,9 @@ describe('ProfileSettingsTab — честный UX и замена confirm/alert
     for (const k of keys) localStorage.setItem(k, '[]');
     localStorage.setItem('he_notify_due_ids_v1', JSON.stringify([690000, 690001]));
     localStorage.setItem('he_ss_reminder_ids_v1', JSON.stringify([640000, 640001]));
+    localStorage.setItem('he_studio_reminder_ids_v1', JSON.stringify([770000, 770001]));
+    localStorage.setItem('he_protocol_reminder_ids_v1', JSON.stringify([780000]));
+    localStorage.setItem('he_combat_reminder_ids_v1', JSON.stringify([660000, 660001]));
     localStorage.setItem('he_notify_snooze_v1', JSON.stringify({ 'note:n1:2026-01-01:09:00': 123456 }));
     localStorage.setItem('he_draft_weight', '{"kg":80}');
     localStorage.setItem('he_draft_health_edit:2026-01-01', '{"notes":"draft"}');
@@ -410,7 +418,11 @@ describe('ProfileSettingsTab — честный UX и замена confirm/alert
     expect(localStorage.getItem('he_planner_tasks_v1')).toBe('[]');
     expect(localStorage.getItem('he_other_key')).toBe('keep');
     expect(memoryStore.size).toBe(0);
-    expect(nm.cancelAllUserNotifications).toHaveBeenCalledWith([690000, 690001], [640000, 640001]);
+    expect(nm.cancelAllUserNotifications).toHaveBeenCalledWith([690000, 690001], [640000, 640001], {
+      studio: [770000, 770001],
+      protocol: [780000],
+      combat: [660000, 660001],
+    });
     expect(window.confirm).not.toHaveBeenCalled();
     expect(window.alert).not.toHaveBeenCalled();
   });
