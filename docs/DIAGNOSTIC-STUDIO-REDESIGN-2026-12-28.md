@@ -1,5 +1,9 @@
 # Студия диагностики — полный редизайн UI «Blackline Lab» (28.12.2026)
 
+> ⚠️ **АРХИВ / ДУБЛЬ (30.12.2026). Не редактировать и не брать задачи отсюда:** редизайн Blackline Lab выполнен; новый полный редизайн — MASTER-PLAN §5 (DG-серия).
+> Единственный актуальный план — [`docs/MASTER-PLAN-2026-12-30.md`](MASTER-PLAN-2026-12-30.md) (на него переведены остатки, риски, VBT, диагностика, доноры, редизайн и навигация).
+> Файл сохранён как история/источник — на него ссылаются скиллы, гарды и память репозитория.
+
 > **Статус:** выполнен · **Область:** оболочка «Студии диагностики» и все 6 направлений (ББ, ПЛ·Движение, ТА, Стронг, Арм, Армлифтинг)
 > **Навыки:** `design-overhaul`, `diagnostic-studio`, `app-design-quality`, `ui-design`, `opencode-design-visual-direction`, `opencode-design-interface-craft`, `opencode-design-token-accessibility`
 > **Проверки:** `npm run type-check`, 22 целевых vitest-файла (432 теста), `npm run verify:apk-design`, production Vite build, визуальный QA 390×844 / 1440×900 × dark/light/amoled.
