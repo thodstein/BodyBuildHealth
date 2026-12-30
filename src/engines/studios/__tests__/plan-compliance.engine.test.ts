@@ -665,6 +665,102 @@ describe('buildPlanCompliance — ISO-шкала weekNumber (CSV-импорт)',
   });
 });
 
+/* ── План-шкала weekNumber без якоря ───────────────────────────────────── */
+
+describe('plan-compliance — план-шкала weekNumber (без якоря)', () => {
+  it('runtime-only + план-шкала: done = сессии с weekNumber опубликованной недели, а не окно дат вокруг today', () => {
+    const weeks = buildPlanCompliance({
+      runtimeRaw: runtime(2, 2), // опубликована неделя 2, startDate нет
+      sessions: [
+        { date: '2026-01-05', weekNumber: 2 }, // вне ISO-окна today, но план-неделя 2
+        { date: '2026-01-05', weekNumber: 2 }, // дубль даты — одна сессия
+        { date: '2026-01-06', weekNumber: 2 },
+        { date: '2026-01-20', weekNumber: 1 }, // в ISO-окне today, но другая неделя плана (и ISO 4 ≠ 1)
+      ],
+      today: '2026-01-21', // ISO-окно 2026-01-19..2026-01-25
+    });
+    expect(weeks).toEqual([{ week: 2, planned: 2, done: 2, adherencePct: 100, finished: false, inProgress: true }]);
+  });
+
+  it('runtime-only + план-шкала без today (пусто/мусор): done всё равно по weekNumber, статус неизвестен', () => {
+    const base = {
+      runtimeRaw: runtime(2, 3),
+      sessions: [
+        { date: '2026-01-12', weekNumber: 3 }, // ISO-нед. 3 — совпадение
+        { date: '2026-01-19', weekNumber: 3 }, // ISO-нед. 4 ≠ 3 → план-шкала
+        { date: '2026-01-19', weekNumber: 3 }, // дубль даты
+        { date: '2026-01-20', weekNumber: 4 }, // другая неделя плана
+      ],
+    };
+    const expected = [{ week: 3, planned: 2, done: 2, adherencePct: 100, finished: false, inProgress: false }];
+    expect(buildPlanCompliance({ ...base, today: '' })).toEqual(expected);
+    expect(buildPlanCompliance({ ...base, today: 'not-a-date' })).toEqual(expected);
+  });
+
+  it('программа без startDate + план-шкала: счёт по weekNumber, а не по относительным окнам дат; статус по номеру недели', () => {
+    const program = bbProgram('p-plan-rel', [
+      { week: 1, sessions: 2 },
+      { week: 2, sessions: 3 },
+      { week: 3, sessions: 2 },
+    ]);
+    const weeks = buildPlanCompliance({
+      program,
+      // sidecar задаёт только опубликованную неделю, startDate нет → реального якоря нет
+      runtimeSrcRaw: JSON.stringify({ programId: 'p-plan-rel', week: 2, startDate: null }),
+      sessions: [
+        { date: '2026-01-20', weekNumber: 1 }, // дата в окне недели 2, но план-неделя 1
+        { date: '2026-01-21', weekNumber: 1 }, // ISO-нед. 4 ≠ 1 → план-шкала
+        { date: '2026-01-12', weekNumber: 2 }, // дата в окне недели 1, но план-неделя 2
+        { date: '2026-01-12', weekNumber: 2 }, // дубль даты
+      ],
+      today: '2026-01-21',
+    });
+    expect(weeks).toEqual([
+      { week: 1, planned: 2, done: 2, adherencePct: 100, finished: true, inProgress: false },
+      { week: 2, planned: 3, done: 1, adherencePct: 33, finished: false, inProgress: true },
+    ]);
+  });
+
+  it('программа без startDate без today: план-шкала считает по weekNumber; без меток weekNumber — ветка неизвестного статуса', () => {
+    const program = bbProgram('p-plan-notoday', [
+      { week: 1, sessions: 2 },
+      { week: 2, sessions: 2 },
+      { week: 3, sessions: 0 }, // planned=0, done=0 → отбрасывается
+      { week: 4, sessions: 0 }, // planned=0, но done>0 → остаётся
+      { week: 5, sessions: 1 }, // planned>0, done=0 → остаётся (today нет — будущие не прячутся)
+    ]);
+    const runtimeSrcRaw = JSON.stringify({ programId: 'p-plan-notoday', week: 2, startDate: null });
+    const expected = [
+      { week: 1, planned: 2, done: 2, adherencePct: 100, finished: true, inProgress: false },
+      { week: 2, planned: 2, done: 1, adherencePct: 50, finished: false, inProgress: true },
+      { week: 4, planned: 0, done: 1, adherencePct: 0, finished: false, inProgress: false },
+      { week: 5, planned: 1, done: 0, adherencePct: 0, finished: false, inProgress: false },
+    ];
+    const sessions = [
+      { date: '2026-01-12', weekNumber: 1 }, // ISO-нед. 3 ≠ 1 → план-шкала
+      { date: '2026-01-13', weekNumber: 1 },
+      { date: '2026-01-19', weekNumber: 2 },
+      { date: '2026-02-02', weekNumber: 4 },
+    ];
+    expect(buildPlanCompliance({ program, runtimeSrcRaw, sessions, today: '' })).toEqual(expected);
+    expect(buildPlanCompliance({ program, runtimeSrcRaw, sessions, today: 'garbage' })).toEqual(expected);
+
+    // Без размеченных weekNumber шкала = 'none' и без today даты не к чему привязать:
+    // fall-through (386-388) → done=0, статус {false,false}, в списке только недели с planned>0
+    const unlabeled = buildPlanCompliance({
+      program,
+      runtimeSrcRaw,
+      sessions: [{ date: '2026-01-12' }, { date: '2026-01-19' }],
+      today: '',
+    });
+    expect(unlabeled).toEqual([
+      { week: 1, planned: 2, done: 0, adherencePct: 0, finished: false, inProgress: false },
+      { week: 2, planned: 2, done: 0, adherencePct: 0, finished: false, inProgress: false },
+      { week: 5, planned: 1, done: 0, adherencePct: 0, finished: false, inProgress: false },
+    ]);
+  });
+});
+
 /* ── Хелперы ───────────────────────────────────────────────────────────── */
 
 describe('plan-compliance.engine — хелперы', () => {

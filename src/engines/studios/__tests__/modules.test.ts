@@ -113,6 +113,32 @@ describe('modules — X-06 «Модули вкл/выкл»', () => {
     expect(isStudioHidden('joints')).toBe(false);
   });
 
+  it('скрытая студия по id скрывает все её разделы в isSectionHidden; frozen и чужие студии не задеты', () => {
+    expect(isSectionHidden('recovery:metabolic', ['recovery'])).toBe(true);
+    expect(isSectionHidden('recovery:mix', ['recovery'])).toBe(true);
+    expect(isSectionHidden('recovery:metabolic', ['recovery:peri'])).toBe(false);
+    expect(isSectionHidden('load:strength', ['recovery'])).toBe(false);
+    // замороженную студию скрыть нельзя — её «разделы» тоже не считаются скрытыми
+    expect(isSectionHidden('diagnostic:overview', ['diagnostic'])).toBe(false);
+    expect(isSectionHidden('biomechanics:video', ['biomechanics'])).toBe(false);
+    // скрытие студии не разворачивается в ключи разделов — формат хранения прежний
+    setModuleDisabled('recovery', true);
+    expect(getDisabledModules()).toEqual(['recovery']);
+    expect(isStudioHidden('recovery')).toBe(true);
+    expect(isSectionHidden('recovery:metabolic')).toBe(true);
+    expect(isSectionHidden('recovery:peri')).toBe(true);
+    expect(isStudioHidden('load')).toBe(false);
+    expect(isSectionHidden('load:strength')).toBe(false);
+    // frozen id по-прежнему игнорируется при записи
+    expect(setModuleDisabled('diagnostic', true)).toEqual(['recovery']);
+    expect(isSectionHidden('diagnostic:overview')).toBe(false);
+    // скрытие раздела не прячет студию целиком
+    setModuleDisabled('load:strength', true);
+    expect(isStudioHidden('load')).toBe(false);
+    expect(isSectionHidden('load:strength')).toBe(true);
+    expect(isSectionHidden('load:volume')).toBe(false);
+  });
+
   it('setModuleDisabled рассылает CustomEvent he-modules-updated; подписка отписывается', () => {
     const events: Event[] = [];
     const listener = (e: Event) => events.push(e);

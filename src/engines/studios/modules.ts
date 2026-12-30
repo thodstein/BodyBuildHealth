@@ -226,10 +226,20 @@ export function isStudioHidden(id: string, disabled: string[] = getDisabledModul
   return disabled.includes(key);
 }
 
-/** Скрыт ли раздел. */
+/**
+ * Скрыт ли раздел (ключ `studio:section`): скрыт сам раздел или скрыта вся
+ * его студия по id (кроме замороженных — их скрыть нельзя).
+ */
 export function isSectionHidden(id: string, disabled: string[] = getDisabledModules()): boolean {
   const key = normalizeId(id);
-  return !!key && disabled.includes(key);
+  if (!key) return false;
+  const sep = key.indexOf(':');
+  if (sep > 0) {
+    const studioId = key.slice(0, sep);
+    if (isFrozenId(studioId)) return false;
+    if (disabled.includes(studioId)) return true;
+  }
+  return disabled.includes(key);
 }
 
 /**

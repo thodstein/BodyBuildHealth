@@ -23,6 +23,7 @@ import {
 import { MeasurementsDiary, MicronutrientReport, PhotoTimeline, WeeklyCheckInSheet } from './StudioWeeklyExtras';
 import { ExplainSheet } from './StudioExplainSheet';
 import { Note, Worksheet } from './StudioKit';
+import { positiveWeight, readDiaryGoalsObject } from '../ProfileScreen_v2/weight-goal-meta';
 
 /** Лимит файла: base64 раздувает размер ~на треть, а хранилище устройства
  *  ограничено — 700 КБ бинарных данных ≈ 0,95 МБ строки. */
@@ -70,6 +71,30 @@ function parseNutritionDiary(): {
   return { intake, microDays };
 }
 
+/**
+ * Единый резолвер цели по весу (кг) для карточки замеров и недельного чек-ина.
+ * Канон — settings.goals.targetWeight (types.ts; зеркало he_diary_goals.weightKg
+ * из weight-goal-meta.ts), затем сам дневник целей, затем legacy-поля.
+ * Нет валидной цели → null (карточка/чек-ин честно молчат).
+ */
+export function resolveGoalWeightKg(profileOrSettings?: unknown): number | null {
+  const raw =
+    profileOrSettings && typeof profileOrSettings === 'object'
+      ? (profileOrSettings as Record<string, any>)
+      : ({} as Record<string, any>);
+  const settings = raw.settings && typeof raw.settings === 'object' ? (raw.settings as Record<string, any>) : raw;
+  const canonical = positiveWeight(settings.goals?.targetWeight);
+  if (canonical !== undefined) return canonical;
+  try {
+    const diary = positiveWeight(readDiaryGoalsObject().weightKg);
+    if (diary !== undefined) return diary;
+  } catch {
+    /* ignore */
+  }
+  const legacy = positiveWeight(settings.nutrition?.targetWeightKg) ?? positiveWeight(settings.goals?.targetWeightKg);
+  return legacy ?? null;
+}
+
 export const StudioRecoveryMetabolicSection: React.FC = () => {
   const [tick, setTick] = useState(0);
   const [checkInOpen, setCheckInOpen] = useState(false);
@@ -101,6 +126,10 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
       return {};
     }
   }, [tick]);
+
+  // R-03: цель по весу для ETA на карточке замеров и недельного чек-ина —
+  // один резолвер: settings.goals.targetWeight → he_diary_goals.weightKg → legacy.
+  const goalWeightKg = useMemo(() => resolveGoalWeightKg(profile) ?? undefined, [profile]);
 
   const bodyEntries = useMemo(() => {
     try {
@@ -165,7 +194,7 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
         : /bulk|gain|масс|набор/i.test(goalRaw)
           ? 'gain'
           : 'maintain';
-      const targetWeightKg = Number(profile?.nutrition?.targetWeightKg || profile?.goals?.targetWeightKg) || null;
+      const targetWeightKg = goalWeightKg ?? null;
       const trainingDays = Number(profile?.training?.daysPerWeek) || 4;
       return buildWeeklyCheckIn({
         weightSeries,
@@ -181,7 +210,7 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
     } catch {
       return buildWeeklyCheckIn({ weightSeries: [], intakeSeries: [], today: localIsoDate() });
     }
-  }, [weightSeries, diary, plan, profile, strengthDeltas]);
+  }, [weightSeries, diary, plan, profile, goalWeightKg, strengthDeltas]);
 
   const microReport = useMemo(() => {
     try {
@@ -318,6 +347,7 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
         <MeasurementsDiary
           entries={measurements}
           heightCm={Number(profile?.personal?.height) || undefined}
+          goalWeight={goalWeightKg}
           onAdd={(entry) => {
             try {
               const prev = loadEntries().find((e) => e.date === entry.date);

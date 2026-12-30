@@ -2,7 +2,7 @@ import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import {
   KidneyHeatmap,
   PeriMealSuggestions,
@@ -13,6 +13,7 @@ import {
   type SupplementTimelineProps,
   type WhatIfSlidersProps,
 } from '../StudioKidneyPeriExtras';
+import { EXPLAIN_LIBRARY } from '../StudioExplainSheet';
 
 afterEach(() => {
   cleanup();
@@ -283,6 +284,14 @@ describe('PeriMealSuggestions — подсказки к пери-приёму', 
     render(<PeriMealSuggestions title="Перекус" suggestions={PERI_SUGGESTIONS} />);
     expect(screen.queryByRole('button', { name: 'Записать' })).toBeNull();
   });
+
+  it('кнопка «Как считаются порции» открывает пояснение peri_pre_post', () => {
+    render(<PeriMealSuggestions title="Перекус" suggestions={PERI_SUGGESTIONS} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Как считаются порции' }));
+    const dialog = screen.getByRole('dialog', { name: EXPLAIN_LIBRARY.peri_pre_post.title });
+    expect(within(dialog).getByText(EXPLAIN_LIBRARY.peri_pre_post.source)).toBeInTheDocument();
+    expect(within(dialog).getByText(/не назначение/i)).toBeInTheDocument();
+  });
 });
 
 /* ── SupplementTimeline ────────────────────────────────────────────────── */
@@ -377,6 +386,17 @@ describe('SupplementTimeline — таймлайн добавок', () => {
       />,
     );
     expect(screen.getByText('Таймлайн пуст — выберите добавки')).toBeInTheDocument();
+  });
+
+  it('кнопка «Откуда дозы и предупреждения» открывает пояснение supplement_dose', () => {
+    const { container } = render(<SupplementTimeline result={SUPPLEMENT_RESULT} />);
+    const btn = screen.getByRole('button', { name: 'Откуда дозы и предупреждения' });
+    expect(btn.closest('.tstudio-supp-timeline')).not.toBeNull();
+    fireEvent.click(btn);
+    const dialog = screen.getByRole('dialog', { name: EXPLAIN_LIBRARY.supplement_dose.title });
+    expect(within(dialog).getByText(EXPLAIN_LIBRARY.supplement_dose.source)).toBeInTheDocument();
+    expect(within(dialog).getByText(/не назначение/i)).toBeInTheDocument();
+    expect(container.querySelector('.tstudio-supp-timeline')).not.toBeNull();
   });
 });
 

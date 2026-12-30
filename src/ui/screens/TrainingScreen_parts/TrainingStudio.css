@@ -1885,3 +1885,30 @@ html[data-apk-theme='light'] .tstudio :is(.nut-metabolic, .pk-panel) {
   :is([style^='color: rgba(37, 99, 235,'], [style*='; color: rgba(37, 99, 235,']) {
   color: #60a5fa !important;
 }
+
+/* ── Светлая тема: приглушённые inline-opacity и цветные акценты на белом ───
+   Строгий DOM-аудит (композит alpha текста поверх фона, WCAG AA 4.5:1) нашёл
+   в light: muted-подписи с inline `opacity: 0.75/0.85/0.9` (примечания «Пульта»,
+   шапка таблицы BodyMuscleMap) и легаси-акценты на белом (оранжевый/розовый
+   проценты VolumeOptimizerTab). В тёмной теме эти же значения читаемы, поэтому
+   правила — только для светлой темы. */
+[data-theme='light'] .tstudio :is([style^='opacity: 0.6'], [style*='; opacity: 0.6']),
+[data-apk-theme='light'] .tstudio :is([style^='opacity: 0.6'], [style*='; opacity: 0.6']),
+[data-theme='light'] .tstudio :is([style^='opacity: 0.7'], [style*='; opacity: 0.7']),
+[data-apk-theme='light'] .tstudio :is([style^='opacity: 0.7'], [style*='; opacity: 0.7']),
+[data-theme='light'] .tstudio :is([style^='opacity: 0.75'], [style*='; opacity: 0.75']),
+[data-apk-theme='light'] .tstudio :is([style^='opacity: 0.75'], [style*='; opacity: 0.75']),
+[data-theme='light'] .tstudio :is([style^='opacity: 0.85'], [style*='; opacity: 0.85']),
+[data-apk-theme='light'] .tstudio :is([style^='opacity: 0.85'], [style*='; opacity: 0.85']),
+[data-theme='light'] .tstudio :is([style^='opacity: 0.9'], [style*='; opacity: 0.9']),
+[data-apk-theme='light'] .tstudio :is([style^='opacity: 0.9'], [style*='; opacity: 0.9']) {
+  opacity: 1 !important;
+}
+[data-theme='light'] .tstudio :is([style^='color: rgb(251, 146, 60)'], [style*='; color: rgb(251, 146, 60)']),
+[data-apk-theme='light'] .tstudio :is([style^='color: rgb(251, 146, 60)'], [style*='; color: rgb(251, 146, 60)']) {
+  color: #c2410c !important;
+}
+[data-theme='light'] .tstudio :is([style^='color: rgb(244, 114, 182)'], [style*='; color: rgb(244, 114, 182)']),
+[data-apk-theme='light'] .tstudio :is([style^='color: rgb(244, 114, 182)'], [style*='; color: rgb(244, 114, 182)']) {
+  color: #be185d !important;
+}

@@ -267,6 +267,147 @@ describe('QualityHub — отказ trySaveUserProgram и лимит 30', () => 
   });
 });
 
+describe('QualityHub — отмена при отказе хранилища', () => {
+  it('QuotaExceededError на отмене: error-toast без ложного успеха, снимок отмены остаётся доступен для повтора', async () => {
+    saveUserProgram(makeProgram('bb-undo-quota', 'Отмена по квоте', 3, 1), 'seed');
+    const toastSpy = vi.fn();
+    (window as any).showToast = toastSpy;
+    const { container } = render(<QualityHub onBuildPlan={() => {}} />);
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Авто-исправления' })).not.toBeNull();
+    const fixItem = container.querySelector('[data-fix-id^="add_sets:"]') as HTMLElement | null;
+    expect(fixItem).not.toBeNull();
+    fireEvent.click(within(fixItem!).getByRole('button', { name: 'Применить' }));
+    expect(screen.getByText('Применено исправлений: 1')).not.toBeNull();
+    expect(loadUserPrograms()[0].bb!.weeks[0].sessions[0].blocks[0].sets).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'Отменить последнее' })).not.toBeDisabled();
+    toastSpy.mockClear();
+
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === PROGRAMS_KEY) throw new DOMException('quota', 'QuotaExceededError');
+      realSetItem(key, value);
+    });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Отменить последнее' }));
+    } finally {
+      setItemSpy.mockRestore();
+    }
+
+    const errorCall = toastSpy.mock.calls.find((call) => call[1] === 'error');
+    expect(errorCall).toBeTruthy();
+    expect(String(errorCall![0])).toContain('Отмена не сохранена');
+    expect(String(errorCall![0])).toMatch(/хранилищ/);
+    // Ложного «↩ отменено»/«✅» быть не должно.
+    expect(toastSpy.mock.calls.some((call) => String(call[0]).includes('↩'))).toBe(false);
+    expect(toastSpy.mock.calls.some((call) => String(call[0]).includes('✅'))).toBe(false);
+    expect(toastSpy.mock.calls.some((call) => call[1] === 'success')).toBe(false);
+
+    // Состояние честное: счётчик и программа остались применёнными, снимок отмены не потерян.
+    expect(screen.getByText('Применено исправлений: 1')).not.toBeNull();
+    expect(screen.queryByText('Применено исправлений: 0')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Отменить последнее' })).not.toBeDisabled();
+    const rawAfterFail = JSON.parse(localStorage.getItem(PROGRAMS_KEY) || '[]') as UserProgram[];
+    expect(rawAfterFail[0].bb!.weeks[0].sessions[0].blocks[0].sets).toHaveLength(4);
+
+    // Хранилище снова доступно → повторная отмена проходит и откатывает к 3 подходам.
+    toastSpy.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Отменить последнее' }));
+    const rawAfterRetry = JSON.parse(localStorage.getItem(PROGRAMS_KEY) || '[]') as UserProgram[];
+    expect(rawAfterRetry[0].bb!.weeks[0].sessions[0].blocks[0].sets).toHaveLength(3);
+    expect(loadUserPrograms()[0].bb!.weeks[0].sessions[0].blocks[0].sets).toHaveLength(3);
+    expect(screen.getByText('Применено исправлений: 0')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Отменить последнее' })).toBeDisabled();
+    expect(toastSpy.mock.calls.some((call) => String(call[0]) === '↩ Авто-исправление отменено')).toBe(true);
+  });
+});
+
+describe('QualityHub — LIFO: два применения → две отмены', () => {
+  it('apply #1 (2→3), apply #2 (3→4), undo → 3, undo → 2; стек пуст — «Отменить последнее» disabled', async () => {
+    // Старт 2 подхода груди: оба шага (+1) остаются ниже порога «поддержания» (MV = 4),
+    // поэтому один и тот же фикс add_sets доступен для двух применений подряд.
+    saveUserProgram(makeProgram('bb-lifo', 'Лифо', 2, 1), 'seed');
+    const toastSpy = vi.fn();
+    (window as any).showToast = toastSpy;
+    const { container } = render(<QualityHub onBuildPlan={() => {}} />);
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Авто-исправления' })).not.toBeNull();
+    const fixItem = () => container.querySelector('[data-fix-id^="add_sets:"]') as HTMLElement | null;
+    const rawSets = () => {
+      const raw = JSON.parse(localStorage.getItem(PROGRAMS_KEY) || '[]') as UserProgram[];
+      return raw[0].bb!.weeks[0].sessions[0].blocks[0].sets.length;
+    };
+    const applyToasts = () => toastSpy.mock.calls.filter((call) => String(call[0]).includes('✅')).length;
+    const undoToasts = () => toastSpy.mock.calls.filter((call) => String(call[0]).includes('↩')).length;
+
+    // Исходно 2 подхода, фикс «Добавить подход» доступен, отменять нечего.
+    expect(rawSets()).toBe(2);
+    expect(fixItem()).not.toBeNull();
+    expect(fixItem()!.textContent).toContain('Подходы: +1');
+    expect(screen.getByRole('button', { name: 'Отменить последнее' })).toBeDisabled();
+
+    // Применение #1: 2 → 3.
+    fireEvent.click(within(fixItem()!).getByRole('button', { name: 'Применить' }));
+    expect(rawSets()).toBe(3);
+    expect(loadUserPrograms()[0].bb!.weeks[0].sessions[0].blocks[0].sets).toHaveLength(3);
+    expect(screen.getByText('Применено исправлений: 1')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Отменить последнее' })).not.toBeDisabled();
+    expect(applyToasts()).toBe(1);
+    expect(toastSpy.mock.calls.some((call) => String(call[0]) === '✅ Добавить подход: сохранено')).toBe(true);
+
+    // Тот же фикс ещё в очереди (3 < MV), его diff показывает следующий шаг 3 → 4.
+    expect(fixItem()).not.toBeNull();
+    fireEvent.click(within(fixItem()!).getByRole('button', { name: 'Показать diff' }));
+    let diffTable = screen.getByRole('table', { name: 'Diff исправления' });
+    expect(diffTable.textContent).toContain('sets');
+    expect(diffTable.textContent).toContain('3');
+    expect(diffTable.textContent).toContain('4');
+
+    // Применение #2: 3 → 4 (порог поддержания — очередь пуста, но отмена ещё доступна).
+    fireEvent.click(within(fixItem()!).getByRole('button', { name: 'Применить' }));
+    expect(rawSets()).toBe(4);
+    expect(screen.getByText('Применено исправлений: 2')).not.toBeNull();
+    expect(applyToasts()).toBe(2);
+    // Применение сбрасывает открытый diff; фиксов больше нет — честный пустой стейт.
+    expect(screen.queryByRole('table', { name: 'Diff исправления' })).toBeNull();
+    expect(fixItem()).toBeNull();
+    expect(screen.getByText('Авто-исправлений нет')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Отменить последнее' })).not.toBeDisabled();
+
+    // Отмена #1 (LIFO): возвращает состояние ПОСЛЕ первого применения (3), не к исходному (2).
+    fireEvent.click(screen.getByRole('button', { name: 'Отменить последнее' }));
+    expect(rawSets()).toBe(3);
+    expect(loadUserPrograms()[0].bb!.weeks[0].sessions[0].blocks[0].sets).toHaveLength(3);
+    expect(screen.getByText('Применено исправлений: 1')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Отменить последнее' })).not.toBeDisabled();
+    expect(undoToasts()).toBe(1);
+
+    // После первой отмены фикс вернулся в очередь, diff снова про 3 → 4.
+    expect(fixItem()).not.toBeNull();
+    fireEvent.click(within(fixItem()!).getByRole('button', { name: 'Показать diff' }));
+    diffTable = screen.getByRole('table', { name: 'Diff исправления' });
+    expect(diffTable.textContent).toContain('3');
+    expect(diffTable.textContent).toContain('4');
+
+    // Отмена #2: возвращает исходное состояние (2), стек пуст.
+    fireEvent.click(screen.getByRole('button', { name: 'Отменить последнее' }));
+    expect(rawSets()).toBe(2);
+    expect(loadUserPrograms()[0].bb!.weeks[0].sessions[0].blocks[0].sets).toHaveLength(2);
+    expect(screen.getByText('Применено исправлений: 0')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Отменить последнее' })).toBeDisabled();
+    expect(screen.queryByRole('table', { name: 'Diff исправления' })).toBeNull();
+    expect(undoToasts()).toBe(2);
+    expect(applyToasts()).toBe(2);
+
+    // Откатанная программа снова в исходном виде: diff снова 2 → 3.
+    expect(fixItem()).not.toBeNull();
+    fireEvent.click(within(fixItem()!).getByRole('button', { name: 'Показать diff' }));
+    diffTable = screen.getByRole('table', { name: 'Diff исправления' });
+    expect(diffTable.textContent).toContain('2');
+    expect(diffTable.textContent).toContain('3');
+  });
+});
+
 describe('CalcQualityTab — onQualitySummary: строковые analysis.issues', () => {
   it('mapQualitySummaryIssues: строки → { message }, объекты V2 сохраняют поля', () => {
     const mapped = mapQualitySummaryIssues([

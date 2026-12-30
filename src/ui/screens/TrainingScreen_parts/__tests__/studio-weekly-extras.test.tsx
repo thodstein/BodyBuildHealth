@@ -559,6 +559,156 @@ describe('MeasurementsDiary — замеры и прогресс', () => {
     expect(within(row as HTMLElement).getByText('—')).toBeInTheDocument();
     expect(within(row as HTMLElement).getByText('18,4%')).toBeInTheDocument();
   });
+
+  it('FFMI: значение, ярлык и оговорка; без роста или % жира — честный «—»', () => {
+    const entries: MeasurementEntry[] = [{ date: '2026-12-01', weightKg: 90, waistCm: 82, neckCm: 38, bfPercent: 15 }];
+    const { container, rerender } = render(<MeasurementsDiary entries={entries} heightCm={180} />);
+
+    const ffmiRow = container.querySelector('[data-metric="ffmi"]') as HTMLElement;
+    expect(ffmiRow).not.toBeNull();
+    // calcFFMI(90, 180, 15) = 23.6 → ffmiLabel = «Отличное».
+    expect(within(ffmiRow).getByText('23,6')).toBeInTheDocument();
+    expect(within(ffmiRow).getByText('Отличное')).toBeInTheDocument();
+    expect(screen.getByText('FFMI — ориентир состава тела, не диагноз')).toBeInTheDocument();
+
+    rerender(<MeasurementsDiary entries={entries} />);
+    const noHeight = container.querySelector('[data-metric="ffmi"]') as HTMLElement;
+    expect(within(noHeight).getByText('—')).toBeInTheDocument();
+    expect(screen.getByText('FFMI — нет данных о росте/жире')).toBeInTheDocument();
+
+    rerender(<MeasurementsDiary entries={[{ date: '2026-12-01', weightKg: 90 }]} heightCm={180} />);
+    const noBf = container.querySelector('[data-metric="ffmi"]') as HTMLElement;
+    expect(within(noBf).getByText('—')).toBeInTheDocument();
+    expect(screen.getByText('FFMI — нет данных о росте/жире')).toBeInTheDocument();
+  });
+
+  it('ETA цели: показывает недели по движку при падающем тренде и честно молчит без цели/тренда', () => {
+    const tenDays: MeasurementEntry[] = Array.from({ length: 10 }, (_, i) => ({
+      date: `2026-11-${String(i + 1).padStart(2, '0')}`,
+      weightKg: Math.round((85 - i * 0.1) * 10) / 10,
+    }));
+    const { container, rerender } = render(<MeasurementsDiary entries={tenDays} heightCm={180} goalWeight={80} />);
+
+    // 9 дней (2026-11-01…11-10), Δ = 84.1 − 85 = −0.9 кг → weeklyRate = (−0.9 / 9) × 7 = −0.7 кг/нед.
+    // projectWeight от 84.1 к 80: w=5 → 80.6 > 80, w=6 → 79.9 ≤ 80 → 6 нед.
+    const etaRow = container.querySelector('[data-metric="goal-eta"]') as HTMLElement;
+    expect(within(etaRow).getByText('цель 80 кг — ориентировочно через 6 нед (при текущем темпе)')).toBeInTheDocument();
+    expect(
+      screen.getByText('прогноз — линейная экстраполяция текущего тренда веса из замеров, не гарантия'),
+    ).toBeInTheDocument();
+
+    rerender(<MeasurementsDiary entries={tenDays} heightCm={180} />);
+    expect(container.querySelector('[data-metric="goal-eta"]')?.textContent).toContain('—');
+    expect(screen.getByText('нет данных для прогноза — цель по весу не задана')).toBeInTheDocument();
+
+    rerender(<MeasurementsDiary entries={[tenDays[0]]} heightCm={180} goalWeight={80} />);
+    expect(container.querySelector('[data-metric="goal-eta"]')?.textContent).toContain('—');
+    expect(screen.getByText('нет данных для прогноза — нужно минимум два замера веса')).toBeInTheDocument();
+
+    rerender(
+      <MeasurementsDiary
+        entries={[
+          { date: '2026-11-01', weightKg: 85 },
+          { date: '2026-11-15', weightKg: 85 },
+        ]}
+        heightCm={180}
+        goalWeight={80}
+      />,
+    );
+    expect(container.querySelector('[data-metric="goal-eta"]')?.textContent).toContain('—');
+    expect(screen.getByText('нет данных для прогноза — тренд веса нулевой')).toBeInTheDocument();
+
+    rerender(
+      <MeasurementsDiary
+        entries={[
+          { date: '2026-11-01', weightKg: 80 },
+          { date: '2026-11-10', weightKg: 81 },
+          { date: '2026-11-20', weightKg: 82 },
+        ]}
+        heightCm={180}
+        goalWeight={75}
+      />,
+    );
+    expect(container.querySelector('[data-metric="goal-eta"]')?.textContent).toContain('—');
+    expect(screen.getByText('нет данных для прогноза — тренд веса не в сторону цели')).toBeInTheDocument();
+  });
+
+  it('ETA цели: слишком медленный темп за 12 нед — честный «прогноз не построен»', () => {
+    // 14 дней, Δ = 84.9 − 85 = −0.1 кг → weeklyRate = (−0.1 / 14) × 7 = −0.05 кг/нед.
+    // За горизонт 12 нед: 84.9 − 0.05 × 12 = 84.3 > 80 — цель не достигается.
+    const { container } = render(
+      <MeasurementsDiary
+        entries={[
+          { date: '2026-11-01', weightKg: 85 },
+          { date: '2026-11-15', weightKg: 84.9 },
+        ]}
+        heightCm={180}
+        goalWeight={80}
+      />,
+    );
+    expect(container.querySelector('[data-metric="goal-eta"]')?.textContent).toContain('—');
+    expect(
+      screen.getByText('прогноз не построен: за 12 нед при текущем темпе цель не достигается'),
+    ).toBeInTheDocument();
+  });
+
+  it('ETA цели: разреженные замеры считают темп по дням, а не по числу записей', () => {
+    // 85 @ 2026-11-01 → 84 @ 2026-12-13: 42 дня, Δ = −1 кг → weeklyRate = (−1 / 42) × 7 ≈ −0.167 кг/нед.
+    // За 12 нед: 84 − 2 = 82 > 80 — прогноз не построен (а не «через 2 нед» как при делении на число записей).
+    const { container } = render(
+      <MeasurementsDiary
+        entries={[
+          { date: '2026-12-13', weightKg: 84 },
+          { date: '2026-11-01', weightKg: 85 },
+        ]}
+        heightCm={180}
+        goalWeight={80}
+      />,
+    );
+    expect(container.querySelector('[data-metric="goal-eta"]')?.textContent).toContain('—');
+    expect(
+      screen.getByText('прогноз не построен: за 12 нед при текущем темпе цель не достигается'),
+    ).toBeInTheDocument();
+  });
+
+  it('ETA цели: интервал меньше недели — честное «мало данных для прогноза»', () => {
+    const { container } = render(
+      <MeasurementsDiary
+        entries={[
+          { date: '2026-11-05', weightKg: 84.5 },
+          { date: '2026-11-01', weightKg: 85 },
+        ]}
+        heightCm={180}
+        goalWeight={80}
+      />,
+    );
+    expect(container.querySelector('[data-metric="goal-eta"]')?.textContent).toContain('—');
+    expect(screen.getByText('мало данных для прогноза — нужен интервал не меньше недели')).toBeInTheDocument();
+  });
+
+  it('ETA цели: цель уже пройдена или совпадает — «уже достигнута», а не «тренд не в сторону цели»', () => {
+    const entries: MeasurementEntry[] = [
+      { date: '2026-11-01', weightKg: 85 },
+      { date: '2026-11-15', weightKg: 79.5 },
+    ];
+    const { container, rerender } = render(<MeasurementsDiary entries={entries} heightCm={180} goalWeight={80} />);
+    const etaRow = container.querySelector('[data-metric="goal-eta"]') as HTMLElement;
+    expect(within(etaRow).getByText('цель 80 кг — уже достигнута (текущий вес 79,5 кг)')).toBeInTheDocument();
+
+    rerender(
+      <MeasurementsDiary
+        entries={[
+          { date: '2026-11-01', weightKg: 85 },
+          { date: '2026-11-15', weightKg: 80 },
+        ]}
+        heightCm={180}
+        goalWeight={80}
+      />,
+    );
+    expect(container.querySelector('[data-metric="goal-eta"]')?.textContent).toContain(
+      'цель 80 кг — уже достигнута (текущий вес 80 кг)',
+    );
+  });
 });
 
 /* ── PhotoTimeline ─────────────────────────────────────────────────────── */

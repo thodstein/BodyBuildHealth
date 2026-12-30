@@ -140,6 +140,36 @@ export const EXPLAIN_LIBRARY: Record<string, ExplainFormula> = {
     limitations:
       'Не диагноз и не назначение: при ХБП или отклонениях лаборатории решение принимает врач. Cap — ориентир приложения, а не терапия.',
   },
+  kidney_stage: {
+    id: 'kidney_stage',
+    title: 'Стадия/сетка KDIGO: как читается',
+    formula:
+      'Сетка KDIGO 2024 (KDIGO_GRID_META): 6 строк СКФ (G1, G2, G3a, G3b, G4, G5) × 3 столбца альбуминурии (A1, A2, A3) = 18 ячеек; пересечение — категория риска (low / moderate / high / very_high). Активная ячейка «● текущее» — категории СКФ и альбуминурии из результата protein-kidney-tolerance.engine (CKD-EPI 2021 race-free; альбуминурия по UACR/UPCR, KDIGO 2024)',
+    source:
+      'KDIGO 2024 CKD guideline; kidney-view-model.engine.ts (KDIGO_GRID_META); protein-kidney-tolerance.engine.ts',
+    limitations:
+      'Не диагноз и не медицинская рекомендация: сетка — ориентир для самонаблюдения, интерпретация врача. Без анализов СКФ/альбуминурии активной ячейки нет. При СКФ <60, стойкой протеинурии, гематурии, мочевине >12 или любых симптомах — врач/нефролог; не отменяйте назначения самостоятельно.',
+  },
+  supplement_dose: {
+    id: 'supplement_dose',
+    title: 'Откуда дозы и предупреждения в таймлайне добавок',
+    formula:
+      'Доза = EVIDENCE_DOSES[id].stdMg (для perKg — stdMg × вес тела, по умолчанию 80 кг, если вес не указан), затем min(доза, capMg); нет записи в EVIDENCE_DOSES → «по инструкции». Кофеин — referenceMg по весу, кап 400 мг/сут (EFSA); суммарный кофеин и гейты безопасности (цинк, витамин C, омега-3, мелатонин, инсулин) считает mix-safety-gates.engine',
+    source:
+      'mix-evidence-doses.engine.ts (EVIDENCE_DOSES, referenceMg; грейды A/B/C/WADA); mix-safety-gates.engine.ts; supplement-timeline.engine.ts',
+    limitations:
+      'Не назначение и не медицинская рекомендация: дозы — справочные ориентиры из литературы (ISSN/EFSA/Examine), а не персональный рецепт. Учитывайте инструкции, противопоказания и взаимодействия; при беременности, гипертонии, антикоагулянтах и заболеваниях — к врачу. Для добавок без эталонной дозы таймлайн честно пишет «по инструкции».',
+  },
+  peri_pre_post: {
+    id: 'peri_pre_post',
+    title: 'Питание до/после тренировки: откуда граммы и продукты',
+    formula:
+      'Углеводы/белок до/после — computePeriWorkoutNutrition (nutrition-periworkout.engine.ts); жидкости/натрий — расчётная подсказка движка (sodiumMgPerH), не медицинская норма; подсказки продуктов — peri-suggestions.engine.ts; кофеин — ISSN 2021 (3–6 мг/кг, кап 400 мг — из движка)',
+    source:
+      'nutrition-periworkout.engine.ts (computePeriWorkoutNutrition: sodiumMgPerH); peri-suggestions.engine.ts; ISSN position stand 2021 (caffeine)',
+    limitations:
+      'Не медицинская рекомендация и не назначение: граммы — расчётные ориентиры от веса/тоннажа/длительности, а не персональный план; без данных сессии граммы честно не показываются. Инсулин/ГР/ИФР-1 в профиле — не меняйте углеводы по карточке, только с врачом (safetyWarnings движка).',
+  },
 };
 
 const PLACEHOLDER_RE = /\{([a-zA-Z0-9_]+)\}/g;

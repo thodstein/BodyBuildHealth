@@ -2,14 +2,24 @@
  * Объединяет: Дизайнер, Прогрессия, Трекер, Микроциклы, Делод, Пик, Taper + Сплиты.
  * Сохраняет состояние дизайнера (undo/redo) между переключениями режимов.
  */
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { PeriodizationDesignerTab } from './PeriodizationDesignerTab';
 import { TaperPlannerTab } from './TaperPlannerTab';
 import { CompetitionPlansView } from './CompetitionPlansView';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import { ComplianceCard, ProgramLibraryList, RuleBuilderStage } from './StudioPeriodizationExtras';
-import { EmptyState, Worksheet } from './StudioKit';
+import { ActionRow, EmptyState, Note, Worksheet } from './StudioKit';
 import { ProgramCompare } from './StudioQualityExtras';
+import { saveTextFileApk } from '../../../core/apk-share';
+import { trySaveUserProgram } from '../../../engines/user-program/program-store';
+import {
+  buildProgramImport,
+  isProgramExportWithinLimit,
+  parseProgramExport,
+  programExportFilename,
+  serializeProgramExport,
+} from '../../../engines/studios/program-export.engine';
+import { cleanupEvictedPrograms, evictedNote } from './eviction-cleanup';
 import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
 import { programForDivision } from './quality-hub-helpers';
 import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
@@ -59,6 +69,48 @@ const MODE_DEFS: Array<{ m: PeriodizationHubMode; label: string; icon: string; d
   { m: 'splits', label: 'Сплиты', icon: 'splits', desc: 'Вид дизайна: 9 сплитов' },
   { m: 'history', label: 'История', icon: 'history', desc: 'Сохранённые соревновательные циклы' },
 ];
+
+type ProgramTransferStatus = { tone: 'danger' | 'neutral'; text: string } | null;
+
+function showTransferToast(message: string, kind: 'success' | 'warning' | 'error' | 'info' = 'success'): void {
+  try {
+    (window as any).showToast?.(message, kind);
+  } catch {
+    /* toast необязателен */
+  }
+}
+
+/** Сигнал другим студиям (Качество/Объём), что he_user_programs изменился. */
+function notifyUserProgramsChanged(): void {
+  try {
+    if (typeof StorageEvent === 'function') {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'he_user_programs' }));
+    } else {
+      window.dispatchEvent(new Event('storage'));
+    }
+  } catch {
+    try {
+      window.dispatchEvent(new Event('storage'));
+    } catch {
+      /* SSR/тест без window */
+    }
+  }
+}
+
+function readFileAsText(file: Blob): Promise<string> {
+  const maybeText = (file as { text?: () => Promise<string> }).text;
+  if (typeof maybeText === 'function') return maybeText.call(file);
+  return new Promise((resolve, reject) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ''));
+      reader.onerror = () => reject(reader.error ?? new Error('read failed'));
+      reader.readAsText(file);
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
 
 export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> = ({ initialMode }) => {
   const [mode, setMode] = useState<PeriodizationHubMode>(() => {
@@ -245,6 +297,117 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
   const pickCompareA = (v: string) => pickCompare('a', v);
   const pickCompareB = (v: string) => pickCompare('b', v);
 
+  // L-Pd5 / L-Q4: офлайн-экспорт и импорт программы версионированным JSON.
+  const [exportId, setExportId] = useState('');
+  const [transferStatus, setTransferStatus] = useState<ProgramTransferStatus>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+  // P3-8: выбранная для экспорта программа могла быть удалена/вытеснена —
+  // не подменяем её молча первой: сводим exportId к реально экспортируемой.
+  const effectiveExportId = savedPrograms.some((p) => p.meta.id === exportId)
+    ? exportId
+    : savedPrograms[0]?.meta.id || '';
+  const exportProgram = savedPrograms.find((p) => p.meta.id === effectiveExportId) || null;
+  useEffect(() => {
+    if (effectiveExportId !== exportId) setExportId(effectiveExportId);
+  }, [effectiveExportId, exportId]);
+
+  const refreshPrograms = () => {
+    setDataTick((n) => n + 1);
+    notifyUserProgramsChanged();
+  };
+
+  const runProgramImport = (text: string): void => {
+    const parsed = parseProgramExport(text);
+    if (!parsed.ok) {
+      setTransferStatus({ tone: 'danger', text: parsed.error });
+      showTransferToast(parsed.error, 'error');
+      return;
+    }
+    const imported = buildProgramImport(parsed.program);
+    const saved = trySaveUserProgram(imported, 'Импорт JSON (экспорт программы)');
+    if (!saved.ok) {
+      const message =
+        saved.reason === 'invalid'
+          ? '❌ Программа не импортирована: не прошла проверку формата'
+          : '❌ Программа не импортирована: нет места в хранилище или оно недоступно';
+      setTransferStatus({ tone: 'danger', text: message });
+      showTransferToast(message, 'error');
+      return;
+    }
+    const persisted = saved.programs.find((p) => p.meta.id === imported.meta.id) ?? imported;
+    const evicted = saved.evictedIds ?? [];
+    if (evicted.length) {
+      try {
+        cleanupEvictedPrograms(evicted);
+      } catch {
+        /* уборка сирот не должна отменять импорт */
+      }
+      showTransferToast(
+        `⚠ Лимит 30 программ: удалены старые программы (${evicted.length}) — история и точки очищены`,
+        'warning',
+      );
+    }
+    const message = `✅ Программа импортирована: ${persisted.meta.title}`;
+    setTransferStatus({ tone: 'neutral', text: message + evictedNote(evicted) });
+    showTransferToast(message, 'success');
+    setExportId(persisted.meta.id);
+    setPasteText('');
+    setPasteOpen(false);
+    refreshPrograms();
+  };
+
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    try {
+      input.value = '';
+    } catch {
+      /* ignore */
+    }
+    if (!file) return;
+    let text = '';
+    try {
+      text = await readFileAsText(file);
+    } catch {
+      const message = 'Файл повреждён: не удалось прочитать файл';
+      setTransferStatus({ tone: 'danger', text: message });
+      showTransferToast(message, 'error');
+      return;
+    }
+    runProgramImport(text);
+  };
+
+  const handleExportProgram = async () => {
+    if (!exportProgram) return;
+    try {
+      const json = serializeProgramExport(exportProgram);
+      // P3-8: экспорт не должен создавать файл, который импорт потом отклонит по лимиту 512 КБ.
+      if (!isProgramExportWithinLimit(json)) {
+        const message = 'Программа слишком большая для файла экспорта (лимит 512 КБ) — импорт такой файл отклонит';
+        setTransferStatus({ tone: 'danger', text: message });
+        showTransferToast(message, 'error');
+        return;
+      }
+      const filename = programExportFilename(exportProgram);
+      const outcome = await saveTextFileApk(filename, json, 'application/json;charset=utf-8');
+      if (outcome === 'failed') {
+        const message = '⚠ Не удалось сохранить файл программы';
+        setTransferStatus({ tone: 'danger', text: message });
+        showTransferToast(message, 'error');
+        return;
+      }
+      const message = `📤 Программа экспортирована: ${filename}`;
+      setTransferStatus({ tone: 'neutral', text: message });
+      showTransferToast(message, 'success');
+    } catch {
+      const message = '⚠ Не удалось подготовить экспорт программы';
+      setTransferStatus({ tone: 'danger', text: message });
+      showTransferToast(message, 'error');
+    }
+  };
+
   useEffect(() => {
     if (initialMode) setMode(initialMode);
   }, [initialMode]);
@@ -385,6 +548,102 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
                 title="Нужно минимум две программы"
                 hint="Сохраните две программы в планировщике — здесь появится сравнение A/B."
               />
+            )}
+          </Worksheet>
+          <Worksheet
+            label="Экспорт и импорт программы"
+            desc="Офлайн-перенос программы файлом JSON (формат training-studios.program.v1) — без сервера и аккаунта"
+          >
+            {savedPrograms.length > 1 && exportProgram && (
+              <div style={{ marginBottom: 8, maxWidth: 420 }}>
+                <PopupSelect
+                  label="Программа для экспорта"
+                  value={effectiveExportId}
+                  options={programOptions}
+                  onChange={setExportId}
+                />
+              </div>
+            )}
+            {exportProgram ? (
+              <div className="tstudio-small tstudio-muted" data-export="program-current">
+                Текущая программа: <b>{exportProgram.meta.title || 'Без названия'}</b> ·{' '}
+                {String(exportProgram.meta.direction || '').toUpperCase()} · {exportProgram.meta.weeks} нед
+              </div>
+            ) : (
+              <Note tone="warn">Нет сохранённой программы — создайте её в планировщике, чтобы экспортировать.</Note>
+            )}
+            <ActionRow>
+              <button
+                type="button"
+                className="tstudio-btn"
+                data-kind="primary"
+                data-export="program-export"
+                disabled={!exportProgram}
+                aria-label="Экспорт программы (JSON)"
+                onClick={() => void handleExportProgram()}
+              >
+                📤 Экспорт программы (JSON)
+              </button>
+              <button
+                type="button"
+                className="tstudio-btn"
+                data-export="program-import"
+                aria-label="Импорт программы (JSON)"
+                onClick={() => importInputRef.current?.click()}
+              >
+                📥 Импорт программы (JSON)
+              </button>
+              <button
+                type="button"
+                className="tstudio-btn"
+                data-kind="ghost"
+                aria-expanded={pasteOpen}
+                aria-label="Вставить JSON текстом"
+                onClick={() => setPasteOpen((v) => !v)}
+              >
+                {pasteOpen ? 'Скрыть вставку JSON' : 'Вставить JSON текстом'}
+              </button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json,application/json"
+                data-export="program-import-input"
+                aria-label="Файл программы JSON"
+                style={{ display: 'none' }}
+                onChange={(e) => void handleImportFileChange(e)}
+              />
+            </ActionRow>
+            {pasteOpen && (
+              <div className="tstudio-field" style={{ marginTop: 10 }}>
+                <label className="tstudio-field-label" htmlFor="ph-program-import-text">
+                  JSON экспорта программы
+                </label>
+                <textarea
+                  id="ph-program-import-text"
+                  className="tstudio-input"
+                  rows={4}
+                  placeholder="Вставьте JSON экспорта программы (training-studios.program.v1)…"
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                />
+                <ActionRow>
+                  <button
+                    type="button"
+                    className="tstudio-btn"
+                    data-export="program-import-text"
+                    disabled={!pasteText.trim()}
+                    aria-label="Импортировать программу из текста"
+                    onClick={() => runProgramImport(pasteText)}
+                  >
+                    Импортировать из текста
+                  </button>
+                </ActionRow>
+              </div>
+            )}
+            {transferStatus && (
+              <div style={{ marginTop: 8 }} data-export="program-transfer-status">
+                <Note tone={transferStatus.tone === 'danger' ? 'danger' : 'neutral'}>{transferStatus.text}</Note>
+              </div>
             )}
           </Worksheet>
         </div>

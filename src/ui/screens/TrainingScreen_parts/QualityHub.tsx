@@ -5,7 +5,7 @@
  * работают на реальных UserProgram из he_user_programs: программа → FixPlan → QualityFix →
  * applyFixToUserProgram → trySaveUserProgram (с откатом через undo-стек).
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalcQualityTab } from './CalcQualityTab';
 import BBFeedbackCard from './BBFeedbackCard';
 import {
@@ -15,6 +15,7 @@ import {
   type AutoFixDiff,
   type AutoFixItem,
 } from './StudioQualityExtras';
+import { ActionRow, Note, Worksheet } from './StudioKit';
 import { ExplainSheet } from './StudioExplainSheet';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
@@ -26,6 +27,16 @@ import {
   type QualityIssueLike,
 } from '../../../engines/studios/quality-diff.engine';
 import { applyFixToUserProgram, fixPlanFromUserProgram } from '../../../engines/studios/quality-fix-program';
+import {
+  buildProgramImport,
+  isProgramExportWithinLimit,
+  parseProgramExport,
+  programExportFilename,
+  qualityAuditExportFilename,
+  serializeProgramExport,
+  serializeQualityAuditExport,
+} from '../../../engines/studios/program-export.engine';
+import { saveTextFileApk } from '../../../core/apk-share';
 import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
 import { cleanupEvictedPrograms } from './eviction-cleanup';
 
@@ -104,6 +115,23 @@ function refreshQualityPrograms(): void {
   }
 }
 
+type ProgramTransferStatus = { tone: 'danger' | 'neutral'; text: string } | null;
+
+function readFileAsText(file: Blob): Promise<string> {
+  const maybeText = (file as { text?: () => Promise<string> }).text;
+  if (typeof maybeText === 'function') return maybeText.call(file);
+  return new Promise((resolve, reject) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ''));
+      reader.onerror = () => reject(reader.error ?? new Error('read failed'));
+      reader.readAsText(file);
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
 export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion }) => {
   const [program, setProgram] = useState<UserProgram | null>(() => safeLoadPrograms()[0] ?? null);
   const [division, setDivision] = useState<Division>(() => divisionForProgram(safeLoadPrograms()[0] ?? null));
@@ -116,6 +144,10 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
   const [storeRev, setStoreRev] = useState(0);
   const [cmpAId, setCmpAId] = useState('');
   const [cmpBId, setCmpBId] = useState('');
+  const [transferStatus, setTransferStatus] = useState<ProgramTransferStatus>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const currentProgramId = program?.meta.id || '';
 
   const handleProgramChange = useCallback(
@@ -335,6 +367,114 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
     setCmpBId(aId);
   }, [aProgram, bProgram]);
 
+  // ── L-Q4 / L-Pd5: офлайн-экспорт и импорт программы и аудита (JSON) ──────
+  const auditAvailable =
+    !!program && (summary.score !== null || summary.grade.trim().length > 0 || summary.issues.length > 0);
+
+  const runProgramImport = useCallback((text: string) => {
+    const parsed = parseProgramExport(text);
+    if (!parsed.ok) {
+      setTransferStatus({ tone: 'danger', text: parsed.error });
+      toast(parsed.error, 'error');
+      return;
+    }
+    const imported = buildProgramImport(parsed.program);
+    const saved = trySaveUserProgram(imported, 'Импорт JSON (экспорт программы)');
+    if (!saved.ok) {
+      const message =
+        saved.reason === 'invalid'
+          ? '❌ Программа не импортирована: не прошла проверку формата'
+          : '❌ Программа не импортирована: нет места в хранилище или оно недоступно';
+      setTransferStatus({ tone: 'danger', text: message });
+      toast(message, 'error');
+      return;
+    }
+    const persisted = saved.programs.find((p) => p.meta.id === imported.meta.id) ?? imported;
+    setStoreRev((n) => n + 1);
+    refreshQualityPrograms();
+    cleanupEvicted(saved.evictedIds);
+    const message = `✅ Программа импортирована: ${persisted.meta.title}`;
+    setTransferStatus({ tone: 'neutral', text: message });
+    toast(message, 'success');
+    setPasteText('');
+    setPasteOpen(false);
+  }, []);
+
+  const handleImportFileChange = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const input = e.currentTarget;
+      const file = input.files?.[0];
+      try {
+        input.value = '';
+      } catch {
+        /* ignore */
+      }
+      if (!file) return;
+      let text = '';
+      try {
+        text = await readFileAsText(file);
+      } catch {
+        const message = 'Файл повреждён: не удалось прочитать файл';
+        setTransferStatus({ tone: 'danger', text: message });
+        toast(message, 'error');
+        return;
+      }
+      runProgramImport(text);
+    },
+    [runProgramImport],
+  );
+
+  const handleExportProgram = useCallback(async () => {
+    if (!program) return;
+    try {
+      const json = serializeProgramExport(program);
+      // P3-8: не отдаём файл, который импорт отклонит по лимиту 512 КБ.
+      if (!isProgramExportWithinLimit(json)) {
+        const message = 'Программа слишком большая для файла экспорта (лимит 512 КБ) — импорт такой файл отклонит';
+        setTransferStatus({ tone: 'danger', text: message });
+        toast(message, 'error');
+        return;
+      }
+      const filename = programExportFilename(program);
+      const outcome = await saveTextFileApk(filename, json, 'application/json;charset=utf-8');
+      if (outcome === 'failed') {
+        const message = '⚠ Не удалось сохранить файл программы';
+        setTransferStatus({ tone: 'danger', text: message });
+        toast(message, 'error');
+        return;
+      }
+      const message = `📤 Программа экспортирована: ${filename}`;
+      setTransferStatus({ tone: 'neutral', text: message });
+      toast(message, 'success');
+    } catch {
+      const message = '⚠ Не удалось подготовить экспорт программы';
+      setTransferStatus({ tone: 'danger', text: message });
+      toast(message, 'error');
+    }
+  }, [program]);
+
+  const handleExportAudit = useCallback(async () => {
+    if (!program || !auditAvailable) return;
+    try {
+      const json = serializeQualityAuditExport(program.meta.id, summary);
+      const filename = qualityAuditExportFilename(program);
+      const outcome = await saveTextFileApk(filename, json, 'application/json;charset=utf-8');
+      if (outcome === 'failed') {
+        const message = '⚠ Не удалось сохранить аудит программы';
+        setTransferStatus({ tone: 'danger', text: message });
+        toast(message, 'error');
+        return;
+      }
+      const message = `📤 Аудит экспортирован: ${filename}`;
+      setTransferStatus({ tone: 'neutral', text: message });
+      toast(message, 'success');
+    } catch {
+      const message = '⚠ Не удалось подготовить экспорт аудита';
+      setTransferStatus({ tone: 'danger', text: message });
+      toast(message, 'error');
+    }
+  }, [program, summary, auditAvailable]);
+
   const canUndo = undoStack.length > 0;
   const showAutoFix = autoFixItems.length > 0 || !!diff || canUndo;
   const showCompare = programs.length >= 2 && !!aProgram && !!bProgram;
@@ -370,6 +510,109 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
       <div style={{ marginBottom: 10 }}>
         <BBFeedbackCard />
       </div>
+      <Worksheet
+        label="Экспорт и импорт"
+        desc="JSON программы (training-studios.program.v1) и аудита (quality-audit.v1) — офлайн, без сервера"
+      >
+        {program ? (
+          <div className="tstudio-small tstudio-muted" data-q="export-program-current">
+            Текущая программа: <b>{program.meta.title || 'Без названия'}</b> ·{' '}
+            {String(program.meta.direction || '').toUpperCase()} · {program.meta.weeks} нед
+          </div>
+        ) : (
+          <Note tone="warn">
+            Нет сохранённой программы — экспорт недоступен. Импортируйте JSON или создайте программу в планировщике.
+          </Note>
+        )}
+        <ActionRow>
+          <button
+            type="button"
+            className="tstudio-btn"
+            data-kind="primary"
+            data-q="export-program"
+            disabled={!program}
+            aria-label="Экспорт программы (JSON)"
+            onClick={() => void handleExportProgram()}
+          >
+            📤 Экспорт программы (JSON)
+          </button>
+          <button
+            type="button"
+            className="tstudio-btn"
+            data-q="export-audit"
+            disabled={!auditAvailable}
+            aria-label="Экспорт аудита (JSON)"
+            onClick={() => void handleExportAudit()}
+          >
+            📤 Экспорт аудита (JSON)
+          </button>
+          <button
+            type="button"
+            className="tstudio-btn"
+            data-q="import-program"
+            aria-label="Импорт программы (JSON)"
+            onClick={() => importInputRef.current?.click()}
+          >
+            📥 Импорт программы (JSON)
+          </button>
+          <button
+            type="button"
+            className="tstudio-btn"
+            data-kind="ghost"
+            aria-expanded={pasteOpen}
+            aria-label="Вставить JSON текстом"
+            onClick={() => setPasteOpen((v) => !v)}
+          >
+            {pasteOpen ? 'Скрыть вставку JSON' : 'Вставить JSON текстом'}
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            data-q="import-program-input"
+            aria-label="Файл программы JSON"
+            style={{ display: 'none' }}
+            onChange={(e) => void handleImportFileChange(e)}
+          />
+        </ActionRow>
+        {program && !auditAvailable && (
+          <div className="tstudio-small tstudio-muted" data-q="audit-hint" style={{ marginTop: 6 }}>
+            Аудит ещё не рассчитан — экспорт аудита станет доступен после расчёта качества программы.
+          </div>
+        )}
+        {pasteOpen && (
+          <div className="tstudio-field" style={{ marginTop: 10 }}>
+            <label className="tstudio-field-label" htmlFor="q-program-import-text">
+              JSON экспорта программы
+            </label>
+            <textarea
+              id="q-program-import-text"
+              className="tstudio-input"
+              rows={4}
+              placeholder="Вставьте JSON экспорта программы (training-studios.program.v1)…"
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+            />
+            <ActionRow>
+              <button
+                type="button"
+                className="tstudio-btn"
+                data-q="import-program-text"
+                disabled={!pasteText.trim()}
+                aria-label="Импортировать программу из текста"
+                onClick={() => runProgramImport(pasteText)}
+              >
+                Импортировать из текста
+              </button>
+            </ActionRow>
+          </div>
+        )}
+        {transferStatus && (
+          <div style={{ marginTop: 8 }} data-q="program-transfer-status">
+            <Note tone={transferStatus.tone === 'danger' ? 'danger' : 'neutral'}>{transferStatus.text}</Note>
+          </div>
+        )}
+      </Worksheet>
       {showAutoFix && (
         <div style={{ marginBottom: 10 }} data-q="quality-autofix" data-selected-fix={selectedFixId || undefined}>
           <AutoFixQueue

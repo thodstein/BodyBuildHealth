@@ -31,6 +31,7 @@ import type { Sex } from '../../../engines/pro/relative-strength.engine';
 import { ActionRow, MetricRow, Note, Worksheet } from './StudioKit';
 import { ExplainButton, ExplainSheet } from './StudioExplainSheet';
 import { StrengthHistoryCard, StrengthProfileCard, buildStrengthScorecardText } from './StudioStrengthExtras';
+import { OplHistoryCard } from './StudioOplCard';
 import { buildStrengthProfile } from '../../../engines/studios/strength-profile.engine';
 import { loadStrengthHistoryFromStorage } from '../../../engines/studios/strength-history.engine';
 
@@ -565,6 +566,8 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
                 }}
               />
               <StrengthHistoryCard history={strengthHistory} />
+              {/* L-S3: кэш OpenPowerlifting и DOTS-история (сеть только по кнопке) */}
+              <OplHistoryCard />
               <StrengthAnalyticsCard snapshot={snapshot} onHubPatch={patchHub} />
             </>
           )}

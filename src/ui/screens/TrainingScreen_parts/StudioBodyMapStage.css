@@ -1,0 +1,143 @@
+/* StudioBodyMapStage.css — карта тела (L-V3): объём / восстановление / без нагрузки.
+ * Только scoped-классы `.tstudio-bodymap-*` и токены темы TrainingStudio.css;
+ * без цветовых литералов, градиентов и размытия фона; цели ≥44px; адаптив 860/420px.
+ */
+
+.tstudio-bodymap {
+  min-width: 0;
+}
+
+.tstudio-bodymap-tabs {
+  margin-bottom: 10px;
+}
+
+.tstudio-bodymap-panel {
+  min-width: 0;
+}
+
+.tstudio-bodymap-hint {
+  margin: 0 0 4px;
+  max-width: 66ch;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-bodymap-summary {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-bodymap-granularity {
+  margin: -4px 0 10px;
+  max-width: 66ch;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-bodymap-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 14px 18px;
+  align-items: start;
+  min-width: 0;
+}
+
+.tstudio-bodymap-grid[data-has-map='false'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tstudio-bodymap-map {
+  min-width: 0;
+}
+
+.tstudio-bodymap-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tstudio-bodymap-table {
+  min-width: 0;
+}
+
+@media (min-width: 861px) {
+  .tstudio-bodymap-ledger td {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
+
+.tstudio-bodymap-muscle {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-bodymap-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.tstudio-bodymap-lm {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tstudio-bodymap-detail {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+}
+
+.tstudio-bodymap-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.tstudio-bodymap-detail-title {
+  margin: 0;
+  font-family: var(--ts-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-bodymap-detail .tstudio-kv {
+  align-items: center;
+}
+
+.tstudio-bodymap-detail-groups {
+  margin: 8px 0 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-bodymap .tstudio-note {
+  margin: 4px 0 0;
+}
+
+@media (max-width: 860px) {
+  .tstudio-bodymap-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tstudio-bodymap-map {
+    width: 100%;
+    max-width: 340px;
+    margin: 0 auto;
+  }
+
+  .tstudio-bodymap-lm {
+    white-space: normal;
+  }
+}

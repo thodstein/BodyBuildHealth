@@ -56,6 +56,19 @@ vi.mock('../../engines/weight-photo-store', () => ({
   },
 }));
 
+const noteMediaFault = vi.hoisted(() => ({ failSave: false }));
+
+vi.mock('../../engines/note-media-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../engines/note-media-store')>();
+  return {
+    ...actual,
+    saveNoteMedia: async (record: Parameters<typeof actual.saveNoteMedia>[0]) => {
+      if (noteMediaFault.failSave) return false;
+      return actual.saveNoteMedia(record);
+    },
+  };
+});
+
 import { collectBackup, describeBackup, importBackup, softClear, type AppBackup } from '../data-backup';
 import { deleteStudioPhotoDatabase } from '../db';
 import { __resetNoteMediaForTests } from '../../engines/note-media-store';
@@ -108,6 +121,7 @@ beforeEach(() => {
   _resetStudioPhotosForTests();
   _resetDataSpaceCache();
   __resetNoteMediaForTests();
+  noteMediaFault.failSave = false;
   dbState.stores = {};
   dbState.deletedSpaces = [];
   dbState.weightPhotoDelete = [];
@@ -193,6 +207,57 @@ describe('фото студии в резервной копии', () => {
     } finally {
       setSpy.mockRestore();
     }
+  });
+
+  it('файл без studioPhotoStores заменяет старые фото студии пустым набором', async () => {
+    await addStudioPhoto({ id: 'old-home', date: '2026-01-01', label: 'old.jpg' });
+    const res = await importBackup(baseBackup());
+    expect(res.ok).toBe(true);
+    expect(res.studioPhotosWritten).toBe(0);
+    expect(await listStudioPhotosSnapshot(HOME_SPACE_ID)).toEqual([]);
+  });
+
+  it('сбой шага вложений заметок после записи фото студии откатывает всё и возвращает прежние фото', async () => {
+    await addStudioPhoto({ id: 'old-home', date: '2026-01-01', label: 'old.jpg' });
+    noteMediaFault.failSave = true;
+    try {
+      const res = await importBackup(
+        baseBackup({
+          studioPhotoStores: {
+            [HOME_SPACE_ID]: [{ id: 'new-home', date: '2026-12-20', label: 'new.jpg' }],
+          },
+          noteMedia: [
+            {
+              id: 'm1',
+              noteId: 'n1',
+              kind: 'photo',
+              mime: 'image/png',
+              size: 3,
+              createdAt: 1,
+              data: 'AAAA',
+            },
+          ],
+        }),
+      );
+      expect(res.ok).toBe(false);
+      expect(res.rolledBack).toBe(true);
+      expect(res.studioPhotosWritten).toBe(0);
+      expect(res.failedStudioPhotos).toEqual([]);
+      expect(res.errors.join(' ')).toMatch(/вложение заметки/);
+      expect((await listStudioPhotosSnapshot(HOME_SPACE_ID))?.map((p) => p.id)).toEqual(['old-home']);
+    } finally {
+      noteMediaFault.failSave = false;
+    }
+  });
+
+  it('слишком большой объём фото студии в файл не кладём и помечаем это', async () => {
+    await addStudioPhoto({ id: 'home-1', date: '2026-12-01', label: 'home.jpg', src: 'data:studio-photo-1' });
+    const backup = await collectBackup({ maxPhotoBytes: 10 });
+    expect(backup.studioPhotoStores).toBeUndefined();
+    expect(backup.studioPhotosOmitted).toBe(true);
+    const info = describeBackup(backup);
+    expect(info.studioPhotos).toBeUndefined();
+    expect(info.studioPhotosOmitted).toBe(true);
   });
 });
 

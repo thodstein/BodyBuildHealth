@@ -192,6 +192,54 @@ describe('X-06 — дашборд «Интеллект тренировки» у
     expect(screen.getByTestId('intel-modules-note').textContent).toContain('Скрыто модулей: 1');
   });
 
+  it('подписка: поиск на лету убирает скрытый раздел из выдачи и возвращает его при включении', () => {
+    const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
+    const input = screen.getByLabelText('Поиск по студиям и калькуляторам') as HTMLInputElement;
+    const results = () => container.querySelector('[aria-label="Результаты поиска"]');
+    fireEvent.change(input, { target: { value: 'TUT' } });
+    expect(results()?.textContent).toContain('Найдено: 2');
+    expect(results()?.textContent).toContain('Студия упражнения › Темп');
+    expect(results()?.textContent).toContain('Студия упражнения › Упражнение');
+
+    act(() => {
+      setModuleDisabled('exercise:tempo', true);
+    });
+    expect(input.value).toBe('TUT');
+    expect(results()?.textContent).toContain('Найдено: 1');
+    expect(results()?.textContent).toContain('Студия упражнения › Упражнение');
+    expect(results()?.textContent).not.toContain('Темп');
+    expect(container.textContent).not.toContain('Темп');
+
+    act(() => {
+      setModuleDisabled('exercise:tempo', false);
+    });
+    expect(results()?.textContent).toContain('Найдено: 2');
+    expect(results()?.textContent).toContain('Студия упражнения › Темп');
+  });
+
+  it('подписка: скрытие студии по id на лету убирает её разделы из поиска, включение возвращает', () => {
+    const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
+    const input = screen.getByLabelText('Поиск по студиям и калькуляторам') as HTMLInputElement;
+    const results = () => container.querySelector('[aria-label="Результаты поиска"]');
+    fireEvent.change(input, { target: { value: 'метаболика' } });
+    expect(results()?.textContent).toContain('Найдено: 1');
+    expect(results()?.textContent).toContain('Студия восстановления › Метаболика');
+
+    act(() => {
+      setModuleDisabled('recovery', true);
+    });
+    expect(input.value).toBe('метаболика');
+    expect(results()?.textContent).toContain('Найдено: 0');
+    expect(results()?.textContent).toContain('Ничего не найдено');
+    expect(results()?.textContent).not.toContain('Метаболика');
+
+    act(() => {
+      setModuleDisabled('recovery', false);
+    });
+    expect(results()?.textContent).toContain('Найдено: 1');
+    expect(results()?.textContent).toContain('Студия восстановления › Метаболика');
+  });
+
   it('frozen-студии нельзя скрыть через хранилище', () => {
     localStorage.setItem(MODULES_KEY, JSON.stringify({ version: 1, disabled: ['diagnostic', 'biomechanics'] }));
     const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
@@ -322,6 +370,47 @@ describe('X-06 — хаб студии уважает модули', () => {
     expect(screen.queryByTestId('mock-joints')).toBeNull();
     fireEvent.click(screen.getByText(/← Все студии/));
     expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('id студии скрыт (recovery), разделы не тронуты → пустое состояние, разделы не рендерятся', () => {
+    setModuleDisabled('recovery', true);
+    const { container } = render(
+      <TrainingStudioHub studioId="recovery" initialSection="metabolic" requestId={1} onExit={vi.fn()} />,
+    );
+    const empty = screen.getByTestId('studio-all-sections-hidden');
+    expect(empty.textContent).toContain('Все разделы этой студии скрыты в настройках модулей');
+    expect(container.querySelectorAll('.tstudio-toc-btn').length).toBe(0);
+    expect(container.querySelector('#tstudio-tab-recovery-metabolic')).toBeNull();
+    expect(screen.queryByTestId('mock-metabolic')).toBeNull();
+    expect(screen.queryByTestId('mock-kidney')).toBeNull();
+    expect(screen.queryByTestId('mock-peri')).toBeNull();
+    expect(screen.queryByTestId('mock-mix')).toBeNull();
+    // скрыта именно студия: ключи разделов не переписываются
+    expect(getDisabledModules()).toEqual(['recovery']);
+  });
+
+  it('студию скрыли на лету (id студии) → пустое состояние; включили → разделы и контент вернулись', async () => {
+    const { container } = render(<TrainingStudioHub studioId="recovery" requestId={1} />);
+    expect(container.querySelectorAll('.tstudio-toc-btn').length).toBe(4);
+    expect(container.querySelector('#tstudio-tab-recovery-metabolic')).not.toBeNull();
+    expect(await screen.findByTestId('mock-metabolic')).not.toBeNull();
+
+    act(() => {
+      setModuleDisabled('recovery', true);
+    });
+    expect(container.querySelectorAll('.tstudio-toc-btn').length).toBe(0);
+    expect(container.querySelector('#tstudio-tab-recovery-metabolic')).toBeNull();
+    expect(screen.queryByTestId('mock-metabolic')).toBeNull();
+    expect(screen.getByTestId('studio-all-sections-hidden').textContent).toContain(
+      'Все разделы этой студии скрыты в настройках модулей',
+    );
+
+    act(() => {
+      setModuleDisabled('recovery', false);
+    });
+    expect(screen.queryByTestId('studio-all-sections-hidden')).toBeNull();
+    expect(container.querySelectorAll('.tstudio-toc-btn').length).toBe(4);
+    expect(await screen.findByTestId('mock-metabolic')).not.toBeNull();
   });
 
   it('все 5 разделов нагрузки скрыты → пустое состояние вместо обзора', () => {

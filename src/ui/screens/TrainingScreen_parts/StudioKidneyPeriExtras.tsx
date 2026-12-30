@@ -10,6 +10,7 @@
  */
 import React from 'react';
 import { Note, StageTitle, StatusTag, Stepper } from './StudioKit';
+import { ExplainButton } from './StudioExplainSheet';
 import './TrainingStudio.css';
 import './StudioKidneyPeriExtras.css';
 
@@ -364,6 +365,10 @@ export const PeriMealSuggestions: React.FC<PeriMealSuggestionsProps> = ({ title,
           })}
         </ul>
       )}
+
+      <div className="tstudio-row">
+        <ExplainButton topic="peri_pre_post" label="Как считаются порции" />
+      </div>
     </section>
   );
 };
@@ -408,6 +413,10 @@ export const SupplementTimeline: React.FC<SupplementTimelineProps> = ({ result }
 
   return (
     <section className="tstudio-supp-timeline" aria-label="Таймлайн добавок">
+      <div className="tstudio-row">
+        <ExplainButton topic="supplement_dose" label="Откуда дозы и предупреждения" />
+      </div>
+
       {slots.length === 0 || !hasAnyItems ? (
         <p className="tstudio-supp-empty">Таймлайн пуст — выберите добавки</p>
       ) : (

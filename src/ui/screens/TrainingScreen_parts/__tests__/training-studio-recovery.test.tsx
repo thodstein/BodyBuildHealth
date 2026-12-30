@@ -32,9 +32,11 @@ vi.mock('../../NutritionScreen_parts/ProteinKidneyPanel', async () => {
 
 import { StudioProteinKidneySection } from '../StudioProteinKidneySection';
 import { StudioPeriMealSection } from '../StudioPeriMealSection';
-import { StudioRecoveryMetabolicSection } from '../StudioRecoveryMetabolicSection';
+import { StudioRecoveryMetabolicSection, resolveGoalWeightKg } from '../StudioRecoveryMetabolicSection';
 import { TrainingStudioHub } from '../TrainingStudioHub';
 import { getProfile, updateProfile } from '../../../../core/profile-manager';
+import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
+import { saveEntry } from '../../../../engines/body-composition.engine';
 import { readPlanTargets } from '../../NutritionScreen_parts/IndividualPlan/plan-targets-bridge';
 import { computePeriWorkoutNutrition } from '../../../../engines/nutrition-periworkout.engine';
 import {
@@ -245,6 +247,113 @@ describe('StudioRecoveryMetabolicSection — восстановление и ф�
     expect(text).toContain('Микронутриенты');
     expect(text).toContain('Замеры и фото');
     expect(text).toContain('Метаболика Pro');
+  });
+
+  it('R-03: цель по весу из профиля (settings.goals.targetWeight) доходит до карточки замеров и даёт ETA', async () => {
+    updateProfile({
+      settings: {
+        personal: { weight: 84.5, height: 180, age: 35, sex: 'male' },
+        goals: { targetWeight: 80 },
+        training: { primaryGoal: 'strength' },
+      },
+    } as any);
+    saveEntry({ date: '2026-12-01', weightKg: 86, bodyFatPercent: 20 });
+    saveEntry({ date: '2026-12-08', weightKg: 85.5, bodyFatPercent: 20 });
+    saveEntry({ date: '2026-12-15', weightKg: 85, bodyFatPercent: 20 });
+    saveEntry({ date: '2026-12-22', weightKg: 84.5, bodyFatPercent: 20 });
+    await act(async () => {
+      render(<StudioRecoveryMetabolicSection />);
+    });
+    const text = (document.body.textContent || '').replace(/\s+/g, ' ');
+    // 21 день, Δ = −1.5 кг → темп −0.5 кг/нед; projectWeight от 84.5 до 80 → 9 нед.
+    expect(text).toContain('цель 80 кг — ориентировочно через 9 нед (при текущем темпе)');
+  });
+
+  it('R-03: цель из дневника he_diary_goals.weightKg даёт ETA, если в профиле goals.targetWeight пусто', async () => {
+    localStorage.setItem('he_diary_goals', JSON.stringify({ weightKg: 80 }));
+    updateProfile({
+      settings: {
+        personal: { weight: 84.5, height: 180, age: 35, sex: 'male' },
+        training: { primaryGoal: 'strength' },
+      },
+    } as any);
+    saveEntry({ date: '2026-12-01', weightKg: 86, bodyFatPercent: 20 });
+    saveEntry({ date: '2026-12-08', weightKg: 85.5, bodyFatPercent: 20 });
+    saveEntry({ date: '2026-12-15', weightKg: 85, bodyFatPercent: 20 });
+    saveEntry({ date: '2026-12-22', weightKg: 84.5, bodyFatPercent: 20 });
+    await act(async () => {
+      render(<StudioRecoveryMetabolicSection />);
+    });
+    const text = (document.body.textContent || '').replace(/\s+/g, ' ');
+    expect(text).toContain('цель 80 кг — ориентировочно через 9 нед (при текущем темпе)');
+  });
+
+  it('R-03: без цели по весу карточка замеров честно показывает «—» и «цель по весу не задана»', async () => {
+    updateProfile({
+      settings: {
+        personal: { weight: 84.5, height: 180, age: 35, sex: 'male' },
+        training: { primaryGoal: 'strength' },
+      },
+    } as any);
+    saveEntry({ date: '2026-12-01', weightKg: 86 });
+    saveEntry({ date: '2026-12-22', weightKg: 84.5 });
+    await act(async () => {
+      render(<StudioRecoveryMetabolicSection />);
+    });
+    const etaRow = document.querySelector('[data-metric="goal-eta"]') as HTMLElement | null;
+    expect(etaRow).not.toBeNull();
+    expect(etaRow?.textContent).toContain('—');
+    expect(document.body.textContent).toContain('нет данных для прогноза — цель по весу не задана');
+  });
+
+  it('R-03: недельный чек-ин получает ту же цель из settings.goals.targetWeight (near-target сценарий)', async () => {
+    const today = localIsoDate();
+    updateProfile({
+      settings: {
+        personal: { weight: 84.5, height: 180, age: 35, sex: 'male' },
+        goals: { targetWeight: 84 },
+        nutrition: { goal: 'cut' },
+        training: { primaryGoal: 'strength' },
+      },
+    } as any);
+    saveEntry({ date: shiftIsoDate(today, -13), weightKg: 86.5 });
+    saveEntry({ date: shiftIsoDate(today, -10), weightKg: 86.2 });
+    saveEntry({ date: shiftIsoDate(today, -7), weightKg: 86.0 });
+    saveEntry({ date: shiftIsoDate(today, -3), weightKg: 84.8 });
+    saveEntry({ date: today, weightKg: 84.5 });
+    const diaryDays: Record<string, unknown> = {};
+    for (let i = 0; i < 7; i++) {
+      diaryDays[shiftIsoDate(today, -i)] = {
+        meals: { breakfast: [{ name: 'Тест', kcal: 2000, p: 150, f: 60, c: 240 }] },
+      };
+    }
+    localStorage.setItem('nutrition_diary_v2', JSON.stringify(diaryDays));
+    await act(async () => {
+      render(<StudioRecoveryMetabolicSection />);
+    });
+    const text = (document.body.textContent || '').replace(/\s+/g, ' ');
+    // Текущий вес 84.5 кг при цели 84 кг (≤1,5 кг) включает near-target ветку чек-ина.
+    expect(text).toContain('до цели ≤1,5 кг');
+  });
+});
+
+describe('resolveGoalWeightKg — единый резолвер цели по весу', () => {
+  it('канон settings.goals.targetWeight важнее дневника, затем дневник he_diary_goals, затем legacy-поля', () => {
+    localStorage.setItem('he_diary_goals', JSON.stringify({ weightKg: 78 }));
+    expect(resolveGoalWeightKg({ goals: { targetWeight: 80 } })).toBe(80);
+    expect(resolveGoalWeightKg({ settings: { goals: { targetWeight: 79 } } })).toBe(79);
+    expect(resolveGoalWeightKg({ goals: { targetWeight: 80 }, nutrition: { targetWeightKg: 82 } })).toBe(80);
+    // Канона нет — берём цель из дневника he_diary_goals.weightKg.
+    expect(resolveGoalWeightKg({ personal: { weight: 85 } })).toBe(78);
+
+    localStorage.removeItem('he_diary_goals');
+    // Дневника нет — legacy-поля.
+    expect(resolveGoalWeightKg({ nutrition: { targetWeightKg: 82 } })).toBe(82);
+    expect(resolveGoalWeightKg({ goals: { targetWeightKg: 81 } })).toBe(81);
+    // Нет валидной цели — честный null.
+    expect(resolveGoalWeightKg({ goals: { targetWeight: 0 } })).toBeNull();
+    expect(resolveGoalWeightKg({})).toBeNull();
+    expect(resolveGoalWeightKg(undefined)).toBeNull();
   });
 });
 

@@ -19,6 +19,7 @@ import {
   roundToStep,
 } from './StudioVolumeExtras';
 import { ExplainSheet } from './StudioExplainSheet';
+import { StudioBodyMapStage } from './StudioBodyMapStage';
 import { PlatformExtrasSection } from './StudioPlatformExtras';
 import { ProgramCompare } from './StudioQualityExtras';
 import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
@@ -365,6 +366,9 @@ export const VolumeHub: React.FC<{
                 initialMode="effective"
                 onExplain={() => setExplainTopic('mev')}
               />
+            </Worksheet>
+            <Worksheet label="Карта тела" desc="Объём по мышцам · восстановление (SRA) · мышцы без нагрузки">
+              <StudioBodyMapStage rows={hubRows} />
             </Worksheet>
             <Worksheet label="Умная прогрессия" desc="Правило → следующий вес, подходы и повторы">
               <div className="tstudio-seg" aria-label="Пресет прогрессии">

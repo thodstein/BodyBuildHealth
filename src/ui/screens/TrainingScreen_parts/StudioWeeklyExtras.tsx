@@ -2,7 +2,8 @@
  * с адаптивной целью, микронутриенты, замеры и лента фото прогресса.
  *
  * Только представление: движки и расчёты приходят готовыми пропсами
- * (структурные типы ниже), импортов студийных движков здесь нет.
+ * (структурные типы ниже), импортов студийных движков здесь нет; FFMI и
+ * прогноз цели — из общего body-composition.engine без собственных формул.
  * Направление «Тренировочный журнал мастера»: примитивы StudioKit,
  * классы `.tstudio-weekly-*`, токены темы, 44px-цели, без нативных select/checkbox,
  * недостающие данные честно показываются прочерком.
@@ -19,6 +20,14 @@ import {
   StatusTag,
   type MetricItem,
 } from './StudioKit';
+import {
+  calcFFMI,
+  computeStats,
+  ffmiLabel,
+  projectWeight,
+  type BodyCompEntry,
+} from '../../../engines/body-composition.engine';
+import { parseLocalIsoDate } from '../../../core/local-date';
 import './TrainingStudio.css';
 import './StudioWeeklyExtras.css';
 
@@ -548,6 +557,8 @@ export interface MeasurementDraft {
 export interface MeasurementsDiaryProps {
   entries: MeasurementEntry[];
   heightCm?: number;
+  /** Цель по весу (кг); без неё прогноз честно не строится. */
+  goalWeight?: number;
   onAdd?: (entry: MeasurementDraft) => void;
   onDelete?: (date: string) => void;
   onExplain?: () => void;
@@ -579,6 +590,14 @@ function finiteMeasure(v: number | undefined): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0;
 }
 
+/** Разница календарных дней между ISO-датами (округление до суток, без DST-сдвига). */
+function daysBetweenIso(fromIso: string, toIso: string): number | null {
+  const from = parseLocalIsoDate(fromIso);
+  const to = parseLocalIsoDate(toIso);
+  if (!from || !to) return null;
+  return Math.round((to.getTime() - from.getTime()) / 86_400_000);
+}
+
 function waistHeightRatioText(entry: MeasurementEntry, heightCm?: number): string {
   if (!finiteMeasure(entry.waistCm) || !finiteMeasure(heightCm)) return DASH;
   const ratio = entry.waistCm / heightCm;
@@ -603,9 +622,111 @@ function weightTrendText(entries: MeasurementEntry[]): string | null {
   return `${fmtSigned(last - first, 2)} кг`;
 }
 
+/* ── FFMI и прогноз цели — значения из body-composition.engine ──────────── */
+
+interface FfmiSummary {
+  value: number;
+  label: string;
+}
+
+/** FFMI по последней записи, где есть и вес, и % жира (обе величины с одной даты). */
+function ffmiSummary(entries: MeasurementEntry[], heightCm?: number): FfmiSummary | null {
+  if (!finiteMeasure(heightCm)) return null;
+  const usable = entries
+    .filter(
+      (entry) =>
+        finiteMeasure(entry.weightKg) &&
+        typeof entry.bfPercent === 'number' &&
+        Number.isFinite(entry.bfPercent) &&
+        entry.bfPercent > 0 &&
+        entry.bfPercent < 100,
+    )
+    .slice()
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  if (usable.length === 0) return null;
+  const last = usable[usable.length - 1];
+  const value = calcFFMI(last.weightKg as number, heightCm as number, last.bfPercent as number);
+  if (!Number.isFinite(value)) return null;
+  return { value, label: ffmiLabel(value) };
+}
+
+interface GoalEtaSummary {
+  text: string;
+  hint: string;
+}
+
+/**
+ * Прогноз до цели: currentWeight — computeStats(), траектория — projectWeight().
+ * Темп считаем по календарю замеров: (last − first) / days × 7 кг/нед
+ * (computeStats().trend30Day делит на число записей, а не на дни, поэтому на
+ * разреженных замерах даёт неверный масштаб). projectWeight прибавляет
+ * weeklyRate за неделю и ограничен горизонтом 12 недель. Без цели, интервала
+ * ≥ 7 дней или тренда, а также при движении не в сторону цели — прочерк.
+ */
+function goalEtaSummary(entries: MeasurementEntry[], goalWeight?: number): GoalEtaSummary {
+  if (!finiteMeasure(goalWeight)) {
+    return { text: DASH, hint: 'нет данных для прогноза — цель по весу не задана' };
+  }
+  const compEntries: BodyCompEntry[] = entries
+    .filter((entry) => typeof entry.date === 'string' && entry.date.trim().length > 0 && finiteMeasure(entry.weightKg))
+    .map((entry) => {
+      const mapped: BodyCompEntry = { date: entry.date, weightKg: entry.weightKg as number };
+      if (typeof entry.bfPercent === 'number' && Number.isFinite(entry.bfPercent)) {
+        mapped.bodyFatPercent = entry.bfPercent;
+      }
+      return mapped;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const stats = computeStats(compEntries, goalWeight);
+  if (!stats || compEntries.length < 2) {
+    return { text: DASH, hint: 'нет данных для прогноза — нужно минимум два замера веса' };
+  }
+  const firstEntry = compEntries[0];
+  const lastEntry = compEntries[compEntries.length - 1];
+  const days = daysBetweenIso(firstEntry.date, lastEntry.date);
+  if (days == null || days < 7) {
+    return { text: DASH, hint: 'мало данных для прогноза — нужен интервал не меньше недели' };
+  }
+  const current = stats.currentWeight;
+  const atGoal = Math.abs(current - goalWeight) < 1e-9;
+  const crossedGoal =
+    (goalWeight < firstEntry.weightKg && current <= goalWeight) ||
+    (goalWeight > firstEntry.weightKg && current >= goalWeight);
+  if (atGoal || crossedGoal) {
+    return {
+      text: `цель ${fmtNum(goalWeight, 1)} кг — уже достигнута (текущий вес ${fmtNum(current, 1)} кг)`,
+      hint: 'текущий вес совпадает с целью или цель уже пройдена',
+    };
+  }
+  const weeklyRate = ((lastEntry.weightKg - firstEntry.weightKg) / days) * 7;
+  if (!Number.isFinite(weeklyRate) || weeklyRate === 0) {
+    return { text: DASH, hint: 'нет данных для прогноза — тренд веса нулевой' };
+  }
+  const towardGoal = (weeklyRate < 0 && goalWeight < current) || (weeklyRate > 0 && goalWeight > current);
+  if (!towardGoal) {
+    return { text: DASH, hint: 'нет данных для прогноза — тренд веса не в сторону цели' };
+  }
+  const projections = projectWeight(current, weeklyRate, goalWeight);
+  const last = projections[projections.length - 1];
+  const reached = !!last && last.isProjected === false && Math.abs(last.weight - goalWeight) < 1e-9;
+  if (!reached) {
+    const horizon = projections.length - 1;
+    return {
+      text: DASH,
+      hint: `прогноз не построен: за ${horizon} нед при текущем темпе цель не достигается`,
+    };
+  }
+  const weeks = projections.length - 1;
+  return {
+    text: `цель ${fmtNum(goalWeight, 1)} кг — ориентировочно через ${weeks} нед (при текущем темпе)`,
+    hint: 'прогноз — линейная экстраполяция текущего тренда веса из замеров, не гарантия',
+  };
+}
+
 export const MeasurementsDiary: React.FC<MeasurementsDiaryProps> = ({
   entries,
   heightCm,
+  goalWeight,
   onAdd,
   onDelete,
   onExplain,
@@ -617,6 +738,8 @@ export const MeasurementsDiary: React.FC<MeasurementsDiaryProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const trend = weightTrendText(entries);
+  const ffmi = ffmiSummary(entries, heightCm);
+  const eta = goalEtaSummary(entries, goalWeight);
 
   const updateValue = (key: MeasureField, value: string) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -672,6 +795,24 @@ export const MeasurementsDiary: React.FC<MeasurementsDiaryProps> = ({
               <span className="tstudio-weekly-measure-trend-v">{trend}</span>
             </p>
           ) : null}
+
+          <div className="tstudio-weekly-split" role="group" aria-label="FFMI и прогноз до цели">
+            <div className="tstudio-weekly-split-item" data-metric="ffmi">
+              <span className="tstudio-weekly-split-k">FFMI</span>
+              <span className="tstudio-weekly-split-v">{ffmi ? fmtNum(ffmi.value, 1) : DASH}</span>
+              {ffmi ? <span className="tstudio-weekly-split-k">{ffmi.label}</span> : null}
+            </div>
+            <div className="tstudio-weekly-split-item" data-metric="goal-eta">
+              <span className="tstudio-weekly-split-k">Цель по весу</span>
+              <span className="tstudio-weekly-split-v">{eta.text}</span>
+            </div>
+          </div>
+          <p className="tstudio-small tstudio-muted">
+            {ffmi ? 'FFMI — ориентир состава тела, не диагноз' : 'FFMI — нет данных о росте/жире'}
+          </p>
+          <p className="tstudio-small tstudio-muted" data-metric="goal-eta-hint">
+            {eta.hint}
+          </p>
 
           <ul className="tstudio-weekly-measure-list" aria-label="Записи замеров">
             {entries.map((entry, index) => {

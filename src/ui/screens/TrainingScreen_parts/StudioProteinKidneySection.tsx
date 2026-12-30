@@ -26,6 +26,7 @@ import {
 } from '../../../engines/protein-kidney-tolerance.engine';
 import { buildKidneyViewModel, buildKidneyWhatIf } from '../../../engines/studios/kidney-view-model.engine';
 import { KidneyHeatmap, WhatIfSliders } from './StudioKidneyPeriExtras';
+import { ExplainButton } from './StudioExplainSheet';
 import { Note, Worksheet } from './StudioKit';
 
 const TRAININGS: PkTraining[] = ['sedentary', 'recreational', 'resistance', 'athlete'];
@@ -287,6 +288,7 @@ export const StudioProteinKidneySection: React.FC = () => {
           Потолок белка: {viewModel.capGPerDay != null ? `${viewModel.capGPerDay} г/сут` : '—'}
           {viewModel.capGPerKg != null ? ` · ${viewModel.capGPerKg} г/кг` : ''}
         </span>
+        <ExplainButton topic="protein_cap" label="Откуда потолок белка" />
         {viewModel.needsLabs ? (
           <span className="tstudio-status-tag" data-tone="warn">
             нужны анализы для точного потолка
@@ -301,6 +303,9 @@ export const StudioProteinKidneySection: React.FC = () => {
         )}
       </div>
       <Worksheet label="KDIGO-сетка" desc="Ориентир по СКФ × альбуминурии; не диагноз">
+        <div className="tstudio-row" style={{ marginBottom: 4 }}>
+          <ExplainButton topic="kidney_stage" label="Как читается сетка KDIGO" />
+        </div>
         <KidneyHeatmap cells={viewModel.heatmap} />
       </Worksheet>
       <Worksheet label="Что-если" desc="Белок, вода и тренировки против потолка — без новых медпорогов">
