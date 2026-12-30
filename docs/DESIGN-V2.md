@@ -100,12 +100,16 @@ ink-dim/ink-faint ≥ 4.5:1 на bg/поверхностях 1–3; accent и с
 | `HubGrid` / `HubCard` | Хаб-раздел: `HubCard {title, overline?, icon?, reading?, hint?, onClick?, disabled?}`; 2 колонки mobile → auto-fit desktop | `.lx-hub-grid`, `.lx-hub-card*`                    |
 | `LxButton`            | Кнопка pill 44px: `variant: default\|primary\|ghost\|danger`, `size: md\|sm`, `icon`, `iconRight`, `iconOnly` требует `aria-label` (обязателен типом и в dev-runtime) | `.lx-btn*`                                         |
 | `LxBadge`             | Статус-бейдж: `tone`, `plain?`, `icon?`; цветная точка + текст (смысл не только цветом)                                  | `.lx-badge*`                                       |
-| `AppBar`              | Презентационный ContextBar: `title` — контекстная строка (не heading; h1 даёт `ScreenHeader`), `crumbs?`, `overline?`, `onBack?`, `actions?`, `onSearch?`, `searchHint?` (⌘K на Mac / Ctrl K иначе), `onAvatar?`, `avatarText?` | `.lx-bar*`                                         |
+| `AppBar`              | Презентационный ContextBar: `title` — контекстная строка (не heading; h1 даёт `ScreenHeader`), `crumbs?`, `overline?`, `onBack?`, `actions?`, `onSearch?`, `searchHint?` (⌘K на Mac / Ctrl K иначе), `onAvatar?`, `avatarText?`, `avatarBadge?`, `avatarTab?`, `compact?` | `.lx-bar*`                                         |
+| `CommandPalette`      | Командная палитра (UI-W1): портал, `role=dialog`, combobox/listbox с `aria-activedescendant`, ↑/↓ с закольцовыванием, Home/End, Enter, Esc, focus-trap, возврат фокуса. Презентационная: `groups`/`query`/`onQueryChange`/`onPick` (индекс — `nav-palette.ts`) | `.lx-palette*` (стекло `.lx-sheet`)                |
+| `QuickSheet`          | Быстрый лист «＋» (UI-W1) на `GlassSheet`: сетка действий (`data-quick`) + список переходов (`data-quick-link`) | `.lx-qsheet*`                                      |
 
-**Волна UI-W1 (следующая)** добавит оболочку: `Dock`, `Rail`, `CommandPalette`, `QuickSheet`, `nav-registry.ts` и
-переключение `App.tsx` на новую навигацию (5 слотов + «＋»: Сегодня · Тренировка · ＋ · Здоровье · Питание;
-Профиль — аватар в `AppBar`; desktop-web ≥1180 — левый Rail; ⌘K — Command Palette; вторичные экраны — из Quick Sheet).
-`SegmentedRail` уже готов заменить самодельные под-табы на экранах.
+**Волна UI-W1 (сделана, волна 17)** добавила оболочку: `src/ui/nav-registry.ts` (реестр), `src/ui/nav-palette.ts` (индекс
+палитры), `src/ui/shell/AppChrome.tsx` (`AppContextBar` · `AppDock` · `AppSideRail` · `AppOverlays`), `CommandPalette`,
+`QuickSheet`, `src/ui/native/quick-water.ts`, `src/ui/HealthHub.tsx` (+ `health-hub-model.ts`) и переключение `App.tsx` на
+новую навигацию (5 слотов + «＋»: Сегодня · Тренировка · ＋ · Здоровье · Питание; Профиль — аватар в `AppBar`;
+desktop-web ≥1180 — левый Rail; ⌘K — Command Palette; вторичные экраны — из Quick Sheet). `SegmentedRail` готов
+заменить самодельные под-табы на экранах (UI-W3…W5).
 
 ### 3.1. Паттерны экрана (UI-W2…W7)
 
@@ -121,26 +125,49 @@ ink-dim/ink-faint ≥ 4.5:1 на bg/поверхностях 1–3; accent и с
 Правила: один главный акцент на экран; взгляд — заголовок → значение → действие; состояния empty/loading/error
 обязательны; пустые состояния без выдуманных нулей; 44px; клавиатура/ARIA; свет и стекло — на chrome.
 
-## 4. Навигация (целевая модель, UI-W1)
+## 4. Навигация (реализовано в волне 17 / UI-W1)
 
-- **5 слотов дока** (mobile/APK/web-mobile): Сегодня (`home`) · Тренировка (`training`) · **＋** (Quick Sheet) ·
-  Здоровье (хаб: `labs`/`risks`/`pharma`/`support`, 7-я студия «Здоровье» по §6 MASTER-PLAN) · Питание (`nutrition`).
-  Профиль — аватар в правом верхнем углу `AppBar`. Вторичные (Календарь, Заметки, Журнал, Тренер, Статьи, Магазин) —
-  из Quick Sheet и Command Palette; deep links сохраняются.
-- **Desktop web (≥1180px):** левый стеклянный Rail (те же 5 + вторичные + Профиль внизу), сверху `AppBar`.
-  Windows-десктоп (`isDesktopApp()`) остаётся на `DesktopChrome` — не трогаем.
-- **Command Palette (⌘K / Ctrl+K / `/`):** единый индекс (вкладки · зоны/студии/разделы · калькуляторы · упражнения ·
-  действия · недавние) с переходом через `resolveNavTarget` / `resolveStudioTarget`.
-- **Совместимость:** `Tab` union, старые id/алиасы, `NAV_TARGETS`, `data-tab`, `data-badge`, `aria-current`, свайпы,
-  prefetch, бейджи, `he_sup_nav_v1`, `he_studio_nav_v1` — сохраняются. Реестр — `src/ui/nav-registry.ts` (UI-W1).
+- **5 слотов дока** (mobile/APK/web < 1180): Сегодня (`home`) · Тренировка (`training`) · **＋** (Quick Sheet) ·
+  Здоровье (хаб `tab='health'`: 4 карточки-сегмента → легаси-вкладки `labs`/`risks`/`pharma`/`support`) · Питание (`nutrition`).
+  Профиль — аватар в правом верхнем углу `AppBar` (`data-tab="profile"`, бейдж `!` недозаполненного профиля).
+  Вторичные (Календарь, Заметки, Журнал, Тренер, Статьи, Магазин) — из Quick Sheet («＋»: 6 быстрых действий + 7 переходов)
+  и Command Palette; deep links (`NAV_TARGETS`, `resolveNavTarget`, `he_sup_nav_v1`, `he_studio_nav_v1`) сохранены.
+- **Контракт DOM:** пункты дока/рейла — `button[data-tab]` с `data-badge` и `aria-current="page"`; слот «Здоровье»
+  активен и на сегментах (`labs`/`risks`/`pharma`/`support`); бейдж здоровья агрегирует ключи `dockBadge` (сейчас `support`).
+  Маркеры `tools/he-verify/src/apk_markers.rs` перенастроены: `data-tab={item.tab}` / `data-badge={dockBadge(navBadges, item)}` /
+  `aria-current` проверяются в `src/ui/shell/AppChrome.tsx`, в `App.tsx` — `<AppContextBar>`, `<AppDock>`, `<AppOverlays>`,
+  `<NativeOfflinePill>`. Глобальный `<NativeFab>` снят с App (вода вынесена в `src/ui/native/quick-water.ts`; сам компонент
+  и его тесты оставлены до W7-чистки мёртвого CSS).
+- **Desktop web (≥1180px):** левый стеклянный Rail (`nav[data-lx-nav="rail"]`: 4 направления + сегменты здоровья +
+  «Личное»/«Материалы» + Профиль внизу), сверху `AppBar`; док скрыт media-запросом (`html:not(.app-native)`).
+  Windows-десктоп (`isDesktopApp()`) остаётся на `DesktopChrome` — не тронут.
+- **Command Palette (⌘K / Ctrl+K / `/`):** индекс `src/ui/nav-palette.ts` — недавние (`he_nav_recent_v1`), экраны/сегменты,
+  студии (`searchStudioIndex` + EN-поля + frozen «Диагностика»/«Биомеханика»), 16 калькуляторов (алиасы `resolveStudioTarget`),
+  упражнения (`searchExerciseCatalogV2`, RU→EN запросы, сопоставление с каталогом «Лаборатории»), быстрые действия;
+  переходы через `go()` / `resolveStudioTarget` (алиас в `initialSubTab`) и `training-open-tab` (frozen/легаси-режимы;
+  токен отмены при уходе с вкладки). Индекс и каталог v2 (~802 КБ) — в отдельном ленивом чанке
+  `src/ui/shell/AppPalette.tsx` (entry его не тянет; префетч — по наведению/тапу/фокусу «Поиск», первый показ идёт
+  через стеклянный шит «Загрузка поиска…», сбой чанка ловит `PaletteBoundary` с повтором при следующем открытии).
+  Упражнение из палитры: `he_exercise_lab_v1.selectedId` (lab-id) либо `pendingV2Id` — `ExerciseLabMerged` выбирает
+  пару или открывает «Своё упражнение» с заполненными полями, не затирая прежний выбор (при уходе с «Тренировки»
+  `pendingV2Id` снимается). «＋»/действия дают haptics на APK; пилюли ContextBar — тач-цели 44px.
+- **Свайпы APK:** порядок `SWIPE_ORDER` = `home → training → health → nutrition` (по кругу); на вторичных экранах свайп
+  не применяется. Prefetch дедуплицирован общим кэшем `loadScreen(tab)` (один запрос чанка на экран).
+- **Тема/слои:** `.lx-sheet-backdrop` поднят до `z-index: 1350` (выше дока 120 / ContextBar 110 / Rail 115);
+  в светлой теме web добавлен `--accent-gradient` (`#006b45 → #005a3a`), иначе белый `--accent-contrast` наследовал
+  тёмный градиент и давал < 2:1 на активном пункте дока.
+- **Реестр:** `src/ui/nav-registry.ts` — единый источник (destinations, сегменты хаба, вторичные, quick actions,
+  `dockBadge`, `nextSwipeTab`, недавние); `App.tsx` и `AppChrome.tsx` рендерят док/рейл/палитру/Quick Sheet из него.
 
 ## 5. Доступность и запреты
 
 - WCAG AA: 4.5:1 обычный текст, 3:1 крупный/UI; цвет — не единственный носитель смысла.
 - 44×44px тач-цели; `:focus-visible` видим во всех темах; `aria-*`/roving focus; `prefers-reduced-motion`.
 - APK: без нативных `<select>`, `<input type="checkbox">`, `window.confirm`, `a.download`, `window.open`,
-  `navigator.clipboard.writeText`; экспорт — через `apk-share`; `<HeroImg`/`<NativeFab`/`<NativeOfflinePill` — сохраняются
-  до осознанного обновления `apk_markers.rs` в UI-W1.
+  `navigator.clipboard.writeText`; экспорт — через `apk-share`; `<HeroImg`/`<NativeOfflinePill` — сохраняются;
+  маркеры оболочки (`App.tsx`: `<AppContextBar>`, `<AppDock>`, `<AppOverlays>`, `<NativeOfflinePill>`; `AppChrome.tsx`:
+  `data-tab={item.tab}`, `data-badge={dockBadge(navBadges, item)}`, `aria-current`) осознанно обновлены в `apk_markers.rs`
+  (волна 17); `<NativeFab>` снят с App — «＋» стал центральным слотом дока → Quick Sheet.
 - Не трогать: `Biomechanics*`, `src/engines/biomechanics/**`, `src/engines/cv/**`, `public/mediapipe|models|biomechanics`;
   Windows-десктоп (`desktop/**`, `src/ui/desktop/**`, `src/styles-desktop.css`, `isDesktopApp()`-ветки, `core/desktop-*`);
   движки/расчёты/пороги; ключи `localStorage`; экспортные контракты; `data-*`-хуки без осознанного обновления тестов.
@@ -150,24 +177,25 @@ ink-dim/ink-faint ≥ 4.5:1 на bg/поверхностях 1–3; accent и с
 
 ## 6. QA и контраст-аудит (скрипты вне репозитория, `%TEMP%\opencode\`)
 
-Скрипты волны 16 (общие для всех UI-волн; перезапуск после каждого `vite build`):
+Скрипты волны 17 (в `%TEMP%\opencode\`, перезапуск после каждого `vite build`; используют `playwright` из `node_modules`):
 
 | Скрипт                              | Что делает                                                                                     | Запуск                                                                 |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `app-qa.mjs` (+ `app-qa-lib.mjs`)   | Все 14 экранов × 2 вьюпорта (390×844, 1440×900) × темы: скриншоты, overflow, NaN/undefined, pageErrors/console | `QA_PLATFORM=web node app-qa.mjs` (порт 4215); для APK-тем — сборка `VITE_APP_PLATFORM=native` и `QA_PLATFORM=native` (порт 4216) |
-| `app-contrast.mjs`                  | Контраст WCAG AA (композит alpha, слои фона предков, крупный текст 3:1) + микрошрифт < 9px на всех экранах | `QA_PLATFORM=web node app-contrast.mjs` (порт 4217); native — 4218      |
+| `qa.mjs` (+ `qa-lib.mjs`)            | 15 экранов × 2 вьюпорта (390×844, 1440×900) × темы: скриншоты, overflow, NaN/undefined, pageErrors/console, видимость дока/рейла/ContextBar + клавиатура палитры (Ctrl+K, «/», ↑↓, Enter, Esc) и Quick Sheet | `QA_PLATFORM=web QA_DIST=dist node qa.mjs` (порт 4215); APK-темы — сборка `VITE_APP_PLATFORM=native ... --outDir dist-native` и `QA_PLATFORM=native QA_DIST=dist-native node qa.mjs` (порт 4216) |
+| `contrast.mjs`                       | Контраст WCAG AA (композит alpha, слои фона предков, градиент — худшая пара, крупный текст 3:1), микрошрифт < 9px; отдельно счёт `.lx-*` | `QA_PLATFORM=web node contrast.mjs` (порт 4217); native — 4218           |
 
-Экраны: `home`, `training`, `nutrition`, `labs`, `risks`, `pharma`, `support`, `profile`, `marketplace`, `articles`,
-`calendar`, `notes`, `journal`, `coach`. Темы: web — `dark`/`light` (`data-theme`); native — `dark`/`amoled`/`light`
-(`class="app-native"` + `data-apk-theme`, сборка с `VITE_APP_PLATFORM=native`, чтобы загрузился `styles-native.css`).
-Скриншоты и `report.json` — только в `%TEMP%\opencode\` (не в репозитории).
+Экраны: `home`, `training`, `health` (хаб), `nutrition`, `labs`, `risks`, `pharma`, `support`, `profile`, `marketplace`,
+`articles`, `calendar`, `notes`, `journal`, `coach`. Навигация в QA — по новой оболочке: док/рейл (`data-lx-nav`),
+хаб → карточки `[data-screen="health"] [data-tab]`, Профиль — `.lx-bar__avatar`, вторичные — Quick Sheet
+`[data-quick-link]`. Темы: web — `dark`/`light` (`data-theme`); native — `dark`/`amoled`/`light` (`html.app-native` +
+`data-apk-theme`). Скриншоты и `report.json` — только в `%TEMP%\opencode\` (не в репозитории).
 
 ## 7. Волны UI (карта работ)
 
 | Волна    | Содержание                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------- |
 | UI-W0    | ✅ Токены v2 (4 темы), kit (`Icon` + 8 примитивов), QA/контраст-скрипты на всё приложение, этот документ |
-| UI-W1    | `nav-registry.ts`, App shell: Dock/Rail/AppBar/CommandPalette/QuickSheet, шелл «Здоровье», тесты навигации |
+| UI-W1    | ✅ `nav-registry.ts`, `nav-palette.ts`, App shell: ContextBar/док 5 слотов/Rail ≥1180/CommandPalette/QuickSheet, хаб «Здоровье», свайпы/бейджи/prefetch, тесты навигации (волна 17, `docs/UI-V2-WAVE17-REPORT-2026-12-31.md`) |
 | UI-W2    | Сегодня · Профиль · вторичные (Календарь/Заметки/Журнал/Тренер/Статьи/Магазин)                          |
 | UI-W3    | Тренировка: hero/зоны/студии, Library/Diary/Execution/ExerciseLab/Timers + V-06 (`VBTCalcTab`)          |
 | UI-W4    | Питание: 25 вкладок → 4 секции + `SegmentedRail`, Diary/AddFood, рецепты/план/аналитика, S-03           |
@@ -184,6 +212,6 @@ ink-dim/ink-faint ≥ 4.5:1 на bg/поверхностях 1–3; accent и с
    оверлеи — `GlassSheet`; действия — `LxButton`; статусы — `LxBadge`; иконки — `Icon` (не эмодзи).
 3. Стекло/aurora — только на chrome-слоях; контент — solid/tinted. Не более 2 размытых слоёв.
 4. Проверьте: `npm run type-check`, профильные vitest, `npm run verify:apk-design`, `npx prettier --check` изменённых
-   clean-файлов, `vite build`, затем `app-qa.mjs` и `app-contrast.mjs` (0 новых находок; цель волны — 0 на затронутых поверхностях).
+   clean-файлов, `vite build`, затем `qa.mjs` и `contrast.mjs` (0 новых находок; цель волны — 0 на затронутых поверхностях).
 5. Тесты-сторожа, читающие CSS (`shared-contrast`, `apk-top-pack`, `profile-token-contrast`, `athletic-design-guards`,
    `design-tokens-v2` и др.), обновляйте осознанно: проверки не удаляются, только перенастраиваются на новые значения/классы.
