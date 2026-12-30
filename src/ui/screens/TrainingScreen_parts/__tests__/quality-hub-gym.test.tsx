@@ -42,7 +42,7 @@ describe('QualityHub — Worksheet «Зал и инвентарь» (X-09)', () 
       'Оборудование: barbell, dumbbells, machines',
     );
     expect(container.textContent).toContain(
-      'аудит оборудования появится, когда движок качества получит список оборудования',
+      'Оборудование зала учитывается в аудите v2 ниже; пустой профиль оборудования не даёт ложных ошибок',
     );
     expect(screen.getByRole('button', { name: 'Зал и инвентарь' })).not.toBeDisabled();
   });

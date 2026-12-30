@@ -20,6 +20,7 @@ import {
 } from './StudioVolumeExtras';
 import { ExplainSheet } from './StudioExplainSheet';
 import { StudioBodyMapStage } from './StudioBodyMapStage';
+import { StudioTonnageAnalyticsCard } from './StudioTonnageAnalyticsCard';
 import { PlatformExtrasSection } from './StudioPlatformExtras';
 import { ProgramCompare } from './StudioQualityExtras';
 import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
@@ -461,6 +462,8 @@ export const VolumeHub: React.FC<{
           />
         )}
       </Worksheet>
+
+      {mode !== 'plates' ? <StudioTonnageAnalyticsCard /> : null}
 
       <div className="tstudio-actionrow">
         {mode !== 'volume' && (

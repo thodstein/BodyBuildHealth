@@ -1,10 +1,22 @@
 import React from 'react';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
+
+vi.mock('../../../../core/native-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/native-bridge')>();
+  return {
+    ...actual,
+    scheduleLocalNotificationAt: vi.fn(),
+    cancelLocalNotification: vi.fn(),
+  };
+});
+
+import { cancelLocalNotification, scheduleLocalNotificationAt } from '../../../../core/native-bridge';
 import {
   JointDiarySheet,
   JointReportActions,
   ProtocolCard,
+  ProtocolLibrarySection,
   TestBatteryTable,
   type JointProtocol,
   type JointSymptomDraft,
@@ -12,12 +24,23 @@ import {
 } from '../StudioJointsExtras';
 import { PainResponseCard } from '../StudioPainResponseCard';
 import { getPlannerApply } from '../planner-bridge';
+import { applyBridgePayloadDispatch, type BridgeCtx } from '../planner-bridge-handlers';
+import { createBlank } from '../../../../engines/user-program/program-store';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import { PAIN_RESPONSE_KEY } from '../../../../engines/studios/pain-response.engine';
 import {
   JOINT_SYMPTOM_DISCLAIMER_RU,
   JOINT_SYMPTOM_LOG_KEY,
 } from '../../../../engines/studios/joint-symptom-log.engine';
+import {
+  PROTOCOL_JOURNAL_KEY,
+  PROTOCOL_LIBRARY,
+  buildWeeklyProtocolPlan,
+} from '../../../../engines/studios/protocol-scheduler.engine';
+import {
+  PROTOCOL_REMINDER_IDS_KEY,
+  PROTOCOL_REMINDER_PREFS_KEY,
+} from '../../../../engines/studios/protocol-reminders.engine';
 import type { GymProfile } from '../../../../engines/gym-profile.engine';
 
 afterEach(() => {
@@ -688,5 +711,339 @@ describe('PainResponseCard — pain-contingent авторегуляция и з�
     expect(localStorage.getItem('he_planner_apply')).toBe(PREV);
     expect(JSON.parse(localStorage.getItem(PAIN_RESPONSE_KEY) || 'null').applied).toEqual([]);
     expect(screen.getAllByRole('button', { name: 'Применить' })).toHaveLength(1);
+  });
+});
+
+/* ── ProtocolCard: медиа упражнений (J-02) ───────────────────────────── */
+
+describe('ProtocolCard — медиа упражнений (J-02)', () => {
+  it('catalogId рендерит ExerciseMedia, без catalogId — «—»; таблица остаётся доступной', () => {
+    const withMedia: JointProtocol = {
+      ...PROTOCOL,
+      exercises: [
+        { name: 'Ягодичный мост', sets: 2, reps: '12', catalogId: 'glute_bridge' },
+        { name: 'Изометрия квадрицепса', sets: 3, reps: '10–12' },
+      ],
+    };
+    const { container } = render(<ProtocolCard protocol={withMedia} />);
+    expect(screen.getByRole('table', { name: 'Упражнения протокола: Базовый протокол колена' })).toBeInTheDocument();
+    expect(container.querySelector('[data-bb="exercise-media"][data-ex-id="glute_bridge"]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-bb="exercise-media"]')).toHaveLength(1);
+    expect(screen.getByText('Медиа')).toBeInTheDocument();
+  });
+});
+
+/* ── ProtocolCard: напоминания (J-02) ─────────────────────────────────── */
+
+describe('ProtocolCard — напоминания (J-02)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(scheduleLocalNotificationAt).mockReset().mockResolvedValue(true);
+    vi.mocked(cancelLocalNotification).mockReset().mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('«Напоминать»: aria-pressed переключается, префы и id сохраняются, статус содержит число', async () => {
+    render(<ProtocolCard protocol={PROTOCOL} />);
+    const btn = screen.getByRole('button', { name: 'Напоминать' });
+    expect(btn).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute('aria-pressed', 'true'));
+
+    const saved = JSON.parse(localStorage.getItem(PROTOCOL_REMINDER_PREFS_KEY) || 'null');
+    expect(saved).toMatchObject({
+      version: 1,
+      enabled: true,
+      time: '09:00',
+      protocolIds: ['knee-basic'],
+      quietAware: true,
+    });
+    const status = await screen.findByRole('status');
+    await waitFor(() => expect(status.textContent).toMatch(/Напоминания: \d+ запланировано/));
+    const scheduled = vi.mocked(scheduleLocalNotificationAt).mock.calls.length;
+    expect(scheduled).toBeGreaterThan(0);
+    expect(status.textContent).toContain(`Напоминания: ${scheduled} запланировано`);
+    const ids = JSON.parse(localStorage.getItem(PROTOCOL_REMINDER_IDS_KEY) || '[]');
+    expect(ids).toHaveLength(scheduled);
+
+    // Выключение: снимает прежние id и честно пишет «выключены»
+    await waitFor(() => expect(btn).not.toBeDisabled());
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute('aria-pressed', 'false'));
+    const offPrefs = JSON.parse(localStorage.getItem(PROTOCOL_REMINDER_PREFS_KEY) || 'null');
+    expect(offPrefs).toMatchObject({ enabled: false, protocolIds: [] });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Напоминания выключены'));
+    expect(vi.mocked(cancelLocalNotification).mock.calls.length).toBe(scheduled);
+  });
+
+  it('отказ хранилища: статус-ошибка, переключатель не меняется, уведомления не ставятся', async () => {
+    const original = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === PROTOCOL_REMINDER_PREFS_KEY) throw new Error('QuotaExceededError');
+      original(key, value);
+    });
+    render(<ProtocolCard protocol={PROTOCOL} />);
+    const btn = screen.getByRole('button', { name: 'Напоминать' });
+    fireEvent.click(btn);
+    vi.restoreAllMocks();
+    expect(btn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить настройки напоминаний');
+    expect(scheduleLocalNotificationAt).not.toHaveBeenCalled();
+  });
+
+  it('платформа не поддерживает уведомления: статус честно «не запланированы», а не успех', async () => {
+    vi.mocked(scheduleLocalNotificationAt).mockResolvedValue(false);
+    render(<ProtocolCard protocol={PROTOCOL} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Напоминать' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Напоминания не запланированы'));
+    expect(JSON.parse(localStorage.getItem(PROTOCOL_REMINDER_IDS_KEY) || 'null')).toEqual([]);
+  });
+});
+
+/* ── ProtocolLibrarySection: фильтры, журнал, план недели (J-02) ──────── */
+
+function protocolCardEl(title: string): HTMLElement {
+  const article = screen.getByRole('heading', { level: 3, name: title }).closest('article');
+  expect(article).toBeTruthy();
+  return article as HTMLElement;
+}
+
+function cardsCount(container: HTMLElement): number {
+  return container.querySelectorAll('.tstudio-joints-protocol').length;
+}
+
+describe('ProtocolLibrarySection — библиотека протоколов (J-02)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    delete (window as unknown as { __planner_source?: unknown }).__planner_source;
+    vi.mocked(scheduleLocalNotificationAt).mockReset().mockResolvedValue(true);
+    vi.mocked(cancelLocalNotification).mockReset().mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    delete (window as unknown as { __planner_source?: unknown }).__planner_source;
+  });
+
+  it('Worksheet «Протоколы»; по умолчанию — только текущий сустав; «Все суставы» — 10 карточек', () => {
+    const { container } = render(<ProtocolLibrarySection joint="knee" />);
+    expect(screen.getByText('Протоколы')).toBeInTheDocument();
+    expect(
+      screen.getByText('Прехаб и мобильность: медиа, sets/reps/tempo/частота, план недели, журнал и напоминания'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Колено' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Все суставы' })).toHaveAttribute('aria-pressed', 'false');
+    expect(cardsCount(container)).toBe(2);
+    expect(screen.getByRole('heading', { level: 3, name: 'Колено: контроль трекинга и прехаб' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Плечо: прехаб ротаторов и лопаток' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Все суставы' }));
+    expect(screen.getByRole('button', { name: 'Все суставы' })).toHaveAttribute('aria-pressed', 'true');
+    expect(cardsCount(container)).toBe(PROTOCOL_LIBRARY.length);
+    expect(cardsCount(container)).toBe(10);
+    expect(screen.getByRole('heading', { level: 3, name: 'Плечо: прехаб ротаторов и лопаток' })).toBeInTheDocument();
+  });
+
+  it('фильтры цели и уровня; пустой результат — «Нет протоколов под фильтр»', () => {
+    const { container } = render(<ProtocolLibrarySection joint="knee" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Все суставы' }));
+    const goalGroup = screen.getByRole('group', { name: 'Цель' });
+    const levelGroup = screen.getByRole('group', { name: 'Уровень' });
+
+    fireEvent.click(within(goalGroup).getByRole('button', { name: 'Прехаб' }));
+    expect(within(goalGroup).getByRole('button', { name: 'Прехаб' })).toHaveAttribute('aria-pressed', 'true');
+    expect(cardsCount(container)).toBe(3);
+
+    fireEvent.click(within(goalGroup).getByRole('button', { name: 'Реабилитация' }));
+    expect(cardsCount(container)).toBe(1);
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Колено: щадящие изометрии (реабилитационный режим)' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(goalGroup).getByRole('button', { name: 'Мобильность' }));
+    expect(cardsCount(container)).toBe(6);
+    fireEvent.click(within(levelGroup).getByRole('button', { name: 'Средний' }));
+    expect(cardsCount(container)).toBe(0);
+    expect(screen.getByText('Нет протоколов под фильтр')).toBeInTheDocument();
+
+    fireEvent.click(within(goalGroup).getByRole('button', { name: 'Все' }));
+    expect(cardsCount(container)).toBe(1);
+    expect(screen.getByRole('heading', { level: 3, name: 'Колено: контроль трекинга и прехаб' })).toBeInTheDocument();
+  });
+
+  it('«Отметить выполнено» пишет в журнал и блокирует повтор на сегодня', () => {
+    render(<ProtocolLibrarySection joint="knee" />);
+    const card = protocolCardEl('Колено: контроль трекинга и прехаб');
+    fireEvent.click(within(card).getByRole('button', { name: 'Отметить выполнено' }));
+
+    const journal = JSON.parse(localStorage.getItem(PROTOCOL_JOURNAL_KEY) || '[]');
+    expect(journal).toEqual([{ date: localIsoDate(), protocolId: 'knee_control_prehab', done: true }]);
+    const doneBtn = within(card).getByRole('button', { name: 'Выполнено сегодня' });
+    expect(doneBtn).toBeDisabled();
+    expect(within(card).getByText(/Выполнение: 1 из 12/)).toBeInTheDocument();
+  });
+
+  it('«В план недели» (ПЛ-трек): корректный limiter-payload с упражнениями на даты и честный статус', () => {
+    localStorage.setItem('he_training_planning_track', 'pl');
+    render(<ProtocolLibrarySection joint="knee" />);
+    const card = protocolCardEl('Колено: контроль трекинга и прехаб');
+    fireEvent.click(within(card).getByRole('button', { name: 'В план недели' }));
+
+    const payload = getPlannerApply();
+    expect(payload?.kind).toBe('limiter');
+    expect(payload?.label).toBe('Протокол «Колено: контроль трекинга и прехаб»: 4 упр. на 3 дн.');
+    const data = payload?.data as {
+      limiterExerciseMap: Record<string, string[]>;
+      limiterProtocolMap: Record<
+        string,
+        { protocol: { sets: number; reps: number; pct: number; rir: number; holdSec?: number }; category: string }
+      >;
+      limiterDayMap: Record<string, number[]>;
+    };
+    const protocol = PROTOCOL_LIBRARY.find((p) => p.id === 'knee_control_prehab')!;
+    const expectedDates = buildWeeklyProtocolPlan([protocol.id])
+      .filter((d) => d.protocolIds.includes(protocol.id))
+      .map((d) => d.date);
+    expect(expectedDates).toHaveLength(3);
+
+    const keys = Object.keys(data.limiterExerciseMap);
+    expect(keys).toHaveLength(4 * 3);
+    const names = protocol.exercises.map((e) => e.name);
+    for (const key of keys) {
+      expect(key.startsWith('knee|protocol|knee_control_prehab|')).toBe(true);
+      const date = key.split('|').pop()!;
+      expect(expectedDates).toContain(date);
+      expect(data.limiterExerciseMap[key]).toHaveLength(1);
+      expect(names).toContain(data.limiterExerciseMap[key][0]);
+      expect(data.limiterProtocolMap[key]).toBeTruthy();
+      expect(data.limiterProtocolMap[key].category).toBe('protocol');
+      expect(data.limiterProtocolMap[key].protocol.pct).toBe(0);
+      expect(data.limiterProtocolMap[key].protocol.sets).toBeGreaterThanOrEqual(2);
+      expect(data.limiterProtocolMap[key].protocol.reps).toBeGreaterThanOrEqual(1);
+      expect(data.limiterDayMap[key]).toHaveLength(1);
+      expect(data.limiterDayMap[key][0]).toBeGreaterThanOrEqual(1);
+      expect(data.limiterDayMap[key][0]).toBeLessThanOrEqual(7);
+    }
+    const wallKeys = keys.filter((k) => data.limiterExerciseMap[k][0] === 'Изометрия у стены (wall sit)');
+    expect(wallKeys).toHaveLength(3);
+    expect(data.limiterProtocolMap[wallKeys[0]].protocol).toMatchObject({ sets: 3, reps: 1, holdSec: 20, pct: 0 });
+
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('data-tone')).toBe('ok');
+    expect(status.textContent).toContain('Запрос в план отправлен: 3 дн. × 4 упр. на 1 нед.');
+    expect(status.textContent).toContain('подтвердите применение в баннере ПЛ-планировщика');
+    expect(status.textContent).toContain('в ББ-плане мост упражнения не добавляет');
+  });
+
+  it('payload «В план недели» реально распределяет упражнения протокола по всем 3 дням custom-ПЛ', () => {
+    localStorage.setItem('he_training_planning_track', 'pl');
+    render(<ProtocolLibrarySection joint="knee" />);
+    fireEvent.click(
+      within(protocolCardEl('Колено: контроль трекинга и прехаб')).getByRole('button', { name: 'В план недели' }),
+    );
+    const payload = getPlannerApply()!;
+    expect(payload).toBeTruthy();
+
+    const onChange = vi.fn();
+    const showToast = vi.fn();
+    const ctx: BridgeCtx = {
+      program: createBlank('pl'),
+      dir: 'pl',
+      update: vi.fn(),
+      onChange,
+      showToast,
+      tprofile: {} as BridgeCtx['tprofile'],
+    };
+    expect(applyBridgePayloadDispatch(payload, ctx)).toBe(true);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const patched = onChange.mock.calls[0][0];
+    const days = patched.pl.customWeeks[0].days as Array<{ exercises: { name: string; sets: any[] }[] }>;
+    expect(days).toHaveLength(3);
+    const protocol = PROTOCOL_LIBRARY.find((p) => p.id === 'knee_control_prehab')!;
+    const expectedNames = protocol.exercises.map((ex) => ex.name);
+    // Все 3 дня недели получили весь протокол (раньше 3-й день терялся клампом dayMap).
+    for (const day of days) {
+      const names = day.exercises.map((e) => e.name).filter(Boolean);
+      for (const exName of expectedNames) {
+        expect(names.filter((n) => n === exName)).toHaveLength(1);
+      }
+    }
+    // Изометрия у стены: holdSec → reps=1, 3 подхода, вес тела (pct=0)
+    const wall = days.flatMap((d) => d.exercises).find((e) => e.name === 'Изометрия у стены (wall sit)');
+    expect(wall).toBeTruthy();
+    expect(wall!.sets[0]).toMatchObject({ sets: 3, reps: 1, pct: 0, rir: 2 });
+    // 3 даты × 4 упражнения = 12 реально добавленных
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('добавлено упражнений — 12'));
+  });
+
+  it('«В план недели» в ББ-треке: честный отказ «Не применено», payload не пишется', () => {
+    localStorage.setItem('he_training_planning_track', 'bb');
+    render(<ProtocolLibrarySection joint="knee" />);
+    fireEvent.click(
+      within(protocolCardEl('Колено: контроль трекинга и прехаб')).getByRole('button', { name: 'В план недели' }),
+    );
+
+    expect(localStorage.getItem('he_planner_apply')).toBeNull();
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('data-tone')).toBe('error');
+    expect(status.textContent).toContain('Не применено');
+    expect(status.textContent).toContain('ББ-плане');
+    expect(status.textContent).not.toMatch(/^Запрос в план отправлен/);
+  });
+
+  it('иной планировщик (arm): честный отказ без записи payload', () => {
+    localStorage.setItem('he_training_planning_track', 'arm');
+    render(<ProtocolLibrarySection joint="knee" />);
+    fireEvent.click(
+      within(protocolCardEl('Колено: контроль трекинга и прехаб')).getByRole('button', { name: 'В план недели' }),
+    );
+    expect(localStorage.getItem('he_planner_apply')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Не применено');
+  });
+
+  it('сбой записи he_planner_apply: честная ошибка «не применено», без ложного успеха', () => {
+    localStorage.setItem('he_training_planning_track', 'pl');
+    const original = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_planner_apply') throw new Error('QuotaExceededError');
+      original(key, value);
+    });
+    render(<ProtocolLibrarySection joint="knee" />);
+    fireEvent.click(
+      within(protocolCardEl('Колено: контроль трекинга и прехаб')).getByRole('button', { name: 'В план недели' }),
+    );
+    vi.restoreAllMocks();
+
+    expect(localStorage.getItem('he_planner_apply')).toBeNull();
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('data-tone')).toBe('error');
+    expect(status.textContent).toContain('Не удалось сохранить запрос в план');
+    expect(status.textContent).toContain('не применено');
+  });
+
+  it('«Отметить выполнено»: отказ хранилища → статус-ошибка, журнал не записан, кнопка активна', () => {
+    const original = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === PROTOCOL_JOURNAL_KEY) throw new Error('QuotaExceededError');
+      original(key, value);
+    });
+    try {
+      render(<ProtocolLibrarySection joint="knee" />);
+      const card = protocolCardEl('Колено: контроль трекинга и прехаб');
+      fireEvent.click(within(card).getByRole('button', { name: 'Отметить выполнено' }));
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(localStorage.getItem(PROTOCOL_JOURNAL_KEY)).toBeNull();
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('data-tone')).toBe('error');
+    expect(status.textContent).toContain('Не удалось сохранить отметку выполнения');
+    const card = protocolCardEl('Колено: контроль трекинга и прехаб');
+    expect(within(card).getByRole('button', { name: 'Отметить выполнено' })).not.toBeDisabled();
   });
 });

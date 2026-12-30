@@ -15,6 +15,7 @@ import {
 } from '../../../engines/weekly-digest.engine';
 import { copyOrShareText, shareOutcomeLabel, type ApkShareOutcome } from '../../../core/apk-share';
 import { cancelLocalNotification, scheduleLocalNotificationAt } from '../../../core/native-bridge';
+import { NOTIFY_PREFS_KEY, loadFeatureNotifyPrefs, shiftTimeOutOfQuietHours } from '../../../core/notifications';
 import { formatTonnage, formatWeightDelta, getProfileUnits, type ProfileUnits } from '../../../core/profile-units';
 import { ACCENT, diaryCard, diaryStyles } from './diary-tokens';
 import { buildPeriodShareData, exportShareCardPng } from './workout-share-card';
@@ -30,6 +31,27 @@ function readEnabled(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Ближайший понедельник 09:00 с учётом тихих часов (Профиль → Настройки → Напоминания). */
+function nextDigestScheduleMs(): number {
+  const baseMs = nextWeeklyDigestAt(new Date(), 9).getTime();
+  const quiet = loadFeatureNotifyPrefs();
+  return shiftTimeOutOfQuietHours(baseMs, quiet, Date.now());
+}
+
+function hmOf(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+const WEEKDAY_SHORT_RU = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'] as const;
+
+/** Подпись фактического срабатывания: «пн 09:00», а после сдвига из тихих часов — «вт 08:00». */
+function scheduleLabel(ms: number): string {
+  const d = new Date(ms);
+  const weekday = WEEKDAY_SHORT_RU[d.getDay()] ?? '';
+  return weekday ? `${weekday} ${hmOf(ms)}` : hmOf(ms);
 }
 
 /** Текст для шаринга/уведомления: метрика — как в движке, империал — тоннаж в lb. */
@@ -79,17 +101,33 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
   const [notifyEnabled, setNotifyEnabled] = useState(false);
   const [notifyMsg, setNotifyMsg] = useState<string | null>(null);
   const [notifyBusy, setNotifyBusy] = useState(false);
+  const [quietRev, setQuietRev] = useState(0);
 
   useEffect(() => {
     setNotifyEnabled(readEnabled());
+  }, []);
+
+  // Тихие часы живут в he_notify_prefs_v1 и меняются в Профиле без ремаунта карточки:
+  // storage/focus пересчитывают расписание и подпись времени.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const bump = () => setQuietRev((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === NOTIFY_PREFS_KEY) bump();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', bump);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', bump);
+    };
   }, []);
 
   // Если напоминание включено — держим ближайший понедельник 09:00 запланированным.
   useEffect(() => {
     if (!notifyEnabled || typeof window === 'undefined') return;
     let cancelled = false;
-    const next = nextWeeklyDigestAt(new Date(), 9);
-    const nextMs = next.getTime();
+    const nextMs = nextDigestScheduleMs();
     let stored = '';
     try {
       stored = localStorage.getItem(DIGEST_SCHEDULED_KEY) || '';
@@ -121,7 +159,7 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [notifyEnabled, digest, units]);
+  }, [notifyEnabled, digest, units, quietRev]);
 
   const share = async () => {
     const outcome = await copyOrShareText(digestShareText(digest, units), 'Неделя в цифрах');
@@ -158,7 +196,7 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
         }
         setNotifyMsg('Напоминание выключено');
       } else {
-        const nextMs = nextWeeklyDigestAt(new Date(), 9).getTime();
+        const nextMs = nextDigestScheduleMs();
         const ok = await scheduleLocalNotificationAt(
           DIGEST_NOTIF_ID,
           'Неделя в цифрах',
@@ -173,7 +211,7 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
           } catch {
             /* ignore */
           }
-          setNotifyMsg('Напомним в понедельник в 09:00');
+          setNotifyMsg(`Напомним ${scheduleLabel(nextMs)}`);
         } else {
           setNotifyMsg('Не удалось поставить — напоминания доступны в APK');
         }
@@ -383,7 +421,9 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          {notifyEnabled ? '🔔 Напомним в пн 09:00' : '🔔 Напомнить в пн'}
+          {notifyEnabled
+            ? `🔔 Напомним ${scheduleLabel(nextDigestScheduleMs())}`
+            : `🔔 Напомнить ${scheduleLabel(nextDigestScheduleMs())}`}
         </button>
       </div>
       {notifyMsg && (

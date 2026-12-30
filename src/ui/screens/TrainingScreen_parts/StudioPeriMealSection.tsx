@@ -31,6 +31,7 @@ import { addMealEntryV2 } from '../NutritionScreen_parts/diary-storage-v2';
 import { toastStore } from '../../../core/toast';
 import { ActionRow, EmptyState, MetricFigure, Note, StatusTag, Stepper, Worksheet } from './StudioKit';
 import { PeriMealSuggestions } from './StudioKidneyPeriExtras';
+import { FoodQuickAddSheet } from './FoodQuickAddSheet';
 
 type PeriIntensity = 'low' | 'medium' | 'high';
 
@@ -419,6 +420,13 @@ export const StudioPeriMealSection: React.FC<{ focus?: string }> = ({ focus }) =
             — нет данных о длительности/тоннаже сессии.
           </p>
         )}
+      </Worksheet>
+
+      <Worksheet
+        label="Быстрый ввод еды"
+        desc="Текст «2 яйца, банан…», «как вчера», «обычно вместе», повтор недавнего — запись в дневник питания за сегодня; штрихкод/OFF — в дневнике"
+      >
+        <FoodQuickAddSheet />
       </Worksheet>
 
       {(electrolyte || caffeine) && (

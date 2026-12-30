@@ -101,6 +101,8 @@ import {
   MhEmaChart,
   MhRename,
 } from './metabolic-hub.parts';
+import { ExplainButton } from '../TrainingScreen_parts/StudioExplainSheet';
+import { StudioMetabolicWhatIfCard } from '../TrainingScreen_parts/StudioMetabolicWhatIfCard';
 
 const CARD: React.CSSProperties = MH_CARD;
 
@@ -5881,6 +5883,9 @@ export const MetabolicHub: React.FC = () => {
         )}
       </MhSection>
 
+      {/* R-08: what-if — те же формулы движка с изменёнными входами и Δ; база EA/LBM — от дневника, как в хабе */}
+      <StudioMetabolicWhatIfCard input={input} intakeKcal={diaryAvgKcal} />
+
       {/* Селектор калькуляторов: в потоке (Athletic Precision — без плавающих шапок) */}
       <div
         ref={resultsRef}
@@ -5996,6 +6001,9 @@ export const MetabolicHub: React.FC = () => {
               {active.label} · {active.desc}
             </div>
             <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>{active.hint}</div>
+          </div>
+          <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
+            <ExplainButton topic={`metabolic_${active.m}`} />
           </div>
         </div>
         <div id="mh-mode-body" style={{ padding: 12 }}>

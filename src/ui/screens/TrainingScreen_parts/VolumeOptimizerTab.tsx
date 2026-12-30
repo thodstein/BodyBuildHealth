@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import { EXERCISE_CATALOG, getExerciseById } from '../../../core/exercise-catalog';
 import type { Exercise } from '../../../core/types';
 import {
@@ -53,6 +53,8 @@ import {
   PerMuscleList,
   VolumeConveyorCard,
 } from './volume-optimizer-parts';
+import { LedgerTable, type LedgerColumn } from './StudioKit';
+import { SfrSwapCard } from './StudioSfrSwapCard';
 import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 
@@ -75,16 +77,6 @@ const CARD: React.CSSProperties = {
   padding: 12,
   border: '1px solid rgba(255,255,255,0.05)',
 };
-const BADGE = (color: string): React.CSSProperties => ({
-  display: 'inline-block',
-  padding: '2px 8px',
-  borderRadius: 4,
-  fontSize: 10,
-  fontWeight: 700,
-  color: '#000',
-  background: color,
-});
-
 const MUSCLE_RU: Record<string, string> = {
   chest: 'Грудь',
   back: 'Спина',
@@ -115,6 +107,145 @@ function muscleRu(en: string): string {
 }
 
 const SFR_TIER_COLOR: Record<string, string> = { S: '#22c55e', A: '#00e68a', B: '#f59e0b', C: '#ef4444' };
+
+// L-V1: числовая ячейка журнала — inline-редактирование с черновиком (пустое/NaN не попадают в rows).
+const CELL_IN: React.CSSProperties = {
+  background: 'var(--surface-2, #18181b)',
+  color: 'var(--text, #fff)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 8,
+  padding: '6px 4px',
+  width: 58,
+  minWidth: 44,
+  minHeight: 44,
+  boxSizing: 'border-box' as const,
+  fontSize: 12,
+  fontWeight: 600,
+  textAlign: 'center' as const,
+};
+
+interface NumberCellProps {
+  label: string;
+  field: string;
+  value: number | undefined;
+  onCommit: (v: number | undefined, opts?: { firstInSession?: boolean }) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  integer?: boolean;
+  optional?: boolean;
+  placeholder?: string;
+}
+
+function sameRowContent(a: ProExerciseRow[], b: ProExerciseRow[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i] as unknown as Record<string, unknown>;
+    const y = b[i] as unknown as Record<string, unknown>;
+    const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
+    for (const k of keys) {
+      if (!Object.is(x[k], y[k])) return false;
+    }
+  }
+  return true;
+}
+
+function parseCellDraft(
+  raw: string,
+  opts: { min?: number; max?: number; integer?: boolean; optional?: boolean },
+): number | undefined {
+  if (raw.trim() === '') return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return undefined;
+  if (opts.optional && ((opts.min !== undefined && n < opts.min) || (opts.max !== undefined && n > opts.max))) {
+    return undefined;
+  }
+  return opts.integer ? Math.round(n) : n;
+}
+
+const NumberCell: React.FC<NumberCellProps> = ({
+  label,
+  field,
+  value,
+  onCommit,
+  min,
+  max,
+  step,
+  integer,
+  optional,
+  placeholder,
+}) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const prevValue = useRef<number | undefined>(value);
+  // Undo-снимок — один на сессию редактирования ячейки (до blur/focus), а не на каждый символ.
+  const sessionUndoPushed = useRef(false);
+  useEffect(() => {
+    if (Object.is(prevValue.current, value)) return;
+    prevValue.current = value;
+    setDraft((d) =>
+      d === null ? null : Object.is(parseCellDraft(d, { min, max, integer, optional }), value) ? d : null,
+    );
+  }, [value, min, max, integer, optional]);
+  const commitValue = (v: number | undefined) => {
+    const firstInSession = !sessionUndoPushed.current;
+    if (firstInSession) sessionUndoPushed.current = true;
+    onCommit(v, { firstInSession });
+  };
+  const commitRaw = (raw: string) => {
+    if (raw.trim() === '') {
+      if (optional) commitValue(undefined);
+      return;
+    }
+    const n = Number(raw);
+    if (!Number.isFinite(n)) {
+      if (optional) commitValue(undefined);
+      return;
+    }
+    if (optional) {
+      if ((min !== undefined && n < min) || (max !== undefined && n > max)) {
+        commitValue(undefined);
+        return;
+      }
+      commitValue(n);
+      return;
+    }
+    let v = integer ? Math.round(n) : n;
+    if (min !== undefined) v = Math.max(min, v);
+    if (max !== undefined) v = Math.min(max, v);
+    commitValue(v);
+  };
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      aria-label={label}
+      data-field={field}
+      value={draft !== null ? draft : value === undefined ? '' : String(value)}
+      min={min}
+      max={max}
+      step={step}
+      placeholder={placeholder}
+      style={CELL_IN}
+      onFocus={() => {
+        sessionUndoPushed.current = false;
+        setDraft(value === undefined ? '' : String(value));
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        commitRaw(raw);
+      }}
+      onBlur={() => {
+        sessionUndoPushed.current = false;
+        setDraft(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
+    />
+  );
+};
 
 export type VolumeDivision = 'bb' | 'pl' | 'general';
 
@@ -154,11 +285,14 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
   const [internalRows, setInternalRows] = useState<ProExerciseRow[]>(DEFAULT_VOLUME_ROWS);
   // Д3: контролируемый режим (строки хаба) vs автономный (свои). Поведение 1-в-1.
   const rows = propRows ?? internalRows;
+  // Последний массив, который мы сами отдали в onRowsChange (для отличения внешних правок).
+  const lastEmittedRef = useRef<ProExerciseRow[] | null>(null);
   const setRows = useCallback(
     (u: React.SetStateAction<ProExerciseRow[]>) => {
       if (onRowsChange) {
         const next =
           typeof u === 'function' ? (u as (p: ProExerciseRow[]) => ProExerciseRow[])(propRows ?? internalRows) : u;
+        lastEmittedRef.current = next;
         onRowsChange(next);
       } else {
         setInternalRows(u);
@@ -166,6 +300,47 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
     },
     [onRowsChange, propRows, internalRows],
   );
+  // L-V1: журнал-леджер строк — снимки для Undo (до 30) и актуальные строки для мутаторов.
+  const rowsRef = useRef<ProExerciseRow[]>(rows);
+  rowsRef.current = rows;
+  const [undoStack, setUndoStack] = useState<ProExerciseRow[][]>([]);
+  const newRowSeq = useRef(0);
+  const pushUndo = useCallback((snap: ProExerciseRow[]) => {
+    setUndoStack((s) => [...s.slice(-29), snap.map((r) => ({ ...r }))]);
+  }, []);
+  const mutateRows = useCallback(
+    (updater: (prev: ProExerciseRow[]) => ProExerciseRow[], opts?: { firstInSession?: boolean }) => {
+      const prev = rowsRef.current;
+      const next = updater(prev);
+      if (next === prev) return;
+      if (opts?.firstInSession !== false) pushUndo(prev);
+      rowsRef.current = next;
+      setRows(next);
+    },
+    [pushUndo, setRows],
+  );
+  // Внешнее изменение rows родителем (прогрессия/импорт) не должно откатываться нашим Undo.
+  useEffect(() => {
+    if (!propRows) return;
+    const last = lastEmittedRef.current;
+    if (!last) {
+      lastEmittedRef.current = propRows;
+      return;
+    }
+    if (propRows === last || sameRowContent(propRows, last)) {
+      lastEmittedRef.current = propRows;
+      return;
+    }
+    lastEmittedRef.current = propRows;
+    setUndoStack([]);
+  }, [propRows]);
+  const undoLast = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const restored = undoStack[undoStack.length - 1].map((r) => ({ ...r }));
+    setUndoStack(undoStack.slice(0, -1));
+    rowsRef.current = restored;
+    setRows(restored);
+  }, [undoStack, setRows]);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     quality: true,
     muscles: true,
@@ -202,15 +377,22 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
     [profile?.settings.strengthBaselines, oneRMGlobal],
   );
 
-  const upd = useCallback((id: string, field: keyof ProExerciseRow, val: any) => {
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: val } : r)));
-  }, []);
+  const upd = useCallback(
+    (id: string, field: keyof ProExerciseRow, val: any, opts?: { firstInSession?: boolean }) => {
+      mutateRows((prev) => {
+        const cur = prev.find((r) => r.id === id);
+        if (!cur || Object.is((cur as any)[field], val)) return prev;
+        return prev.map((r) => (r.id === id ? { ...r, [field]: val } : r));
+      }, opts);
+    },
+    [mutateRows],
+  );
 
   const addRow = useCallback(() => {
-    setRows((prev) => [
+    mutateRows((prev) => [
       ...prev,
       {
-        id: 'r' + Date.now(),
+        id: 'r' + Date.now() + '_' + (newRowSeq.current += 1),
         exerciseId: 'bench_bar',
         week: activeWeek === 'all' ? 1 : activeWeek,
         day: 1,
@@ -220,11 +402,17 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
         rpe: 7,
       },
     ]);
-  }, [activeWeek]);
+  }, [activeWeek, mutateRows]);
 
-  const delRow = useCallback((id: string) => {
-    setRows((prev) => prev.filter((r) => r.id !== id));
-  }, []);
+  const delRow = useCallback(
+    (id: string) => {
+      mutateRows((prev) => {
+        if (!prev.some((r) => r.id === id)) return prev;
+        return prev.filter((r) => r.id !== id);
+      });
+    },
+    [mutateRows],
+  );
 
   const getEx = useCallback((exerciseId: string) => getExerciseById(exerciseId) as Exercise | undefined, []);
 
@@ -255,13 +443,23 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
   }, [rows, level, mesoWeeks, landmarksFor]);
 
   const [sfrGoal, setSfrGoal] = useState<'strength' | 'hypertrophy'>(division === 'pl' ? 'strength' : 'hypertrophy');
+  // Ж3: при смене дивизиона цель следует за ним; ручной выбор пользователя не сбрасывается, пока division прежний.
+  useEffect(() => {
+    setSfrGoal(division === 'pl' ? 'strength' : 'hypertrophy');
+  }, [division]);
   const swaps: ExerciseSwapRec[] = useMemo(() => {
     if (rows.length === 0) return [];
     return findBetterExerciseSwaps(rows, level, { goal: sfrGoal, level, equipment: profileEquipment });
   }, [rows, level, sfrGoal, profileEquipment]);
-  const applySwap = useCallback((fromId: string, toId: string) => {
-    setRows((prev) => prev.map((r) => (r.exerciseId === fromId ? { ...r, exerciseId: toId } : r)));
-  }, []);
+  const applySwap = useCallback(
+    (fromId: string, toId: string) => {
+      mutateRows((prev) => {
+        if (!prev.some((r) => r.exerciseId === fromId)) return prev;
+        return prev.map((r) => (r.exerciseId === fromId ? { ...r, exerciseId: toId } : r));
+      });
+    },
+    [mutateRows],
+  );
 
   const gaps: CoverageGap[] = useMemo(() => {
     if (rows.length === 0) return [];
@@ -376,16 +574,16 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
         });
       });
     });
-    setRows(newRows);
+    mutateRows(() => newRows);
     setActiveWeek('all');
-  }, [progression, rows]);
+  }, [progression, rows, mutateRows]);
 
   const improveVolume = useCallback(() => {
     if (!analysis || !quality) return;
     const overGroups = quality.over;
     if (overGroups.length === 0 && quality.weakMissed.length === 0) return;
     // Д3: один проход (в цикле setRows терял добавления в контролируемом режиме)
-    setRows((prev) => {
+    mutateRows((prev) => {
       const next = prev.map((r) => {
         const ex = getEx(r.exerciseId);
         if (!ex) return r;
@@ -419,11 +617,12 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
             });
         }
       });
+      if (additions.length === 0 && next.every((r, i) => r === prev[i])) return prev;
       return [...next, ...additions];
     });
     setImproving(true);
     setTimeout(() => setImproving(false), 2000);
-  }, [analysis, quality, getEx]);
+  }, [analysis, quality, getEx, mutateRows]);
 
   const toggleSection = useCallback((key: string) => {
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -465,7 +664,8 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
   const weekTabs = [];
   for (let w = 1; w <= mesoWeeks; w++) {
     weekTabs.push(
-      <button type="button"
+      <button
+        type="button"
         key={w}
         onClick={() => setActiveWeek(w)}
         style={{
@@ -483,6 +683,170 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
       </button>,
     );
   }
+
+  // L-V1: колонки журнала упражнений (LedgerTable → мобильные карточки через data-label).
+  const ledgerColumns: LedgerColumn<ProExerciseRow>[] = [
+    {
+      key: 'exercise',
+      label: 'Упражнение',
+      render: (row) => (
+        <div style={{ minWidth: 150, flex: '1 1 auto' }}>
+          <PopupSelect
+            label="Упражнение"
+            value={row.exerciseId}
+            options={EXERCISE_CATALOG.map((e) => ({
+              id: e.id,
+              label: e.name,
+              desc: `${e.group} · ${e.type === 'compound' ? 'Базовое' : 'Изолированное'}`,
+            }))}
+            hint="Поиск..."
+            onChange={(v) => upd(row.id, 'exerciseId', v)}
+          />
+        </div>
+      ),
+    },
+    {
+      key: 'week',
+      label: 'Нед',
+      align: 'right',
+      render: (row) => (
+        <NumberCell
+          label="Неделя"
+          field="week"
+          value={row.week}
+          integer
+          min={1}
+          max={mesoWeeks}
+          onCommit={(v, opts) => {
+            if (v !== undefined) upd(row.id, 'week', v, opts);
+          }}
+        />
+      ),
+    },
+    {
+      key: 'day',
+      label: 'День',
+      align: 'right',
+      render: (row) => (
+        <NumberCell
+          label="День"
+          field="day"
+          value={row.day}
+          integer
+          min={1}
+          max={7}
+          onCommit={(v, opts) => {
+            if (v !== undefined) upd(row.id, 'day', v, opts);
+          }}
+        />
+      ),
+    },
+    {
+      key: 'weight',
+      label: 'Вес',
+      align: 'right',
+      render: (row) => (
+        <NumberCell
+          label="Вес"
+          field="weight"
+          value={row.weight}
+          min={0}
+          onCommit={(v, opts) => {
+            if (v !== undefined) upd(row.id, 'weight', v, opts);
+          }}
+        />
+      ),
+    },
+    {
+      key: 'reps',
+      label: 'Повт',
+      align: 'right',
+      render: (row) => (
+        <NumberCell
+          label="Повторы"
+          field="reps"
+          value={row.reps}
+          min={0}
+          onCommit={(v, opts) => {
+            if (v !== undefined) upd(row.id, 'reps', v, opts);
+          }}
+        />
+      ),
+    },
+    {
+      key: 'sets',
+      label: 'Подх',
+      align: 'right',
+      render: (row) => (
+        <NumberCell
+          label="Подходы"
+          field="sets"
+          value={row.sets}
+          min={0}
+          onCommit={(v, opts) => {
+            if (v !== undefined) upd(row.id, 'sets', v, opts);
+          }}
+        />
+      ),
+    },
+    {
+      key: 'rpe',
+      label: 'RPE',
+      align: 'right',
+      render: (row) => (
+        <NumberCell
+          label="RPE"
+          field="rpe"
+          value={row.rpe}
+          min={5}
+          max={10}
+          step={0.5}
+          optional
+          placeholder="7"
+          onCommit={(v, opts) => upd(row.id, 'rpe', v, opts)}
+        />
+      ),
+    },
+    {
+      key: 'sfr',
+      label: 'SFR',
+      render: (row) => renderSFRBadge(row.exerciseId),
+    },
+    {
+      key: 'group',
+      label: 'Группа',
+      render: (row) => {
+        const ex = getEx(row.exerciseId);
+        return <span style={{ fontSize: 10, color: DIM_, whiteSpace: 'nowrap' }}>{ex ? muscleRu(ex.group) : '—'}</span>;
+      },
+    },
+    {
+      key: 'actions',
+      label: 'Действие',
+      align: 'right',
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => delRow(row.id)}
+          aria-label="Удалить упражнение"
+          style={{
+            padding: '6px 10px',
+            background: 'rgba(239,68,68,0.1)',
+            border: '1px solid rgba(239,68,68,0.2)',
+            color: '#ef4444',
+            borderRadius: 6,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 700,
+            minWidth: 44,
+            minHeight: 44,
+          }}
+        >
+          ✕
+        </button>
+      ),
+    },
+  ];
 
   return (
     <div className="train-volopt" style={{ maxWidth: 800, margin: '0 auto', padding: 12, color: '#fff' }}>
@@ -539,7 +903,8 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
         </div>
         <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', paddingBottom: 2, flexWrap: 'wrap' }}>
           {weekTabs}
-          <button type="button"
+          <button
+            type="button"
             onClick={() => setActiveWeek('all')}
             style={{
               padding: '4px 10px',
@@ -554,7 +919,8 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
           >
             Все
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={generateProgression}
             style={{
               padding: '6px 12px',
@@ -602,144 +968,55 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
         </div>
       )}
 
-      {/* ── Exercise rows (mobile-friendly card layout) ── */}
+      {/* ── Exercise rows (LedgerTable: журнал + мобильные карточки) ── */}
       <div style={CARD}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 8 }}>
-          Упражнения {activeWeek !== 'all' ? `— Нед ${activeWeek}` : '— все недели'} ({visibleRows.length})
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            flexWrap: 'wrap',
+            marginBottom: 8,
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT }}>
+            Упражнения {activeWeek !== 'all' ? `— Нед ${activeWeek}` : '— все недели'} ({visibleRows.length})
+          </div>
+          <button
+            type="button"
+            onClick={undoLast}
+            disabled={undoStack.length === 0}
+            aria-label="Отменить последнее изменение строк"
+            style={{
+              padding: '6px 10px',
+              borderRadius: 6,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'transparent',
+              color: undoStack.length === 0 ? 'rgba(255,255,255,0.35)' : ACCENT,
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: undoStack.length === 0 ? 'not-allowed' : 'pointer',
+              minHeight: 44,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            ↩ Отменить ({undoStack.length})
+          </button>
         </div>
-        {visibleRows.map((row) => {
-          const ex = getEx(row.exerciseId);
-          return (
-            <div
-              key={row.id}
-              style={{
-                marginBottom: 8,
-                padding: 10,
-                borderRadius: 8,
-                background: 'rgba(255,255,255,0.02)',
-                border: '1px solid rgba(255,255,255,0.05)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <PopupSelect
-                    label="Упражнение"
-                    value={row.exerciseId}
-                    options={EXERCISE_CATALOG.map((e) => ({
-                      id: e.id,
-                      label: e.name,
-                      desc: `${e.group} · ${e.type === 'compound' ? 'Базовое' : 'Изолированное'}`,
-                    }))}
-                    hint="Поиск..."
-                    onChange={(v) => upd(row.id, 'exerciseId', v)}
-                  />
-                </div>
-                <button type="button"
-                  onClick={() => delRow(row.id)}
-                  style={{
-                    padding: '6px 10px',
-                    background: 'rgba(239,68,68,0.1)',
-                    border: '1px solid rgba(239,68,68,0.2)',
-                    color: '#ef4444',
-                    borderRadius: 6,
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    alignSelf: 'flex-start',
-                    minWidth: 36,
-                    minHeight: 36,
-                  }}
-                >
-                  ✕
-                </button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 10, color: DIM_ }}>Нед</label>
-                  <input
-                    type="number"
-                    value={row.week}
-                    onChange={(e) => upd(row.id, 'week', +e.target.value)}
-                    style={IN}
-                    min={1}
-                    max={mesoWeeks}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 10, color: DIM_ }}>День</label>
-                  <input
-                    type="number"
-                    value={row.day}
-                    onChange={(e) => upd(row.id, 'day', +e.target.value)}
-                    style={IN}
-                    min={1}
-                    max={7}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 10, color: DIM_ }}>Вес</label>
-                  <input
-                    type="number"
-                    value={row.weight}
-                    onChange={(e) => upd(row.id, 'weight', +e.target.value)}
-                    style={IN}
-                    min={0}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 10, color: DIM_ }}>Повт</label>
-                  <input
-                    type="number"
-                    value={row.reps}
-                    onChange={(e) => upd(row.id, 'reps', +e.target.value)}
-                    style={IN}
-                    min={0}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 10, color: DIM_ }}>Подх</label>
-                  <input
-                    type="number"
-                    value={row.sets}
-                    onChange={(e) => upd(row.id, 'sets', +e.target.value)}
-                    style={IN}
-                    min={0}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 10, color: DIM_ }}>RPE</label>
-                  <input
-                    type="number"
-                    value={row.rpe ?? ''}
-                    onChange={(e) => {
-                      const v = +e.target.value;
-                      upd(row.id, 'rpe', v >= 5 && v <= 10 ? v : undefined);
-                    }}
-                    style={IN}
-                    min={5}
-                    max={10}
-                    step={0.5}
-                    placeholder="7"
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 10, color: DIM_ }}>SFR</label>
-                  {renderSFRBadge(row.exerciseId)}
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 10, color: DIM_ }}>Группа</label>
-                  <span style={{ fontSize: 10, color: DIM_, display: 'block', textAlign: 'center', paddingTop: 7 }}>
-                    {ex ? muscleRu(ex.group) : '—'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-        <button type="button"
+        <LedgerTable<ProExerciseRow>
+          ariaLabel="Упражнения программы"
+          columns={ledgerColumns}
+          rows={visibleRows}
+          rowKey={(r) => r.id}
+          empty="Нет упражнений — добавьте строку."
+        />
+        <button
+          type="button"
           onClick={addRow}
           style={{
             width: '100%',
+            marginTop: 8,
             padding: '8px',
             background: 'rgba(0,230,138,0.04)',
             border: '1px dashed rgba(0,230,138,0.25)',
@@ -748,7 +1025,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
             cursor: 'pointer',
             fontSize: 11,
             fontWeight: 600,
-            minHeight: 38,
+            minHeight: 44,
           }}
         >
           + Добавить упражнение
@@ -1011,151 +1288,20 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
       )}
 
       {/* ── SFR Swaps ── */}
-      {swaps.length > 0 && (
+      {rows.length > 0 && (
         <div style={CARD}>
           {sectionHeader('swaps', '🔄', 'Рекомендации по замене (SFR)')}
           {expandedSections.swaps && (
             <div style={{ marginTop: 10 }}>
-              <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                {(['hypertrophy', 'strength'] as const).map((g) => (
-                  <button type="button"
-                    key={g}
-                    onClick={() => setSfrGoal(g)}
-                    aria-pressed={sfrGoal === g}
-                    aria-label={g === 'hypertrophy' ? 'SFR-цель: масса' : 'SFR-цель: сила'}
-                    style={{
-                      flex: 1,
-                      padding: '8px 10px',
-                      borderRadius: 8,
-                      border: sfrGoal === g ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.10)',
-                      background: sfrGoal === g ? 'rgba(0,230,138,0.10)' : 'transparent',
-                      color: sfrGoal === g ? ACCENT : DIM_,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      minHeight: 44,
-                    }}
-                  >
-                    {g === 'hypertrophy' ? '💪 Масса' : '🏋️ Сила'}
-                  </button>
-                ))}
-              </div>
-              <div style={{ fontSize: 10, color: DIM_, marginBottom: 8 }}>
-                🏋️ Инвентарь:{' '}
-                {profileEquipment && profileEquipment.length > 0
-                  ? profileEquipment.join(', ')
-                  : 'весь зал (в профиле не задан)'}{' '}
-                · чужое оборудование отсечено из замен
-              </div>
-              {swaps.slice(0, 5).map((s) => (
-                <div
-                  key={s.currentExerciseId}
-                  style={{ marginBottom: 8, padding: 10, background: 'rgba(255,255,255,0.02)', borderRadius: 8 }}
-                >
-                  <div style={{ fontSize: 10, color: DIM_, marginBottom: 4 }}>
-                    Текущее: <b style={{ color: '#fff' }}>{s.currentName}</b>{' '}
-                    <span style={{ fontSize: 10, color: '#f59e0b' }}>(SFR {s.currentSFR.toFixed(2)})</span>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    {s.betterOptions.map((opt, i) => (
-                      <div
-                        key={i}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          padding: '4px 6px',
-                          background: 'rgba(0,230,138,0.04)',
-                          borderRadius: 4,
-                        }}
-                      >
-                        <span style={{ fontSize: 10, fontWeight: 700, color: ACCENT }}>→ {opt.name}</span>
-                        <span style={{ ...BADGE('#22c55e') }}>SFR {opt.sfr.toFixed(2)}</span>
-                        <span style={{ fontSize: 10, color: DIM_ }}>{opt.reason}</span>
-                        {i === 0 && (
-                          <button type="button"
-                            onClick={() => applySwap(s.currentExerciseId, opt.exerciseId)}
-                            style={{
-                              marginLeft: 'auto',
-                              padding: '6px 10px',
-                              borderRadius: 6,
-                              border: '1px solid ' + ACCENT,
-                              background: 'rgba(0,230,138,0.08)',
-                              color: ACCENT,
-                              fontSize: 10,
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              minHeight: 36,
-                            }}
-                          >
-                            Заменить
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── SFR Reference ── */}
-      {analysis && (
-        <div style={CARD}>
-          {sectionHeader('reference', '📖', 'SFR-экономика (справка)')}
-          {expandedSections.reference && (
-            <div style={{ marginTop: 10, overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
-                <thead>
-                  <tr style={{ color: ACCENT }}>
-                    <th style={{ padding: 3, textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                      Упражнение
-                    </th>
-                    <th style={{ padding: 3, textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                      Тир
-                    </th>
-                    <th style={{ padding: 3, textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                      SFR
-                    </th>
-                    <th style={{ padding: 3, textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                      Стим
-                    </th>
-                    <th style={{ padding: 3, textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                      Уст
-                    </th>
-                    <th style={{ padding: 3, textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                      Лучше всего для
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.slice(0, 10).map((r) => {
-                    const sfr = getSFRProfile(r.exerciseId);
-                    const ex = getEx(r.exerciseId);
-                    if (!sfr || !ex) return null;
-                    return (
-                      <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
-                        <td style={{ padding: 3, maxWidth: 200 }}>{ex.name}</td>
-                        <td
-                          style={{ padding: 3, textAlign: 'center', color: SFR_TIER_COLOR[sfr.tier], fontWeight: 700 }}
-                        >
-                          {sfr.tier}
-                        </td>
-                        <td style={{ padding: 3, textAlign: 'center', color: '#22c55e' }}>{sfr.sfrRatio.toFixed(2)}</td>
-                        <td style={{ padding: 3, textAlign: 'center' }}>{sfr.stimulus}</td>
-                        <td style={{ padding: 3, textAlign: 'center' }}>{sfr.localFatigue}</td>
-                        <td style={{ padding: 3, fontSize: 10, color: DIM_ }}>{sfr.bestFor}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <div style={{ fontSize: 10, color: DIM_, marginTop: 6, lineHeight: 1.5 }}>
-                SFR = Стимул / (ЛокУст + СисУст). Тир S — идеальный баланс, A — отличный, B — средний, C —
-                высокоутомляемый.
-              </div>
+              <SfrSwapCard
+                swaps={swaps}
+                goal={sfrGoal}
+                onGoalChange={setSfrGoal}
+                onSwap={applySwap}
+                equipment={profileEquipment}
+                level={level}
+                rows={rows}
+              />
             </div>
           )}
         </div>
@@ -1185,7 +1331,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
                 );
               } else {
                 // К2: обогащаем 1RM базлайнами профиля (иначе heavy-детект считает от 100)
-                setRows(
+                mutateRows(() =>
                   imp.rows.map((r, i) => ({ id: 'imp' + Date.now() + '_' + i, ...r, oneRM: getOneRM(r.exerciseId) })),
                 );
                 setActiveWeek('all');
@@ -1319,7 +1465,9 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
                     <span style={{ color: '#93c5fd' }}>−2: {minusPct}%</span>
-                    <span style={{ color: plusPct > 100 ? '#f87171' : '#fbbf24', fontWeight: plusPct > 100 ? 800 : 600 }}>
+                    <span
+                      style={{ color: plusPct > 100 ? '#f87171' : '#fbbf24', fontWeight: plusPct > 100 ? 800 : 600 }}
+                    >
                       +2: {plusPct}%{plusPct > 100 ? ' ⚠' : ''}
                     </span>
                   </div>
@@ -1344,7 +1492,8 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
           <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
             🔗 Применить к планировщику: целевой объём (MAV) по группам мышц.
           </div>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => {
               const sets: Record<string, number> = {};
               analysis.perMuscle.forEach((m) => {

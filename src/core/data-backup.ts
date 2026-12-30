@@ -585,6 +585,13 @@ const RESTORE_PRESERVED_KEYS = new Set<string>([
   // старые будильники 660000+, затем rescheduleStoredReminderAlarms пересоберёт
   // их под восстановленный профиль (как he_notify_due_ids_v1).
   'he_combat_reminder_ids_v1',
+  // Напоминания протоколов и студий: префы и tracked id — свойства устройства
+  // (как he_reminders_v1): не уезжают в копию, не перетираются из неё и не
+  // удаляются restore-ом, иначе старые будильники остаются неотменяемыми.
+  'he_protocol_reminders_v1',
+  'he_protocol_reminder_ids_v1',
+  'he_studio_reminders_v1',
+  'he_studio_reminder_ids_v1',
   'he_device_id_v1',
   // X-03 AI-коуч (BYOK): API-ключ — секрет ЭТОГО устройства, как токен синка.
   // В файл копии не попадает (её пересылают/кладут в облако), при

@@ -25,6 +25,8 @@ export interface ProtocolExercise {
   reps: string;
   tempo?: string;
   note?: string;
+  /** id упражнения в EXERCISE_CATALOG_FULL для медиа (ExerciseMedia); только при уверенном совпадении. */
+  catalogId?: string;
 }
 
 export interface JointProtocol {
@@ -89,6 +91,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         sets: 3,
         reps: '12–15',
         note: 'Локти ниже линии плеч, лопатки сводить.',
+        catalogId: 'face_pull',
       },
       {
         name: 'Скольжение руками по стене (wall slides)',
@@ -96,6 +99,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         reps: '8–10',
         tempo: 'медленно',
         note: 'Спина и поясница прижаты к стене.',
+        catalogId: 'wall_slide',
       },
       {
         name: 'Лопаточные отжимания (scapular push-up)',
@@ -122,6 +126,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         reps: '10–12',
         tempo: '3-0-1-0',
         note: 'Медленный подконтрольный возврат, вес небольшой.',
+        catalogId: 'wrist_curl_db',
       },
       {
         name: 'Разгибание запястья с лёгкой гантелью (эксцентрика)',
@@ -129,6 +134,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         reps: '10–12',
         tempo: '3-0-1-0',
         note: 'Предплечье на скамье, амплитуда без боли.',
+        catalogId: 'wrist_extension_db',
       },
       {
         name: 'Сгибание локтя с EZ-грифом лёгкого веса',
@@ -201,6 +207,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         reps: '8–10',
         tempo: 'медленно',
         note: 'Движение по сегментам без боли.',
+        catalogId: 'cat_cow',
       },
       {
         name: 'Open book (ротация лёжа на боку)',
@@ -219,6 +226,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         sets: 3,
         reps: '20–40 с',
         note: 'Нейтральная поясница, живот подтянут.',
+        catalogId: 'plank',
       },
     ],
     regression: 'Сократить удержания планки до 15–20 с и подходы до 2.',
@@ -245,6 +253,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         sets: 2,
         reps: '30–45 с на сторону',
         note: 'Натяжение 6/10, не прогибать поясницу.',
+        catalogId: 'couch_stretch',
       },
       {
         name: 'Ягодичный мост (glute bridge)',
@@ -252,6 +261,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         reps: '10–12',
         tempo: '2-1-2-0',
         note: 'Сжатие ягодиц в верхней точке.',
+        catalogId: 'glute_bridge',
       },
       {
         name: 'Глубокий присед с удержанием (без веса)',
@@ -278,18 +288,21 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         reps: '8–10',
         tempo: '3-1-1-0',
         note: 'Колени над 2–3 пальцем стопы.',
+        catalogId: 'squat_box',
       },
       {
         name: 'Шаги с резинкой в стороны (lateral band walk)',
         sets: 3,
         reps: '10 шагов в каждую сторону',
         note: 'Натяжение лёгкое, колени не заваливать внутрь.',
+        catalogId: 'band_walks',
       },
       {
         name: 'Изометрия у стены (wall sit)',
         sets: 3,
         reps: '20–30 с',
         note: 'Комфортная глубина, без боли.',
+        catalogId: 'wall_sit',
       },
       {
         name: 'Подъём прямой ноги лёжа',
@@ -336,6 +349,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         reps: '10–12',
         tempo: '3-1-1-0',
         note: 'Медленное опускание.',
+        catalogId: 'calf_raise',
       },
     ],
     regression: 'Уменьшить амплитуду и время удержаний; выполнять только без боли.',
@@ -392,7 +406,13 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
       { name: 'Круги плечами вперёд/назад', sets: 2, reps: '5 кругов в каждую сторону', tempo: 'медленно' },
       { name: 'CARs локтей и запястий', sets: 2, reps: '5 кругов', tempo: 'медленно' },
       { name: 'Повороты и наклоны шеи', sets: 2, reps: '5 в каждую сторону', tempo: 'медленно' },
-      { name: '«Кошка–корова» и тазобедренные круги', sets: 2, reps: '5–8', tempo: 'медленно' },
+      {
+        name: '«Кошка–корова» и тазобедренные круги',
+        sets: 2,
+        reps: '5–8',
+        tempo: 'медленно',
+        catalogId: 'cat_cow',
+      },
     ],
     regression: 'Выполнять по 1–2 круга в безболевой амплитуде.',
     progression: 'Добавить 1 подход или увеличить амплитуду по мере комфорта.',
@@ -411,6 +431,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         sets: 3,
         reps: '20–30 с',
         note: 'Без боли; глубину подобрать щадящую.',
+        catalogId: 'wall_sit',
       },
       {
         name: 'Изометрия разгибания колена (лёжа, валик под коленом)',
@@ -431,6 +452,7 @@ export const PROTOCOL_LIBRARY: JointProtocol[] = [
         reps: '10–12',
         tempo: '2-1-2-0',
         note: 'Без прогиба в пояснице.',
+        catalogId: 'glute_bridge',
       },
     ],
     regression: 'Сократить удержания до 10–15 с и число подходов до 2; при боли остановиться.',
@@ -457,12 +479,14 @@ function storageGet(key: string): string | null {
   }
 }
 
-function storageSet(key: string, value: string): void {
+function storageSet(key: string, value: string): boolean {
   try {
-    if (typeof localStorage === 'undefined') return;
+    if (typeof localStorage === 'undefined') return false;
     localStorage.setItem(key, value);
+    return true;
   } catch {
-    /* quota / приватный режим / SSR — молча */
+    /* quota / приватный режим / SSR — сообщаем вызывающему через false */
+    return false;
   }
 }
 
@@ -506,17 +530,23 @@ export function loadProtocolJournal(): ProtocolCompletion[] {
   return sortCompletions([...byKey.values()]);
 }
 
-/** Upsert отметки выполнения по date+protocolId; возвращает полный отсортированный журнал. */
-export function saveProtocolCompletion(completion: ProtocolCompletion): ProtocolCompletion[] {
-  const current = loadProtocolJournal();
+/**
+ * Upsert отметки выполнения по date+protocolId с подтверждением записи (read-back).
+ * Возвращает true только если запись реально сохранилась и читается обратно
+ * (date+protocolId+done+note). Ошибка хранилища/невалидные данные → false, без исключений.
+ */
+export function saveProtocolCompletion(completion: ProtocolCompletion): boolean {
   const clean = sanitizeCompletion(completion);
-  if (!clean) return current;
+  if (!clean) return false;
+  const current = loadProtocolJournal();
   const idx = current.findIndex((c) => c.date === clean.date && c.protocolId === clean.protocolId);
   if (idx >= 0) current[idx] = clean;
   else current.push(clean);
   const sorted = sortCompletions(current);
-  storageSet(PROTOCOL_JOURNAL_KEY, JSON.stringify(sorted));
-  return sorted;
+  if (!storageSet(PROTOCOL_JOURNAL_KEY, JSON.stringify(sorted))) return false;
+  const persisted = loadProtocolJournal().find((c) => c.date === clean.date && c.protocolId === clean.protocolId);
+  if (!persisted) return false;
+  return persisted.done === clean.done && (persisted.note ?? '') === (clean.note ?? '');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

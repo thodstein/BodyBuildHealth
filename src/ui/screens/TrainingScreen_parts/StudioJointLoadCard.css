@@ -1,0 +1,55 @@
+/* StudioJointLoadCard.css — J-05: JSI/нагрузка и корреляции.
+ * Только scoped-классы `.tstudio-jload-*` и токены темы из TrainingStudio.css.
+ */
+
+.tstudio-jload {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.tstudio-jload-block {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tstudio-jload-sub {
+  margin: 0;
+  font-family: var(--ts-sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ts-dim);
+}
+
+.tstudio-jload .tstudio-note {
+  margin: 0;
+}
+
+.tstudio-jload-alerts {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tstudio-jload-joint {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tstudio-jload-current {
+  display: inline-flex;
+}
+
+.tstudio-jload-caption {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.tstudio-jload .tstudio-barchart {
+  margin-top: 2px;
+}

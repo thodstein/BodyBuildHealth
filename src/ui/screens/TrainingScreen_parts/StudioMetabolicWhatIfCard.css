@@ -1,0 +1,48 @@
+/* StudioMetabolicWhatIfCard.css — R-08: карточка «Что если (what-if)» в «Метаболике».
+ * Только scoped-классы `.tstudio-whatif-*` и токены темы из TrainingStudio.css;
+ * без градиентов, glass и glow.
+ */
+
+.tstudio-whatif-card {
+  min-width: 0;
+}
+
+.tstudio-whatif-worksheet {
+  margin: 0 0 4px;
+}
+
+.tstudio-whatif-levers {
+  margin-bottom: 4px;
+}
+
+.tstudio-whatif-lever-label {
+  margin-bottom: 4px;
+}
+
+.tstudio-whatif-actions {
+  margin-top: 6px;
+  margin-bottom: 12px;
+}
+
+.tstudio-whatif-result {
+  min-width: 0;
+}
+
+.tstudio-whatif-metric {
+  color: var(--ts-text);
+}
+
+.tstudio-whatif-unit {
+  color: var(--ts-dim);
+  font-size: 12px;
+}
+
+.tstudio-whatif-num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .tstudio-whatif-actions .tstudio-small {
+    flex-basis: 100%;
+  }
+}

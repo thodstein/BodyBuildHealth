@@ -228,6 +228,16 @@ describe('TrainingIntelligenceDashboard — реестр 6 студий', () => 
     expect(screen.getByLabelText('Убрать Студия нагрузки из избранного')).toBeTruthy();
   });
 
+  it('на дашборде смонтирована карточка «Напоминания студий» (StudioRemindersCard)', () => {
+    const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
+    expect(screen.getByText('Напоминания студий')).toBeTruthy();
+    const card = container.querySelector('[data-testid="studio-reminders"]');
+    expect(card).not.toBeNull();
+    expect(card!.textContent).toContain('Недельный чек-ин');
+    expect(card!.textContent).toContain('Тихие часы');
+    expect(card!.textContent).not.toMatch(/NaN|undefined/);
+  });
+
   it('пустой v2-список не воскрешает v1 после удаления всех закладок', () => {
     localStorage.setItem('he_intel_dash_favorites_v1', JSON.stringify(['volume_hub']));
     localStorage.setItem('he_intel_dash_favorites_v2', JSON.stringify([]));

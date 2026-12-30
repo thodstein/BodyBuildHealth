@@ -1,0 +1,36 @@
+/* StudioTonnageAnalyticsCard.css — L-V6 «Тоннаж-аналитика v2».
+ * Scoped `.tstudio-ta-*` (только внутри .tstudio), токены темы с var-fallback,
+ * без градиентов/backdrop, основной текст ≥ 12px. */
+
+.tstudio-ta {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tstudio-ta-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tstudio-ta-h {
+  margin: 0;
+  font-family: var(--ts-display, Georgia, serif);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ts-text, var(--text, #f8fafc));
+}
+
+.tstudio-ta-caption {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ts-dim, var(--text-dim, rgba(248, 250, 252, 0.68)));
+}
+
+.tstudio-ta-muted {
+  color: var(--ts-dim, var(--text-dim, rgba(248, 250, 252, 0.68)));
+}

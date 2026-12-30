@@ -46,6 +46,7 @@ import {
   type StudioSectionDef,
   type StudioSectionId,
 } from './training-studios';
+import { StudioRemindersCard } from './StudioRemindersCard';
 // Дашборд — тоже поверхность «Тренировочного журнала»: без этого импорта его
 // `.tstudio-*` классы оставались без стилей (CSS-чанк грузился только со студией).
 import './TrainingStudio.css';
@@ -704,6 +705,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
           )}
         </section>
       )}
+
+      {/* Напоминания студий: недельный чек-ин, тренировка/отдых, пересдача анализов, тихие часы */}
+      <StudioRemindersCard />
     </div>
   );
 }

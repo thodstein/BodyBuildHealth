@@ -228,6 +228,35 @@ describe('importBackup — честная замена данных', () => {
     expect(localStorage.getItem('he_combat_reminder_ids_v1')).toBe(local);
   });
 
+  it('напоминания протоколов/студий: префы и tracked id — устройство-локальные (не в копии, не перетираются, не удаляются restore-ом)', async () => {
+    const local: Record<string, string> = {
+      he_protocol_reminders_v1: JSON.stringify({ enabled: true, time: '09:00', protocolIds: ['p1'] }),
+      he_protocol_reminder_ids_v1: JSON.stringify([910001, 910002]),
+      he_studio_reminders_v1: JSON.stringify({ enabled: true, time: '10:00', weeklyCheckin: true }),
+      he_studio_reminder_ids_v1: JSON.stringify([920001]),
+    };
+    const keys = Object.keys(local);
+    for (const k of keys) localStorage.setItem(k, local[k]);
+
+    // collectBackup не выносит их в файл: это локальные будильники устройства.
+    const backup = await collectBackup();
+    for (const k of keys) expect(backup.localStorage, k).not.toHaveProperty(k);
+
+    // Старая копия с другими значениями не перетирает локальные.
+    const fromBackup: Record<string, string> = { he_profile_v2: 'new-profile' };
+    for (const k of keys) fromBackup[k] = JSON.stringify(['backup-value']);
+    const res = await importBackup(baseBackup({ localStorage: fromBackup }));
+    expect(res.ok).toBe(true);
+    expect(localStorage.getItem('he_profile_v2')).toBe('new-profile');
+    for (const k of keys) expect(localStorage.getItem(k), k).toBe(local[k]);
+
+    // Ключей нет в файле — restore их не удаляет.
+    const res2 = await importBackup(baseBackup({ localStorage: { he_profile_v2: 'newer-profile' } }));
+    expect(res2.ok).toBe(true);
+    expect(localStorage.getItem('he_profile_v2')).toBe('newer-profile');
+    for (const k of keys) expect(localStorage.getItem(k), k).toBe(local[k]);
+  });
+
   it('восстанавливает реестр пространств из файла и убирает ключи отсутствующих в нём атлетов', async () => {
     const a1 = athleteSpaceId('a1');
     const a2 = athleteSpaceId('a2');

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getExerciseByIdFull } from '../../../core/exercise-catalog';
 import {
   PROTOCOL_JOURNAL_KEY,
   PROTOCOL_LIBRARY,
@@ -44,6 +45,38 @@ describe('protocol-scheduler.engine', () => {
       expect(PROTOCOL_LIBRARY.some((p) => p.goal === 'rehab')).toBe(true);
     });
 
+    it('catalogId задан только у уверенных совпадений и существует в EXERCISE_CATALOG_FULL', () => {
+      const mapped = PROTOCOL_LIBRARY.flatMap((p) => p.exercises.filter((e) => e.catalogId));
+      expect(mapped.length).toBeGreaterThanOrEqual(10);
+      for (const ex of mapped) {
+        expect(typeof ex.catalogId).toBe('string');
+        expect(ex.catalogId!.length).toBeGreaterThan(0);
+        expect(getExerciseByIdFull(ex.catalogId!), `${ex.catalogId} (${ex.name})`).toBeTruthy();
+      }
+      const catalogIds = new Map<string, string[]>();
+      for (const p of PROTOCOL_LIBRARY) {
+        for (const ex of p.exercises) {
+          if (!ex.catalogId) continue;
+          const list = catalogIds.get(ex.catalogId) ?? [];
+          list.push(ex.name);
+          catalogIds.set(ex.catalogId, list);
+        }
+      }
+      expect(catalogIds.get('face_pull')?.some((n) => /face pull/.test(n))).toBe(true);
+      expect(catalogIds.get('glute_bridge')?.some((n) => /glute bridge/.test(n))).toBe(true);
+      expect(catalogIds.get('cat_cow')?.some((n) => /cat-cow/.test(n))).toBe(true);
+      expect(catalogIds.get('squat_box')?.some((n) => /box squat/.test(n))).toBe(true);
+      expect(catalogIds.get('couch_stretch')?.some((n) => /Couch stretch/.test(n))).toBe(true);
+      expect(catalogIds.get('calf_raise')?.some((n) => /носки/.test(n))).toBe(true);
+      expect(catalogIds.get('plank')?.some((n) => /Планка/.test(n))).toBe(true);
+      expect(catalogIds.get('wall_slide')?.some((n) => /wall slides/.test(n))).toBe(true);
+      expect(catalogIds.get('band_walks')?.some((n) => /band walk/.test(n))).toBe(true);
+      expect(catalogIds.get('wrist_curl_db')?.length).toBeGreaterThanOrEqual(1);
+      expect(catalogIds.get('wrist_extension_db')?.length).toBeGreaterThanOrEqual(1);
+      // Внешняя ротация с резинкой лёжа на боку — не мапится на cable_external_rotation (разное положение/снаряд).
+      expect(catalogIds.has('cable_external_rotation')).toBe(false);
+    });
+
     it('getProtocolsForJoint: регистр и пробелы игнорируются, неизвестный → [], general отдельно', () => {
       const knee = getProtocolsForJoint('knee');
       expect(knee.length).toBeGreaterThan(0);
@@ -76,6 +109,36 @@ describe('protocol-scheduler.engine', () => {
         { date: '2026-12-28', protocolId: 'knee_control_prehab', done: true },
       ]);
       expect(JSON.parse(localStorage.getItem(PROTOCOL_JOURNAL_KEY) || '[]')).toHaveLength(3);
+    });
+
+    it('saveProtocolCompletion → true при подтверждённой записи и false при отказе/неподтверждённом read-back', () => {
+      expect(saveProtocolCompletion({ date: '2026-12-28', protocolId: 'knee_control_prehab', done: true })).toBe(true);
+      expect(loadProtocolJournal()).toEqual([{ date: '2026-12-28', protocolId: 'knee_control_prehab', done: true }]);
+      expect(saveProtocolCompletion({ date: 'bad', protocolId: 'knee_control_prehab', done: true })).toBe(false);
+      expect(saveProtocolCompletion({ date: '2026-12-28', protocolId: '   ', done: true })).toBe(false);
+
+      const throwing = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+        throw new Error('QuotaExceededError');
+      });
+      try {
+        expect(saveProtocolCompletion({ date: '2026-12-29', protocolId: 'knee_control_prehab', done: true })).toBe(
+          false,
+        );
+      } finally {
+        throwing.mockRestore();
+      }
+      expect(loadProtocolJournal().some((c) => c.date === '2026-12-29')).toBe(false);
+
+      // setItem не бросает, но запись не долетела (подмена/no-op) → read-back не подтверждает
+      const noop = vi.spyOn(localStorage, 'setItem').mockImplementation(() => undefined);
+      try {
+        expect(saveProtocolCompletion({ date: '2026-12-30', protocolId: 'knee_control_prehab', done: true })).toBe(
+          false,
+        );
+      } finally {
+        noop.mockRestore();
+      }
+      expect(loadProtocolJournal().some((c) => c.date === '2026-12-30')).toBe(false);
     });
   });
 

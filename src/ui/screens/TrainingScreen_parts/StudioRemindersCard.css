@@ -1,0 +1,142 @@
+/* StudioRemindersCard.css — карточка «Напоминания студий» (Тренировочный журнал
+ * мастера). Только токены темы и scoped-классы `.tstudio-rem-*`; 44px-цели;
+ * без нативных select/checkbox; селекторы с `.tstudio` перекрывают сброс кнопок. */
+
+.tstudio .tstudio-rem {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tstudio .tstudio-rem-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--ts-rule);
+}
+
+.tstudio .tstudio-rem-group:first-child {
+  padding-top: 0;
+}
+
+.tstudio .tstudio-rem-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tstudio .tstudio-rem-title {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ts-text);
+}
+
+.tstudio .tstudio-rem-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.tstudio .tstudio-rem-toggle[aria-pressed='true'] {
+  color: var(--ts-text);
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+}
+
+.tstudio .tstudio-rem-switch {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--ts-rule-strong);
+  transition: background 0.15s;
+}
+
+.tstudio .tstudio-rem-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ts-surface);
+  transition: transform 0.15s;
+}
+
+.tstudio .tstudio-rem-toggle[aria-pressed='true'] .tstudio-rem-switch {
+  background: var(--ts-signal);
+}
+
+.tstudio .tstudio-rem-toggle[aria-pressed='true'] .tstudio-rem-switch::after {
+  transform: translateX(16px);
+  background: var(--ts-canvas);
+}
+
+.tstudio .tstudio-rem-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tstudio .tstudio-rem-day {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: var(--ts-radius-sm);
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  color: var(--ts-dim);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.tstudio .tstudio-rem-day[aria-pressed='true'] {
+  color: var(--ts-canvas);
+  background: var(--ts-signal);
+  border-color: transparent;
+}
+
+.tstudio .tstudio-rem-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.tstudio .tstudio-rem-time {
+  max-width: 180px;
+}
+
+.tstudio .tstudio-rem-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ts-dim);
+}
+
+.tstudio .tstudio-rem-quiet {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ts-dim);
+  line-height: 1.45;
+}
+
+.tstudio .tstudio-rem-status .tstudio-note {
+  margin-bottom: 0;
+}

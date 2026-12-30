@@ -1,15 +1,48 @@
 /** StudioJointsExtras.tsx — дополнительные карточки студии суставов:
- * «Дневник симптомов», карточка протокола, батарея тестов и действия отчёта.
+ * «Дневник симптомов», карточка протокола, библиотека протоколов (J-02),
+ * батарея тестов и действия отчёта.
  *
- * Только представление: движки и данные приходят готовыми пропсами
- * (структурные типы ниже), расчётов и импортов студийных движков здесь нет.
+ * Дневник/тесты/отчёт — представление на готовых пропсах (структурные типы ниже).
+ * Библиотека протоколов (`ProtocolLibrarySection`) и «Напоминать» в `ProtocolCard`
+ * работают напрямую с движками `protocol-scheduler.engine` (журнал, приверженность,
+ * недельный план) и `protocol-reminders.engine` (локальные напоминания), а «В план
+ * недели» отправляет корректный limiter-payload в ПЛ-планировщик (в ББ-плане мост
+ * упражнения не добавляет — честный статус без ложного «применено»).
  * Направление «Тренировочный журнал мастера»: примитивы StudioKit, классы
  * `.tstudio-joints-*`, токены темы, 44px-цели, без нативных select/checkbox.
  * Формулировки — наблюдения и ориентиры, не диагноз.
  */
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ruCount, type RuPluralForms } from '../../../engines/ru-plural';
-import { EmptyState, Field, InlineSheet, LedgerTable, Note, StatusTag, Stepper, type LedgerColumn } from './StudioKit';
+import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
+import { loadFeatureNotifyPrefs } from '../../../core/notifications';
+import {
+  PROTOCOL_LIBRARY,
+  buildWeeklyProtocolPlan,
+  protocolAdherence,
+  saveProtocolCompletion,
+  type JointProtocol as EngineJointProtocol,
+} from '../../../engines/studios/protocol-scheduler.engine';
+import {
+  loadProtocolReminderPrefs,
+  saveProtocolReminderPrefsChecked,
+  syncProtocolReminders,
+  type ProtocolReminderPrefs,
+  type ProtocolReminderSyncResult,
+} from '../../../engines/studios/protocol-reminders.engine';
+import { applyToPlanner, getPlannerApply } from './planner-bridge';
+import { ExerciseMedia } from './ExerciseMedia';
+import {
+  EmptyState,
+  Field,
+  InlineSheet,
+  LedgerTable,
+  Note,
+  StatusTag,
+  Stepper,
+  Worksheet,
+  type LedgerColumn,
+} from './StudioKit';
 import './TrainingStudio.css';
 import './StudioJointsExtras.css';
 
@@ -26,6 +59,7 @@ const JOINT_LABEL_RU: Record<string, string> = {
   knee: 'Колено',
   ankle: 'Голеностоп',
   neck: 'Шея',
+  general: 'Общий',
 };
 
 const DEFAULT_JOINTS: Array<{ id: string; label: string }> = [
@@ -383,6 +417,8 @@ export interface ProtocolExercise {
   reps: string;
   tempo?: string;
   note?: string;
+  /** id упражнения в EXERCISE_CATALOG_FULL для медиа (ExerciseMedia). */
+  catalogId?: string;
 }
 
 export interface JointProtocol {
@@ -407,6 +443,18 @@ export interface ProtocolCardProps {
 }
 
 const PROTOCOL_EX_COLUMNS: LedgerColumn<ProtocolExercise>[] = [
+  {
+    key: 'media',
+    label: 'Медиа',
+    render: (ex) =>
+      ex.catalogId ? (
+        <span className="tstudio-joints-protocol-media">
+          <ExerciseMedia exerciseId={ex.catalogId} exerciseName={ex.name} size={40} hideCaption />
+        </span>
+      ) : (
+        DASH
+      ),
+  },
   { key: 'name', label: 'Упражнение', render: (ex) => ex.name },
   {
     key: 'setsReps',
@@ -425,6 +473,26 @@ function frequencyText(frequencyPerWeek: number): string {
   return ruCount(Math.round(frequencyPerWeek), RU_TIMES_PER_WEEK);
 }
 
+const GOAL_LABEL_RU: Record<string, string> = {
+  prehab: 'Прехаб',
+  rehab: 'Реабилитация',
+  mobility: 'Мобильность',
+};
+
+const LEVEL_LABEL_RU: Record<string, string> = {
+  beginner: 'Начальный',
+  intermediate: 'Средний',
+  advanced: 'Продвинутый',
+};
+
+function goalLabel(goal: string): string {
+  return GOAL_LABEL_RU[goal] || goal;
+}
+
+function levelLabel(level: string): string {
+  return LEVEL_LABEL_RU[level] || level;
+}
+
 function adherenceLine(adherence: ProtocolCardProps['adherence']): string {
   if (!adherence) return `Выполнение: ${DASH}`;
   const planned = Number.isFinite(adherence.planned) ? Math.max(0, Math.round(adherence.planned)) : 0;
@@ -432,6 +500,47 @@ function adherenceLine(adherence: ProtocolCardProps['adherence']): string {
   const pct = Number.isFinite(adherence.pct) ? adherence.pct : planned > 0 ? (done / planned) * 100 : 0;
   const last = adherence.lastDone ? fmtDateFull(adherence.lastDone) : DASH;
   return `Выполнение: ${done} из ${planned} (${fmtNum(pct, 1)}%) · последнее: ${last}`;
+}
+
+function reminderPressed(prefs: ProtocolReminderPrefs, protocolId: string): boolean {
+  return prefs.enabled && prefs.protocolIds.includes(protocolId);
+}
+
+/** Пул протоколов для sync: библиотека (стабильные id), кастомный протокол — в конец. */
+function reminderProtocolPool(protocol: JointProtocol): EngineJointProtocol[] {
+  if (PROTOCOL_LIBRARY.some((p) => p.id === protocol.id)) return PROTOCOL_LIBRARY;
+  const custom: EngineJointProtocol = {
+    id: protocol.id,
+    title: protocol.title,
+    joint: 'general',
+    goal: 'mobility',
+    level: 'beginner',
+    frequencyPerWeek: protocol.frequencyPerWeek,
+    description: protocol.description,
+    exercises: protocol.exercises.map((ex) => ({
+      name: ex.name,
+      sets: ex.sets,
+      reps: ex.reps,
+      ...(ex.tempo ? { tempo: ex.tempo } : {}),
+      ...(ex.note ? { note: ex.note } : {}),
+    })),
+  };
+  return [...PROTOCOL_LIBRARY, custom];
+}
+
+function reminderSyncText(res: ProtocolReminderSyncResult, enabled: boolean, action: 'on' | 'off'): string {
+  if (!enabled) {
+    return res.cancelled > 0 ? `Напоминания выключены · снято: ${res.cancelled}` : 'Напоминания выключены';
+  }
+  if (action === 'off' && res.scheduled > 0) {
+    const shift = res.shifted > 0 ? ` · сдвинуто из тихих часов: ${res.shifted}` : '';
+    return `Напоминания для протокола выключены · всего запланировано: ${res.scheduled}${shift}`;
+  }
+  if (res.scheduled > 0) {
+    const shift = res.shifted > 0 ? ` · сдвинуто из тихих часов: ${res.shifted}` : '';
+    return `Напоминания: ${res.scheduled} запланировано${shift}`;
+  }
+  return 'Напоминания не запланированы: локальные уведомления недоступны на этом устройстве (APK/desktop) или нет разрешения.';
 }
 
 export const ProtocolCard: React.FC<ProtocolCardProps> = ({
@@ -444,6 +553,50 @@ export const ProtocolCard: React.FC<ProtocolCardProps> = ({
   const titleId = useId();
   const done = !!doneToday;
   const exercises = protocol.exercises || [];
+  const [reminderPrefs, setReminderPrefs] = useState<ProtocolReminderPrefs>(() => loadProtocolReminderPrefs());
+  const [reminderBusy, setReminderBusy] = useState(false);
+  const [reminderStatus, setReminderStatus] = useState<string | null>(null);
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  const reminding = reminderPressed(reminderPrefs, protocol.id);
+
+  const handleToggleReminder = () => {
+    if (reminderBusy) return;
+    const current = loadProtocolReminderPrefs();
+    const wasOn = reminderPressed(current, protocol.id);
+    const protocolIds = wasOn
+      ? current.protocolIds.filter((id) => id !== protocol.id)
+      : [...current.protocolIds, protocol.id];
+    const next: ProtocolReminderPrefs = {
+      ...current,
+      enabled: protocolIds.length > 0,
+      protocolIds,
+    };
+    if (!saveProtocolReminderPrefsChecked(next)) {
+      setReminderStatus('Не удалось сохранить настройки напоминаний: хранилище недоступно.');
+      return;
+    }
+    setReminderPrefs(next);
+    setReminderBusy(true);
+    setReminderStatus('Обновляем напоминания…');
+    void syncProtocolReminders(next, reminderProtocolPool(protocol), { quietPrefs: loadFeatureNotifyPrefs() })
+      .then((res) => {
+        if (!aliveRef.current) return;
+        setReminderBusy(false);
+        setReminderStatus(reminderSyncText(res, next.enabled, wasOn ? 'off' : 'on'));
+      })
+      .catch(() => {
+        if (!aliveRef.current) return;
+        setReminderBusy(false);
+        setReminderStatus('Напоминания не обновлены: ошибка планировщика уведомлений.');
+      });
+  };
 
   return (
     <article className="tstudio-joints-protocol" aria-labelledby={titleId}>
@@ -453,8 +606,8 @@ export const ProtocolCard: React.FC<ProtocolCardProps> = ({
         </h3>
         <div className="tstudio-joints-protocol-tags">
           <StatusTag>Сустав: {jointLabel(protocol.joint)}</StatusTag>
-          <StatusTag>Цель: {protocol.goal}</StatusTag>
-          <StatusTag>Уровень: {protocol.level}</StatusTag>
+          <StatusTag>Цель: {goalLabel(protocol.goal)}</StatusTag>
+          <StatusTag>Уровень: {levelLabel(protocol.level)}</StatusTag>
           <StatusTag>Частота: {frequencyText(protocol.frequencyPerWeek)}</StatusTag>
         </div>
       </header>
@@ -503,10 +656,367 @@ export const ProtocolCard: React.FC<ProtocolCardProps> = ({
         <button type="button" className="tstudio-btn" onClick={() => onSchedule?.(protocol.id)}>
           В план недели
         </button>
+        <button
+          type="button"
+          className="tstudio-btn tstudio-joints-protocol-remind"
+          aria-pressed={reminding}
+          disabled={reminderBusy}
+          onClick={handleToggleReminder}
+        >
+          Напоминать
+        </button>
       </div>
+
+      {reminderStatus ? (
+        <p className="tstudio-joints-protocol-reminder-status" role="status" aria-live="polite">
+          {reminderStatus}
+        </p>
+      ) : null}
 
       <p className="tstudio-joints-protocol-note">Ориентир тренировочного плана, не диагноз.</p>
     </article>
+  );
+};
+
+/* ── Библиотека протоколов (J-02): фильтры, медиа, план недели, напоминания ─ */
+
+const PROTOCOL_JOINT_ORDER: string[] = [
+  'shoulder',
+  'elbow',
+  'wrist',
+  'spine',
+  'hip',
+  'knee',
+  'ankle',
+  'neck',
+  'general',
+];
+
+const GOAL_FILTERS: Array<{ id: string; label: string }> = [
+  { id: 'all', label: 'Все' },
+  { id: 'prehab', label: 'Прехаб' },
+  { id: 'rehab', label: 'Реабилитация' },
+  { id: 'mobility', label: 'Мобильность' },
+];
+
+const LEVEL_FILTERS: Array<{ id: string; label: string }> = [
+  { id: 'all', label: 'Все' },
+  { id: 'beginner', label: 'Начальный' },
+  { id: 'intermediate', label: 'Средний' },
+];
+
+type PlannerTarget = 'pl' | 'bb' | 'other';
+
+function plannerMarker(): string {
+  try {
+    const w = typeof window !== 'undefined' ? (window as unknown as { __planner_source?: unknown }) : undefined;
+    if (typeof w?.__planner_source === 'string' && w.__planner_source) return w.__planner_source;
+  } catch {
+    /* SSR / sandbox */
+  }
+  try {
+    if (typeof localStorage !== 'undefined') return localStorage.getItem('he_training_planning_track') || '';
+  } catch {
+    /* storage */
+  }
+  return '';
+}
+
+/** Куда реально попадёт limiter-payload: ПЛ-ветка (авто/ручной ПЛ) или ББ/иной планировщик. */
+function protocolPlanTarget(): PlannerTarget {
+  const marker = plannerMarker();
+  if (marker === 'bb' || marker === 'bb-auto') return 'bb';
+  if (marker === '' || marker === 'pl' || marker === 'pl-auto' || marker === 'manual' || marker === 'intellectual') {
+    return 'pl';
+  }
+  return 'other';
+}
+
+interface ProtocolLimiterProtocol {
+  sets: number;
+  reps: number;
+  pct: number;
+  rir: number;
+  tempo?: string;
+  rest?: string;
+  holdSec?: number;
+  note?: string;
+}
+
+interface ProtocolPlannerData {
+  limiterExerciseMap: Record<string, string[]>;
+  limiterProtocolMap: Record<string, { protocol: ProtocolLimiterProtocol; category: string }>;
+  limiterDayMap: Record<string, number[]>;
+}
+
+function firstPositiveInt(text: string, fallback: number): number {
+  const m = /\d+/.exec(text || '');
+  if (!m) return fallback;
+  const n = Number(m[0]);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
+}
+
+/** Упражнение протокола → LimiterProtocol (sets/reps/tempo/note из протокола). */
+function protocolExerciseToLimiter(ex: ProtocolExercise): ProtocolLimiterProtocol {
+  const repText = String(ex.reps || '');
+  const isHold = /(?:^|[\s\d])с(?:\s|$)|сек/i.test(repText);
+  const amount = firstPositiveInt(repText, 10);
+  const sets = Number.isFinite(ex.sets) && ex.sets > 0 ? Math.round(ex.sets) : 1;
+  const out: ProtocolLimiterProtocol = {
+    sets,
+    reps: isHold ? 1 : amount,
+    // Прехаб/мобильность — без штанги и %1RM: вес тела/резинка, внешняя нагрузка 0% ПМ.
+    pct: 0,
+    // Технический запас по умолчанию лимитер-моста (appendLimiterToPL), не медицинская норма.
+    rir: 2,
+  };
+  if (isHold) out.holdSec = amount;
+  if (ex.tempo) out.tempo = ex.tempo;
+  if (ex.note) out.note = ex.note;
+  return out;
+}
+
+/** День недели 1-based (1 = Пн … 7 = Вс) для ISO-даты; fallback — позиция в 7-дневном плане. */
+function weekdayOneBased(iso: string, fallback: number): number {
+  const d = parseLocalIsoDate(iso);
+  if (!d) return fallback;
+  return ((d.getDay() + 6) % 7) + 1;
+}
+
+/** Сколько календарных недель покрывают даты плана (от раннейшей до позднейшей). */
+function protocolWeekSpan(dates: string[]): number {
+  const days = dates
+    .map((iso) => parseLocalIsoDate(iso))
+    .filter((d): d is Date => !!d)
+    .map((d) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000))
+    .sort((a, b) => a - b);
+  if (days.length === 0) return 1;
+  return Math.floor((days[days.length - 1] - days[0]) / 7) + 1;
+}
+
+/**
+ * Недельный план протокола → корректный limiter-payload для ПЛ-планировщика:
+ * ключ на упражнение×дату (`joint|protocol|id|exIdx|YYYY-MM-DD`), протокол в
+ * `limiterProtocolMap` (без него `appendLimiterToPL` молча пропускает), а
+ * размещение в ПЛ идёт ПО ДАТЕ из ключа: неделя — смещение от раннейшей даты
+ * payload / 7, день — по `dayOfWeek` дня или порядку дат внутри недели.
+ * `limiterDayMap` — совместимый 1-based день недели (1 = Пн … 7 = Вс) для
+ * легаси-потребителей; ветка с датой его не использует.
+ */
+function buildProtocolPlannerData(protocol: JointProtocol): {
+  data: ProtocolPlannerData;
+  dates: string[];
+  exerciseCount: number;
+} {
+  const data: ProtocolPlannerData = { limiterExerciseMap: {}, limiterProtocolMap: {}, limiterDayMap: {} };
+  const exercises = Array.isArray(protocol.exercises) ? protocol.exercises : [];
+  const dates: string[] = [];
+  if (exercises.length === 0) return { data, dates, exerciseCount: 0 };
+  const plan = buildWeeklyProtocolPlan([protocol.id]);
+  plan.forEach((day, dayIndex) => {
+    if (!day.protocolIds.includes(protocol.id)) return;
+    dates.push(day.date);
+    exercises.forEach((ex, exIndex) => {
+      const key = `${protocol.joint}|protocol|${protocol.id}|${exIndex}|${day.date}`;
+      data.limiterExerciseMap[key] = [ex.name];
+      data.limiterProtocolMap[key] = { protocol: protocolExerciseToLimiter(ex), category: 'protocol' };
+      data.limiterDayMap[key] = [weekdayOneBased(day.date, dayIndex + 1)];
+    });
+  });
+  return { data, dates, exerciseCount: exercises.length };
+}
+
+export interface ProtocolLibrarySectionProps {
+  /** Текущий выбранный сустав студии — стартовый фильтр библиотеки. */
+  joint: string;
+}
+
+export const ProtocolLibrarySection: React.FC<ProtocolLibrarySectionProps> = ({ joint }) => {
+  const initialJoint = PROTOCOL_JOINT_ORDER.includes(joint) ? joint : 'all';
+  const [jointFilter, setJointFilter] = useState<string>(initialJoint);
+  const [goalFilter, setGoalFilter] = useState<string>('all');
+  const [levelFilter, setLevelFilter] = useState<string>('all');
+  const [tick, setTick] = useState(0);
+  const [scheduleStatus, setScheduleStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    setJointFilter(PROTOCOL_JOINT_ORDER.includes(joint) ? joint : 'all');
+  }, [joint]);
+
+  const jointOptions = useMemo(() => {
+    const present = new Set(PROTOCOL_LIBRARY.map((p) => p.joint));
+    return PROTOCOL_JOINT_ORDER.filter((j) => present.has(j));
+  }, []);
+
+  const visible = useMemo(
+    () =>
+      PROTOCOL_LIBRARY.filter(
+        (p) =>
+          (jointFilter === 'all' || p.joint === jointFilter) &&
+          (goalFilter === 'all' || p.goal === goalFilter) &&
+          (levelFilter === 'all' || p.level === levelFilter),
+      ),
+    [jointFilter, goalFilter, levelFilter],
+  );
+  // tick перерисовывает карточки после отметки выполнения (журнал читается в рендере).
+  void tick;
+
+  const handleMarkDone = (protocolId: string) => {
+    const saved = saveProtocolCompletion({ date: localIsoDate(), protocolId, done: true });
+    if (!saved) {
+      setScheduleStatus({
+        tone: 'error',
+        text: 'Не удалось сохранить отметку выполнения: хранилище недоступно — запись не подтверждена.',
+      });
+      return;
+    }
+    setScheduleStatus(null);
+    setTick((t) => t + 1);
+  };
+
+  const handleSchedule = (protocolId: string) => {
+    const protocol = PROTOCOL_LIBRARY.find((p) => p.id === protocolId);
+    if (!protocol) {
+      setScheduleStatus({ tone: 'error', text: `Не применено — протокол «${protocolId}» не найден в библиотеке.` });
+      return;
+    }
+    const target = protocolPlanTarget();
+    if (target === 'bb') {
+      setScheduleStatus({
+        tone: 'error',
+        text: 'Не применено — в ББ-плане лимитер-мост не добавляет упражнения протокола: перенесите их в план вручную.',
+      });
+      return;
+    }
+    if (target === 'other') {
+      setScheduleStatus({
+        tone: 'error',
+        text: 'Не применено — этот планировщик не принимает протоколы прехаба (они добавляются в ПЛ-план).',
+      });
+      return;
+    }
+    const { data, dates, exerciseCount } = buildProtocolPlannerData(protocol);
+    if (dates.length === 0 || exerciseCount === 0) {
+      setScheduleStatus({ tone: 'error', text: 'Не применено — у протокола нет упражнений для плана.' });
+      return;
+    }
+    const label = `Протокол «${protocol.title}»: ${exerciseCount} упр. на ${dates.length} дн.`;
+    try {
+      applyToPlanner({ kind: 'limiter', label, data });
+    } catch {
+      setScheduleStatus({ tone: 'error', text: 'Не удалось отправить протокол в план — не применено.' });
+      return;
+    }
+    const stored = getPlannerApply();
+    const storedData =
+      stored && stored.kind === 'limiter' ? (stored.data as Partial<ProtocolPlannerData> | undefined) : undefined;
+    const storedKeys = storedData?.limiterProtocolMap ? Object.keys(storedData.limiterProtocolMap).length : 0;
+    if (!stored || stored.kind !== 'limiter' || stored.label !== label || storedKeys === 0) {
+      setScheduleStatus({
+        tone: 'error',
+        text: 'Не удалось сохранить запрос в план (хранилище недоступно) — не применено.',
+      });
+      return;
+    }
+    const weeks = protocolWeekSpan(dates);
+    setScheduleStatus({
+      tone: 'ok',
+      text: `Запрос в план отправлен: ${dates.length} дн. × ${exerciseCount} упр. на ${weeks} нед. — подтвердите применение в баннере ПЛ-планировщика (ПЛ: по датам, дни/недели; в ББ-плане мост упражнения не добавляет).`,
+    });
+  };
+
+  const today = localIsoDate();
+
+  return (
+    <Worksheet
+      label="Протоколы"
+      desc="Прехаб и мобильность: медиа, sets/reps/tempo/частота, план недели, журнал и напоминания"
+    >
+      <div className="tstudio-joints-library">
+        <div className="tstudio-joints-library-filters">
+          <div className="tstudio-joints-filter-group" role="group" aria-label="Сустав">
+            <span className="tstudio-joints-filter-label">Сустав</span>
+            <div className="tstudio-joints-chips">
+              <button
+                type="button"
+                className="tstudio-joints-chip"
+                aria-pressed={jointFilter === 'all'}
+                onClick={() => setJointFilter('all')}
+              >
+                Все суставы
+              </button>
+              {jointOptions.map((j) => (
+                <button
+                  key={j}
+                  type="button"
+                  className="tstudio-joints-chip"
+                  aria-pressed={jointFilter === j}
+                  onClick={() => setJointFilter(j)}
+                >
+                  {jointLabel(j)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="tstudio-joints-filter-group" role="group" aria-label="Цель">
+            <span className="tstudio-joints-filter-label">Цель</span>
+            <div className="tstudio-joints-chips">
+              {GOAL_FILTERS.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  className="tstudio-joints-chip"
+                  aria-pressed={goalFilter === g.id}
+                  onClick={() => setGoalFilter(g.id)}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="tstudio-joints-filter-group" role="group" aria-label="Уровень">
+            <span className="tstudio-joints-filter-label">Уровень</span>
+            <div className="tstudio-joints-chips">
+              {LEVEL_FILTERS.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  className="tstudio-joints-chip"
+                  aria-pressed={levelFilter === l.id}
+                  onClick={() => setLevelFilter(l.id)}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {scheduleStatus ? (
+          <p className="tstudio-joints-library-status" data-tone={scheduleStatus.tone} role="status" aria-live="polite">
+            {scheduleStatus.text}
+          </p>
+        ) : null}
+
+        {visible.length === 0 ? (
+          <EmptyState title="Нет протоколов под фильтр" hint="Смените сустав, цель или уровень." />
+        ) : (
+          visible.map((p) => {
+            const adh = protocolAdherence(p.id);
+            return (
+              <ProtocolCard
+                key={p.id}
+                protocol={p}
+                adherence={adh}
+                doneToday={adh.lastDone === today}
+                onMarkDone={handleMarkDone}
+                onSchedule={handleSchedule}
+              />
+            );
+          })
+        )}
+      </div>
+    </Worksheet>
   );
 };
 

@@ -237,6 +237,29 @@
   margin-top: 2px;
 }
 
+.tstudio-joints-protocol-media {
+  display: block;
+  width: 56px;
+  max-width: 56px;
+  max-height: 56px;
+  overflow: hidden;
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface-2);
+}
+
+.tstudio-joints-protocol-media video,
+.tstudio-joints-protocol-media img {
+  max-width: 56px;
+  max-height: 56px;
+  object-fit: contain;
+}
+
+.tstudio-joints-protocol-media [data-bb='exercise-media-3d'],
+.tstudio-joints-protocol-media [data-bb='exercise-media-placeholder'],
+.tstudio-joints-protocol-media [data-bb='exercise-media-caption'] {
+  display: none;
+}
+
 .tstudio-joints-protocol-lines {
   display: grid;
   gap: 4px;
@@ -261,11 +284,58 @@
   margin-top: 2px;
 }
 
+.tstudio-joints-protocol-remind[aria-pressed='true'] {
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+  color: var(--ts-text);
+}
+
+.tstudio-joints-protocol-reminder-status,
+.tstudio-joints-library-status {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--ts-signal);
+  background: var(--ts-surface-2);
+  color: var(--ts-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.tstudio-joints-library-status[data-tone='error'] {
+  border-left-color: var(--danger, var(--ts-signal));
+  color: var(--danger, var(--ts-signal));
+}
+
 .tstudio-joints-protocol-note {
   margin: 0;
   color: var(--ts-dim);
   font-size: 12px;
   line-height: 1.4;
+}
+
+/* ── Библиотека протоколов J-02 ────────────────────────────────────────── */
+
+.tstudio-joints-library {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tstudio-joints-library-filters {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tstudio-joints-filter-group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tstudio-joints-filter-label {
+  color: var(--ts-dim);
+  font-size: 12px;
 }
 
 /* ── Батарея тестов ────────────────────────────────────────────────────── */

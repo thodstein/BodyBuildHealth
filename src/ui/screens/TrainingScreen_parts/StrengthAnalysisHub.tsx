@@ -12,7 +12,7 @@ import { PopupNumber, PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import { getProfile } from '../../../core/profile-manager';
 import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
-import { copyOrShareText } from '../../../core/apk-share';
+import { copyOrShareText, printHtmlApk, shareOutcomeLabel, type ApkShareOutcome } from '../../../core/apk-share';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import {
   relativeStrengthFullReport,
@@ -36,6 +36,7 @@ import {
   StrengthProfileCard,
   buildStrengthScorecardText,
 } from './StudioStrengthExtras';
+import { exportStrengthScorecardJson, exportStrengthScorecardPng } from './strength-scorecard-png';
 import { OplHistoryCard } from './StudioOplCard';
 import { StudioGymSummaryCard } from './StudioGymSummaryCard';
 import { buildStrengthProfile, resolveExtraLiftId } from '../../../engines/studios/strength-profile.engine';
@@ -307,6 +308,10 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
     }
   }, [histTick]);
   const [explainTopic, setExplainTopic] = useState<string | null>(null);
+  const [scorecardOutcome, setScorecardOutcome] = useState<{
+    kind: 'png' | 'json';
+    outcome: ApkShareOutcome;
+  } | null>(null);
 
   // Предупреждение о дисбалансе — из того же analyzeRatios (через профиль силы),
   // без дублирующих порогов: единый источник истины для экрана и движка.
@@ -342,6 +347,25 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
       deadlift: { rs: report.lifts.deadlift.rs, label: report.lifts.deadlift.label },
     },
   });
+
+  const shareScorecard = async (kind: 'png' | 'json') => {
+    if (!strengthProfile.hasData) return;
+    let outcome: ApkShareOutcome = 'failed';
+    try {
+      outcome =
+        kind === 'png'
+          ? await exportStrengthScorecardPng(strengthProfile)
+          : await exportStrengthScorecardJson(strengthProfile);
+    } catch {
+      outcome = 'failed';
+    }
+    setScorecardOutcome({ kind, outcome });
+    const what = kind === 'png' ? 'PNG-карточка' : 'JSON-карточка';
+    notifyToast(
+      outcome === 'failed' ? `Не удалось сохранить ${what}` : `${what}: ${shareOutcomeLabel(outcome)}`,
+      outcome === 'failed' ? 'warning' : 'success',
+    );
+  };
 
   const btnStyle: React.CSSProperties = {
     flex: '1 1 140px',
@@ -467,17 +491,10 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
           className="tstudio-btn"
           onClick={() => {
             const html = buildStrengthPrintHtml(exportPayload());
-            if (isCapacitorNative()) {
-              downloadFile('strength-report.html', html, 'text/html');
-              return;
-            }
-            const w = window.open('', '_blank');
-            if (!w) {
-              notifyToast('Разрешите всплывающие окна для печати', 'warning');
-              return;
-            }
-            w.document.write(html);
-            w.document.close();
+            void printHtmlApk(html, 'strength-report.html').then((outcome) => {
+              if (outcome === 'failed')
+                notifyToast('Не удалось открыть печать — разрешите всплывающие окна', 'warning');
+            });
           }}
         >
           Печать / PDF
@@ -510,6 +527,26 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
           }}
         >
           JSON тренеру
+        </button>
+        <button
+          type="button"
+          className="tstudio-btn"
+          data-export="scorecard-png"
+          disabled={!strengthProfile.hasData}
+          title="PNG-карточка профиля силы 1080×1350 (офлайн)"
+          onClick={() => void shareScorecard('png')}
+        >
+          PNG-карточка
+        </button>
+        <button
+          type="button"
+          className="tstudio-btn"
+          data-export="scorecard-json"
+          disabled={!strengthProfile.hasData}
+          title="JSON-карточка профиля силы (he.strength.scorecard)"
+          onClick={() => void shareScorecard('json')}
+        >
+          JSON-карточка
         </button>
         <button
           type="button"
@@ -550,6 +587,12 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
         <ExplainButton topic="e1rm" label="Как считается 1RM" />
         <ExplainButton topic="dots" label="Как считается DOTS" />
       </ActionRow>
+      {scorecardOutcome ? (
+        <p className="tstudio-small tstudio-muted" role="status" data-scorecard-status={scorecardOutcome.kind}>
+          {scorecardOutcome.kind === 'png' ? 'PNG-карточка' : 'JSON-карточка'}:{' '}
+          {shareOutcomeLabel(scorecardOutcome.outcome)}
+        </p>
+      ) : null}
       <ExplainSheet open={explainTopic !== null} topic={explainTopic || ''} onClose={() => setExplainTopic(null)} />
 
       {/* навигация по блокам */}

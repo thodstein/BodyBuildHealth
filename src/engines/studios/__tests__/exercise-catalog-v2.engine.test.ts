@@ -6,6 +6,7 @@ import {
   equipmentLabelRu,
   exerciseV2Alternatives,
   getExerciseV2,
+  getExerciseV2Enrichment,
   loadExerciseCatalogV2,
   muscleLabelRu,
   searchExerciseCatalogV2,
@@ -44,6 +45,77 @@ function makeExercise(
     instructions: [],
   };
 }
+
+describe('exercise-catalog-v2 — обогащение (эвристика движка)', () => {
+  it('жим лёжа: паттерн push, профиль mid/оценка, без SFR, без осевой, без legacy', () => {
+    const bench = getExerciseV2(BENCH_ID)!;
+    expect(getExerciseV2Enrichment(bench)).toEqual({
+      pattern: 'push',
+      sfr: null,
+      resistanceProfile: 'mid',
+      profileSource: 'estimated',
+      unilateral: false,
+      axialLoad: false,
+      legacyId: null,
+    });
+  });
+
+  it('Leg Press: squat, SFR 4, mid, не осевой, legacyId leg_press; Cable Fly: SFR 5, lengthened', () => {
+    expect(getExerciseV2Enrichment(getExerciseV2('Leg_Press')!)).toEqual({
+      pattern: 'squat',
+      sfr: 4,
+      resistanceProfile: 'mid',
+      profileSource: 'estimated',
+      unilateral: false,
+      axialLoad: false,
+      legacyId: 'leg_press',
+    });
+    expect(getExerciseV2Enrichment(getExerciseV2('Flat_Bench_Cable_Flyes')!)).toEqual({
+      pattern: 'isolation',
+      sfr: 5,
+      resistanceProfile: 'lengthened',
+      profileSource: 'estimated',
+      unilateral: false,
+      axialLoad: false,
+      legacyId: null,
+    });
+    expect(getExerciseV2Enrichment(getExerciseV2('Face_Pull')!).legacyId).toBe('face_pull');
+  });
+
+  it('осевая нагрузка: присед/становая — да, leg press/тренажёр/блочная тяга — нет; lunge — одностороннее', () => {
+    expect(getExerciseV2Enrichment(getExerciseV2('Barbell_Squat')!).axialLoad).toBe(true);
+    expect(getExerciseV2Enrichment(getExerciseV2('Barbell_Deadlift')!).axialLoad).toBe(true);
+    expect(getExerciseV2Enrichment(getExerciseV2('Leg_Press')!).axialLoad).toBe(false);
+    expect(getExerciseV2Enrichment(getExerciseV2('Machine_Bench_Press')!).axialLoad).toBe(false);
+    expect(getExerciseV2Enrichment(getExerciseV2('Seated_Cable_Rows')!).axialLoad).toBe(false);
+    expect(getExerciseV2Enrichment(getExerciseV2('Barbell_Lunge')!).unilateral).toBe(true);
+  });
+
+  it('profileSource=data при id из bb-sfr-db; legacyId матчит id/name без регистра и с ё→е', () => {
+    const dataEx: ExerciseV2 = makeExercise('cable_fly', 'Flat Bench Cable Flyes', ['chest'], 'cable', 'isolation');
+    const enr = getExerciseV2Enrichment(dataEx);
+    expect(enr.profileSource).toBe('data');
+    expect(enr.sfr).toBe(5);
+    expect(enr.resistanceProfile).toBe('lengthened');
+    expect(enr.unilateral).toBe(false);
+
+    const byName: ExerciseV2 = makeExercise('custom_bench_ru', '  ЖИМ ШТАНГИ ЛЕЖА ', ['chest'], 'barbell');
+    expect(getExerciseV2Enrichment(byName).legacyId).toBe('bench_bar');
+    const byIdCase: ExerciseV2 = makeExercise('LEG_PRESS', 'Своё имя', ['quadriceps'], 'machine');
+    expect(getExerciseV2Enrichment(byIdCase).legacyId).toBe('leg_press');
+    const noMatch: ExerciseV2 = makeExercise('no_legacy_xyz', 'Zzz Unknown Move', ['chest'], 'barbell');
+    expect(getExerciseV2Enrichment(noMatch).legacyId).toBeNull();
+  });
+
+  it('детерминизм и мемо-кэш: одинаковые записи возвращают один замороженный объект', () => {
+    const first = getExerciseV2Enrichment(getExerciseV2(BENCH_ID)!);
+    const clone: ExerciseV2 = { ...getExerciseV2(BENCH_ID)! };
+    const second = getExerciseV2Enrichment(clone);
+    expect(second).toBe(first);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(getExerciseV2Enrichment(getExerciseV2(BENCH_ID)!)).toBe(first);
+  });
+});
 
 describe('exercise-catalog-v2 — загрузка и схема', () => {
   it('загружает 897 упражнений с уникальными id, отсортированными по названию', () => {
@@ -97,6 +169,54 @@ describe('exercise-catalog-v2 — загрузка и схема', () => {
     const second = loadExerciseCatalogV2();
     expect(second.length).toBe(897);
     expect(second[0].primary).not.toContain('mutated');
+  });
+
+  it('результат поиска — копия: мутация не портит кэш, повторный поиск/load/get и enrichment-кэш', () => {
+    const filters = { query: 'bench press', limit: 200 };
+    const first = searchExerciseCatalogV2(filters);
+    const bench = first.find((e) => e.id === BENCH_ID);
+    expect(bench).toBeDefined();
+    const originalPrimary = [...bench!.primary];
+    const originalSecondary = [...bench!.secondary];
+    const originalInstructions = [...bench!.instructions];
+    const originalEnrichment = getExerciseV2Enrichment(bench!);
+
+    bench!.name = 'X';
+    bench!.primary.push('zzz');
+    bench!.secondary.push('zzz');
+    bench!.instructions.push('mutated');
+    bench!.equipment = 'spaceship';
+
+    const again = searchExerciseCatalogV2(filters).find((e) => e.id === BENCH_ID)!;
+    expect(again).toBeDefined();
+    expect(again).not.toBe(bench);
+    expect(again.name).toBe(BENCH_NAME);
+    expect(again.primary).toEqual(originalPrimary);
+    expect(again.primary).not.toContain('zzz');
+    expect(again.secondary).toEqual(originalSecondary);
+    expect(again.instructions).toEqual(originalInstructions);
+    expect(again.equipment).toBe('barbell');
+
+    const loaded = loadExerciseCatalogV2().find((e) => e.id === BENCH_ID)!;
+    expect(loaded.name).toBe(BENCH_NAME);
+    expect(loaded.primary).toEqual(originalPrimary);
+    expect(loaded.secondary).toEqual(originalSecondary);
+    expect(loaded.instructions).toEqual(originalInstructions);
+
+    const byId = getExerciseV2(BENCH_ID)!;
+    expect(byId.name).toBe(BENCH_NAME);
+    expect(byId.primary).toEqual(originalPrimary);
+    expect(byId).not.toBe(loaded);
+
+    // enrichment-кэш: мутированный объект даёт свой ключ и не подменяет замороженный кэш оригинала.
+    const mutatedEnrichment = getExerciseV2Enrichment(bench!);
+    expect(mutatedEnrichment).not.toBe(originalEnrichment);
+    const freshEnrichment = getExerciseV2Enrichment(getExerciseV2(BENCH_ID)!);
+    expect(freshEnrichment).toBe(originalEnrichment);
+    expect(freshEnrichment.pattern).toBe('push');
+    expect(freshEnrichment.sfr).toBeNull();
+    expect(freshEnrichment.axialLoad).toBe(false);
+    expect(Object.isFrozen(originalEnrichment)).toBe(true);
   });
 });
 
@@ -321,6 +441,149 @@ describe('exercise-catalog-v2 — поиск и фильтры', () => {
   });
 });
 
+describe('exercise-catalog-v2 — фильтры обогащения', () => {
+  it('force=push/pull/static фильтрует по вектору силы', () => {
+    expect(searchExerciseCatalogV2({ force: 'push', limit: 200 }).some((e) => e.id === BENCH_ID)).toBe(true);
+    for (const force of ['push', 'pull', 'static']) {
+      const res = searchExerciseCatalogV2({ force, limit: 200 });
+      expect(res.length).toBeGreaterThan(0);
+      expect(res.every((e) => e.force === force)).toBe(true);
+    }
+  });
+
+  it('category=stretching возвращает только stretching', () => {
+    const res = searchExerciseCatalogV2({ category: 'stretching', limit: 200 });
+    expect(res.length).toBeGreaterThan(50);
+    expect(res.every((e) => e.category === 'stretching')).toBe(true);
+  });
+
+  it('pattern=squat содержит приседы и leg press, не содержит жим лёжа', () => {
+    const res = searchExerciseCatalogV2({ pattern: 'squat', limit: 200 });
+    expect(res.length).toBeGreaterThan(20);
+    const ids = res.map((e) => e.id);
+    expect(ids).toContain('Barbell_Squat');
+    expect(ids).toContain('Leg_Press');
+    expect(ids).not.toContain(BENCH_ID);
+    expect(res.every((e) => getExerciseV2Enrichment(e).pattern === 'squat')).toBe(true);
+  });
+
+  it('каждый коарс-паттерн согласован с enrichment по всему каталогу', () => {
+    const all = loadExerciseCatalogV2();
+    const patterns = ['squat', 'hinge', 'push', 'pull', 'core', 'carry', 'isolation', 'other'];
+    for (const pattern of patterns) {
+      const res = searchExerciseCatalogV2({ pattern, limit: 200 });
+      const expected = all
+        .filter((e) => getExerciseV2Enrichment(e).pattern === pattern)
+        .slice(0, 200)
+        .map((e) => e.id);
+      expect(res.map((e) => e.id)).toEqual(expected);
+      expect(res.length).toBeLessThanOrEqual(200);
+      expect(res.every((e) => getExerciseV2Enrichment(e).pattern === pattern)).toBe(true);
+    }
+  });
+
+  it('axialFree исключает присед/становую, включает leg press, тренажёр и блочную тягу', () => {
+    const free = searchExerciseCatalogV2({ axialFree: true, limit: 200 });
+    expect(free.length).toBeGreaterThan(0);
+    expect(free.every((e) => getExerciseV2Enrichment(e).axialLoad === false)).toBe(true);
+
+    const legPress = searchExerciseCatalogV2({ axialFree: true, query: 'leg press', limit: 200 });
+    expect(legPress.some((e) => e.id === 'Leg_Press')).toBe(true);
+    const machine = searchExerciseCatalogV2({ axialFree: true, query: 'machine bench press', limit: 200 });
+    expect(machine.some((e) => e.id === 'Machine_Bench_Press')).toBe(true);
+    const cableRow = searchExerciseCatalogV2({ axialFree: true, query: 'seated cable rows', limit: 200 });
+    expect(cableRow.some((e) => e.id === 'Seated_Cable_Rows')).toBe(true);
+    for (const res of [legPress, machine, cableRow]) {
+      expect(res.every((e) => getExerciseV2Enrichment(e).axialLoad === false)).toBe(true);
+    }
+
+    expect(searchExerciseCatalogV2({ query: 'barbell squat', limit: 200 }).some((e) => e.id === 'Barbell_Squat')).toBe(
+      true,
+    );
+    expect(
+      searchExerciseCatalogV2({ axialFree: true, query: 'barbell squat', limit: 200 }).some(
+        (e) => e.id === 'Barbell_Squat',
+      ),
+    ).toBe(false);
+    expect(
+      searchExerciseCatalogV2({ axialFree: true, query: 'barbell deadlift', limit: 200 }).some(
+        (e) => e.id === 'Barbell_Deadlift',
+      ),
+    ).toBe(false);
+  });
+
+  it('lengthened возвращает только resistanceProfile === lengthened', () => {
+    const all = loadExerciseCatalogV2();
+    const expected = all.filter((e) => getExerciseV2Enrichment(e).resistanceProfile === 'lengthened').map((e) => e.id);
+    const res = searchExerciseCatalogV2({ lengthened: true, limit: 200 });
+    expect(expected.length).toBeGreaterThan(50);
+    expect(expected.length).toBeLessThanOrEqual(200);
+    expect(res.map((e) => e.id)).toEqual(expected);
+    expect(res.every((e) => getExerciseV2Enrichment(e).resistanceProfile === 'lengthened')).toBe(true);
+    expect(res.some((e) => e.id === 'Flat_Bench_Cable_Flyes')).toBe(true);
+    expect(res.some((e) => e.id === 'Leg_Press')).toBe(false);
+  });
+
+  it('unilateral возвращает только односторонние', () => {
+    const all = loadExerciseCatalogV2();
+    const expected = all.filter((e) => getExerciseV2Enrichment(e).unilateral).map((e) => e.id);
+    const res = searchExerciseCatalogV2({ unilateral: true, limit: 200 });
+    expect(res.length).toBeGreaterThan(0);
+    expect(res.map((e) => e.id)).toEqual(expected);
+    expect(res.every((e) => getExerciseV2Enrichment(e).unilateral === true)).toBe(true);
+    expect(res.some((e) => e.id === 'Barbell_Lunge')).toBe(true);
+  });
+
+  it('sfrMin=4 пропускает только sfr ≥ 4; null отсекается даже при sfrMin=0', () => {
+    const all = loadExerciseCatalogV2();
+    const expected = all
+      .filter((e) => {
+        const sfr = getExerciseV2Enrichment(e).sfr;
+        return sfr !== null && sfr >= 4;
+      })
+      .map((e) => e.id);
+    const res = searchExerciseCatalogV2({ sfrMin: 4, limit: 200 });
+    expect(expected.length).toBeGreaterThan(0);
+    expect(res.map((e) => e.id)).toEqual(expected);
+    expect(res.some((e) => e.id === 'Leg_Press')).toBe(true);
+    for (const ex of res) {
+      const sfr = getExerciseV2Enrichment(ex).sfr;
+      expect(sfr).not.toBeNull();
+      expect(sfr as number).toBeGreaterThanOrEqual(4);
+    }
+
+    const custom = [
+      makeExercise('cable_fly', 'Flat Bench Cable Flyes', ['chest'], 'cable', 'isolation'),
+      makeExercise('no_sfr', 'Zzz Unknown Move', ['chest'], 'barbell'),
+    ];
+    expect(searchExerciseCatalogV2({ sfrMin: 0 }, custom).map((e) => e.id)).toEqual(['cable_fly']);
+    expect(searchExerciseCatalogV2({ sfrMin: 5 }, custom).map((e) => e.id)).toEqual(['cable_fly']);
+    expect(searchExerciseCatalogV2({ sfrMin: 5.5 }, custom)).toEqual([]);
+    expect(searchExerciseCatalogV2({ sfrMin: Number.NaN, limit: 3 })).toHaveLength(3);
+  });
+
+  it('комбинация muscle+pattern+sfrMin, limit по отфильтрованным и пустой результат', () => {
+    const combo = searchExerciseCatalogV2({ muscle: 'quadriceps', pattern: 'squat', sfrMin: 4, limit: 200 });
+    expect(combo.length).toBeGreaterThan(0);
+    expect(combo.some((e) => e.id === 'Leg_Press')).toBe(true);
+    for (const ex of combo) {
+      expect([...ex.primary, ...ex.secondary]).toContain('quadriceps');
+      const enr = getExerciseV2Enrichment(ex);
+      expect(enr.pattern).toBe('squat');
+      expect(enr.sfr).not.toBeNull();
+      expect(enr.sfr as number).toBeGreaterThanOrEqual(4);
+    }
+
+    const limited = searchExerciseCatalogV2({ pattern: 'squat', limit: 5 });
+    expect(limited).toHaveLength(5);
+    expect(limited.every((e) => getExerciseV2Enrichment(e).pattern === 'squat')).toBe(true);
+
+    expect(searchExerciseCatalogV2({ pattern: 'nonexistent', limit: 200 })).toEqual([]);
+    expect(searchExerciseCatalogV2({ sfrMin: 99, limit: 200 })).toEqual([]);
+    expect(searchExerciseCatalogV2({ axialFree: true, query: 'zzz-нет-такого', limit: 200 })).toEqual([]);
+  });
+});
+
 describe('exercise-catalog-v2 — статистика', () => {
   it('catalogV2Stats: total 897 и уникальные отсортированные списки', () => {
     const stats = catalogV2Stats();
@@ -350,6 +613,21 @@ describe('exercise-catalog-v2 — статистика', () => {
       levels: ['beginner'],
       categories: ['strength'],
     });
+  });
+
+  it('catalogV2Stats возвращает новые массивы: мутация статистики не влияет на следующий вызов', () => {
+    const first = catalogV2Stats();
+    const musclesLen = first.muscles.length;
+    first.muscles.push('zzz-mutated');
+    first.equipment.length = 0;
+    first.levels.push('x');
+    first.categories.push('y');
+    const second = catalogV2Stats();
+    expect(second.muscles).toHaveLength(musclesLen);
+    expect(second.muscles).not.toContain('zzz-mutated');
+    expect(second.equipment.length).toBeGreaterThan(0);
+    expect(second.levels).toEqual(['beginner', 'expert', 'intermediate']);
+    expect(second.categories).not.toContain('y');
   });
 });
 

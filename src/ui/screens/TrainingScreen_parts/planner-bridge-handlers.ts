@@ -29,6 +29,7 @@ import type { Macrocycle } from '../../../engines/lms/macrocycle.engine';
 import { DESIGNER_PHASE_VISUAL } from './phase-visual-tokens';
 import { clampRir } from '../../../engines/bb/bb-utils';
 import { copyOrShareText } from '../../../core/apk-share';
+import { isIsoDate, parseLocalIsoDate } from '../../../core/local-date';
 import { diagnoseWeakPoint, type Lift, type WeakPoint } from '../../../engines/lms/weakpoint-pl';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import { importProgramIntoAnnualBlock } from '../../../engines/annual-training/block-builders.engine';
@@ -441,9 +442,38 @@ const weakpointsHandler: Handler = (payload, { program: p, onChange, showToast, 
   showToast('🔗 Слабые группы: ' + (groups.join(', ') || 'нет') + (skippedDiagnostics ? ' · ' + skipReason : ''));
 };
 
+/** Ключ протокольного упражнения заканчивается датой: `${joint}|protocol|${id}|${exIdx}|YYYY-MM-DD`. */
+const LIMITER_DATE_KEY_RE = /\|(\d{4}-\d{2}-\d{2})$/;
+
+/** Номер календарного дня (локальная дата → UTC-полночь), чтобы разница дат не зависела от DST. */
+function isoDayNumber(iso: string): number | null {
+  const d = parseLocalIsoDate(iso);
+  if (!d) return null;
+  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+}
+
+/** День недели понедельничный: 0 = Пн … 6 = Вс (null для невалидной даты). */
+function mondayWeekday(iso: string): number | null {
+  const d = parseLocalIsoDate(iso);
+  if (!d) return null;
+  return (d.getDay() + 6) % 7;
+}
+
+interface LimiterApplyOutcome {
+  pl: PLProgramBody;
+  added: number;
+}
+
 /** Калькулятор «Лимитирующие факторы движения»: добавляет выбранные упражнения с
  *  КАТЕГОРИЙНЫМ протоколом (скорость/дожимы/эксцентрика/изометрия — из опции, не из
- *  раскладки цикла). НЕ трогает слабые группы/weakPoints профиля. */
+ *  раскладки цикла). НЕ трогает слабые группы/weakPoints профиля.
+ *
+ *  Два вида ключей:
+ *  - протокольные с датой в конце (`…|YYYY-MM-DD`): дата задаёт неделю (смещение от
+ *    раннейшей даты payload / 7, с заворотом по числу недель) и день (по `dayOfWeek`
+ *    дня, иначе порядковый номер даты внутри той же недели); `dayMap` не используется;
+ *  - легаси-ключи без даты (LimiterCalculatorCard и др.): прежнее поведение —
+ *    `dayMap` как 1-based индекс дня в `weeks[0].days` с клампом в день 0. */
 function appendLimiterToPL(
   pl: PLProgramBody,
   limiterMap: Record<string, string[]>,
@@ -464,45 +494,96 @@ function appendLimiterToPL(
     }
   >,
   dayMap: Record<string, number[]>,
-): PLProgramBody | null {
-  const allNames = Object.values(limiterMap ?? {}).flatMap((list) =>
-    Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string') : [],
-  );
-  if (allNames.length === 0) return null;
+): LimiterApplyOutcome | null {
+  const entries = Object.entries(limiterMap ?? {}).flatMap(([key, list]) => {
+    const names = Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string') : [];
+    return names.length > 0 ? [{ key, names }] : [];
+  });
+  if (entries.length === 0) return null;
   if (!pl.customWeeks || pl.customWeeks.length === 0) return null;
 
   const weeks = pl.customWeeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, exercises: [...d.exercises] })) }));
+  if (!weeks.some((w) => w.days.length > 0)) return null;
+
+  // Карта дат payload: weekOrdinal — смещение от раннейшей даты, ordinal — порядковый
+  // номер даты внутри того же 7-дневного отрезка (для fallback-дня).
+  const dateSet = new Set<string>();
+  for (const { key } of entries) {
+    const m = LIMITER_DATE_KEY_RE.exec(key);
+    if (m && isIsoDate(m[1])) dateSet.add(m[1]);
+  }
+  const sortedDates = [...dateSet].sort();
+  const date0 = sortedDates[0];
+  const dateInfo = new Map<string, { weekOrdinal: number; ordinal: number }>();
+  if (date0) {
+    const baseDay = isoDayNumber(date0);
+    const counts = new Map<number, number>();
+    for (const date of sortedDates) {
+      const dayNum = isoDayNumber(date);
+      if (baseDay == null || dayNum == null) continue;
+      const weekOrdinal = Math.floor(Math.max(0, dayNum - baseDay) / 7);
+      const ordinal = counts.get(weekOrdinal) ?? 0;
+      counts.set(weekOrdinal, ordinal + 1);
+      dateInfo.set(date, { weekOrdinal, ordinal });
+    }
+  }
+
   const firstWeek = weeks[0];
-  const dayCount = firstWeek.days.length;
-  if (dayCount === 0) return null;
-  const dayOf = (idx: number | undefined): number => {
+  const legacyDayCount = firstWeek.days.length;
+  const dayOfLegacy = (idx: number | undefined): number => {
     const i = typeof idx === 'number' && Number.isFinite(idx) ? idx - 1 : 0;
-    if (i < 0 || i >= dayCount) return 0;
+    if (i < 0 || i >= legacyDayCount) return 0;
     return i;
   };
 
-  for (const [key, list] of Object.entries(limiterMap ?? {})) {
-    const names = Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string') : [];
-    if (names.length === 0) continue;
+  let added = 0;
+  let considered = 0;
+  const pushExercise = (
+    target: { exercises: PLExercise[] } | undefined,
+    name: string,
+    spec: { sets: number; reps: number; pct: number; rir: number; holdSec?: number },
+  ): void => {
+    if (!target) return;
+    considered++;
+    if (target.exercises.some((e) => e.name.toLowerCase() === name.toLowerCase())) return;
+    const reps = spec.holdSec ? 1 : Math.max(1, spec.reps);
+    target.exercises.push({
+      name,
+      lift: plLiftOf(name, 'accessory'),
+      muscle: 'accessory',
+      sets: [{ pct: spec.pct, reps, sets: Math.max(1, spec.sets), rir: spec.rir }],
+    });
+    added++;
+  };
+
+  for (const { key, names } of entries) {
     const spec = protocolMap?.[key];
     const p = spec?.protocol ?? { sets: 3, reps: 10, pct: 0.6, rir: 2 };
+    const dateMatch = LIMITER_DATE_KEY_RE.exec(key);
+    const date = dateMatch && isIsoDate(dateMatch[1]) ? dateMatch[1] : null;
+    if (date) {
+      const info = dateInfo.get(date);
+      if (!info) continue;
+      const week = weeks[info.weekOrdinal % weeks.length];
+      if (!week || week.days.length === 0) continue;
+      const weekday = mondayWeekday(date);
+      let dayIdx = weekday == null ? -1 : week.days.findIndex((d) => d.dayOfWeek === weekday);
+      if (dayIdx < 0) dayIdx = info.ordinal % week.days.length;
+      const target = week.days[dayIdx];
+      for (const name of names) pushExercise(target, name, p);
+      continue;
+    }
+    // Легаси-ключи без даты: dayMap — 1-based день в первой неделе, выход за диапазон → день 1 (индекс 0).
+    if (legacyDayCount === 0) continue;
     const configuredDays = (dayMap?.[key] ?? []).filter((d): d is number => typeof d === 'number');
     names.forEach((name, index) => {
       const dayIdx =
-        configuredDays.length > 0 ? dayOf(configuredDays[index % configuredDays.length]) : dayOf(undefined);
-      const target = weeks[0].days[dayIdx];
-      if (!target) return;
-      if (target.exercises.some((e) => e.name.toLowerCase() === name.toLowerCase())) return;
-      const reps = p.holdSec ? 1 : Math.max(1, p.reps);
-      target.exercises.push({
-        name,
-        lift: plLiftOf(name, 'accessory'),
-        muscle: 'accessory',
-        sets: [{ pct: p.pct, reps, sets: Math.max(1, p.sets), rir: p.rir }],
-      });
+        configuredDays.length > 0 ? dayOfLegacy(configuredDays[index % configuredDays.length]) : dayOfLegacy(undefined);
+      pushExercise(weeks[0].days[dayIdx], name, p);
     });
   }
-  return { ...pl, customWeeks: weeks };
+  if (considered === 0) return null;
+  return { pl: { ...pl, customWeeks: weeks }, added };
 }
 
 const limiterHandler: Handler = (payload, { program: p, onChange, showToast }) => {
@@ -524,17 +605,34 @@ const limiterHandler: Handler = (payload, { program: p, onChange, showToast }) =
     }
   > = payload.data?.limiterProtocolMap ?? {};
   const limiterDayMap: Record<string, number[]> = payload.data?.limiterDayMap ?? {};
-  const total = Object.values(limiterExerciseMap).reduce((s, n) => s + n.length, 0);
-  let skipped = false;
-  if (p.pl && total > 0) {
-    const extended = appendLimiterToPL(p.pl, limiterExerciseMap, limiterProtocolMap, limiterDayMap);
-    if (extended) onChange({ ...p, pl: extended });
-    else skipped = true;
+  const total = Object.values(limiterExerciseMap).reduce((s, n) => s + (Array.isArray(n) ? n.length : 0), 0);
+  if (total === 0) {
+    showToast('⚠ Лимитирующие факторы: нет выбранных упражнений — план не изменён', 'warning');
+    return;
   }
+  if (!p.pl) {
+    showToast(
+      p.bb || p.hybrid
+        ? '⚠ Лимитирующие факторы: в ББ-плане упражнения не добавляются — перенесите вручную'
+        : '⚠ Лимитирующие факторы: нет ПЛ-программы (custom) — упражнения не добавлены',
+      'warning',
+    );
+    return;
+  }
+  const outcome = appendLimiterToPL(p.pl, limiterExerciseMap, limiterProtocolMap, limiterDayMap);
+  if (!outcome) {
+    showToast('⚠ Лимитирующие факторы: упражнения пропущены (программа из каталога циклов, не custom)', 'warning');
+    return;
+  }
+  if (outcome.added === 0) {
+    showToast('⚠ Лимитирующие факторы: упражнения уже были в плане — ничего не добавлено', 'warning');
+    return;
+  }
+  onChange({ ...p, pl: outcome.pl });
+  const skippedCount = Math.max(0, total - outcome.added);
   showToast(
-    skipped
-      ? '⚠ Лимитирующие факторы: упражнения пропущены (программа из каталога циклов, не custom)'
-      : `🔗 Лимитирующие факторы: добавлено упражнений — ${total}`,
+    `🔗 Лимитирующие факторы: добавлено упражнений — ${outcome.added}` +
+      (skippedCount > 0 ? ` · уже были/пропущены: ${skippedCount}` : ''),
   );
 };
 

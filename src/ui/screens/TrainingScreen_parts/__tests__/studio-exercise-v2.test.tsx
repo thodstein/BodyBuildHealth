@@ -4,6 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import StudioExerciseV2 from '../StudioExerciseV2';
 import ExerciseLabMerged from '../ExerciseLabMerged';
 import { buildPrescriptionV2 } from '../../../../engines/studios/exercise-prescription-v2.engine';
+import {
+  getExerciseV2,
+  getExerciseV2Enrichment,
+  searchExerciseCatalogV2,
+} from '../../../../engines/studios/exercise-catalog-v2.engine';
 import { activeGymProfile } from '../../../../engines/gym-profile.engine';
 
 const BENCH = 'Barbell Bench Press - Medium Grip';
@@ -467,6 +472,182 @@ describe('StudioExerciseV2 — каталог упражнений v2 (E-01) и 
     expect(screen.getByRole('button', { name: /Назад к лаборатории/ })).toHaveTextContent('← Назад к лаборатории');
     fireEvent.click(screen.getByRole('button', { name: /Назад к лаборатории/ }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+function visibleIds(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll('[data-exv2="item"]')).map(
+    (el) => el.getAttribute('data-exv2-id') || '',
+  );
+}
+
+describe('StudioExerciseV2 — фильтры R5 (вектор силы, тип, паттерн, тумблеры) и обогащение карточки', () => {
+  it('фильтры «Вектор силы», «Тип» и «Паттерн» меняют счётчик и состав списка, aria-pressed и сброс пагинации', () => {
+    const { container } = render(<StudioExerciseV2 />);
+    const forceGroup = container.querySelector('[data-exv2="filter-force"]') as HTMLElement;
+    const categoryGroup = container.querySelector('[data-exv2="filter-category"]') as HTMLElement;
+    const patternGroup = container.querySelector('[data-exv2="filter-pattern"]') as HTMLElement;
+    expect(forceGroup).not.toBeNull();
+    expect(categoryGroup).not.toBeNull();
+    expect(patternGroup).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Показать ещё' }));
+    expect(container.querySelectorAll('[data-exv2="item"]')).toHaveLength(48);
+
+    // Вектор силы: Жим → 406 push, пагинация сброшена до 24
+    const pushBtn = within(forceGroup).getByRole('button', { name: 'Жим' });
+    expect(pushBtn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(pushBtn);
+    expect(pushBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(countText(container)).toBe('Найдено 406 из 897');
+    expect(container.querySelectorAll('[data-exv2="item"]')).toHaveLength(24);
+    expect(visibleIds(container)).toEqual(
+      searchExerciseCatalogV2({ force: 'push', limit: 200 })
+        .slice(0, 24)
+        .map((e) => e.id),
+    );
+    // «Все» снимает фильтр
+    fireEvent.click(within(forceGroup).getByRole('button', { name: 'Все' }));
+    expect(countText(container)).toBe('Найдено 897 из 897');
+    expect(pushBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Тип: Растяжка → 121 stretching
+    const stretchBtn = within(categoryGroup).getByRole('button', { name: 'Растяжка' });
+    fireEvent.click(stretchBtn);
+    expect(stretchBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(countText(container)).toBe('Найдено 121 из 897');
+    expect(visibleIds(container)).toEqual(
+      searchExerciseCatalogV2({ category: 'stretching', limit: 200 })
+        .slice(0, 24)
+        .map((e) => e.id),
+    );
+    fireEvent.click(stretchBtn);
+    expect(countText(container)).toBe('Найдено 897 из 897');
+
+    // Паттерн: Присед → 84 squat, жим лёжа отсутствует
+    const squatBtn = within(patternGroup).getByRole('button', { name: 'Присед' });
+    fireEvent.click(squatBtn);
+    expect(squatBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(countText(container)).toBe('Найдено 84 из 897');
+    expect(visibleIds(container)).toEqual(
+      searchExerciseCatalogV2({ pattern: 'squat', limit: 200 })
+        .slice(0, 24)
+        .map((e) => e.id),
+    );
+    expect(visibleIds(container)).not.toContain(BENCH_ID);
+    const hint = container.querySelector('[data-exv2="enrichment-hint"]') as HTMLElement;
+    expect(hint).not.toBeNull();
+    expect(hint.textContent).toContain('Паттерн/SFR/профиль — ориентир');
+    fireEvent.click(squatBtn);
+    expect(countText(container)).toBe('Найдено 897 из 897');
+    expect(container.querySelector('[data-exv2="enrichment-hint"]')).toBeNull();
+  });
+
+  it('тумблеры SFR ≥ 4 / lengthened / унилатеральные / без осевой: aria-pressed, счётчики, снятие кликом, пустое состояние', () => {
+    const { container } = render(<StudioExerciseV2 />);
+    const sfr = container.querySelector('[data-exv2="toggle-sfr4"]') as HTMLElement;
+    const lengthened = container.querySelector('[data-exv2="toggle-lengthened"]') as HTMLElement;
+    const unilateral = container.querySelector('[data-exv2="toggle-unilateral"]') as HTMLElement;
+    const axialFree = container.querySelector('[data-exv2="toggle-axial-free"]') as HTMLElement;
+
+    fireEvent.click(sfr);
+    expect(sfr).toHaveAttribute('aria-pressed', 'true');
+    expect(countText(container)).toBe('Найдено 73 из 897');
+    expect(visibleIds(container)).toEqual(
+      searchExerciseCatalogV2({ sfrMin: 4, limit: 200 })
+        .slice(0, 24)
+        .map((e) => e.id),
+    );
+    expect(container.querySelector('[data-exv2="enrichment-hint"]')).not.toBeNull();
+    fireEvent.click(sfr);
+    expect(sfr).toHaveAttribute('aria-pressed', 'false');
+    expect(countText(container)).toBe('Найдено 897 из 897');
+
+    fireEvent.click(lengthened);
+    expect(lengthened).toHaveAttribute('aria-pressed', 'true');
+    expect(countText(container)).toBe('Найдено 114 из 897');
+    expect(visibleIds(container)).toEqual(
+      searchExerciseCatalogV2({ lengthened: true, limit: 200 })
+        .slice(0, 24)
+        .map((e) => e.id),
+    );
+    fireEvent.click(lengthened);
+    expect(countText(container)).toBe('Найдено 897 из 897');
+
+    fireEvent.click(unilateral);
+    expect(unilateral).toHaveAttribute('aria-pressed', 'true');
+    expect(countText(container)).toBe('Найдено 32 из 897');
+    expect(visibleIds(container)).toEqual(
+      searchExerciseCatalogV2({ unilateral: true, limit: 200 })
+        .slice(0, 24)
+        .map((e) => e.id),
+    );
+    fireEvent.click(unilateral);
+    expect(countText(container)).toBe('Найдено 897 из 897');
+
+    fireEvent.click(axialFree);
+    expect(axialFree).toHaveAttribute('aria-pressed', 'true');
+    expect(countText(container)).toBe('Найдено 801 из 897');
+    expect(visibleIds(container)).toEqual(
+      searchExerciseCatalogV2({ axialFree: true, limit: 200 })
+        .slice(0, 24)
+        .map((e) => e.id),
+    );
+    fireEvent.change(screen.getByLabelText(SEARCH_LABEL), { target: { value: 'Barbell Squat' } });
+    expect(container.querySelector(`[data-exv2-id="Barbell_Squat"]`)).toBeNull();
+
+    // комбинация: без осевой + SFR ≥ 4 → пусто или только валидные; «Ничего не найдено» при несовместимом запросе
+    fireEvent.change(screen.getByLabelText(SEARCH_LABEL), { target: { value: 'zzzz-нет-такого-999' } });
+    expect(screen.getByText('Ничего не найдено')).toBeInTheDocument();
+    expect(countText(container)).toBe('Найдено 0 из 897');
+
+    fireEvent.change(screen.getByLabelText(SEARCH_LABEL), { target: { value: '' } });
+    fireEvent.click(axialFree);
+    expect(axialFree).toHaveAttribute('aria-pressed', 'false');
+    expect(countText(container)).toBe('Найдено 897 из 897');
+  });
+
+  it('карточка деталей показывает теги SFR/профиль/lengthened/осевая/legacy и примечание «ориентир»', () => {
+    const { container } = render(<StudioExerciseV2 />);
+    const search = screen.getByLabelText(SEARCH_LABEL);
+
+    fireEvent.change(search, { target: { value: 'Flat Bench Cable Flyes' } });
+    const flyItem = container.querySelector('[data-exv2-id="Flat_Bench_Cable_Flyes"]') as HTMLElement | null;
+    expect(flyItem).not.toBeNull();
+    fireEvent.click(flyItem as HTMLElement);
+    let card = container.querySelector('[data-exv2="card"]') as HTMLElement;
+    expect(within(card).getByText('Паттерн: Изоляция (ориентир)')).toBeInTheDocument();
+    expect(within(card).getByText('SFR 5/5 (оценка)')).toBeInTheDocument();
+    expect(within(card).getByText('растянутая позиция (lengthened)')).toBeInTheDocument();
+    expect(within(card).getByText('Паттерн/профиль — ориентир, не норматив.')).toBeInTheDocument();
+    expect(card.textContent || '').not.toMatch(/NaN|undefined/);
+    expect(getExerciseV2Enrichment(getExerciseV2('Flat_Bench_Cable_Flyes')!).sfr).toBe(5);
+
+    fireEvent.change(search, { target: { value: 'Barbell Squat' } });
+    const squatItem = container.querySelector('[data-exv2-id="Barbell_Squat"]') as HTMLElement | null;
+    expect(squatItem).not.toBeNull();
+    fireEvent.click(squatItem as HTMLElement);
+    card = container.querySelector('[data-exv2="card"]') as HTMLElement;
+    expect(within(card).getByText('Паттерн: Присед (ориентир)')).toBeInTheDocument();
+    expect(within(card).getByText('средняя (mid)')).toBeInTheDocument();
+    expect(within(card).getByText('осевая нагрузка')).toBeInTheDocument();
+    expect(within(card).queryByText(/^SFR /)).toBeNull();
+    expect(card.textContent || '').not.toMatch(/NaN|undefined/);
+
+    fireEvent.change(search, { target: { value: 'Face Pull' } });
+    const faceItem = container.querySelector('[data-exv2-id="Face_Pull"]') as HTMLElement | null;
+    expect(faceItem).not.toBeNull();
+    fireEvent.click(faceItem as HTMLElement);
+    card = container.querySelector('[data-exv2="card"]') as HTMLElement;
+    expect(within(card).getByText('SFR 4/5 (оценка)')).toBeInTheDocument();
+    expect(within(card).getByText('Есть в основном каталоге')).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'Barbell Lunge' } });
+    const lungeItem = container.querySelector('[data-exv2-id="Barbell_Lunge"]') as HTMLElement | null;
+    expect(lungeItem).not.toBeNull();
+    fireEvent.click(lungeItem as HTMLElement);
+    card = container.querySelector('[data-exv2="card"]') as HTMLElement;
+    expect(within(card).getByText('одностороннее')).toBeInTheDocument();
   });
 });
 

@@ -15,7 +15,7 @@ export const KvSyncButton: React.FC = () => {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const unsub = onKvSyncStatus(s => setState(s));
+    const unsub = onKvSyncStatus((s) => setState(s));
     return unsub;
   }, []);
 
@@ -23,7 +23,21 @@ export const KvSyncButton: React.FC = () => {
 
   const failed = state.status === 'error';
   const working = busy || state.status === 'syncing';
-  const accent = failed ? 'rgba(251,191,36,' : 'rgba(0,230,138,';
+  const bg = working
+    ? 'var(--kv-bg-work, rgba(255,255,255,0.08))'
+    : failed
+      ? 'var(--kv-bg-warn, rgba(251,191,36,0.12))'
+      : 'var(--kv-bg-ok, rgba(0,230,138,0.12))';
+  const border = working
+    ? '1px solid var(--kv-bd-work, rgba(255,255,255,0.15))'
+    : failed
+      ? '1px solid var(--kv-bd-warn, rgba(251,191,36,0.35))'
+      : '1px solid var(--kv-bd-ok, rgba(0,230,138,0.35))';
+  const fg = working
+    ? 'var(--kv-fg-work, rgba(255,255,255,0.6))'
+    : failed
+      ? 'var(--kv-fg-warn, #fbbf24)'
+      : 'var(--kv-fg-ok, #00e68a)';
 
   return (
     <button
@@ -55,15 +69,14 @@ export const KvSyncButton: React.FC = () => {
         borderRadius: 20,
         fontSize: 11,
         fontWeight: 600,
-        background: working ? 'rgba(255,255,255,0.08)' : `${accent}0.12)`,
-        border: working ? '1px solid rgba(255,255,255,0.15)' : `1px solid ${accent}0.35)`,
-        color: working ? 'rgba(255,255,255,0.6)' : failed ? '#fbbf24' : '#00e68a',
+        background: bg,
+        border,
+        color: fg,
         cursor: 'pointer',
         backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',
         whiteSpace: 'nowrap',
         minHeight: 30,
-        opacity: working ? 0.7 : 1,
       }}
     >
       {working ? '⟳' : failed ? '⚠️' : '🔄'}

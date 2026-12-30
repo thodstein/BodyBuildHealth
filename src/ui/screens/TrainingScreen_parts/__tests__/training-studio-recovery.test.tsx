@@ -325,6 +325,22 @@ describe('StudioPeriMealSection — симметричная пара и пар�
       spy.mockRestore();
     }
   });
+
+  it('R-10: Worksheet «Быстрый ввод еды» пишет распознанный текст в дневник за сегодня', () => {
+    render(<StudioPeriMealSection />);
+    expect(document.body.textContent).toContain('Быстрый ввод еды');
+    const ta = screen.getByLabelText('Быстрый ввод еды текстом');
+    fireEvent.click(screen.getByRole('button', { name: 'Завтрак' }));
+    fireEvent.change(ta, { target: { value: 'банан' } });
+    const quickSection = document.querySelector('.tstudio-fqa') as HTMLElement;
+    expect(quickSection).not.toBeNull();
+    fireEvent.click(within(quickSection).getByRole('button', { name: 'Добавить выбранные (1)' }));
+    const diary = JSON.parse(localStorage.getItem('nutrition_diary_v2') || '{}');
+    const saved = diary[localIsoDate()]?.meals?.['Завтрак'];
+    expect(saved).toHaveLength(1);
+    expect(saved[0].name).toBe('Банан');
+    expect(saved[0].kcal).toBeGreaterThan(0);
+  });
 });
 
 describe('StudioRecoveryMetabolicSection — восстановление и фото прогресса', () => {

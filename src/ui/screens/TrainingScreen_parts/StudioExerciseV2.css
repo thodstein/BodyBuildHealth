@@ -67,6 +67,19 @@
   background: var(--ts-signal-soft);
 }
 
+.tstudio-exv2-enrich-hint {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.tstudio-exv2-enrich-note {
+  min-width: 0;
+}
+
+.tstudio-exv2-enrich-note .tstudio-note {
+  margin: 0;
+}
+
 /* ── Список каталога ──────────────────────────────────────────────────── */
 
 .tstudio-exv2-list {

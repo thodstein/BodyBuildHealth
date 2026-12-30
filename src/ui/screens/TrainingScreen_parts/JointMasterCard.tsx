@@ -20,7 +20,9 @@ import { ExerciseSafetyPanel } from '../SRCBBScreen_parts/ExerciseSafetyPanel';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import { localIsoDate } from '../../../core/local-date';
-import { JointDiarySheet, JointReportActions, ProtocolCard, TestBatteryTable } from './StudioJointsExtras';
+import { JointDiarySheet, JointReportActions, ProtocolLibrarySection, TestBatteryTable } from './StudioJointsExtras';
+import { StudioJointLoadCard } from './StudioJointLoadCard';
+import { copyOrShareText, printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { PainResponseCard } from './StudioPainResponseCard';
 import { StudioGymSummaryCard } from './StudioGymSummaryCard';
 import { ActionRow, Worksheet } from './StudioKit';
@@ -33,14 +35,7 @@ import {
   saveJointSymptomEntry,
   type JointSymptomEntry,
 } from '../../../engines/studios/joint-symptom-log.engine';
-import {
-  PROTOCOL_LIBRARY,
-  buildWeeklyProtocolPlan,
-  getProtocolsForJoint,
-  loadProtocolJournal,
-  protocolAdherence,
-  saveProtocolCompletion,
-} from '../../../engines/studios/protocol-scheduler.engine';
+import { PROTOCOL_LIBRARY, loadProtocolJournal } from '../../../engines/studios/protocol-scheduler.engine';
 import { TEST_BATTERY, loadTestResults, saveTestResult } from '../../../engines/studios/test-battery.engine';
 import { buildJointReportJson, buildJointReportText } from '../../../engines/studios/joint-report.engine';
 
@@ -1574,43 +1569,7 @@ export const JointMasterCard: React.FC = () => {
               <PainResponseCard tick={jointTick} onChanged={() => setJointTick((t) => t + 1)} />
             </Worksheet>
             <StudioGymSummaryCard />
-            <Worksheet label="Протоколы" desc="Прехаб и мобильность: отметить выполнение или добавить в план">
-              {getProtocolsForJoint(joint)
-                .slice(0, 2)
-                .map((p) => {
-                  const adh = protocolAdherence(p.id);
-                  const today = localIsoDate();
-                  return (
-                    <ProtocolCard
-                      key={p.id}
-                      protocol={p}
-                      adherence={adh}
-                      doneToday={adh.lastDone === today}
-                      onMarkDone={(id) => {
-                        saveProtocolCompletion({ date: today, protocolId: id, done: true });
-                        setJointTick((t) => t + 1);
-                      }}
-                      onSchedule={(id) => {
-                        const days = buildWeeklyProtocolPlan([id]);
-                        const map: Record<string, string[]> = {};
-                        days.forEach((d) => {
-                          const def = PROTOCOL_LIBRARY.find((x) => x.id === id);
-                          if (def) map[`${joint}|protocol|${id}|${d.date}`] = def.exercises.map((e) => e.name);
-                        });
-                        try {
-                          applyToPlanner({
-                            kind: 'limiter',
-                            label: `Протокол ${p.title}`,
-                            data: { limiterExerciseMap: map, limiterProtocolMap: {}, limiterDayMap: {} } as any,
-                          });
-                        } catch {
-                          /* ignore */
-                        }
-                      }}
-                    />
-                  );
-                })}
-            </Worksheet>
+            <ProtocolLibrarySection joint={joint} />
             <Worksheet label="Тесты и ретесты" desc="Батарея тестов по суставам, ROM L/R и динамика">
               <TestBatteryTable
                 tests={TEST_BATTERY}
@@ -1630,16 +1589,16 @@ export const JointMasterCard: React.FC = () => {
                     tests: loadTestResults(),
                     protocols: { journal: loadProtocolJournal(), protocols: PROTOCOL_LIBRARY },
                   });
-                  try {
-                    void navigator.clipboard?.writeText(text);
-                  } catch {
-                    /* clipboard может быть недоступен */
-                  }
-                  try {
-                    (window as any).showToast?.('Отчёт скопирован', 'success');
-                  } catch {
-                    /* ignore */
-                  }
+                  void copyOrShareText(text, 'Отчёт врачу / тренеру').then((outcome) => {
+                    try {
+                      (window as any).showToast?.(
+                        shareOutcomeLabel(outcome),
+                        outcome === 'failed' ? 'error' : 'success',
+                      );
+                    } catch {
+                      /* ignore */
+                    }
+                  });
                 }}
                 onDownloadJson={() => {
                   const json = buildJointReportJson({
@@ -1647,16 +1606,20 @@ export const JointMasterCard: React.FC = () => {
                     tests: loadTestResults(),
                     protocols: { journal: loadProtocolJournal(), protocols: PROTOCOL_LIBRARY },
                   });
-                  try {
-                    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-                    const a = document.createElement('a');
-                    a.href = URL.createObjectURL(blob);
-                    a.download = `joint-report-${localIsoDate()}.json`;
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-                  } catch {
-                    /* ignore */
-                  }
+                  void saveTextFileApk(
+                    `joint-report-${localIsoDate()}.json`,
+                    json,
+                    'application/json;charset=utf-8',
+                  ).then((outcome) => {
+                    try {
+                      (window as any).showToast?.(
+                        shareOutcomeLabel(outcome),
+                        outcome === 'failed' ? 'error' : 'success',
+                      );
+                    } catch {
+                      /* ignore */
+                    }
+                  });
                 }}
                 onDownloadText={() => {
                   const text = buildJointReportText({
@@ -1664,36 +1627,42 @@ export const JointMasterCard: React.FC = () => {
                     tests: loadTestResults(),
                     protocols: { journal: loadProtocolJournal(), protocols: PROTOCOL_LIBRARY },
                   });
-                  try {
-                    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-                    const a = document.createElement('a');
-                    a.href = URL.createObjectURL(blob);
-                    a.download = `joint-report-${localIsoDate()}.txt`;
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-                  } catch {
-                    /* ignore */
-                  }
+                  void saveTextFileApk(`joint-report-${localIsoDate()}.txt`, text).then((outcome) => {
+                    try {
+                      (window as any).showToast?.(
+                        shareOutcomeLabel(outcome),
+                        outcome === 'failed' ? 'error' : 'success',
+                      );
+                    } catch {
+                      /* ignore */
+                    }
+                  });
                 }}
                 onPrint={() => {
-                  try {
-                    const text = buildJointReportText({
-                      symptoms: loadJointSymptomLog(),
-                      tests: loadTestResults(),
-                      protocols: { journal: loadProtocolJournal(), protocols: PROTOCOL_LIBRARY },
-                    });
-                    const w = window.open('', '_blank');
-                    if (w) {
-                      // Текст отчёта содержит пользовательские заметки — экранируем
-                      // HTML-спецсимволы, чтобы print-окно не интерпретировало их как разметку.
-                      const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                      w.document.write(`<pre style="white-space:pre-wrap;font:14px/1.5 monospace">${escaped}</pre>`);
-                      w.document.close();
-                      w.print();
+                  const text = buildJointReportText({
+                    symptoms: loadJointSymptomLog(),
+                    tests: loadTestResults(),
+                    protocols: { journal: loadProtocolJournal(), protocols: PROTOCOL_LIBRARY },
+                  });
+                  // Текст отчёта содержит пользовательские заметки — экранируем
+                  // HTML-спецсимволы, чтобы print-окно не интерпретировало их как разметку.
+                  const escaped = text
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+                  const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Отчёт врачу / тренеру</title></head><body><pre style="white-space:pre-wrap;font:14px/1.5 monospace">${escaped}</pre></body></html>`;
+                  void printHtmlApk(html, `joint-report-${localIsoDate()}.html`, text).then((outcome) => {
+                    try {
+                      (window as any).showToast?.(
+                        shareOutcomeLabel(outcome),
+                        outcome === 'failed' ? 'error' : 'success',
+                      );
+                    } catch {
+                      /* ignore */
                     }
-                  } catch {
-                    /* ignore */
-                  }
+                  });
                 }}
               />
             </Worksheet>
@@ -1798,6 +1767,7 @@ export const JointMasterCard: React.FC = () => {
               </div>
             </div>
             <JointJsiCalculatorCard />
+            <StudioJointLoadCard joint={joint} />
           </section>
 
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>

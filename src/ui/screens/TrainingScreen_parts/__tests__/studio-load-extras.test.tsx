@@ -1,18 +1,30 @@
 import React from 'react';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import {
   LoadHeatmapCard,
   ReturnToTrainingCard,
   WearableReadinessNote,
   WeeklyReviewCard,
+  buildWeeklyReviewJson,
+  buildWeeklyReviewMarkdown,
   type LoadHeatmapCardProps,
   type ReturnToTrainingCardProps,
   type WeeklyReviewCardProps,
 } from '../StudioLoadExtras';
 import { ACWR_ZONE_META } from '../../../../engines/pro/training-load.engine';
-import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
+import { localIsoDate, mondayOfIso, shiftIsoDate } from '../../../../core/local-date';
 import { UnifiedIntelligenceHub } from '../UnifiedIntelligenceHub';
+
+const share = vi.hoisted(() => ({
+  copyOrShareText: vi.fn(async (_text: string, _title?: string): Promise<'copied' | 'failed'> => 'copied'),
+  saveTextFileApk: vi.fn(async (_name: string, _text: string, _mime?: string): Promise<'saved' | 'failed'> => 'saved'),
+}));
+
+vi.mock('../../../../core/apk-share', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/apk-share')>();
+  return { ...actual, ...share };
+});
 
 afterEach(() => {
   cleanup();
@@ -98,6 +110,134 @@ describe('WeeklyReviewCard — недельный разбор', () => {
     expect(screen.queryByText('ACWR выше привычного окна')).toBeNull();
     expect(container.querySelector('.tstudio-review-flag')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Чек-ин восстановления →' })).toBeNull();
+  });
+});
+
+describe('WeeklyReviewCard — X-07: экспорт недельного разбора', () => {
+  it('«Поделиться» копирует markdown из реальной модели и показывает статус', async () => {
+    render(<WeeklyReviewCard review={REVIEW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Поделиться' }));
+    await waitFor(() => expect(share.copyOrShareText).toHaveBeenCalledTimes(1));
+    const [text, title] = share.copyOrShareText.mock.calls[0];
+    expect(title).toBe('Недельный разбор');
+    expect(text).toContain('# Недельный разбор');
+    expect(text).toContain('## Показатели');
+    expect(text).toContain('- ACWR: 1.42');
+    expect(text).toContain('- Готовность: 68');
+    expect(text).toContain('- Δ веса: -0.4 кг');
+    expect(text).toContain('- Ккал (среднее за окно): 2350 ккал');
+    expect(text).toContain('- Белок (среднее за окно): 160 г');
+    expect(text).toContain('## Флаги недели');
+    expect(text).toContain('- [Внимание] ACWR выше привычного окна');
+    expect(text).toContain('- [Риск] Сон меньше 6 часов три дня');
+    expect(text).toContain('- Присед: +5.2%');
+    expect(text).toContain('- Жим: -1.5%');
+    expect(text).toContain('## Подсказки');
+    expect(text).toContain('- Добавьте день отдыха');
+    expect(text).toContain('не медицинская норма');
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('data-review-status')).toBe('share');
+    expect(status.textContent).toContain('📋 Скопировано');
+    expect(share.saveTextFileApk).not.toHaveBeenCalled();
+  });
+
+  it('«Скачать JSON» сохраняет модель с weekStart и exportedAt', async () => {
+    render(<WeeklyReviewCard review={REVIEW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Скачать JSON' }));
+    await waitFor(() => expect(share.saveTextFileApk).toHaveBeenCalledTimes(1));
+    const [name, text, mime] = share.saveTextFileApk.mock.calls[0];
+    const weekStart = mondayOfIso(localIsoDate()) || localIsoDate();
+    expect(name).toBe(`weekly_review_${weekStart}.json`);
+    expect(mime).toBe('application/json;charset=utf-8');
+    const parsed = JSON.parse(text);
+    expect(parsed.schema).toBe('he.training.weekly-review');
+    expect(parsed.version).toBe(1);
+    expect(parsed.weekStart).toBe(weekStart);
+    expect(Number.isFinite(new Date(parsed.exportedAt).getTime())).toBe(true);
+    expect(parsed.review.summary.acwr).toBe('1.42');
+    expect(parsed.review.flags.length).toBe(4);
+    expect(parsed.review.suggestions[0].text).toBe('Добавьте день отдыха');
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('data-review-status')).toBe('json');
+    expect(status.textContent).toContain('💾 Сохранено');
+  });
+
+  it('«Скачать MD» сохраняет markdown; failed → честное «⚠ Не удалось»', async () => {
+    share.saveTextFileApk.mockResolvedValueOnce('failed');
+    render(<WeeklyReviewCard review={REVIEW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Скачать MD' }));
+    await waitFor(() => expect(share.saveTextFileApk).toHaveBeenCalledTimes(1));
+    const [name, text, mime] = share.saveTextFileApk.mock.calls[0];
+    const weekStart = mondayOfIso(localIsoDate()) || localIsoDate();
+    expect(name).toBe(`weekly_review_${weekStart}.md`);
+    expect(mime).toBe('text/markdown;charset=utf-8');
+    expect(text).toContain('# Недельный разбор');
+    expect(text).toContain('- [ОК] Белок в норме');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('⚠ Не удалось'));
+    expect(screen.getByRole('status').getAttribute('data-review-status')).toBe('md');
+  });
+
+  it('без данных кнопок экспорта нет, а поделиться/скачать не вызываются', () => {
+    render(
+      <WeeklyReviewCard
+        review={{
+          ...REVIEW,
+          hasData: false,
+          summary: {
+            acwr: '',
+            readiness: '',
+            weightDeltaKg: null,
+            avgKcal: null,
+            avgProtein: null,
+            strengthTop: [],
+          },
+        }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Поделиться' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Скачать JSON' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Скачать MD' })).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(share.copyOrShareText).not.toHaveBeenCalled();
+    expect(share.saveTextFileApk).not.toHaveBeenCalled();
+  });
+
+  it('хелперы markdown/JSON детерминированы, честны к пустым значениям и лишним полям', () => {
+    const md = buildWeeklyReviewMarkdown(REVIEW, '2026-12-30');
+    expect(md).toBe(buildWeeklyReviewMarkdown(REVIEW, '2026-12-30'));
+    expect(md).toContain('Окно: 7 дней · сформировано: 30.12.2026');
+    expect(md).toContain('- Присед: +5.2%');
+
+    const noData = buildWeeklyReviewMarkdown(
+      {
+        hasData: false,
+        flags: [],
+        suggestions: [],
+        summary: {
+          acwr: '',
+          readiness: '',
+          weightDeltaKg: null,
+          avgKcal: null,
+          avgProtein: null,
+          strengthTop: [],
+        },
+      },
+      '2026-12-30',
+    );
+    expect(noData).toContain('- ACWR: —');
+    expect(noData).toContain('- Δ веса: —');
+    expect(noData).toContain('- Ккал (среднее за окно): —');
+    expect(noData).toContain('Недельных данных пока недостаточно');
+    expect(noData).not.toContain('## Сила: топ прироста');
+
+    const json = buildWeeklyReviewJson(REVIEW, { weekStart: '2026-12-28', exportedAt: '2026-12-30T09:00:00.000Z' });
+    expect(json).toBe(
+      buildWeeklyReviewJson(REVIEW, { weekStart: '2026-12-28', exportedAt: '2026-12-30T09:00:00.000Z' }),
+    );
+    const parsed = JSON.parse(json);
+    expect(parsed.weekStart).toBe('2026-12-28');
+    expect(parsed.exportedAt).toBe('2026-12-30T09:00:00.000Z');
+    expect(parsed.review.summary.strengthTop.length).toBe(2);
   });
 });
 

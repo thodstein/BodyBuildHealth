@@ -773,7 +773,7 @@ describe('planner bridge — cardio/design/limiter handlers', () => {
       },
     };
     expect(() => applyBridgePayloadDispatch(payload('limiter', limiterData), ctx)).not.toThrow();
-    expect(ctx.showToast).toHaveBeenCalledWith(expect.stringContaining('пропущены'));
+    expect(ctx.showToast).toHaveBeenCalledWith(expect.stringContaining('пропущены'), 'warning');
   });
 
   it('limiter: повторная отправка не дублирует упражнение в дне (dedup)', () => {
@@ -802,6 +802,177 @@ describe('planner bridge — cardio/design/limiter handlers', () => {
     const patched = onChange.mock.calls[0][0];
     const day0 = patched.pl.customWeeks[0].days[0];
     expect(day0.exercises.filter((e: any) => e.name === 'Присед на ящик (box squat)').length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('planner bridge — limiter: протокольные ключи с датой (P1)', () => {
+  const PROTOCOL = { sets: 3, reps: 8, pct: 0.6, rir: 2 };
+  const EXERCISES = [
+    'Присед на ящик (box squat)',
+    'Шаги с резинкой в стороны (lateral band walk)',
+    'Изометрия у стены (wall sit)',
+  ];
+
+  function datedPayload(
+    byDate: Record<string, string[]>,
+    protocol: { sets: number; reps: number; pct: number; rir: number; holdSec?: number } = PROTOCOL,
+  ) {
+    const limiterExerciseMap: Record<string, string[]> = {};
+    const limiterProtocolMap: Record<string, { protocol: typeof protocol; category: string }> = {};
+    const limiterDayMap: Record<string, number[]> = {};
+    Object.entries(byDate).forEach(([date, names], dateIdx) => {
+      names.forEach((name, exIdx) => {
+        const key = `knee|protocol|knee_control_prehab|${exIdx}|${date}`;
+        limiterExerciseMap[key] = [name];
+        limiterProtocolMap[key] = { protocol: { ...protocol }, category: 'protocol' };
+        // Старая семантика (позиция в 7-дневке) — ветка с датой её не использует.
+        limiterDayMap[key] = [(dateIdx % 3) * 2 + 2];
+      });
+    });
+    return { limiterExerciseMap, limiterProtocolMap, limiterDayMap };
+  }
+
+  function plCtx(program = createBlank('pl')) {
+    const onChange = vi.fn();
+    const showToast = vi.fn();
+    const ctx: BridgeCtx = {
+      program,
+      dir: 'pl',
+      update: vi.fn(),
+      onChange,
+      showToast,
+      tprofile: {} as BridgeCtx['tprofile'],
+    };
+    return { ctx, onChange, showToast };
+  }
+
+  it('createBlank(pl) 1 неделя: даты Пн/Ср/Пт двух недель × 3 упр → все 3 дня получают упражнения', () => {
+    const dates = ['2026-12-28', '2026-12-30', '2027-01-01', '2027-01-04', '2027-01-06', '2027-01-08'];
+    const byDate: Record<string, string[]> = {};
+    for (const d of dates) byDate[d] = EXERCISES;
+    const { ctx, onChange, showToast } = plCtx();
+    expect(applyBridgePayloadDispatch(payload('limiter', datedPayload(byDate)), ctx)).toBe(true);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const days = onChange.mock.calls[0][0].pl.customWeeks[0].days;
+    expect(days).toHaveLength(3);
+    days.forEach((day: any) => {
+      const named = day.exercises.filter((e: any) => typeof e.name === 'string' && e.name.length > 0);
+      expect(named.map((e: any) => e.name)).toEqual(EXERCISES);
+      expect(named[0].sets[0]).toMatchObject(PROTOCOL);
+    });
+    const toast = String(showToast.mock.calls.at(-1)?.[0] ?? '');
+    expect(toast).toContain('добавлено упражнений — 9');
+  });
+
+  it('custom PL на 4 недели: даты ложатся по неделям (weekOrdinal) и дням (dayOfWeek/порядок дат)', () => {
+    const program = createBlank('pl');
+    const base = program.pl!.customWeeks![0];
+    const daysWithDow = base.days.map((d, i) => ({ ...d, dayOfWeek: [0, 2, 4][i] }));
+    program.pl!.customWeeks = [1, 2, 3, 4].map((week) => ({
+      ...base,
+      week,
+      days: daysWithDow.map((d) => ({ ...d, exercises: [...d.exercises] })),
+    }));
+    const byDate: Record<string, string[]> = {
+      '2026-12-28': ['Ex wk1 mon'],
+      '2026-12-30': ['Ex wk1 wed'],
+      '2027-01-04': ['Ex wk2 mon'],
+      '2027-01-05': ['Ex wk2 tue'],
+      '2027-01-11': ['Ex wk3 mon'],
+      '2027-01-18': ['Ex wk4 mon'],
+    };
+    const { ctx, onChange } = plCtx(program);
+    applyBridgePayloadDispatch(payload('limiter', datedPayload(byDate)), ctx);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const weeks = onChange.mock.calls[0][0].pl.customWeeks;
+    const namesOf = (w: number, d: number): string[] =>
+      weeks[w].days[d].exercises.map((e: any) => e.name).filter((n: string) => n.length > 0);
+    expect(namesOf(0, 0)).toContain('Ex wk1 mon');
+    expect(namesOf(0, 1)).toContain('Ex wk1 wed');
+    expect(namesOf(0, 2)).toEqual([]);
+    expect(namesOf(1, 0)).toContain('Ex wk2 mon');
+    // вт нет в dayOfWeek [0,2,4] → fallback: порядковый номер даты в неделе (ordinal 1 → день 2)
+    expect(namesOf(1, 1)).toContain('Ex wk2 tue');
+    expect(namesOf(2, 0)).toContain('Ex wk3 mon');
+    expect(namesOf(3, 0)).toContain('Ex wk4 mon');
+    expect(namesOf(1, 2)).toEqual([]);
+    expect(namesOf(2, 1)).toEqual([]);
+    expect(namesOf(3, 1)).toEqual([]);
+  });
+
+  it('дедуп: повторный apply того же протокола не дублирует и не вызывает onChange', () => {
+    const data = datedPayload({ '2026-12-28': ['Присед на ящик (box squat)'] });
+    const first = plCtx();
+    applyBridgePayloadDispatch(payload('limiter', data), first.ctx);
+    expect(first.onChange).toHaveBeenCalledTimes(1);
+    const patched = first.onChange.mock.calls[0][0];
+    const countIn = (prog: any): number =>
+      prog.pl.customWeeks[0].days.flatMap((d: any) =>
+        d.exercises.filter((e: any) => e.name === 'Присед на ящик (box squat)'),
+      ).length;
+    expect(countIn(patched)).toBe(1);
+    const second = plCtx(patched);
+    applyBridgePayloadDispatch(payload('limiter', data), second.ctx);
+    expect(second.onChange).not.toHaveBeenCalled();
+    expect(String(second.showToast.mock.calls.at(-1)?.[0] ?? '')).toContain('уже были в плане');
+    expect(countIn(second.ctx.program)).toBe(1);
+  });
+
+  it('ББ-план без ПЛ: limiter не добавляет упражнения — честный warning и без onChange', () => {
+    const ctx = context('bb');
+    applyBridgePayloadDispatch(payload('limiter', datedPayload({ '2026-12-28': ['Присед на ящик (box squat)'] })), ctx);
+    expect(ctx.onChange).not.toHaveBeenCalled();
+    expect(ctx.showToast).toHaveBeenCalledWith(
+      expect.stringContaining('в ББ-плане упражнения не добавляются'),
+      'warning',
+    );
+  });
+
+  it('легаси-ключ без даты: dayMap [2] → день 2 недели 0, выход за диапазон клампится в день 1', () => {
+    const { ctx, onChange } = plCtx();
+    const data = {
+      limiterExerciseMap: {
+        'squat|speed_strength|speed_squat_start': ['Присед на ящик (box squat)'],
+        'bench|partial_amplitude|partial_bench_lockout': ['Дожим с 3 см'],
+      },
+      limiterProtocolMap: {
+        'squat|speed_strength|speed_squat_start': {
+          protocol: { sets: 8, reps: 2, pct: 0.55, rir: 3 },
+          category: 'speed_strength',
+        },
+        'bench|partial_amplitude|partial_bench_lockout': {
+          protocol: { sets: 4, reps: 3, pct: 0.8, rir: 1 },
+          category: 'partial_amplitude',
+        },
+      },
+      limiterDayMap: {
+        'squat|speed_strength|speed_squat_start': [2],
+        'bench|partial_amplitude|partial_bench_lockout': [9],
+      },
+    };
+    applyBridgePayloadDispatch(payload('limiter', data), ctx);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const days = onChange.mock.calls[0][0].pl.customWeeks[0].days;
+    const day0Names = days[0].exercises.map((e: any) => e.name);
+    const day1Names = days[1].exercises.map((e: any) => e.name);
+    expect(day1Names).toContain('Присед на ящик (box squat)');
+    expect(day0Names).not.toContain('Присед на ящик (box squat)');
+    expect(day0Names).toContain('Дожим с 3 см');
+    expect(day1Names).not.toContain('Дожим с 3 см');
+  });
+
+  it('holdSec в протоколе → reps=1 (изометрия) в датовой ветке', () => {
+    const data = datedPayload(
+      { '2026-12-28': ['Изометрия у стены (wall sit)'] },
+      { sets: 3, reps: 20, pct: 0, rir: 2, holdSec: 20 },
+    );
+    const { ctx, onChange } = plCtx();
+    applyBridgePayloadDispatch(payload('limiter', data), ctx);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const day0 = onChange.mock.calls[0][0].pl.customWeeks[0].days[0];
+    const ex = day0.exercises.find((e: any) => e.name === 'Изометрия у стены (wall sit)');
+    expect(ex).toBeTruthy();
+    expect(ex.sets[0]).toMatchObject({ sets: 3, reps: 1, pct: 0, rir: 2 });
   });
 });
 

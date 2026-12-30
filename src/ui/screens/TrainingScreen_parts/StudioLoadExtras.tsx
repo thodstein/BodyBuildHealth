@@ -7,6 +7,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActionRow, EmptyState, MetricRow, Note, StageTitle, StatusTag, type MetricItem } from './StudioKit';
 import { ruCount, RU_SESSIONS } from '../../../engines/ru-plural';
+import { localIsoDate, mondayOfIso } from '../../../core/local-date';
+import { copyOrShareText, saveTextFileApk, shareOutcomeLabel, type ApkShareOutcome } from '../../../core/apk-share';
 import { ACWR_ZONE_META, type ACWRZone } from '../../../engines/pro/training-load.engine';
 import { buildLoadTrends, type LoadTrendsResult } from '../../../engines/studios/load-heatmap.engine';
 import {
@@ -69,9 +71,141 @@ function fmtPct(v: number): string {
   return `${r > 0 ? '+' : ''}${r}%`;
 }
 
+function fmtDateFull(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : iso || DASH;
+}
+
+/** Markdown недельного разбора из реальной модели (без выдуманных пунктов и норм). */
+export function buildWeeklyReviewMarkdown(
+  review: WeeklyReviewCardProps['review'],
+  dateISO: string = localIsoDate(),
+): string {
+  const s = review.summary;
+  const hasData = review.hasData;
+  const acwr = hasData && s.acwr && s.acwr.trim() ? s.acwr.trim() : DASH;
+  const readiness = hasData && s.readiness && s.readiness.trim() ? s.readiness.trim() : DASH;
+  const weight =
+    hasData && s.weightDeltaKg != null && Number.isFinite(s.weightDeltaKg)
+      ? `${fmtSigned(s.weightDeltaKg, 1)} кг`
+      : DASH;
+  const kcal = hasData ? fmtInt(s.avgKcal) : null;
+  const protein = hasData ? fmtInt(s.avgProtein) : null;
+  const lines: string[] = [];
+  lines.push('# Недельный разбор');
+  lines.push('');
+  lines.push(`Окно: 7 дней · сформировано: ${fmtDateFull(dateISO)}`);
+  lines.push('');
+  lines.push('## Показатели');
+  lines.push(`- ACWR: ${acwr}`);
+  lines.push(`- Готовность: ${readiness}`);
+  lines.push(`- Δ веса: ${weight}`);
+  lines.push(`- Ккал (среднее за окно): ${kcal != null ? `${kcal} ккал` : DASH}`);
+  lines.push(`- Белок (среднее за окно): ${protein != null ? `${protein} г` : DASH}`);
+  if (!hasData) {
+    lines.push('');
+    lines.push('Недельных данных пока недостаточно — заполняйте дневник тренировок, вес и чек-ины.');
+  }
+  if (review.flags.length > 0) {
+    lines.push('');
+    lines.push('## Флаги недели');
+    for (const f of review.flags) {
+      lines.push(`- [${FLAG_TAG_LABEL[f.tone] || 'Инфо'}] ${f.text}`);
+    }
+  }
+  if (hasData) {
+    lines.push('');
+    lines.push('## Сила: топ прироста');
+    if (s.strengthTop.length > 0) {
+      for (const item of s.strengthTop) lines.push(`- ${item.exercise}: ${fmtPct(item.deltaPct)}`);
+    } else {
+      lines.push('- Прирост силы за окно не зафиксирован.');
+    }
+  }
+  if (review.suggestions.length > 0) {
+    lines.push('');
+    lines.push('## Подсказки');
+    for (const sg of review.suggestions) lines.push(`- ${sg.text}`);
+  }
+  lines.push('');
+  lines.push(
+    '_Сформировано локально в Health Engine по 7-дневному окну; ориентир приложения, не медицинская норма и не диагноз._',
+  );
+  return lines.join('\n');
+}
+
+/** JSON недельного разбора: те же поля модели, стабильный порядок ключей. */
+export function buildWeeklyReviewJson(
+  review: WeeklyReviewCardProps['review'],
+  opts?: { weekStart?: string; exportedAt?: string },
+): string {
+  const today = localIsoDate();
+  const weekStart = opts?.weekStart || mondayOfIso(today) || today;
+  const exportedAt = opts?.exportedAt || new Date().toISOString();
+  return JSON.stringify(
+    {
+      schema: 'he.training.weekly-review',
+      version: 1,
+      exportedAt,
+      weekStart,
+      review,
+    },
+    null,
+    2,
+  );
+}
+
+function weeklyReviewFileBase(): string {
+  const today = localIsoDate();
+  return `weekly_review_${mondayOfIso(today) || today}`;
+}
+
 export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ review, onGoRecovery }) => {
   const s = review.summary;
   const hasData = review.hasData;
+  const [exportStatus, setExportStatus] = useState<{ kind: 'share' | 'json' | 'md'; outcome: ApkShareOutcome } | null>(
+    null,
+  );
+  useEffect(() => {
+    setExportStatus(null);
+  }, [review]);
+
+  const shareReview = async () => {
+    if (!hasData) return;
+    let outcome: ApkShareOutcome = 'failed';
+    try {
+      const text = buildWeeklyReviewMarkdown(review, localIsoDate());
+      outcome = await copyOrShareText(text, 'Недельный разбор');
+    } catch {
+      outcome = 'failed';
+    }
+    setExportStatus({ kind: 'share', outcome });
+  };
+
+  const downloadReviewJson = async () => {
+    if (!hasData) return;
+    let outcome: ApkShareOutcome = 'failed';
+    try {
+      const weekStart = mondayOfIso(localIsoDate()) || localIsoDate();
+      const json = buildWeeklyReviewJson(review, { weekStart, exportedAt: new Date().toISOString() });
+      outcome = await saveTextFileApk(`${weeklyReviewFileBase()}.json`, json, 'application/json;charset=utf-8');
+    } catch {
+      outcome = 'failed';
+    }
+    setExportStatus({ kind: 'json', outcome });
+  };
+
+  const downloadReviewMd = async () => {
+    if (!hasData) return;
+    let outcome: ApkShareOutcome = 'failed';
+    try {
+      const md = buildWeeklyReviewMarkdown(review, localIsoDate());
+      outcome = await saveTextFileApk(`${weeklyReviewFileBase()}.md`, md, 'text/markdown;charset=utf-8');
+    } catch {
+      outcome = 'failed';
+    }
+    setExportStatus({ kind: 'md', outcome });
+  };
 
   const acwr = hasData && s.acwr && s.acwr.trim() ? s.acwr : DASH;
   const readiness = hasData && s.readiness && s.readiness.trim() ? s.readiness : DASH;
@@ -147,6 +281,37 @@ export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ review, onGo
           ) : null}
         </>
       )}
+
+      {hasData ? (
+        <>
+          <ActionRow>
+            <button type="button" className="tstudio-btn" data-review-action="share" onClick={() => void shareReview()}>
+              Поделиться
+            </button>
+            <button
+              type="button"
+              className="tstudio-btn"
+              data-review-action="json"
+              onClick={() => void downloadReviewJson()}
+            >
+              Скачать JSON
+            </button>
+            <button
+              type="button"
+              className="tstudio-btn"
+              data-review-action="md"
+              onClick={() => void downloadReviewMd()}
+            >
+              Скачать MD
+            </button>
+          </ActionRow>
+          {exportStatus ? (
+            <p className="tstudio-small tstudio-muted" role="status" data-review-status={exportStatus.kind}>
+              Недельный разбор: {shareOutcomeLabel(exportStatus.outcome)}
+            </p>
+          ) : null}
+        </>
+      ) : null}
 
       {onGoRecovery ? (
         <ActionRow>

@@ -17,6 +17,13 @@ import {
 } from './StudioQualityExtras';
 import { ActionRow, Note, Worksheet } from './StudioKit';
 import { ExplainSheet } from './StudioExplainSheet';
+import { QualityAuditV2Card } from './StudioQualityAuditV2';
+import {
+  buildQualityAuditV2,
+  type QualityAuditV2Issue,
+  type QualityAuditV2Result,
+} from '../../../engines/studios/quality-audit-v2.engine';
+import { loadTrainingProfile } from './training-profile';
 import { GymProfileSheet } from '../SRCBBScreen_parts/session-player/GymProfileSheet';
 import {
   GYM_ACTIVE_PROFILE_KEY,
@@ -45,6 +52,7 @@ import {
   serializeQualityAuditExport,
 } from '../../../engines/studios/program-export.engine';
 import { saveTextFileApk } from '../../../core/apk-share';
+import { onAnyProfileChangeCrossTab } from '../../../core/profile-events';
 import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
 import { cleanupEvictedPrograms } from './eviction-cleanup';
 
@@ -149,6 +157,41 @@ function refreshQualityPrograms(): void {
 
 type ProgramTransferStatus = { tone: 'danger' | 'neutral'; text: string } | null;
 
+interface QualityAuditContext {
+  injuries: Array<Record<string, unknown>>;
+  avoidAxialLoad: boolean;
+  sessionLimitMin: number;
+}
+
+/**
+ * Контекст профиля для аудита v2: травмы/avoidAxialLoad из training-profile
+ * (тот же ключ, что пишет InjurySelectCard), лимит времени сессии — из he_profile_v2
+ * (settings.training.minutesPerSession, дефолт 60). Любая ошибка чтения → безопасный дефолт.
+ */
+function readQualityAuditContext(): QualityAuditContext {
+  let injuries: Array<Record<string, unknown>> = [];
+  let avoidAxialLoad = false;
+  try {
+    const prof = loadTrainingProfile();
+    if (Array.isArray(prof.injuries)) injuries = prof.injuries as unknown as Array<Record<string, unknown>>;
+    avoidAxialLoad = prof.avoidAxialLoad === true;
+  } catch {
+    /* профиль недоступен — без ограничений */
+  }
+  let sessionLimitMin = 60;
+  try {
+    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem('he_profile_v2');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { settings?: { training?: { minutesPerSession?: unknown } } };
+      const v = Number(parsed?.settings?.training?.minutesPerSession);
+      if (Number.isFinite(v) && v > 0) sessionLimitMin = v;
+    }
+  } catch {
+    /* битый профиль → дефолт 60 */
+  }
+  return { injuries, avoidAxialLoad, sessionLimitMin };
+}
+
 function readFileAsText(file: Blob): Promise<string> {
   const maybeText = (file as { text?: () => Promise<string> }).text;
   if (typeof maybeText === 'function') return maybeText.call(file);
@@ -181,6 +224,7 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
   const [pasteText, setPasteText] = useState('');
   const [gymProfile, setGymProfile] = useState<GymProfile>(() => readActiveGym());
   const [gymSheetOpen, setGymSheetOpen] = useState(false);
+  const [profileRev, setProfileRev] = useState(0);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const currentProgramId = program?.meta.id || '';
 
@@ -192,6 +236,28 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  // Травмы/avoidAxialLoad (training-profile) и лимит времени сессии (he_profile_v2)
+  // читаются внутри auditV2 useMemo: подписка на шину профиля, storage/focus и
+  // события обновления профиля пересчитывает аудит без ремаунта.
+  useEffect(() => {
+    const bump = () => setProfileRev((n) => n + 1);
+    const offProfile = onAnyProfileChangeCrossTab(bump);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'he_training_profile') bump();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', bump);
+    window.addEventListener('profile-updated', bump);
+    window.addEventListener('he-intel-updated', bump);
+    return () => {
+      offProfile();
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', bump);
+      window.removeEventListener('profile-updated', bump);
+      window.removeEventListener('he-intel-updated', bump);
+    };
   }, []);
 
   const handleProgramChange = useCallback(
@@ -227,10 +293,47 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
 
   const fixPlan = useMemo(() => (program ? fixPlanFromUserProgram(program, division) : null), [program, division]);
 
+  // L-Q1: аудит программы v2 — чистый движок; пересчитывается при смене программы/раздела/зала.
+  const auditV2 = useMemo<QualityAuditV2Result | null>(() => {
+    if (!program) return null;
+    const ctx = readQualityAuditContext();
+    return buildQualityAuditV2({
+      program,
+      division,
+      gymEquipment: gymProfile.equipment,
+      sessionLimitMin: ctx.sessionLimitMin,
+      injuries: ctx.injuries,
+      avoidAxialLoad: ctx.avoidAxialLoad,
+    });
+  }, [program, division, gymProfile, storeRev, calVersion, profileRev]);
+
   const qualityIssues = useMemo<QualityIssueLike[]>(
     () => (Array.isArray(summary.issues) ? summary.issues.map((i) => ({ ...i })) : []),
     [summary.issues],
   );
+
+  // Объединённые приоритеты: замечания аудита v2 (severity → critical/warning/info для
+  // QualityMasthead/экспорта) + замечания CalcQualityTab (объём/частота/баланс).
+  // Сортировка high→medium→low, внутри уровня — исходный порядок (audit v2 уже по id).
+  const mergedIssues = useMemo<QualitySummaryIssue[]>(() => {
+    const fromAudit: QualitySummaryIssue[] = (auditV2?.issues ?? []).map((issue: QualityAuditV2Issue) => ({
+      id: issue.id,
+      severity: issue.severity === 'high' ? 'critical' : issue.severity === 'medium' ? 'warning' : 'info',
+      message: issue.message,
+      category: issue.group,
+    }));
+    const fromSummary = Array.isArray(summary.issues) ? summary.issues : [];
+    const rank = (severity?: string): number => {
+      if (severity === 'high' || severity === 'critical') return 0;
+      if (severity === 'medium' || severity === 'warning') return 1;
+      if (severity === 'low' || severity === 'info') return 2;
+      return 3;
+    };
+    return [...fromAudit, ...fromSummary]
+      .map((issue, index) => ({ issue, index, rank: rank(issue.severity) }))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map((entry) => entry.issue);
+  }, [auditV2, summary.issues]);
 
   const fixes = useMemo<QualityFix[]>(
     () => (fixPlan ? buildQualityFixQueue(fixPlan, qualityIssues) : []),
@@ -413,7 +516,11 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
 
   // ── L-Q4 / L-Pd5: офлайн-экспорт и импорт программы и аудита (JSON) ──────
   const auditAvailable =
-    !!program && (summary.score !== null || summary.grade.trim().length > 0 || summary.issues.length > 0);
+    !!program &&
+    (summary.score !== null ||
+      summary.grade.trim().length > 0 ||
+      summary.issues.length > 0 ||
+      (auditV2?.issues.length ?? 0) > 0);
 
   const runProgramImport = useCallback((text: string) => {
     const parsed = parseProgramExport(text);
@@ -500,7 +607,16 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
   const handleExportAudit = useCallback(async () => {
     if (!program || !auditAvailable) return;
     try {
-      const json = serializeQualityAuditExport(program.meta.id, summary);
+      // Аддитивно к формату quality-audit.v1: summary.issues — объединённые приоритеты,
+      // auditV2 — полный результат аудита v2 (checks/issues/summary). Старые поля не меняются.
+      const payload = {
+        score: summary.score,
+        grade: summary.grade,
+        issues: mergedIssues,
+        division: summary.division ?? division,
+        ...(auditV2 ? { auditV2 } : {}),
+      };
+      const json = serializeQualityAuditExport(program.meta.id, payload);
       const filename = qualityAuditExportFilename(program);
       const outcome = await saveTextFileApk(filename, json, 'application/json;charset=utf-8');
       if (outcome === 'failed') {
@@ -517,7 +633,7 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
       setTransferStatus({ tone: 'danger', text: message });
       toast(message, 'error');
     }
-  }, [program, summary, auditAvailable]);
+  }, [program, summary, mergedIssues, division, auditV2, auditAvailable]);
 
   const canUndo = undoStack.length > 0;
   const showAutoFix = autoFixItems.length > 0 || !!diff || canUndo;
@@ -544,7 +660,7 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
       <QualityMasthead
         score={summary.score}
         grade={summary.grade}
-        topIssues={summary.issues.slice(0, 3).map((i) => ({
+        topIssues={mergedIssues.slice(0, 3).map((i) => ({
           id: i.id,
           severity: i.severity,
           message: i.message,
@@ -585,8 +701,11 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
             Зал и инвентарь
           </button>
         </ActionRow>
-        <Note tone="neutral">аудит оборудования появится, когда движок качества получит список оборудования</Note>
+        <Note tone="neutral">
+          Оборудование зала учитывается в аудите v2 ниже; пустой профиль оборудования не даёт ложных ошибок
+        </Note>
       </Worksheet>
+      {auditV2 ? <QualityAuditV2Card audit={auditV2} /> : null}
       <Worksheet
         label="Экспорт и импорт"
         desc="JSON программы (training-studios.program.v1) и аудита (quality-audit.v1) — офлайн, без сервера"

@@ -5,8 +5,20 @@
  * 897 упражнений). Модуль только читает данные: санитизация, дедупликация по id,
  * детерминированная сортировка по названию, поиск/фильтры (включая русские
  * алиасы мышц и оборудования), статистика и альтернативы.
+ *
+ * Обогащение (ExerciseV2Enrichment) вычисляется движком, а не хранится в JSON:
+ * паттерн — эвристика приложения поверх derivePattern, SFR/профиль сопротивления/
+ * унилатеральность — getLabResistanceProfile (bb-sfr-db или оценка по названию),
+ * осевая нагрузка — isAxialLoadExercise, legacyId — точное совпадение id/name с
+ * основным каталогом EXERCISE_CATALOG_FULL. Всё это — ориентир, не норматив источника.
  */
 import rawCatalog from '../../data/exercise-catalog-v2.json';
+import { EXERCISE_CATALOG_FULL } from '../../core/exercise-catalog';
+import type { Exercise } from '../../core/types';
+import { derivePattern } from '../movement-pattern';
+import { isAxialLoadExercise } from '../exercise-selector.engine';
+import { getLabResistanceProfile } from '../lab-exercise-profile.engine';
+import type { ResistanceProfile } from '../bb/bb-sfr-db';
 
 export interface ExerciseV2 {
   id: string;
@@ -21,6 +33,30 @@ export interface ExerciseV2 {
   instructions: string[];
 }
 
+/** Коарс-паттерн движения для фильтра каталога v2 (эвристика приложения). */
+export type ExerciseV2Pattern = 'squat' | 'hinge' | 'push' | 'pull' | 'core' | 'carry' | 'isolation' | 'other';
+
+/**
+ * Обогащение записи каталога v2 (вычисление движка; в JSON источника этих полей нет).
+ * Все поля — ориентир приложения, не норматив free-exercise-db.
+ */
+export interface ExerciseV2Enrichment {
+  /** Коарс-паттерн: derivePattern → squat/hinge/push/pull/core/carry/isolation/other. */
+  pattern: ExerciseV2Pattern;
+  /** SFR 1..5 или null (нет данных/оценки). */
+  sfr: number | null;
+  /** Позиция максимального натяжения: lengthened/mid/short. */
+  resistanceProfile: ResistanceProfile;
+  /** 'data' — из bb-sfr-db/каталога, 'estimated' — оценка по названию. */
+  profileSource: 'data' | 'estimated';
+  /** Одностороннее движение. */
+  unilateral: boolean;
+  /** Осевая (компрессионная) нагрузка на позвоночник по isAxialLoadExercise. */
+  axialLoad: boolean;
+  /** id записи в основном каталоге EXERCISE_CATALOG_FULL при точном совпадении id/name. */
+  legacyId: string | null;
+}
+
 export interface ExerciseV2Filters {
   muscle?: string;
   equipment?: string;
@@ -29,6 +65,16 @@ export interface ExerciseV2Filters {
   force?: string;
   category?: string;
   query?: string;
+  /** Коарс-паттерн (ExerciseV2Pattern); эвристика приложения. */
+  pattern?: string;
+  /** Только без осевой нагрузки (axialLoad === false). */
+  axialFree?: boolean;
+  /** Только растянутая позиция (resistanceProfile === 'lengthened'). */
+  lengthened?: boolean;
+  /** Только односторонние. */
+  unilateral?: boolean;
+  /** Минимальный SFR; записи с sfr === null отсекаются. */
+  sfrMin?: number;
   limit?: number;
 }
 
@@ -312,6 +358,150 @@ function normalizeLimit(limit: unknown): number {
   return Math.max(1, Math.min(MAX_LIMIT, Math.floor(limit)));
 }
 
+/* ── Обогащение (эвристика приложения; в JSON источника этих полей нет) ─── */
+
+/** primary-мышца free-exercise-db → group/targetMuscle для эвристики derivePattern. */
+const V2_MUSCLE_TO_GROUP: Record<string, string> = {
+  chest: 'chest',
+  lats: 'back',
+  'middle back': 'back',
+  'lower back': 'back',
+  'upper back': 'back',
+  traps: 'traps',
+  shoulders: 'shoulders',
+  biceps: 'biceps',
+  triceps: 'triceps',
+  forearms: 'forearms',
+  quadriceps: 'quads',
+  hamstrings: 'hamstrings',
+  glutes: 'glutes',
+  calves: 'calves',
+  abdominals: 'core',
+  abductors: 'legs',
+  adductors: 'legs',
+  neck: 'neck',
+};
+
+/** Результат derivePattern (movement-pattern.ts) → коарс-паттерн фильтра v2. */
+const V2_PATTERN_COARSE: Record<string, ExerciseV2Pattern> = {
+  squat: 'squat',
+  lunge: 'squat',
+  glute_squat: 'squat',
+  hinge: 'hinge',
+  horizontal_push: 'push',
+  vertical_push: 'push',
+  decline_push: 'push',
+  incline_push: 'push',
+  dip_push: 'push',
+  horizontal_pull: 'pull',
+  vertical_pull: 'pull',
+  core: 'core',
+  anti_rotation: 'core',
+  rotation: 'core',
+  carry: 'carry',
+  adduction: 'isolation',
+};
+
+function coarsePatternOf(derived: string): ExerciseV2Pattern {
+  if (derived.startsWith('isolation_')) return 'isolation';
+  return V2_PATTERN_COARSE[derived] ?? 'other';
+}
+
+/** Коарс-паттерн записи v2: derivePattern по name/group/targetMuscle/type (эвристика). */
+function deriveV2Pattern(ex: ExerciseV2): ExerciseV2Pattern {
+  const primaryKey = ex.primary.length > 0 ? norm(ex.primary[0]) : '';
+  const group = V2_MUSCLE_TO_GROUP[primaryKey] ?? '';
+  const mechanic = normOpt(ex.mechanic);
+  const type = mechanic === 'isolation' ? 'isolation' : mechanic === 'compound' ? 'compound' : '';
+  const raw = derivePattern({
+    name: ex.name,
+    group,
+    targetMuscle: primaryKey,
+    type,
+    equipment: ex.equipment,
+  });
+  return coarsePatternOf(typeof raw === 'string' ? raw : '');
+}
+
+/**
+ * Осевая нагрузка по существующему классификатору isAxialLoadExercise.
+ * Классификатор читает только name/id (и маппинг id в биомеханику), поэтому
+ * передаём срез записи v2 — остальные поля Exercise ему не нужны.
+ */
+function isV2AxialLoad(ex: ExerciseV2): boolean {
+  return isAxialLoadExercise({ id: ex.id, name: ex.name } as unknown as Exercise);
+}
+
+interface LegacyCatalogIndex {
+  byId: Map<string, string>;
+  byName: Map<string, string>;
+}
+
+let legacyCatalogIndex: LegacyCatalogIndex | null = null;
+
+/** Индекс основного каталога (EXERCISE_CATALOG_FULL) по нормализованным id и name. */
+function getLegacyCatalogIndex(): LegacyCatalogIndex {
+  if (legacyCatalogIndex) return legacyCatalogIndex;
+  const byId = new Map<string, string>();
+  const byName = new Map<string, string>();
+  for (const item of EXERCISE_CATALOG_FULL) {
+    const idKey = norm(item.id);
+    if (idKey && !byId.has(idKey)) byId.set(idKey, item.id);
+    const nameKey = norm(item.name);
+    if (nameKey && !byName.has(nameKey)) byName.set(nameKey, item.id);
+  }
+  legacyCatalogIndex = { byId, byName };
+  return legacyCatalogIndex;
+}
+
+function resolveLegacyId(ex: ExerciseV2): string | null {
+  const index = getLegacyCatalogIndex();
+  const byId = index.byId.get(norm(ex.id));
+  if (byId) return byId;
+  const nameKey = norm(ex.name);
+  if (!nameKey) return null;
+  return index.byName.get(nameKey) ?? null;
+}
+
+const ENRICHMENT_CACHE_MAX = 20000;
+const enrichmentCache = new Map<string, ExerciseV2Enrichment>();
+
+/** Ключ кэша: id + значимые поля записи (кастомный каталог с тем же id не «залипнет»). */
+function enrichmentCacheKey(ex: ExerciseV2): string {
+  return [ex.id, ex.name, ex.mechanic ?? '', ex.equipment ?? '', ex.primary.join(','), ex.secondary.join(',')].join(
+    '\u0001',
+  );
+}
+
+function buildEnrichment(ex: ExerciseV2): ExerciseV2Enrichment {
+  const profile = getLabResistanceProfile({ id: ex.id, name: ex.name });
+  return {
+    pattern: deriveV2Pattern(ex),
+    sfr: typeof profile.sfr === 'number' && Number.isFinite(profile.sfr) ? profile.sfr : null,
+    resistanceProfile: profile.profile,
+    profileSource: profile.source === 'data' ? 'data' : 'estimated',
+    unilateral: profile.unilateral === true,
+    axialLoad: isV2AxialLoad(ex),
+    legacyId: resolveLegacyId(ex),
+  };
+}
+
+/**
+ * Обогащение записи каталога v2 с мемо-кэшем по id+полям записи: 897 записей
+ * не пересчитываются на каждый поиск. Возвращает замороженный объект (общий
+ * для одинаковых записей), поэтому результат детерминирован.
+ */
+export function getExerciseV2Enrichment(ex: ExerciseV2): ExerciseV2Enrichment {
+  const key = enrichmentCacheKey(ex);
+  const cached = enrichmentCache.get(key);
+  if (cached) return cached;
+  const value = buildEnrichment(ex);
+  Object.freeze(value);
+  if (enrichmentCache.size >= ENRICHMENT_CACHE_MAX) enrichmentCache.clear();
+  enrichmentCache.set(key, value);
+  return value;
+}
+
 function queryTokenMatches(ex: ExerciseV2, token: string): boolean {
   if (norm(ex.name).includes(token)) return true;
   if (ex.category && norm(ex.category).includes(token)) return true;
@@ -339,7 +529,10 @@ function queryTokenMatches(ex: ExerciseV2, token: string): boolean {
  * Поиск по каталогу. Фильтры точные (регистронезависимые), мышьцы матчатся по
  * primary или secondary; query токенизируется, каждый токен должен найтись в
  * названии/инструкциях/мышцах (включая русские подписи)/категории/оборудовании.
- * limit по умолчанию 50, максимум 200.
+ * Обогащённые фильтры (pattern/axialFree/lengthened/unilateral/sfrMin) идут после
+ * базовых и считаются по getExerciseV2Enrichment (эвристика приложения).
+ * limit по умолчанию 50, максимум 200 и считается по отфильтрованным записям.
+ * Возвращает копии записей — мутация результата не портит внутренний кэш каталога.
  */
 export function searchExerciseCatalogV2(filters: ExerciseV2Filters, catalog?: ExerciseV2[]): ExerciseV2[] {
   const list = resolveCatalog(catalog);
@@ -350,6 +543,12 @@ export function searchExerciseCatalogV2(filters: ExerciseV2Filters, catalog?: Ex
   const mechanic = normOpt(f.mechanic);
   const force = normOpt(f.force);
   const category = normOpt(f.category);
+  const pattern = normOpt(f.pattern);
+  const axialFree = f.axialFree === true;
+  const lengthened = f.lengthened === true;
+  const unilateral = f.unilateral === true;
+  const sfrMinRaw = typeof f.sfrMin === 'number' && Number.isFinite(f.sfrMin) ? f.sfrMin : null;
+  const needsEnrichment = pattern !== '' || axialFree || lengthened || unilateral || sfrMinRaw !== null;
   const query = typeof f.query === 'string' ? f.query.trim() : '';
   const tokens = query ? query.split(/\s+/).map(norm).filter(Boolean) : [];
   const limit = normalizeLimit(f.limit);
@@ -369,7 +568,15 @@ export function searchExerciseCatalogV2(filters: ExerciseV2Filters, catalog?: Ex
     if (force && normOpt(ex.force) !== force) continue;
     if (category && normOpt(ex.category) !== category) continue;
     if (tokens.length > 0 && !tokens.every((token) => queryTokenMatches(ex, token))) continue;
-    out.push(ex);
+    if (needsEnrichment) {
+      const enrichment = getExerciseV2Enrichment(ex);
+      if (pattern && enrichment.pattern !== pattern) continue;
+      if (axialFree && enrichment.axialLoad) continue;
+      if (lengthened && enrichment.resistanceProfile !== 'lengthened') continue;
+      if (unilateral && !enrichment.unilateral) continue;
+      if (sfrMinRaw !== null && (enrichment.sfr === null || enrichment.sfr < sfrMinRaw)) continue;
+    }
+    out.push(cloneExercise(ex));
   }
   return out;
 }

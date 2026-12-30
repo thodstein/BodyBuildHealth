@@ -13,11 +13,13 @@ import {
   equipmentLabelRu,
   exerciseV2Alternatives,
   getExerciseV2,
+  getExerciseV2Enrichment,
   loadExerciseCatalogV2,
   muscleLabelRu,
   searchExerciseCatalogV2,
   type ExerciseV2,
   type ExerciseV2Filters,
+  type ExerciseV2Pattern,
 } from '../../../engines/studios/exercise-catalog-v2.engine';
 import {
   buildPrescriptionV2,
@@ -83,6 +85,55 @@ const CATEGORY_RU: Record<string, string> = {
   stretching: 'растяжка',
   strongman: 'стронгмен',
 };
+
+/** Подписи фильтра «Тип» (category) в заголовочном регистре (тег карточки — CATEGORY_RU). */
+const CATEGORY_FILTER_RU: Record<string, string> = {
+  strength: 'Сила',
+  stretching: 'Растяжка',
+  plyometrics: 'Плиометрия',
+  powerlifting: 'Пауэрлифтинг',
+  cardio: 'Кардио',
+  'olympic weightlifting': 'Тяжёлая атлетика',
+  strongman: 'Стронгмен',
+};
+
+/** Коарс-паттерн (эвристика движка) → русская подпись. */
+const PATTERN_RU: Record<ExerciseV2Pattern, string> = {
+  squat: 'Присед',
+  hinge: 'Наклон (hinge)',
+  push: 'Жим',
+  pull: 'Тяга',
+  core: 'Кор',
+  carry: 'Переноска',
+  isolation: 'Изоляция',
+  other: 'Другое',
+};
+
+const FORCE_FILTER_OPTIONS: { id: string; label: string }[] = [
+  { id: 'push', label: 'Жим' },
+  { id: 'pull', label: 'Тяга' },
+  { id: 'static', label: 'Статика' },
+];
+
+const PATTERN_FILTER_OPTIONS: { id: ExerciseV2Pattern; label: string }[] = [
+  { id: 'squat', label: PATTERN_RU.squat },
+  { id: 'hinge', label: PATTERN_RU.hinge },
+  { id: 'push', label: PATTERN_RU.push },
+  { id: 'pull', label: PATTERN_RU.pull },
+  { id: 'core', label: PATTERN_RU.core },
+  { id: 'carry', label: PATTERN_RU.carry },
+  { id: 'isolation', label: PATTERN_RU.isolation },
+  { id: 'other', label: PATTERN_RU.other },
+];
+
+/** Профиль сопротивления (ориентир) → подпись тега карточки. */
+const PROFILE_RU: Record<string, string> = {
+  lengthened: 'растянутая позиция (lengthened)',
+  short: 'пик (short)',
+  mid: 'средняя (mid)',
+};
+
+const SFR_FILTER_MIN = 4;
 
 const SOURCE_LABEL: Record<PrescriptionV2Result['source'], string> = {
   history: 'из истории (double progression)',
@@ -274,6 +325,13 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onU
   const [equipment, setEquipment] = useState('');
   const [level, setLevel] = useState('');
   const [mechanic, setMechanic] = useState('');
+  const [force, setForce] = useState('');
+  const [category, setCategory] = useState('');
+  const [pattern, setPattern] = useState('');
+  const [sfr4, setSfr4] = useState(false);
+  const [lengthenedOnly, setLengthenedOnly] = useState(false);
+  const [unilateralOnly, setUnilateralOnly] = useState(false);
+  const [axialFree, setAxialFree] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -292,7 +350,20 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onU
 
   useEffect(() => {
     setVisible(PAGE_SIZE);
-  }, [query, muscle, equipment, level, mechanic]);
+  }, [
+    query,
+    muscle,
+    equipment,
+    level,
+    mechanic,
+    force,
+    category,
+    pattern,
+    sfr4,
+    lengthenedOnly,
+    unilateralOnly,
+    axialFree,
+  ]);
 
   useEffect(() => {
     setHistoryPick('');
@@ -306,6 +377,13 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onU
     if (equipment) filters.equipment = equipment;
     if (level) filters.level = level;
     if (mechanic) filters.mechanic = mechanic;
+    if (force) filters.force = force;
+    if (category) filters.category = category;
+    if (pattern) filters.pattern = pattern;
+    if (axialFree) filters.axialFree = true;
+    if (lengthenedOnly) filters.lengthened = true;
+    if (unilateralOnly) filters.unilateral = true;
+    if (sfr4) filters.sfrMin = SFR_FILTER_MIN;
     const q = query.trim();
     if (q) filters.query = q;
     const out: ExerciseV2[] = [];
@@ -314,7 +392,21 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onU
       if (part.length > 0) out.push(...part);
     }
     return out;
-  }, [catalog, query, muscle, equipment, level, mechanic]);
+  }, [
+    catalog,
+    query,
+    muscle,
+    equipment,
+    level,
+    mechanic,
+    force,
+    category,
+    pattern,
+    axialFree,
+    lengthenedOnly,
+    unilateralOnly,
+    sfr4,
+  ]);
 
   const shown = useMemo(() => matches.slice(0, visible), [matches, visible]);
 
@@ -323,12 +415,22 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onU
     () => stats.equipment.map((eq) => ({ id: eq, label: equipmentLabelRu(eq) })),
     [stats],
   );
+  const categoryOptions = useMemo(
+    () =>
+      (stats.categories ?? [])
+        .map((c) => (typeof c === 'string' ? c.trim() : ''))
+        .filter((c) => c !== '')
+        .map((c) => ({ id: c, label: CATEGORY_FILTER_RU[c.toLowerCase()] ?? c })),
+    [stats],
+  );
 
   const levelFilter: LevelFilterId =
     level === 'beginner' || level === 'intermediate' || level === 'expert' ? level : 'all';
   const mechanicFilter: MechanicFilterId = mechanic === 'compound' || mechanic === 'isolation' ? mechanic : 'all';
+  const hasEnrichmentFilter = pattern !== '' || sfr4 || lengthenedOnly || unilateralOnly || axialFree;
 
   const selected = useMemo(() => (selectedId ? (getExerciseV2(selectedId) ?? null) : null), [selectedId]);
+  const selectedEnrichment = useMemo(() => (selected ? getExerciseV2Enrichment(selected) : null), [selected]);
 
   const alternatives = useMemo(() => (selected ? exerciseV2Alternatives(selected.id) : []), [selected]);
 
@@ -347,8 +449,22 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onU
     if (categoryLabel) out.push({ key: 'category', text: `Категория: ${categoryLabel}` });
     const forceLabel = translate(FORCE_RU, selected.force);
     if (forceLabel) out.push({ key: 'force', text: `Усилие: ${forceLabel}` });
+    if (selectedEnrichment) {
+      const enr = selectedEnrichment;
+      out.push({ key: 'pattern', text: `Паттерн: ${PATTERN_RU[enr.pattern]} (ориентир)` });
+      if (enr.sfr !== null) {
+        out.push({
+          key: 'sfr',
+          text: `SFR ${fmtNum(enr.sfr, 1)}/5 (${enr.profileSource === 'data' ? 'данные' : 'оценка'})`,
+        });
+      }
+      out.push({ key: 'profile', text: PROFILE_RU[enr.resistanceProfile] ?? enr.resistanceProfile });
+      if (enr.unilateral) out.push({ key: 'unilateral', text: 'одностороннее' });
+      if (enr.axialLoad) out.push({ key: 'axial', text: 'осевая нагрузка' });
+      if (enr.legacyId) out.push({ key: 'legacy', text: 'Есть в основном каталоге' });
+    }
     return out;
-  }, [selected]);
+  }, [selected, selectedEnrichment]);
 
   const primaryRu = useMemo(
     () => (selected ? selected.primary.map((m) => muscleLabelRu(m)).filter(Boolean) : []),
@@ -429,7 +545,10 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onU
           hint={`Источник: free-exercise-db (Unlicense) · ${stats.total} записей. Поиск, карточка и прескрипция под зал — локально, без сети.`}
         />
 
-        <Worksheet label="Поиск и фильтры" desc="Мышца, оборудование, уровень и механика">
+        <Worksheet
+          label="Поиск и фильтры"
+          desc="Мышца, оборудование, вектор силы, тип, паттерн, уровень, механика и SFR"
+        >
           <div className="tstudio-exv2-controls">
             <Field label="Поиск" htmlFor="exv2-search">
               <input
@@ -483,6 +602,84 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onU
                 idPrefix="exv2-mechanic-filter"
               />
             </div>
+            <div className="tstudio-exv2-filter-block">
+              <div className="tstudio-exv2-filter-title">Вектор силы</div>
+              <ChipGroup
+                label="Фильтр по вектору силы"
+                hook="filter-force"
+                value={force}
+                options={FORCE_FILTER_OPTIONS}
+                onChange={setForce}
+              />
+            </div>
+            {categoryOptions.length > 0 ? (
+              <div className="tstudio-exv2-filter-block">
+                <div className="tstudio-exv2-filter-title">Тип</div>
+                <ChipGroup
+                  label="Фильтр по типу упражнения"
+                  hook="filter-category"
+                  value={category}
+                  options={categoryOptions}
+                  onChange={setCategory}
+                />
+              </div>
+            ) : null}
+            <div className="tstudio-exv2-filter-block">
+              <div className="tstudio-exv2-filter-title">Паттерн</div>
+              <ChipGroup
+                label="Фильтр по паттерну движения (ориентир)"
+                hook="filter-pattern"
+                value={pattern}
+                options={PATTERN_FILTER_OPTIONS}
+                onChange={setPattern}
+              />
+            </div>
+            <div className="tstudio-exv2-filter-block">
+              <div className="tstudio-exv2-filter-title">Дополнительно</div>
+              <div className="tstudio-exv2-chips" role="group" aria-label="Дополнительные фильтры (ориентир)">
+                <button
+                  type="button"
+                  className="tstudio-exv2-chip"
+                  data-exv2="toggle-sfr4"
+                  aria-pressed={sfr4}
+                  onClick={() => setSfr4((v) => !v)}
+                >
+                  SFR ≥ 4
+                </button>
+                <button
+                  type="button"
+                  className="tstudio-exv2-chip"
+                  data-exv2="toggle-lengthened"
+                  aria-pressed={lengthenedOnly}
+                  onClick={() => setLengthenedOnly((v) => !v)}
+                >
+                  Растянутая позиция (lengthened)
+                </button>
+                <button
+                  type="button"
+                  className="tstudio-exv2-chip"
+                  data-exv2="toggle-unilateral"
+                  aria-pressed={unilateralOnly}
+                  onClick={() => setUnilateralOnly((v) => !v)}
+                >
+                  Унилатеральные
+                </button>
+                <button
+                  type="button"
+                  className="tstudio-exv2-chip"
+                  data-exv2="toggle-axial-free"
+                  aria-pressed={axialFree}
+                  onClick={() => setAxialFree((v) => !v)}
+                >
+                  Без осевой нагрузки
+                </button>
+              </div>
+            </div>
+            {hasEnrichmentFilter ? (
+              <p className="tstudio-small tstudio-muted tstudio-exv2-enrich-hint" data-exv2="enrichment-hint">
+                Паттерн/SFR/профиль — ориентир (эвристика приложения и bb-sfr-db).
+              </p>
+            ) : null}
             <p className="tstudio-small tstudio-muted" data-exv2="count" aria-live="polite">
               Найдено {matches.length} из {stats.total}
             </p>
@@ -550,6 +747,9 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onU
                   ))}
                 </div>
               ) : null}
+              <div className="tstudio-exv2-enrich-note" data-exv2="enrichment-note">
+                <Note tone="neutral">Паттерн/профиль — ориентир, не норматив.</Note>
+              </div>
               <div className="tstudio-exv2-muscles" data-exv2="card-muscles">
                 <div className="tstudio-exv2-muscle-row">
                   <span className="tstudio-exv2-muscle-k">Основные мышцы</span>

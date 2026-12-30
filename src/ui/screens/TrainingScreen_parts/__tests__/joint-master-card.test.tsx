@@ -38,4 +38,15 @@ describe('JointMasterCard', () => {
     expect(html).toContain('Зал и инвентарь');
     expect(html).toContain('data-gym="summary"');
   });
+
+  it('монтирует библиотеку протоколов и JSI-корреляции: Worksheet «Протоколы» с фильтрами/карточкой и «JSI и корреляции»', () => {
+    const html = renderToStaticMarkup(<JointMasterCard />);
+    expect(html).toContain('Протоколы');
+    expect(html).toContain('aria-label="Сустав"');
+    expect(html).toContain('aria-label="Цель"');
+    expect(html).toContain('aria-label="Уровень"');
+    expect(html).toContain('tstudio-joints-protocol');
+    expect(html).toContain('JSI и корреляции');
+    expect(html).toContain('Нет данных для корреляций');
+  });
 });
