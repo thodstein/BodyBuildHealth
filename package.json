@@ -59,7 +59,7 @@
     "verify:ios-ci": "he-verify ios-ci",
     "verify:build-rs": "node scripts/he-verify.mjs --install",
     "verify:bb-ci": "node scripts/verify-bb-ci.mjs",
-    "verify:exercise-catalog-v2": "node scripts/check-exercise-catalog-v2.mjs",
+    "verify:exercise-catalog-v2": "he-verify exercise-catalog-v2",
     "e2e:bb-auto": "node e2e/bb-auto-smoke.mjs",
     "e2e:support-hub": "node e2e/support-hub-smoke.mjs",
     "e2e:support-a11y": "node e2e/support-a11y-audit.mjs",

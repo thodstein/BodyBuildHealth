@@ -3,13 +3,17 @@ mod apk_workflow;
 mod biomechanics;
 mod bootstrap;
 mod desktop_ci;
+mod exercise_catalog;
 mod jslex;
 mod util;
 
 use std::path::PathBuf;
 
 fn usage() -> ! {
-    eprintln!("usage: he-verify <apk-design|biomechanics|apk-ci|windows-ci|ios-ci> [--root <dir>]");
+    eprintln!(
+        "usage: he-verify <apk-design|biomechanics|apk-ci|windows-ci|ios-ci|exercise-catalog-v2> [--root <dir>]"
+    );
+    eprintln!("       he-verify exercise-catalog-v2 [catalog.json]");
     std::process::exit(2);
 }
 
@@ -18,6 +22,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut cmd: Option<String> = None;
     let mut root: Option<String> = None;
+    let mut extra: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -33,6 +38,8 @@ fn main() {
             usage();
         } else if cmd.is_none() {
             cmd = Some(a.to_string());
+        } else if extra.is_none() {
+            extra = Some(a.to_string());
         } else {
             usage();
         }
@@ -44,12 +51,16 @@ fn main() {
     };
     let base = base.canonicalize().unwrap_or(base);
     let Some(cmd) = cmd else { usage() };
+    if extra.is_some() && cmd != "exercise-catalog-v2" {
+        usage();
+    }
     let code = match cmd.as_str() {
         "apk-design" => apk_markers::run(&base),
         "biomechanics" => biomechanics::run(&base),
         "apk-ci" => apk_workflow::run(&base),
         "windows-ci" => desktop_ci::run_windows(&base),
         "ios-ci" => desktop_ci::run_ios(&base),
+        "exercise-catalog-v2" => exercise_catalog::run(&base, extra.as_deref()),
         _ => usage(),
     };
     std::process::exit(code);

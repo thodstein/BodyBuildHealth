@@ -2,6 +2,15 @@
 /**
  * check-exercise-catalog-v2.mjs — verify-скрипт каталога упражнений v2 (E-01 / E-09).
  *
+ * Статус: legacy-алиас и эталонная реализация. Боевая проверка
+ * `npm run verify:exercise-catalog-v2` идёт через нативный Rust CLI
+ * (`he-verify exercise-catalog-v2`, tools/he-verify/src/exercise_catalog.rs);
+ * этот модуль остаётся официальным алиасом (`node scripts/check-exercise-catalog-v2.mjs`)
+ * и источником validateCatalog() для юнит-тестов.
+ * Паритет: правила валидации, коды выхода и структура вывода (OK/FAIL, missing, лимит 40
+ * ошибок + «…и ещё N») совпадают с Rust 1-в-1; текст диагностики битого JSON/ошибки
+ * чтения файла отличается (serde_json/ОС здесь — V8/Node в Rust-версии).
+ *
  * Источник правды: src/data/exercise-catalog-v2.json (free-exercise-db, Unlicense).
  * Движок exercise-catalog-v2.engine.ts читает этот JSON и санитизирует записи
  * (id/name обязательны; force/level/mechanic/equipment/category — строки или null;
