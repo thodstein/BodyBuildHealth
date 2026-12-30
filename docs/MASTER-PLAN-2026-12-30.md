@@ -215,7 +215,8 @@
   отчёт за период).
 - **Разделы (v2, 8):** `pulse` Пульт (обзор) · `labs` Анализы · `body` Тело и боль · `supps` БАД и препараты ·
   `prevention` Профилактика · `dynamics` Динамика · `visit` Визит и документы · `devices` Устройства.
-  **MVP (волна 1) = первые 5**; волна 2 — `dynamics`, `visit`, `devices`.
+  **MVP (волна 1) = первые 5**; волна 2 — `dynamics`, `visit`, `devices`. Канон id — по v2 (`pulse`, `supps`,
+  `visit`; в structure-plan ранее `summary`/`supplements`/`visits` — не использовать, алиасы при необходимости).
 - **Реестр/оболочка (чек-лист):** `training-studios.ts` (`StudioId += 'health'`, `NewStudioTab += 'health_studio'`,
   `HEALTH_SECTIONS`, `STUDIOS.push`, `legacyModes`, `STUDIO_SECTION_COUNT` 12→17 (MVP) → 20 (волна 2)), `shared.ts`
   (`TrainingTab += 'health_studio'`), `nav.ts` (подзаголовок зоны), `TrainingStudioHub.tsx` (lazy-секции, `case`,
