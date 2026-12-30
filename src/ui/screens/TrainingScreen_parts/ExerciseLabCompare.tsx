@@ -149,7 +149,8 @@ const CompareTab: React.FC<{ initialId1: string; initialId2: string }> = ({ init
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: `conic-gradient(${getRiskColor(score.level)} ${score.total * 3.6}deg, rgba(255,255,255,0.06) 0)`,
+              background: 'var(--surface-2, rgba(255,255,255,0.06))',
+              border: `2px solid ${getRiskColor(score.level)}`,
             }}
           >
             <div style={{ fontSize: 14, fontWeight: 800 }}>{score.total}</div>

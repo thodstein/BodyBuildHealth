@@ -7,9 +7,12 @@
  * пишутся с проверкой свободного места и read-back; при квоте/сбое вызывающий
  * получает честную ошибку, а не «сохранено».
  *
- * В тестовом окружении (нет indexedDB) используется in-memory Map — тем же
- * контрактом, что weight-photo-store. Легаси-ключ `he_progress_photos`
- * мигрируется один раз и удаляется только после успешной записи в IDB.
+ * В тестовом окружении (VITEST) используется in-memory Map — тем же
+ * контрактом, что weight-photo-store. В production без IndexedDB (приватный
+ * режим/ограниченный WebView) память НЕ подменяет хранилище: чтение отдаёт [],
+ * запись бросает честную ошибку. Легаси-ключ `he_progress_photos` мигрируется
+ * один раз и удаляется только после успешной записи в IDB; при неудаче фото
+ * возвращаются из легаси-ключа, а сам ключ остаётся на месте.
  */
 import { HOME_SPACE_ID, currentSpaceId, toPhysicalKey } from '../core/data-space';
 import type { ProgressPhoto } from './comprehensive-report.engine';
@@ -26,10 +29,7 @@ export function reportPhotoDbNameFor(spaceId: string): string {
   return `${DB_NAME}__${spaceId}`;
 }
 
-const isTestEnv = () =>
-  (typeof process !== 'undefined' && process.env?.VITEST === 'true') ||
-  typeof indexedDB === 'undefined' ||
-  typeof window === 'undefined';
+const isTestEnv = () => typeof process !== 'undefined' && process.env?.VITEST === 'true';
 
 interface StoredRecord {
   photos: ProgressPhoto[];
@@ -39,18 +39,45 @@ interface StoredRecord {
 /** In-memory фолбэк для тестов: ключ — spaceId. */
 export const reportPhotosMemoryStore = new Map<string, StoredRecord>();
 
-type TestWriteMode = 'ok' | 'throw' | 'silent';
+type TestWriteMode = 'ok' | 'throw' | 'silent' | 'no-idb';
 let testWriteMode: TestWriteMode = 'ok';
 
-/** Тестовая имитация квоты/молчаливой потери записи (production не вызывает). */
+/** Тестовая имитация квоты/молчаливой потери записи/отсутствия IDB (production не вызывает). */
 export function _setReportPhotoWriteModeForTests(mode: TestWriteMode): void {
   testWriteMode = mode;
+}
+
+/**
+ * In-memory backend (только VITEST): softClear должен чистить и его.
+ * Режим 'no-idb' имитирует production без IndexedDB — память не используется.
+ */
+export function isReportPhotoMemoryBackend(): boolean {
+  return isTestEnv() && testWriteMode !== 'no-idb';
+}
+
+/** IndexedDB реально доступен (в режиме 'no-idb' считается выключенным). */
+function isIdbAvailable(): boolean {
+  if (testWriteMode === 'no-idb') return false;
+  return typeof indexedDB !== 'undefined' && typeof indexedDB.open === 'function';
+}
+
+function reportPhotoStorageUnavailableError(): Error {
+  return new Error('Хранилище фото отчётов недоступно: IndexedDB выключен');
+}
+
+function removeLegacyKey(spaceId: string): void {
+  try {
+    localStorage.removeItem(toPhysicalKey(spaceId, LEGACY_KEY));
+  } catch {
+    /* localStorage недоступен — чистить нечего */
+  }
 }
 
 const dbPromises = new Map<string, Promise<IDBDatabase>>();
 
 function openDBFor(spaceId: string): Promise<IDBDatabase> {
-  if (isTestEnv()) return Promise.resolve({} as IDBDatabase);
+  if (isReportPhotoMemoryBackend()) return Promise.resolve({} as IDBDatabase);
+  if (!isIdbAvailable()) return Promise.reject(reportPhotoStorageUnavailableError());
   const cached = dbPromises.get(spaceId);
   if (cached) return cached;
   const promise = new Promise<IDBDatabase>((resolve, reject) => {
@@ -131,7 +158,8 @@ async function ensureQuotaForBytes(bytes: number): Promise<void> {
 }
 
 async function readFor(spaceId: string): Promise<ProgressPhoto[]> {
-  if (isTestEnv()) return [...(reportPhotosMemoryStore.get(spaceId)?.photos ?? [])];
+  if (isReportPhotoMemoryBackend()) return [...(reportPhotosMemoryStore.get(spaceId)?.photos ?? [])];
+  if (!isIdbAvailable()) return [];
   const db = await openDBFor(spaceId);
   return await new Promise<ProgressPhoto[]>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
@@ -146,10 +174,11 @@ async function readFor(spaceId: string): Promise<ProgressPhoto[]> {
 }
 
 async function writeFor(spaceId: string, photos: ProgressPhoto[]): Promise<void> {
-  if (isTestEnv()) {
+  if (isReportPhotoMemoryBackend()) {
     reportPhotosMemoryStore.set(spaceId, { photos, updatedAt: Date.now() });
     return;
   }
+  if (!isIdbAvailable()) throw reportPhotoStorageUnavailableError();
   const db = await openDBFor(spaceId);
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -164,13 +193,12 @@ export async function readReportPhotos(): Promise<ProgressPhoto[]> {
   return readFor(currentSpaceId());
 }
 
-/**
- * Сохранить фото прогресса текущего пространства. Проверяет квоту,
- * делает read-back и бросает ошибку, если запись не подтвердилась.
- */
-export async function saveReportPhotos(photos: ProgressPhoto[]): Promise<void> {
+async function saveFor(spaceId: string, photos: ProgressPhoto[]): Promise<void> {
   if (!Array.isArray(photos) || photos.some((p) => !isValidReportPhotoCandidate(p))) {
     throw new Error('Некорректные данные фото');
+  }
+  if (!isReportPhotoMemoryBackend() && !isIdbAvailable()) {
+    throw reportPhotoStorageUnavailableError();
   }
   const list = normalizePhotos(photos);
   if (testWriteMode === 'throw') {
@@ -178,7 +206,6 @@ export async function saveReportPhotos(photos: ProgressPhoto[]): Promise<void> {
     err.name = 'QuotaExceededError';
     throw err;
   }
-  const spaceId = currentSpaceId();
   const bytes = photoBytes(list);
   await ensureQuotaForBytes(bytes);
   if (testWriteMode !== 'silent') await writeFor(spaceId, list);
@@ -186,10 +213,33 @@ export async function saveReportPhotos(photos: ProgressPhoto[]): Promise<void> {
   if (JSON.stringify(back) !== JSON.stringify(list)) throw new Error('Фото не подтвердились после записи');
 }
 
-export async function clearReportPhotos(): Promise<void> {
-  const spaceId = currentSpaceId();
-  if (isTestEnv()) {
+/**
+ * Сохранить фото прогресса текущего пространства. Проверяет квоту,
+ * делает read-back и бросает ошибку, если запись не подтвердилась.
+ */
+export async function saveReportPhotos(photos: ProgressPhoto[]): Promise<void> {
+  await saveFor(currentSpaceId(), photos);
+}
+
+/**
+ * Заменить фото конкретного пространства (резервная копия/откат).
+ * Та же проверка и read-back, что у saveReportPhotos; бросает при сбое.
+ */
+export async function saveReportPhotosFor(spaceId: string, photos: ProgressPhoto[]): Promise<void> {
+  await saveFor(spaceId, photos);
+}
+
+/** Очистить фото конкретного пространства (память/IndexedDB/легаси-ключ). */
+export async function clearAllReportPhotos(spaceId: string = currentSpaceId()): Promise<void> {
+  if (isReportPhotoMemoryBackend()) {
     reportPhotosMemoryStore.delete(spaceId);
+    removeLegacyKey(spaceId);
+    return;
+  }
+  if (!isIdbAvailable()) {
+    // IndexedDB выключен (production): фото могли жить только в легаси-ключе —
+    // убираем его best-effort и не бросаем.
+    removeLegacyKey(spaceId);
     return;
   }
   const db = await openDBFor(spaceId);
@@ -199,6 +249,11 @@ export async function clearReportPhotos(): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+  removeLegacyKey(spaceId);
+}
+
+export async function clearReportPhotos(): Promise<void> {
+  await clearAllReportPhotos(currentSpaceId());
 }
 
 /** Снимок всех фото пространства для undo сброса (null — прочитать не удалось). */
@@ -216,13 +271,15 @@ export async function restoreReportPhotos(snapshot: ProgressPhoto[]): Promise<vo
 
 /**
  * Прочитать фото с одноразовой миграцией из легаси `he_progress_photos`.
- * Легаси-ключ удаляется только после успешной записи в IndexedDB.
+ * Легаси-ключ удаляется только после успешной записи в IndexedDB; если запись
+ * не удалась (например, IndexedDB выключен), возвращаются легаси-фото, а ключ
+ * остаётся на месте.
  */
 export async function loadReportPhotosWithMigration(): Promise<ProgressPhoto[]> {
   const current = await readReportPhotos();
+  const key = toPhysicalKey(currentSpaceId(), LEGACY_KEY);
   let legacy: ProgressPhoto[] = [];
   try {
-    const key = toPhysicalKey(currentSpaceId(), LEGACY_KEY);
     const raw = localStorage.getItem(key);
     if (!raw) return current;
     legacy = normalizePhotos(JSON.parse(raw));
@@ -235,12 +292,17 @@ export async function loadReportPhotosWithMigration(): Promise<ProgressPhoto[]> 
       localStorage.removeItem(key);
       return current;
     }
-    await saveReportPhotos(legacy);
   } catch {
     return current;
   }
   try {
-    localStorage.removeItem(toPhysicalKey(currentSpaceId(), LEGACY_KEY));
+    await saveReportPhotos(legacy);
+  } catch {
+    // Запись не подтвердилась — легаси-ключ не трогаем, чтобы фото не потерялись.
+    return legacy;
+  }
+  try {
+    localStorage.removeItem(key);
   } catch {
     /* ignore */
   }

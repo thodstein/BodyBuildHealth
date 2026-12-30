@@ -24,10 +24,16 @@ const OK_IMPORT_RESULT: ImportBackupResult = {
   errors: [] as string[],
 };
 
-const exportMock = vi.fn(async () => ({
-  name: 'health-engine-backup-2026-11-02.json',
-  text: '{"app":"health-engine","version":"2.0"}',
-}));
+const exportMock = vi.fn(
+  async (): Promise<{
+    name: string;
+    text: string;
+    info?: Record<string, unknown>;
+  }> => ({
+    name: 'health-engine-backup-2026-11-02.json',
+    text: '{"app":"health-engine","version":"2.0"}',
+  }),
+);
 const importMock = vi.fn(async (_b?: unknown) => OK_IMPORT_RESULT);
 const notifyCancel = vi.hoisted(() => vi.fn(async () => {}));
 
@@ -77,6 +83,36 @@ const BACKUP_WITH_PHOTOS = JSON.stringify({
     home: [{ date: '2026-10-01', photos: ['data:image/jpeg;base64,AAA', 'data:image/jpeg;base64,BBB'] }],
   },
   localStorage: { he_profile_v2: '{}' },
+});
+
+const BACKUP_WITH_STUDIO_AND_REPORT_PHOTOS = JSON.stringify({
+  app: 'health-engine',
+  version: '3.0',
+  createdAt: '2026-11-01T10:20:00.000Z',
+  stores: {},
+  spaceStores: { home: { training_log: [{}] } },
+  photoStores: {
+    home: [{ date: '2026-10-01', photos: ['data:image/jpeg;base64,AAA'] }],
+  },
+  studioPhotoStores: {
+    home: [{ date: '2026-10-02', src: 'data:image/jpeg;base64,BBB' }],
+  },
+  reportPhotoStores: {
+    home: [{ date: '2026-10-03', dataUrl: 'data:image/jpeg;base64,CCC' }],
+  },
+  localStorage: { he_profile_v2: '{}' },
+});
+
+const BACKUP_PHOTOS_OMITTED = JSON.stringify({
+  app: 'health-engine',
+  version: '3.0',
+  createdAt: '2026-11-01T10:20:00.000Z',
+  stores: {},
+  spaceStores: { home: {} },
+  photosOmitted: true,
+  studioPhotosOmitted: true,
+  reportPhotosOmitted: true,
+  localStorage: {},
 });
 
 describe('настройки: полная резервная копия', () => {
@@ -159,6 +195,8 @@ describe('настройки: полная резервная копия', () =>
     const note = container.querySelector('[data-backup="note"]')?.textContent ?? '';
     // фото веса теперь входят в копию — обещание изменилось вместе с форматом 3.0
     expect(note).toContain('включая фотографии веса');
+    expect(note).toContain('фото студии восстановления');
+    expect(note).toContain('фото отчётов');
     expect(note).toContain('черновиков');
     // и прямо сказано, чем это отличается от копии профиля выше
     expect(container.textContent).toContain('Копия профиля выше несёт только профиль');
@@ -214,6 +252,37 @@ describe('настройки: полная резервная копия', () =>
 
     const asked = dialog.textContent ?? '';
     expect(asked).toContain('Фотографий веса в файле: 2');
+    await confirmRestore();
+  });
+
+  it('подтверждение называет фото студии и отчётов и честно описывает замену всех трёх видов фото', async () => {
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    const dialog = await pickFile(container, BACKUP_WITH_STUDIO_AND_REPORT_PHOTOS);
+
+    const asked = dialog.textContent ?? '';
+    expect(asked).toContain('Фотографий веса в файле: 1');
+    expect(asked).toContain('Фото студии восстановления в файле: 1');
+    expect(asked).toContain('Фото отчётов в файле: 1');
+    // последствия замены: фото на устройстве, которых нет в файле, удаляются
+    expect(asked).toContain('фото студии восстановления и фото отчётов');
+    expect(asked).toContain('заменяются целиком');
+    expect(asked).toContain('сделанные до появления этих фото');
+    expect(asked).toContain('лимита размера');
+    await confirmRestore();
+  });
+
+  it('подтверждение восстановления: если фото не вошли в файл — прямо говорит об этом', async () => {
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    const dialog = await pickFile(container, BACKUP_PHOTOS_OMITTED);
+
+    const asked = dialog.textContent ?? '';
+    expect(asked).toContain('Фотографии веса в файл не вошли');
+    expect(asked).toContain('Фото студии восстановления в файл не вошли (лимит размера)');
+    expect(asked).toContain('Фото отчётов в файл не вошли (лимит размера)');
     await confirmRestore();
   });
 
@@ -285,5 +354,120 @@ describe('настройки: полная резервная копия', () =>
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(importMock).not.toHaveBeenCalled();
     expect(reloadMock).not.toHaveBeenCalled();
+  });
+
+  it('экспорт: не вошедшие фото студии и отчётов дают предупреждение, а не «копия готова»', async () => {
+    exportMock.mockResolvedValueOnce({
+      name: 'health-engine-backup-2026-11-02.json',
+      text: '{"app":"health-engine"}',
+      info: {
+        spaces: 1,
+        records: 0,
+        keys: 0,
+        photos: 0,
+        photoBytes: 0,
+        photosOmitted: false,
+        noteMedia: 0,
+        noteMediaBytes: 0,
+        noteMediaOmitted: false,
+        studioPhotosOmitted: true,
+        reportPhotosOmitted: true,
+        createdAt: '2026-11-02T10:00:00.000Z',
+      },
+    });
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    fireEvent.click(container.querySelector('[data-backup="export"]') as HTMLElement);
+    await waitFor(() => expect(toasts.some((t) => t.type === 'warning')).toBe(true));
+    const warning = toasts.find((t) => t.type === 'warning');
+    expect(warning?.message).toContain('Не вошли:');
+    expect(warning?.message).toContain('фото студии');
+    expect(warning?.message).toContain('фото отчётов');
+    expect(warning?.message).toContain('лимит размера');
+    expect(toasts.some((t) => t.type === 'success')).toBe(false);
+  });
+
+  it('экспорт без пропусков остаётся обычным успехом и не добавляет «не вошли»', async () => {
+    exportMock.mockResolvedValueOnce({
+      name: 'health-engine-backup-2026-11-02.json',
+      text: '{"app":"health-engine"}',
+      info: {
+        spaces: 1,
+        records: 0,
+        keys: 0,
+        photos: 1,
+        photoBytes: 10,
+        photosOmitted: false,
+        noteMedia: 2,
+        noteMediaBytes: 100,
+        noteMediaOmitted: false,
+        studioPhotos: 1,
+        studioPhotoBytes: 10,
+        reportPhotos: 1,
+        reportPhotoBytes: 10,
+        createdAt: '2026-11-02T10:00:00.000Z',
+      },
+    });
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    fireEvent.click(container.querySelector('[data-backup="export"]') as HTMLElement);
+    await waitFor(() => expect(toasts.some((t) => t.type === 'success')).toBe(true));
+    const success = toasts.find((t) => t.type === 'success');
+    expect(success?.message).toContain('Вложений заметок в копии: 2');
+    expect(success?.message).not.toContain('Не вошли');
+    expect(toasts.some((t) => t.type === 'warning')).toBe(false);
+  });
+
+  it('backupOmittedSuffix собирает все флаги *Omitted, включая фото веса и вложения заметок', async () => {
+    const { backupOmittedParts, backupOmittedSuffix } = await import('../ProfileSettingsTab');
+    const all = {
+      photosOmitted: true,
+      studioPhotosOmitted: true,
+      reportPhotosOmitted: true,
+      noteMediaOmitted: true,
+    };
+    expect(backupOmittedParts(all).ru).toEqual(['фото веса', 'фото студии', 'фото отчётов', 'вложения заметок']);
+    expect(backupOmittedSuffix(all, 'ru')).toBe(
+      ' Не вошли: фото веса; фото студии; фото отчётов; вложения заметок (лимит размера).',
+    );
+    expect(backupOmittedSuffix(all, 'en')).toBe(
+      ' Not included: weight photos; studio photos; report photos; note attachments (size limit).',
+    );
+    // будущий флаг *Omitted тоже не теряется
+    expect(backupOmittedParts({ futureDataOmitted: true }).ru).toEqual(['прочие данные']);
+    expect(backupOmittedSuffix({}, 'ru')).toBe('');
+    expect(backupOmittedSuffix(undefined, 'ru')).toBe('');
+  });
+
+  it('buildFullRestoreConfirmMessage: пустая и полная сводка фото без потери смысла', async () => {
+    const { buildFullRestoreConfirmMessage } = await import('../ProfileSettingsTab');
+    const base = {
+      createdAt: '2026-11-01T10:20:00.000Z',
+      spaces: 1,
+      records: 1,
+      keys: 1,
+      photos: 0,
+      photosOmitted: false,
+      noteMedia: 0,
+      noteMediaOmitted: false,
+    };
+    const empty = buildFullRestoreConfirmMessage(base);
+    expect(empty).toContain('Фотографий веса в файле нет');
+    expect(empty).toContain('Фото студии восстановления в файле нет');
+    expect(empty).toContain('Фото отчётов в файле нет');
+
+    const full = buildFullRestoreConfirmMessage({
+      ...base,
+      photos: 2,
+      studioPhotos: 3,
+      studioPhotosOmitted: false,
+      reportPhotos: 1,
+      reportPhotosOmitted: false,
+    });
+    expect(full).toContain('Фотографий веса в файле: 2');
+    expect(full).toContain('Фото студии восстановления в файле: 3');
+    expect(full).toContain('Фото отчётов в файле: 1');
   });
 });

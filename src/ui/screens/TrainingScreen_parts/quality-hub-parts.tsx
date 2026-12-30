@@ -384,7 +384,7 @@ export const QualityScoreCard: React.FC<{
       <span style={{ fontSize: 22, fontWeight: 800, color: sc, fontVariantNumeric: 'tabular-nums' }}>{analysis.score}<span style={{ fontSize: 11, fontWeight: 600, opacity: 0.6 }}>/100</span></span>
     </div>
     <div style={{ height: 12, borderRadius: 6, background: 'rgba(255,255,255,0.06)', overflow: 'hidden', marginBottom: 8, border: '1px solid rgba(255,255,255,0.04)', position: 'relative' }}>
-      <div style={{ height: '100%', width: analysis.score + '%', background: `linear-gradient(90deg, ${sc}, ${sc}cc)`, transition: 'width 0.35s', boxShadow: `0 0 10px ${sc}66`, borderRadius: 6 }} />
+      <div style={{ height: '100%', width: analysis.score + '%', background: sc, transition: 'width 0.35s', borderRadius: 6 }} />
       <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: '#fff', fontWeight: 800, letterSpacing: 0.3, textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>{analysis.score >= 80 ? 'ОТЛИЧНО' : analysis.score >= 50 ? 'СРЕДНЕ' : 'ТРЕБУЕТ РАБОТЫ'}</div>
     </div>
     <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.4 }}>{contextLine}</div>
@@ -415,7 +415,7 @@ export const PerMuscleBars: React.FC<{
         const mevPct = pm.mrv > 0 ? (pm.mev / pm.mrv) * 100 : 0;
         const mavPct = pm.mrv > 0 ? (pm.mav / pm.mrv) * 100 : 0;
         return (
-          <div key={pm.muscle} style={{ padding: '10px 12px', borderRadius: 12, background: `linear-gradient(135deg, ${st}0f, ${st}06)`, border: `1px solid ${st}30`, boxShadow: `0 2px 12px ${st}0a` }}>
+          <div key={pm.muscle} style={{ padding: '10px 12px', borderRadius: 12, background: `${st}0f`, border: `1px solid ${st}30` }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, marginBottom: 6 }}>
               <span style={{ fontWeight: 800, color: '#fff', minWidth: 90 }}>{ru(pm.muscle)}</span>
               <span style={{ color: st, fontWeight: 900, fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{pm.peakSets}<span style={{ fontSize: 10, color: '#fff' }}> сет</span></span>
@@ -425,7 +425,7 @@ export const PerMuscleBars: React.FC<{
             <div style={{ height: 10, borderRadius: 6, background: 'rgba(255,255,255,0.06)', overflow: 'hidden', position: 'relative', border: '1px solid rgba(255,255,255,0.04)' }}>
               <div style={{ position: 'absolute', left: 0, width: `${mevPct}%`, height: '100%', background: 'rgba(59,130,246,0.14)', borderRight: '1px dashed rgba(59,130,246,0.35)' }} />
               <div style={{ position: 'absolute', left: `${mevPct}%`, width: `${Math.max(0, mavPct - mevPct)}%`, height: '100%', background: 'rgba(34,197,94,0.12)', borderRight: '1px dashed rgba(34,197,94,0.35)' }} />
-              <div style={{ height: '100%', width: bar + '%', background: `linear-gradient(90deg, ${st}, ${st}cc)`, borderRadius: 6, transition: 'width 0.35s', boxShadow: bar > 85 ? `0 0 8px ${st}88` : 'none' }} />
+              <div style={{ height: '100%', width: bar + '%', background: st, borderRadius: 6, transition: 'width 0.35s' }} />
               <div style={{ position: 'absolute', right: 4, top: 0, bottom: 0, display: 'flex', alignItems: 'center', fontSize: 10, color: '#fff', opacity: 0.6 }}>MEV {pm.mev} · MAV {pm.mav}</div>
             </div>
             <div style={{ marginTop: 6, display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#fff' }}>

@@ -31,11 +31,12 @@ import { RemindersCard } from '../../../ui/native/RemindersCard';
 import { WebPushCard } from './WebPushCard';
 import { ProfilePrivacyCard } from './ProfilePrivacyCard';
 import { SyncLinkSection } from './SyncLinkSection';
+import { ModulesSettingsCard } from './ModulesSettingsCard';
 import { copyOrShareText, saveTextFileApk } from '../../../core/apk-share';
 import { shareOutcomeText } from './profile-i18n';
 import { toastStore } from '../../../core/toast';
 import { ConfirmDialogProvider, useConfirmDialog } from '../TrainingScreen_parts/ConfirmDialog';
-import { useLocale, pick, setLocale } from '../../../data/interactions-labels';
+import { useLocale, pick, setLocale, type Locale } from '../../../data/interactions-labels';
 import { clearAllSetVideoBlobs } from '../../../core/pl-set-video-store';
 
 const EMPTY_SETTINGS = {} as any;
@@ -60,6 +61,7 @@ const SETTINGS_SECTION_ALIASES: Record<string, string> = {
   windows: 'windows',
   desktop: 'windows',
   sync: 'sync',
+  modules: 'modules',
 };
 
 function resolveOpenSection(initialSection?: string): string | undefined {
@@ -76,6 +78,7 @@ interface ImportFailureSummary {
   failedKeys?: string[];
   failedRemovals?: string[];
   failedPhotos?: string[];
+  failedStudioPhotos?: string[];
   noteMediaFailed?: number;
   errors?: string[];
 }
@@ -85,9 +88,124 @@ function describeImportFailure(r: ImportFailureSummary): string {
   if (r.failedKeys?.length) parts.push(`не записано ключей: ${r.failedKeys.length}`);
   if (r.failedRemovals?.length) parts.push(`не удалено старых ключей: ${r.failedRemovals.length}`);
   if (r.failedPhotos?.length) parts.push(`не восстановлено фото веса: ${r.failedPhotos.length}`);
+  if (r.failedStudioPhotos?.length) parts.push(`не восстановлено фото студии: ${r.failedStudioPhotos.length}`);
   if (r.noteMediaFailed) parts.push(`не восстановлено вложений заметок: ${r.noteMediaFailed}`);
   if (!parts.length && r.errors?.length) parts.push(r.errors[0]);
   return parts.join('; ') || 'часть данных не записана';
+}
+
+/** Флаги `*Omitted` из describeBackup: что не попало в файл копии. */
+export interface BackupOmittedFlags {
+  photosOmitted?: boolean;
+  studioPhotosOmitted?: boolean;
+  reportPhotosOmitted?: boolean;
+  noteMediaOmitted?: boolean;
+}
+
+const BACKUP_OMITTED_FIELDS: ReadonlyArray<{ key: keyof BackupOmittedFlags; ru: string; en: string }> = [
+  { key: 'photosOmitted', ru: 'фото веса', en: 'weight photos' },
+  { key: 'studioPhotosOmitted', ru: 'фото студии', en: 'studio photos' },
+  { key: 'reportPhotosOmitted', ru: 'фото отчётов', en: 'report photos' },
+  { key: 'noteMediaOmitted', ru: 'вложения заметок', en: 'note attachments' },
+];
+
+/**
+ * Все флаги `*Omitted` из `describeBackup`: фото веса, студии, отчётов,
+ * вложения заметок и любые будущие — чтобы «копия готова» не соврала.
+ */
+export function backupOmittedParts(info: unknown): { ru: string[]; en: string[] } {
+  const out = { ru: [] as string[], en: [] as string[] };
+  if (!info || typeof info !== 'object') return out;
+  const rec = info as Record<string, unknown>;
+  for (const field of BACKUP_OMITTED_FIELDS) {
+    if (rec[field.key] === true) {
+      out.ru.push(field.ru);
+      out.en.push(field.en);
+    }
+  }
+  const known = new Set<string>(BACKUP_OMITTED_FIELDS.map((f) => f.key));
+  for (const [key, value] of Object.entries(rec)) {
+    if (value !== true || known.has(key) || !/Omitted$/.test(key)) continue;
+    out.ru.push('прочие данные');
+    out.en.push('other data');
+    break;
+  }
+  return out;
+}
+
+/** Хвост тоста экспорта полной копии: что именно не вошло (лимит размера). */
+export function backupOmittedSuffix(info: unknown, locale: Locale): string {
+  const parts = backupOmittedParts(info);
+  if (!parts.ru.length) return '';
+  return pick(
+    locale,
+    ` Не вошли: ${parts.ru.join('; ')} (лимит размера).`,
+    ` Not included: ${parts.en.join('; ')} (size limit).`,
+  );
+}
+
+/** Поля describeBackup, нужные для текста подтверждения восстановления. */
+export interface BackupDescriptionLike {
+  createdAt: string;
+  spaces: number;
+  records: number;
+  keys: number;
+  photos: number;
+  photosOmitted: boolean;
+  noteMedia: number;
+  noteMediaOmitted: boolean;
+  studioPhotos?: number;
+  studioPhotosOmitted?: boolean;
+  reportPhotos?: number;
+  reportPhotosOmitted?: boolean;
+}
+
+/**
+ * Текст подтверждения восстановления полной копии: честно про ВСЕ три вида
+ * фото (вес, студия восстановления, отчёты) и про то, что снимки на устройстве,
+ * которых нет в файле, при замене будут удалены.
+ */
+export function buildFullRestoreConfirmMessage(info: BackupDescriptionLike): string {
+  const date = String(info.createdAt || '').slice(0, 10) || 'без даты';
+  const spaces = info.spaces === 1 ? '1 пространство данных' : `${info.spaces} пространств(а)`;
+  const photos = info.photosOmitted
+    ? 'Фотографии веса в файл не вошли (слишком большой объём).'
+    : info.photos > 0
+      ? `Фотографий веса в файле: ${info.photos}.`
+      : 'Фотографий веса в файле нет.';
+  const studioPhotos = info.studioPhotosOmitted
+    ? 'Фото студии восстановления в файл не вошли (лимит размера).'
+    : (info.studioPhotos ?? 0) > 0
+      ? `Фото студии восстановления в файле: ${info.studioPhotos}.`
+      : 'Фото студии восстановления в файле нет.';
+  const reportPhotos = info.reportPhotosOmitted
+    ? 'Фото отчётов в файл не вошли (лимит размера).'
+    : (info.reportPhotos ?? 0) > 0
+      ? `Фото отчётов в файле: ${info.reportPhotos}.`
+      : 'Фото отчётов в файле нет.';
+  const noteFiles = info.noteMediaOmitted
+    ? 'Фото и голос заметок в файл не вошли (слишком большой объём).'
+    : info.noteMedia > 0
+      ? `Вложений заметок в файле: ${info.noteMedia}.`
+      : 'Вложений заметок (фото/голос) в файле нет.';
+  return (
+    `Копия от ${date}: ${spaces}, ${ruCount(info.records, RU_ENTRIES)} в базе, ${ruCount(info.keys, RU_SETTINGS)}.\n\n` +
+    'Восстановление ЗАМЕНИТ все данные на этом устройстве — профиль, дневники, анализы и ' +
+    'данные всех атлетов; старые ключи и фото веса, фото студии восстановления и фото отчётов, ' +
+    'которых нет в файле, будут удалены. Фото веса, студии и отчётов заменяются целиком: снимки ' +
+    'на этом устройстве, не попавшие в файл (включая копии, сделанные до появления этих фото, ' +
+    'и копии, где фото не вошли из-за лимита размера), будут удалены. ' +
+    photos +
+    ' ' +
+    studioPhotos +
+    ' ' +
+    reportPhotos +
+    ' ' +
+    noteFiles +
+    ' ' +
+    'Черновики в файл не входят и будут очищены. ' +
+    'Отменить это нельзя.\n\nПродолжить?'
+  );
 }
 
 /** Поля профиля, которые принимает импорт из файла профиля (без произвольных ключей). */
@@ -888,23 +1006,20 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       const { backupFile } = await import('../../../core/data-backup');
       const { name, text, info } = await backupFile();
       const outcome = await saveTextFileApk(name, text, 'application/json;charset=utf-8');
-      // Про вложения говорим сразу: «копия готова» соврала бы, если файл их не взял.
-      const media = info?.noteMediaOmitted
-        ? pick(
-            locale,
-            ' Вложения заметок не вошли: их объём больше лимита копии.',
-            ' Note attachments were not included: they exceed the backup size limit.',
-          )
-        : info && info.noteMedia > 0
+      // Про всё, что не вошло (фото веса, студии, отчётов, вложения заметок),
+      // говорим сразу: «копия готова» соврала бы, если файл их не взял.
+      const omitted = backupOmittedSuffix(info, locale);
+      const media =
+        info && info.noteMedia > 0 && !info.noteMediaOmitted
           ? pick(
               locale,
               ` Вложений заметок в копии: ${info.noteMedia}.`,
               ` Note attachments in backup: ${info.noteMedia}.`,
             )
           : '';
-      const label = shareOutcomeText(outcome, locale) + media;
+      const label = shareOutcomeText(outcome, locale) + media + omitted;
       if (outcome === 'failed') toastStore.error(label);
-      else if (info?.noteMediaOmitted) toastStore.warning(label);
+      else if (omitted) toastStore.warning(label);
       else toastStore.success(label);
     } catch (e) {
       toastStore.error('Ошибка экспорта: ' + (e as Error).message);
@@ -939,30 +1054,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
               return;
             }
             const info = describeBackup(parsed);
-            const date = info.createdAt.slice(0, 10) || 'без даты';
-            const spaces = info.spaces === 1 ? '1 пространство данных' : `${info.spaces} пространств(а)`;
-            const photos = info.photosOmitted
-              ? 'Фотографии веса в файл не вошли (слишком большой объём).'
-              : info.photos > 0
-                ? `Фотографий веса в файле: ${info.photos}.`
-                : 'Фотографий веса в файле нет.';
-            const noteFiles = info.noteMediaOmitted
-              ? 'Фото и голос заметок в файл не вошли (слишком большой объём).'
-              : info.noteMedia > 0
-                ? `Вложений заметок в файле: ${info.noteMedia}.`
-                : 'Вложений заметок (фото/голос) в файле нет.';
             const ok = await confirmDialog({
               title: 'Восстановить всё из копии?',
-              message:
-                `Копия от ${date}: ${spaces}, ${ruCount(info.records, RU_ENTRIES)} в базе, ${ruCount(info.keys, RU_SETTINGS)}.\n\n` +
-                'Восстановление ЗАМЕНИТ все данные на этом устройстве — профиль, дневники, анализы и ' +
-                'данные всех атлетов; старые ключи и фото веса, которых нет в файле, будут удалены. ' +
-                photos +
-                ' ' +
-                noteFiles +
-                ' ' +
-                'Черновики в файл не входят и будут очищены. ' +
-                'Отменить это нельзя.\n\nПродолжить?',
+              message: buildFullRestoreConfirmMessage(info),
               confirmLabel: 'Восстановить',
               danger: true,
             });
@@ -1080,9 +1174,10 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       } catch {
         notifyFailed = true;
       }
-      // Фото веса и фото прогресса отчётов лежат в IndexedDB — без их очистки данные остаются не пустыми.
+      // Фото веса, фото прогресса отчётов и фото студии лежат в IndexedDB — без их очистки данные остаются не пустыми.
       let photoFailed = false;
       let reportPhotoFailed = false;
+      let studioPhotoFailed = false;
       try {
         const mod = await import('../../../engines/weight-photo-store');
         if (typeof mod.clearAllWeightPhotos === 'function') await mod.clearAllWeightPhotos();
@@ -1095,11 +1190,18 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       } catch {
         reportPhotoFailed = true;
       }
+      try {
+        const mod = await import('../../../engines/studios/photo-store');
+        await mod.clearAllStudioPhotos();
+      } catch {
+        studioPhotoFailed = true;
+      }
       // Честный тост: показываем ВСЕ частичные сбои, а не только первый.
       const failures: string[] = [];
       if (clearFailed) failures.push('часть ключей удалить не удалось');
       if (photoFailed) failures.push('фото веса удалить не удалось');
       if (reportPhotoFailed) failures.push('фото отчётов удалить не удалось');
+      if (studioPhotoFailed) failures.push('фото студии удалить не удалось');
       if (notifyFailed) failures.push('напоминания отключить не удалось');
       if (failures.length > 0) {
         toastStore.warning(`Дневники очищены не полностью: ${failures.join('; ')}`);
@@ -1405,8 +1507,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         <div style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }} data-backup="note">
           {pick(
             locale,
-            'В копию входят все пространства: ваши данные и данные всех атлетов, включая фотографии веса, а также фото и голос из заметок — пока они влезают в лимит копии (иначе файл прямо скажет, что вложения не вошли). Чего в файле нет: недописанных черновиков и ключей входа, биометрии, PIN, синхронизации и самого устройства — они остаются на этом телефоне, а при восстановлении локальные значения не перетираются (старый файл мог их содержать, такие ключи игнорируются). Но личные данные в копии всё равно есть: храните файл как документ.',
-            'The backup includes all spaces: your data and all athletes’ data, including weight photos, plus photos and voice from notes — as long as they fit the backup limit (otherwise the file will state that attachments were omitted). Not included: unfinished drafts and login keys, biometrics, PIN, sync and the device itself — they stay on this phone, and local values are not overwritten on restore (an old file might contain them; such keys are ignored). Personal data is still in the backup: keep the file like a document.',
+            'В копию входят все пространства: ваши данные и данные всех атлетов, включая фотографии веса, фото студии восстановления и фото отчётов, а также фото и голос из заметок — пока они влезают в лимит копии (иначе файл прямо скажет, что вложения или фото не вошли). Чего в файле нет: недописанных черновиков и ключей входа, биометрии, PIN, синхронизации и самого устройства — они остаются на этом телефоне, а при восстановлении локальные значения не перетираются (старый файл мог их содержать, такие ключи игнорируются). Но личные данные в копии всё равно есть: храните файл как документ.',
+            'The backup includes all spaces: your data and all athletes’ data, including weight photos, recovery studio photos and report photos, plus photos and voice from notes — as long as they fit the backup limit (otherwise the file will state that attachments or photos were omitted). Not included: unfinished drafts and login keys, biometrics, PIN, sync and the device itself — they stay on this phone, and local values are not overwritten on restore (an old file might contain them; such keys are ignored). Personal data is still in the backup: keep the file like a document.',
           )}
         </div>
       </AccordionSection>
@@ -1587,6 +1689,21 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         defaultOpen={openSection === 'sync'}
       >
         <SyncLinkSection />
+      </AccordionSection>
+
+      <AccordionSection
+        title={pick(locale, 'Модули', 'Modules')}
+        subtitle={pick(
+          locale,
+          'Скрыть ненужные студии и разделы зоны «Интеллект тренировки»',
+          'Hide unused studios and sections of the Training Intelligence zone',
+        )}
+        icon={<NativeIcon name="sliders" size={20} />}
+        color={colors.blue}
+        id="profile-settings-modules"
+        defaultOpen={openSection === 'modules'}
+      >
+        <ModulesSettingsCard />
       </AccordionSection>
     </div>
   );

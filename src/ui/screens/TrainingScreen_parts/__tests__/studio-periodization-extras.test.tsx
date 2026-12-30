@@ -377,6 +377,67 @@ describe('ComplianceCard — соблюдение плана', () => {
     expect(screen.queryByRole('button', { name: 'Предложить делод' })).toBeNull();
   });
 
+  it('идущая неделя не тянет вниз средний адхеренс: 0% в понедельник при завершённой 100% → 100%, тон ok', () => {
+    const weeks: ComplianceWeek[] = [
+      { week: 1, planned: 2, done: 2, adherencePct: 100, finished: true, inProgress: false },
+      { week: 2, planned: 4, done: 0, adherencePct: 0, finished: false, inProgress: true },
+    ];
+    const { container } = render(<ComplianceCard weeks={weeks} onSuggestDeload={vi.fn()} />);
+
+    const metrics = screen.getByRole('group', { name: 'Сводка выполнения плана' });
+    expect(within(metrics).queryByText('0%')).toBeNull();
+    const avg = within(metrics).getByText('100%');
+    expect(avg.closest('.tstudio-metric-v')?.getAttribute('data-tone')).toBe('ok');
+    expect(within(metrics).getByText('Среднее выполнение по завершённым неделям')).not.toBeNull();
+    expect(within(metrics).getByText('2')).not.toBeNull();
+
+    // идущая неделя видна в таблице с тегом «идёт», но не в Note и не в делоде
+    const table = screen.getByRole('table', { name: 'Выполнение по неделям' });
+    expect(within(table).getByText('0%')).not.toBeNull();
+    expect(within(table).getAllByText('идёт')).toHaveLength(1);
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Предложить делод' })).toBeNull();
+    expect(container.querySelector('.tstudio-metric-v[data-tone="warn"]')).toBeNull();
+  });
+
+  it('только идущая неделя: средний адхеренс — «—» с явной подсказкой, тон neutral, делода нет', () => {
+    const weeks: ComplianceWeek[] = [
+      { week: 1, planned: 4, done: 0, adherencePct: 0, finished: false, inProgress: true },
+    ];
+    const { container } = render(<ComplianceCard weeks={weeks} onSuggestDeload={vi.fn()} />);
+
+    const metrics = screen.getByRole('group', { name: 'Сводка выполнения плана' });
+    expect(within(metrics).getByText('Средний адхеренс')).not.toBeNull();
+    expect(within(metrics).getByText('—')).not.toBeNull();
+    expect(within(metrics).queryByText('0%')).toBeNull();
+    expect(within(metrics).getByText('Нет завершённых недель — идущая неделя не усредняется')).not.toBeNull();
+    expect(container.querySelector('.tstudio-metric-v[data-tone="neutral"]')).not.toBeNull();
+    expect(container.querySelector('.tstudio-metric-v[data-tone="warn"]')).toBeNull();
+
+    const table = screen.getByRole('table', { name: 'Выполнение по неделям' });
+    expect(within(table).getByText('0%')).not.toBeNull();
+    expect(within(table).getByText('идёт')).not.toBeNull();
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Предложить делод' })).toBeNull();
+  });
+
+  it('среднее только по завершённым: 100% и 60% + идущая 0% → 80% (ok), низкая неделя одна — №2', () => {
+    const weeks: ComplianceWeek[] = [
+      { week: 1, planned: 2, done: 2, adherencePct: 100, finished: true, inProgress: false },
+      { week: 2, planned: 5, done: 3, adherencePct: 60, finished: true, inProgress: false },
+      { week: 3, planned: 4, done: 0, adherencePct: 0, finished: false, inProgress: true },
+    ];
+    render(<ComplianceCard weeks={weeks} onSuggestDeload={vi.fn()} />);
+
+    const metrics = screen.getByRole('group', { name: 'Сводка выполнения плана' });
+    const avg = within(metrics).getByText('80%');
+    expect(avg.closest('.tstudio-metric-v')?.getAttribute('data-tone')).toBe('ok');
+    const note = screen.getByRole('note').textContent || '';
+    expect(note).toContain('№2 — 60%');
+    expect(note).not.toContain('№3');
+    expect(screen.getByRole('button', { name: 'Предложить делод' })).not.toBeNull();
+  });
+
   it('без недель показывает EmptyState и не рисует таблицу', () => {
     render(<ComplianceCard weeks={[]} onSuggestDeload={vi.fn()} />);
     expect(screen.getByText('Нет данных о выполнении')).not.toBeNull();

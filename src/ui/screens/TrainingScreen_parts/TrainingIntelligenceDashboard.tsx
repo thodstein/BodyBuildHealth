@@ -18,10 +18,17 @@ import {
   buildAthleteProReportHtml,
   type HubBadge,
 } from '../../../engines/pro/intel-signals.engine';
+import { pick, useLocale } from '../../../data/interactions-labels';
 import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 import { copyOrShareText } from '../../../core/apk-share';
 import { localIsoDate } from '../../../core/local-date';
+import {
+  filterVisibleStudios,
+  getDisabledModules,
+  sectionModuleId,
+  subscribeModules,
+} from '../../../engines/studios/modules';
 import {
   STUDIO_SECTION_COUNT,
   STUDIO_TOTAL_COUNT,
@@ -86,6 +93,21 @@ interface Props {
   onOpenTool: (tab: TrainingTab) => void;
 }
 
+const HIDDEN_MODULE_TOAST = 'Модуль скрыт в настройках: Профиль → Настройки → Модули';
+
+/** Скрыт ли ключ избранного/недавнего выключенным модулем (frozen не скрываются). */
+function isKeyHidden(key: string, disabled: readonly string[]): boolean {
+  const parsed = parseStudioKey(key);
+  if (!parsed) return false;
+  const studio = studioById(parsed.studio);
+  if (!studio || studio.frozen) return false;
+  const studioId = String(studio.id);
+  if (disabled.includes(studioId)) return true;
+  if (parsed.section) return disabled.includes(sectionModuleId(studioId, parsed.section));
+  // Ключ студии без раздела: скрыт, когда скрыты все её разделы (как в реестре).
+  return !studio.sections.some((s) => !disabled.includes(sectionModuleId(studioId, String(s.id))));
+}
+
 function notifyToast(msg: string, kind: 'success' | 'warning' | 'info' = 'info') {
   try {
     (window as any).showToast?.(msg, kind);
@@ -127,12 +149,19 @@ function migrateList(primaryKey: string, legacyKey: string, limit: number): stri
 }
 
 export default function TrainingIntelligenceDashboard(p: Props) {
+  const locale = useLocale();
+  const studioTitleOf = (studio: StudioDef) => pick(locale, studio.title, studio.titleEn || studio.title);
+  const studioTypeLineOf = (studio: StudioDef) => pick(locale, studio.typeLine, studio.typeLineEn || studio.typeLine);
+  const sectionLabelOf = (sec: StudioSectionDef) => pick(locale, sec.label, sec.labelEn || sec.label);
   const [favorites, setFavorites] = useState<string[]>(() => migrateList(FAVORITES_KEY_V2, FAVORITES_KEY_V1, 8));
   const [recentKeys, setRecentKeys] = useState<string[]>(() => migrateList(RECENT_KEY_V2, RECENT_KEY_V1, 5));
   const [sport, setSport] = useState<SportFilter>('all');
   const [search, setSearch] = useState('');
   const [tick, setTick] = useState(0);
   const [reportMsg, setReportMsg] = useState('');
+  const [disabled, setDisabled] = useState<string[]>(() => getDisabledModules());
+
+  useEffect(() => subscribeModules(() => setDisabled(getDisabledModules())), []);
 
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
@@ -191,16 +220,27 @@ export default function TrainingIntelligenceDashboard(p: Props) {
     });
   };
 
+  /** Скрыт ли ключ сейчас: состояние рендера + свежий список из storage (без гонок). */
+  const isHiddenNow = (key: string): boolean => isKeyHidden(key, disabled) || isKeyHidden(key, getDisabledModules());
+
   const openStudio = (studio: StudioDef | StudioId) => {
     const def = typeof studio === 'string' ? studioById(studio) : studio;
     if (!def) return;
     const key = String(def.id);
+    if (isHiddenNow(key)) {
+      notifyToast(HIDDEN_MODULE_TOAST, 'info');
+      return;
+    }
     rememberRecent(key);
     p.onOpenTool(def.tab);
   };
 
   const openSection = (studio: StudioId, section: StudioSectionId) => {
     const key = studioKeyFor(studio, section);
+    if (isHiddenNow(key)) {
+      notifyToast(HIDDEN_MODULE_TOAST, 'info');
+      return;
+    }
     rememberRecent(key);
     const alias = SECTION_ALIAS[section];
     p.onOpenTool(alias as unknown as TrainingTab);
@@ -209,6 +249,10 @@ export default function TrainingIntelligenceDashboard(p: Props) {
   const openKey = (key: string) => {
     const parsed = parseStudioKey(key);
     if (!parsed) return;
+    if (isHiddenNow(key)) {
+      notifyToast(HIDDEN_MODULE_TOAST, 'info');
+      return;
+    }
     if (parsed.section && sectionsOfStudio(parsed.studio).some((s) => s.id === parsed.section)) {
       openSection(parsed.studio, parsed.section as StudioSectionId);
     } else {
@@ -225,25 +269,38 @@ export default function TrainingIntelligenceDashboard(p: Props) {
 
   const studios = useMemo(() => studioCardsModel(), []);
   const q = search.trim();
-  const searchHits = useMemo(() => (q ? searchStudioIndex(q, sport) : []), [q, sport]);
+  const searchHits = useMemo(
+    () =>
+      q
+        ? searchStudioIndex(q, sport).filter(
+            (hit) =>
+              !disabled.includes(String(hit.studio)) &&
+              !disabled.includes(sectionModuleId(String(hit.studio), String(hit.section))),
+          )
+        : [],
+    [q, sport, disabled],
+  );
   const visibleStudios = useMemo(() => {
     if (q) return [];
-    return studios
-      .map((studio) => {
-        if (studio.frozen) return { studio, sections: studio.sections };
-        const secs = studio.sections.filter((s) => sport === 'all' || s.sports.includes(sport));
-        return { studio, sections: secs };
-      })
-      .filter(({ studio, sections }) => studio.frozen || sections.length > 0);
-  }, [studios, q, sport]);
+    const bySport = studios.map((studio) => {
+      if (studio.frozen) return { studio, sections: studio.sections };
+      const secs = studio.sections.filter((s) => sport === 'all' || s.sports.includes(sport));
+      return { studio, sections: secs };
+    });
+    return filterVisibleStudios(bySport, disabled);
+  }, [studios, q, sport, disabled]);
+  // Видимые избранные/недавние: скрытые модули не показываем, но ключи в
+  // localStorage/state не удаляем — вернутся при включении модуля обратно.
+  const shownFavorites = favorites.filter((k) => parseStudioKey(k) !== null && !isKeyHidden(k, disabled));
+  const shownRecent = recentKeys.filter((k) => parseStudioKey(k) !== null && !isKeyHidden(k, disabled));
 
-  const readingsFor = (studio: StudioDef): HubBadge[] => {
+  const readingsFor = (studio: StudioDef, sections: StudioSectionDef[] = studio.sections): HubBadge[] => {
     if (studio.frozen) {
       const b = studio.id === 'biomechanics' ? badges.video_lab_hub : undefined;
       return b ? [b] : [];
     }
     const out: HubBadge[] = [];
-    for (const sec of studio.sections) {
+    for (const sec of sections) {
       for (const key of sec.badgeKeys) {
         const b = badges[key];
         if (b && !out.some((x) => x.text === b.text)) out.push(b);
@@ -389,9 +446,14 @@ export default function TrainingIntelligenceDashboard(p: Props) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Поиск по студиям и калькуляторам: 1RM, DOTS, тоннаж, блины, TUT, JSI, КБЖУ, белок, почки, СКФ, до/после тренировки…"
-          aria-label="Поиск по студиям и калькуляторам"
+          aria-label={pick(locale, 'Поиск по студиям и калькуляторам', 'Search studios and calculators')}
         />
-        <div className="tstudio-seg" role="group" aria-label="Фильтр по виду спорта" style={{ marginTop: 10 }}>
+        <div
+          className="tstudio-seg"
+          role="group"
+          aria-label={pick(locale, 'Фильтр по виду спорта', 'Sport filter')}
+          style={{ marginTop: 10 }}
+        >
           {SPORT_FILTERS.map((sf) => (
             <button
               key={sf.id}
@@ -407,37 +469,37 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       </div>
 
       {/* Избранное и недавние (v2) */}
-      {(favorites.length > 0 || recentKeys.length > 0) && !q && (
-        <div className="tstudio-row" aria-label="Избранное и недавние">
-          {favorites.length > 0 && (
+      {(shownFavorites.length > 0 || shownRecent.length > 0) && !q && (
+        <div className="tstudio-row" aria-label={pick(locale, 'Избранное и недавние', 'Favorites and recent')}>
+          {shownFavorites.length > 0 && (
             <span className="tstudio-row" style={{ gap: 8 }}>
               <span className="tstudio-small tstudio-muted">Избранное:</span>
-              {favorites.map((k) => {
+              {shownFavorites.map((k) => {
                 const parsed = parseStudioKey(k);
                 const st = parsed ? studioById(parsed.studio) : null;
                 if (!st) return null;
                 const sec = parsed?.section ? sectionsOfStudio(st.id).find((s) => s.id === parsed.section) : null;
                 return (
                   <button key={`fav-${k}`} type="button" className="tstudio-link" onClick={() => openKey(k)}>
-                    {st.title}
-                    {sec ? ` › ${sec.label}` : ''}
+                    {studioTitleOf(st)}
+                    {sec ? ` › ${sectionLabelOf(sec)}` : ''}
                   </button>
                 );
               })}
             </span>
           )}
-          {recentKeys.length > 0 && (
+          {shownRecent.length > 0 && (
             <span className="tstudio-row" style={{ gap: 8 }}>
               <span className="tstudio-small tstudio-muted">Недавние:</span>
-              {recentKeys.map((k) => {
+              {shownRecent.map((k) => {
                 const parsed = parseStudioKey(k);
                 const st = parsed ? studioById(parsed.studio) : null;
                 if (!st) return null;
                 const sec = parsed?.section ? sectionsOfStudio(st.id).find((s) => s.id === parsed.section) : null;
                 return (
                   <button key={`rec-${k}`} type="button" className="tstudio-link" onClick={() => openKey(k)}>
-                    {st.title}
-                    {sec ? ` › ${sec.label}` : ''}
+                    {studioTitleOf(st)}
+                    {sec ? ` › ${sectionLabelOf(sec)}` : ''}
                   </button>
                 );
               })}
@@ -448,7 +510,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
 
       {/* Результаты поиска */}
       {q && (
-        <section aria-label="Результаты поиска">
+        <section aria-label={pick(locale, 'Результаты поиска', 'Search results')}>
           <div className="tstudio-worksheet-label-n" style={{ fontSize: 16, marginBottom: 6 }}>
             Найдено: {searchHits.length}
           </div>
@@ -464,6 +526,10 @@ export default function TrainingIntelligenceDashboard(p: Props) {
               {searchHits.slice(0, 30).map((hit) => {
                 const key = studioKeyFor(hit.studio, hit.section);
                 const isFav = favorites.includes(key);
+                const hitStudio = studioById(hit.studio);
+                const hitSection = sectionsOfStudio(hit.studio).find((s) => s.id === hit.section);
+                const hitStudioTitle = hitStudio ? studioTitleOf(hitStudio) : hit.studioTitle;
+                const hitSectionLabel = hitSection ? sectionLabelOf(hitSection) : hit.sectionLabel;
                 return (
                   <div
                     key={`${hit.studio}-${hit.section}`}
@@ -484,7 +550,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                     >
                       <span>
                         <b>
-                          {hit.studioTitle} › {hit.sectionLabel}
+                          {hitStudioTitle} › {hitSectionLabel}
                         </b>
                         <span className="tstudio-small tstudio-muted" style={{ display: 'block' }}>
                           {hit.sectionDesc}
@@ -497,7 +563,11 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                       className="tstudio-btn"
                       data-kind="ghost"
                       aria-pressed={isFav}
-                      aria-label={isFav ? `Убрать ${hit.sectionLabel} из избранного` : `Закрепить ${hit.sectionLabel}`}
+                      aria-label={pick(
+                        locale,
+                        isFav ? `Убрать ${hitSectionLabel} из избранного` : `Закрепить ${hitSectionLabel}`,
+                        isFav ? `Remove ${hitSectionLabel} from favorites` : `Pin ${hitSectionLabel}`,
+                      )}
                       onClick={() => toggleFavorite(key)}
                     >
                       {isFav ? '★' : '☆'}
@@ -512,7 +582,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
 
       {/* Реестр студий */}
       {!q && (
-        <section aria-label="Студии">
+        <section aria-label={pick(locale, 'Студии', 'Studios')}>
           <div className="tstudio-worksheet-label-n" style={{ fontSize: 16, marginBottom: 4 }}>
             Студии
           </div>
@@ -520,10 +590,12 @@ export default function TrainingIntelligenceDashboard(p: Props) {
             style={{ borderTop: '1px solid var(--ts-rule-strong, var(--border-strong, rgba(255, 255, 255, 0.16)))' }}
           >
             {visibleStudios.map(({ studio, sections }) => {
-              const readings = readingsFor(studio);
+              const readings = readingsFor(studio, sections);
               const favKey = String(studio.id);
               const isFav = favorites.includes(favKey);
               const secs = studio.frozen ? [] : sections;
+              const studioTitle = studioTitleOf(studio);
+              const studioTypeLine = studioTypeLineOf(studio);
               return (
                 <div
                   key={studio.id}
@@ -554,12 +626,12 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                       onClick={() => openStudio(studio)}
                     >
                       <span className="tstudio-serif" style={{ fontSize: 'clamp(22px, 3vw, 28px)', lineHeight: 1.1 }}>
-                        {studio.title}
+                        {studioTitle}
                       </span>
                       {studio.frozen ? <span className="tstudio-status-tag">frozen · без изменений</span> : null}
                     </button>
                     <div className="tstudio-small tstudio-muted" style={{ marginTop: 2 }}>
-                      {studio.typeLine}
+                      {studioTypeLine}
                     </div>
                     {secs.length > 0 && (
                       <div className="tstudio-row" style={{ gap: '4px 12px', marginTop: 6 }}>
@@ -571,7 +643,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                             style={{ fontSize: 13, minHeight: 44 }}
                             onClick={() => openSection(studio.id, sec.id)}
                           >
-                            {sec.label}
+                            {sectionLabelOf(sec)}
                           </button>
                         ))}
                       </div>
@@ -606,7 +678,11 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                       className="tstudio-btn"
                       data-kind="ghost"
                       aria-pressed={isFav}
-                      aria-label={isFav ? `Убрать ${studio.title} из избранного` : `Закрепить ${studio.title}`}
+                      aria-label={pick(
+                        locale,
+                        isFav ? `Убрать ${studioTitle} из избранного` : `Закрепить ${studioTitle}`,
+                        isFav ? `Remove ${studioTitle} from favorites` : `Pin ${studioTitle}`,
+                      )}
                       onClick={() => toggleFavorite(favKey)}
                     >
                       {isFav ? '★' : '☆'}
@@ -621,6 +697,11 @@ export default function TrainingIntelligenceDashboard(p: Props) {
             {ruCount(STUDIO_TOTAL_COUNT, RU_TOOLS)}» реестра. Спорт-фильтр скрывает разделы, не относящиеся к выбранному
             виду спорта; frozen-студии видны всегда.
           </p>
+          {disabled.length > 0 && (
+            <p className="tstudio-small tstudio-muted" data-testid="intel-modules-note" style={{ marginTop: 4 }}>
+              Скрыто модулей: {disabled.length} · изменить в Профиль → Настройки → Модули
+            </p>
+          )}
         </section>
       )}
     </div>

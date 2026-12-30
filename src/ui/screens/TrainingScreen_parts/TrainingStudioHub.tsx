@@ -9,7 +9,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  firstSectionOf,
   sectionsOfStudio,
   studioById,
   type StudioId,
@@ -17,9 +16,11 @@ import {
   type StudioSectionId,
 } from './training-studios';
 import type { TrainingOpenTabDivision } from './training-open-tab';
+import { getDisabledModules, sectionModuleId, subscribeModules } from '../../../engines/studios/modules';
+import { pick, useLocale } from '../../../data/interactions-labels';
 import { collectIntelSignals, readHubBadgeMap } from '../../../engines/pro/intel-signals.engine';
 import { InfoErrorBoundary } from '../../components/InfoErrorBoundary';
-import { SkeletonLines } from './StudioKit';
+import { EmptyState, SkeletonLines } from './StudioKit';
 import './TrainingStudio.css';
 
 const NAV_KEY = 'he_studio_nav_v1';
@@ -63,27 +64,29 @@ function writeNavMap(studio: StudioId, section: string): void {
   }
 }
 
-function defaultSection(studioId: StudioId): StudioSectionOrOverview {
-  if (studioId === 'load') return 'overview';
-  return firstSectionOf(studioId) || 'overview';
-}
-
-function isNavigableSection(studioId: StudioId, section: string | undefined): section is StudioSectionId {
+function isNavigableSection(
+  _studioId: StudioId,
+  section: string | undefined,
+  visible: StudioSectionDef[],
+): section is StudioSectionId {
   if (!section) return false;
-  return sectionsOfStudio(studioId).some((s) => s.id === section);
+  return visible.some((s) => s.id === section);
 }
 
 function resolveInitialSection(
   studioId: StudioId,
   explicit: string | undefined,
   memory: Record<string, string>,
+  visible: StudioSectionDef[],
 ): StudioSectionOrOverview {
-  if (isNavigableSection(studioId, explicit)) return explicit;
+  if (isNavigableSection(studioId, explicit, visible)) return explicit;
   if (studioId === 'load' && explicit === 'overview') return 'overview';
   const remembered = memory[studioId];
-  if (isNavigableSection(studioId, remembered)) return remembered;
+  if (isNavigableSection(studioId, remembered, visible)) return remembered;
   if (studioId === 'load' && remembered === 'overview') return 'overview';
-  return defaultSection(studioId);
+  if (visible.length === 0) return 'overview';
+  if (studioId === 'load' && !explicit && !remembered) return 'overview';
+  return visible[0].id;
 }
 
 export interface TrainingStudioHubProps {
@@ -136,13 +139,22 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
   onSectionChange,
   initialTick,
 }) => {
+  const locale = useLocale();
   const studio = studioById(studioId);
-  const sections = useMemo(() => sectionsOfStudio(studioId), [studioId]);
+  const studioTitle = studio ? pick(locale, studio.title, studio.titleEn || studio.title) : '';
+  const studioTypeLine = studio ? pick(locale, studio.typeLine, studio.typeLineEn || studio.typeLine) : '';
+  const [disabled, setDisabled] = useState<string[]>(() => getDisabledModules());
+  useEffect(() => subscribeModules(() => setDisabled(getDisabledModules())), []);
+  const sections = useMemo(() => {
+    // Скрытая студия целиком (по id студии) — прячем все её разделы (пустое состояние).
+    if (disabled.includes(String(studioId))) return [];
+    return sectionsOfStudio(studioId).filter((s) => !disabled.includes(sectionModuleId(studioId, String(s.id))));
+  }, [studioId, disabled]);
   const hasOverview = studioId === 'load';
   const singleSection = sections.length === 1;
 
   const [active, setActive] = useState<StudioSectionOrOverview>(() =>
-    resolveInitialSection(studioId, initialSection, readNavMap()),
+    resolveInitialSection(studioId, initialSection, readNavMap(), sections),
   );
   const [visited, setVisited] = useState<Set<string>>(() => new Set([String(active)]));
   const [tick, setTick] = useState(0);
@@ -159,7 +171,12 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
     if (!studioChanged && !requestChanged) return;
     lastStudio.current = studioId;
     lastRequestId.current = requestId;
-    const next = resolveInitialSection(studioId, studioChanged ? initialSection : initialSection, readNavMap());
+    const next = resolveInitialSection(
+      studioId,
+      studioChanged ? initialSection : initialSection,
+      readNavMap(),
+      sections,
+    );
     if (studioChanged || initialSection) {
       setActive(next);
       setVisited((prev) => {
@@ -187,6 +204,22 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
       /* среда без scrollTo (jsdom) */
     }
   }, [studioId, initialSection, requestId]);
+
+  // Если активный раздел скрыли в настройках модулей — уходим на первый видимый.
+  useEffect(() => {
+    if (sections.length === 0) return;
+    if (active === 'overview' && hasOverview) return;
+    if (active !== 'overview' && sections.some((s) => s.id === active)) return;
+    const fallback = sections[0].id;
+    setActive(fallback);
+    setVisited((prev) => {
+      if (prev.has(fallback)) return prev;
+      const copy = new Set(prev);
+      copy.add(fallback);
+      return copy;
+    });
+    writeNavMap(studioId, String(fallback));
+  }, [sections, active, studioId, hasOverview]);
 
   // Живые сигналы для линейки показаний (без выдуманных чисел — прочерк).
   useEffect(() => {
@@ -276,10 +309,23 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
 
   const navItems: Array<{ id: StudioSectionOrOverview; label: string; desc: string }> = useMemo(() => {
     const base = hasOverview
-      ? [{ id: 'overview' as StudioSectionOrOverview, label: 'Обзор', desc: 'С чего начать и что где считается' }]
+      ? [
+          {
+            id: 'overview' as StudioSectionOrOverview,
+            label: pick(locale, 'Обзор', 'Overview'),
+            desc: pick(locale, 'С чего начать и что где считается', 'Where to start and what is counted where'),
+          },
+        ]
       : [];
-    return [...base, ...sections.map((s) => ({ id: s.id as StudioSectionOrOverview, label: s.label, desc: s.desc }))];
-  }, [hasOverview, sections]);
+    return [
+      ...base,
+      ...sections.map((s) => ({
+        id: s.id as StudioSectionOrOverview,
+        label: pick(locale, s.label, s.labelEn || s.label),
+        desc: s.desc,
+      })),
+    ];
+  }, [hasOverview, sections, locale]);
 
   const handleKeyNav = (e: React.KeyboardEvent, idx: number) => {
     if (!navItems.length) return;
@@ -406,11 +452,42 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
     );
   }
 
+  if (sections.length === 0) {
+    return (
+      <div className="tstudio" data-studio={studioId} data-studio-id={studio.id}>
+        <div className="tstudio-wrap">
+          <div className="tstudio-masthead">
+            <button type="button" className="tstudio-back" onClick={onExit}>
+              ← Все студии
+            </button>
+            <h1 className="tstudio-title">{studioTitle}</h1>
+            <p className="tstudio-lede">{studioTypeLine}</p>
+          </div>
+          <div data-testid="studio-all-sections-hidden">
+            <EmptyState
+              title="Все разделы этой студии скрыты в настройках модулей"
+              hint="Включите нужные разделы в Профиль → Настройки → Модули."
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const activeMeta = sections.find((s) => s.id === active);
-  const activeTitle = active === 'overview' ? 'Обзор студии' : activeMeta?.label || '';
+  const activeTitle =
+    active === 'overview'
+      ? pick(locale, 'Обзор студии', 'Studio overview')
+      : activeMeta
+        ? pick(locale, activeMeta.label, activeMeta.labelEn || activeMeta.label)
+        : '';
   const activeDesc =
     active === 'overview'
-      ? 'Пять разделов студии: от пульта готовности до периодизации и тейпера.'
+      ? pick(
+          locale,
+          'Пять разделов студии: от пульта готовности до периодизации и тейпера.',
+          'Five studio sections: from the readiness console to periodization and taper.',
+        )
       : activeMeta?.desc || '';
 
   return (
@@ -420,10 +497,14 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
           <button type="button" className="tstudio-back" onClick={onExit}>
             ← Все студии
           </button>
-          <h1 className="tstudio-title">{studio.title}</h1>
-          <p className="tstudio-lede">{studio.typeLine}</p>
+          <h1 className="tstudio-title">{studioTitle}</h1>
+          <p className="tstudio-lede">{studioTypeLine}</p>
           {studio.tagline ? <span className="tstudio-frozen-note">{studio.tagline}</span> : null}
-          <div className="tstudio-rail" role="group" aria-label="Живые показатели студии">
+          <div
+            className="tstudio-rail"
+            role="group"
+            aria-label={pick(locale, 'Живые показатели студии', 'Live studio readings')}
+          >
             {readings.map((r) => (
               <Reading key={r.label} label={r.label} value={r.value} unit={r.unit} />
             ))}
@@ -441,15 +522,15 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                 className="tstudio-stage-panel"
                 role="tabpanel"
                 id={`tstudio-panel-${studioId}-${active}`}
-                aria-label={activeTitle || studio.title}
+                aria-label={activeTitle || studioTitle}
                 tabIndex={-1}
                 ref={(el) => {
                   panelRefs.current[String(active)] = el;
                 }}
               >
-                <InfoErrorBoundary label={activeTitle || studio.title}>
+                <InfoErrorBoundary label={activeTitle || studioTitle}>
                   <React.Suspense fallback={<SkeletonLines />}>
-                    {isNavigableSection(studioId, active) ? renderSectionContent(active) : null}
+                    {isNavigableSection(studioId, active, sections) ? renderSectionContent(active) : null}
                   </React.Suspense>
                 </InfoErrorBoundary>
                 {studioId === 'joints' ? (
@@ -471,7 +552,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
               <div
                 className="tstudio-mobile-tabs"
                 role="tablist"
-                aria-label={`Разделы студии: ${studio.title}`}
+                aria-label={pick(locale, `Разделы студии: ${studioTitle}`, `Studio sections: ${studioTitle}`)}
                 onKeyDown={(e) => {
                   const idx = navItems.findIndex((it) => it.id === active);
                   handleKeyNav(e, idx);
@@ -500,8 +581,11 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
             </div>
 
             <div className="tstudio-grid">
-              <nav className="tstudio-toc" aria-label={`Оглавление студии: ${studio.title}`}>
-                <p className="tstudio-toc-label">Разделы</p>
+              <nav
+                className="tstudio-toc"
+                aria-label={pick(locale, `Оглавление студии: ${studioTitle}`, `Studio contents: ${studioTitle}`)}
+              >
+                <p className="tstudio-toc-label">{pick(locale, 'Разделы', 'Sections')}</p>
                 <ul className="tstudio-toc-list" role="tablist" aria-orientation="vertical">
                   {navItems.map((it) => (
                     <li key={String(it.id)}>
@@ -540,7 +624,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                     className="tstudio-stage-panel"
                     role="tabpanel"
                     id={`tstudio-panel-${studioId}-overview`}
-                    aria-label="Обзор студии"
+                    aria-label={pick(locale, 'Обзор студии', 'Studio overview')}
                     tabIndex={-1}
                     hidden={active !== 'overview'}
                     ref={(el) => {
@@ -561,7 +645,9 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                               >
                                 <span className="tstudio-seq-num">{i + 1}</span>
                                 <span>
-                                  <span className="tstudio-seq-title">{sec.label}</span>
+                                  <span className="tstudio-seq-title">
+                                    {pick(locale, sec.label, sec.labelEn || sec.label)}
+                                  </span>
                                   <span className="tstudio-seq-q" style={{ display: 'block' }}>
                                     {sec.desc}
                                   </span>
@@ -596,20 +682,21 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                   const sectionId = sec.id;
                   if (!visited.has(String(sectionId))) return null;
                   const isActive = active === sectionId;
+                  const secLabel = pick(locale, sec.label, sec.labelEn || sec.label);
                   return (
                     <div
                       key={sectionId}
                       className="tstudio-stage-panel"
                       role="tabpanel"
                       id={`tstudio-panel-${studioId}-${sectionId}`}
-                      aria-label={sec.label}
+                      aria-label={secLabel}
                       tabIndex={-1}
                       hidden={!isActive}
                       ref={(el) => {
                         panelRefs.current[String(sectionId)] = el;
                       }}
                     >
-                      <InfoErrorBoundary label={sec.label}>
+                      <InfoErrorBoundary label={secLabel}>
                         <React.Suspense fallback={<SkeletonLines />}>{renderSectionContent(sectionId)}</React.Suspense>
                       </InfoErrorBoundary>
                     </div>

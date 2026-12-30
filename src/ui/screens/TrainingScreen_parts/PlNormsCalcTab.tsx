@@ -403,7 +403,7 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
                 <span>{displayResult.achievedRank ? displayResult.achievedLabel : 'старт'} → {displayResult.nextLabel} · {Math.round(progress)}%</span>
               </div>
               <div style={{ height: 8, borderRadius: 6, background: 'rgba(255,255,255,0.06)', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.04)' }}>
-                <div style={{ height: '100%', width: `${Math.min(100, Math.max(2, progress))}%`, borderRadius: 6, background: displayResult.kgToNext === 0 ? '#22c55e' : 'linear-gradient(90deg,#60a5fa,#a855f7)', transition: 'width 0.35s', opacity: displayResult.kgToNext === 0 ? 0.9 : 1 }} />
+                <div style={{ height: '100%', width: `${Math.min(100, Math.max(2, progress))}%`, borderRadius: 6, background: displayResult.kgToNext === 0 ? '#22c55e' : 'var(--ss-hybrid, #60a5fa)', transition: 'width 0.35s', opacity: displayResult.kgToNext === 0 ? 0.9 : 1 }} />
               </div>
             </div>
             {table.sourceNote && <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>{table.sourceNote}</div>}
@@ -543,7 +543,7 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
                       <span style={{ fontSize: 11, fontWeight: 700, color: weak ? '#f59e0b' : '#fff' }}>{l.rs}× <span style={{ fontSize: 10, color: '#fff' }}>({cls})</span> — {l.value} кг {weak ? '⚠️' : ''}</span>
                     </div>
                     <div style={{ height: 8, borderRadius: 5, background: 'rgba(255,255,255,0.06)', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.04)' }}>
-                      <div style={{ height: '100%', width: `${barPct}%`, borderRadius: 5, background: `linear-gradient(90deg, ${clr}88, ${clr})`, transition: 'width 0.3s' }} />
+                      <div style={{ height: '100%', width: `${barPct}%`, borderRadius: 5, background: clr, transition: 'width 0.3s' }} />
                     </div>
                   </div>
                 );
@@ -620,7 +620,7 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
       <div style={{ marginTop: 8, padding: 12, borderRadius: 12, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)' }}>
         <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>🔗 Применить тотал ({displayTotal} кг) к планировщику как целевые ПМ:</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" onClick={() => { const sq = showLifts && disc === 'total' ? squat : Math.round(displayTotal * 0.44), bn = showLifts && disc === 'total' ? bench : Math.round(displayTotal * 0.26), dl = showLifts && disc === 'total' ? dead : displayTotal - sq - bn; applyToPlanner({ kind: 'pm', label: 'Норматив: тотал ' + displayTotal + ' кг', data: { squat: sq, bench: bn, dead: dl } }); }} style={{ flex: 1, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44 }}>🛠 Применить ПМ к планировщику</button>
+          <button type="button" onClick={() => { const sq = showLifts && disc === 'total' ? squat : Math.round(displayTotal * 0.44), bn = showLifts && disc === 'total' ? bench : Math.round(displayTotal * 0.26), dl = showLifts && disc === 'total' ? dead : displayTotal - sq - bn; applyToPlanner({ kind: 'pm', label: 'Норматив: тотал ' + displayTotal + ' кг', data: { squat: sq, bench: bn, dead: dl } }); }} style={{ flex: 1, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--accent, #00e68a)', color: 'var(--accent-contrast, #000)', fontWeight: 800, fontSize: 13, minHeight: 44 }}>🛠 Применить ПМ к планировщику</button>
           {showLifts && disc === 'total' && (
             <button type="button" onClick={() => { const weak = [...liftsRs].sort((a,b)=>a.rs-b.rs)[0]; const g = weak.key === 'squat' ? 'legs' : weak.key === 'bench' ? 'chest' : 'back'; const ru = weak.key === 'squat' ? 'Присед→ноги' : weak.key === 'bench' ? 'Жим→грудь' : 'Тяга→спина'; applyToPlanner({ kind: 'weakpoints', label: 'Слабейшая группа: ' + ru, data: { groups: [g], lift: weak.key } }); }} style={{ flex: 1, padding: 12, borderRadius: 10, border: '1px solid rgba(168,85,247,0.3)', cursor: 'pointer', background: 'rgba(168,85,247,0.1)', color: '#a855f7', fontWeight: 800, fontSize: 12, minHeight: 44 }}>🎯 Слабейшая → планировщик</button>
           )}

@@ -267,10 +267,10 @@ export const TonnageCalcTab: React.FC<TonnageCalcTabProps> = ({ sharedRows, onSh
 
       <div style={CARD}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" onClick={handleSave} style={{ flex: 1, minHeight: 44, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, opacity: saved ? 0.4 : 1, transition: 'all 0.2s' }}>
+          <button type="button" onClick={handleSave} style={{ flex: 1, minHeight: 44, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: saved ? 'var(--ss-success, #22c55e)' : 'var(--accent, #00e68a)', color: 'var(--accent-contrast, #000)', fontWeight: 800, fontSize: 12, opacity: saved ? 0.4 : 1, transition: 'all 0.2s' }}>
             {saved ? '✓ Сохранено' : '💾 Сохранить'}
           </button>
-          <button type="button" onClick={handleLoad} style={{ flex: 1, minHeight: 44, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#3b82f6,#2563eb)', color: '#fff', fontWeight: 800, fontSize: 12 }}>📂 Загрузить</button>
+          <button type="button" onClick={handleLoad} style={{ flex: 1, minHeight: 44, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: '#2563eb', color: '#fff', fontWeight: 800, fontSize: 12 }}>📂 Загрузить</button>
           <button type="button" onClick={() => {
             const lines = rows.map(r => {
               const res = memo.rowResults[r.id];
@@ -282,7 +282,7 @@ export const TonnageCalcTab: React.FC<TonnageCalcTabProps> = ({ sharedRows, onSh
             void copyOrShareText(lines.join('\n'), 'Сводка INOL');
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-          }} style={{ flex: 1, minHeight: 44, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#8b5cf6,#7c3aed)', color: '#fff', fontWeight: 800, fontSize: 12 }}>📋 {copied ? 'Скопировано' : 'Сводка INOL'}</button>
+          }} style={{ flex: 1, minHeight: 44, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: '#7c3aed', color: '#fff', fontWeight: 800, fontSize: 12 }}>📋 {copied ? 'Скопировано' : 'Сводка INOL'}</button>
         </div>
         {rows.length > 0 && (() => {
           const avgSets = Math.max(1, rows.reduce((s, r) => s + (r.sets || 0), 0));

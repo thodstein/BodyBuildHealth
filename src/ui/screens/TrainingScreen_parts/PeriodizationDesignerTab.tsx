@@ -118,10 +118,9 @@ const DIM = '#fff';
 const CARD: React.CSSProperties = {
   padding: 14,
   borderRadius: 14,
-  background: 'rgba(24,24,27,0.42)',
+  background: '#18181b',
   border: '1px solid rgba(255,255,255,0.07)',
   marginBottom: 12,
-  backdropFilter: 'blur(12px)' as any,
   transition: 'all 0.18s ease',
 } as any;
 
@@ -628,8 +627,8 @@ export const PeriodizationDesignerTab: React.FC<{
         .periodization-designer * { box-sizing: border-box; }
         .pd-segment { display:flex; gap:4px; padding:4px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06);}
         .pd-seg-btn { flex:1; padding:10px 12px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer; border:1px solid transparent; transition:all .18s; min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px; }
-        .pd-seg-btn.active-pl { background:linear-gradient(135deg,#3b82f6,#1e40af); color:#fff; border-color:rgba(59,130,246,0.5); box-shadow:0 4px 14px rgba(59,130,246,0.3); }
-        .pd-seg-btn.active-bb { background:linear-gradient(135deg,#ec4899,#be185d); color:#fff; border-color:rgba(236,72,153,0.5); box-shadow:0 4px 14px rgba(236,72,153,0.3); }
+        .pd-seg-btn.active-pl { background:#1e40af; color:#fff; border-color:rgba(59,130,246,0.5); }
+        .pd-seg-btn.active-bb { background:#be185d; color:#fff; border-color:rgba(236,72,153,0.5); }
         .pd-seg-btn.idle { background:rgba(255,255,255,0.04); color:${DIM}; border-color:rgba(255,255,255,0.06); }
         .pd-palette-chip { min-height:44px; padding:8px 12px; border-radius:10px; font-size:11px; font-weight:700; cursor:grab; display:flex; align-items:center; gap:6px; user-select:none; touch-action:none; transition:transform .12s, box-shadow .12s; }
         .pd-timeline-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
@@ -644,7 +643,7 @@ export const PeriodizationDesignerTab: React.FC<{
           .pd-header-row { flex-direction:column; align-items:stretch !important; }
           .pd-header-actions { width:100%; justify-content:space-between; }
           .pd-quarter-nav button, .pd-quarter-nav select { min-height:44px; }
-          .pd-edit-sheet { position: fixed !important; bottom: 0; left: 0; right: 0; margin: 0 !important; border-radius: 16px 16px 0 0 !important; max-height: 85vh; overflow-y: auto; z-index: 40; box-shadow: 0 -10px 30px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.12) !important; }
+          .pd-edit-sheet { position: fixed !important; bottom: 0; left: 0; right: 0; margin: 0 !important; border-radius: 16px 16px 0 0 !important; max-height: 85vh; overflow-y: auto; z-index: 40; border: 1px solid rgba(255,255,255,0.12) !important; }
         }
       `}</style>
 
@@ -1344,8 +1343,6 @@ export const PeriodizationDesignerTab: React.FC<{
                           border:
                             '1px solid ' + DESIGNER_PHASE_VISUAL[pkTyped].color + (dragPhase === pkTyped ? '88' : '38'),
                           color: DESIGNER_PHASE_VISUAL[pkTyped].color,
-                          boxShadow:
-                            dragPhase === pkTyped ? `0 4px 12px ${DESIGNER_PHASE_VISUAL[pkTyped].color}33` : 'none',
                           transform: dragPhase === pkTyped ? 'scale(1.03)' : 'none',
                         }}
                       >
@@ -1385,7 +1382,6 @@ export const PeriodizationDesignerTab: React.FC<{
                 background: accent,
                 color: '#0a0a0a',
                 border: 'none',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
                 fontSize: 20,
                 zIndex: 30,
                 display: 'flex',
@@ -2000,7 +1996,6 @@ export const PeriodizationDesignerTab: React.FC<{
             style={{
               ...CARD,
               borderLeft: `3px solid ${accent}`,
-              background: `linear-gradient(135deg, ${accent}08, rgba(0,0,0,0))`,
             }}
           >
             <div
@@ -2821,7 +2816,6 @@ export const PeriodizationDesignerTab: React.FC<{
                             cursor: 'pointer',
                             zIndex: 2,
                             transition: 'border 0.15s, transform 0.12s',
-                            boxShadow: editBlockId === block.id ? `0 4px 12px ${color}22` : 'none',
                             overflow: 'hidden',
                           }}
                         >
@@ -3110,7 +3104,6 @@ export const PeriodizationDesignerTab: React.FC<{
                     position: 'fixed',
                     inset: 0,
                     background: 'rgba(0,0,0,0.55)',
-                    backdropFilter: 'blur(6px)',
                     zIndex: 39,
                   }}
                 />
@@ -3120,7 +3113,6 @@ export const PeriodizationDesignerTab: React.FC<{
                 style={{
                   ...CARD,
                   borderLeft: `3px solid ${PHASE_COLORS[editBlock.phaseKey]}`,
-                  background: `linear-gradient(135deg, ${PHASE_COLORS[editBlock.phaseKey]}12, rgba(24,24,27,0.42))`,
                   padding: 0,
                   overflow: 'hidden',
                 }}
@@ -3732,7 +3724,7 @@ export const PeriodizationDesignerTab: React.FC<{
                   borderRadius: 12,
                   border: 'none',
                   cursor: 'pointer',
-                  background: `linear-gradient(135deg,${accent},${accent}CC)`,
+                  background: accent,
                   color: '#000',
                   fontWeight: 800,
                   fontSize: 13,
@@ -3775,7 +3767,7 @@ export const PeriodizationDesignerTab: React.FC<{
                   borderRadius: 12,
                   border: 'none',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,#a78bfa,#7c3aed)',
+                  background: '#7c3aed',
                   color: '#fff',
                   fontWeight: 800,
                   fontSize: 13,
@@ -3807,7 +3799,7 @@ export const PeriodizationDesignerTab: React.FC<{
                   borderRadius: 12,
                   border: 'none',
                   cursor: 'pointer',
-                  background: `linear-gradient(135deg,${accent},#0ea5e9)`,
+                  background: accent,
                   color: '#fff',
                   fontWeight: 800,
                   fontSize: 13,

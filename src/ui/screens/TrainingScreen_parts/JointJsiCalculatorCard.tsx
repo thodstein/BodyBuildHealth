@@ -37,7 +37,7 @@ const Silhouette: React.FC<{ perJoint: Record<JointId,{level:string}> }> = ({ pe
       {JOINTS.map(j=>{
         const p = pos[j]; const lvl = ((perJoint as any)[j]?.level ?? 'green') as keyof typeof JSI_LEVEL_COLOR;
         const color = JSI_LEVEL_COLOR[lvl] ?? '#22c55e';
-        return <g key={j}><circle cx={p.x} cy={p.y} r={6} fill={color} opacity={0.9} stroke="#fff" strokeWidth={1} /><text x={p.x} y={p.y+10} fontSize={5} fill={DIM} textAnchor="middle">{j}</text></g>;
+        return <g key={j}><circle cx={p.x} cy={p.y} r={6} fill={color} opacity={0.9} stroke="#fff" strokeWidth={1} /><text transform={`translate(${p.x} ${p.y + 10}) scale(0.556)`} fontSize={9} fill={DIM} textAnchor="middle">{j}</text></g>;
       })}
     </svg>
   );

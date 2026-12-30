@@ -23,14 +23,9 @@ import { QualityActions } from './QualityActions';
 
 const ACCENT = '#00e68a';
 const DIM = '#fff';
-const GLASS: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.42)',
-  border: '1px solid rgba(255,255,255,0.07)',
-  backdropFilter: 'blur(12px)',
-  transition: 'all 0.18s ease',
-} as any;
-const CARD_GLASS: React.CSSProperties = {
-  ...GLASS,
+const CARD_SURFACE: React.CSSProperties = {
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   borderRadius: 14,
   padding: 12,
   marginBottom: 10,
@@ -44,6 +39,35 @@ const tone = (v: number | null, bad: boolean, badColor = '#ef4444') =>
 
 type Division = 'bb' | 'pl';
 type LevelKey = 'beginner' | 'intermediate' | 'advanced' | 'enhanced';
+
+export interface QualitySummaryIssue {
+  id?: string;
+  severity?: string;
+  message: string;
+  muscle?: string;
+  category?: string;
+  fix?: string;
+}
+
+/**
+ * Нормализация замечаний для аддитивного моста onQualitySummary.
+ * `analysis.issues` — массив строк (`manual-quality.engine.ts`), V2-замечания — объекты.
+ * Раньше строки маппились как объекты (`i?.message`) и превращались в пустой message.
+ */
+export function mapQualitySummaryIssues(raw: unknown): QualitySummaryIssue[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return list.map((i: any) => {
+    if (typeof i === 'string') return { message: i };
+    return {
+      id: i?.id != null ? String(i.id) : undefined,
+      severity: i?.severity != null ? String(i.severity) : undefined,
+      message: String(i?.message ?? ''),
+      ...(i?.muscle != null ? { muscle: String(i.muscle) } : {}),
+      ...(i?.category != null ? { category: String(i.category) } : {}),
+      ...(i?.fix != null ? { fix: String(i.fix) } : {}),
+    };
+  });
+}
 
 /**
  * CalcQualityTab PRO — профессиональный калькулятор качества программ.
@@ -60,9 +84,12 @@ export const CalcQualityTab: React.FC<{
   onQualitySummary?: (summary: {
     score: number | null;
     grade: string;
-    issues: { id?: string; severity?: string; message: string }[];
+    issues: QualitySummaryIssue[];
     perMuscle: { muscle: string; status: string }[];
+    division?: 'bb' | 'pl';
   }) => void;
+  /** Аддитивный колбэк: выбранная программа (для очереди авто-исправлений в оболочке). */
+  onProgramChange?: (program: UserProgram | null) => void;
 }> = ({
   program: propsProgram,
   level = 'intermediate',
@@ -70,6 +97,7 @@ export const CalcQualityTab: React.FC<{
   onBuildPlan,
   calVersion,
   onQualitySummary,
+  onProgramChange,
 }) => {
   const linked = useDataLink();
   // P7: выбор программы + разделение вынесены в useQualityProgram (логика 1-в-1).
@@ -96,6 +124,10 @@ export const CalcQualityTab: React.FC<{
 
   const effectiveLevel = (levelOverride || selectedProgram?.meta.level || level) as string;
   const prof = useMemo(() => loadTrainingProfile(), []);
+
+  useEffect(() => {
+    onProgramChange?.(selectedProgram ?? null);
+  }, [selectedProgram, onProgramChange]);
 
   const labAdjust = useMemo(
     () => labTrainingAdjust(useLab ? (linked.labAnalysis ?? null) : null),
@@ -211,17 +243,13 @@ export const CalcQualityTab: React.FC<{
     if (!onQualitySummary) return;
     const score = v2?.score ?? analysis?.score ?? null;
     const grade = v2?.grade ?? analysis?.grade ?? '';
-    const issues = ((v2?.issues?.length ? v2.issues : analysis?.issues) || []).map((i: any) => ({
-      id: i?.id != null ? String(i.id) : undefined,
-      severity: i?.severity != null ? String(i.severity) : undefined,
-      message: String(i?.message ?? ''),
-    }));
+    const issues = mapQualitySummaryIssues(v2?.issues?.length ? v2.issues : (analysis?.issues ?? []));
     const perMuscle = (analysis?.perMuscle || []).map((p: any) => ({
       muscle: String(p?.muscle || ''),
       status: String(p?.status || ''),
     }));
-    onQualitySummary({ score, grade, issues, perMuscle });
-  }, [analysis, v2, onQualitySummary]);
+    onQualitySummary({ score, grade, issues, perMuscle, division });
+  }, [analysis, v2, onQualitySummary, division]);
 
   const overloadFix = useMemo(() => {
     const out: Record<string, number> = {};
@@ -330,7 +358,7 @@ export const CalcQualityTab: React.FC<{
 
   if (!hasData) {
     return (
-      <div style={{ maxWidth: 760, margin: '0 auto', padding: 12, color: '#fff' }}>
+      <div className="train-qualitycalc" style={{ maxWidth: 760, margin: '0 auto', padding: 12, color: '#fff' }}>
         <div style={{ fontSize: 14, fontWeight: 800, color: ACCENT, margin: '4px 0 8px' }}>
           🎯 Калькулятор качества программ — PRO
         </div>
@@ -397,7 +425,7 @@ export const CalcQualityTab: React.FC<{
 
   if (!analysis) {
     return (
-      <div style={{ maxWidth: 760, margin: '0 auto', padding: 12, color: '#fff' }}>
+      <div className="train-qualitycalc" style={{ maxWidth: 760, margin: '0 auto', padding: 12, color: '#fff' }}>
         <div style={{ fontSize: 14, fontWeight: 800, color: ACCENT, margin: '4px 0 8px' }}>
           🎯 Калькулятор качества программ — PRO
         </div>
@@ -444,29 +472,20 @@ export const CalcQualityTab: React.FC<{
   }));
 
   return (
-    <div style={{ maxWidth: 760, margin: '0 auto', padding: '10px 8px 18px', color: '#fff' }}>
+    <div
+      className="train-qualitycalc"
+      style={{ maxWidth: 760, margin: '0 auto', padding: '10px 8px 18px', color: '#fff' }}
+    >
       <div
         style={{
-          ...CARD_GLASS,
+          ...CARD_SURFACE,
           padding: '14px 14px 12px',
-          background: 'linear-gradient(135deg,rgba(0,230,138,0.10),rgba(167,139,250,0.07))',
-          border: '1px solid rgba(0,230,138,0.18)',
+          background: 'var(--surface-1, #12161d)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           position: 'relative',
           overflow: 'hidden',
         }}
       >
-        <div
-          style={{
-            position: 'absolute',
-            top: -18,
-            right: -18,
-            width: 110,
-            height: 110,
-            borderRadius: 110,
-            background: 'radial-gradient(circle,rgba(0,230,138,0.16),transparent 70%)',
-            pointerEvents: 'none',
-          }}
-        />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
           <div
             style={{
@@ -476,7 +495,7 @@ export const CalcQualityTab: React.FC<{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'linear-gradient(135deg,#00e68a,#00c853)',
+              background: 'var(--accent, #00e68a)',
               color: '#000',
               fontWeight: 900,
               fontSize: 16,
@@ -494,7 +513,7 @@ export const CalcQualityTab: React.FC<{
             style={{
               fontSize: 10,
               padding: '4px 8px',
-              borderRadius: 20,
+              borderRadius: 12,
               background: sc + '18',
               border: `1px solid ${sc}55`,
               color: sc,

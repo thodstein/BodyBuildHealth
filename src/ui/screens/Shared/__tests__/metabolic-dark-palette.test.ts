@@ -3,7 +3,8 @@
  *
  * Инварианты:
  *  - все `--mh-*`, используемые в TSX, объявлены в styles.css (скоуп экранов и порталов);
- *  - в TSX больше нет «голых» hex/rgba (только var(--mh-..., #fallback)), кроме печатных шаблонов;
+ *  - в TSX больше нет «голых» hex/rgba (только fallback внутри var(...) — --mh-* или
+ *    общие токены темы вида var(--text, #...)), кроме печатных шаблонов;
  *  - значения токенов совпадают с прежней палитрой; ключевые пары проходят WCAG AA;
  *  - mhAlpha корректно превращает токен в rgba, а hex из движка — в прежний hex+alpha.
  */
@@ -102,19 +103,38 @@ describe('тёмная палитра Метаболики / Белка-поче
   });
 
   it('в TSX не осталось «голых» hex/rgba цветов (кроме fallback внутри var и печатных шаблонов)', () => {
+    // Вырезает var(--token, <fallback>) с вложенными скобками (linear-gradient, rgba, ...):
+    // цвет допустим только как fallback внутри токена темы, а «голый» литерал — нет.
+    const stripVarFallbacks = (line: string): string => {
+      let out = line;
+      for (let guard = 0; guard < 200; guard += 1) {
+        const m = /var\(--[a-z0-9-]+,/.exec(out);
+        if (!m) break;
+        let depth = 0;
+        let end = -1;
+        for (let i = m.index; i < out.length; i += 1) {
+          const ch = out[i];
+          if (ch === '(') depth += 1;
+          else if (ch === ')') {
+            depth -= 1;
+            if (depth === 0) {
+              end = i;
+              break;
+            }
+          }
+        }
+        if (end < 0) break;
+        out = out.slice(0, m.index) + out.slice(end + 1);
+      }
+      return out;
+    };
     for (const { f, src } of sources) {
       const offenders: string[] = [];
       src.split(/\r?\n/).forEach((line, i) => {
         const trimmed = line.trim();
         if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
         if (line.includes('<!doctype') || line.includes('<style>')) return; // печать: там свой светлый HTML
-        const stripped = line
-          .replace(/var\(--mh-[a-z0-9-]+,\s*#[0-9a-fA-F]{3,8}\)/g, '')
-          .replace(/var\(--mh-[a-z0-9-]+,\s*var\([^)]*\)\)/g, '')
-          .replace(/rgba\(var\(--mh-[a-z0-9-]+-rgb,\s*\d+\s*,\s*\d+\s*,\s*\d+\),\s*[0-9.]+\)/g, '')
-          .replace(/var\(--mh-[a-z0-9-]+,\s*rgba\([^)]*\)\)/g, '')
-          .replace(/rgba\(var\(--mh-[a-z0-9-]+-rgb\),\s*[0-9.]+\)/g, '')
-          .replace(/rgba\(var\(--mh-[a-z0-9-]+-rgb\)/g, '');
+        const stripped = stripVarFallbacks(line);
         if (/#[0-9a-fA-F]{3,8}\b/.test(stripped) || /rgba?\(\s*\d/.test(stripped)) {
           offenders.push(`${f}:${i + 1}: ${trimmed.slice(0, 100)}`);
         }

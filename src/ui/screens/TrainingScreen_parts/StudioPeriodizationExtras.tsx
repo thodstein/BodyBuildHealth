@@ -584,6 +584,10 @@ export interface ComplianceWeek {
   planned: number;
   done: number;
   adherencePct: number;
+  /** Неделя уже завершилась (по умолчанию true — старые вызовы без флага). */
+  finished?: boolean;
+  /** Текущая идущая неделя: не считается «провальной» для делода. */
+  inProgress?: boolean;
 }
 
 const COMPLIANCE_COLUMNS: LedgerColumn<ComplianceWeek>[] = [
@@ -599,7 +603,11 @@ const COMPLIANCE_COLUMNS: LedgerColumn<ComplianceWeek>[] = [
       return (
         <span className="tstudio-period-compliance-cell">
           <span className="tstudio-period-compliance-pct">{pct != null ? `${fmtNum(pct, 1)}%` : DASH}</span>
-          {pct != null && pct < LOW_ADHERENCE_PCT ? <StatusTag tone="warn">ниже 70%</StatusTag> : null}
+          {row.inProgress ? (
+            <StatusTag tone="neutral">идёт</StatusTag>
+          ) : pct != null && pct < LOW_ADHERENCE_PCT ? (
+            <StatusTag tone="warn">ниже 70%</StatusTag>
+          ) : null}
         </span>
       );
     },
@@ -624,22 +632,35 @@ export const ComplianceCard: React.FC<{ weeks: ComplianceWeek[]; onSuggestDeload
     );
   }
 
-  const finitePcts = list
+  // Завершённая неделя: старые вызовы без флага finished считаются завершёнными,
+  // идущая (inProgress) — нет. Один предикат для среднего адхеренса и lowWeeks.
+  const isFinishedWeek = (week: ComplianceWeek): boolean => week.finished !== false && !week.inProgress;
+  const finishedWeeks = list.filter(isFinishedWeek);
+  const finitePcts = finishedWeeks
     .map((week) => week.adherencePct)
     .filter((pct): pct is number => typeof pct === 'number' && Number.isFinite(pct));
   const avgPct = finitePcts.length > 0 ? finitePcts.reduce((sum, pct) => sum + pct, 0) / finitePcts.length : null;
-  const lowWeeks = list.filter(
+  // Низкими считаем только завершённые недели: идущая неделя (finished:false /
+  // inProgress) честно показывается в таблице, но не повод для делода и не тянет
+  // вниз средний адхеренс («идущая неделя — не провал»).
+  const lowWeeks = finishedWeeks.filter(
     (week) =>
       typeof week.adherencePct === 'number' &&
       Number.isFinite(week.adherencePct) &&
       week.adherencePct < LOW_ADHERENCE_PCT,
   );
+  const avgHint =
+    avgPct != null
+      ? 'Среднее выполнение по завершённым неделям'
+      : finishedWeeks.length === 0
+        ? 'Нет завершённых недель — идущая неделя не усредняется'
+        : 'Нет данных о выполнении по завершённым неделям';
 
   const metrics: MetricItem[] = [
     {
       label: 'Средний адхеренс',
       value: avgPct != null ? `${fmtNum(avgPct, 1)}%` : DASH,
-      hint: 'Среднее выполнение по неделям',
+      hint: avgHint,
       tone: avgPct == null ? 'neutral' : avgPct < LOW_ADHERENCE_PCT ? 'warn' : 'ok',
     },
     { label: 'Недель', value: fmtNum(list.length, 0) },

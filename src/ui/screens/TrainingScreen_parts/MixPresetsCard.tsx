@@ -212,17 +212,17 @@ export const MixPresetsCard: React.FC = () => {
           Сохранение пресета: запись в дневник тренировок + вещества в избранное БАД + рекомендации. Также можно отправить все вещества пресета «{presetTitle}» напрямую в план поддержки.
         </div>
         <button type="button" onClick={() => { if (planSubstances.length > 0) setSavePopup({ step: 'confirm', toPlan: false, result: null }); }}
-          style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44, marginBottom: 8 }}>
+          style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: '#00e68a', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44, marginBottom: 8 }}>
           💾 Сохранить в дневник и избранное
         </button>
-        <button type="button" onClick={onPush} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: pushed ? 'rgba(0,230,138,0.9)' : 'linear-gradient(135deg,#8b5cf6,#7c3aed)', color: '#fff', fontWeight: 800, fontSize: 13, minHeight: 44 }}>
+        <button type="button" onClick={onPush} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: pushed ? 'rgba(0,230,138,0.9)' : '#7c3aed', color: '#fff', fontWeight: 800, fontSize: 13, minHeight: 44 }}>
           {pushed ? '✓ Добавлено в план поддержки' : '📋 В план поддержки'}
         </button>
       </div>
 
       {savePopup && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 }} onClick={e => { if (e.target === e.currentTarget && savePopup.step === 'done') setSavePopup(null); }}>
-          <div style={{ maxWidth: 420, width: '100%', background: '#1a1a1f', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 14, padding: 16, boxShadow: '0 12px 40px rgba(0,0,0,0.5)' }}>
+          <div style={{ maxWidth: 420, width: '100%', background: '#1a1a1f', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 14, padding: 16 }}>
             {savePopup.step === 'confirm' ? (
               <>
                 <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', marginBottom: 10 }}>💾 Сохранение пресета «{presetTitle}»</div>
@@ -272,7 +272,7 @@ export const MixPresetsCard: React.FC = () => {
                       if (savePopup.toPlan) queueMixToSupportPlan(result.rec);
                       setSavePopup({ step: 'done', toPlan: savePopup.toPlan, result });
                     } catch { /* ignore */ }
-                  }} style={{ flex: 1, padding: '10px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', minHeight: 44 }}>Сохранить</button>
+                  }} style={{ flex: 1, padding: '10px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: '#00e68a', color: '#000', minHeight: 44 }}>Сохранить</button>
                 </div>
               </>
             ) : (
@@ -282,7 +282,7 @@ export const MixPresetsCard: React.FC = () => {
                 <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}><span>⭐</span><span>В <b>избранное БАД</b> добавлено{savePopup.result && savePopup.result.addedFavCount > 0 ? ` новых веществ: +${savePopup.result.addedFavCount}` : ' новых веществ: 0 (уже в избранном)'}.</span></div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}><span>💊</span><span><b>Рекомендации сохранены</b>: {savePopup.result ? savePopup.result.rec.substances.length : 0} препаратов проанализировано.</span></div>
                 {savePopup.toPlan && <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}><span>🧮</span><span>Внесено в <b>план поддержки</b> — карточка «Тренировочные миксы и пресеты здоровья» в калькуляторе.</span></div>}
-                <button type="button" onClick={() => setSavePopup(null)} style={{ marginTop: 12, width: '100%', padding: '10px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', minHeight: 44 }}>Готово</button>
+                <button type="button" onClick={() => setSavePopup(null)} style={{ marginTop: 12, width: '100%', padding: '10px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: '#00e68a', color: '#000', minHeight: 44 }}>Готово</button>
               </>
             )}
           </div>

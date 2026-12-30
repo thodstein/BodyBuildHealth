@@ -352,7 +352,7 @@ export const OneRmCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
                   pushHist(k, results.cons);
                   applyToPlanner({ kind: 'pm', label: 'ПМ ' + l + ' ' + results.cons + ' кг', data: { lift: k === 'ohp' ? 'ohp' : k, value: results.cons } as any });
                 }}
-                style={{ flex: '1 1 90px', padding: 10, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, minHeight: 40 }}
+                style={{ flex: '1 1 90px', padding: 10, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--accent, #00e68a)', color: 'var(--accent-contrast, #000)', fontWeight: 800, fontSize: 12, minHeight: 40 }}
               >
                 {l}
               </button>

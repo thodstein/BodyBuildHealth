@@ -621,7 +621,7 @@ const Segment: React.FC<{
           >
             <span style={{ display: 'block', fontSize: 11, fontWeight: 700 }}>{o.t}</span>
             {o.d && (
-              <span style={{ display: 'block', fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.5)' }}>{o.d}</span>
+              <span style={{ display: 'block', fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.5)' }}>{o.d}</span>
             )}
           </button>
         );
@@ -1988,7 +1988,7 @@ export const ProteinKidneyPanel: React.FC = () => {
             </div>
           )}
         </div>
-        <div style={{ fontSize: 8.5, color: 'rgba(var(--mh-text-rgb), 0.45)', lineHeight: 1.45, marginTop: 6 }}>
+        <div style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.45)', lineHeight: 1.45, marginTop: 6 }}>
           Честная рамка: ни ОАМ, ни мочевина не измеряют всасывание или синтез в мышцах. Они показывают, как выводится
           азот из белка: норма = нагрузка переносится, рост мочевины = избыток окисляется.
         </div>
@@ -2286,7 +2286,7 @@ export const ProteinKidneyPanel: React.FC = () => {
           <div key={s.key} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7 }}>
             <div style={{ minWidth: 84 }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--mh-text, #fff)' }}>{s.label}</div>
-              <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.5)' }}>{s.value}</div>
+              <div style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.5)' }}>{s.value}</div>
             </div>
             <MhBar v={s.points} max={s.max} color={mhColor(s.color)} />
             <span style={{ fontSize: 9, fontWeight: 800, color: mhColor(s.color), minWidth: 34, textAlign: 'right' }}>
@@ -2294,7 +2294,7 @@ export const ProteinKidneyPanel: React.FC = () => {
             </span>
           </div>
         ))}
-        <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.42)', lineHeight: 1.4, marginTop: 2 }}>
+        <div style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.42)', lineHeight: 1.4, marginTop: 2 }}>
           Индекс — не диагноз: он показывает, насколько осторожно стоит менять белок, пока анализы не перепроверены.
         </div>
       </MhSection>
@@ -2406,9 +2406,9 @@ export const ProteinKidneyPanel: React.FC = () => {
                   <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--mh-text, #fff)' }}>
                     {st.totalProteinG} г/сут · {st.gPerKg} г/кг
                   </div>
-                  <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>{st.note}</div>
+                  <div style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>{st.note}</div>
                 </div>
-                <span style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.45)', whiteSpace: 'nowrap' }}>
                   день {st.afterDays}
                 </span>
               </div>
@@ -2624,7 +2624,7 @@ export const ProteinKidneyPanel: React.FC = () => {
                     {prev && delta !== 0 && (
                       <span
                         style={{
-                          fontSize: 8,
+                          fontSize: 10,
                           color: delta > 0 ? 'var(--mh-danger, #ef4444)' : 'var(--mh-success, #22c55e)',
                           minWidth: 26,
                           textAlign: 'right',
@@ -2677,7 +2677,7 @@ export const ProteinKidneyPanel: React.FC = () => {
                 <span style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.65)', lineHeight: 1.45 }}>{e.text}</span>
               </div>
             ))}
-            <div style={{ fontSize: 8.5, color: 'rgba(var(--mh-text-rgb), 0.42)', lineHeight: 1.45, marginTop: 4 }}>
+            <div style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.42)', lineHeight: 1.45, marginTop: 4 }}>
               Уровни: A — руководства/крупные исследования, B — физиология и валидированные формулы, C — приближения, E
               — экспертное мнение. Оценка по SG ломается при глюкозе, контрасте и массивной протеинурии.
             </div>

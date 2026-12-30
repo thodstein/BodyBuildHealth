@@ -1,5 +1,7 @@
 import { currentSpaceId, DATA_SPACE_KEY, HOME_SPACE_ID, parseRegistry } from './data-space';
 import { closeWeightPhotoDb, weightPhotoDbNameFor } from '../engines/weight-photo-store';
+import { closeReportPhotoDb, reportPhotoDbNameFor } from '../engines/report-photo-store';
+import { closeStudioPhotoDb, studioPhotoDbNameFor } from '../engines/studios/photo-store';
 import { deleteNoteMediaDatabaseSync } from '../engines/note-media-store';
 import { PL_SET_VIDEO_DB_NAME, closeSetVideoDb } from './pl-set-video-store';
 import { labStorageCode } from './lab-storage-code';
@@ -582,20 +584,27 @@ export async function deleteSpaceDatabases(spaceIds: readonly string[]): Promise
       failures.push(`close ${dbNameFor(current)}: ${describeError(e)}`);
     }
   }
-  // Фото веса живут в отдельной базе (по одной на пространство): без её удаления
-  // «удалил его данные» оставило бы фотографии на диске.
+  // Фото веса, фото прогресса студии и фото отчётов живут в отдельных базах
+  // (по одной на пространство): без их удаления «удалил его данные» оставило
+  // бы фотографии на диске.
   await Promise.all(
-    ids.map((id) =>
+    ids.flatMap((id) => [
       closeWeightPhotoDb(id).catch((e: unknown) => {
         failures.push(`close ${weightPhotoDbNameFor(id)}: ${describeError(e)}`);
       }),
-    ),
+      closeStudioPhotoDb(id).catch((e: unknown) => {
+        failures.push(`close ${studioPhotoDbNameFor(id)}: ${describeError(e)}`);
+      }),
+      closeReportPhotoDb(id).catch((e: unknown) => {
+        failures.push(`close ${reportPhotoDbNameFor(id)}: ${describeError(e)}`);
+      }),
+    ]),
   );
   // Ошибку/блокировку deleteDatabase больше не выдаём за успех: вызывающий
   // должен знать, что база могла остаться на диске (иначе «удалено» — неправда).
   await Promise.all(
     ids.flatMap((id) =>
-      [dbNameFor(id), weightPhotoDbNameFor(id)].map((name) =>
+      [dbNameFor(id), weightPhotoDbNameFor(id), studioPhotoDbNameFor(id), reportPhotoDbNameFor(id)].map((name) =>
         deleteSpaceDatabase(name).catch((e: unknown) => {
           failures.push(`${name}: ${describeError(e)}`);
         }),
@@ -607,16 +616,21 @@ export async function deleteSpaceDatabases(spaceIds: readonly string[]): Promise
   }
 }
 
-/** Удалить одну базу IndexedDB; onerror/onblocked — отказ, а не успех. */
+/** Удалить одну базу IndexedDB; onerror/onblocked и синхронный сбой — отказ, а не успех. */
 function deleteSpaceDatabase(name: string): Promise<void> {
+  // Совместимость: если API удаления недоступен (среда без IndexedDB),
+  // удалять на диске нечего.
+  if (typeof indexedDB === 'undefined' || typeof indexedDB.deleteDatabase !== 'function') {
+    return Promise.resolve();
+  }
   return new Promise<void>((resolve, reject) => {
     let req: IDBOpenDBRequest;
     try {
       req = indexedDB.deleteDatabase(name);
-    } catch {
-      // Совместимость: если API удаления недоступен (среда без IndexedDB),
-      // удалять на диске нечего. Прикладные ошибки приходят через onerror.
-      resolve();
+    } catch (e) {
+      // Синхронное исключение — настоящий сбой (например, запрет браузера),
+      // а не «API нет»: иначе deleteSpaceDatabases соврал бы об успехе.
+      reject(e instanceof Error ? e : new Error(String(e)));
       return;
     }
     req.onsuccess = () => resolve();
@@ -706,19 +720,22 @@ function countDbRecords(dbName: string): Promise<number | null> {
 
 /**
  * Сколько записей лежит в данных пространства (дневники тренировок, анализы,
- * фото веса). Нужно, чтобы «удалить данные атлета» показывало НАСТОЯЩИЙ объём:
- * `localStorage` этого атлета может быть почти пуст, а базы — на тысячи записей.
+ * фото веса/студии/отчётов). Нужно, чтобы «удалить данные атлета» показывало
+ * НАСТОЯЩИЙ объём: `localStorage` этого атлета может быть почти пуст, а базы —
+ * на тысячи записей.
  *
- * Считаем ОБЕ базы: основную и отдельную базу фотографий веса. Иначе цифра
- * снова занижала бы то, что удаляется.
+ * Считаем ВСЕ базы: основную и отдельные базы фотографий. Иначе цифра снова
+ * занижала бы то, что удаляется.
  */
 export async function spaceDbRecordCount(spaceId: string): Promise<number | null> {
-  const [main, photos] = await Promise.all([
+  const [main, weightPhotos, studioPhotos, reportPhotos] = await Promise.all([
     countDbRecords(dbNameFor(spaceId)),
     countDbRecords(weightPhotoDbNameFor(spaceId)),
+    countDbRecords(studioPhotoDbNameFor(spaceId)),
+    countDbRecords(reportPhotoDbNameFor(spaceId)),
   ]);
-  if (main == null || photos == null) return null;
-  return main + photos;
+  if (main == null || weightPhotos == null || studioPhotos == null || reportPhotos == null) return null;
+  return main + weightPhotos + studioPhotos + reportPhotos;
 }
 
 /**
@@ -742,7 +759,12 @@ export async function listSpaceDatabaseIds(): Promise<string[] | null> {
     if (!factory || typeof factory.databases !== 'function') return null;
     const list = await factory.databases();
     if (!Array.isArray(list)) return null;
-    const prefixes = [`${DB_NAME}__`, `${weightPhotoDbNameFor(HOME_SPACE_ID)}__`];
+    const prefixes = [
+      `${DB_NAME}__`,
+      `${weightPhotoDbNameFor(HOME_SPACE_ID)}__`,
+      `${studioPhotoDbNameFor(HOME_SPACE_ID)}__`,
+      `${reportPhotoDbNameFor(HOME_SPACE_ID)}__`,
+    ];
     const out = new Set<string>();
     for (const item of list) {
       const name = item && typeof item.name === 'string' ? item.name : '';
@@ -767,6 +789,36 @@ export async function deleteWeightPhotoDatabase(spaceId: string): Promise<void> 
   await new Promise<void>((resolve) => {
     try {
       const req = indexedDB.deleteDatabase(weightPhotoDbNameFor(spaceId));
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+      req.onblocked = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/** Удалить базу фото студии восстановления пространства (в т.ч. домашнего). */
+export async function deleteStudioPhotoDatabase(spaceId: string): Promise<void> {
+  await closeStudioPhotoDb(spaceId).catch(() => undefined);
+  await new Promise<void>((resolve) => {
+    try {
+      const req = indexedDB.deleteDatabase(studioPhotoDbNameFor(spaceId));
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+      req.onblocked = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/** Удалить базу фото отчётов пространства (в т.ч. домашнего). */
+export async function deleteReportPhotoDatabase(spaceId: string): Promise<void> {
+  await closeReportPhotoDb(spaceId).catch(() => undefined);
+  await new Promise<void>((resolve) => {
+    try {
+      const req = indexedDB.deleteDatabase(reportPhotoDbNameFor(spaceId));
       req.onsuccess = () => resolve();
       req.onerror = () => resolve();
       req.onblocked = () => resolve();
@@ -813,6 +865,20 @@ export async function deleteWeightPhotoDatabase(spaceId: string): Promise<void> 
     }
     try {
       indexedDB.deleteDatabase(weightPhotoDbNameFor(id));
+    } catch {
+      /* ignore */
+    }
+    // Фото прогресса студии восстановления — тоже отдельная база на пространство.
+    void closeStudioPhotoDb(id);
+    try {
+      indexedDB.deleteDatabase(studioPhotoDbNameFor(id));
+    } catch {
+      /* ignore */
+    }
+    // Фото отчётов (вложения PRO-отчётов) — отдельная база на пространство.
+    void closeReportPhotoDb(id).catch(() => undefined);
+    try {
+      indexedDB.deleteDatabase(reportPhotoDbNameFor(id));
     } catch {
       /* ignore */
     }

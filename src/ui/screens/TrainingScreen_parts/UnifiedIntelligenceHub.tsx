@@ -127,6 +127,7 @@ import { CheckInSheet, CheckInSummaryCard, type CheckInInput, type CheckInRecomm
 import { ExplainButton } from './StudioExplainSheet';
 import { LoadHeatmapCard, ReturnToTrainingCard, WeeklyReviewCard } from './StudioLoadExtras';
 import { Worksheet } from './StudioKit';
+import { AiCoachSheet } from './AiCoachSheet';
 import { buildWeeklyReview } from '../../../engines/studios/weekly-review.engine';
 import { buildLoadHeatmap } from '../../../engines/studios/load-heatmap.engine';
 import { evaluateReturnToTraining } from '../../../engines/studios/return-to-training.engine';
@@ -306,6 +307,7 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
   const [editDur, setEditDur] = useState(60);
   const [active, setActive] = useState<SectionId>('load');
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const [aiCoachOpen, setAiCoachOpen] = useState(false);
   const [checkInRec, setCheckInRec] = useState<CheckInRecommendation | null>(null);
   const refs = useStickySection(active, setActive);
   // E10: гард на scrollIntoView — в окружениях без этого API (jsdom/старые WebView)
@@ -1421,6 +1423,16 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
   const applyDisabled = !hasLoadData;
   // E8: отчёт собирается здесь — после всех мемо верхнего блока.
   const coachReport = buildCoachReport();
+  // X-03: детерминированный отчёт для AI-коуча (офлайн, без ключа) + краткая сводка сигналов.
+  const aiCoachReportText = [
+    buildCoachDigestText(coachReport),
+    ...coachReport.sections.flatMap((s) => [s.title, ...s.lines.map((l) => `  ${l.label}: ${l.value}`)]),
+  ].join('\n');
+  const aiCoachSummary = `ACWR ${acwr.ratio.toFixed(2)} (${ZONE_META[acwr.zone].label}) · восстановление ${
+    recoveryOut ? `${recoveryOut.overallRecoveryIndex}/100 (${recoveryOut.readinessLabel})` : 'нет данных'
+  } · PRI ${pri} · коррекция: объём ×${autoReg.volumeMultiplier}, RIR +${autoReg.rirShift}${
+    autoReg.deload || recoveryOut?.deloadRecommended ? ', deload' : ''
+  }`;
 
   const last7 = report.dailyLoads.slice(-7);
   const maxLoad = Math.max(1, ...last7.map((d) => d.load));
@@ -4458,6 +4470,22 @@ export const UnifiedIntelligenceHub: React.FC<{ initialAnchor?: IntelligenceAnch
           </div>
         </div>
       </section>
+
+      {/* ——— X-03: AI-коуч (опционально, BYOK): без ключа — детерминированный отчёт ——— */}
+      <Worksheet label="AI-коуч" desc="Опционально · BYOK · офлайн-отчёт без ключа">
+        <div className="tstudio-row">
+          <button type="button" className="tstudio-btn" onClick={() => setAiCoachOpen(true)}>
+            AI-коуч (BYOK) · опционально
+          </button>
+          <span className="tstudio-small tstudio-muted">Ключ — только на этом устройстве; AI не меняет план.</span>
+        </div>
+      </Worksheet>
+      <AiCoachSheet
+        open={aiCoachOpen}
+        onClose={() => setAiCoachOpen(false)}
+        reportText={aiCoachReportText}
+        summary={aiCoachSummary}
+      />
 
       {/* ——— единый итог и применение ——— */}
       <div

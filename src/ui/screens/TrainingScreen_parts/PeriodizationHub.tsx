@@ -7,8 +7,20 @@ import { PeriodizationDesignerTab } from './PeriodizationDesignerTab';
 import { TaperPlannerTab } from './TaperPlannerTab';
 import { CompetitionPlansView } from './CompetitionPlansView';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
-import { ProgramLibraryList, RuleBuilderStage } from './StudioPeriodizationExtras';
-import { Worksheet } from './StudioKit';
+import { ComplianceCard, ProgramLibraryList, RuleBuilderStage } from './StudioPeriodizationExtras';
+import { EmptyState, Worksheet } from './StudioKit';
+import { ProgramCompare } from './StudioQualityExtras';
+import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
+import { programForDivision } from './quality-hub-helpers';
+import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
+import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
+import { onPlRuntimeSaved } from '../../../core/pl-runtime-events';
+import {
+  buildPlanCompliance,
+  pickComplianceProgram,
+  PLAN_COMPLIANCE_LOW_PCT,
+  readPlanComplianceInputs,
+} from '../../../engines/studios/plan-compliance.engine';
 import {
   formatProgressionDsl,
   parseProgressionDsl,
@@ -122,6 +134,117 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
     [],
   );
 
+  // L-Pd4: живая приверженность плану (план из программы/runtime против дневника).
+  // Перечитываем сырые входы по storage/focus/сигналу runtime/he-intel-updated.
+  const [dataTick, setDataTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setDataTick((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (
+        e.key === null ||
+        e.key === 'he_pl_runtime' ||
+        e.key === 'he_pl_runtime_src' ||
+        e.key === 'he_workout_log_v2' ||
+        e.key === 'he_user_programs'
+      ) {
+        bump();
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', onStorage);
+      window.addEventListener('focus', bump);
+      window.addEventListener('he-intel-updated', bump);
+    }
+    const offRuntime = onPlRuntimeSaved(bump);
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', onStorage);
+        window.removeEventListener('focus', bump);
+        window.removeEventListener('he-intel-updated', bump);
+      }
+      offRuntime();
+    };
+  }, []);
+
+  const complianceInputs = useMemo(() => readPlanComplianceInputs(), [dataTick]);
+  const complianceWeeks = useMemo(() => {
+    const picked = pickComplianceProgram(complianceInputs.programs, complianceInputs.runtimeSrcRaw);
+    // PL из шаблона цикла (sourceCycleId без customWeeks): недели синтезирует тот же
+    // programForDivision + getCycleById, что и «Качество программы» (движок чистый).
+    const program = picked ? programForDivision(picked, divisionForProgram(picked), (id) => getCycleById(id)) : null;
+    return buildPlanCompliance({
+      program,
+      runtimeRaw: complianceInputs.runtimeRaw,
+      runtimeSrcRaw: complianceInputs.runtimeSrcRaw,
+      sessions: complianceInputs.sessions,
+      today: complianceInputs.today,
+    });
+  }, [complianceInputs]);
+
+  // Делод предлагаем ТОЛЬКО по завершённым неделям ниже 70%: текущая (in-progress)
+  // неделя ещё идёт, её процент не повод резать объём.
+  const lowFinishedWeeks = useMemo(
+    () => complianceWeeks.filter((w) => w.finished && w.adherencePct < PLAN_COMPLIANCE_LOW_PCT),
+    [complianceWeeks],
+  );
+
+  const suggestDeload = () => {
+    const lowWeeks = complianceWeeks
+      .filter((w) => w.finished && w.adherencePct < PLAN_COMPLIANCE_LOW_PCT)
+      .map((w) => w.week);
+    if (lowWeeks.length === 0) return;
+    try {
+      applyToPlanner({
+        kind: 'deload',
+        label: 'Делод по приверженности',
+        data: { volumeMult: 0.5, rirShift: 2, weeks: lowWeeks },
+      });
+      (window as any).showToast?.(
+        `📉 Делод предложен для недель ${lowWeeks.map((n) => `№${n}`).join(', ')} → планировщик`,
+        'info',
+      );
+    } catch {
+      /* мост планировщика недоступен — карточка остаётся видимой */
+    }
+  };
+
+  // L-Q3: сравнение двух сохранённых программ (A/B) на реальных данных.
+  const [compareA, setCompareA] = useState('');
+  const [compareB, setCompareB] = useState('');
+  const savedPrograms = complianceInputs.programs;
+  const compareIds = useMemo(() => savedPrograms.map((p) => p.meta.id), [savedPrograms]);
+  const programOptions = useMemo(
+    () =>
+      savedPrograms.map((p) => ({
+        id: p.meta.id,
+        label: p.meta.title || 'Программа',
+        desc: `${p.meta.daysPerWeek} дн/нед · ${p.meta.weeks} нед`,
+      })),
+    [savedPrograms],
+  );
+  const effectiveA = compareIds.includes(compareA) ? compareA : compareIds[0] || '';
+  const fallbackB = compareIds.find((id) => id !== effectiveA) || '';
+  const effectiveB = compareIds.includes(compareB) && compareB !== effectiveA ? compareB : fallbackB;
+  const programA = savedPrograms.find((p) => p.meta.id === effectiveA) || null;
+  const programB = savedPrograms.find((p) => p.meta.id === effectiveB) || null;
+  const sideA = useMemo(
+    () => programToCompareSide(programA, divisionForProgram(programA), programA?.meta?.level),
+    [programA],
+  );
+  const sideB = useMemo(
+    () => programToCompareSide(programB, divisionForProgram(programB), programB?.meta?.level),
+    [programB],
+  );
+  // Одна и та же программа не может стоять с двух сторон: выбор A, равный текущей B,
+  // меняет стороны местами (и наоборот).
+  const pickCompare = (side: 'a' | 'b', v: string) => {
+    const next = pickCompareSide(programOptions, effectiveA, effectiveB, side, v);
+    setCompareA(next.aId);
+    setCompareB(next.bId);
+  };
+  const pickCompareA = (v: string) => pickCompare('a', v);
+  const pickCompareB = (v: string) => pickCompare('b', v);
+
   useEffect(() => {
     if (initialMode) setMode(initialMode);
   }, [initialMode]);
@@ -214,6 +337,55 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
                 }
               }}
             />
+          </Worksheet>
+          <Worksheet label="Приверженность плану" desc="План против факта по неделям: выполнение и подсказка о делоде">
+            {/* ComplianceCard считает низкие недели <70% только по завершённым
+                (идущая неделя — не провал), поэтому кнопку делода отдаём, только
+                когда есть ЗАВЕРШЁННЫЕ низкие недели. */}
+            <ComplianceCard
+              weeks={complianceWeeks}
+              onSuggestDeload={lowFinishedWeeks.length > 0 ? suggestDeload : undefined}
+            />
+          </Worksheet>
+          <Worksheet
+            label="Сравнение программ"
+            desc="Две сохранённые программы A/B: оценка, дни, сеты, мышцы, оборудование"
+          >
+            {savedPrograms.length >= 2 && programA && programB ? (
+              <>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                  <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <PopupSelect
+                      label="Программа A"
+                      value={effectiveA}
+                      options={programOptions}
+                      onChange={pickCompareA}
+                    />
+                  </div>
+                  <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <PopupSelect
+                      label="Программа B"
+                      value={effectiveB}
+                      options={programOptions}
+                      onChange={pickCompareB}
+                    />
+                  </div>
+                </div>
+                <ProgramCompare
+                  a={sideA}
+                  b={sideB}
+                  onSwap={() => {
+                    setCompareA(effectiveB);
+                    setCompareB(effectiveA);
+                  }}
+                />
+              </>
+            ) : (
+              <EmptyState
+                title="Нужно минимум две программы"
+                hint="Сохраните две программы в планировщике — здесь появится сравнение A/B."
+              />
+            )}
           </Worksheet>
         </div>
         {mode === 'progression' && (

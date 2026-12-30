@@ -1,6 +1,16 @@
 ﻿import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
+
+const { addStudioPhotoSpy } = vi.hoisted(() => ({ addStudioPhotoSpy: vi.fn() }));
+
+vi.mock('../../../../engines/studios/photo-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../engines/studios/photo-store')>();
+  return {
+    ...actual,
+    addStudioPhoto: addStudioPhotoSpy,
+  };
+});
 
 vi.mock('../../NutritionScreen_parts/ProteinKidneyPanel', async () => {
   const ctxMod = await import('../../NutritionScreen_parts/IndividualPlan/IndividualPlanContext');
@@ -184,9 +194,52 @@ describe('StudioPeriMealSection — симметричная пара и пар�
   });
 });
 
-describe('StudioRecoveryMetabolicSection — восстановление без дублей формул', () => {
-  it('недельный чек-ин/микронутриенты/замеры/метаболика монтируются', () => {
-    render(<StudioRecoveryMetabolicSection />);
+describe('StudioRecoveryMetabolicSection — восстановление и фото прогресса', () => {
+  it('FileReader.onload после размонтирования не вызывает addStudioPhoto', async () => {
+    addStudioPhotoSpy.mockReset();
+    addStudioPhotoSpy.mockResolvedValue({ ok: true, photos: [] });
+    const readers: Array<{
+      result: string | null;
+      onload: (() => void) | null;
+      onerror: (() => void) | null;
+      readAsDataURL: () => void;
+    }> = [];
+    class FakeFileReader {
+      result: string | null = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readAsDataURL() {
+        readers.push(this);
+      }
+    }
+    vi.stubGlobal('FileReader', FakeFileReader as any);
+    try {
+      let view!: ReturnType<typeof render>;
+      await act(async () => {
+        view = render(<StudioRecoveryMetabolicSection />);
+      });
+      const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+      expect(input).not.toBeNull();
+      const file = new File(['x'], 'photo.png', { type: 'image/png' });
+      fireEvent.change(input, { target: { files: [file] } });
+      expect(readers).toHaveLength(1);
+      view.unmount();
+      readers[0].result = 'data:image/png;base64,AAA';
+      act(() => {
+        readers[0].onload?.();
+      });
+      expect(addStudioPhotoSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('недельный чек-ин/микронутриенты/замеры/метаболика монтируются', async () => {
+    // Фото прогресса подгружаются асинхронно из хранилища — ждём завершения
+    // эффекта внутри act, чтобы не было предупреждений о setState вне act.
+    await act(async () => {
+      render(<StudioRecoveryMetabolicSection />);
+    });
     const text = document.body.textContent || '';
     expect(text).toContain('Недельный чек-ин');
     expect(text).toContain('Микронутриенты');

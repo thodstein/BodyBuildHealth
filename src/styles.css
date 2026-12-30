@@ -52,6 +52,9 @@
   --glass-bg: rgba(24, 24, 27, 0.12);
   --glass-border: rgba(255, 255, 255, 0.06);
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  /* Затемнение под модальными листами (TrainingPopups и др.): один токен вместо
+     «голого» rgba в TSX; в светлой теме скрим остаётся тёмным — так задумано. */
+  --overlay-bg: rgba(6, 8, 12, 0.82);
   /* Apple-style card defaults (для data-theme=light) */
   --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
   --hover-bg: rgba(255, 255, 255, 0.04);

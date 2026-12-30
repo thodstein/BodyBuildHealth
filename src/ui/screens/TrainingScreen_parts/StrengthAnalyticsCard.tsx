@@ -351,7 +351,7 @@ export const StrengthAnalyticsCard: React.FC<Props> = ({ snapshot, onHubPatch })
 
       <div style={{ marginTop: 6, padding: 12, borderRadius: 12, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)' }}>
         <div style={{ fontSize: 10, color: DIM, marginBottom: 8 }}>🔗 ПМ из этого расчёта используются ПЛ-планировщиком. Сохраните текущие значения в профиль — ПЛ-планер пересчитает веса автоматически.</div>
-        <button type="button" onClick={savePM} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44 }}>{saved ? '✓ ПМ сохранены в профиль' : '💾 Сохранить ПМ в профиль'}</button>
+        <button type="button" onClick={savePM} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--accent, #00e68a)', color: 'var(--accent-contrast, #000)', fontWeight: 800, fontSize: 13, minHeight: 44 }}>{saved ? '✓ ПМ сохранены в профиль' : '💾 Сохранить ПМ в профиль'}</button>
       </div>
     </div>
   );

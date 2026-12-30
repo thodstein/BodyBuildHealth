@@ -42,7 +42,7 @@ export const RelStrengthTab: React.FC<Props> = ({ snapshot }) => {
         <span>DOTS-шкала</span><span>{report.dots} / 520 (мировой)</span>
       </div>
       <div style={{ height: 8, borderRadius: 6, background: 'rgba(255,255,255,0.06)', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.04)', marginBottom: 10 }}>
-        <div style={{ height: '100%', width: `${Math.min(100, Math.max(2, dotsBar))}%`, borderRadius: 6, background: 'linear-gradient(90deg,#60a5fa,#a855f7)' }} />
+        <div style={{ height: '100%', width: `${Math.min(100, Math.max(2, dotsBar))}%`, borderRadius: 6, background: 'var(--ss-hybrid, #60a5fa)' }} />
       </div>
       <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
         💡 Не смотрите только на тотал: 600 кг при 60 кг (DOTS ~520) сильнее, чем 700 кг при 110 кг (DOTS ~430). Сравнивайте именно DOTS/IPF GL.

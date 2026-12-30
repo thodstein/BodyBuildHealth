@@ -341,7 +341,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: `conic-gradient(${getRiskColor(score.level)} ${score.total * 3.6}deg, rgba(255,255,255,0.06) 0)`,
+              background: 'var(--surface-2, rgba(255,255,255,0.06))',
+              border: `2px solid ${getRiskColor(score.level)}`,
               margin: '0 auto',
             }}
           >
@@ -1009,8 +1010,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
             borderRadius: 10,
             border: 'none',
             cursor: 'pointer',
-            background: 'linear-gradient(135deg,#00e68a,#00c853)',
-            color: '#000',
+            background: 'var(--accent, #00e68a)',
+            color: 'var(--accent-contrast, #000)',
             fontWeight: 800,
             fontSize: 13,
             minHeight: 44,

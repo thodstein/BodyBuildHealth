@@ -23,21 +23,21 @@ import { SUBREGION_DEFS, calcTechniqueScore, type TechniqueScore } from '../../.
 export { SUBREGION_DEFS, calcTechniqueScore, type TechniqueScore };
 
 // ════════════════════ SHARED CONSTANTS ════════════════════
-export const ACCENT = '#00e68a';
-export const DIM = '#fff';
-export const BG = 'rgba(24,24,27,0.15)';
-export const BORDER = 'rgba(255,255,255,0.05)';
-export const SMALL: React.CSSProperties = { color: '#fff', fontSize: 11, lineHeight: 1.4 };
+export const ACCENT = 'var(--accent, #00e68a)';
+export const DIM = 'var(--text-dim, rgba(248, 250, 252, 0.68))';
+export const BG = 'var(--bg-secondary, rgba(24,24,27,0.15))';
+export const BORDER = 'var(--border-subtle, rgba(255,255,255,0.05))';
+export const SMALL: React.CSSProperties = { color: 'var(--text, #fff)', fontSize: 11, lineHeight: 1.4 };
 export const CARD: React.CSSProperties = {
   padding: 12,
   borderRadius: 8,
-  border: '1px solid rgba(255,255,255,0.06)',
-  background: 'rgba(255,255,255,0.03)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.06))',
+  background: 'var(--surface-1, #12161d)',
 };
 export const pill: React.CSSProperties = {
   display: 'inline-block',
   padding: '2px 8px',
-  borderRadius: 20,
+  borderRadius: 'var(--radius-sm, 12px)',
   fontSize: 10,
   fontWeight: 600,
   marginRight: 6,
@@ -48,7 +48,7 @@ export const secTitle: React.CSSProperties = {
   fontWeight: 700,
   color: ACCENT,
   margin: '12px 0 6px',
-  borderBottom: '1px solid rgba(0,230,138,0.15)',
+  borderBottom: '1px solid var(--accent-dim, rgba(0,230,138,0.15))',
   paddingBottom: 4,
 };
 export const chipRow: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 };
@@ -570,8 +570,8 @@ export function lvl(v: number, max: number): string {
 export const filterBtn = (active: boolean): React.CSSProperties => ({
   padding: '4px 12px',
   borderRadius: 14,
-  border: `1px solid ${active ? 'rgba(0,230,138,0.4)' : 'rgba(255,255,255,0.08)'}`,
-  background: active ? 'rgba(0,230,138,0.1)' : 'transparent',
+  border: `1px solid ${active ? 'var(--accent-line, rgba(0,230,138,0.4))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+  background: active ? 'var(--accent-soft, rgba(0,230,138,0.1))' : 'transparent',
   color: active ? ACCENT : DIM,
   cursor: 'pointer',
   fontSize: 10,

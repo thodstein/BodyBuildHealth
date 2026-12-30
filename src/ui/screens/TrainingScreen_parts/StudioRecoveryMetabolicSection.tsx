@@ -14,42 +14,19 @@ import { buildWeeklyCheckIn } from '../../../engines/studios/weekly-checkin.engi
 import { buildMicronutrientReport } from '../../../engines/studios/micronutrient-report.engine';
 import { analyzeNutritionPatterns } from '../../../engines/studios/patterns.engine';
 import { loadStrengthHistoryFromStorage } from '../../../engines/studios/strength-history.engine';
+import {
+  addStudioPhoto,
+  deleteStudioPhoto,
+  loadStudioPhotos,
+  type StudioPhoto,
+} from '../../../engines/studios/photo-store';
 import { MeasurementsDiary, MicronutrientReport, PhotoTimeline, WeeklyCheckInSheet } from './StudioWeeklyExtras';
 import { ExplainSheet } from './StudioExplainSheet';
 import { Note, Worksheet } from './StudioKit';
 
-const PHOTO_KEY = 'he_body_photos_v1';
-
-interface BodyPhoto {
-  id?: string;
-  date: string;
-  label?: string;
-  src?: string;
-}
-
-/** Лимит файла: base64 раздувает размер ~на треть, а localStorage ограничен
- *  (квота ~5 МБ на origin) — 700 КБ бинарных данных ≈ 0,95 МБ строки. */
+/** Лимит файла: base64 раздувает размер ~на треть, а хранилище устройства
+ *  ограничено — 700 КБ бинарных данных ≈ 0,95 МБ строки. */
 const PHOTO_MAX_FILE_BYTES = 700 * 1024;
-
-function loadPhotos(): BodyPhoto[] {
-  try {
-    const raw = localStorage.getItem(PHOTO_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list.filter((p: any) => p && typeof p.date === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-/** true — запись прошла; false — квота/приватный режим (вызывающий показывает ошибку). */
-function savePhotos(list: BodyPhoto[]): boolean {
-  try {
-    localStorage.setItem(PHOTO_KEY, JSON.stringify(list.slice(-60)));
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 function notifyPhoto(msg: string, kind: 'success' | 'warning' | 'info' = 'info'): void {
   try {
@@ -57,12 +34,6 @@ function notifyPhoto(msg: string, kind: 'success' | 'warning' | 'info' = 'info')
   } catch {
     /* ignore */
   }
-}
-
-let photoSeq = 0;
-function nextPhotoId(): string {
-  photoSeq += 1;
-  return `photo-${Date.now().toString(36)}-${photoSeq}`;
 }
 
 function parseNutritionDiary(): {
@@ -104,6 +75,15 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [explainTopic, setExplainTopic] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const loadSeq = useRef(0);
+  const aliveRef = useRef(true);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
@@ -230,7 +210,28 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
     }
   }, [weightSeries, diary, plan]);
 
-  const photos = useMemo(() => loadPhotos(), [tick]);
+  const [photos, setPhotos] = useState<StudioPhoto[]>([]);
+
+  useEffect(() => {
+    const seq = ++loadSeq.current;
+    let alive = true;
+    loadStudioPhotos()
+      .then((list) => {
+        if (alive && seq === loadSeq.current) setPhotos(list);
+      })
+      .catch(() => {
+        if (alive && seq === loadSeq.current) notifyPhoto('Не удалось загрузить фото', 'warning');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [tick]);
+
+  /** Применить список после мутации: старый незавершённый load его не перетрёт. */
+  const applyPhotosLatest = useCallback((next: StudioPhoto[]) => {
+    loadSeq.current += 1;
+    if (aliveRef.current) setPhotos(next);
+  }, []);
 
   const applyWeeklyTarget = useCallback((kcal: number) => {
     try {
@@ -356,7 +357,10 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
             accept="image/*"
             style={{ display: 'none' }}
             onChange={(e) => {
-              const f = e.target.files?.[0];
+              const input = e.target;
+              const f = input.files?.[0];
+              // Сброс значения сразу: иначе повторный выбор того же файла не вызовет change.
+              input.value = '';
               if (!f) return;
               if (f.size > PHOTO_MAX_FILE_BYTES) {
                 notifyPhoto('Фото больше 700 КБ — хранилище устройства ограничено, выберите файл меньше', 'warning');
@@ -365,23 +369,42 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
               try {
                 const reader = new FileReader();
                 reader.onload = () => {
+                  // Компонент могли размонтировать, пока файл читался: не пишем фото и не трогаем state.
+                  if (!aliveRef.current) return;
                   const src = typeof reader.result === 'string' ? reader.result : undefined;
-                  const entry: BodyPhoto = {
-                    id: nextPhotoId(),
+                  addStudioPhoto({
                     date: localIsoDate(),
                     label: f.name,
                     src,
-                  };
-                  const next = [...loadPhotos(), entry].slice(-60);
-                  if (!savePhotos(next)) {
-                    // Квота/приватный режим: не делаем вид, что фото сохранилось.
-                    notifyPhoto('Не удалось сохранить фото: хранилище переполнено — удалите старые фото', 'warning');
-                    return;
-                  }
-                  setTick((t) => t + 1);
+                  })
+                    .then((res) => {
+                      if (!aliveRef.current) return;
+                      if (!res.ok) {
+                        // Квота/приватный режим: не делаем вид, что фото сохранилось.
+                        notifyPhoto(
+                          'Не удалось сохранить фото: хранилище переполнено — удалите старые фото',
+                          'warning',
+                        );
+                        return;
+                      }
+                      applyPhotosLatest(res.photos);
+                    })
+                    .catch(() => {
+                      if (aliveRef.current) {
+                        notifyPhoto(
+                          'Не удалось сохранить фото: хранилище переполнено — удалите старые фото',
+                          'warning',
+                        );
+                      }
+                    });
+                };
+                reader.onerror = () => {
+                  input.value = '';
+                  notifyPhoto('Не удалось прочитать файл фото', 'warning');
                 };
                 reader.readAsDataURL(f);
               } catch {
+                input.value = '';
                 notifyPhoto('Не удалось прочитать файл фото', 'warning');
               }
             }}
@@ -391,9 +414,15 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
             onAdd={() => fileRef.current?.click()}
             onDelete={(photo, index) => {
               // Удаляем конкретную запись (по id/индексу), а не все фото за дату.
-              const next = photos.filter((p, i) => (photo.id ? p.id !== photo.id : i !== index));
-              if (savePhotos(next)) setTick((t) => t + 1);
-              else notifyPhoto('Не удалось обновить список фото', 'warning');
+              deleteStudioPhoto(photo.id || '', index, photos)
+                .then((res) => {
+                  if (!aliveRef.current) return;
+                  if (!res.ok) notifyPhoto('Не удалось обновить список фото', 'warning');
+                  else applyPhotosLatest(res.photos);
+                })
+                .catch(() => {
+                  if (aliveRef.current) notifyPhoto('Не удалось обновить список фото', 'warning');
+                });
             }}
           />
         </div>

@@ -20,6 +20,10 @@ import {
 } from './StudioVolumeExtras';
 import { ExplainSheet } from './StudioExplainSheet';
 import { PlatformExtrasSection } from './StudioPlatformExtras';
+import { ProgramCompare } from './StudioQualityExtras';
+import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
+import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
+import { loadUserPrograms } from '../../../engines/user-program/program-store';
 import { effectiveVolumeByMuscle } from '../../../engines/volume-canonical.engine';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
 import { activeGymProfile, weightStepForExercise } from '../../../engines/gym-profile.engine';
@@ -134,6 +138,68 @@ export const VolumeHub: React.FC<{
     setRowsEdited(true);
     setHubRows(next);
   };
+
+  // L-Q3: сравнение двух сохранённых программ (A/B) — живые данные из he_user_programs.
+  const [compareTick, setCompareTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setCompareTick((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === 'he_user_programs') bump();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', onStorage);
+      window.addEventListener('focus', bump);
+      window.addEventListener('he-intel-updated', bump);
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', onStorage);
+        window.removeEventListener('focus', bump);
+        window.removeEventListener('he-intel-updated', bump);
+      }
+    };
+  }, []);
+  const savedPrograms = useMemo(() => {
+    try {
+      return loadUserPrograms();
+    } catch {
+      return [];
+    }
+  }, [compareTick]);
+  const [compareA, setCompareA] = useState('');
+  const [compareB, setCompareB] = useState('');
+  const compareIds = useMemo(() => savedPrograms.map((p) => p.meta.id), [savedPrograms]);
+  const programOptions = useMemo(
+    () =>
+      savedPrograms.map((p) => ({
+        id: p.meta.id,
+        label: p.meta.title || 'Программа',
+        desc: `${p.meta.daysPerWeek} дн/нед · ${p.meta.weeks} нед`,
+      })),
+    [savedPrograms],
+  );
+  const effectiveA = compareIds.includes(compareA) ? compareA : compareIds[0] || '';
+  const fallbackB = compareIds.find((id) => id !== effectiveA) || '';
+  const effectiveB = compareIds.includes(compareB) && compareB !== effectiveA ? compareB : fallbackB;
+  const programA = savedPrograms.find((p) => p.meta.id === effectiveA) || null;
+  const programB = savedPrograms.find((p) => p.meta.id === effectiveB) || null;
+  const sideA = useMemo(
+    () => programToCompareSide(programA, divisionForProgram(programA), programA?.meta?.level),
+    [programA],
+  );
+  const sideB = useMemo(
+    () => programToCompareSide(programB, divisionForProgram(programB), programB?.meta?.level),
+    [programB],
+  );
+  // Одна и та же программа не может стоять с двух сторон: выбор A, равный текущей B,
+  // меняет стороны местами (и наоборот).
+  const pickCompare = (side: 'a' | 'b', v: string) => {
+    const next = pickCompareSide(programOptions, effectiveA, effectiveB, side, v);
+    setCompareA(next.aId);
+    setCompareB(next.bId);
+  };
+  const pickCompareA = (v: string) => pickCompare('a', v);
+  const pickCompareB = (v: string) => pickCompare('b', v);
 
   const totalSets = useMemo(() => hubRows.reduce((s, r) => s + (Number(r.sets) || 0), 0), [hubRows]);
   const totalTonnage = useMemo(
@@ -411,6 +477,38 @@ export const VolumeHub: React.FC<{
       </div>
 
       <PlatformExtrasSection onImported={() => setRowsEdited(true)} />
+
+      <Worksheet
+        label="Сравнение программ"
+        desc="Две сохранённые программы A/B: оценка, дни, сеты, мышцы, оборудование"
+      >
+        {savedPrograms.length >= 2 && programA && programB ? (
+          <>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                <PopupSelect label="Программа A" value={effectiveA} options={programOptions} onChange={pickCompareA} />
+              </div>
+              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                <PopupSelect label="Программа B" value={effectiveB} options={programOptions} onChange={pickCompareB} />
+              </div>
+            </div>
+            <ProgramCompare
+              a={sideA}
+              b={sideB}
+              onSwap={() => {
+                setCompareA(effectiveB);
+                setCompareB(effectiveA);
+              }}
+            />
+          </>
+        ) : (
+          <EmptyState
+            title="Нужно минимум две программы"
+            hint="Сохраните две программы в планировщике — здесь появится сравнение A/B."
+          />
+        )}
+      </Worksheet>
+
       <ExplainSheet open={explainTopic !== null} topic={explainTopic || ''} onClose={() => setExplainTopic(null)} />
       <WeightPickerSheet
         open={pickerOpen}

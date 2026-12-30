@@ -817,7 +817,7 @@ export const TaperPlannerTab: React.FC = () => {
               🔗 Применить ПМ ({squat1RM}/{bench1RM}/{deadlift1RM} кг) и taper-план (канон: объём ×{canonicalCurve?.[canonicalCurve.length - 1]?.volumePct ?? 0.5}{canonicalCurve?.[canonicalCurve.length - 1]?.rirTarget != null ? `, RIR→${canonicalCurve?.[canonicalCurve.length - 1]?.rirTarget}` : ''}) к планировщику.
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" onClick={() => applyToPlanner({ kind: 'pm', label: 'ПМ taper: ' + squat1RM + '/' + bench1RM + '/' + deadlift1RM + ' кг', data: { squat: squat1RM, bench: bench1RM, dead: deadlift1RM } })} style={{ ...BTN, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000' }}>
+              <button type="button" onClick={() => applyToPlanner({ kind: 'pm', label: 'ПМ taper: ' + squat1RM + '/' + bench1RM + '/' + deadlift1RM + ' кг', data: { squat: squat1RM, bench: bench1RM, dead: deadlift1RM } })} style={{ ...BTN, background: '#00e68a', color: '#000' }}>
                 🛠 Применить ПМ
               </button>
               <button type="button" onClick={() => {
@@ -825,12 +825,12 @@ export const TaperPlannerTab: React.FC = () => {
                 const vol = canon?.volumePct ?? plan.taperCurve[plan.taperCurve.length - 1]?.volumePctOfPeak ?? 0.5;
                 const rir = canon?.rirTarget ?? 0;
                 applyToPlanner({ kind: 'peak', label: `Taper${plPeakCycleId ? ` из цикла ${plPeakCycleId}` : ''}: объём ×${vol}${rir!=null ? `, RIR→${rir}` : ''}`, data: { volumeMult: vol, rirTarget: rir, peakCycleId: plPeakCycleId || undefined } } as any);
-              }} style={{ ...BTN, background: 'linear-gradient(135deg,#a855f7,#7c3aed)', color: '#fff' }}>
+              }} style={{ ...BTN, background: '#7c3aed', color: '#fff' }}>
                 🛠 Применить пик{plPeakCycleId ? ' (из цикла)' : ''}
               </button>
             </div>
           </div>
-          <button type="button" onClick={handleSave} disabled={saved} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: saved ? 'not-allowed' : 'pointer', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, marginTop: 8, opacity: saved ? 0.4 : 1 }}>
+          <button type="button" onClick={handleSave} disabled={saved} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: saved ? 'not-allowed' : 'pointer', background: saved ? '#16a34a' : '#00e68a', color: '#000', fontWeight: 800, fontSize: 12, marginTop: 8, opacity: saved ? 0.4 : 1 }}>
             {saved ? '✓ Сценарий сохранён' : '📸 Сохранить сценарий пика'}
           </button>
         </>)}
@@ -889,7 +889,7 @@ export const TaperPlannerTab: React.FC = () => {
                 } catch { setBbBuildMsg('⚠ Не собралось: проверьте дату шоу и вес в профиле'); }
                 setTimeout(() => setBbBuildMsg(null), 4000);
               }}
-              style={{ ...BTN, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000' }}
+              style={{ ...BTN, background: '#00e68a', color: '#000' }}
             >🏗 Собрать и сохранить BB-план</button>
             {bbBuildMsg && <div style={{ marginTop: 6, fontSize: 10, color: bbBuildMsg.startsWith('✓') ? ACCENT : '#f59e0b', lineHeight: 1.4 }}>{bbBuildMsg}</div>}
           </div>
@@ -924,11 +924,11 @@ export const TaperPlannerTab: React.FC = () => {
               <button type="button" onClick={() => {
                 const vol = bb.storedPlan?.taper.volumeProfile?.slice(-1)[0] ?? 0.6;
                 applyToPlanner({ kind: 'peak', label: `BB шоу-пик ${showDate}: объём ×${vol}, RIR 2–4${bb.dose != null ? `, доза trial ${bb.dose} г/кг` : ''}`, data: { volumeMult: vol, rirTarget: 2, showDate, carbDoseGPerKg: bb.dose ?? undefined, postShowTrack: bb.storedPlan?.postShowTrack ?? 'recovery', peakWeek: bb.storedPlan?.peakWeek ?? undefined } } as any);
-              }} style={{ width: '100%', ...BTN, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000' }}>
+              }} style={{ width: '100%', ...BTN, background: '#00e68a', color: '#000' }}>
                 🛠 Применить шоу-пик к планировщику
               </button>
             </div>
-            <button type="button" onClick={handleSave} disabled={saved} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: saved ? 'not-allowed' : 'pointer', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, marginTop: 8, opacity: saved ? 0.4 : 1 }}>
+            <button type="button" onClick={handleSave} disabled={saved} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: saved ? 'not-allowed' : 'pointer', background: saved ? '#16a34a' : '#00e68a', color: '#000', fontWeight: 800, fontSize: 12, marginTop: 8, opacity: saved ? 0.4 : 1 }}>
               {saved ? '✓ Сценарий сохранён' : '📸 Сохранить сценарий пика'}
             </button>
           </>
@@ -957,7 +957,7 @@ export const TaperPlannerTab: React.FC = () => {
                     setSrpeApplied(true);
                     setTimeout(() => setSrpeApplied(false), 2500);
                   }}
-                  style={{ ...BTN, background: 'linear-gradient(135deg,#a855f7,#7c3aed)', color: '#fff' }}
+                  style={{ ...BTN, background: '#7c3aed', color: '#fff' }}
                 >
                   {srpeApplied ? '✓ Применено' : `Применить: усталость «${adaptive.suggest === 'high' ? 'Высокая' : adaptive.suggest === 'low' ? 'Низкая' : 'Средняя'}»`}
                 </button>

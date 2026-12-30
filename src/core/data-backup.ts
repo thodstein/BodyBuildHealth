@@ -1,5 +1,23 @@
 import { db, STORES, deleteSpaceDatabases, deleteWeightPhotoDatabase, readSpaceStores, writeSpaceStores } from './db';
+import * as dbApi from './db';
 import { listWeightPhotosFor, saveWeightPhotosFor, type WeightPhotoRecord } from '../engines/weight-photo-store';
+import {
+  STUDIO_PHOTO_MAX_COUNT,
+  clearAllStudioPhotos,
+  isStudioPhotoLocalFallback,
+  isStudioPhotoMemoryBackend,
+  listStudioPhotosSnapshot,
+  saveStudioPhotosSnapshot,
+  type StudioPhoto,
+} from '../engines/studios/photo-store';
+import {
+  clearAllReportPhotos,
+  getReportPhotosSnapshot,
+  isReportPhotoMemoryBackend,
+  isValidReportPhotoCandidate,
+  saveReportPhotosFor,
+} from '../engines/report-photo-store';
+import type { ProgressPhoto } from '../engines/comprehensive-report.engine';
 import {
   DATA_SPACE_KEY,
   DEVICE_SALT_KEY,
@@ -54,6 +72,14 @@ export const MAX_BACKUP_PHOTO_BYTES = 32 * 1024 * 1024;
  */
 export const MAX_BACKUP_NOTE_MEDIA_BYTES = 20 * 1024 * 1024;
 
+/**
+ * Сколько фото отчётов хранит одно пространство (`MAX_PHOTOS` в
+ * `report-photo-store.ts`). Файл с большим списком — повреждённый/правленый
+ * руками: отклоняем целиком, а не обрезаем молча (иначе счётчик «записано»
+ * врал бы, а часть фото пропадала бы без предупреждения).
+ */
+export const REPORT_PHOTO_MAX_COUNT = 4;
+
 /** Вложение заметки в файле копии: метаданные + байты в base64. */
 export interface NoteMediaBackupRecord {
   id: string;
@@ -96,6 +122,20 @@ export interface AppBackup {
   photoStores?: Record<string, WeightPhotoRecord[]>;
   /** Фото не влезли по объёму: пустой `photoStores` значит «не смогли», а не «фото не было». */
   photosOmitted?: boolean;
+  /**
+   * Фото прогресса студии восстановления по пространствам (формат 3.0+): лежат
+   * в отдельной базе IndexedDB, в `spaceStores` не попадают.
+   */
+  studioPhotoStores?: Record<string, StudioPhoto[]>;
+  /** Фото студии не влезли по объёму (или хранилище не прочиталось). */
+  studioPhotosOmitted?: boolean;
+  /**
+   * Фото прогресса комплексного отчёта по пространствам (формат 3.0+): лежат
+   * в отдельной базе IndexedDB `he_report_photos_db*`, в `spaceStores` не попадают.
+   */
+  reportPhotoStores?: Record<string, ProgressPhoto[]>;
+  /** Фото отчётов не влезли по объёму (или хранилище не прочиталось). */
+  reportPhotosOmitted?: boolean;
   /**
    * Вложения заметок (фото/голос) — третья отдельная база. Без этого поля
    * после переноса на новый телефон заметка приезжала бы с метаданными
@@ -181,6 +221,61 @@ export async function collectBackup(opts?: { maxPhotoBytes?: number; maxNoteMedi
   }
   if (photosOmitted) photoStores = {};
 
+  // Фото студии восстановления — тоже отдельные базы на пространство.
+  let studioPhotoStores: Record<string, StudioPhoto[]> = {};
+  let studioPhotoBytes = 0;
+  let studioPhotosOmitted = false;
+  for (const spaceId of spaceIds) {
+    let photos: StudioPhoto[] | null;
+    try {
+      photos = await listStudioPhotosSnapshot(spaceId);
+    } catch {
+      photos = null;
+    }
+    if (photos === null) {
+      studioPhotosOmitted = true;
+      studioPhotoStores = {};
+      break;
+    }
+    if (!photos.length) continue;
+    const sizeBytes = photos.reduce((sum, p) => sum + (typeof p.src === 'string' ? p.src.length : 0), 0);
+    if (studioPhotoBytes + sizeBytes > (opts?.maxPhotoBytes ?? MAX_BACKUP_PHOTO_BYTES)) {
+      studioPhotosOmitted = true;
+      studioPhotoStores = {};
+      break;
+    }
+    studioPhotoBytes += sizeBytes;
+    studioPhotoStores[spaceId] = photos;
+  }
+
+  // Фото прогресса отчётов — тоже отдельные базы на пространство
+  // (`he_report_photos_db*`). Сбой чтения/лимит — честный флаг omitted.
+  let reportPhotoStores: Record<string, ProgressPhoto[]> = {};
+  let reportPhotoBytes = 0;
+  let reportPhotosOmitted = false;
+  for (const spaceId of spaceIds) {
+    let photos: ProgressPhoto[] | null;
+    try {
+      photos = await getReportPhotosSnapshot(spaceId);
+    } catch {
+      photos = null;
+    }
+    if (photos === null) {
+      reportPhotosOmitted = true;
+      reportPhotoStores = {};
+      break;
+    }
+    if (!photos.length) continue;
+    const sizeBytes = photos.reduce((sum, p) => sum + (typeof p.dataUrl === 'string' ? p.dataUrl.length : 0), 0);
+    if (reportPhotoBytes + sizeBytes > (opts?.maxPhotoBytes ?? MAX_BACKUP_PHOTO_BYTES)) {
+      reportPhotosOmitted = true;
+      reportPhotoStores = {};
+      break;
+    }
+    reportPhotoBytes += sizeBytes;
+    reportPhotoStores[spaceId] = photos;
+  }
+
   // Вложения заметок (фото/голос) — своя база уровня устройства. Считаем объём
   // ДО упаковки: base64-в-JSON тяжёлый, а восстановление читает файл целиком.
   let noteMedia: NoteMediaBackupRecord[] = [];
@@ -236,6 +331,10 @@ export async function collectBackup(opts?: { maxPhotoBytes?: number; maxNoteMedi
     spaceStores,
     ...(Object.keys(photoStores).length ? { photoStores } : {}),
     ...(photosOmitted ? { photosOmitted: true } : {}),
+    ...(Object.keys(studioPhotoStores).length ? { studioPhotoStores } : {}),
+    ...(studioPhotosOmitted ? { studioPhotosOmitted: true } : {}),
+    ...(Object.keys(reportPhotoStores).length ? { reportPhotoStores } : {}),
+    ...(reportPhotosOmitted ? { reportPhotosOmitted: true } : {}),
     ...(noteMedia.length ? { noteMedia } : {}),
     ...(noteMediaOmitted ? { noteMediaOmitted: true } : {}),
     localStorage: local,
@@ -332,6 +431,16 @@ export function describeBackup(b: AppBackup): {
   noteMediaBytes: number;
   /** Вложения не влезли по объёму (или хранилище не читалось). */
   noteMediaOmitted: boolean;
+  /** Фото студии в файле и их суммарный объём (поле есть, только если они есть). */
+  studioPhotos?: number;
+  studioPhotoBytes?: number;
+  /** Фото студии не влезли по объёму (поле есть, только если это так). */
+  studioPhotosOmitted?: boolean;
+  /** Фото отчётов в файле и их суммарный объём (поле есть, только если они есть). */
+  reportPhotos?: number;
+  reportPhotoBytes?: number;
+  /** Фото отчётов не влезли по объёму (поле есть, только если это так). */
+  reportPhotosOmitted?: boolean;
   createdAt: string;
 } {
   const perSpace: Record<string, Record<string, any[]>> = b.spaceStores && Object.keys(b.spaceStores).length
@@ -353,6 +462,26 @@ export function describeBackup(b: AppBackup): {
       for (const p of r.photos) if (typeof p === 'string') photoBytes += p.length;
     }
   }
+  let studioPhotos = 0;
+  let studioPhotoBytes = 0;
+  for (const photos of Object.values(b.studioPhotoStores || {})) {
+    if (!Array.isArray(photos)) continue;
+    for (const p of photos) {
+      if (!p || typeof p !== 'object') continue;
+      studioPhotos += 1;
+      if (typeof p.src === 'string') studioPhotoBytes += p.src.length;
+    }
+  }
+  let reportPhotos = 0;
+  let reportPhotoBytes = 0;
+  for (const photos of Object.values(b.reportPhotoStores || {})) {
+    if (!Array.isArray(photos)) continue;
+    for (const p of photos) {
+      if (!p || typeof p !== 'object') continue;
+      reportPhotos += 1;
+      if (typeof p.dataUrl === 'string') reportPhotoBytes += p.dataUrl.length;
+    }
+  }
   let noteMediaCount = 0;
   let noteMediaBytes = 0;
   for (const m of b.noteMedia || []) {
@@ -371,6 +500,10 @@ export function describeBackup(b: AppBackup): {
     noteMedia: noteMediaCount,
     noteMediaBytes,
     noteMediaOmitted: b.noteMediaOmitted === true,
+    ...(studioPhotos > 0 ? { studioPhotos, studioPhotoBytes } : {}),
+    ...(b.studioPhotosOmitted === true ? { studioPhotosOmitted: true } : {}),
+    ...(reportPhotos > 0 ? { reportPhotos, reportPhotoBytes } : {}),
+    ...(b.reportPhotosOmitted === true ? { reportPhotosOmitted: true } : {}),
     createdAt: typeof b.createdAt === 'string' ? b.createdAt : '',
   };
 }
@@ -395,6 +528,12 @@ export interface ImportBackupResult {
   photosWritten: number;
   /** Пары `spaceId/date`, которые не удалось записать. */
   failedPhotos: string[];
+  studioPhotosWritten?: number;
+  /** Пространства, чьи фото студии не удалось записать. */
+  failedStudioPhotos?: string[];
+  reportPhotosWritten?: number;
+  /** Пространства, чьи фото отчётов не удалось записать. */
+  failedReportPhotos?: string[];
   spacesRemoved: number;
   noteMediaWritten: number;
   noteMediaFailed: number;
@@ -447,6 +586,10 @@ const RESTORE_PRESERVED_KEYS = new Set<string>([
   // их под восстановленный профиль (как he_notify_due_ids_v1).
   'he_combat_reminder_ids_v1',
   'he_device_id_v1',
+  // X-03 AI-коуч (BYOK): API-ключ — секрет ЭТОГО устройства, как токен синка.
+  // В файл копии не попадает (её пересылают/кладут в облако), при
+  // восстановлении не перетирается и не удаляется.
+  'he_ai_coach_v1',
 ]);
 const RESTORE_PRESERVED_PREFIXES = [
   'he_draft_',
@@ -550,6 +693,46 @@ function validateBackupShape(b: unknown): string | null {
       }
     }
   }
+  if (b.studioPhotoStores !== undefined) {
+    if (!isPlainRecord(b.studioPhotoStores)) return 'поле studioPhotoStores должно быть объектом';
+    for (const [spaceId, photos] of Object.entries(b.studioPhotoStores)) {
+      if (!Array.isArray(photos)) return `studioPhotoStores.${spaceId} должно быть массивом`;
+      if (photos.length > STUDIO_PHOTO_MAX_COUNT) {
+        return `studioPhotoStores.${spaceId} содержит больше ${STUDIO_PHOTO_MAX_COUNT} фото`;
+      }
+      for (const photo of photos) {
+        if (!isPlainRecord(photo) || typeof photo.date !== 'string') {
+          return `studioPhotoStores.${spaceId} содержит фото без date`;
+        }
+        if (photo.id !== undefined && typeof photo.id !== 'string') {
+          return `studioPhotoStores.${spaceId} содержит фото с нестроковым id`;
+        }
+        if (photo.label !== undefined && typeof photo.label !== 'string') {
+          return `studioPhotoStores.${spaceId} содержит фото с нестроковым label`;
+        }
+        if (photo.src !== undefined && typeof photo.src !== 'string') {
+          return `studioPhotoStores.${spaceId} содержит фото с нестроковым src`;
+        }
+      }
+    }
+  }
+  if (b.reportPhotoStores !== undefined) {
+    if (!isPlainRecord(b.reportPhotoStores)) return 'поле reportPhotoStores должно быть объектом';
+    for (const [spaceId, photos] of Object.entries(b.reportPhotoStores)) {
+      if (!Array.isArray(photos)) return `reportPhotoStores.${spaceId} должно быть массивом`;
+      if (photos.length > REPORT_PHOTO_MAX_COUNT) {
+        return `reportPhotoStores.${spaceId} содержит больше ${REPORT_PHOTO_MAX_COUNT} фото`;
+      }
+      for (const photo of photos) {
+        if (!isValidReportPhotoCandidate(photo)) {
+          return `reportPhotoStores.${spaceId} содержит фото без date или с некорректными dataUrl/angle`;
+        }
+        if (photo.label !== undefined && typeof photo.label !== 'string') {
+          return `reportPhotoStores.${spaceId} содержит фото с нестроковым label`;
+        }
+      }
+    }
+  }
   if (b.noteMedia !== undefined && !Array.isArray(b.noteMedia)) return 'поле noteMedia должно быть массивом';
   return null;
 }
@@ -581,6 +764,10 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
     failedRemovals: [],
     photosWritten: 0,
     failedPhotos: [],
+    studioPhotosWritten: 0,
+    failedStudioPhotos: [],
+    reportPhotosWritten: 0,
+    failedReportPhotos: [],
     spacesRemoved: 0,
     noteMediaWritten: 0,
     noteMediaFailed: 0,
@@ -605,9 +792,13 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
   const failedKeys: string[] = [];
   const failedRemovals: string[] = [];
   const failedPhotos: string[] = [];
+  const failedStudioPhotos: string[] = [];
+  const failedReportPhotos: string[] = [];
   let keysWritten = 0;
   let keysRemoved = 0;
   let photosWritten = 0;
+  let studioPhotosWritten = 0;
+  let reportPhotosWritten = 0;
   let spacesRemoved = 0;
   let noteMediaWritten = 0;
   let noteMediaFailed = 0;
@@ -621,7 +812,12 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
     ? b.spaceStores
     : { [HOME_SPACE_ID]: b.stores || {} };
   const backupMainSpaces = new Set<string>(Object.keys(perSpace));
-  const keptSpaces = new Set<string>([...backupMainSpaces, ...Object.keys(b.photoStores || {})]);
+  const keptSpaces = new Set<string>([
+    ...backupMainSpaces,
+    ...Object.keys(b.photoStores || {}),
+    ...Object.keys(b.studioPhotoStores || {}),
+    ...Object.keys(b.reportPhotoStores || {}),
+  ]);
   const extraSpaces = localSpaceIds.filter((id) => !backupMainSpaces.has(id));
   const extraAthleteSpaces = extraSpaces.filter((id) => id !== HOME_SPACE_ID);
   const mainAffected = new Set<string>([...Object.keys(perSpace), ...extraSpaces]);
@@ -678,6 +874,41 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
     }
   }
 
+  // Фото студии восстановления — тоже по базе на пространство; снимок нужен
+  // для отката, если восстановление сорвётся.
+  const oldStudioSnapshots = new Map<string, StudioPhoto[]>();
+  for (const spaceId of photoSpaces) {
+    try {
+      const photos = await listStudioPhotosSnapshot(spaceId);
+      if (photos === null) {
+        return emptyFailure([`Не удалось прочитать старые фото студии пространства ${spaceId}`]);
+      }
+      oldStudioSnapshots.set(
+        spaceId,
+        photos.map((p) => ({ ...p })),
+      );
+    } catch (e) {
+      return emptyFailure([`Не удалось прочитать старые фото студии пространства ${spaceId}: ${restoreErrorText(e)}`]);
+    }
+  }
+
+  // Фото отчётов — тоже по базе на пространство; снимок для отката.
+  const oldReportSnapshots = new Map<string, ProgressPhoto[]>();
+  for (const spaceId of photoSpaces) {
+    try {
+      const photos = await getReportPhotosSnapshot(spaceId);
+      if (photos === null) {
+        return emptyFailure([`Не удалось прочитать старые фото отчётов пространства ${spaceId}`]);
+      }
+      oldReportSnapshots.set(
+        spaceId,
+        photos.map((p) => ({ ...p })),
+      );
+    } catch (e) {
+      return emptyFailure([`Не удалось прочитать старые фото отчётов пространства ${spaceId}: ${restoreErrorText(e)}`]);
+    }
+  }
+
   // Вложения заметок — одна база на устройство; снимок записей (с байтами)
   // позволит вернуть их, если запись новых сорвётся.
   let oldNoteMedia: Awaited<ReturnType<typeof listNoteMedia>> = [];
@@ -692,6 +923,8 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
   const touchedBackupKeys = [...backupKeys];
   const writtenMainSpaces: string[] = [];
   const photoModified = new Set<string>();
+  const studioModified = new Set<string>();
+  const reportModified = new Set<string>();
   let noteMediaModified = false;
   let extraDeleteAttempted = false;
 
@@ -764,6 +997,39 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
         }
       }
     }
+    for (const spaceId of studioModified) {
+      try {
+        if (!localSpaceIds.includes(spaceId)) {
+          // Пространство было только в отклонённом файле: запись пустого
+          // снимка воссоздала бы его базу фото (фантом в списке баз) —
+          // убираем её вместе с содержимым.
+          if (isStudioPhotoMemoryBackend() || isStudioPhotoLocalFallback()) await clearAllStudioPhotos(spaceId);
+          await deleteStudioPhotoDatabaseIfPresent(spaceId);
+          continue;
+        }
+        await saveStudioPhotosSnapshot(spaceId, oldStudioSnapshots.get(spaceId) ?? []);
+      } catch (e) {
+        ok = false;
+        errors.push(`не удалось вернуть старые фото студии ${spaceId}: ${restoreErrorText(e)}`);
+      }
+    }
+    for (const spaceId of reportModified) {
+      const oldPhotos = oldReportSnapshots.get(spaceId) ?? [];
+      try {
+        if (!localSpaceIds.includes(spaceId)) {
+          // То же для фото отчётов: clearAllReportPhotos открыл бы базу
+          // нового пространства заново, поэтому удаляем её целиком.
+          if (isReportPhotoMemoryBackend()) await clearAllReportPhotos(spaceId);
+          await deleteReportPhotoDatabaseIfPresent(spaceId);
+          continue;
+        }
+        if (oldPhotos.length) await saveReportPhotosFor(spaceId, oldPhotos);
+        else await clearAllReportPhotos(spaceId);
+      } catch (e) {
+        ok = false;
+        errors.push(`не удалось вернуть старые фото отчётов ${spaceId}: ${restoreErrorText(e)}`);
+      }
+    }
     if (noteMediaModified) {
       try {
         await deleteAllNoteMedia();
@@ -795,6 +1061,8 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
       keysWritten = 0;
       keysRemoved = 0;
       photosWritten = 0;
+      studioPhotosWritten = 0;
+      reportPhotosWritten = 0;
       spacesRemoved = 0;
       noteMediaWritten = 0;
       noteMediaFailed = 0;
@@ -807,6 +1075,10 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
       failedRemovals,
       photosWritten,
       failedPhotos,
+      studioPhotosWritten,
+      failedStudioPhotos,
+      reportPhotosWritten,
+      failedReportPhotos,
       spacesRemoved,
       noteMediaWritten,
       noteMediaFailed,
@@ -887,6 +1159,72 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
       }
     }
     if (photoError) return failWithRollback();
+  }
+
+  // 3b) Фото студии восстановления (отдельные базы по пространствам). В
+  // localStorage-фолбэке хранилище — легаси-ключ, который уже восстановлен
+  // шагом 1, поэтому там чистить нечего (лишние ключи уберёт шаг 6).
+  if (photoSpaces.size) {
+    let studioError = false;
+    if (!isStudioPhotoLocalFallback()) {
+      for (const spaceId of photoSpaces) {
+        try {
+          await saveStudioPhotosSnapshot(spaceId, []);
+          studioModified.add(spaceId);
+        } catch (e) {
+          errors.push(`не удалось очистить старые фото студии ${spaceId}: ${restoreErrorText(e)}`);
+          studioError = true;
+          break;
+        }
+      }
+    }
+    if (!studioError) {
+      outerStudioPhotos: for (const [spaceId, photos] of Object.entries(b.studioPhotoStores || {})) {
+        try {
+          await saveStudioPhotosSnapshot(spaceId, photos);
+          studioModified.add(spaceId);
+          studioPhotosWritten += photos.length;
+        } catch (e) {
+          failedStudioPhotos.push(spaceId);
+          errors.push(`не удалось восстановить фото студии ${spaceId}: ${restoreErrorText(e)}`);
+          studioError = true;
+          break outerStudioPhotos;
+        }
+      }
+    }
+    if (studioError) return failWithRollback();
+  }
+
+  // 3c) Фото прогресса комплексного отчёта (`he_report_photos_db*` по
+  // пространствам). Восстановление заменяет их: старые, которых нет в файле,
+  // не должны остаться рядом с новыми.
+  if (photoSpaces.size) {
+    let reportError = false;
+    for (const spaceId of photoSpaces) {
+      try {
+        await clearAllReportPhotos(spaceId);
+        reportModified.add(spaceId);
+      } catch (e) {
+        errors.push(`не удалось очистить старые фото отчётов ${spaceId}: ${restoreErrorText(e)}`);
+        reportError = true;
+        break;
+      }
+    }
+    if (!reportError) {
+      outerReportPhotos: for (const [spaceId, photos] of Object.entries(b.reportPhotoStores || {})) {
+        try {
+          await saveReportPhotosFor(spaceId, photos);
+          reportModified.add(spaceId);
+          reportPhotosWritten += photos.length;
+        } catch (e) {
+          failedReportPhotos.push(spaceId);
+          errors.push(`не удалось восстановить фото отчётов ${spaceId}: ${restoreErrorText(e)}`);
+          reportError = true;
+          break outerReportPhotos;
+        }
+      }
+    }
+    if (reportError) return failWithRollback();
   }
 
   // 4) Вложения заметок: восстановление ЗАМЕНЯЕТ данные, поэтому старую базу
@@ -1014,11 +1352,41 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
     failedRemovals,
     photosWritten,
     failedPhotos,
+    studioPhotosWritten,
+    failedStudioPhotos,
+    reportPhotosWritten,
+    failedReportPhotos,
     spacesRemoved,
     noteMediaWritten,
     noteMediaFailed,
     errors,
   };
+}
+
+/**
+ * Удалить базу фото студии пространства. В тестовых моках `./db` нового
+ * экспорта может не быть — тогда чистим содержимое хранилища (в VITEST это
+ * память), чтобы «Очистить дневники»/softClear не оставляли фото.
+ */
+async function deleteStudioPhotoDatabaseIfPresent(spaceId: string): Promise<void> {
+  if ('deleteStudioPhotoDatabase' in dbApi && typeof dbApi.deleteStudioPhotoDatabase === 'function') {
+    await dbApi.deleteStudioPhotoDatabase(spaceId);
+    return;
+  }
+  await clearAllStudioPhotos(spaceId).catch(() => undefined);
+}
+
+/**
+ * Удалить базу фото отчётов пространства. В тестовых моках `./db` нового
+ * экспорта может не быть — тогда чистим содержимое хранилища (в VITEST это
+ * память), чтобы softClear не оставлял фото.
+ */
+async function deleteReportPhotoDatabaseIfPresent(spaceId: string): Promise<void> {
+  if ('deleteReportPhotoDatabase' in dbApi && typeof dbApi.deleteReportPhotoDatabase === 'function') {
+    await dbApi.deleteReportPhotoDatabase(spaceId);
+    return;
+  }
+  await clearAllReportPhotos(spaceId).catch(() => undefined);
 }
 
 // Soft clear: wipe everything EXCEPT he_profile_v2 + he_session_v2
@@ -1053,6 +1421,11 @@ export async function softClear(): Promise<void> {
   // Фотографии веса лежат в отдельной базе и в сторы основной не попадают —
   // без этого «удалил все данные» оставило бы их на диске.
   await deleteWeightPhotoDatabase(HOME_SPACE_ID);
+  // Фото студии и отчётов — тоже отдельные базы домашнего пространства.
+  await deleteStudioPhotoDatabaseIfPresent(HOME_SPACE_ID);
+  if (isStudioPhotoMemoryBackend()) await clearAllStudioPhotos(HOME_SPACE_ID).catch(() => undefined);
+  await deleteReportPhotoDatabaseIfPresent(HOME_SPACE_ID);
+  if (isReportPhotoMemoryBackend()) await clearAllReportPhotos(HOME_SPACE_ID).catch(() => undefined);
   _resetDataSpaceCache();
   // Черновики атлетов в sessionStorage относятся к «всем данным» так же, как
   // их ключи в localStorage: после сброса они не должны всплыть заново.

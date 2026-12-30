@@ -39,7 +39,7 @@ const overlay: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  background: 'rgba(6, 8, 12, 0.82)',
+  background: 'var(--overlay-bg, rgba(6, 8, 12, 0.82))',
   paddingBottom: 'env(safe-area-inset-bottom, 0px)',
 };
 const sheet = (maxW = 360): React.CSSProperties => ({

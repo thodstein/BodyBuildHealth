@@ -25,9 +25,21 @@ import type { Exercise } from '../../../core/types';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 import ExerciseDetailPage from './ExerciseDetailPage';
 import CustomExerciseSheet from './CustomExerciseSheet';
+import type { CustomExerciseDraft } from './CustomExerciseSheet';
 import { SkeletonLines } from './StudioKit';
 import { loadStrengthHistoryFromStorage } from '../../../engines/studios/strength-history.engine';
-import { saveCustomExercise } from '../../../engines/studios/custom-exercise-store';
+import {
+  loadCustomExercises,
+  saveCustomExercise,
+  type CustomExercise,
+} from '../../../engines/studios/custom-exercise-store';
+import {
+  equipmentLabelRu,
+  exerciseV2Alternatives,
+  getExerciseV2,
+  muscleLabelRu,
+  type ExerciseV2,
+} from '../../../engines/studios/exercise-catalog-v2.engine';
 
 const LAB_STORE_KEY = 'he_exercise_lab_v1';
 const StudioExerciseV2 = React.lazy(() => import('./StudioExerciseV2'));
@@ -40,14 +52,72 @@ function notifyLab(msg: string, kind: 'success' | 'warning' | 'info' = 'info') {
   }
 }
 
+function readLabStore(): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LAB_STORE_KEY) || 'null');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 function loadLabSelected(): string | null {
   try {
-    const j = JSON.parse(localStorage.getItem(LAB_STORE_KEY) || 'null');
-    if (typeof j?.selectedId !== 'string') return null;
+    const j = readLabStore();
+    if (typeof j.selectedId !== 'string') return null;
     return getLabExerciseById(j.selectedId) ? j.selectedId : null;
   } catch {
     return null;
   }
+}
+
+function labNorm(value: string): string {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/ё/g, 'е');
+}
+
+/** Найти упражнение лаборатории для записи каталога v2: id → имя → имя без регистра. */
+function findLabExerciseForV2(ex: Pick<ExerciseV2, 'id' | 'name'>): Exercise | undefined {
+  const direct = getLabExerciseById(ex.id) ?? getLabExerciseById(ex.name);
+  if (direct) return direct;
+  const idKey = labNorm(ex.id);
+  const nameKey = labNorm(ex.name);
+  if (!nameKey && !idKey) return undefined;
+  return EXERCISE_LAB_CATALOG.find((e) => labNorm(e.name) === nameKey || labNorm(e.id) === idKey);
+}
+
+/** Черновик «Своё упражнение» из записи каталога v2 (free-exercise-db, EN). */
+function customDraftFromV2(ex: ExerciseV2): Partial<CustomExerciseDraft> {
+  return {
+    name: ex.name,
+    primaryMuscles: ex.primary.join(', '),
+    secondaryMuscles: ex.secondary.join(', '),
+    equipment: ex.equipment ?? '',
+    pattern: ex.category ?? '',
+    mechanic: ex.mechanic === 'isolation' ? 'isolation' : 'compound',
+    notes: (ex.instructions ?? []).slice(0, 3).join(' '),
+  };
+}
+
+function customToDetailExercise(ex: CustomExercise) {
+  const instructions =
+    typeof ex.notes === 'string'
+      ? ex.notes
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+      : [];
+  return {
+    id: ex.id,
+    name: ex.name,
+    equipment: ex.equipment || null,
+    primary: Array.isArray(ex.primaryMuscles) ? ex.primaryMuscles : [],
+    secondary: Array.isArray(ex.secondaryMuscles) ? ex.secondaryMuscles : [],
+    mechanic: ex.mechanic ?? null,
+    instructions,
+  };
 }
 
 export type LabProMode = LabMode | 'bb_tools' | 'pro_substitute';
@@ -84,6 +154,9 @@ const ExerciseLabMerged: React.FC<{
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
+  const [customInitial, setCustomInitial] = useState<Partial<CustomExerciseDraft> | undefined>(undefined);
+  const [customTick, setCustomTick] = useState(0);
+  const [customDetailId, setCustomDetailId] = useState<string | null>(null);
   const [v2Open, setV2Open] = useState(false);
   const [smartSwapMode, setSmartSwapMode] = useState<
     'none' | 'shoulder' | 'knee' | 'spine' | 'dumbbells' | 'no_machine'
@@ -128,7 +201,7 @@ const ExerciseLabMerged: React.FC<{
 
   useEffect(() => {
     try {
-      localStorage.setItem(LAB_STORE_KEY, JSON.stringify({ selectedId }));
+      localStorage.setItem(LAB_STORE_KEY, JSON.stringify({ ...readLabStore(), selectedId }));
     } catch {
       /* ignore */
     }
@@ -159,6 +232,17 @@ const ExerciseLabMerged: React.FC<{
       return null;
     }
   }, [labCtx, mode, labTick]);
+  const customExercises = useMemo(() => {
+    try {
+      return loadCustomExercises();
+    } catch {
+      return [];
+    }
+  }, [customTick, customOpen, labTick]);
+  const customDetailEx = useMemo(
+    () => (customDetailId ? (customExercises.find((e) => e.id === customDetailId) ?? null) : null),
+    [customDetailId, customExercises],
+  );
 
   useEffect(() => {
     if (onSelectExercise) setCatalogOpen(true);
@@ -174,10 +258,55 @@ const ExerciseLabMerged: React.FC<{
   const handleSelectExercise = useCallback(
     (ex: Exercise) => {
       setSelectedId(ex.id);
+      setCustomDetailId(null);
       setCatalogOpen(false);
       if (onSelectExercise) onSelectExercise(ex);
     },
     [onSelectExercise],
+  );
+  const openCustomSheet = useCallback((initial?: Partial<CustomExerciseDraft>) => {
+    setCustomInitial(initial);
+    setCustomOpen(true);
+  }, []);
+  const handleUseV2Exercise = useCallback(
+    (ex: ExerciseV2) => {
+      const found = findLabExerciseForV2(ex);
+      if (!found) {
+        setV2Open(false);
+        openCustomSheet(customDraftFromV2(ex));
+        notifyLab('Упражнения нет в каталоге лаборатории — добавьте своё (поля заполнены)', 'info');
+        return;
+      }
+      handleSelectExercise(found);
+      setV2Open(false);
+    },
+    [handleSelectExercise, openCustomSheet],
+  );
+  const handleSubstitute = useCallback(
+    (id: string) => {
+      let found = getLabExerciseById(id);
+      const v2 = found ? undefined : getExerciseV2(id);
+      if (v2) found = findLabExerciseForV2(v2);
+      if (!found) {
+        const key = labNorm(id);
+        if (key) found = EXERCISE_LAB_CATALOG.find((e) => labNorm(e.name) === key || labNorm(e.id) === key);
+      }
+      if (found) {
+        handleSelectExercise(found);
+        setDetailOpen(false);
+        setCustomDetailId(null);
+      } else if (v2) {
+        // Альтернатива из каталога v2 без пары в лаборатории — как «Выбрать в лаборатории»
+        // для неизвестного упражнения v2: закрываем досье и открываем «Своё упражнение» с полями.
+        setDetailOpen(false);
+        setCustomDetailId(null);
+        openCustomSheet(customDraftFromV2(v2));
+        notifyLab('Замены нет в каталоге лаборатории — добавьте своё упражнение (поля заполнены)', 'info');
+      } else {
+        notifyLab('Замена недоступна в каталоге лаборатории', 'info');
+      }
+    },
+    [handleSelectExercise, openCustomSheet],
   );
 
   const stepIndex = useMemo(() => MODE_DEFS.findIndex((d) => d.m === mode), [mode]);
@@ -213,8 +342,23 @@ const ExerciseLabMerged: React.FC<{
       prCount: strengthHistory.prs.filter((pr) => pr.exerciseName === ex.exerciseName).length,
     };
   }, [selectedEx, strengthHistory]);
+  const detailV2 = useMemo(
+    () => (selectedEx ? (getExerciseV2(selectedEx.id) ?? getExerciseV2(selectedEx.name)) : undefined),
+    [selectedEx],
+  );
   const detailAlternatives = useMemo(() => {
     if (!selectedEx) return [];
+    if (detailV2) {
+      return exerciseV2Alternatives(detailV2.id).map((alt) => {
+        const legacy = findLabExerciseForV2(alt);
+        return {
+          id: legacy ? legacy.id : alt.id,
+          name: legacy ? legacy.name : alt.name,
+          equipment: alt.equipment ?? null,
+          primary: Array.isArray(alt.primary) ? alt.primary : [],
+        };
+      });
+    }
     const g = broadGroupOf(selectedEx.group);
     return EXERCISE_LAB_CATALOG.filter((e) => e.id !== selectedEx.id && broadGroupOf(e.group) === g)
       .slice(0, 6)
@@ -224,7 +368,7 @@ const ExerciseLabMerged: React.FC<{
         equipment: equipmentListOf(e).join(', '),
         primary: [String((e as any).group || '')].filter(Boolean),
       }));
-  }, [selectedEx]);
+  }, [selectedEx, detailV2]);
 
   const CARD: React.CSSProperties = {
     background: 'var(--ts-surface, var(--surface-1, #12161d))',
@@ -259,6 +403,7 @@ const ExerciseLabMerged: React.FC<{
         notes: draft.notes?.trim(),
         media: draft.media || null,
       });
+      setCustomTick((t) => t + 1);
       setCustomOpen(false);
       // Медиа могло не пройти повторную нормализацию хранилища — не врём про успех.
       const mediaLost =
@@ -282,12 +427,25 @@ const ExerciseLabMerged: React.FC<{
         }}
       >
         <React.Suspense fallback={<SkeletonLines label="Загрузка каталога v2" />}>
-          <StudioExerciseV2 onClose={() => setV2Open(false)} />
+          <StudioExerciseV2 onClose={() => setV2Open(false)} onUse={handleUseV2Exercise} />
         </React.Suspense>
       </div>
     );
   }
-  if (detailOpen && selectedEx) {
+  if ((detailOpen && selectedEx) || customDetailEx) {
+    const detailExercise = customDetailEx
+      ? customToDetailExercise(customDetailEx)
+      : selectedEx
+        ? {
+            id: selectedEx.id,
+            name: selectedEx.name,
+            equipment: equipmentListOf(selectedEx).join(', ') || null,
+            primary: [String((selectedEx as any).group || '')].filter(Boolean),
+            secondary: [],
+            instructions: [],
+          }
+        : null;
+    if (!detailExercise) return null;
     return (
       <div
         className="train-exlabmerged tstudio"
@@ -300,25 +458,15 @@ const ExerciseLabMerged: React.FC<{
         }}
       >
         <ExerciseDetailPage
-          exercise={{
-            id: selectedEx.id,
-            name: selectedEx.name,
-            equipment: equipmentListOf(selectedEx).join(', ') || null,
-            primary: [String((selectedEx as any).group || '')].filter(Boolean),
-            secondary: [],
-            instructions: [],
+          exercise={detailExercise}
+          history={customDetailEx ? null : detailHistory}
+          alternatives={customDetailEx ? [] : detailAlternatives}
+          onBack={() => {
+            setDetailOpen(false);
+            setCustomDetailId(null);
           }}
-          history={detailHistory}
-          alternatives={detailAlternatives}
-          onBack={() => setDetailOpen(false)}
-          onSubstitute={(id) => {
-            const ex = getLabExerciseById(id);
-            if (ex) {
-              handleSelectExercise(ex as Exercise);
-              setDetailOpen(false);
-            }
-          }}
-          onAddCustom={() => setCustomOpen(true)}
+          onSubstitute={handleSubstitute}
+          onAddCustom={() => openCustomSheet()}
           onOpenBiomechanics={() => {
             try {
               window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'biomechanics_lab' }));
@@ -327,7 +475,12 @@ const ExerciseLabMerged: React.FC<{
             }
           }}
         />
-        <CustomExerciseSheet open={customOpen} onClose={() => setCustomOpen(false)} onSave={saveCustomDraft} />
+        <CustomExerciseSheet
+          open={customOpen}
+          onClose={() => setCustomOpen(false)}
+          onSave={saveCustomDraft}
+          initial={customInitial}
+        />
       </div>
     );
   }
@@ -365,7 +518,7 @@ const ExerciseLabMerged: React.FC<{
               Досье упражнения
             </button>
           )}
-          <button type="button" className="tstudio-btn" onClick={() => setCustomOpen(true)}>
+          <button type="button" className="tstudio-btn" onClick={() => openCustomSheet()}>
             Своё упражнение
           </button>
           <button type="button" className="tstudio-btn" onClick={() => setV2Open(true)}>
@@ -620,6 +773,43 @@ const ExerciseLabMerged: React.FC<{
         </div>
       )}
 
+      {/* Свои упражнения (E-03) */}
+      <div data-testid="lab-custom-exercises" style={{ ...CARD, marginBottom: 10 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>Свои упражнения</div>
+        {customExercises.length === 0 ? (
+          <div className="tstudio-small tstudio-muted">Создайте своё упражнение кнопкой «Своё упражнение» в шапке.</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {customExercises.map((ex) => {
+              const eq = ex.equipment ? equipmentLabelRu(ex.equipment) : '';
+              const muscles = [...ex.primaryMuscles, ...ex.secondaryMuscles]
+                .map((m) => muscleLabelRu(m))
+                .filter(Boolean);
+              const meta = [
+                eq || 'оборудование не указано',
+                muscles.length ? muscles.join(', ') : 'мышцы не указаны',
+              ].join(' · ');
+              return (
+                <button
+                  key={ex.id}
+                  type="button"
+                  className="tstudio-btn"
+                  data-custom-ex-id={ex.id}
+                  onClick={() => {
+                    setDetailOpen(false);
+                    setCustomDetailId(ex.id);
+                  }}
+                  style={{ justifyContent: 'flex-start', flexWrap: 'wrap', gap: '2px 8px', textAlign: 'left' }}
+                >
+                  <span style={{ fontWeight: 700 }}>{ex.name}</span>
+                  <span className="tstudio-small tstudio-muted">{meta}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Умная замена под травму / зал (1 клик) */}
       {selectedEx && (
         <div
@@ -774,7 +964,12 @@ const ExerciseLabMerged: React.FC<{
           </div>
         ))}
 
-      <CustomExerciseSheet open={customOpen} onClose={() => setCustomOpen(false)} onSave={saveCustomDraft} />
+      <CustomExerciseSheet
+        open={customOpen}
+        onClose={() => setCustomOpen(false)}
+        onSave={saveCustomDraft}
+        initial={customInitial}
+      />
 
       {/* Drawer каталога */}
       {catalogOpen && (

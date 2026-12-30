@@ -25,6 +25,8 @@ export interface StudioSectionDef {
   id: StudioSectionId;
   /** Короткая подпись в оглавлении/вкладках. */
   label: string;
+  /** Английская подпись для EN-локали (fallback — label). */
+  labelEn?: string;
   /** Имя монохромной иконки (не эмодзи-заголовок). */
   icon: string;
   /** Одна строка «что здесь решается». */
@@ -43,10 +45,14 @@ export interface StudioDef {
   id: StudioId;
   tab: TrainingTab;
   title: string;
+  /** Английское название для EN-локали (fallback — title). */
+  titleEn?: string;
   /** Монограмная/линейная иконка (строка-ключ для SVG). */
   icon: string;
   /** Одна строка типа студии. */
   typeLine: string;
+  /** Английская строка типа студии для EN-локали (fallback — typeLine). */
+  typeLineEn?: string;
   /** Подзаголовок/пояснение. */
   tagline: string;
   /** true — существующая студия, оболочка и файлы которой не меняются. */
@@ -93,6 +99,7 @@ const LOAD_SECTIONS: StudioSectionDef[] = [
   {
     id: 'intelligence',
     label: 'Пульт',
+    labelEn: 'Console',
     icon: 'pulse',
     desc: 'Нагрузка, восстановление, авторегуляция и прогноз — один вердикт на сегодня',
     keywords: [
@@ -145,6 +152,7 @@ const LOAD_SECTIONS: StudioSectionDef[] = [
   {
     id: 'strength',
     label: 'Сила',
+    labelEn: 'Strength',
     icon: 'strength',
     desc: '1RM, VBT, относительная сила, нормативы, DOTS/симметрия и слабые точки',
     keywords: [
@@ -190,6 +198,7 @@ const LOAD_SECTIONS: StudioSectionDef[] = [
   {
     id: 'volume',
     label: 'Объём',
+    labelEn: 'Volume',
     icon: 'volume',
     desc: 'MEV/MAV/MRV, дробный объём, журнал подходов, тоннаж, INOL и блины',
     keywords: [
@@ -239,6 +248,7 @@ const LOAD_SECTIONS: StudioSectionDef[] = [
   {
     id: 'quality',
     label: 'Качество',
+    labelEn: 'Quality',
     icon: 'quality',
     desc: 'Оценка программы 0–100: покрытие паттернов, баланс, риск, авто-исправления',
     keywords: [
@@ -276,6 +286,7 @@ const LOAD_SECTIONS: StudioSectionDef[] = [
   {
     id: 'periodization',
     label: 'Периодизация',
+    labelEn: 'Periodization',
     icon: 'calendar',
     desc: 'Дизайнер циклов, прогрессия правил, трекер, делод, тейпер и сплиты',
     keywords: [
@@ -327,6 +338,7 @@ const EXERCISE_SECTIONS: StudioSectionDef[] = [
   {
     id: 'exercise',
     label: 'Упражнение',
+    labelEn: 'Exercise',
     icon: 'dumbbell',
     desc: 'Каталог, досье упражнения, техника, прескрипция и умные замены',
     keywords: [
@@ -365,6 +377,7 @@ const EXERCISE_SECTIONS: StudioSectionDef[] = [
   {
     id: 'tempo',
     label: 'Темп',
+    labelEn: 'Tempo',
     icon: 'metronome',
     desc: 'Темп 4 фаз, TUT, пресеты, метроном и фазовые подсказки',
     keywords: [
@@ -395,6 +408,7 @@ const JOINTS_SECTIONS: StudioSectionDef[] = [
   {
     id: 'joints',
     label: 'Суставы и ортопедия',
+    labelEn: 'Joints & ortho',
     icon: 'joint',
     desc: 'JSI, риск, нагрузка на сустав, прехаб, FMS, дневник боли и протоколы',
     keywords: [
@@ -443,6 +457,7 @@ const RECOVERY_SECTIONS: StudioSectionDef[] = [
   {
     id: 'metabolic',
     label: 'Метаболика',
+    labelEn: 'Metabolic',
     icon: 'flame',
     desc: '16 режимов: энергия, тело и вода, питание, здоровье — на живых данных',
     keywords: [
@@ -487,6 +502,7 @@ const RECOVERY_SECTIONS: StudioSectionDef[] = [
   {
     id: 'protein_kidney',
     label: 'Белок и почки',
+    labelEn: 'Protein & kidneys',
     icon: 'kidney',
     desc: 'Потолок белка по СКФ/альбуминурии (KDIGO) и переносимости, история и what-if',
     keywords: [
@@ -528,6 +544,7 @@ const RECOVERY_SECTIONS: StudioSectionDef[] = [
   {
     id: 'peri',
     label: 'До и после тренировки',
+    labelEn: 'Pre & post workout',
     icon: 'clock',
     desc: 'Симметричная пара «До/После» и «Во время»: углеводы и белок вокруг сессии',
     keywords: [
@@ -567,6 +584,7 @@ const RECOVERY_SECTIONS: StudioSectionDef[] = [
   {
     id: 'mix',
     label: 'Миксы',
+    labelEn: 'Mixes',
     icon: 'flask',
     desc: 'Предтренировочные миксы (Памп/Выносливость/Сила/Фокус) и пресеты здоровья',
     keywords: [
@@ -630,8 +648,10 @@ const STUDIOS: StudioDef[] = [
     id: 'diagnostic',
     tab: 'diagnostic_studio',
     title: 'Студия диагностики',
+    titleEn: 'Diagnostics studio',
     icon: 'compass',
     typeLine: 'Скрининг → причина → коррекция → упражнения → техника → динамика',
+    typeLineEn: 'Screening → cause → correction → exercises → technique → dynamics',
     tagline: '6 направлений диагностической биомеханики',
     frozen: true,
     sections: [],
@@ -641,8 +661,10 @@ const STUDIOS: StudioDef[] = [
     id: 'biomechanics',
     tab: 'biomechanics_lab',
     title: 'Биомеханика · Видео-студия · пучки',
+    titleEn: 'Biomechanics · Video studio · bundles',
     icon: 'motion',
     typeLine: 'Кинематика движения: 3D, видео/CV, позы, анатомия, What-If и Safe Zone',
+    typeLineEn: 'Movement kinematics: 3D, video/CV, poses, anatomy, What-If and Safe Zone',
     tagline: '10 секций · замороженная студия',
     frozen: true,
     sections: [],
@@ -652,8 +674,10 @@ const STUDIOS: StudioDef[] = [
     id: 'load',
     tab: 'load_studio',
     title: 'Студия нагрузки',
+    titleEn: 'Load studio',
     icon: 'load',
     typeLine: 'Кинетика нагрузки и адаптации: доза → ответ → план',
+    typeLineEn: 'Load and adaptation kinetics: dose → response → plan',
     tagline: 'Сколько грузить, как отвечает организм и когда снижать',
     sections: LOAD_SECTIONS,
     legacyTabs: LOAD_SECTIONS.flatMap((s) => Object.keys(s.legacyModes)),
@@ -662,8 +686,10 @@ const STUDIOS: StudioDef[] = [
     id: 'exercise',
     tab: 'exercise_studio',
     title: 'Студия упражнения',
+    titleEn: 'Exercise studio',
     icon: 'exercise',
     typeLine: 'Биомеханика упражнения и исполнения: выбор → техника → замена → темп',
+    typeLineEn: 'Exercise and execution biomechanics: choice → technique → substitution → tempo',
     tagline: 'Какое упражнение и как его выполнять',
     sections: EXERCISE_SECTIONS,
     legacyTabs: EXERCISE_SECTIONS.flatMap((s) => Object.keys(s.legacyModes)),
@@ -672,8 +698,10 @@ const STUDIOS: StudioDef[] = [
     id: 'joints',
     tab: 'joints_studio',
     title: 'Студия суставов',
+    titleEn: 'Joints studio',
     icon: 'joints',
     typeLine: 'Биомеханика сустава и тканей: JSI, риск, нагрузка, прехаб, FMS, замены',
+    typeLineEn: 'Joint and tissue biomechanics: JSI, risk, load, prehab, FMS, substitutions',
     tagline: 'Суставы и ортопедия: что болит и как тренироваться безопасно',
     sections: JOINTS_SECTIONS,
     legacyTabs: JOINTS_SECTIONS.flatMap((s) => Object.keys(s.legacyModes)),
@@ -682,8 +710,10 @@ const STUDIOS: StudioDef[] = [
     id: 'recovery',
     tab: 'recovery_studio',
     title: 'Студия восстановления',
+    titleEn: 'Recovery studio',
     icon: 'recovery',
     typeLine: 'Энергообеспечение, метаболизм и поддержка: еда, белок, почки, миксы',
+    typeLineEn: 'Energy supply, metabolism and support: food, protein, kidneys, mixes',
     tagline: 'Что есть до и после, сколько белка безопасно и чем поддержать себя',
     sections: RECOVERY_SECTIONS,
     legacyTabs: RECOVERY_SECTIONS.flatMap((s) => Object.keys(s.legacyModes)),

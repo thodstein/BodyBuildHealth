@@ -106,7 +106,7 @@ const SaveResultPopup: React.FC<{
   onClose: () => void;
 }> = ({ popup, count, onToPlanChange, onConfirm, onClose }) => {
   const overlay: React.CSSProperties = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 };
-  const box: React.CSSProperties = { maxWidth: 420, width: '100%', background: '#1a1a1f', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 14, padding: 16, boxShadow: '0 12px 40px rgba(0,0,0,0.5)' };
+  const box: React.CSSProperties = { maxWidth: 420, width: '100%', background: '#1a1a1f', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 14, padding: 16 };
   const row: React.CSSProperties = { display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' };
   const btn = (bg: string, color: string, flex = true): React.CSSProperties => ({
     flex: flex ? 1 : undefined, padding: '10px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: bg, color, minHeight: 44,
@@ -149,7 +149,7 @@ const SaveResultPopup: React.FC<{
             </button>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" onClick={onClose} style={btn('rgba(255,255,255,0.08)', '#fff', true)}>Отмена</button>
-              <button type="button" onClick={onConfirm} style={btn('linear-gradient(135deg,#00e68a,#00c853)', '#000', true)}>Сохранить</button>
+              <button type="button" onClick={onConfirm} style={btn('var(--accent)', '#000', true)}>Сохранить</button>
             </div>
           </>
         ) : (
@@ -166,7 +166,7 @@ const SaveResultPopup: React.FC<{
               <div style={row}><span>🎯</span><span><b>Комплект сохранён в Избранное</b> — вкладка «🎯 Миксы» блока БАД.</span></div>
             )}
             <div style={{ marginTop: 12 }}>
-              <button type="button" onClick={onClose} style={{ width: '100%', ...btn('linear-gradient(135deg,#00e68a,#00c853)', '#000') }}>Готово</button>
+              <button type="button" onClick={onClose} style={{ width: '100%', ...btn('var(--accent)', '#000') }}>Готово</button>
             </div>
           </>
         )}
@@ -510,7 +510,7 @@ export const TrainingMixTab: React.FC = () => {
 
       {/* ── Результат: тренировочный стек ── */}
       {mixSubstances.length > 0 && (
-        <div style={{ ...CARD, background: 'linear-gradient(135deg, rgba(0,230,138,0.04), rgba(139,92,246,0.04))', border: '1px solid rgba(255,255,255,0.07)' }}>
+        <div style={{ ...CARD, border: '1px solid rgba(255,255,255,0.07)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <span style={{ fontSize: 24 }}>{mixTiming === 'pre' ? '🔥' : mixTiming === 'intra' ? '💧' : '🍗'}</span>
             <div style={{ flex: 1 }}>
@@ -576,7 +576,7 @@ export const TrainingMixTab: React.FC = () => {
               {appliedRecipeId === recipe.recipe.id ? (
                 <button type="button" onClick={() => setAppliedRecipeId(null)} style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(139,92,246,0.4)', background: 'rgba(139,92,246,0.15)', color: '#c4b5fd', fontWeight: 700, fontSize: 12, cursor: 'pointer', minHeight: 44 }}>✕ Убрать коктейль из стека</button>
               ) : (
-                <button type="button" onClick={() => setAppliedRecipeId(recipe.recipe.id)} style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg,#8b5cf6,#7c3aed)', color: '#fff', fontWeight: 800, fontSize: 12, cursor: 'pointer', minHeight: 44 }}>➕ Добавить коктейль в стек ({recipe.items.length})</button>
+                <button type="button" onClick={() => setAppliedRecipeId(recipe.recipe.id)} style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, border: 'none', background: '#7c3aed', color: '#fff', fontWeight: 800, fontSize: 12, cursor: 'pointer', minHeight: 44 }}>➕ Добавить коктейль в стек ({recipe.items.length})</button>
               )}
             </div>
           )}

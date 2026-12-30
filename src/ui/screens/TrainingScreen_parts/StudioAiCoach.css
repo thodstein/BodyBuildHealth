@@ -1,0 +1,32 @@
+/* StudioAiCoach.css — scoped стили листа AI-коуча (BYOK) на токенах StudioKit. */
+
+.tstudio-aicoach {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tstudio-aicoach .tstudio-btn[aria-pressed='true'] {
+  border-color: var(--ts-signal);
+  color: var(--ts-signal);
+}
+
+.tstudio-aicoach-output,
+.tstudio-aicoach-report {
+  display: block;
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--ts-signal);
+  background: var(--ts-surface-2);
+  color: var(--ts-text);
+  font-family: var(--ts-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-aicoach-report {
+  margin-top: 6px;
+  font-size: 13px;
+}

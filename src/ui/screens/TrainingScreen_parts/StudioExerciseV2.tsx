@@ -47,6 +47,7 @@ import './StudioExerciseV2.css';
 
 export interface StudioExerciseV2Props {
   onClose?: () => void;
+  onUse?: (ex: ExerciseV2) => void;
 }
 
 const DASH = '—';
@@ -264,7 +265,7 @@ const WARMUP_COLUMNS: LedgerColumn<PrescriptionV2Result['warmup'][number]>[] = [
 
 /* ── Компонент ─────────────────────────────────────────────────────────── */
 
-export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose }) => {
+export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose, onUse }) => {
   const catalog = useMemo(() => loadExerciseCatalogV2(), []);
   const stats = useMemo(() => catalogV2Stats(), []);
 
@@ -616,6 +617,19 @@ export const StudioExerciseV2: React.FC<StudioExerciseV2Props> = ({ onClose }) =
                   <p className="tstudio-small tstudio-muted">Альтернативы: нет данных</p>
                 )}
               </div>
+              {onUse ? (
+                <div className="tstudio-exv2-use">
+                  <button
+                    type="button"
+                    className="tstudio-btn"
+                    data-kind="primary"
+                    data-exv2="use"
+                    onClick={() => onUse(selected)}
+                  >
+                    Выбрать в лаборатории
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : (
             <EmptyState

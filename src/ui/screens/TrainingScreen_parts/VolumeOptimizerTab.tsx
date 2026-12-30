@@ -1366,7 +1366,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
               borderRadius: 10,
               border: 'none',
               cursor: 'pointer',
-              background: 'linear-gradient(135deg,#00e68a,#00c853)',
+              background: '#00e68a',
               color: '#000',
               fontWeight: 800,
               fontSize: 13,

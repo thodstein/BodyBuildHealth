@@ -1,36 +1,344 @@
 /** QualityHub.tsx — отдельный инструмент «Качество программы» (без диагностики).
  * Ранее был внутри QualityDiagnosticsHub (хаб 2-в-1). Теперь — самостоятельная вкладка.
  * Диагностика — в DiagnosticsHub (отдельный инструмент).
+ * L-Q2/L-Q3: очередь авто-исправлений (AutoFixQueue) и живое сравнение программ (ProgramCompare)
+ * работают на реальных UserProgram из he_user_programs: программа → FixPlan → QualityFix →
+ * applyFixToUserProgram → trySaveUserProgram (с откатом через undo-стек).
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalcQualityTab } from './CalcQualityTab';
 import BBFeedbackCard from './BBFeedbackCard';
-import { QualityMasthead } from './StudioQualityExtras';
+import {
+  AutoFixQueue,
+  ProgramCompare,
+  QualityMasthead,
+  type AutoFixDiff,
+  type AutoFixItem,
+} from './StudioQualityExtras';
 import { ExplainSheet } from './StudioExplainSheet';
+import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
+import type { UserProgram } from '../../../engines/user-program/user-program.types';
+import { loadUserPrograms, trySaveUserProgram } from '../../../engines/user-program/program-store';
+import {
+  buildQualityFixDiff,
+  buildQualityFixQueue,
+  type QualityFix,
+  type QualityIssueLike,
+} from '../../../engines/studios/quality-diff.engine';
+import { applyFixToUserProgram, fixPlanFromUserProgram } from '../../../engines/studios/quality-fix-program';
+import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
+import { cleanupEvictedPrograms } from './eviction-cleanup';
 
 export interface QualityHubProps {
   onBuildPlan: () => void;
   calVersion?: number;
 }
 
+interface QualitySummaryIssue {
+  id?: string;
+  severity?: string;
+  message: string;
+  muscle?: string;
+  category?: string;
+  fix?: string;
+}
+
+interface QualitySummary {
+  score: number | null;
+  grade: string;
+  issues: QualitySummaryIssue[];
+  division?: 'bb' | 'pl';
+}
+
+type Division = 'bb' | 'pl';
+
+interface UndoSnapshot {
+  programId: string;
+  program: UserProgram;
+}
+
+function safeLoadPrograms(): UserProgram[] {
+  try {
+    return loadUserPrograms();
+  } catch {
+    return [];
+  }
+}
+
+function toast(message: string, kind: 'success' | 'warning' | 'error' = 'success'): void {
+  try {
+    (window as any).showToast?.(message, kind);
+  } catch {
+    /* toast необязателен */
+  }
+}
+
+/** Лимит 30: убрать сирот вытесненных программ и честно предупредить пользователя. */
+function cleanupEvicted(evictedIds?: string[]): void {
+  if (!evictedIds?.length) return;
+  try {
+    cleanupEvictedPrograms(evictedIds);
+  } catch {
+    /* уборка сирот не должна отменять сохранение */
+  }
+  toast(`⚠ Лимит 30 программ: удалены старые программы (${evictedIds.length}) — история и точки очищены`, 'warning');
+}
+
+/**
+ * useQualityProgram в CalcQualityTab слушает storage/focus и перечитывает he_user_programs.
+ * После сохранения из этого же окна шлём storage-событие, чтобы расчёт обновился сразу.
+ */
+function refreshQualityPrograms(): void {
+  try {
+    if (typeof StorageEvent === 'function') {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'he_user_programs' }));
+    } else {
+      window.dispatchEvent(new Event('storage'));
+    }
+  } catch {
+    try {
+      window.dispatchEvent(new Event('storage'));
+    } catch {
+      /* SSR/тест без window */
+    }
+  }
+}
+
 export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion }) => {
-  const [summary, setSummary] = useState<{
-    score: number | null;
-    grade: string;
-    issues: { id?: string; severity?: string; message: string }[];
-  }>({ score: null, grade: '', issues: [] });
+  const [program, setProgram] = useState<UserProgram | null>(() => safeLoadPrograms()[0] ?? null);
+  const [division, setDivision] = useState<Division>(() => divisionForProgram(safeLoadPrograms()[0] ?? null));
+  const [summary, setSummary] = useState<QualitySummary>({ score: null, grade: '', issues: [] });
   const [explainOpen, setExplainOpen] = useState(false);
+  const [selectedFixId, setSelectedFixId] = useState<string>('');
+  const [diff, setDiff] = useState<AutoFixDiff | null>(null);
+  const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
+  const [appliedCount, setAppliedCount] = useState(0);
+  const [storeRev, setStoreRev] = useState(0);
+  const [cmpAId, setCmpAId] = useState('');
+  const [cmpBId, setCmpBId] = useState('');
+  const currentProgramId = program?.meta.id || '';
+
+  const handleProgramChange = useCallback(
+    (next: UserProgram | null) => {
+      const nextId = next?.meta.id || '';
+      // Смена выбранной программы: undo-стек, счётчик и diff относятся к прошлой
+      // программе — сбрасываем, иначе «Отменить последнее» откатит чужую программу.
+      if (nextId !== currentProgramId) {
+        setUndoStack([]);
+        setAppliedCount(0);
+        setSelectedFixId('');
+        setDiff(null);
+        setSummary({ score: null, grade: '', issues: [] });
+      }
+      setProgram(next);
+    },
+    [currentProgramId],
+  );
+
   const handleSummary = useCallback(
     (s: {
       score: number | null;
       grade: string;
-      issues: { id?: string; severity?: string; message: string }[];
+      issues: QualitySummaryIssue[];
       perMuscle: { muscle: string; status: string }[];
+      division?: 'bb' | 'pl';
     }) => {
-      setSummary({ score: s.score, grade: s.grade, issues: s.issues });
+      setSummary({ score: s.score, grade: s.grade, issues: s.issues, division: s.division });
+      if (s.division === 'bb' || s.division === 'pl') setDivision(s.division);
     },
     [],
   );
+
+  const fixPlan = useMemo(() => (program ? fixPlanFromUserProgram(program, division) : null), [program, division]);
+
+  const qualityIssues = useMemo<QualityIssueLike[]>(
+    () => (Array.isArray(summary.issues) ? summary.issues.map((i) => ({ ...i })) : []),
+    [summary.issues],
+  );
+
+  const fixes = useMemo<QualityFix[]>(
+    () => (fixPlan ? buildQualityFixQueue(fixPlan, qualityIssues) : []),
+    [fixPlan, qualityIssues],
+  );
+
+  const autoFixItems = useMemo<AutoFixItem[]>(
+    () =>
+      fixes.map((f) => ({
+        id: f.id,
+        kind: f.kind,
+        title: f.title,
+        reason: f.reason,
+        ...(typeof f.setsDelta === 'number' ? { setsDelta: f.setsDelta } : {}),
+        // QualityFix.dayIndex 0-based → UI «День N» 1-based (иначе показывал «День 0»).
+        ...(typeof f.dayIndex === 'number' ? { dayIndex: f.dayIndex + 1 } : {}),
+        ...(f.exerciseName ? { exerciseName: f.exerciseName } : {}),
+      })),
+    [fixes],
+  );
+
+  // Просмотренный diff устаревает, когда правка исчезла из очереди (например, после применения).
+  useEffect(() => {
+    if (!selectedFixId) return;
+    if (!fixes.some((f) => f.id === selectedFixId)) {
+      setSelectedFixId('');
+      setDiff(null);
+    }
+  }, [selectedFixId, fixes]);
+
+  const handlePreview = useCallback(
+    (fixId: string) => {
+      const fix = fixes.find((f) => f.id === fixId);
+      if (!fix || !fixPlan) return;
+      const result = buildQualityFixDiff(fixPlan, fix);
+      setSelectedFixId(fixId);
+      setDiff({
+        fixId: result.fixId,
+        title: result.title,
+        summary: result.summary,
+        changed: result.changed,
+        lines: result.lines.map((l) => ({ field: l.field, before: l.before, after: l.after })),
+      });
+    },
+    [fixes, fixPlan],
+  );
+
+  const handleApply = useCallback(
+    (fixId: string) => {
+      const fix = fixes.find((f) => f.id === fixId);
+      if (!fix || !program || !fixPlan) return;
+      const next = applyFixToUserProgram(program, fix, division);
+      const saved = trySaveUserProgram(next, `Авто-исправление: ${fix.title}`);
+      if (!saved.ok) {
+        toast(
+          saved.reason === 'invalid'
+            ? '❌ Авто-исправление не сохранено: программа не прошла проверку формата'
+            : '❌ Авто-исправление не сохранено: нет места в хранилище или оно недоступно',
+          'error',
+        );
+        return;
+      }
+      const persisted = saved.programs.find((p) => p.meta.id === next.meta.id) ?? next;
+      setUndoStack((prev) => [...prev, { programId: program.meta.id, program }]);
+      setProgram(persisted);
+      setAppliedCount((n) => n + 1);
+      setSelectedFixId(fixId);
+      setDiff(null);
+      setStoreRev((n) => n + 1);
+      refreshQualityPrograms();
+      cleanupEvicted(saved.evictedIds);
+      toast(`✅ ${fix.title}: сохранено`);
+    },
+    [fixes, program, fixPlan, division],
+  );
+
+  const handleUndo = useCallback(() => {
+    const snapshot = undoStack[undoStack.length - 1];
+    if (!snapshot) return;
+    if (snapshot.programId !== currentProgramId) {
+      toast('⚠ Отмена недоступна: выбрана другая программа', 'warning');
+      return;
+    }
+    const prev = snapshot.program;
+    const saved = trySaveUserProgram(prev, 'Отмена авто-исправления');
+    if (!saved.ok) {
+      toast(
+        saved.reason === 'invalid'
+          ? '❌ Отмена не сохранена: программа не прошла проверку формата'
+          : '❌ Отмена не сохранена: нет места в хранилище или оно недоступно',
+        'error',
+      );
+      return;
+    }
+    const persisted = saved.programs.find((p) => p.meta.id === prev.meta.id) ?? prev;
+    setUndoStack((stack) => stack.slice(0, -1));
+    setProgram(persisted);
+    setAppliedCount((n) => Math.max(0, n - 1));
+    setDiff(null);
+    setStoreRev((n) => n + 1);
+    refreshQualityPrograms();
+    cleanupEvicted(saved.evictedIds);
+    toast('↩ Авто-исправление отменено');
+  }, [undoStack, currentProgramId]);
+
+  // ── L-Q3: живое сравнение двух сохранённых программ ──────────────────────
+  const programs = useMemo<UserProgram[]>(
+    () => safeLoadPrograms(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [storeRev, calVersion, program?.meta.id, program?.meta.updatedAt],
+  );
+
+  const aProgram = useMemo<UserProgram | null>(() => {
+    if (programs.length === 0) return null;
+    return (
+      programs.find((p) => p.meta.id === cmpAId) ||
+      programs.find((p) => p.meta.id === currentProgramId) ||
+      programs[0] ||
+      null
+    );
+  }, [programs, cmpAId, currentProgramId]);
+
+  const bProgram = useMemo<UserProgram | null>(() => {
+    if (programs.length < 2) return null;
+    const picked = cmpBId ? programs.find((p) => p.meta.id === cmpBId) : null;
+    if (picked && picked.meta.id !== aProgram?.meta.id) return picked;
+    return programs.find((p) => p.meta.id !== aProgram?.meta.id) || programs[1] || null;
+  }, [programs, cmpBId, aProgram]);
+
+  const compareOptions = useMemo(
+    () =>
+      programs.map((p) => ({
+        id: p.meta.id,
+        label: p.meta.title || 'Программа',
+        desc: `${String(p.meta.direction || '').toUpperCase()} · ${p.meta.level || ''} · ${p.meta.weeks || 0} нед`,
+      })),
+    [programs],
+  );
+
+  const sideA = useMemo(
+    () =>
+      aProgram ? programToCompareSide(aProgram, divisionForProgram(aProgram), aProgram.meta.level) : { title: '—' },
+    [aProgram],
+  );
+  const sideB = useMemo(
+    () =>
+      bProgram ? programToCompareSide(bProgram, divisionForProgram(bProgram), bProgram.meta.level) : { title: '—' },
+    [bProgram],
+  );
+
+  // Одна и та же программа не может стоять с двух сторон: выбор A, равный текущей B,
+  // меняет стороны местами (и наоборот).
+  const pickCompareA = useCallback(
+    (v: string) => {
+      if (!aProgram || !bProgram) return;
+      const next = pickCompareSide(compareOptions, aProgram.meta.id, bProgram.meta.id, 'a', v);
+      setCmpAId(next.aId);
+      setCmpBId(next.bId);
+    },
+    [aProgram, bProgram, compareOptions],
+  );
+  const pickCompareB = useCallback(
+    (v: string) => {
+      if (!aProgram || !bProgram) return;
+      const next = pickCompareSide(compareOptions, aProgram.meta.id, bProgram.meta.id, 'b', v);
+      setCmpAId(next.aId);
+      setCmpBId(next.bId);
+    },
+    [aProgram, bProgram, compareOptions],
+  );
+
+  const handleSwap = useCallback(() => {
+    if (!aProgram || !bProgram) return;
+    const aId = aProgram.meta.id;
+    const bId = bProgram.meta.id;
+    if (aId === bId) return;
+    setCmpAId(bId);
+    setCmpBId(aId);
+  }, [aProgram, bProgram]);
+
+  const canUndo = undoStack.length > 0;
+  const showAutoFix = autoFixItems.length > 0 || !!diff || canUndo;
+  const showCompare = programs.length >= 2 && !!aProgram && !!bProgram;
+
   return (
     <div
       className="train-qualitytool tstudio"
@@ -62,7 +370,44 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
       <div style={{ marginBottom: 10 }}>
         <BBFeedbackCard />
       </div>
-      <CalcQualityTab onBuildPlan={onBuildPlan} calVersion={calVersion} onQualitySummary={handleSummary} />
+      {showAutoFix && (
+        <div style={{ marginBottom: 10 }} data-q="quality-autofix" data-selected-fix={selectedFixId || undefined}>
+          <AutoFixQueue
+            fixes={autoFixItems}
+            diff={diff}
+            onPreview={handlePreview}
+            onApply={handleApply}
+            onUndo={handleUndo}
+            canUndo={canUndo}
+            appliedCount={appliedCount}
+          />
+        </div>
+      )}
+      <CalcQualityTab
+        onBuildPlan={onBuildPlan}
+        calVersion={calVersion}
+        onQualitySummary={handleSummary}
+        onProgramChange={handleProgramChange}
+      />
+      {showCompare && (
+        <section data-q="quality-program-compare" style={{ marginTop: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+            <PopupSelect
+              label="Программа A"
+              value={aProgram.meta.id}
+              options={compareOptions}
+              onChange={pickCompareA}
+            />
+            <PopupSelect
+              label="Программа B"
+              value={bProgram.meta.id}
+              options={compareOptions}
+              onChange={pickCompareB}
+            />
+          </div>
+          <ProgramCompare a={sideA} b={sideB} onSwap={aProgram.meta.id !== bProgram.meta.id ? handleSwap : undefined} />
+        </section>
+      )}
     </div>
   );
 };

@@ -1,19 +1,23 @@
 /**
  * report-photo-store.test.ts — фото прогресса отчёта в IndexedDB-контракте:
  * memory-фолбэк в тестах, валидация/лимит 4, read-back-ошибка при молчаливой
- * потере, снимок/восстановление, одноразовая миграция легаси he_progress_photos.
+ * потере, снимок/восстановление, одноразовая миграция легаси he_progress_photos,
+ * честное поведение без IndexedDB (production-режим 'no-idb').
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   _setReportPhotoWriteModeForTests,
+  clearAllReportPhotos,
   clearReportPhotos,
   getReportPhotosSnapshot,
+  isReportPhotoMemoryBackend,
   loadReportPhotosWithMigration,
   readReportPhotos,
   reportPhotoDbNameFor,
   reportPhotosMemoryStore,
   restoreReportPhotos,
   saveReportPhotos,
+  saveReportPhotosFor,
 } from '../report-photo-store';
 import { currentSpaceId } from '../../core/data-space';
 
@@ -104,6 +108,57 @@ describe('report-photo-store', () => {
     localStorage.setItem('he_progress_photos', JSON.stringify([{ date: 'x', dataUrl: 'bad' }]));
     const still = await loadReportPhotosWithMigration();
     expect(still).toHaveLength(1);
+    expect(localStorage.getItem('he_progress_photos')).toBeNull();
+  });
+
+  it('в VITEST по умолчанию (режим ok) включён memory-backend', () => {
+    expect(isReportPhotoMemoryBackend()).toBe(true);
+  });
+});
+
+describe('report-photo-store без IndexedDB (production, режим no-idb)', () => {
+  it('память не используется, запись фото отклоняется честной ошибкой', async () => {
+    _setReportPhotoWriteModeForTests('no-idb');
+    expect(isReportPhotoMemoryBackend()).toBe(false);
+
+    await expect(saveReportPhotos([photo(1)])).rejects.toThrow('Хранилище фото отчётов недоступно: IndexedDB выключен');
+    await expect(saveReportPhotosFor(currentSpaceId(), [photo(1)])).rejects.toThrow(/IndexedDB выключен/);
+    await expect(restoreReportPhotos([photo(1)])).rejects.toThrow(/IndexedDB выключен/);
+    expect(reportPhotosMemoryStore.size).toBe(0);
+  });
+
+  it('чтение и снимок отдают [], память не используется', async () => {
+    reportPhotosMemoryStore.set(currentSpaceId(), { photos: [photo(9)], updatedAt: 1 });
+    _setReportPhotoWriteModeForTests('no-idb');
+
+    expect(isReportPhotoMemoryBackend()).toBe(false);
+    expect(await readReportPhotos()).toEqual([]);
+    expect(await getReportPhotosSnapshot(currentSpaceId())).toEqual([]);
+  });
+
+  it('миграция возвращает легаси-фото и не удаляет ключ, если запись не удалась', async () => {
+    const legacy = [photo(1), photo(2)];
+    localStorage.setItem('he_progress_photos', JSON.stringify(legacy));
+    _setReportPhotoWriteModeForTests('no-idb');
+
+    const migrated = await loadReportPhotosWithMigration();
+    expect(migrated.map((p) => p.dataUrl)).toEqual(legacy.map((p) => p.dataUrl));
+    expect(reportPhotosMemoryStore.size).toBe(0);
+
+    const raw = localStorage.getItem('he_progress_photos');
+    expect(raw).not.toBeNull();
+    expect(JSON.parse(raw as string)).toHaveLength(2);
+  });
+
+  it('очистка не бросает и убирает легаси-ключ', async () => {
+    _setReportPhotoWriteModeForTests('no-idb');
+
+    localStorage.setItem('he_progress_photos', JSON.stringify([photo(1)]));
+    await expect(clearAllReportPhotos(currentSpaceId())).resolves.toBeUndefined();
+    expect(localStorage.getItem('he_progress_photos')).toBeNull();
+
+    localStorage.setItem('he_progress_photos', JSON.stringify([photo(1)]));
+    await expect(clearReportPhotos()).resolves.toBeUndefined();
     expect(localStorage.getItem('he_progress_photos')).toBeNull();
   });
 });

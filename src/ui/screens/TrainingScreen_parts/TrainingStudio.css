@@ -1085,3 +1085,803 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Токены светлой темы для сигнальных цветов студий ─────────────────────
+   В light-теме --info (#1e90ff) и --danger (#dc2626) слишком светлые для
+   белого текста primary-кнопок и тегов (контраст 2.99:1 / 4.36:1). Берём
+   более тёмные оттенки — контраст с var(--ts-canvas) ≥ 5:1. */
+[data-theme='light'] .tstudio[data-studio='recovery'],
+[data-apk-theme='light'] .tstudio[data-studio='recovery'] {
+  --ts-signal: #0b63c5;
+  --ts-signal-soft: rgba(11, 99, 197, 0.12);
+}
+[data-theme='light'] .tstudio[data-studio='joints'],
+[data-apk-theme='light'] .tstudio[data-studio='joints'] {
+  --ts-signal: #b91c1c;
+  --ts-signal-soft: rgba(185, 28, 28, 0.12);
+}
+
+/* Светлая тема: легаси-виджеты читают семантические токены (var(--info) и т.п.)
+   как цвет текста/фона на белом — в светлой теме берём контрастные оттенки
+   только внутри студий (глобальные токены приложения не меняются). */
+[data-theme='light'] .tstudio,
+[data-apk-theme='light'] .tstudio {
+  --info: #1d4ed8;
+  --success: #166534;
+  --warning: #92400e;
+  --danger: #b91c1c;
+  --info-soft: rgba(29, 78, 216, 0.12);
+  --accent-soft: rgba(0, 107, 69, 0.12);
+  --warning-soft: rgba(180, 83, 9, 0.12);
+  --danger-soft: rgba(185, 28, 28, 0.12);
+}
+
+/* Таймлайн периодизации (legacy inline <style>): белый/idle-текст на светлой теме. */
+[data-theme='light'] .tstudio .periodization-designer .pd-seg-btn.idle,
+[data-apk-theme='light'] .tstudio .periodization-designer .pd-seg-btn.idle,
+[data-theme='light'] .tstudio .periodization-designer .pd-week-cell,
+[data-apk-theme='light'] .tstudio .periodization-designer .pd-week-cell {
+  color: var(--ts-text) !important;
+}
+
+/* ── Light-theme мост для легаси-виджетов (inline-цвета под тёмную тему) ───
+   Легаси-калькуляторы красят текст inline `color: #fff` / неоновыми
+   акцентами — в светлой теме это нечитаемо. Перекрашиваем по атрибуту style
+   (без правки легаси-логики); в тёмной теме правила не действуют. */
+[data-theme='light'] .tstudio :is([style^='color: rgba(255, 255, 255, 0.'], [style*='; color: rgba(255, 255, 255, 0.']),
+[data-apk-theme='light']
+  .tstudio
+  :is([style^='color: rgba(255, 255, 255, 0.'], [style*='; color: rgba(255, 255, 255, 0.']) {
+  color: var(--ts-dim) !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(255, 255, 255)'],
+    [style*='; color: rgb(255, 255, 255)'],
+    [style^='color: rgb(254, 254, 255)'],
+    [style*='; color: rgb(254, 254, 255)'],
+    [style^='color: rgb(248, 250, 252)'],
+    [style*='; color: rgb(248, 250, 252)'],
+    [style^='color: rgb(244, 247, 255)'],
+    [style*='; color: rgb(244, 247, 255)'],
+    [style^='color: rgb(238, 235, 231)'],
+    [style*='; color: rgb(238, 235, 231)'],
+    [style^='color: rgb(226, 232, 240)'],
+    [style*='; color: rgb(226, 232, 240)'],
+    [style^='color: white'],
+    [style*='; color: white']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(255, 255, 255)'],
+    [style*='; color: rgb(255, 255, 255)'],
+    [style^='color: rgb(254, 254, 255)'],
+    [style*='; color: rgb(254, 254, 255)'],
+    [style^='color: rgb(248, 250, 252)'],
+    [style*='; color: rgb(248, 250, 252)'],
+    [style^='color: rgb(244, 247, 255)'],
+    [style*='; color: rgb(244, 247, 255)'],
+    [style^='color: rgb(238, 235, 231)'],
+    [style*='; color: rgb(238, 235, 231)'],
+    [style^='color: rgb(226, 232, 240)'],
+    [style*='; color: rgb(226, 232, 240)'],
+    [style^='color: white'],
+    [style*='; color: white']
+  ) {
+  color: var(--ts-text) !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(0, 230, 138)'],
+    [style*='; color: rgb(0, 230, 138)'],
+    [style^='color: rgb(0, 179, 107)'],
+    [style*='; color: rgb(0, 179, 107)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(0, 230, 138)'],
+    [style*='; color: rgb(0, 230, 138)'],
+    [style^='color: rgb(0, 179, 107)'],
+    [style*='; color: rgb(0, 179, 107)']
+  ) {
+  color: var(--accent, #006b45) !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(34, 197, 94)'],
+    [style*='; color: rgb(34, 197, 94)'],
+    [style^='color: rgb(64, 205, 116)'],
+    [style*='; color: rgb(64, 205, 116)'],
+    [style^='color: rgb(46, 213, 115)'],
+    [style*='; color: rgb(46, 213, 115)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(34, 197, 94)'],
+    [style*='; color: rgb(34, 197, 94)'],
+    [style^='color: rgb(64, 205, 116)'],
+    [style*='; color: rgb(64, 205, 116)'],
+    [style^='color: rgb(46, 213, 115)'],
+    [style*='; color: rgb(46, 213, 115)']
+  ) {
+  color: #166534 !important;
+}
+[data-theme='light'] .tstudio :is([style^='color: rgb(132, 204, 22)'], [style*='; color: rgb(132, 204, 22)']),
+[data-apk-theme='light'] .tstudio :is([style^='color: rgb(132, 204, 22)'], [style*='; color: rgb(132, 204, 22)']) {
+  color: #3f6212 !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(96, 165, 250)'],
+    [style*='; color: rgb(96, 165, 250)'],
+    [style^='color: rgb(59, 130, 246)'],
+    [style*='; color: rgb(59, 130, 246)'],
+    [style^='color: rgb(30, 144, 255)'],
+    [style*='; color: rgb(30, 144, 255)'],
+    [style^='color: rgb(56, 189, 248)'],
+    [style*='; color: rgb(56, 189, 248)'],
+    [style^='color: rgb(125, 211, 252)'],
+    [style*='; color: rgb(125, 211, 252)'],
+    [style^='color: rgb(14, 165, 233)'],
+    [style*='; color: rgb(14, 165, 233)'],
+    [style^='color: rgb(147, 197, 253)'],
+    [style*='; color: rgb(147, 197, 253)'],
+    [style^='color: rgb(37, 99, 235)'],
+    [style*='; color: rgb(37, 99, 235)'],
+    [style^='color: rgb(123, 126, 232)'],
+    [style*='; color: rgb(123, 126, 232)'],
+    [style^='color: rgb(76, 123, 227)'],
+    [style*='; color: rgb(76, 123, 227)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(96, 165, 250)'],
+    [style*='; color: rgb(96, 165, 250)'],
+    [style^='color: rgb(59, 130, 246)'],
+    [style*='; color: rgb(59, 130, 246)'],
+    [style^='color: rgb(30, 144, 255)'],
+    [style*='; color: rgb(30, 144, 255)'],
+    [style^='color: rgb(56, 189, 248)'],
+    [style*='; color: rgb(56, 189, 248)'],
+    [style^='color: rgb(125, 211, 252)'],
+    [style*='; color: rgb(125, 211, 252)'],
+    [style^='color: rgb(14, 165, 233)'],
+    [style*='; color: rgb(14, 165, 233)'],
+    [style^='color: rgb(147, 197, 253)'],
+    [style*='; color: rgb(147, 197, 253)'],
+    [style^='color: rgb(37, 99, 235)'],
+    [style*='; color: rgb(37, 99, 235)'],
+    [style^='color: rgb(123, 126, 232)'],
+    [style*='; color: rgb(123, 126, 232)'],
+    [style^='color: rgb(76, 123, 227)'],
+    [style*='; color: rgb(76, 123, 227)']
+  ) {
+  color: #1d4ed8 !important;
+}
+[data-theme='light'] .tstudio :is([style^='color: rgb(99, 102, 241)'], [style*='; color: rgb(99, 102, 241)']),
+[data-apk-theme='light'] .tstudio :is([style^='color: rgb(99, 102, 241)'], [style*='; color: rgb(99, 102, 241)']) {
+  color: #4338ca !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(168, 85, 247)'],
+    [style*='; color: rgb(168, 85, 247)'],
+    [style^='color: rgb(167, 139, 250)'],
+    [style*='; color: rgb(167, 139, 250)'],
+    [style^='color: rgb(139, 92, 246)'],
+    [style*='; color: rgb(139, 92, 246)'],
+    [style^='color: rgb(192, 132, 252)'],
+    [style*='; color: rgb(192, 132, 252)'],
+    [style^='color: rgb(196, 181, 253)'],
+    [style*='; color: rgb(196, 181, 253)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(168, 85, 247)'],
+    [style*='; color: rgb(168, 85, 247)'],
+    [style^='color: rgb(167, 139, 250)'],
+    [style*='; color: rgb(167, 139, 250)'],
+    [style^='color: rgb(139, 92, 246)'],
+    [style*='; color: rgb(139, 92, 246)'],
+    [style^='color: rgb(192, 132, 252)'],
+    [style*='; color: rgb(192, 132, 252)'],
+    [style^='color: rgb(196, 181, 253)'],
+    [style*='; color: rgb(196, 181, 253)']
+  ) {
+  color: #6d28d9 !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(239, 68, 68)'],
+    [style*='; color: rgb(239, 68, 68)'],
+    [style^='color: rgb(255, 71, 87)'],
+    [style*='; color: rgb(255, 71, 87)'],
+    [style^='color: rgb(255, 69, 58)'],
+    [style*='; color: rgb(255, 69, 58)'],
+    [style^='color: rgb(220, 38, 38)'],
+    [style*='; color: rgb(220, 38, 38)'],
+    [style^='color: rgb(239, 68, 98)'],
+    [style*='; color: rgb(239, 68, 98)'],
+    [style^='color: rgb(244, 63, 94)'],
+    [style*='; color: rgb(244, 63, 94)'],
+    [style^='color: rgb(248, 113, 113)'],
+    [style*='; color: rgb(248, 113, 113)'],
+    [style^='color: rgb(252, 165, 165)'],
+    [style*='; color: rgb(252, 165, 165)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(239, 68, 68)'],
+    [style*='; color: rgb(239, 68, 68)'],
+    [style^='color: rgb(255, 71, 87)'],
+    [style*='; color: rgb(255, 71, 87)'],
+    [style^='color: rgb(255, 69, 58)'],
+    [style*='; color: rgb(255, 69, 58)'],
+    [style^='color: rgb(220, 38, 38)'],
+    [style*='; color: rgb(220, 38, 38)'],
+    [style^='color: rgb(239, 68, 98)'],
+    [style*='; color: rgb(239, 68, 98)'],
+    [style^='color: rgb(244, 63, 94)'],
+    [style*='; color: rgb(244, 63, 94)'],
+    [style^='color: rgb(248, 113, 113)'],
+    [style*='; color: rgb(248, 113, 113)'],
+    [style^='color: rgb(252, 165, 165)'],
+    [style*='; color: rgb(252, 165, 165)']
+  ) {
+  color: #991b1b !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(245, 158, 11)'],
+    [style*='; color: rgb(245, 158, 11)'],
+    [style^='color: rgb(255, 165, 2)'],
+    [style*='; color: rgb(255, 165, 2)'],
+    [style^='color: rgb(249, 115, 22)'],
+    [style*='; color: rgb(249, 115, 22)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(245, 158, 11)'],
+    [style*='; color: rgb(245, 158, 11)'],
+    [style^='color: rgb(255, 165, 2)'],
+    [style*='; color: rgb(255, 165, 2)'],
+    [style^='color: rgb(249, 115, 22)'],
+    [style*='; color: rgb(249, 115, 22)']
+  ) {
+  color: #9a3412 !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(234, 179, 8)'],
+    [style*='; color: rgb(234, 179, 8)'],
+    [style^='color: rgb(250, 204, 21)'],
+    [style*='; color: rgb(250, 204, 21)'],
+    [style^='color: rgb(251, 191, 36)'],
+    [style*='; color: rgb(251, 191, 36)'],
+    [style^='color: rgb(253, 230, 138)'],
+    [style*='; color: rgb(253, 230, 138)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(234, 179, 8)'],
+    [style*='; color: rgb(234, 179, 8)'],
+    [style^='color: rgb(250, 204, 21)'],
+    [style*='; color: rgb(250, 204, 21)'],
+    [style^='color: rgb(251, 191, 36)'],
+    [style*='; color: rgb(251, 191, 36)'],
+    [style^='color: rgb(253, 230, 138)'],
+    [style*='; color: rgb(253, 230, 138)']
+  ) {
+  color: #854d0e !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(148, 163, 184)'],
+    [style*='; color: rgb(148, 163, 184)'],
+    [style^='color: rgb(203, 213, 225)'],
+    [style*='; color: rgb(203, 213, 225)'],
+    [style^='color: rgb(100, 116, 139)'],
+    [style*='; color: rgb(100, 116, 139)'],
+    [style^='color: rgb(161, 161, 170)'],
+    [style*='; color: rgb(161, 161, 170)'],
+    [style^='color: rgb(107, 114, 128)'],
+    [style*='; color: rgb(107, 114, 128)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(148, 163, 184)'],
+    [style*='; color: rgb(148, 163, 184)'],
+    [style^='color: rgb(203, 213, 225)'],
+    [style*='; color: rgb(203, 213, 225)'],
+    [style^='color: rgb(100, 116, 139)'],
+    [style*='; color: rgb(100, 116, 139)'],
+    [style^='color: rgb(161, 161, 170)'],
+    [style*='; color: rgb(161, 161, 170)'],
+    [style^='color: rgb(107, 114, 128)'],
+    [style*='; color: rgb(107, 114, 128)']
+  ) {
+  color: #475569 !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(34, 211, 238)'],
+    [style*='; color: rgb(34, 211, 238)'],
+    [style^='color: rgb(0, 212, 212)'],
+    [style*='; color: rgb(0, 212, 212)'],
+    [style^='color: rgb(6, 182, 212)'],
+    [style*='; color: rgb(6, 182, 212)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: rgb(34, 211, 238)'],
+    [style*='; color: rgb(34, 211, 238)'],
+    [style^='color: rgb(0, 212, 212)'],
+    [style*='; color: rgb(0, 212, 212)'],
+    [style^='color: rgb(6, 182, 212)'],
+    [style*='; color: rgb(6, 182, 212)']
+  ) {
+  color: #0e7490 !important;
+}
+
+/* ── Тёмная/AMOLED-тема: подъём контраста неоновых легаси-цветов ──────────
+   Правила ограничены тёмной/AMOLED-темой: без :root:not(...) они применялись
+   и в светлой теме (нет более специфичного light-правила) и перебивали его. */
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is(
+    [style^='color: rgb(168, 85, 247)'],
+    [style*='; color: rgb(168, 85, 247)'],
+    [style^='color: rgb(139, 92, 246)'],
+    [style*='; color: rgb(139, 92, 246)']
+  ) {
+  color: #c084fc !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is([style^='color: rgb(99, 102, 241)'], [style*='; color: rgb(99, 102, 241)']) {
+  color: #a5b4fc !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is(
+    [style^='color: rgb(59, 130, 246)'],
+    [style*='; color: rgb(59, 130, 246)'],
+    [style^='color: rgb(30, 144, 255)'],
+    [style*='; color: rgb(30, 144, 255)'],
+    [style^='color: rgb(37, 99, 235)'],
+    [style*='; color: rgb(37, 99, 235)']
+  ) {
+  color: #60a5fa !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is([style^='color: rgb(239, 68, 68)'], [style*='; color: rgb(239, 68, 68)']) {
+  color: #f87171 !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is([style^='color: rgb(234, 179, 8)'], [style*='; color: rgb(234, 179, 8)']) {
+  color: #facc15 !important;
+}
+/* Тёмная/AMOLED: светлые фоны легаси-кнопок с белым текстом (белый на #ff4757,
+   #a78bfa, #3b82f6 не дотягивает до 4.5:1) — затемняем фон. */
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is(
+    [style^='background: rgb(255, 71, 87)'],
+    [style*='; background: rgb(255, 71, 87)'],
+    [style^='background: rgb(244, 63, 94)'],
+    [style*='; background: rgb(244, 63, 94)']
+  ) {
+  background: #b91c1c !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is([style^='background: rgb(167, 139, 250)'], [style*='; background: rgb(167, 139, 250)']) {
+  background: #6d28d9 !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is([style^='background: rgb(59, 130, 246)'], [style*='; background: rgb(59, 130, 246)']) {
+  background: #1d4ed8 !important;
+}
+/* Светлая тема: те же фоны и синий --info-фон — тёмный оттенок для белого текста. */
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='background: rgb(255, 71, 87)'],
+    [style*='; background: rgb(255, 71, 87)'],
+    [style^='background: rgb(244, 63, 94)'],
+    [style*='; background: rgb(244, 63, 94)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='background: rgb(255, 71, 87)'],
+    [style*='; background: rgb(255, 71, 87)'],
+    [style^='background: rgb(244, 63, 94)'],
+    [style*='; background: rgb(244, 63, 94)']
+  ) {
+  background: #b91c1c !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='background: rgb(167, 139, 250)'],
+    [style*='; background: rgb(167, 139, 250)'],
+    [style^='background: rgb(59, 130, 246)'],
+    [style*='; background: rgb(59, 130, 246)'],
+    [style^='background: rgb(30, 144, 255)'],
+    [style*='; background: rgb(30, 144, 255)'],
+    [style^='background: rgb(37, 99, 235)'],
+    [style*='; background: rgb(37, 99, 235)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='background: rgb(167, 139, 250)'],
+    [style*='; background: rgb(167, 139, 250)'],
+    [style^='background: rgb(59, 130, 246)'],
+    [style*='; background: rgb(59, 130, 246)'],
+    [style^='background: rgb(30, 144, 255)'],
+    [style*='; background: rgb(30, 144, 255)'],
+    [style^='background: rgb(37, 99, 235)'],
+    [style*='; background: rgb(37, 99, 235)']
+  ) {
+  background: #1d4ed8 !important;
+}
+
+/* Светлая тема: тёмные inline-поверхности легаси (карточки/инпуты/поповы
+   #18181b, rgba(24,24,27,*), #1a1a1f, #14151a) заменяем на светлую surface —
+   иначе перекрашенный в --ts-text текст остаётся на тёмном фоне. */
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='background: rgb(24, 24, 27)'],
+    [style*='; background: rgb(24, 24, 27)'],
+    [style^='background: rgba(24, 24, 27,'],
+    [style*='; background: rgba(24, 24, 27,'],
+    [style^='background: rgb(26, 26, 31)'],
+    [style*='; background: rgb(26, 26, 31)'],
+    [style^='background: rgb(20, 21, 26)'],
+    [style*='; background: rgb(20, 21, 26)'],
+    [style^='background: rgba(20, 21, 26,'],
+    [style*='; background: rgba(20, 21, 26,']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='background: rgb(24, 24, 27)'],
+    [style*='; background: rgb(24, 24, 27)'],
+    [style^='background: rgba(24, 24, 27,'],
+    [style*='; background: rgba(24, 24, 27,'],
+    [style^='background: rgb(26, 26, 31)'],
+    [style*='; background: rgb(26, 26, 31)'],
+    [style^='background: rgb(20, 21, 26)'],
+    [style*='; background: rgb(20, 21, 26)'],
+    [style^='background: rgba(20, 21, 26,'],
+    [style*='; background: rgba(20, 21, 26,']
+  ) {
+  background: var(--ts-surface) !important;
+}
+
+/* ── Light-theme: заголовки студий без неонового градиента ───────────────────────────
+   Глобальные .training-screen h1/h2 красят текст градиентом #00e68a→#38bdf8
+   (background-clip: text) — в светлой теме это 1.53:1 на светлом фоне.
+   Внутри студий в light-теме заголовки — плоский тёмный акцент. */
+[data-theme='light'] .tstudio :is(h1, h2),
+[data-apk-theme='light'] .tstudio :is(h1, h2) {
+  background-image: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--accent, #006b45) !important;
+}
+
+/* Тёмная/AMOLED и светлая: на затемнённых фонах (см. выше) текст белый —
+   иначе чёрный текст на #1d4ed8 даёт 3.13:1. Плюс плоские кнопки #7c3aed:
+   белый текст держим и после light-перекраски в --ts-text. */
+.tstudio
+  :is(
+    [style^='background: rgb(255, 71, 87)'],
+    [style*='; background: rgb(255, 71, 87)'],
+    [style^='background: rgb(244, 63, 94)'],
+    [style*='; background: rgb(244, 63, 94)'],
+    [style^='background: rgb(167, 139, 250)'],
+    [style*='; background: rgb(167, 139, 250)'],
+    [style^='background: rgb(59, 130, 246)'],
+    [style*='; background: rgb(59, 130, 246)'],
+    [style^='background: rgb(37, 99, 235)'],
+    [style*='; background: rgb(37, 99, 235)'],
+    [style^='background: rgb(124, 58, 237)'],
+    [style*='; background: rgb(124, 58, 237)']
+  ) {
+  color: #ffffff !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='background: rgb(255, 71, 87)'],
+    [style*='; background: rgb(255, 71, 87)'],
+    [style^='background: rgb(244, 63, 94)'],
+    [style*='; background: rgb(244, 63, 94)'],
+    [style^='background: rgb(167, 139, 250)'],
+    [style*='; background: rgb(167, 139, 250)'],
+    [style^='background: rgb(59, 130, 246)'],
+    [style*='; background: rgb(59, 130, 246)'],
+    [style^='background: rgb(37, 99, 235)'],
+    [style*='; background: rgb(37, 99, 235)'],
+    [style^='background: rgb(124, 58, 237)'],
+    [style*='; background: rgb(124, 58, 237)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='background: rgb(255, 71, 87)'],
+    [style*='; background: rgb(255, 71, 87)'],
+    [style^='background: rgb(244, 63, 94)'],
+    [style*='; background: rgb(244, 63, 94)'],
+    [style^='background: rgb(167, 139, 250)'],
+    [style*='; background: rgb(167, 139, 250)'],
+    [style^='background: rgb(59, 130, 246)'],
+    [style*='; background: rgb(59, 130, 246)'],
+    [style^='background: rgb(37, 99, 235)'],
+    [style*='; background: rgb(37, 99, 235)'],
+    [style^='background: rgb(124, 58, 237)'],
+    [style*='; background: rgb(124, 58, 237)']
+  ) {
+  color: #ffffff !important;
+}
+
+/* Легаси-кнопки на var(--danger)/var(--accent-purple) с цветом var(--text):
+   в тёмной теме --danger (#ff4757) и --accent-purple (#a78bfa) со светлым
+   текстом не дотягивают до 4.5:1 — затемняем фон и держим белый текст.
+   Точные префиксы `--danger,`/`--danger)` не задевают `--danger-soft`. */
+.tstudio
+  :is(
+    [style^='background: var(--danger,'],
+    [style*='; background: var(--danger,'],
+    [style^='background: var(--danger)'],
+    [style*='; background: var(--danger)']
+  )
+  :is(
+    [style^='color: var(--text,'],
+    [style*='; color: var(--text,'],
+    [style^='color: var(--text)'],
+    [style*='; color: var(--text)']
+  ) {
+  background: #b91c1c !important;
+  color: #ffffff !important;
+}
+.tstudio
+  :is(
+    [style^='background: var(--accent-purple,'],
+    [style*='; background: var(--accent-purple,'],
+    [style^='background: var(--accent-purple)'],
+    [style*='; background: var(--accent-purple)']
+  )
+  :is(
+    [style^='color: var(--text,'],
+    [style*='; color: var(--text,'],
+    [style^='color: var(--text)'],
+    [style*='; color: var(--text)']
+  ) {
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+}
+/* Легаси-кнопки, где background и color стоят на одном элементе (а не на
+   вложенном): те же тёмные фоны и белый текст, что в правилах выше. */
+.tstudio
+  :is(
+    [style*='background: var(--danger,'][style*='color: var(--text'],
+    [style*='background: var(--danger)'][style*='color: var(--text']
+  ) {
+  background: #b91c1c !important;
+  color: #ffffff !important;
+}
+.tstudio
+  :is(
+    [style*='background: var(--accent-purple,'][style*='color: var(--text'],
+    [style*='background: var(--accent-purple)'][style*='color: var(--text']
+  ) {
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+}
+
+/* ── Light-theme: белый текст на тёмных фонах-сигналах легаси ──────────────
+   Легаси-кнопки и полосы темпа ставят background: var(--ts-signal, ...) /
+   var(--info|--success|--warning, ...) и красят текст в чёрный; в светлой
+   теме токены затемнены, поэтому белый текст держит ≥4.5:1 на каждом. */
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='background: var(--ts-signal,'],
+    [style*='; background: var(--ts-signal,'],
+    [style^='background: var(--warning,'],
+    [style*='; background: var(--warning,'],
+    [style^='background: var(--info,'],
+    [style*='; background: var(--info,'],
+    [style^='background: var(--success,'],
+    [style*='; background: var(--success,'],
+    [style^='background: rgb(22, 101, 52)'],
+    [style*='; background: rgb(22, 101, 52)'],
+    [style^='background: rgb(29, 78, 216)'],
+    [style*='; background: rgb(29, 78, 216)'],
+    [style^='background: rgb(180, 83, 9)'],
+    [style*='; background: rgb(180, 83, 9)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='background: var(--ts-signal,'],
+    [style*='; background: var(--ts-signal,'],
+    [style^='background: var(--warning,'],
+    [style*='; background: var(--warning,'],
+    [style^='background: var(--info,'],
+    [style*='; background: var(--info,'],
+    [style^='background: var(--success,'],
+    [style*='; background: var(--success,'],
+    [style^='background: rgb(22, 101, 52)'],
+    [style*='; background: rgb(22, 101, 52)'],
+    [style^='background: rgb(29, 78, 216)'],
+    [style*='; background: rgb(29, 78, 216)'],
+    [style^='background: rgb(180, 83, 9)'],
+    [style*='; background: rgb(180, 83, 9)']
+  ) {
+  color: #ffffff !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='background: var(--ts-signal,'],
+    [style*='; background: var(--ts-signal,'],
+    [style^='background: var(--warning,'],
+    [style*='; background: var(--warning,'],
+    [style^='background: var(--info,'],
+    [style*='; background: var(--info,'],
+    [style^='background: var(--success,'],
+    [style*='; background: var(--success,'],
+    [style^='background: rgb(22, 101, 52)'],
+    [style*='; background: rgb(22, 101, 52)'],
+    [style^='background: rgb(29, 78, 216)'],
+    [style*='; background: rgb(29, 78, 216)'],
+    [style^='background: rgb(180, 83, 9)'],
+    [style*='; background: rgb(180, 83, 9)']
+  )
+  > *,
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='background: var(--ts-signal,'],
+    [style*='; background: var(--ts-signal,'],
+    [style^='background: var(--warning,'],
+    [style*='; background: var(--warning,'],
+    [style^='background: var(--info,'],
+    [style*='; background: var(--info,'],
+    [style^='background: var(--success,'],
+    [style*='; background: var(--success,'],
+    [style^='background: rgb(22, 101, 52)'],
+    [style*='; background: rgb(22, 101, 52)'],
+    [style^='background: rgb(29, 78, 216)'],
+    [style*='; background: rgb(29, 78, 216)'],
+    [style^='background: rgb(180, 83, 9)'],
+    [style*='; background: rgb(180, 83, 9)']
+  )
+  > * {
+  color: #ffffff !important;
+}
+
+/* ── Light-theme: легаси-акценты (rgba/var), не знающие светлой палитры ──── */
+[data-theme='light'] .tstudio :is([style^='color: rgba(34, 197, 94,'], [style*='; color: rgba(34, 197, 94,']),
+[data-apk-theme='light'] .tstudio :is([style^='color: rgba(34, 197, 94,'], [style*='; color: rgba(34, 197, 94,']) {
+  color: #166534 !important;
+}
+[data-theme='light'] .tstudio :is([style^='color: rgb(236, 72, 153)'], [style*='; color: rgb(236, 72, 153)']),
+[data-apk-theme='light'] .tstudio :is([style^='color: rgb(236, 72, 153)'], [style*='; color: rgb(236, 72, 153)']) {
+  color: #be185d !important;
+}
+[data-theme='light'] .tstudio :is([style^='color: rgb(163, 230, 53)'], [style*='; color: rgb(163, 230, 53)']),
+[data-apk-theme='light'] .tstudio :is([style^='color: rgb(163, 230, 53)'], [style*='; color: rgb(163, 230, 53)']) {
+  color: #4d7c0f !important;
+}
+[data-theme='light'] .tstudio :is([style^='color: rgba(99, 102, 241,'], [style*='; color: rgba(99, 102, 241,']),
+[data-apk-theme='light'] .tstudio :is([style^='color: rgba(99, 102, 241,'], [style*='; color: rgba(99, 102, 241,']) {
+  color: #3730a3 !important;
+}
+[data-theme='light'] .tstudio :is([style^='color: rgba(37, 99, 235,'], [style*='; color: rgba(37, 99, 235,']),
+[data-apk-theme='light'] .tstudio :is([style^='color: rgba(37, 99, 235,'], [style*='; color: rgba(37, 99, 235,']) {
+  color: #1e40af !important;
+}
+[data-theme='light']
+  .tstudio
+  :is(
+    [style^='color: var(--accent-purple,'],
+    [style*='; color: var(--accent-purple,'],
+    [style^='color: var(--accent-purple)'],
+    [style*='; color: var(--accent-purple)']
+  ),
+[data-apk-theme='light']
+  .tstudio
+  :is(
+    [style^='color: var(--accent-purple,'],
+    [style*='; color: var(--accent-purple,'],
+    [style^='color: var(--accent-purple)'],
+    [style*='; color: var(--accent-purple)']
+  ) {
+  color: #6d28d9 !important;
+}
+
+/* Light-theme: токены «Метаболики»/«Белка-почек» внутри студий — на ступень
+   темнее, чтобы 9–12px текст на тонированных подложках держал 4.5:1 (палитра
+   в styles.css не меняется — там свои проверки). */
+html[data-theme='light'] .tstudio :is(.nut-metabolic, .pk-panel),
+html[data-apk-theme='light'] .tstudio :is(.nut-metabolic, .pk-panel) {
+  --mh-success: #166534;
+  --mh-warning: #92400e;
+}
+
+/* ── Тёмная/AMOLED: контраст легаси-текста внутри студий ─────────────────── */
+:root:not([data-theme='light']):not([data-apk-theme='light']) .tstudio {
+  --info: #4da3ff;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is(.nut-metabolic, .pk-panel, .mh-popupoverlay, .pl-popupoverlay)
+  :is([style^='color: rgba(var(--mh-text-rgb)'], [style*='; color: rgba(var(--mh-text-rgb)']) {
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is([style^='color: rgb(107, 114, 128)'], [style*='; color: rgb(107, 114, 128)']) {
+  color: #9ca3af !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is(
+    [style^='color: rgb(244, 63, 94)'],
+    [style*='; color: rgb(244, 63, 94)'],
+    [style^='color: var(--mh-rose,'],
+    [style*='; color: var(--mh-rose,'],
+    [style^='color: var(--mh-rose)'],
+    [style*='; color: var(--mh-rose)']
+  ) {
+  color: #fb7185 !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is(
+    [style^='color: var(--mh-violet-strong,'],
+    [style*='; color: var(--mh-violet-strong,'],
+    [style^='color: var(--mh-violet-strong)'],
+    [style*='; color: var(--mh-violet-strong)']
+  ) {
+  color: #a78bfa !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is([style^='color: rgba(99, 102, 241,'], [style*='; color: rgba(99, 102, 241,']) {
+  color: #a5b4fc !important;
+}
+:root:not([data-theme='light']):not([data-apk-theme='light'])
+  .tstudio
+  :is([style^='color: rgba(37, 99, 235,'], [style*='; color: rgba(37, 99, 235,']) {
+  color: #60a5fa !important;
+}

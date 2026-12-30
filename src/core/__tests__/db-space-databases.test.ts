@@ -23,6 +23,8 @@ import {
 } from '../db';
 import { PL_SET_VIDEO_DB_NAME } from '../pl-set-video-store';
 import { weightPhotoDbNameFor } from '../../engines/weight-photo-store';
+import { studioPhotoDbNameFor } from '../../engines/studios/photo-store';
+import { reportPhotoDbNameFor } from '../../engines/report-photo-store';
 import {
   _resetDataSpaceCache,
   athleteSpaceId,
@@ -62,7 +64,12 @@ describe('удаление баз пространств', () => {
     const sid = athleteSpaceId('a1');
     await deleteSpaceDatabases(['home', sid]);
     // основная база + отдельная база фотографий веса: обе — его данные
-    expect(deletedNames()).toEqual([dbNameFor(sid), weightPhotoDbNameFor(sid)]);
+    expect(deletedNames()).toEqual([
+      dbNameFor(sid),
+      weightPhotoDbNameFor(sid),
+      studioPhotoDbNameFor(sid),
+      reportPhotoDbNameFor(sid),
+    ]);
     // удостоверимся, что имена действительно отличаются от домашних
     expect(dbNameFor(sid)).not.toBe(dbNameFor(HOME_SPACE_ID));
     expect(weightPhotoDbNameFor(sid)).not.toBe(weightPhotoDbNameFor(HOME_SPACE_ID));
@@ -85,16 +92,23 @@ describe('удаление баз пространств', () => {
     await deleteSpaceDatabases([sid]);
 
     expect(close).toHaveBeenCalled();
-    expect(deletedNames()).toEqual([dbNameFor(sid), weightPhotoDbNameFor(sid)]);
+    expect(deletedNames()).toEqual([
+      dbNameFor(sid),
+      weightPhotoDbNameFor(sid),
+      studioPhotoDbNameFor(sid),
+      reportPhotoDbNameFor(sid),
+    ]);
   });
 
-  it('ошибка удаления базы не превращается в отказ интерфейса', async () => {
+  it('синхронный сбой удаления базы не выдаётся за успех', async () => {
     (indexedDB.deleteDatabase as unknown as { mockImplementation: (fn: () => never) => void }).mockImplementation(
       () => {
         throw new Error('браузер запретил удаление');
       },
     );
-    await expect(deleteSpaceDatabases([athleteSpaceId('a1')])).resolves.toBeUndefined();
+    await expect(deleteSpaceDatabases([athleteSpaceId('a1')])).rejects.toThrow(
+      /Не удалось удалить базы.*браузер запретил удаление/,
+    );
   });
 });
 
@@ -107,7 +121,13 @@ describe('подсчёт записей в базе пространства', (
   type FakeCounts = Record<string, number>;
 
   /** Поддельный IndexedDB: `exists=false` ведёт себя как отсутствующая база. */
-  const stubIdb = (opts: { exists: boolean; counts?: FakeCounts; photoCount?: number }) => {
+  const stubIdb = (opts: {
+    exists: boolean;
+    counts?: FakeCounts;
+    photoCount?: number;
+    studioPhotoCount?: number;
+    reportPhotoCount?: number;
+  }) => {
     const log: string[] = [];
     const fake = {
       open(name: string) {
@@ -125,9 +145,17 @@ describe('подсчёт записей в базе пространства', (
             req.onupgradeneeded?.();
             return;
           }
-          // У фотографий веса своя база и свой стор — подделка их различает.
-          const isPhotos = name.startsWith('he_weight_photos_db');
-          const counts: FakeCounts = isPhotos ? { photos: opts.photoCount ?? 0 } : (opts.counts ?? {});
+          // У фото веса, студии и отчётов свои базы и свой стор — подделка их различает.
+          const isWeightPhotos = name.startsWith('he_weight_photos_db');
+          const isStudioPhotos = name.startsWith('he_studio_photos_db');
+          const isReportPhotos = name.startsWith('he_report_photos_db');
+          const counts: FakeCounts = isWeightPhotos
+            ? { photos: opts.photoCount ?? 0 }
+            : isStudioPhotos
+              ? { photos: opts.studioPhotoCount ?? 0 }
+              : isReportPhotos
+                ? { photos: opts.reportPhotoCount ?? 0 }
+                : (opts.counts ?? {});
           const tx: any = { oncomplete: null, onerror: null, onabort: null };
           tx.objectStore = (store: string) => ({
             count: () => {
@@ -164,11 +192,20 @@ describe('подсчёт записей в базе пространства', (
     await expect(spaceDbRecordCount('home')).resolves.toBe(316);
   });
 
-  it('считает и отдельную базу фотографий веса', async () => {
-    // Фото — тоже данные атлета, и они в другой базе: без них цифра удаления
+  it('считает и отдельные базы фото веса, студии и отчётов', async () => {
+    // Фото — тоже данные атлета, и они в других базах: без них цифра удаления
     // занижала бы объём (фото весят больше всего).
-    stubIdb({ exists: true, counts: { training_log: 300 }, photoCount: 7 });
-    await expect(spaceDbRecordCount(athleteSpaceId('a1'))).resolves.toBe(307);
+    const sid = athleteSpaceId('a1');
+    const log = stubIdb({
+      exists: true,
+      counts: { training_log: 300 },
+      photoCount: 7,
+      studioPhotoCount: 3,
+      reportPhotoCount: 2,
+    });
+    await expect(spaceDbRecordCount(sid)).resolves.toBe(312);
+    expect(log).toContain(`open:${studioPhotoDbNameFor(sid)}`);
+    expect(log).toContain(`open:${reportPhotoDbNameFor(sid)}`);
   });
 
   it('если базы нет — 0, и пустая база не создаётся', async () => {
@@ -396,12 +433,17 @@ describe('список баз на диске', () => {
   it('отдаёт пространства наших баз и не путает их с домашней или чужой', async () => {
     const a1 = athleteSpaceId('a1');
     const a2 = athleteSpaceId('a2');
+    const a3 = athleteSpaceId('a3');
     vi.stubGlobal('indexedDB', {
       ...indexedDB,
       databases: async () => [
         { name: 'HealthEngineDB_v3', version: 7 },
         { name: `HealthEngineDB_v3__${a1}`, version: 7 },
         { name: weightPhotoDbNameFor(a2), version: 1 },
+        { name: studioPhotoDbNameFor(a3), version: 1 },
+        { name: reportPhotoDbNameFor(a1), version: 1 },
+        { name: studioPhotoDbNameFor(HOME_SPACE_ID), version: 1 },
+        { name: reportPhotoDbNameFor(HOME_SPACE_ID), version: 1 },
         { name: 'SomeOtherAppDB', version: 1 },
         { name: 'he_weight_photos_db', version: 1 },
       ],
@@ -411,7 +453,7 @@ describe('список баз на диске', () => {
     const ids = await listSpaceDatabaseIds();
 
     expect(ids).not.toBeNull();
-    expect(ids!.sort()).toEqual([a1, a2].sort());
+    expect(ids!.sort()).toEqual([a1, a2, a3].sort());
   });
 
   it('если среда не умеет список баз — null, а не пустой список', async () => {
@@ -449,6 +491,10 @@ describe('полный сброс данных (deleteAllDatabasesSync)', () => 
     expect(names).toContain(dbNameFor(sid));
     expect(names).toContain(weightPhotoDbNameFor(HOME_SPACE_ID));
     expect(names).toContain(weightPhotoDbNameFor(sid));
+    expect(names).toContain(studioPhotoDbNameFor(HOME_SPACE_ID));
+    expect(names).toContain(studioPhotoDbNameFor(sid));
+    expect(names).toContain(reportPhotoDbNameFor(HOME_SPACE_ID));
+    expect(names).toContain(reportPhotoDbNameFor(sid));
     expect(names).toContain(PL_SET_VIDEO_DB_NAME);
     expect(names).toContain('he_note_media_db');
   });

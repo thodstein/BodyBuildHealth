@@ -472,13 +472,13 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
                 for (let j = 0; j < p.count; j++) {
                   xL -= w;
                   els.push(<rect key={`pl-${idx}-${j}`} x={xL} y={cy - 14} width={w} height={28} fill={plateColor(p.plate)} stroke="#fff" strokeWidth={0.5} rx={1} />);
-                  if (p.plate >= 5) els.push(<text key={`tx-${idx}-${j}`} x={xL + w / 2} y={cy + 2} textAnchor="middle" fill="#fff" fontSize={5} fontWeight={700}>{p.plate}</text>);
+                  if (p.plate >= 5) els.push(<text key={`tx-${idx}-${j}`} x={xL + w / 2} y={cy + 2} textAnchor="middle" fill="#fff" fontSize={9} fontWeight={700}>{p.plate}</text>);
                   xR += w;
                   els.push(<rect key={`pr-${idx}-${j}`} x={xR - w} y={cy - 14} width={w} height={28} fill={plateColor(p.plate)} stroke="#fff" strokeWidth={0.5} rx={1} />);
-                  if (p.plate >= 5) els.push(<text key={`txr-${idx}-${j}`} x={xR - w / 2} y={cy + 2} textAnchor="middle" fill="#fff" fontSize={5} fontWeight={700}>{p.plate}</text>);
+                  if (p.plate >= 5) els.push(<text key={`txr-${idx}-${j}`} x={xR - w / 2} y={cy + 2} textAnchor="middle" fill="#fff" fontSize={9} fontWeight={700}>{p.plate}</text>);
                 }
               });
-              els.push(<text key="bar-label" x={cx} y={58} textAnchor="middle" fill="#fff" fontSize={8}>Гриф {barWeight} {unitLabel} · {plates.totalPlates} × 2 = {plates.totalPlates * 2} блинов</text>);
+              els.push(<text key="bar-label" x={cx} y={58} textAnchor="middle" fill="#fff" fontSize={9}>Гриф {barWeight} {unitLabel} · {plates.totalPlates} × 2 = {plates.totalPlates * 2} блинов</text>);
               return els;
             })()}
           </svg>
