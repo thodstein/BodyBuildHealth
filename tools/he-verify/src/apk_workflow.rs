@@ -10,6 +10,183 @@ fn count_matches(re: &Regex, text: &str) -> usize {
     re.find_iter(text).count()
 }
 
+fn indent_of(line: &str) -> usize {
+    line.chars().take_while(|c| *c == ' ').count()
+}
+
+/// YAML-блок ключа `lines[key_idx]`: сам ключ и последующие строки с большим
+/// отступом (пустые строки и комментарии глубже ключа включаются).
+fn child_block<'a>(lines: &'a [&'a str], key_idx: usize) -> Vec<&'a str> {
+    let base = indent_of(lines[key_idx]);
+    let mut out = vec![lines[key_idx]];
+    for &l in &lines[key_idx + 1..] {
+        let t = l.trim();
+        if t.is_empty() {
+            out.push(l);
+            continue;
+        }
+        if t.starts_with('#') {
+            if indent_of(l) > base {
+                out.push(l);
+                continue;
+            }
+            break;
+        }
+        if indent_of(l) <= base {
+            break;
+        }
+        out.push(l);
+    }
+    out
+}
+
+/// Ключ YAML (`key:`) без inline-значения (допускается комментарий после двоеточия).
+fn is_yaml_key(line: &str, key: &str) -> bool {
+    let t = line.trim();
+    let Some(rest) = t.strip_prefix(key) else {
+        return false;
+    };
+    let Some(after_colon) = rest.strip_prefix(':') else {
+        return false;
+    };
+    let after = after_colon.trim();
+    after.is_empty() || after.starts_with('#')
+}
+
+/// Push-триггеры: релиз собирается на push в main (патч +1 и публикация) и на тегах v*.
+fn push_trigger_fails(lines: &[&str]) -> Vec<String> {
+    let mut fails = Vec::new();
+    let Some(on_idx) = lines
+        .iter()
+        .position(|l| indent_of(l) == 0 && is_yaml_key(l, "on"))
+    else {
+        fails.push("в workflow нет блока on: (триггеры)".to_string());
+        return fails;
+    };
+    let on_block = child_block(lines, on_idx);
+    let Some(rel_push) = on_block
+        .iter()
+        .position(|l| indent_of(l) > 0 && is_yaml_key(l, "push"))
+    else {
+        fails.push("в on: нет триггера push (main + теги v*)".to_string());
+        return fails;
+    };
+    let push_text = child_block(lines, on_idx + rel_push).join("\n");
+    let branches_main =
+        js_re(r#"(?m)^[ \t]+branches:[ \t]*\[[^\]\n]*\bmain\b[^\]\n]*\][ \t]*(?:#.*)?$"#)
+            .is_match(&push_text)
+            || (js_re(r"(?m)^[ \t]+branches:[ \t]*(?:#.*)?$").is_match(&push_text)
+                && js_re(r#"(?m)^[ \t]*-[ \t]*['"]?main['"]?[ \t]*(?:#.*)?$"#)
+                    .is_match(&push_text));
+    if !branches_main {
+        fails.push(
+            "push не собирает APK на ветке main (нужен branches: main в on.push)".to_string(),
+        );
+    }
+    let tags_v = js_re(r#"(?m)^[ \t]+tags:[ \t]*\[[^\]\n]*v\*[^\]\n]*\][ \t]*(?:#.*)?$"#)
+        .is_match(&push_text)
+        || (js_re(r"(?m)^[ \t]+tags:[ \t]*(?:#.*)?$").is_match(&push_text)
+            && js_re(r#"(?m)^[ \t]*-[ \t]*['"]?v\*['"]?[ \t]*(?:#.*)?$"#).is_match(&push_text));
+    if !tags_v {
+        fails.push("push не собирает APK на тегах v* (нужен tags: v* в on.push)".to_string());
+    }
+    fails
+}
+
+/// Джоба smoke: debug-APK из build в эмуляторе API 36 через scripts/android-smoke.mjs.
+fn smoke_job_fails(lines: &[&str]) -> Vec<String> {
+    let mut fails = Vec::new();
+    let Some(jobs_idx) = lines
+        .iter()
+        .position(|l| indent_of(l) == 0 && is_yaml_key(l, "jobs"))
+    else {
+        fails.push("в workflow нет блока jobs:".to_string());
+        return fails;
+    };
+    let Some(smoke_idx) = lines
+        .iter()
+        .enumerate()
+        .skip(jobs_idx + 1)
+        .find(|(_, l)| indent_of(l) == 2 && is_yaml_key(l, "smoke"))
+        .map(|(i, _)| i)
+    else {
+        fails.push("в workflow нет job smoke (debug-смоук APK в эмуляторе)".to_string());
+        return fails;
+    };
+    let smoke_text = child_block(lines, smoke_idx).join("\n");
+    let needs_ok =
+        js_re(r"(?m)^[ \t]+needs:[ \t]*\[[ \t]*prepare[ \t]*,[ \t]*build[ \t]*\][ \t]*(?:#.*)?$")
+            .is_match(&smoke_text)
+            || (js_re(r"(?m)^[ \t]+needs:[ \t]*(?:#.*)?$").is_match(&smoke_text)
+                && js_re(r"(?m)^[ \t]+-[ \t]*prepare[ \t]*(?:#.*)?$").is_match(&smoke_text)
+                && js_re(r"(?m)^[ \t]+-[ \t]*build[ \t]*(?:#.*)?$").is_match(&smoke_text));
+    if !needs_ok {
+        fails.push(
+            "smoke не зависит от prepare и build (нужен needs: [prepare, build])".to_string(),
+        );
+    }
+    for (needle, msg) in [
+        (
+            "reactivecircus/android-emulator-runner@v2",
+            "smoke не запускает эмулятор (reactivecircus/android-emulator-runner@v2)",
+        ),
+        (
+            "scripts/android-smoke.mjs",
+            "smoke не вызывает scripts/android-smoke.mjs",
+        ),
+        (
+            "he-android-smoke",
+            "smoke не загружает артефакт he-android-smoke (скриншот/logcat/отчёт)",
+        ),
+    ] {
+        if !smoke_text.contains(needle) {
+            fails.push(msg.to_string());
+        }
+    }
+    if !smoke_text.contains("he-debug-apk")
+        || !js_re(r"uses:\s*actions\/download-artifact@v[0-9]+").is_match(&smoke_text)
+    {
+        fails.push(
+            "smoke не скачивает debug-APK (артефакт he-debug-apk через actions/download-artifact)"
+                .to_string(),
+        );
+    }
+    if !js_re(r"uses:\s*actions\/upload-artifact@v[0-9]+").is_match(&smoke_text) {
+        fails.push("smoke не выгружает отчёт (actions/upload-artifact)".to_string());
+    }
+    if !js_re(r"(?m)^[ \t]+api-level:[ \t]*36[ \t]*(?:#.*)?$").is_match(&smoke_text) {
+        fails.push("smoke не пинит эмулятор API 36 (api-level: 36)".to_string());
+    }
+    fails
+}
+
+/// Публикация: зависит от smoke (красный смоук блокирует релиз), одна очередь
+/// релизов (main/теги не гоняются за версией), docs-only push не триггерит релиз.
+fn publish_gate_fails(text: &str) -> Vec<String> {
+    let mut fails = Vec::new();
+    if !js_re(r"needs:\s*\[prepare,\s*build,\s*smoke,\s*release\]").is_match(text) {
+        fails.push(
+            "publish не зависит от smoke (нужно needs: [prepare, build, smoke, release])"
+                .to_string(),
+        );
+    }
+    if !js_re(r"needs\.smoke\.result\s*==\s*'success'").is_match(text) {
+        fails.push("publish не требует успешный smoke — краш-APK уйдёт в релиз".to_string());
+    }
+    if !js_re(r"(?m)^\s*group:\s*android-apk-release\s*$").is_match(text) {
+        fails.push(
+            "concurrency не общая для main/тегов (group: android-apk-release) — гонка версий"
+                .to_string(),
+        );
+    }
+    if !js_re(r"(?m)^\s*paths-ignore:\s*$").is_match(text) || !text.contains("'docs/**'") {
+        fails.push(
+            "push в main без paths-ignore docs/** — docs-only push запускает релиз".to_string(),
+        );
+    }
+    fails
+}
+
 pub fn run(root: &Path) -> i32 {
     let mut ctx = Ctx::new(root.to_path_buf());
     let p = root
@@ -250,8 +427,8 @@ pub fn run(root: &Path) -> i32 {
 
     // Publish must work for manual workflow_dispatch too.
     {
-        if !js_re(r"needs:\s*\[prepare,\s*build,\s*release\]").is_match(&text) {
-            ctx.fail("publish не зависит от prepare (нет единой версии для ручной сборки)");
+        for f in publish_gate_fails(&text) {
+            ctx.fail(f);
         }
         if !js_re(r"needs\.prepare\.outputs\.publish\s*==\s*'true'").is_match(&text) {
             ctx.fail("publish не учитывает workflow_dispatch (ручная сборка снова не публикуется)");
@@ -278,6 +455,17 @@ pub fn run(root: &Path) -> i32 {
         }
     }
 
+    // Push в main (релиз на каждый push) + debug-смоук APK в эмуляторе API 36.
+    for f in push_trigger_fails(&lines) {
+        ctx.fail(f);
+    }
+    for f in smoke_job_fails(&lines) {
+        ctx.fail(f);
+    }
+    if !root.join("scripts").join("android-smoke.mjs").is_file() {
+        ctx.fail("нет scripts/android-smoke.mjs — smoke-джоба workflow осталась без скрипта");
+    }
+
     if !ctx.fails.is_empty() {
         eprintln!("[check-apk-workflow] FAIL:");
         for f in &ctx.fails {
@@ -287,4 +475,131 @@ pub fn run(root: &Path) -> i32 {
     }
     println!("[check-apk-workflow] OK: гейты по env, пути keystore совпадают с gradle.");
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WORKFLOW_TRIGGERS: &str = r#"name: android-apk
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+concurrency:
+  group: x
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+  build:
+    needs: prepare
+  smoke:
+    needs: [prepare, build]
+    if: ${{ needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: he-debug-apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          script: node scripts/android-smoke.mjs --apk android-smoke/app-debug.apk --out android-smoke-report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: he-android-smoke
+  publish:
+    needs: [prepare, build, release]
+"#;
+
+    #[test]
+    fn accepts_push_main_and_tag_triggers() {
+        let lines: Vec<&str> = WORKFLOW_TRIGGERS.split('\n').collect();
+        let fails = push_trigger_fails(&lines);
+        assert!(fails.is_empty(), "{fails:?}");
+    }
+
+    #[test]
+    fn accepts_inline_branches_and_tags() {
+        let wf = "on:\n  push:\n    branches: [main]\n    tags: ['v*']\n";
+        let lines: Vec<&str> = wf.split('\n').collect();
+        let fails = push_trigger_fails(&lines);
+        assert!(fails.is_empty(), "{fails:?}");
+    }
+
+    #[test]
+    fn rejects_push_without_main_branch() {
+        let wf = "on:\n  push:\n    tags:\n      - 'v*'\n";
+        let lines: Vec<&str> = wf.split('\n').collect();
+        let fails = push_trigger_fails(&lines);
+        assert!(fails.iter().any(|f| f.contains("main")), "{fails:?}");
+    }
+
+    #[test]
+    fn rejects_push_without_tags() {
+        let wf = "on:\n  push:\n    branches: [main]\n";
+        let lines: Vec<&str> = wf.split('\n').collect();
+        let fails = push_trigger_fails(&lines);
+        assert!(fails.iter().any(|f| f.contains("v*")), "{fails:?}");
+    }
+
+    #[test]
+    fn accepts_smoke_job() {
+        let lines: Vec<&str> = WORKFLOW_TRIGGERS.split('\n').collect();
+        let fails = smoke_job_fails(&lines);
+        assert!(fails.is_empty(), "{fails:?}");
+    }
+
+    #[test]
+    fn rejects_smoke_without_needs() {
+        let wf = "jobs:\n  smoke:\n    runs-on: ubuntu-latest\n";
+        let lines: Vec<&str> = wf.split('\n').collect();
+        let fails = smoke_job_fails(&lines);
+        assert!(fails.iter().any(|f| f.contains("needs")), "{fails:?}");
+        assert!(
+            fails.iter().any(|f| f.contains("emulator-runner")),
+            "{fails:?}"
+        );
+    }
+
+    #[test]
+    fn accepts_publish_gated_by_smoke() {
+        let text = "on:\n  push:\n    paths-ignore:\n      - 'docs/**'\nconcurrency:\n  group: android-apk-release\njobs:\n  publish:\n    needs: [prepare, build, smoke, release]\n    if: ${{ always() && needs.prepare.outputs.publish == 'true' && needs.build.result == 'success' && needs.smoke.result == 'success' && needs.release.result == 'success' }}\n";
+        let fails = publish_gate_fails(text);
+        assert!(fails.is_empty(), "{fails:?}");
+    }
+
+    #[test]
+    fn rejects_publish_without_smoke_gate() {
+        let text = "concurrency:\n  group: android-apk-release\njobs:\n  publish:\n    needs: [prepare, build, release]\n";
+        let fails = publish_gate_fails(text);
+        assert!(fails.iter().any(|f| f.contains("smoke")), "{fails:?}");
+        assert!(fails.iter().any(|f| f.contains("publish")), "{fails:?}");
+    }
+
+    #[test]
+    fn rejects_ref_scoped_concurrency_and_docs_paths() {
+        let text = "on:\n  push:\n    branches:\n      - main\nconcurrency:\n  group: android-apk-${{ github.ref }}\njobs:\n  publish:\n    needs: [prepare, build, smoke, release]\n    if: needs.smoke.result == 'success'\n";
+        let fails = publish_gate_fails(text);
+        assert!(fails.iter().any(|f| f.contains("concurrency")), "{fails:?}");
+        assert!(
+            fails.iter().any(|f| f.contains("paths-ignore")),
+            "{fails:?}"
+        );
+    }
+
+    #[test]
+    fn rejects_smoke_without_debug_apk_artifact() {
+        let wf = "jobs:\n  smoke:\n    needs: [prepare, build]\n    steps:\n      - uses: reactivecircus/android-emulator-runner@v2\n        with:\n          api-level: 36\n          script: node scripts/android-smoke.mjs\n      - uses: actions/upload-artifact@v4\n        with:\n          name: he-android-smoke\n";
+        let lines: Vec<&str> = wf.split('\n').collect();
+        let fails = smoke_job_fails(&lines);
+        assert!(
+            fails.iter().any(|f| f.contains("he-debug-apk")),
+            "{fails:?}"
+        );
+    }
 }

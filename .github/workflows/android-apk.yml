@@ -1,8 +1,15 @@
-# Android APK — сборка без Android Studio
+# Android APK — сборка и релиз из GitHub Actions (без Android Studio)
 #
 # Один код → два артефакта: Telegram Mini App (Vercel, dist/) и APK (dist/ + Capacitor).
-# Собирает debug-APK — ставится на телефон сразу. Подписанный release для сторов —
-# отдельный шаг, когда будет keystore (см. docs/NATIVE-APP.md §7 «Подпись release»).
+# Триггеры: push в main (авто патч +1 и публикация GitHub Release), push тега v* и
+# workflow_dispatch (version/publish вручную).
+# Jobs:
+#   prepare — единая версия через scripts/apk-version.mjs resolve;
+#   build   — debug-APK (подписан тем же release-ключом) + web-bundle для OTA;
+#   smoke   — boot-смоук debug-APK в эмуляторе API 36 (scripts/android-smoke.mjs):
+#             скриншот, logcat и report.json в артефакте he-android-smoke;
+#   release — подписанные release APK + AAB (при наличии секретов keystore);
+#   publish — GitHub Release (APK + OTA) только после успешных build, smoke и release.
 name: android-apk
 
 on:
@@ -17,21 +24,29 @@ on:
         type: boolean
         default: true
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+    # Доки не меняют приложение: push только с docs/markdown не тратит версию
+    # и не запускает релиз (фильтр путей не применяется к push тегов v*).
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
 
-# Ручные запуски на одной ветке сериализуем: prepare считает «+1 патч» от
-# последнего релиза, два параллельных запуска иначе возьмут один номер.
+# Все релизные запуски (main и теги) сериализуем ОДНОЙ очередью: prepare считает
+# «+1 патч» от последнего релиза/тега, параллельные запуски иначе возьмут один номер.
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-apk-release
   cancel-in-progress: false
 
 jobs:
   # Единая версия для всех job'ов. Ручная сборка раньше не публиковалась вообще:
   # publish был привязан к refs/tags/v*, а у workflow_dispatch ref = refs/heads/main.
-  # Здесь же ручной запуск получает следующую версию (+1 патч от последнего
-  # релиза) — без этого APK собрался бы со старой versionName и телефон
-  # не увидел бы обновление, даже если релиз появился.
+  # Здесь же ручной запуск (и push в main — тот же путь в scripts/apk-version.mjs)
+  # получает следующую версию (+1 патч от последнего релиза) — без этого APK
+  # собрался бы со старой versionName и телефон не увидел бы обновление, даже
+  # если релиз появился.
   prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -187,6 +202,55 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  # Debug-смоук после волн 13–15: ставит he-debug-apk в эмулятор API 36 (AOSP,
+  # x86_64, KVM) и проверяет реальный запуск MainActivity — процесс жив, активность
+  # на переднем плане, WebView отрисовал экран (PNG-скриншот), в logcat нет крашей.
+  # Секреты не нужны: смоук зависит от build и гейтит publish (красный смоук — релиза нет).
+  smoke:
+    needs: [prepare, build]
+    if: ${{ needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: he-debug-apk
+          path: android-smoke
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Debug APK smoke in emulator (API 36)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node scripts/android-smoke.mjs --apk android-smoke/app-debug.apk --out android-smoke-report
+
+      - name: Upload smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: he-android-smoke
+          path: android-smoke-report
+          if-no-files-found: warn
+
   # PRO-release: подписанный AAB (Play/RuStore) + signed APK.
   # Требует секретов (см. docs/NATIVE-APP.md §7): ANDROID_KEYSTORE_BASE64,
   # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
@@ -305,18 +369,19 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
-  # Лента обновлений без сторов: тег v* ИЛИ ручной запуск публикуют GitHub Release.
+  # Лента обновлений без сторов: push в main, тег v* или ручной запуск публикуют GitHub Release.
   # Приложение проверяет его через api.github.com (движок src/core/app-updater.ts,
   # оверрайд — VITE_APP_UPDATE_URL). Подписанный APK — приоритетом (единая подпись
   # всех CI-сборок — см. signingConfig debug в build.gradle).
   publish:
-    needs: [prepare, build, release]
+    needs: [prepare, build, smoke, release]
     # Ручная сборка обязана публиковаться: раньше здесь стоял только
     # startsWith(github.ref, 'refs/tags/v'), а workflow_dispatch идёт с
     # refs/heads/main → job молча пропускался. Теперь публикуем, если prepare
     # посчитал publish=true (для тега — всегда, для ручного запуска — input).
-    # Публикуем только полностью зелёный запуск: build + подписанный release.
-    if: ${{ always() && needs.prepare.outputs.publish == 'true' && needs.build.result == 'success' && needs.release.result == 'success' }}
+    # Публикуем только полностью зелёный запуск: build + smoke (boot debug-APK
+    # в эмуляторе) + подписанный release; красный smoke блокирует релиз.
+    if: ${{ always() && needs.prepare.outputs.publish == 'true' && needs.build.result == 'success' && needs.smoke.result == 'success' && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -65,7 +65,10 @@ function readGradleVersion() {
 }
 
 /** "v3.0.6 " → "3.0.6". */
-const stripV = (v) => String(v || '').trim().replace(/^[vV]/, '');
+const stripV = (v) =>
+  String(v || '')
+    .trim()
+    .replace(/^[vV]/, '');
 
 const isSemver = (v) => /^\d+\.\d+\.\d+$/.test(v);
 
@@ -109,11 +112,11 @@ function versionCodeFor(version) {
 function latestReleaseVersion() {
   const repo = process.env.GH_REPO || DEFAULT_REPO;
   try {
-    const out = execFileSync(
-      'gh',
-      ['api', `repos/${repo}/releases/latest`, '--jq', '.tag_name'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: process.env },
-    );
+    const out = execFileSync('gh', ['api', `repos/${repo}/releases/latest`, '--jq', '.tag_name'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: process.env,
+    });
     const v = stripV(out);
     return isSemver(v) ? v : '';
   } catch {
@@ -187,6 +190,11 @@ function resolve() {
           'Укажите version выше или оставьте поле пустым (авто +1 патч).',
       );
     }
+    // Гонка/повтор: версия не должна быть занята тегом на origin (иначе публикация
+    // перезапишет чужой релиз или создаст тег на другом коммите).
+    if (remoteTagVersions().includes(version)) {
+      die(`версия v${version} уже занята тегом на origin — укажите следующую ` + '(пустое поле = авто +1 патч).');
+    }
     // code из версии, а не «gradle.code + 1»: apply пишет его только в
     // рабочую копию CI (не коммитится), из-за чего все ручные релизы
     // получали одинаковый code и ломали установку поверх.
@@ -224,11 +232,7 @@ function apply() {
 
   const pkgRaw = readFileSync(PKG, 'utf8');
   if (!/^\s*"version":\s*"[^"]+"/m.test(pkgRaw)) die('в package.json нет поля version');
-  writeFileSync(
-    PKG,
-    pkgRaw.replace(/^(\s*"version":\s*")[^"]+(")/m, `$1${version}$2`),
-    'utf8',
-  );
+  writeFileSync(PKG, pkgRaw.replace(/^(\s*"version":\s*")[^"]+(")/m, `$1${version}$2`), 'utf8');
 
   const gradleRaw = readFileSync(GRADLE, 'utf8');
   const patched = gradleRaw
