@@ -3052,6 +3052,111 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 />
               </div>
             )}
+            {whatIfResult && (
+              <div
+                data-testid="biomech-whatif-bars"
+                style={{
+                  marginTop: 10,
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(5, 11, 22, 0.55)',
+                  border: '1px solid rgba(148, 163, 184, 0.18)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 7,
+                }}
+              >
+                <div
+                  style={{
+                    ...SMALL,
+                    fontWeight: 700,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                  }}
+                >
+                  <span>{L('Сравнение До → После', 'Before → After Comparison')}</span>
+                  <span style={{ fontSize: 10.5 }}>
+                    <span style={{ color: '#94a3b8' }}>■ {L('До', 'Before')}</span> ·{' '}
+                    <span style={{ color: '#22c55e' }}>■ {L('После', 'After')}</span>
+                  </span>
+                </div>
+                {(
+                  [
+                    {
+                      label: L(`Сдвиг L4–L5 (${u('Н')})`, `L4–L5 Shear (${u('N')})`),
+                      before: whatIfResult.baseline.peakL4l5ShearN,
+                      after: whatIfResult.best.metrics.peakL4l5ShearN,
+                      lowerIsBetter: true,
+                      unit: u('Н'),
+                    },
+                    {
+                      label: L(`PFJ колена (${u('Н')})`, `Knee PFJ (${u('N')})`),
+                      before: whatIfResult.baseline.peakPfjN,
+                      after: whatIfResult.best.metrics.peakPfjN,
+                      lowerIsBetter: true,
+                      unit: u('Н'),
+                    },
+                    {
+                      label: L('Квадрицепс (%)', 'Quadriceps (%)'),
+                      before: whatIfResult.baseline.quadActivationPct,
+                      after: whatIfResult.best.metrics.quadActivationPct,
+                      lowerIsBetter: false,
+                      unit: '%',
+                    },
+                    {
+                      label: L('Ягодичные (%)', 'Glutes (%)'),
+                      before: whatIfResult.baseline.gluteActivationPct,
+                      after: whatIfResult.best.metrics.gluteActivationPct,
+                      lowerIsBetter: false,
+                      unit: '%',
+                    },
+                  ] as const
+                ).map((row) => {
+                  const maxVal = Math.max(1, row.before, row.after);
+                  const bPct = Math.max(2, Math.min(100, (row.before / maxVal) * 100));
+                  const aPct = Math.max(2, Math.min(100, (row.after / maxVal) * 100));
+                  const improved = row.lowerIsBetter ? row.after <= row.before : row.after >= row.before;
+                  return (
+                    <div key={row.label} style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 10.5 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                        <span style={{ color: '#cbd5e1' }}>{row.label}</span>
+                        <span style={{ fontWeight: 700, color: improved ? '#22c55e' : '#f59e0b' }}>
+                          {Math.round(row.before)} → {Math.round(row.after)} {row.unit}
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          height: 5,
+                          borderRadius: 99,
+                          background: 'rgba(255,255,255,0.06)',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div style={{ width: `${bPct.toFixed(1)}%`, height: '100%', background: '#64748b' }} />
+                      </div>
+                      <div
+                        style={{
+                          height: 5,
+                          borderRadius: 99,
+                          background: 'rgba(255,255,255,0.06)',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${aPct.toFixed(1)}%`,
+                            height: '100%',
+                            background: improved ? '#22c55e' : '#f59e0b',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div style={CARD}>
@@ -3217,8 +3322,21 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     )}
                     <button
                       type="button"
+                      data-testid={`biomech-match-open-${r.exercise.slug}`}
                       style={{ ...BTN, marginTop: 4 }}
                       onClick={() => {
+                        const patch: Partial<EquipmentConfig> = {};
+                        if (r.preset.heelElevationCm != null) patch.heelElevationCm = r.preset.heelElevationCm;
+                        if (
+                          r.preset.stanceWidth === 'NARROW' ||
+                          r.preset.stanceWidth === 'SHOULDER_WIDTH' ||
+                          r.preset.stanceWidth === 'WIDE'
+                        ) {
+                          patch.stanceWidth = r.preset.stanceWidth;
+                        }
+                        if (r.preset.benchInclineDeg != null) patch.benchInclineDeg = r.preset.benchInclineDeg;
+                        if (Object.keys(patch).length > 0) updateEquipment(patch);
+                        setSelectedBundle(targetBundle);
                         setExerciseSlug(r.exercise.slug);
                         selectTab('sim');
                       }}

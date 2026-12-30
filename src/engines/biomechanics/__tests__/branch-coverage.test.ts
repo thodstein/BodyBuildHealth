@@ -85,7 +85,32 @@ import {
   planPlCompetitionCommands,
   thermalStatusFromLatency,
 } from '../live';
-import { disciplineColor, disciplineLabel, rateExerciseBiomechanics } from '../disciplines';
+import {
+  disciplineColor,
+  disciplineLabel,
+  evaluateLengthenedPartials,
+  judgePowerliftingLift,
+  rateExerciseBiomechanics,
+  analyzeWeightliftingLift,
+  classifyTurnaround,
+} from '../disciplines';
+import {
+  KalmanFilter2D,
+  convertBarTrackToCm,
+  scaleFromDisc,
+  scaleFromHeight,
+  scaleFromSegment,
+  trackBarHybrid,
+} from '../cv-bar-tracker';
+import {
+  clampSwingAngle,
+  clampTwistAngle,
+  decomposeSwingTwist,
+  projectToSagittalPlane,
+  retargetWorldLandmarksToRig,
+  smoothRetargetQuaternions,
+  solveTwoBoneIK,
+} from '../kinematics';
 import { simulateExerciseCurve } from '../simulator';
 import { optimizeWhatIf } from '../whatif';
 import type { ExerciseBiomechanicsConfig, PoseLandmark } from '../types';
@@ -704,5 +729,93 @@ describe('Wave 5 — Branch coverage: closed-loop, exercises, glb, inverse-dynam
     expect(buildReportSvg(summaryBase, 'ru')).toContain('<svg');
     expect(buildReportSvg({ ...summaryBase, defects: [] }, 'en')).toContain('No critical defects found');
     expect(buildBiomechanicsPdf(summaryBase).byteLength).toBeGreaterThan(200);
+  });
+
+  it('Wave 6 — cv-bar-tracker, kinematics & disciplines edge branches', () => {
+    // cv-bar-tracker.ts
+    expect(scaleFromDisc(100, 450).cmPerPx).toBeCloseTo(0.45, 2);
+    expect(scaleFromHeight(180, 400).cmPerPx).toBeGreaterThan(0);
+    expect(scaleFromSegment(50, 100).cmPerPx).toBeCloseTo(2, 2);
+    const kf = new KalmanFilter2D();
+    expect(kf.predict(0.033).vx).toBe(0);
+    kf.update(10, 20, 0.033);
+    const pred = kf.predict(0.033);
+    expect(Number.isFinite(pred.x)).toBe(true);
+    const upd = kf.update(11, 21, 0.033, 0.9);
+    expect(Number.isFinite(upd.x)).toBe(true);
+
+    const gray = new Float32Array(32 * 32).fill(50);
+    const track = trackBarHybrid(
+      [
+        { tMs: 0, gray, width: 32, height: 32 },
+        { tMs: 33, gray, width: 32, height: 32 },
+        { tMs: 66, gray, width: 32, height: 32 },
+      ],
+      { x: 16, y: 16, r: 4, source: 'TAP', confidence: 0.9 },
+    );
+    expect(track.points.length).toBe(3);
+    const cmPts = convertBarTrackToCm(track.points, scaleFromSegment(10, 10).cmPerPx, {
+      originXPx: 16,
+      floorYPx: 30,
+    });
+    expect(cmPts.length).toBe(3);
+
+    // kinematics.ts
+    const lm = makePose33();
+    expect(projectToSagittalPlane(lm).azimuthDeg).toBeGreaterThanOrEqual(0);
+    const ik = solveTwoBoneIK({ x: 0, y: 0, z: 0 }, { x: 0.5, y: 0.2, z: 0 }, 0.4, 0.4, { x: 0, y: 0, z: 1 });
+    expect(Number.isFinite(ik.joint.x)).toBe(true);
+    const idQ = { x: 0, y: 0, z: 0, w: 1 };
+    const st = decomposeSwingTwist({ x: 0, y: 0.3827, z: 0, w: 0.9239 }, { x: 0, y: 1, z: 0 });
+    expect(st.twistAngleDeg).toBeGreaterThan(30);
+    expect(clampTwistAngle(idQ, { x: 0, y: 1, z: 0 }, -20, 20).w).toBeCloseTo(1, 3);
+    expect(clampSwingAngle({ x: 0.707, y: 0, z: 0, w: 0.707 }, { x: 0, y: 1, z: 0 }, 30).w).toBeGreaterThan(0);
+    const qMap = new Map([['upper_arm_l', idQ]]);
+    expect(smoothRetargetQuaternions(null, qMap).size).toBe(1);
+    expect(smoothRetargetQuaternions({ upper_arm_l: idQ }, { upper_arm_l: idQ }, 0.35).upper_arm_l.w).toBeCloseTo(1, 3);
+    const ret = retargetWorldLandmarksToRig(lm, { clampAllJoints: true });
+    expect(ret.quaternions.size).toBeGreaterThan(0);
+
+    // disciplines.ts
+    expect(classifyTurnaround({ bounceAccelMps2: 12, pauseBottomMs: 0, velocityAtBottomMps: 0.05 }).type).toBe(
+      'BOUNCE',
+    );
+    expect(classifyTurnaround({ bounceAccelMps2: 1.5, pauseBottomMs: 800, velocityAtBottomMps: 0.01 }).type).toBe(
+      'PAUSE',
+    );
+    expect(classifyTurnaround({ bounceAccelMps2: 1.5, pauseBottomMs: 100 }).type).toBe('TOUCH_AND_GO');
+    expect(
+      evaluateLengthenedPartials({
+        bottomThirdActivation: 0.7,
+        bottomStretchNorm: 1.25,
+        pauseMs: 600,
+        bounceAccelMps2: 1.0,
+        tempoContinuous: true,
+      }).eligible,
+    ).toBe(true);
+    const squatJudge = judgePowerliftingLift({
+      lift: 'squat',
+      samples: [
+        { tMs: 0, barYCm: 100, barVyMps: 0, kneeDeg: 170, hipYCm: 100, kneeYCm: 50 },
+        { tMs: 1000, barYCm: 50, barVyMps: 0, kneeDeg: 95, hipYCm: 58, kneeYCm: 50 },
+        { tMs: 2000, barYCm: 100, barVyMps: 0, kneeDeg: 170, hipYCm: 100, kneeYCm: 50 },
+      ],
+    });
+    expect(squatJudge.verdict).toBe('NO_LIFT');
+    const wl = analyzeWeightliftingLift({
+      lift: 'snatch',
+      loadKg: 100,
+      bodyWeightKg: 80,
+      heightCm: 178,
+      samples: Array.from({ length: 12 }, (_, i) => ({
+        tMs: i * 120,
+        xCm: i === 6 ? 12 : 0,
+        yCm: i < 8 ? 50 + i * 15 : 170 - (i - 8) * 6,
+        elbowDeg: i === 3 ? 150 : 175,
+        kneeDeg: 90 + i * 8,
+        hipDeg: 80 + i * 9,
+      })),
+    });
+    expect(wl.power.peakPowerW).toBeGreaterThanOrEqual(0);
   });
 });

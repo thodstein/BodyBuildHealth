@@ -1716,6 +1716,21 @@ describe('BiomechanicsLabHub — вкладки «Армрестлинг» и «
     expect(screen.getByTestId('biomech-diary-dtw-scrubber').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
     act(() => setLocale('ru'));
   });
+
+  it('Wave 6: What-If визуальные бары До→После и 1-клик Matchmaker пресет в симулятор (RU/EN)', async () => {
+    const { container } = render(<BiomechanicsLabHub initialSection="optimize" />);
+    fireEvent.click(screen.getByTestId('biomech-whatif-run'));
+    await waitFor(() => expect(screen.getByTestId('biomech-whatif-bars')).toBeTruthy(), { timeout: 5000 });
+    act(() => setLocale('en'));
+    expect(screen.getByTestId('biomech-whatif-bars').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    act(() => setLocale('ru'));
+
+    fireEvent.click(container.querySelector('[data-biomech-section="match"]')!);
+    const openBtn = container.querySelector('[data-testid^="biomech-match-open-"]') as HTMLButtonElement | null;
+    expect(openBtn).toBeTruthy();
+    fireEvent.click(openBtn!);
+    expect(container.querySelector('[data-biomech-section="sim"]')?.getAttribute('aria-pressed')).toBe('true');
+  });
 });
 
 void act;

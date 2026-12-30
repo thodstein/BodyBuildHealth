@@ -1663,6 +1663,39 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     if (!result) setPlaying(false);
   }, [result]);
 
+  // Клавиатурный транспорт (уровень Kinovea): Пробел — старт/пауза, [ / , и ] / . — ±1 кадр.
+  useEffect(() => {
+    if (!active || !result || result.frames.length <= 1 || typeof window === 'undefined') return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === ' ' || e.code === 'Space') {
+        if (activeTab === 'whatif') return;
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (e.key === '[' || e.key === ',') {
+        e.preventDefault();
+        setPlaying(false);
+        setFrameIdx((i) => Math.max(0, i - 1));
+      } else if (e.key === ']' || e.key === '.') {
+        e.preventDefault();
+        setPlaying(false);
+        setFrameIdx((i) => Math.min(result.frames.length - 1, i + 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [active, activeTab, result]);
+
   const startLive = useCallback(async () => {
     if (liveStartingRef.current || !liveStoppedRef.current) return;
     setLiveMsg('');
@@ -5077,6 +5110,11 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           >
             {playing ? L('⏸ Пауза') : L('▶ Воспроизвести')}
           </button>
+          {result && frameCount > 1 && (
+            <span className="bv-chip" data-testid="biomech-video-kbd-hint">
+              {L('[ ] ±1 кадр · Пробел пауза', '[ ] ±1 frame · Space play')}
+            </span>
+          )}
           <div className="bv-tl-steps" role="group" aria-label={L('Шаг по кадрам')}>
             <button
               type="button"

@@ -2933,5 +2933,19 @@ describe('BiomechanicsVideoPanel — повторы (docs/2): чек-лист, �
     act(() => setLocale('en'));
     expect(fatigueCard.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
     act(() => setLocale('ru'));
+
+    // Wave 6: клавиатурные шорткаты транспорта ([ ] ±1 кадр, Пробел старт/пауза) и EN-подсказка.
+    expect(screen.getByTestId('biomech-video-kbd-hint')).toBeTruthy();
+    act(() => setLocale('en'));
+    expect(screen.getByTestId('biomech-video-kbd-hint').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    act(() => setLocale('ru'));
+    const hudBefore = screen.getByTestId('biomech-video-hud').textContent ?? '';
+    fireEvent.keyDown(window, { key: ']' });
+    fireEvent.keyDown(window, { key: ']' });
+    const hudAfterRight = screen.getByTestId('biomech-video-hud').textContent ?? '';
+    expect(hudAfterRight).not.toBe(hudBefore);
+    fireEvent.keyDown(window, { key: '[' });
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(screen.getByTestId('biomech-video-play').getAttribute('aria-pressed')).toBe('true');
   });
 });
