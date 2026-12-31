@@ -30,7 +30,7 @@
  * даёт вчера и уводит задачу на сутки.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { NativeIcon } from '../../native/NativeIcons';
+import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { isIsoDate, localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../../core/local-date';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
@@ -181,6 +181,22 @@ import {
   writeAgendaTimeOverrideChecked,
   type AgendaSourceId,
 } from '../../../engines/coach/coach-agenda.engine';
+
+/** Иконки источников повестки (kit v2) по id — данные движка остаются строковыми. */
+const AGENDA_SOURCE_ICONS: Record<string, NativeIconName> = {
+  training: 'dumbbell',
+  cardio: 'activity',
+  injections: 'syringe',
+  supplements: 'pill',
+  lifestyle: 'leaf',
+  meals: 'utensils',
+  food_shop: 'cart',
+  supp_shop: 'bag',
+  pharma_shop: 'pill',
+  labs: 'flask',
+  weigh: 'scale',
+  habits: 'checkCircle',
+};
 
 const BLUE = '#60a5fa';
 const PLANNER_STORAGE_FAIL = 'Не хватило места в хранилище — изменение не сохранено. Освободите место и повторите.';
@@ -781,7 +797,12 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
     tone === 'primary'
       ? '1px solid transparent'
       : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
-  color: tone === 'primary' ? 'var(--accent-contrast, #0a1f33)' : tone === 'danger' ? '#fca5a5' : 'var(--text-secondary, rgba(248,250,252,0.82))',
+  color:
+    tone === 'primary'
+      ? 'var(--accent-contrast, #0a1f33)'
+      : tone === 'danger'
+        ? '#fca5a5'
+        : 'var(--text-secondary, rgba(248,250,252,0.82))',
   background:
     tone === 'primary'
       ? 'var(--accent-gradient, linear-gradient(135deg, #60a5fa, #3b82f6))'
@@ -3746,12 +3767,12 @@ export const ProfilePlannerTab: React.FC<{
     const reminderChipText = !reminderHm
       ? ''
       : explicitReminders.length > 1
-        ? `⏰ ${explicitReminders.join(', ')}${durationRange && taskStartHm && !explicitReminders.includes(taskStartHm) ? ` · ${durationRange.text}` : ''}`
+        ? `${explicitReminders.join(', ')}${durationRange && taskStartHm && !explicitReminders.includes(taskStartHm) ? ` · ${durationRange.text}` : ''}`
         : durationRange
           ? explicitReminderDiffers
-            ? `⏰ ${reminderHm.hm} · ${durationRange.text}`
-            : `⏰ ${durationRange.text}`
-          : `⏰ ${reminderHm.hm}`;
+            ? `${reminderHm.hm} · ${durationRange.text}`
+            : `${durationRange.text}`
+          : `${reminderHm.hm}`;
     const reminderChipAria = !reminderHm
       ? ''
       : explicitReminders.length > 1
@@ -3897,9 +3918,9 @@ export const ProfilePlannerTab: React.FC<{
                 aria-label={L('Закреплено')}
                 title={L('Закреплено')}
                 data-planner="pinned-badge"
-                style={{ marginRight: 5 }}
+                style={{ marginRight: 5, display: 'inline-flex', verticalAlign: '-1px' }}
               >
-                📌
+                <NativeIcon name="pin" size={12} />
               </span>
             )}
             {t.time && (
@@ -3997,7 +4018,7 @@ export const ProfilePlannerTab: React.FC<{
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  ☑ {sub.done}/{sub.total}
+                  {sub.done}/{sub.total}
                 </span>
               )}
               {reminderHm && (
@@ -4184,7 +4205,7 @@ export const ProfilePlannerTab: React.FC<{
               color: t.pinned === true ? 'var(--text, #f8fafc)' : colors.textMuted,
             }}
           >
-            📌
+            <NativeIcon name="pin" size={15} />
           </button>
           {showSnooze && (
             <button
@@ -4232,7 +4253,7 @@ export const ProfilePlannerTab: React.FC<{
                 color: snoozeMenuFor === t.id ? 'var(--text, #f8fafc)' : colors.textMuted,
               }}
             >
-              ⏰
+              <NativeIcon name="clock" size={15} />
             </button>
           )}
           <button
@@ -4547,7 +4568,11 @@ export const ProfilePlannerTab: React.FC<{
                       alignItems: 'center',
                       gap: 3,
                       border: `1px solid ${
-                        active ? withAlpha(BLUE, '99') : total > 0 ? withAlpha(BLUE, '3d') : 'var(--border-subtle, rgba(255,255,255,0.08))'
+                        active
+                          ? withAlpha(BLUE, '99')
+                          : total > 0
+                            ? withAlpha(BLUE, '3d')
+                            : 'var(--border-subtle, rgba(255,255,255,0.08))'
                       }`,
                       background: active
                         ? withAlpha(BLUE, '26')
@@ -4571,7 +4596,12 @@ export const ProfilePlannerTab: React.FC<{
                       {total === 0 ? (
                         <span
                           aria-hidden="true"
-                          style={{ width: 6, height: 2, borderRadius: 2, background: 'var(--border-strong, rgba(255,255,255,0.16))' }}
+                          style={{
+                            width: 6,
+                            height: 2,
+                            borderRadius: 2,
+                            background: 'var(--border-strong, rgba(255,255,255,0.16))',
+                          }}
                         />
                       ) : (
                         Array.from({ length: Math.min(total, 4) }).map((_, i) => (
@@ -4809,7 +4839,10 @@ export const ProfilePlannerTab: React.FC<{
                 `File “${importPending.fileName}”: ${importPending.items.length} tasks${importPending.skipped > 0 ? `, skipped rows: ${importPending.skipped}` : ''}. Existing tasks are not replaced: matching duplicates are skipped, and tasks with a taken id and different content get a new id.`,
               )}
             </div>
-            <div data-planner="import-counts" style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
+            <div
+              data-planner="import-counts"
+              style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
+            >
               {pick(
                 locale,
                 `Будет добавлено: ${importPreview.added}${importPreview.renamed > 0 ? ` · с новыми id: ${importPreview.renamed}` : ''}${importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}${importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}`,
@@ -5646,7 +5679,12 @@ export const ProfilePlannerTab: React.FC<{
                       >
                         <div
                           data-planner="template-name-label"
-                          style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)', wordBreak: 'break-word' }}
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: 800,
+                            color: 'var(--text, #f8fafc)',
+                            wordBreak: 'break-word',
+                          }}
                         >
                           {tpl.name}
                         </div>
@@ -5725,7 +5763,9 @@ export const ProfilePlannerTab: React.FC<{
       {/* Что подтягивать из приложения */}
       <div style={cardStyle} data-planner="sources">
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Подтягивать в планёр')}</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+            {L('Подтягивать в планёр')}
+          </div>
           <div style={{ fontSize: 11, color: colors.textSubtle }}>
             {pick(
               locale,
@@ -5769,7 +5809,9 @@ export const ProfilePlannerTab: React.FC<{
                   opacity: active ? 1 : 0.72,
                 }}
               >
-                <span aria-hidden="true">{src.icon}</span>
+                <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                  <NativeIcon name={AGENDA_SOURCE_ICONS[src.id] ?? 'calendar'} size={13} />
+                </span>
                 {pick(locale, src.label, SOURCE_EN[src.id].label)}
                 <span style={{ opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>{sourceCounts[src.id]}</span>
               </button>
@@ -5840,7 +5882,12 @@ export const ProfilePlannerTab: React.FC<{
           >
             <span
               data-planner="bulk-count"
-              style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}
+              style={{
+                fontSize: 11.5,
+                fontWeight: 800,
+                color: 'var(--text, #f8fafc)',
+                fontVariantNumeric: 'tabular-nums',
+              }}
             >
               {pick(locale, `Выбрано: ${bulkValidIds.length}`, `Selected: ${bulkValidIds.length}`)}
             </span>
@@ -5931,7 +5978,13 @@ export const ProfilePlannerTab: React.FC<{
                 type="button"
                 onClick={undoBulkDelete}
                 data-planner="bulk-undo"
-                style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11, color: 'var(--text, #f8fafc)' }}
+                style={{
+                  ...btn('ghost'),
+                  minHeight: 44,
+                  padding: '2px 10px',
+                  fontSize: 11,
+                  color: 'var(--text, #f8fafc)',
+                }}
               >
                 {L('Вернуть', 'Restore')}
               </button>
@@ -6113,7 +6166,13 @@ export const ProfilePlannerTab: React.FC<{
               type="button"
               onClick={undoDelete}
               data-planner="undo-delete-button"
-              style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11, color: 'var(--text, #f8fafc)' }}
+              style={{
+                ...btn('ghost'),
+                minHeight: 44,
+                padding: '2px 10px',
+                fontSize: 11,
+                color: 'var(--text, #f8fafc)',
+              }}
             >
               {L('Вернуть')}
             </button>
@@ -6442,8 +6501,8 @@ export const ProfilePlannerTab: React.FC<{
                           minWidth: 0,
                         }}
                       >
-                        <span aria-hidden="true" style={{ fontSize: 12, lineHeight: '17px' }}>
-                          {meta.icon}
+                        <span aria-hidden="true" style={{ display: 'inline-flex', marginTop: 2 }}>
+                          <NativeIcon name={AGENDA_SOURCE_ICONS[meta.id] ?? 'calendar'} size={12} />
                         </span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div
@@ -6638,7 +6697,13 @@ export const ProfilePlannerTab: React.FC<{
                       textAlign: 'left',
                     }}
                   >
-                    <span style={{ fontSize: 12, fontWeight: 800, color: g.overdue ? colors.warning : 'var(--text, #f8fafc)' }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        color: g.overdue ? colors.warning : 'var(--text, #f8fafc)',
+                      }}
+                    >
                       {headTitle}
                     </span>
                     <span
@@ -6687,8 +6752,8 @@ export const ProfilePlannerTab: React.FC<{
                           minWidth: 0,
                         }}
                       >
-                        <span aria-hidden="true" style={{ fontSize: 12, lineHeight: '17px' }}>
-                          {meta.icon}
+                        <span aria-hidden="true" style={{ display: 'inline-flex', marginTop: 2 }}>
+                          <NativeIcon name={AGENDA_SOURCE_ICONS[meta.id] ?? 'calendar'} size={12} />
                         </span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div
@@ -6778,7 +6843,9 @@ export const ProfilePlannerTab: React.FC<{
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Задача · подробно')}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+                  {L('Задача · подробно')}
+                </div>
                 <button
                   ref={detailCloseRef}
                   type="button"
@@ -7553,7 +7620,11 @@ export const ProfilePlannerTab: React.FC<{
         {view !== 'week' && smart === 'all' && dayAgenda.length > 0 && (
           <div
             data-planner="auto"
-            style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}
+            style={{
+              marginTop: 12,
+              paddingTop: 10,
+              borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            }}
           >
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#c4b5fd' }}>
@@ -7584,8 +7655,8 @@ export const ProfilePlannerTab: React.FC<{
                       boxShadow: `inset 3px 0 0 ${meta.color}`,
                     }}
                   >
-                    <span aria-hidden="true" style={{ fontSize: 13, lineHeight: '18px' }}>
-                      {meta.icon}
+                    <span aria-hidden="true" style={{ display: 'inline-flex', marginTop: 2 }}>
+                      <NativeIcon name={AGENDA_SOURCE_ICONS[meta.id] ?? 'calendar'} size={13} />
                     </span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div
@@ -7747,7 +7818,13 @@ export const ProfilePlannerTab: React.FC<{
                 opacity: voiceSupported ? 1 : 0.58,
               }}
             >
-              {voiceState === 'listening' ? '⏹' : voiceState === 'starting' ? '…' : '🎤'}
+              {voiceState === 'listening' ? (
+                <NativeIcon name="pause" size={16} />
+              ) : voiceState === 'starting' ? (
+                '…'
+              ) : (
+                <NativeIcon name="mic" size={16} />
+              )}
             </button>
           </div>
           {(voiceState !== 'idle' || voiceError) && (
@@ -7979,7 +8056,14 @@ export const ProfilePlannerTab: React.FC<{
                 background: 'var(--surface-2, #181d26)',
               }}
             >
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
+              <div
+                style={{
+                  fontSize: 16,
+                  fontWeight: 800,
+                  color: 'var(--text, #f8fafc)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
                 {cell.value}
               </div>
               <div style={{ fontSize: 10.5, color: colors.textSubtle }}>{cell.label}</div>

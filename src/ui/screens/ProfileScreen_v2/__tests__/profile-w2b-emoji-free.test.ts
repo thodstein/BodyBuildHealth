@@ -1,8 +1,8 @@
 /**
- * profile-w2b-emoji-free.test.ts — гард UI-W2b (волна 18): в контенте вкладок Профиля
- * (Пользователь · Дневники · Отчёты · Настройки), встроенных дневниках, модалках,
- * i18n-словаре и ReportsScreen не остаётся эмодзи (только типографские стрелки,
- * знаки пола и ✓/★/✗). Файлы W2c (Заметки/Планер/Тренер) исключены — их чистка в следующих волнах.
+ * profile-w2b-emoji-free.test.ts — гард волны 18 (UI-W2b/W2c): в контенте профиля
+ * (вкладки Пользователь · Дневники · Отчёты · Настройки, Заметки, Планер, Тренер,
+ * встроенные дневники, модалки, i18n-словарь и ReportsScreen) не остаётся эмодзи —
+ * только типографские стрелки, знаки пола, ✓/★/✗ и текстовые чекбоксы ✓/□.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,14 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = path.join(process.cwd(), 'src', 'ui', 'screens');
 const PROFILE_DIR = path.join(ROOT, 'ProfileScreen_v2');
-const W2C_FILES = new Set([
-  'ProfileNotesTab.tsx',
-  'ProfilePlannerTab.tsx',
-  'ProfileCoachTab.tsx',
-  'CoachReportSheet.tsx',
-  'CoachWeekView.tsx',
-]);
-const ALLOWED = new Set([...'↔↕↗↘→←↑↓↩↪⬆⬇♂♀✓★✗•·']);
+const ALLOWED = new Set([...'↔↕↗↘→←↑↓↩↪⬆⬇♂♀✓★✗•·□']);
 const EMOJI_RE = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
 
 function collectFiles(dir: string, out: string[] = []): string[] {
@@ -26,19 +19,16 @@ function collectFiles(dir: string, out: string[] = []): string[] {
     if (entry.isDirectory()) {
       if (entry.name === '__tests__') continue;
       collectFiles(full, out);
-    } else if (/\.(tsx?|ts)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
       out.push(full);
     }
   }
   return out;
 }
 
-describe('UI-W2b — эмодзи-фри контент вкладок Профиля', () => {
-  it('в файлах вкладок и общих компонентов нет эмодзи (кроме разрешённой типографики)', () => {
-    const files = [
-      ...collectFiles(PROFILE_DIR).filter((f) => !W2C_FILES.has(path.basename(f))),
-      path.join(ROOT, 'ReportsScreen.tsx'),
-    ];
+describe('UI-W2b/W2c — эмодзи-фри контент профиля', () => {
+  it('в файлах профиля и ReportsScreen нет эмодзи (кроме разрешённой типографики)', () => {
+    const files = [...collectFiles(PROFILE_DIR), path.join(ROOT, 'ReportsScreen.tsx')];
     const violations: string[] = [];
     for (const file of files) {
       const src = fs.readFileSync(file, 'utf8');

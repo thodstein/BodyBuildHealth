@@ -25,15 +25,15 @@ vi.mock('../../../../core/apk-share', () => ({
   shareOutcomeLabel: (o: string, locale?: string) =>
     locale === 'en'
       ? o === 'failed'
-        ? '⚠ Failed'
+        ? 'Failed'
         : o === 'shared'
-          ? '📤 Shared'
+          ? 'Shared'
           : o === 'copied'
-            ? '📋 Copied'
-            : '💾 Saved'
+            ? 'Copied'
+            : 'Saved'
       : o === 'failed'
-        ? '⚠ Не удалось'
-        : '💾 Сохранено',
+        ? 'Не удалось'
+        : 'Сохранено',
   copyOrShareText: vi.fn(async () => 'copied'),
 }));
 
@@ -235,9 +235,9 @@ describe('ProfilePlannerTab — живой EN/RU', () => {
       fireEvent.click(q(container, '[data-planner="export-json"]'));
       await waitFor(() => expect(shareMock.calls).toHaveLength(1));
       await waitFor(() =>
-        expect(
-          toasts.some((t) => t.type === 'success' && t.message.includes('Tasks exported (JSON, 0): 💾 Saved')),
-        ).toBe(true),
+        expect(toasts.some((t) => t.type === 'success' && t.message.includes('Tasks exported (JSON, 0): Saved'))).toBe(
+          true,
+        ),
       );
       expect(shareMock.calls[0].name).toBe(`planner-tasks-${today}.json`);
     } finally {

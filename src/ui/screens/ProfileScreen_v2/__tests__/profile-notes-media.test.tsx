@@ -556,7 +556,9 @@ describe('значок «есть вложение» в списке', () => {
     const badges = container.querySelectorAll('[data-notes="attach-badge"]');
     // Только у заметки с файлами: значок — это факт, а не украшение.
     expect(badges).toHaveLength(1);
-    expect(badges[0].textContent).toContain('📎 2');
+    // Значок с NativeIcon (без эмодзи-скрепки) и числом вложений.
+    expect(badges[0].querySelector('svg')).not.toBeNull();
+    expect((badges[0].textContent || '').replace(/\s+/g, ' ').trim()).toMatch(/^2\b/);
     // Разбивка по заметкам: в значке — сколько занимают именно её файлы (1 + 2 КБ).
     expect(badges[0].textContent).toContain('3 КБ');
   });

@@ -5,7 +5,7 @@
  *  • PIN-замок: установка PIN при включении замка, скрытие текста в списке и
  *    поиске, редактор просит PIN (неверный — ошибка, верный — открывает),
  *    снятие замка, смена/удаление PIN в настройках;
- *  • PDF и скан: кнопки/inputs, подписи 📄 PDF и 📷 Скан, сохранение видов,
+ *  • PDF и скан: кнопки/inputs, подписи PDF и Скан, сохранение видов,
  *    честные ошибки на неподдерживаемый и слишком большой файл.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +40,7 @@ vi.mock('../../../../core/apk-share', () => ({
   saveBlobApk: vi.fn(async () => 'saved' as const),
   copyOrShareText: vi.fn(async () => 'copied' as const),
   saveTextFileApk: vi.fn(async () => 'saved' as const),
-  shareOutcomeLabel: (outcome: string) => (outcome === 'saved' ? '💾 Сохранено' : '⚠ Не удалось'),
+  shareOutcomeLabel: (outcome: string) => (outcome === 'saved' ? 'Сохранено' : 'Не удалось'),
 }));
 
 const NOW = '2026-12-20T10:00:00.000Z';
@@ -227,7 +227,7 @@ describe('PIN-замок заметок в UI', () => {
 
     const card = container.querySelector(`[data-note-id="${saved.id}"]`) as HTMLElement;
     expect(card.getAttribute('data-locked')).toBe('true');
-    expect(card.textContent).toContain('🔒 Заблокировано');
+    expect(card.textContent).toContain('Заблокировано');
     expect(card.textContent).not.toContain('Секретный заголовок');
     expect(card.textContent).not.toContain('секретный текст');
 
@@ -329,7 +329,7 @@ describe('PIN-замок заметок в UI', () => {
     fireEvent.click(folderChip(container, 'f1'));
     expect(itemIds(container)).toEqual(['n1']);
     const card = container.querySelector('[data-note-id="n1"]') as HTMLElement;
-    expect(card.textContent).toContain('🔒 Заблокировано');
+    expect(card.textContent).toContain('Заблокировано');
     expect(card.textContent).not.toContain('Скрытый текст');
     expect(card.textContent).not.toContain('не показывать');
     // Папка тоже скрыта: locked-карточка не светит даже название папки.
@@ -355,7 +355,7 @@ describe('вложения PDF и скан в UI', () => {
     });
     await waitFor(() => expect(container.querySelector('[data-notes="attach-item"][data-kind="pdf"]')).not.toBeNull());
     const draftPdf = container.querySelector('[data-notes="attach-item"][data-kind="pdf"]') as HTMLElement;
-    expect(draftPdf.textContent).toContain('📄 PDF');
+    expect(draftPdf.textContent).toContain('PDF');
     expect(draftPdf.textContent).toContain('analizy.pdf');
 
     const scanFile = new File([new Uint8Array([5, 6, 7])], 'scan.png', { type: 'image/png' });
@@ -364,7 +364,7 @@ describe('вложения PDF и скан в UI', () => {
     });
     await waitFor(() => expect(container.querySelector('[data-notes="attach-item"][data-kind="scan"]')).not.toBeNull());
     const draftScan = container.querySelector('[data-notes="attach-item"][data-kind="scan"]') as HTMLElement;
-    expect(draftScan.textContent).toContain('📷 Скан');
+    expect(draftScan.textContent).toContain('Скан');
 
     // Заметка только с вложениями PDF/скан валидна.
     fireEvent.click(container.querySelector('[data-notes="save"]') as HTMLElement);
@@ -377,9 +377,9 @@ describe('вложения PDF и скан в UI', () => {
     expect(media?.map((m) => m.kind).sort()).toEqual(['pdf', 'scan']);
 
     await waitFor(() => expect(container.querySelector('[data-notes="attachment-pdf"]')).not.toBeNull());
-    expect(container.querySelector('[data-notes="attachment-pdf"]')?.textContent).toContain('📄 PDF');
+    expect(container.querySelector('[data-notes="attachment-pdf"]')?.textContent).toContain('PDF');
     await waitFor(() => expect(container.querySelector('[data-notes="scan"]')).not.toBeNull());
-    expect(container.querySelector('[data-notes="scan"]')?.parentElement?.textContent).toContain('📷 Скан');
+    expect(container.querySelector('[data-notes="scan"]')?.parentElement?.textContent).toContain('Скан');
 
     // Неподдерживаемый файл вместо PDF.
     fireEvent.click(container.querySelector('[data-notes="new"]') as HTMLElement);

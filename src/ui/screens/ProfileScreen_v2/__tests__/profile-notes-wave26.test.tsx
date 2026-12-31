@@ -53,7 +53,7 @@ vi.mock('../../../../core/apk-share', () => ({
   saveBlobApk: vi.fn(async () => 'saved' as const),
   copyOrShareText: vi.fn(async () => 'copied' as const),
   saveTextFileApk: vi.fn(async () => 'saved' as const),
-  shareOutcomeLabel: (outcome: string) => (outcome === 'saved' ? '💾 Сохранено' : '⚠ Не удалось'),
+  shareOutcomeLabel: (outcome: string) => (outcome === 'saved' ? 'Сохранено' : 'Не удалось'),
 }));
 
 vi.mock('../../../../core/db', async (importOriginal) => {

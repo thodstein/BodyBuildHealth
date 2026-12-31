@@ -1006,7 +1006,7 @@ export function CoachWeekView({
                               color: menuOpen ? '#fff' : colors.textMuted,
                             }}
                           >
-                            ⏰
+                            <NativeIcon name="clock" size={14} />
                           </button>
                         )}
                       </div>

@@ -394,10 +394,10 @@ const LOCAL_EN: Record<string, string> = {
   'Копия слишком большая (больше 4 МБ) — перенесите данные бэкапом приложения.':
     'The copy is too large (over 4 MB) — move data via the app backup.',
   'В копии нет данных: ни настроек, ни записей.': 'The copy has no data: neither settings nor records.',
-  '📤 Отправлено': '📤 Shared',
-  '💾 Сохранено': '💾 Saved',
-  '📋 Скопировано': '📋 Copied',
-  '⚠ Не удалось': '⚠ Failed',
+  Отправлено: 'Shared',
+  Сохранено: 'Saved',
+  Скопировано: 'Copied',
+  'Не удалось': 'Failed',
 };
 
 const STORAGE_ERROR_TEXT = 'Не хватило места в хранилище — изменения не сохранены. Освободите место и повторите.';

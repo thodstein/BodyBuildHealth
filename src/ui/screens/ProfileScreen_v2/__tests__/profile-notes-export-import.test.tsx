@@ -39,13 +39,7 @@ vi.mock('../../../../core/apk-share', () => ({
   copyOrShareText: vi.fn(async () => 'copied'),
   saveBlobApk: vi.fn(async () => 'saved'),
   shareOutcomeLabel: (o: string) =>
-    o === 'saved'
-      ? '💾 Сохранено'
-      : o === 'copied'
-        ? '📋 Скопировано'
-        : o === 'shared'
-          ? '📤 Отправлено'
-          : '⚠ Не удалось',
+    o === 'saved' ? 'Сохранено' : o === 'copied' ? 'Скопировано' : o === 'shared' ? 'Отправлено' : 'Не удалось',
 }));
 
 const notify = vi.hoisted(() => ({ queue: vi.fn() }));
@@ -165,7 +159,7 @@ describe('экспорт заметок', () => {
       await waitFor(() =>
         expect(toasts.some((t) => t.type === 'success' && t.message.includes('Заметки экспортированы'))).toBe(true),
       );
-      expect(toasts.some((t) => t.type === 'success' && t.message.includes('💾 Сохранено'))).toBe(true);
+      expect(toasts.some((t) => t.type === 'success' && t.message.includes('Сохранено'))).toBe(true);
     } finally {
       unsub();
     }

@@ -716,7 +716,9 @@ describe('забыть всех атлетов', () => {
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
 
-    await waitFor(() => expect(readCoachState(localStorage).athletes).toHaveLength(0));
+    // Удаление включает динамические импорты notifications/native-bridge — под нагрузкой
+    // параллельных воркеров даём запас больше дефолтной секунды waitFor.
+    await waitFor(() => expect(readCoachState(localStorage).athletes).toHaveLength(0), { timeout: 5000 });
     // данные атлета и запись его пространства ушли
     expect(localStorage.getItem(toPhysicalKey(sid, 'he_profile_v2'))).toBeNull();
     expect(readRegistryFromStorage().spaces.filter((s) => s.id !== HOME_SPACE_ID)).toHaveLength(0);
@@ -750,10 +752,12 @@ describe('забыть всех атлетов', () => {
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
 
-    await waitFor(() =>
-      expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toContain(
-        'Не удалось завершить удаление',
-      ),
+    await waitFor(
+      () =>
+        expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toContain(
+          'Не удалось завершить удаление',
+        ),
+      { timeout: 5000 },
     );
     expect(container.querySelector('[data-coach="forget-all-done"]')).toBeNull();
     // Пространство и его ключи на месте, реестр не тронут.

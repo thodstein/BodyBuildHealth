@@ -377,11 +377,18 @@ interface CoachShareModule {
  * Возвращает честную подпись для role=status (никакого «сохранено» при отказе).
  */
 const SHARE_OUTCOME_EN: Record<string, string> = {
-  saved: '💾 Saved',
-  shared: '📤 Shared',
-  copied: '📋 Copied',
-  failed: '⚠ Failed',
+  saved: 'Saved',
+  shared: 'Shared',
+  copied: 'Copied',
+  failed: 'Failed',
 };
+
+/** RU-подписи apk-share приходят с эмодзи-префиксами — в UI тренера показываем без них. */
+const stripShareEmoji = (label: string): string =>
+  label
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 
 export async function saveCoachReportXlsx(
   report: CoachReport,
@@ -393,7 +400,7 @@ export async function saveCoachReportXlsx(
 ): Promise<string> {
   const en = locale === 'en';
   const label = (o: Parameters<CoachShareModule['shareOutcomeLabel']>[0]) =>
-    en ? (SHARE_OUTCOME_EN[String(o)] ?? String(o)) : shareMod.shareOutcomeLabel(o);
+    en ? (SHARE_OUTCOME_EN[String(o)] ?? String(o)) : stripShareEmoji(shareMod.shareOutcomeLabel(o));
   try {
     if (typeof Blob !== 'undefined') {
       const buffer = await buildCoachReportXlsxBuffer(report, weights, text, locale);
@@ -634,7 +641,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
     try {
       const mod = await import('../../../core/apk-share');
       const outLabel = (o: Parameters<typeof mod.shareOutcomeLabel>[0]) =>
-        locale === 'en' ? (SHARE_OUTCOME_EN[String(o)] ?? String(o)) : mod.shareOutcomeLabel(o);
+        locale === 'en' ? (SHARE_OUTCOME_EN[String(o)] ?? String(o)) : stripShareEmoji(mod.shareOutcomeLabel(o));
       if (action === 'print') {
         const res = await mod.printHtmlApk(html, `${fileBase}.html`, text);
         setOutcome(outLabel(res));

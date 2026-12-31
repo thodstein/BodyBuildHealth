@@ -697,7 +697,7 @@ export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificat
       hmList.sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
       const locked = n.locked === true;
       const title = (n.title || '').trim() || 'Заметка со сроком';
-      const notifTitle = locked ? 'Заметка: 🔒 Заблокировано' : `Заметка: ${title}`.slice(0, 120);
+      const notifTitle = locked ? 'Заметка: Заблокировано' : `Заметка: ${title}`.slice(0, 120);
       const notifBody = locked
         ? 'Заблокированная заметка — откройте приложение, чтобы разблокировать'
         : (n.body || '').trim().slice(0, 140) || 'Срок заметки — откройте и проверьте, всё ли сделано';

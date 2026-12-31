@@ -191,7 +191,8 @@ describe('карточка задачи — модальный диалог', ()
     // APK WebView часто отдаёт env(bottom)=0 — native-слой задаёт минимум 28px
     // (как .pf-pve-sheet), иначе кнопки карточки уходят под жест-бар.
     const nativeCss = fs.readFileSync(path.join(process.cwd(), 'src', 'styles-native.css'), 'utf8');
-    expect(nativeCss).toContain('html.app-native [data-planner="detail-backdrop"]');
+    // Prettier нормализует атрибутные селекторы к одинарным кавычкам — принимаем оба варианта.
+    expect(nativeCss).toMatch(/html\.app-native \[data-planner=['"]detail-backdrop['"]\]\s*\{/);
     expect(nativeCss).toContain('--planner-safe-bottom-min: 28px');
 
     const css = container.querySelector('style')?.textContent ?? '';

@@ -48,7 +48,7 @@ vi.mock('../../../../core/apk-share', () => ({
     share.calls.push({ name, text, mime: mime ?? '' });
     return share.outcome;
   }),
-  shareOutcomeLabel: (o: string) => (o === 'failed' ? '⚠ Не удалось' : '💾 Сохранено'),
+  shareOutcomeLabel: (o: string) => (o === 'failed' ? 'Не удалось' : 'Сохранено'),
   copyOrShareText: vi.fn(async () => 'copied'),
 }));
 

@@ -2,7 +2,7 @@
  * profile-notes-share-due.test.tsx — быстрый срок и шаринг заметки целиком.
  *
  * Обещания, которые проверяем:
- *  • 📅 в строке открывает «Сегодня» / «На неделю» и переносит заметку туда без
+ *  • в строке открывает «Сегодня» / «На неделю» и переносит заметку туда без
  *    открытия редактора; «Снять срок» убирает срок и говорит об этом;
  *  • срок — локальный календарный день: западнее UTC `toISOString()` дал бы вчера;
  *  • меню срока не переживает переключение «Заметки» → «Корзина»;
@@ -30,13 +30,7 @@ vi.mock('../../../../core/apk-share', () => ({
   saveBlobApk: (name: string, blob: Blob) => saveBlobApk(name, blob),
   saveTextFileApk: vi.fn(async () => 'saved' as const),
   shareOutcomeLabel: (o: string) =>
-    o === 'saved'
-      ? '💾 Сохранено'
-      : o === 'copied'
-        ? '📋 Скопировано'
-        : o === 'shared'
-          ? '📤 Отправлено'
-          : '⚠ Не удалось',
+    o === 'saved' ? 'Сохранено' : o === 'copied' ? 'Скопировано' : o === 'shared' ? 'Отправлено' : 'Не удалось',
 }));
 
 /** Запись в localStorage «падает» (квота) — проверяем честный отказ. */
@@ -288,7 +282,7 @@ describe('шаринг заметки целиком', () => {
 
     await waitFor(() => {
       const status = container.querySelector('[data-notes="share-status"]')?.textContent ?? '';
-      expect(status).toContain('⚠ Не удалось');
+      expect(status).toContain('Не удалось');
       expect(status).toContain('файлы 1/1');
       // Провал файлов не приписываем: они как раз ушли.
       expect(status).not.toContain('(не удалось');
@@ -303,7 +297,7 @@ describe('шаринг заметки целиком', () => {
     await waitFor(() => {
       const status = container.querySelector('[data-notes="share-status"]')?.textContent ?? '';
       // В статусе ещё кнопка закрытия ✕ — проверяем текст, а не равенство.
-      expect(status).toContain('📋 Скопировано');
+      expect(status).toContain('Скопировано');
       expect(status).not.toContain('файлы');
     });
     expect(saveBlobApk).not.toHaveBeenCalled();

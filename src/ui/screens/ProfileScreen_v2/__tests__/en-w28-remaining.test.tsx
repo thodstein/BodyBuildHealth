@@ -24,22 +24,28 @@ import {
 } from '../../../../engines/coach/coach-agenda.engine';
 
 describe('shareOutcomeText — локаль исхода выдачи', () => {
-  it('RU делегирует в общий apk-share и остаётся байт-в-байт', () => {
+  it('RU берёт подписи из общего apk-share и снимает эмодзи-префиксы (UI-W2b/W2c)', () => {
+    const plain = (s: string) =>
+      s
+        .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
     for (const outcome of ['saved', 'shared', 'copied', 'failed'] as const) {
-      expect(shareOutcomeText(outcome, 'ru')).toBe(shareOutcomeLabel(outcome));
+      expect(shareOutcomeText(outcome, 'ru')).toBe(plain(shareOutcomeLabel(outcome)));
+      expect(shareOutcomeText(outcome, 'ru')).not.toMatch(/\p{Extended_Pictographic}/u);
     }
-    expect(shareOutcomeText('saved', 'ru')).toBe('💾 Сохранено');
-    expect(shareOutcomeText('shared', 'ru')).toBe('📤 Отправлено');
-    expect(shareOutcomeText('copied', 'ru')).toBe('📋 Скопировано');
-    expect(shareOutcomeText('failed', 'ru')).toBe('⚠ Не удалось');
+    expect(shareOutcomeText('saved', 'ru')).toBe('Сохранено');
+    expect(shareOutcomeText('shared', 'ru')).toBe('Отправлено');
+    expect(shareOutcomeText('copied', 'ru')).toBe('Скопировано');
+    expect(shareOutcomeText('failed', 'ru')).toBe('Не удалось');
   });
 
   it('EN отдаёт английские подписи для всех исходов', () => {
-    expect(shareOutcomeText('saved', 'en')).toBe('💾 Saved');
-    expect(shareOutcomeText('shared', 'en')).toBe('📤 Shared');
-    expect(shareOutcomeText('copied', 'en')).toBe('📋 Copied');
-    expect(shareOutcomeText('failed', 'en')).toBe('⚠ Failed');
-    expect(shareOutcomeText('unknown', 'en')).toBe('⚠ Failed');
+    expect(shareOutcomeText('saved', 'en')).toBe('Saved');
+    expect(shareOutcomeText('shared', 'en')).toBe('Shared');
+    expect(shareOutcomeText('copied', 'en')).toBe('Copied');
+    expect(shareOutcomeText('failed', 'en')).toBe('Failed');
+    expect(shareOutcomeText('unknown', 'en')).toBe('Failed');
   });
 });
 

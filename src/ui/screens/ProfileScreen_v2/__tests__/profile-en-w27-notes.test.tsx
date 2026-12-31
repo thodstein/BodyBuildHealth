@@ -321,7 +321,7 @@ describe('карточка, даты и статусы в EN', () => {
 
       const card = container.querySelector('[data-note-id="n1"]') as HTMLElement;
       const locked = container.querySelector('[data-note-id="n2"]') as HTMLElement;
-      expect(locked.querySelector('[data-notes="locked-placeholder"]')?.textContent).toBe('🔒 Locked');
+      expect(locked.querySelector('[data-notes="locked-placeholder"]')?.textContent).toBe('Locked');
       expect(card.textContent).toContain('pinned');
       expect(card.textContent).toContain('Daily');
       expect(card.textContent).toContain('No folder');
@@ -330,7 +330,7 @@ describe('карточка, даты и статусы в EN', () => {
       expect(card.querySelector('[data-notes="repeat-badge"]')?.getAttribute('title')).toBe('Repeat: daily');
 
       const dueEl = card.querySelector('[data-notes="due"]') as HTMLElement;
-      expect(dueEl.textContent).toContain('Due 12/01/26 · ⏰ 09:00');
+      expect(dueEl.textContent).toContain('Due 12/01/26 · 09:00');
       expect(dueEl.getAttribute('aria-label')).toBe('Due: 12/01/26, reminder at 09:00');
       expect(card.textContent).toContain('11/30/26');
 
@@ -363,7 +363,7 @@ describe('карточка, даты и статусы в EN', () => {
         setLocale('ru');
       });
       expect(container.querySelector('[data-note-id="n2"] [data-notes="locked-placeholder"]')?.textContent).toBe(
-        '🔒 Заблокировано',
+        'Заблокировано',
       );
       expect(container.querySelector('[data-notes="view"][data-view="active"]')?.textContent).toContain('Заметки · 1');
     } finally {

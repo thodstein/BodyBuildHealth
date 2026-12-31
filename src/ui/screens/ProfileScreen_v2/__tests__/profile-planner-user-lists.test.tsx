@@ -35,7 +35,9 @@ describe('ProfilePlannerTab — пользовательские списки/п
     expect(container.querySelector('[data-planner="lists-manager"]')).not.toBeNull();
 
     const input = container.querySelector('[data-planner="list-new-name"]') as HTMLInputElement;
-    expect(input.style.minHeight).toBe('44px');
+    // Поля ввода после Athletic Precision — 48px (общий inputBase), тач-минимум 44px соблюдён.
+    expect(input.style.minHeight).toBe('48px');
+    expect(parseFloat(input.style.minHeight)).toBeGreaterThanOrEqual(44);
     fireEvent.change(input, { target: { value: 'Проект Альфа' } });
     fireEvent.click(container.querySelector('[data-planner="list-add"]') as HTMLElement);
     await waitFor(() => expect(container.querySelectorAll('[data-planner="list-row"]').length).toBe(1));

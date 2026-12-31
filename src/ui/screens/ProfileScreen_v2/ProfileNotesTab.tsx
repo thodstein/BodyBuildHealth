@@ -990,13 +990,12 @@ const LOCAL_EN: Record<string, string> = {
   'Без атлета (общая)': 'No athlete (shared)',
   'атлет удалён': 'athlete deleted',
   Фото: 'Photo',
-  '📷 Скан': '📷 Scan',
+  Скан: 'Scan',
   Аудио: 'Audio',
   Запись: 'Recording',
   Документ: 'Document',
   'Заметка с таблицей': 'Note with table',
   'Заметка с вложением': 'Note with attachment',
-  '🔒 Заблокировано': '🔒 Locked',
   Заблокировано: 'Locked',
   закреплена: 'pinned',
   '↓ низкий': '↓ low',
@@ -1073,7 +1072,7 @@ const LOCAL_EN: Record<string, string> = {
   Средний: 'Medium',
   Низкий: 'Low',
   'Умная папка: живое представление по правилам': 'Smart folder: live view by rules',
-  '⚡ умная': '⚡ smart',
+  умная: 'smart',
   'Точно удалить папку?': 'Really delete folder?',
   'Заметки не изменятся — умная папка просто скроется.':
     'Notes will not change — the smart folder will simply be hidden.',
@@ -1100,7 +1099,7 @@ const LOCAL_EN: Record<string, string> = {
   'Настроить PIN заметок': 'Set up note PIN',
   'Снять блокировку PIN': 'Remove PIN lock',
   'Заблокировать PIN': 'Lock with PIN',
-  '🔒 Заметка заблокирована': '🔒 Note is locked',
+  'Заметка заблокирована': 'Note is locked',
   'Проверяю…': 'Checking…',
   'Сохраняю…': 'Saving…',
   'PIN заметок не задан. Установите PIN, чтобы блокировать заметки от чужих глаз на этом устройстве.':
@@ -1256,7 +1255,7 @@ const LOCAL_EN: Record<string, string> = {
     'A locked note cannot be shared — remove the lock in the editor first.',
   'Заблокированная заметка не озвучивается — сначала снимите блокировку в редакторе.':
     'A locked note cannot be spoken — remove the lock in the editor first.',
-  '⚠ Не удалось': '⚠ Failed',
+  'Не удалось': 'Failed',
   'Не удалось сохранить файл заметок — попробуйте ещё раз.': 'Could not save the notes file — try again.',
   'Не удалось прочитать файл заметок.': 'Could not read the notes file.',
   'Такие заметки уже есть — добавлять нечего.': 'These notes already exist — nothing to add.',
@@ -3433,7 +3432,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   fontSize: 12,
                 }}
               >
-                {item.checked ? '☑' : '☐'}
+                {item.checked ? '✓' : '□'}
               </span>
             )}
             <span
@@ -4754,7 +4753,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     } catch {
       // Движки глушат свои ошибки, но новый мост может бросить: статус не
       // должен навсегда застрять на «Готовлю…».
-      setShareNote(L('⚠ Не удалось'));
+      setShareNote(L('Не удалось'));
     } finally {
       setSharingNote(false);
     }
@@ -5355,7 +5354,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             )}
             style={{ ...btn(lockSettingsOpen ? 'primary' : 'ghost'), fontSize: 12 }}
           >
-            🔒 PIN · {hasNotePin ? pick(locale, 'вкл', 'on') : pick(locale, 'выкл', 'off')}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <NativeIcon name="shield" size={13} />
+              PIN · {hasNotePin ? pick(locale, 'вкл', 'on') : pick(locale, 'выкл', 'off')}
+            </span>
           </button>
           <input
             ref={importInputRef}
@@ -5583,7 +5585,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={() => setFolderSmartReminderDraft((v) => !v)}
                     style={{ ...btn(folderSmartReminderDraft ? 'primary' : 'ghost'), fontSize: 12 }}
                   >
-                    <span aria-hidden="true">{folderSmartReminderDraft ? '☑' : '☐'}</span> {L('Есть напоминание')}
+                    <span aria-hidden="true">{folderSmartReminderDraft ? '✓' : '□'}</span> {L('Есть напоминание')}
                   </button>
                   <button
                     type="button"
@@ -5594,7 +5596,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={() => setFolderSmartAttachmentsDraft((v) => !v)}
                     style={{ ...btn(folderSmartAttachmentsDraft ? 'primary' : 'ghost'), fontSize: 12 }}
                   >
-                    <span aria-hidden="true">{folderSmartAttachmentsDraft ? '☑' : '☐'}</span> {L('Есть вложения')}
+                    <span aria-hidden="true">{folderSmartAttachmentsDraft ? '✓' : '□'}</span> {L('Есть вложения')}
                   </button>
                 </div>
                 <div>
@@ -5858,7 +5860,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {L('⚡ умная')}
+                          {L('умная')}
                         </span>
                       )}
                       <span
@@ -6527,7 +6529,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           {editorLockedGate ? (
             <div data-notes="lock-gate" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-                {L('🔒 Заметка заблокирована')}
+                {L('Заметка заблокирована')}
               </div>
               <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
                 {pick(
@@ -7188,7 +7190,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     cursor: voiceBusy || attachmentsFull ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  📄 PDF
+                  PDF
                 </button>
                 <button
                   type="button"
@@ -7203,7 +7205,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     cursor: voiceBusy || attachmentsFull ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  {L('📷 Скан')}
+                  {L('Скан')}
                 </button>
                 <button
                   type="button"
@@ -7419,7 +7421,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 data-notes="attach-kind-label"
                                 style={{ marginTop: 4, fontSize: 10.5, color: colors.textSubtle }}
                               >
-                                {L('📷 Скан')}
+                                {L('Скан')}
                               </div>
                             )}
                           </div>
@@ -7433,7 +7435,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           data-notes="attach-kind-label"
                           style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)', padding: '8px 4px' }}
                         >
-                          📄 PDF
+                          PDF
                         </div>
                       ) : draftPreview(a) ? (
                         <div>
@@ -7467,12 +7469,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           ? (a.name ?? L('Фото'))
                           : a.kind === 'scan'
                             ? a.name
-                              ? `${L('📷 Скан')} · ${a.name}`
-                              : L('📷 Скан')
+                              ? `${L('Скан')} · ${a.name}`
+                              : L('Скан')
                             : a.kind === 'pdf'
                               ? a.name
-                                ? `📄 PDF · ${a.name}`
-                                : '📄 PDF'
+                                ? `PDF · ${a.name}`
+                                : 'PDF'
                               : (a.name ?? L('Запись'))}{' '}
                         · {formatBytes(a.size)}
                       </div>
@@ -8179,7 +8181,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     fontSize: 12.5,
                   }}
                 >
-                  <span aria-hidden="true">{editor.locked ? '🔒' : '🔓'}</span>
+                  <NativeIcon name={editor.locked ? 'shield' : 'eye'} size={14} />
                   {editor.locked ? L('Снять блокировку PIN') : L('Заблокировать PIN')}
                 </button>
               </div>
@@ -8506,7 +8508,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               }}
             >
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                {/* Чек выбора — ☑/☐. */}
+                {/* Чек выбора — ✓/□. */}
                 {selectMode && (
                   <button
                     type="button"
@@ -8535,7 +8537,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       cursor: 'pointer',
                     }}
                   >
-                    {selected.includes(n.id) ? '☑' : '☐'}
+                    {selected.includes(n.id) ? '✓' : '□'}
                   </button>
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -8551,7 +8553,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       }}
                     >
                       {isLocked ? (
-                        <span data-notes="locked-placeholder">{L('🔒 Заблокировано')}</span>
+                        <span data-notes="locked-placeholder">{L('Заблокировано')}</span>
                       ) : (
                         n.title ||
                         n.body.split('\n')[0].slice(0, 80) ||
@@ -8575,9 +8577,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           color: AMBER,
                           whiteSpace: 'nowrap',
                           fontVariantNumeric: 'tabular-nums',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
                         }}
                       >
-                        📎 {attachments.length}
+                        <NativeIcon name="file" size={11} />
+                        {attachments.length}
                         {attachBytes > 0 ? ` · ${formatBytes(attachBytes)}` : ''}
                       </span>
                     )}
@@ -8602,7 +8608,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         }}
                         style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
                       >
-                        📅
+                        <NativeIcon name="calendar" size={14} />
                       </button>
                     )}
                     {!isLocked && viewMode === 'active' && editor?.id !== n.id && isSnoozableDue(effectiveDue) && (
@@ -8627,7 +8633,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         }}
                         style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                       >
-                        ⏰
+                        <NativeIcon name="clock" size={14} />
                       </button>
                     )}
                     {!isLocked && (
@@ -8954,7 +8960,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                       data-notes="attach-kind-label"
                                       style={{ fontSize: 10.5, color: colors.textSubtle }}
                                     >
-                                      {L('📷 Скан')}
+                                      {L('Скан')}
                                     </div>
                                   )}
                                   {/* ⤓ не оверлеем: 44px-хитбокс съедал четверть превью и уводил
@@ -9087,7 +9093,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               data-notes="attach-kind-label"
                               style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}
                             >
-                              📄 PDF
+                              PDF
                             </span>
                             <span
                               style={{
@@ -9342,8 +9348,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           >
                             {pick(
                               locale,
-                              `До ${dueLabel} · ⏰ ${effectiveHmText}`,
-                              `Due ${dueLabel} · ⏰ ${effectiveHmText}`,
+                              `До ${dueLabel} · ${effectiveHmText}`,
+                              `Due ${dueLabel} · ${effectiveHmText}`,
                             )}
                             {overdue ? pick(locale, ' · просрочено', ' · overdue') : ''}
                           </span>
@@ -9368,7 +9374,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        🔁 {repeatLabel}
+                        {repeatLabel}
                       </span>
                     )}
                     {!isLocked && n.priority === 'high' && (
@@ -9600,7 +9606,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               </div>
             </div>
           );
-          if (!showPinnedHeader && !showOthersHeader) return card;
+          // Карточка в списке items.map всегда с key (иначе React ругается на key prop
+          // у одиночных/подряд идущих незакреплённых заметок без заголовка секции).
+          if (!showPinnedHeader && !showOthersHeader) return <React.Fragment key={n.id}>{card}</React.Fragment>;
           return (
             <React.Fragment key={n.id}>
               {showPinnedHeader && (
@@ -9616,7 +9624,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     gap: 6,
                   }}
                 >
-                  <span aria-hidden="true">📌</span> {L('Закреплённые')}
+                  <NativeIcon name="pin" size={12} /> {L('Закреплённые')}
                 </div>
               )}
               {showOthersHeader && (

@@ -180,7 +180,7 @@ describe('сохранение длительности', () => {
     expect(storedById('t1')).toMatchObject({ time: '10:00', durationMin: 30 });
 
     const row = rowChip(container);
-    expect(row.textContent).toBe('⏰ 10:00–10:30');
+    expect(row.textContent).toBe('10:00–10:30');
     expect(row.getAttribute('aria-label')).toContain('10:00–10:30');
     expect(row.getAttribute('aria-label')).toContain('длительность 30 мин');
 
@@ -197,7 +197,7 @@ describe('сохранение длительности', () => {
     expect(cleared.time).toBe('10:00');
     expect(cleared.durationMin).toBeUndefined();
     expect('durationMin' in cleared).toBe(false);
-    expect(rowChip(container).textContent).toBe('⏰ 10:00');
+    expect(rowChip(container).textContent).toBe('10:00');
     expect(rowChip(container).getAttribute('aria-label')).not.toContain('длительность');
   });
 
@@ -214,7 +214,7 @@ describe('сохранение длительности', () => {
     for (const b of chips(container)) expect(b.getAttribute('aria-pressed')).toBe('false');
     save(container);
     expect(storedById('t1')).toMatchObject({ time: '09:15', durationMin: 75 });
-    expect(rowChip(container).textContent).toBe('⏰ 09:15–10:30');
+    expect(rowChip(container).textContent).toBe('09:15–10:30');
   });
 
   it('невалидный/пустой ввод → null без зажима и с inline-подсказкой (не ошибка хранилища)', () => {
@@ -348,7 +348,7 @@ describe('строка задачи: чип времени с длительно
     seedTask({ time: '10:00', durationMin: 45 });
     const { container } = render(<ProfilePlannerTab />);
     const chip = rowChip(container);
-    expect(chip.textContent).toBe('⏰ 10:00–10:45');
+    expect(chip.textContent).toBe('10:00–10:45');
     expect(chip.getAttribute('data-reminder-kind')).toBe('time');
     expect(chip.getAttribute('data-duration-min')).toBe('45');
     expect(chip.getAttribute('aria-label')).toContain('10:00–10:45');
@@ -364,7 +364,7 @@ describe('строка задачи: чип времени с длительно
     seedTask({ time: '23:30', durationMin: 60 });
     const { container } = render(<ProfilePlannerTab />);
     const chip = rowChip(container);
-    expect(chip.textContent).toBe('⏰ 23:30–00:30 +1д');
+    expect(chip.textContent).toBe('23:30–00:30 +1д');
     expect(chip.getAttribute('aria-label')).toContain('23:30–00:30 +1д');
     expect(chip.getAttribute('aria-label')).toContain('длительность 60 мин');
   });
@@ -381,11 +381,11 @@ describe('строка задачи: чип времени с длительно
     expect(chip.getAttribute('aria-label')).toContain('длительность 60 мин');
   });
 
-  it('без длительности чип остаётся прежним «⏰ HH:MM»', () => {
+  it('без длительности чип остаётся прежним «HH:MM»', () => {
     seedTask({ time: '07:05' });
     const { container } = render(<ProfilePlannerTab />);
     const chip = rowChip(container);
-    expect(chip.textContent).toBe('⏰ 07:05');
+    expect(chip.textContent).toBe('07:05');
     expect(chip.getAttribute('data-duration-min')).toBeNull();
     expect(chip.getAttribute('aria-label')).toBe('Время задачи 07:05 — напоминание сработает по времени задачи');
   });

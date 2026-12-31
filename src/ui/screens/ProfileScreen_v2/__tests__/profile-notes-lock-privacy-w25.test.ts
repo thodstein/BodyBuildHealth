@@ -81,7 +81,7 @@ describe('заметки под PIN — без утечек', () => {
       { id: 'n1', now: NOW },
     ).store;
     const snap = notesForWidget(store);
-    expect(snap.notes[0].title).toBe('🔒 Заблокировано');
+    expect(snap.notes[0].title).toBe('Заблокировано');
     expect(snap.notes[0].title).not.toContain('Секретный');
     expect(snap.notes[0].files).toBe(0);
     expect(snap.notes[0].total).toBe(0);

@@ -50,6 +50,29 @@ const items = (c: HTMLElement): NodeListOf<HTMLElement> => c.querySelectorAll('[
 const openNew = (c: HTMLElement) => fireEvent.click(c.querySelector('[data-notes="new"]') as HTMLElement);
 const save = (c: HTMLElement) => fireEvent.click(c.querySelector('[data-notes="save"]') as HTMLElement);
 
+describe('список заметок — React key', () => {
+  it('одиночная и несколько незакреплённых заметок рендерятся без warning о key', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      let s = emptyCoachNotes();
+      s = addCoachNote(s, { title: 'Первая', body: 'Текст' }, { id: 'k1', now: '2026-12-01T10:00:00.000Z' }).store;
+      writeCoachNotes(localStorage, s);
+      const first = render(<ProfileNotesTab />);
+      expect(items(first.container)).toHaveLength(1);
+      first.unmount();
+
+      s = addCoachNote(s, { title: 'Вторая', body: 'Текст' }, { id: 'k2', now: '2026-12-01T11:00:00.000Z' }).store;
+      writeCoachNotes(localStorage, s);
+      const second = render(<ProfileNotesTab />);
+      expect(items(second.container)).toHaveLength(2);
+      const messages = spy.mock.calls.map((args) => args.map((a) => String(a)).join(' '));
+      expect(messages.filter((m) => m.includes('unique "key"'))).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe('создание заметки', () => {
   it('пустая заметка не создаётся — есть объяснение', () => {
     const { container } = render(<ProfileNotesTab />);

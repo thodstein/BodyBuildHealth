@@ -10937,3 +10937,94 @@ html.app-native[data-apk-theme='light'] .pf-inner .rep-screen [style*='backgroun
 html.app-native:not([data-apk-theme='light']) .pf-inner .diary-card-add[style*='color: rgb(239, 68, 68)'] {
   color: #ff7a7a !important;
 }
+
+/* 127.17. Волна 18 / UI-W2c (Заметки · Календарь/Планер · Режим тренера): светлая тема.
+ * Контент .tool-screen исторически рисует инлайн-белый текст и легаси-цвета поверх
+ * светлых поверхностей — зеркалим токен-слой W2b (селекторы только по объявлению color). */
+[data-theme='light'] .tool-screen [style^='color: rgb(255, 255, 255'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(255, 255, 255'],
+[data-theme='light'] .tool-screen [style^='color: rgba(255, 255, 255'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(255, 255, 255'] {
+  color: var(--pf-text, #1d1d1f) !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(245, 158, 11)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(245, 158, 11)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(245, 158, 11'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(245, 158, 11'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(245, 158, 11'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(245, 158, 11'] {
+  color: #8a5a00 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(239, 68, 68)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(239, 68, 68)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(239, 68, 68'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(239, 68, 68'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(239, 68, 68)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(239, 68, 68)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(239, 68, 68'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(239, 68, 68'] {
+  color: #b42318 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(252, 165, 165)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(252, 165, 165)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(252, 165, 165'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(252, 165, 165'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(252, 165, 165)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(252, 165, 165)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(252, 165, 165'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(252, 165, 165'] {
+  color: #b42318 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(96, 165, 250)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(96, 165, 250)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(96, 165, 250'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(96, 165, 250'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(96, 165, 250)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(96, 165, 250)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(96, 165, 250'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(96, 165, 250'] {
+  color: #1d4ed8 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(59, 130, 246)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(59, 130, 246)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(59, 130, 246'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(59, 130, 246'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(59, 130, 246'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(59, 130, 246'] {
+  color: #1d4ed8 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(251, 207, 232)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(251, 207, 232)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(251, 207, 232'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(251, 207, 232'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(251, 207, 232)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(251, 207, 232)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(251, 207, 232'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(251, 207, 232'] {
+  color: #9d174d !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(253, 230, 138)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(253, 230, 138)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(253, 230, 138'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(253, 230, 138'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(253, 230, 138)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(253, 230, 138)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(253, 230, 138'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(253, 230, 138'] {
+  color: #7a4a00 !important;
+}
+/* Первичные кнопки (.tool-screen): белый текст на тёмно-зелёном градиенте (в light тема
+ * подставляла светлый --profile-accent → 4.37); фиксируем AA-фон в обеих платформах. */
+[data-theme='light'] .tool-screen [style*='color: var(--accent-contrast'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='color: var(--accent-contrast'] {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #006b45, #005a3a) !important;
+}

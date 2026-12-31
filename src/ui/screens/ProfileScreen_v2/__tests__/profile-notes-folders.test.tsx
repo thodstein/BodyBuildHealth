@@ -45,7 +45,7 @@ vi.mock('../../../../core/apk-share', () => ({
   }),
   copyOrShareText: vi.fn(async () => 'copied'),
   saveBlobApk: vi.fn(async () => 'saved'),
-  shareOutcomeLabel: (o: string) => (o === 'saved' ? '💾 Сохранено' : '⚠ Не удалось'),
+  shareOutcomeLabel: (o: string) => (o === 'saved' ? 'Сохранено' : 'Не удалось'),
 }));
 
 const NOW = '2026-12-01T10:00:00.000Z';

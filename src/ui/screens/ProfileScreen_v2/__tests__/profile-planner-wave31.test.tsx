@@ -486,6 +486,12 @@ describe('Календарь: год heatmap и полоса ближайших 
       container.querySelector(`[data-planner="cell"][data-date="${tomorrow}"]`)?.getAttribute('data-selected'),
     ).toBe('true');
 
+    // 31 декабря «завтра» уже в следующем году: выбор уводит курсор в январь N+1,
+    // а обзор года ниже проверяет задачи года `year` — возвращаем выбор на сегодня.
+    if (tomorrow.slice(0, 4) !== String(year)) {
+      fireEvent.click(q(container, `[data-planner="next7-day"][data-date="${today}"]`));
+    }
+
     fireEvent.click(q(container, '[data-planner="year-toggle"]'));
     expect(q(container, '[data-planner="year-heatmap"]')).not.toBeNull();
     expect(container.querySelector('[data-planner="next7"]')).toBeNull();

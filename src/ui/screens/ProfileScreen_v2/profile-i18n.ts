@@ -1018,7 +1018,12 @@ export function tr(locale: Locale, ru: string): string {
   return hit ?? ru;
 }
 
-/** Итог шаринга/сохранения в локали интерфейса (RU-путь — общий apk-share). */
+/**
+ * Итог шаринга/сохранения в локали интерфейса. Подписи берём из общего apk-share
+ * (контракт локали сохранён), но в UI профиля — без эмодзи-префиксов (UI-W2b/W2c).
+ */
 export function shareOutcomeText(outcome: string, locale: Locale): string {
-  return shareOutcomeLabel(outcome as Parameters<typeof shareOutcomeLabel>[0], locale === 'en' ? 'en' : 'ru');
+  return stripTrEmoji(
+    shareOutcomeLabel(outcome as Parameters<typeof shareOutcomeLabel>[0], locale === 'en' ? 'en' : 'ru'),
+  );
 }
