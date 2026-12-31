@@ -11826,6 +11826,12 @@ html.app-native[data-apk-theme='light'] .training-screen .training-planning .tp-
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.15;
+  /* Сброс легаси-градиента `.training-screen h2` (background-clip:text):
+     заголовок зоны — сплошной цвет-тон зоны, AA в обеих темах. */
+  background: none;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important;
   color: var(--zone-tone, var(--accent, #00e68a));
   word-break: break-word;
 }

@@ -16378,3 +16378,68 @@ html.app-native .training-screen .training-constructor .tp-cstep {
   border: 1px solid var(--rule, rgba(255, 255, 255, 0.12)) !important;
   box-shadow: none !important;
 }
+
+/* 127.19. Волна 19 / UI-W3c: Библиотека — v2-поверхности в APK (dark/amoled/light).
+ * Перекрывает легаси-стекло/градиенты styles-native.css (блоки 7689+, 87–88, 116)
+ * токенами v2: solid --surface-1/2, --rule, --elev-1, --accent/--accent-contrast.
+ * Цветовые токены --lz-* зоны уже приходят из v2 (library-zone.css). */
+html.app-native .train-library .lib-hero,
+html.app-native .train-library .lib-card,
+html.app-native .train-library .lib-rec,
+html.app-native .train-library .pl-expandcard {
+  background: var(--surface-1, #12151c) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  border-top: 2px solid var(--accent-line, rgba(201, 247, 58, 0.45)) !important;
+  box-shadow: var(--elev-1, 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.app-native .train-library .lib-intro {
+  background: var(--surface-2, #181c25) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--ink-dim, #b9c0cd) !important;
+}
+html.app-native .train-library .lib-search {
+  background: var(--surface-2, #181c25) !important;
+  color: var(--ink, #f2f4f8) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.12)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.app-native .train-library .pl-expandcard > div:first-child > span {
+  background: var(--surface-2, #181c25) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.1)) !important;
+  color: var(--ink-dim, #b9c0cd) !important;
+}
+html.app-native .train-library .lib-seg button[data-active='true'] {
+  background: var(--accent) !important;
+  color: var(--accent-contrast, #0a1a08) !important;
+  box-shadow: none !important;
+}
+html.app-native .train-library .lib-group > div:first-child > span:last-child {
+  background: var(--surface-2, #181c25) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.1)) !important;
+  color: var(--ink, #f2f4f8) !important;
+}
+html.app-native .train-library .lib-rec > button {
+  background: var(--accent-soft, rgba(201, 247, 58, 0.14)) !important;
+  border: 1px solid var(--accent-line, rgba(201, 247, 58, 0.45)) !important;
+  color: var(--accent) !important;
+  box-shadow: none !important;
+}
+html.app-native .train-library button[data-fav='true'] {
+  text-shadow: none !important;
+  color: var(--warn, #ffb020) !important;
+}
+html.app-native .train-library .lib-chip:focus-visible,
+html.app-native .train-library .lib-seg button[data-active]:focus-visible,
+html.app-native .train-library button[data-fav]:focus-visible,
+html.app-native .train-library .lib-rec > button:focus-visible,
+html.app-native .train-library .lib-method button:focus-visible,
+html.app-native .train-library .lib-apply:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+html.app-native .train-library .lib-seg button[data-active='true'] span {
+  color: var(--accent-contrast, #0a1a08) !important;
+}

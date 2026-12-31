@@ -8,17 +8,17 @@
  */
 
 .tstudio {
-  --ts-signal: var(--warning, #f59e0b);
+  --ts-signal: var(--warn, #f59e0b);
   --ts-signal-soft: var(--warn-soft, rgba(245, 158, 11, 0.14));
-  --ts-canvas: var(--surface-canvas, var(--bg, #090b0f));
+  --ts-canvas: var(--surface-canvas, #090b0f);
   --ts-surface: var(--surface-1, #12161d);
   --ts-surface-2: var(--surface-2, #181d26);
-  --ts-text: var(--text, #f8fafc);
-  --ts-dim: var(--text-dim, rgba(248, 250, 252, 0.68));
-  --ts-rule: var(--border-subtle, rgba(255, 255, 255, 0.08));
-  --ts-rule-strong: var(--border-strong, rgba(255, 255, 255, 0.16));
-  --ts-display: 'Palatino Linotype', 'Book Antiqua', 'Noto Serif', Georgia, serif;
-  --ts-sans: 'Inter', 'Aptos', 'Helvetica Neue', system-ui, -apple-system, sans-serif;
+  --ts-text: var(--ink, #f8fafc);
+  --ts-dim: var(--ink-dim, rgba(248, 250, 252, 0.68));
+  --ts-rule: var(--rule, rgba(255, 255, 255, 0.08));
+  --ts-rule-strong: var(--rule-strong, rgba(255, 255, 255, 0.16));
+  --ts-display: var(--font-display, 'Palatino Linotype', 'Book Antiqua', Georgia, serif);
+  --ts-sans: var(--font-ui, 'Inter', 'Aptos', 'Helvetica Neue', system-ui, -apple-system, sans-serif);
   --ts-radius-sm: 8px;
   --ts-radius: 12px;
   color: var(--ts-text);
@@ -37,7 +37,7 @@
 }
 
 .tstudio[data-studio='load'] {
-  --ts-signal: var(--warning, #f59e0b);
+  --ts-signal: var(--warn, #f59e0b);
   --ts-signal-soft: var(--warn-soft, rgba(245, 158, 11, 0.14));
 }
 .tstudio[data-studio='exercise'] {
@@ -81,6 +81,18 @@
 
 .tstudio a {
   color: inherit;
+}
+
+/* Заголовки студий — сплошные (v2): глобальные `.training-screen h1/h2` красят
+   текст градиентом `#00e68a→#38bdf8` через background-clip:text, из-за чего
+   контраст в тёмной/AMOLED-теме считается по акцентному фону (1.5:1). Серифный
+   заголовок Ledger остаётся, но цвет — --ink (светлая тема переопределяет ниже). */
+.training-screen .tstudio :is(h1, h2) {
+  background-image: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--ts-text);
 }
 
 /* ── Шапка студии ─────────────────────────────────────────────────────── */

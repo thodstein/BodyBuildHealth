@@ -5,6 +5,7 @@
  * Новая модель данных НЕ требуется — все оси уже в SRCycleMeta. */
 import React from 'react';
 import './library-zone.css';
+import { NativeIcon } from '../../native/NativeIcons';
 import { LMS_CYCLES, normalizeCycleDirection } from '../../../data/lms-cycles/lms-cycle-index';
 import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import { ARM_CYCLE_LIBRARY } from '../../../engines/arm/arm-cycle-library.engine';
@@ -464,14 +465,9 @@ export const SSCycleLayoutView: React.FC<{ cycle: SSCycleTemplate }> = ({ cycle 
 
 // ── Фазовая карта арм-цикла: мини-полоска недель (библиотека фаз, не раскладка) ──
 export const ArmPhaseStrip: React.FC<{ cycle: ArmCycleTemplate }> = ({ cycle }) => {
+  // Непрозрачные тона: белая литера «Б/Н/П/Д» (9px, 800) держит AA в обеих темах.
   const phaseColor = (ph: string): string =>
-    ph === 'accumulation'
-      ? 'rgba(0,230,138,0.55)'
-      : ph === 'intensification'
-        ? 'rgba(245,158,11,0.65)'
-        : ph === 'peaking'
-          ? 'rgba(239,68,68,0.65)'
-          : 'rgba(59,130,246,0.55)';
+    ph === 'accumulation' ? '#0b6e4f' : ph === 'intensification' ? '#8a5a00' : ph === 'peaking' ? '#b42318' : '#1d4ed8';
   const phaseShort = (ph: string): string =>
     ph === 'accumulation' ? 'Б' : ph === 'intensification' ? 'Н' : ph === 'peaking' ? 'П' : 'Д';
   const weeks = Object.keys(cycle.phases)
@@ -490,7 +486,7 @@ export const ArmPhaseStrip: React.FC<{ cycle: ArmCycleTemplate }> = ({ cycle }) 
             textAlign: 'center',
             fontSize: 9,
             fontWeight: 800,
-            color: 'var(--lz-text, #fff)',
+            color: '#ffffff',
             background: phaseColor(cycle.phases[w]),
             borderRadius: 4,
             padding: '3px 0',
@@ -1238,7 +1234,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                   onClick={() => toggleFav(m.id)}
                   title="Убрать из избранного"
                 >
-                  ⭐
+                  <NativeIcon name="star" size={16} />
                 </button>
               </div>
             );
@@ -1259,7 +1255,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                 onClick={() => toggleFav(`arm:${c.id}`)}
                 title="Убрать из избранного"
               >
-                ⭐
+                <NativeIcon name="star" size={16} />
               </button>
             </div>
           ))}
@@ -1282,7 +1278,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                   onClick={() => toggleFav(`ss:${m.id}`)}
                   title="Убрать из избранного"
                 >
-                  ⭐
+                  <NativeIcon name="star" size={16} />
                 </button>
               </div>
             );
@@ -1306,7 +1302,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                   onClick={() => toggleFav(`cardio:${m.id}`)}
                   title="Убрать из избранного"
                 >
-                  ⭐
+                  <NativeIcon name="star" size={16} />
                 </button>
               </div>
             );
@@ -1327,7 +1323,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                 onClick={() => toggleFav(`combat:${c.id}`)}
                 title="Убрать из избранного"
               >
-                ⭐
+                <NativeIcon name="star" size={16} />
               </button>
             </div>
           ))}
@@ -1440,7 +1436,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                         }}
                         title={isFav ? 'Убрать из избранного' : 'В избранное'}
                       >
-                        ⭐
+                        <NativeIcon name="star" size={16} />
                       </button>
                     </div>
                     <div>{c.note}</div>
@@ -1540,7 +1536,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                         }}
                         title={isFav ? 'Убрать из избранного' : 'В избранное'}
                       >
-                        ⭐
+                        <NativeIcon name="star" size={16} />
                       </button>
                     </div>
                     <div>{m.description}</div>
@@ -1642,7 +1638,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                         }}
                         title={isFav ? 'Убрать из избранного' : 'В избранное'}
                       >
-                        ⭐
+                        <NativeIcon name="star" size={16} />
                       </button>
                     </div>
                     <div>{m.description}</div>
@@ -1733,7 +1729,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                         }}
                         title={isFav ? 'Убрать из избранного' : 'В избранное'}
                       >
-                        ⭐
+                        <NativeIcon name="star" size={16} />
                       </button>
                     </div>
                     <div>{c.blurb}</div>
@@ -1832,7 +1828,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                           }}
                           title={isFav ? 'Убрать из избранного' : 'В избранное'}
                         >
-                          ⭐
+                          <NativeIcon name="star" size={16} />
                         </button>
                       </div>
                       <div>{m.description}</div>

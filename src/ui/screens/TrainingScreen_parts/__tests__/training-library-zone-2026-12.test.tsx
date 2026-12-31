@@ -477,8 +477,13 @@ describe('library-zone.css — контракт дизайна', () => {
       '.lib-empty',
       '.lib-banner',
       '.lib-bottom-space',
-      "[data-theme='light'] .train-library",
-      'html.app-native :is(',
+      // Волна 19 / W3c: токены зоны — алиасы v2 (--ink/--surface-*/--rule), темы
+      // переключаются глобальными токенами; light-переопределения — только pink/violet/amber.
+      '--lz-text: var(--ink',
+      '--lz-surface: var(--surface-1',
+      '--lz-border: var(--rule',
+      "[data-theme='light'] :is(.train-library",
+      "html.app-native[data-apk-theme='light'] :is(.train-library",
       '--mh-text',
       '--lz-accent-grad',
       'html:not(.app-native)',
