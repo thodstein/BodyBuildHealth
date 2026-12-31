@@ -316,9 +316,15 @@ describe('ExecutionZone: масштаб месяц/неделя/день', () =>
     // Листание месяца не должно оставлять сетку без tab-стопа: в пустом месяце
     // фокусировать нечего, но возврат в месяц с планом обязан вернуть ровно один
     // tab-стоп (фокус-дата прошлого месяца в новой сетке не существует).
-    fireEvent.click(container.querySelector('[data-act="heat-prev"]') as HTMLElement);
+    // Два шага назад: 1-го числа прошлый месяц содержит «вчера» (DAYS[1] = YESTERDAY),
+    // поэтому пустой месяц — только через один (тест не зависит от числа месяца).
+    const prev = container.querySelector('[data-act="heat-prev"]') as HTMLElement;
+    const next = container.querySelector('[data-act="heat-next"]') as HTMLElement;
+    fireEvent.click(prev);
+    fireEvent.click(prev);
     expect(container.querySelectorAll('[data-heat="month"][tabindex="0"]').length).toBe(0);
-    fireEvent.click(container.querySelector('[data-act="heat-next"]') as HTMLElement);
+    fireEvent.click(next);
+    fireEvent.click(next);
     expect(container.querySelectorAll('[data-heat="month"][tabindex="0"]').length).toBe(1);
   });
 

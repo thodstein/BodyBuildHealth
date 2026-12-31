@@ -12,7 +12,7 @@ export const FONT =
 /**
  * Тёмный ink для текста на акцентной заливке (WCAG AA во всех темах):
  * связка с --accent-contrast (styles.css / styles-native.css: light-тема
- * переводит акцент в тёмный #3a7300 и ink в #ffffff, тёмные акценты —
+ * переводит акцент в тёмный #366b00 и ink в #ffffff, тёмные акценты —
  * в #0a1a08/#05281b/...). Фолбэк — #04222a как в кнопках тренера.
  */
 export const ACCENT_INK = 'var(--accent-contrast, #04222a)';

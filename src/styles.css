@@ -114,6 +114,7 @@
   --glass-border: rgba(60, 60, 67, 0.12);
   --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   --hover-bg: rgba(0, 0, 0, 0.04);
+  /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
   --text-faint: rgba(60, 60, 67, 0.74);
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
   --accent: #006b45;
@@ -7921,7 +7922,7 @@ html[data-apk-theme='light'] .pl-popupoverlay {
   --mh-danger-deep: #7f1d1d;
   --mh-info: #1d4ed8;
   --mh-info-strong: #1e40af;
-  --mh-sky: #0369a1;
+  --mh-sky: #075985;
   --mh-sky-light: #075985;
   --mh-blue-light: #1e3a8a;
   --mh-violet: #6d28d9;
@@ -8019,17 +8020,13 @@ html.app-native .train-timers {
   padding: 14px 16px 12px;
   border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  background:
-    radial-gradient(120% 85% at 50% -10%, rgba(0, 230, 138, 0.2), transparent 62%),
-    linear-gradient(160deg, #151a21 0%, #0b0e12 55%, #07090c 100%);
-  color: #fff;
+  background: linear-gradient(160deg, #121a1f 0%, #0b0e12 60%, #07090c 100%);
+  color: #f8fafc;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38);
 }
 .tt-hero[data-phase='rest'] {
   --tt-phase-color: #60a5fa;
-  background:
-    radial-gradient(120% 85% at 50% -10%, rgba(96, 165, 250, 0.22), transparent 62%),
-    linear-gradient(160deg, #151a21 0%, #0b0e12 55%, #07090c 100%);
+  background: linear-gradient(160deg, #101a29 0%, #0a1019 60%, #070a0f 100%);
 }
 .tt-hero[data-phase='stopped'] {
   --tt-phase-color: #fbbf24;
@@ -8042,7 +8039,7 @@ html.app-native .train-timers {
 }
 .tt-eyebrow {
   margin-bottom: 4px;
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(255, 255, 255, 0.66);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -8053,7 +8050,7 @@ html.app-native .train-timers {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  color: #fff;
+  color: #f8fafc;
   font-size: 12px;
   font-weight: 700;
 }
@@ -8064,7 +8061,7 @@ html.app-native .train-timers {
   background: var(--tt-phase-color);
 }
 .tt-phase__round {
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.72);
   font-size: 11px;
   font-weight: 600;
 }
@@ -8074,7 +8071,7 @@ html.app-native .train-timers {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.88);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -8100,7 +8097,7 @@ html.app-native .train-timers {
 }
 .tt-dial__track {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.09);
+  stroke: rgba(255, 255, 255, 0.14);
   stroke-width: 10;
 }
 .tt-dial__progress {
@@ -8133,7 +8130,7 @@ html.app-native .train-timers {
 }
 .tt-hint {
   max-width: 128px;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.72);
   font-size: 10px;
   line-height: 1.3;
 }
@@ -8148,13 +8145,13 @@ html.app-native .train-timers {
   width: 5px;
   height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.22);
   transition:
     background 0.2s ease,
     transform 0.2s ease;
 }
 .tt-pip[data-state='done'] {
-  background: rgba(255, 255, 255, 0.44);
+  background: rgba(255, 255, 255, 0.55);
 }
 .tt-pip[data-state='active'] {
   background: var(--tt-phase-color);
@@ -8167,8 +8164,8 @@ html.app-native .train-timers {
   gap: 8px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.58);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.68);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -8602,6 +8599,26 @@ html.app-native .train-timers {
   --input-bg: rgba(255, 255, 255, 0.05);
   --input-border: rgba(255, 255, 255, 0.12);
   --hover-bg: rgba(255, 255, 255, 0.05);
+  /* Графики/категории дневника: AA-тона на тёмных поверхностях */
+  --chart-1: #3ddc84;
+  --chart-2: #5aa9ff;
+  --chart-3: #ffb020;
+  --chart-4: #c084fc;
+  --chart-5: #ff5c69;
+  --chart-6: #34d399;
+  --chart-7: #60a5fa;
+  --chart-8: #f472b6;
+  --chart-9: #facc15;
+  --chart-10: #fb923c;
+  --chart-11: #22d3ee;
+  --chart-12: #a78bfa;
+  /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
+  --heat-0: #181c25;
+  --heat-1: rgba(201, 247, 58, 0.1);
+  --heat-2: rgba(201, 247, 58, 0.18);
+  --heat-3: rgba(201, 247, 58, 0.24);
+  --heat-4: rgba(201, 247, 58, 0.32);
+  /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
 }
 
 /* 127.3. Светлая тема (web / Telegram / APK-light): фарфор и перламутр */
@@ -8692,6 +8709,25 @@ html.app-native .train-timers {
   --input-bg: rgba(21, 23, 28, 0.05);
   --input-border: rgba(21, 23, 28, 0.16);
   --hover-bg: rgba(21, 23, 28, 0.05);
+  /* Графики/категории дневника: тёмные AA-тона на светлых поверхностях */
+  --chart-1: #0f6a2f;
+  --chart-2: #1d4ed8;
+  --chart-3: #8a5a00;
+  --chart-4: #6d28d9;
+  --chart-5: #b42318;
+  --chart-6: #0f6a2f;
+  --chart-7: #1d4ed8;
+  --chart-8: #be185d;
+  --chart-9: #8a5a00;
+  --chart-10: #c2410c;
+  --chart-11: #0e7490;
+  --chart-12: #6d28d9;
+  /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
+  --heat-0: #f1eee8;
+  --heat-1: rgba(0, 107, 69, 0.1);
+  --heat-2: rgba(0, 107, 69, 0.2);
+  --heat-3: rgba(0, 107, 69, 0.3);
+  --heat-4: rgba(0, 107, 69, 0.42);
 }
 
 /* 127.4. Холст: два мягких световых поля (aurora) поверх --bg */
@@ -12248,4 +12284,100 @@ html.app-native[data-apk-theme='light'] .training-screen .training-constructor[d
   .training-screen .training-constructor .tp-cclose {
     transition: none;
   }
+}
+
+/* 127.20. Волна 19 / UI-W3c-2: дневник — светлая тема для инлайн-цветов легаси-компонентов
+ * (diary-cards, QuickEntry, DiaryRecordingForm и др.) и минимальный кегль 9px.
+ * Новые компоненты берут токены напрямую; слой страхует старые инлайн-литералы,
+ * пока они не переведены на var(--…), в web и APK light одинаково. */
+.hub-diary [style*='font-size: 8'] {
+  font-size: 9px !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(255, 255, 255)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(255, 255, 255)'] {
+  color: var(--ink) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgba(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgba(255, 255, 255'] {
+  color: var(--ink-dim) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(0, 0, 0)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(0, 0, 0)'] {
+  color: var(--accent-contrast) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(0, 230, 138)'] {
+  color: var(--accent) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(96, 165, 250)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(96, 165, 250)'] {
+  color: var(--chart-7) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(34, 211, 238)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(34, 211, 238)'] {
+  color: var(--chart-11) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(52, 211, 153)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(52, 211, 153)'] {
+  color: var(--chart-6) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(245, 158, 11)'] {
+  color: var(--chart-3) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(167, 139, 250)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(167, 139, 250)'] {
+  color: var(--chart-12) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(168, 85, 247)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(168, 85, 247)'] {
+  color: var(--chart-4) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(34, 197, 94)'] {
+  color: var(--chart-1) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(249, 115, 22)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(249, 115, 22)'] {
+  color: var(--chart-10) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(56, 189, 248)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(56, 189, 248)'] {
+  color: var(--chart-2) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(148, 163, 184)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(148, 163, 184)'] {
+  color: var(--ink-faint) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(203, 213, 225)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(203, 213, 225)'] {
+  color: var(--ink) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(59, 130, 246)'] {
+  color: var(--info) !important;
+}
+html[data-theme='light'] .hub-diary [style*='color: rgb(239, 68, 68)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='color: rgb(239, 68, 68)'] {
+  color: var(--danger) !important;
+}
+html[data-theme='light'] .hub-diary [style*='background: rgb(24, 24, 27)'],
+html[data-theme='light'] .hub-diary [style*='background: rgba(24, 24, 27'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='background: rgb(24, 24, 27)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='background: rgba(24, 24, 27'] {
+  background: var(--surface-1) !important;
+}
+html[data-theme='light'] .hub-diary [style*='background: rgba(255, 255, 255'],
+html[data-theme='light'] .hub-diary [style*='background: rgb(255, 255, 255)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='background: rgba(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='background: rgb(255, 255, 255)'] {
+  background: var(--surface-2) !important;
+}
+html[data-theme='light'] .hub-diary [style*='background: linear-gradient(135deg, rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='background: linear-gradient(135deg, rgb(0, 230, 138)'] {
+  background: var(--accent) !important;
+}
+html[data-theme='light'] .hub-diary [style*='1px solid rgba(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .hub-diary [style*='1px solid rgba(255, 255, 255'] {
+  border-color: var(--rule) !important;
 }

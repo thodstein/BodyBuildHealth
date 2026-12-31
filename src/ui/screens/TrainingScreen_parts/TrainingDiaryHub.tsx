@@ -166,9 +166,8 @@ const RecordModeSelector: React.FC<{
         style={{
           display: 'flex',
           gap: 6,
-          background: 'rgba(24,24,27,0.42)',
-          border: '1px solid rgba(255,255,255,0.07)',
-          backdropFilter: 'blur(12px)' as any,
+          background: 'var(--surface-1)',
+          border: '1px solid var(--rule)',
           borderRadius: 12,
           padding: '6px',
         }}
@@ -187,13 +186,13 @@ const RecordModeSelector: React.FC<{
               flex: 1,
               padding: '8px 12px',
               borderRadius: 10,
-              border: sub === k ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
-              background: sub === k ? 'linear-gradient(135deg, var(--accent), #00c853)' : 'rgba(255,255,255,0.04)',
-              color: sub === k ? '#000' : '#fff',
+              border: sub === k ? '1px solid var(--accent)' : '1px solid var(--rule)',
+              background: sub === k ? 'var(--accent)' : 'var(--rule)',
+              color: sub === k ? 'var(--accent-contrast)' : 'var(--ink)',
               fontWeight: 700,
               fontSize: 11,
               cursor: 'pointer',
-              boxShadow: sub === k ? '0 2px 8px rgba(0,230,138,0.25)' : 'none',
+              boxShadow: sub === k ? '0 2px 8px var(--accent-line)' : 'none',
             }}
           >
             {l}
@@ -239,41 +238,41 @@ const DIARY_NAV_ITEMS: DiaryNavItem[] = [
     mode: 'record',
     label: '📓 Сегодня',
     color: 'var(--accent)',
-    bg: 'rgba(255,255,255,0.04)',
-    activeBg: 'linear-gradient(135deg, var(--accent), #00c853)',
-    activeColor: '#000',
+    bg: 'var(--rule)',
+    activeBg: 'var(--accent)',
+    activeColor: 'var(--accent-contrast)',
   },
   {
     mode: 'history',
     label: '📜 История',
     color: 'var(--accent)',
-    bg: 'rgba(255,255,255,0.04)',
-    activeBg: 'rgba(0,230,138,0.12)',
+    bg: 'var(--rule)',
+    activeBg: 'var(--accent-soft)',
     activeColor: 'var(--accent)',
   },
   {
     mode: 'results',
     label: '📊 Итоги',
-    color: '#22d3ee',
+    color: 'var(--chart-11)',
     bg: 'rgba(34,211,238,0.06)',
     activeBg: 'rgba(34,211,238,0.14)',
-    activeColor: '#22d3ee',
+    activeColor: 'var(--chart-11)',
   },
   {
     mode: 'progress',
     label: '📏 Прогресс',
-    color: '#34d399',
+    color: 'var(--chart-6)',
     bg: 'rgba(52,211,153,0.06)',
     activeBg: 'rgba(52,211,153,0.14)',
-    activeColor: '#34d399',
+    activeColor: 'var(--chart-6)',
   },
   {
     mode: 'more',
     label: '⋯ Ещё',
-    color: '#94a3b8',
+    color: 'var(--ink-faint)',
     bg: 'rgba(148,163,184,0.06)',
     activeBg: 'rgba(148,163,184,0.16)',
-    activeColor: '#cbd5e1',
+    activeColor: 'var(--ink)',
   },
 ];
 
@@ -318,9 +317,8 @@ const DiarySubnav: React.FC<{ mode: HubMode; onGo: (m: HubMode) => void }> = ({ 
         flexWrap: 'nowrap',
         overflowX: 'auto',
         scrollbarWidth: 'none' as any,
-        background: 'rgba(24,24,27,0.42)',
-        border: '1px solid rgba(255,255,255,0.07)',
-        backdropFilter: 'blur(12px)' as any,
+        background: 'var(--surface-1)',
+        border: '1px solid var(--rule)',
         borderRadius: 12,
         padding: '8px',
         marginBottom: 4,
@@ -328,7 +326,7 @@ const DiarySubnav: React.FC<{ mode: HubMode; onGo: (m: HubMode) => void }> = ({ 
     >
       {DIARY_NAV_ITEMS.map((item) => {
         const active = mode === item.mode || (item.mode === 'results' && mode === 'summary');
-        const idleColor = item.mode === 'record' ? '#fff' : item.color;
+        const idleColor = item.mode === 'record' ? 'var(--ink)' : item.color;
         return (
           <button
             key={item.mode}
@@ -342,13 +340,13 @@ const DiarySubnav: React.FC<{ mode: HubMode; onGo: (m: HubMode) => void }> = ({ 
               whiteSpace: 'nowrap',
               padding: '8px 4px',
               borderRadius: 10,
-              border: active ? `1px solid ${item.color}` : '1px solid rgba(255,255,255,0.08)',
+              border: active ? `1px solid ${item.color}` : '1px solid var(--rule)',
               background: active ? item.activeBg : item.bg,
               color: active ? item.activeColor : idleColor,
               fontWeight: active ? 800 : 700,
               fontSize: 10,
               cursor: 'pointer',
-              boxShadow: active && item.mode === 'record' ? '0 2px 8px rgba(0,230,138,0.25)' : 'none',
+              boxShadow: active && item.mode === 'record' ? '0 2px 8px var(--accent-line)' : 'none',
             }}
           >
             {item.label}
@@ -368,9 +366,9 @@ const yearStatStyle: React.CSSProperties = {
   fontWeight: 700,
   padding: '3px 8px',
   borderRadius: 999,
-  background: 'rgba(255,255,255,0.05)',
-  border: '1px solid rgba(255,255,255,0.1)',
-  color: '#fff',
+  background: 'var(--surface-2)',
+  border: '1px solid var(--rule)',
+  color: 'var(--ink)',
   whiteSpace: 'nowrap',
   fontVariantNumeric: 'tabular-nums',
 };
@@ -1304,7 +1302,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
         <div
           className="hub-head"
           style={{
-            background: 'linear-gradient(135deg, rgba(168,85,247,0.14), rgba(0,230,138,0.08))',
+            background: 'var(--surface-1)',
             border: '1px solid rgba(168,85,247,0.18)',
             borderRadius: 14,
             padding: '12px 14px',
@@ -1331,8 +1329,8 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
               📓
             </span>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>Дневник тренировок</div>
-              <div style={{ fontSize: 10, color: '#fff', opacity: 0.9 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)' }}>Дневник тренировок</div>
+              <div style={{ fontSize: 10, color: 'var(--ink)', opacity: 0.9 }}>
                 Сегодня · история · итоги · прогресс · ещё
               </div>
             </div>
@@ -1340,20 +1338,20 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
         </div>
         {/* Program context header */}
         {macrocycle && curPhase && (
-          <div style={{ ...style.card, border: '1px solid rgba(0,230,138,0.12)' }}>
+          <div style={{ ...style.card, border: '1px solid var(--accent-soft)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontSize: 10, color: '#fff' }}>Текущая программа</div>
+                <div style={{ fontSize: 10, color: 'var(--ink)' }}>Текущая программа</div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>
                   {macrocycle.totalWeeks}-нед макроцикл
                 </div>
-                <div style={{ fontSize: 10, color: '#fff' }}>
+                <div style={{ fontSize: 10, color: 'var(--ink)' }}>
                   Фаза: <b>{PHASE_RU[curPhase.type] || curPhase.type}</b> · Нед {selectedWeek}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 10, color: '#fff' }}>Сплит</div>
-                <div style={{ fontSize: 11, fontWeight: 600, color: '#60a5fa' }}>
+                <div style={{ fontSize: 10, color: 'var(--ink)' }}>Сплит</div>
+                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--chart-7)' }}>
                   {historyWorkouts[0]?.split || '—'}
                 </div>
               </div>
@@ -1375,10 +1373,10 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                 >
                   <div style={{ flex: '1 1 150px', minWidth: 0 }}>
                     <div style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 700 }}>РУТИНА НА СЕГОДНЯ</div>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink)', overflowWrap: 'anywhere' }}>
                       {todayRoutine.name}
                     </div>
-                    <div style={{ fontSize: 10, color: '#fff', opacity: 0.75 }}>
+                    <div style={{ fontSize: 10, color: 'var(--ink)', opacity: 0.75 }}>
                       {todayRoutine.exercises.length} упр. · {todayRoutineSets} подх.
                     </div>
                   </div>
@@ -1392,8 +1390,8 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                       padding: '8px 14px',
                       borderRadius: 10,
                       border: 'none',
-                      background: todayRoutineSets > 0 ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
-                      color: todayRoutineSets > 0 ? '#000' : '#fff',
+                      background: todayRoutineSets > 0 ? 'var(--accent)' : 'var(--rule)',
+                      color: todayRoutineSets > 0 ? 'var(--accent-contrast)' : 'var(--ink)',
                       fontWeight: 800,
                       fontSize: 12,
                       cursor: todayRoutineSets > 0 ? 'pointer' : 'not-allowed',
@@ -1451,10 +1449,10 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                         minHeight: 62,
                         borderRadius: 14,
                         border: 'none',
-                        background: 'linear-gradient(135deg, var(--accent), var(--accent-2, #00c853))',
+                        background: 'var(--accent)',
                         color: 'var(--accent-contrast, #000)',
                         fontWeight: 800,
-                        boxShadow: '0 6px 20px rgba(0,230,138,0.26)',
+                        boxShadow: '0 6px 20px var(--accent-line)',
                       }}
                     >
                       <span
@@ -1508,7 +1506,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                     background: 'rgba(245,158,11,0.08)',
                     padding: '8px 12px',
                     fontSize: 11,
-                    color: '#f59e0b',
+                    color: 'var(--chart-3)',
                     fontWeight: 700,
                   }}
                 >
@@ -1542,7 +1540,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                         : null;
                     const sleepHours = typeof lastSleep?.hours === 'number' ? lastSleep.hours : null;
                     return (
-                      <div className="td-today" style={{ ...diaryCard, border: '1px solid rgba(0,230,138,0.15)' }}>
+                      <div className="td-today" style={{ ...diaryCard, border: '1px solid var(--accent-soft)' }}>
                         <div
                           style={{
                             display: 'flex',
@@ -1562,7 +1560,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                 padding: '2px 8px',
                                 borderRadius: 10,
                                 background: 'rgba(167,139,250,0.12)',
-                                color: '#a78bfa',
+                                color: 'var(--chart-12)',
                                 border: '1px solid rgba(167,139,250,0.3)',
                               }}
                             >
@@ -1578,16 +1576,16 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                             <div
                               style={{
                                 flex: 1,
-                                background: 'rgba(255,255,255,0.03)',
+                                background: 'var(--surface-2)',
                                 borderRadius: 8,
                                 padding: '6px 8px',
                                 textAlign: 'center',
                               }}
                             >
-                              <div style={{ fontSize: 9, color: '#fff' }}>Неделя объём</div>
+                              <div style={{ fontSize: 9, color: 'var(--ink)' }}>Неделя объём</div>
                               <div
                                 data-testid="today-week-volume"
-                                style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}
+                                style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent)' }}
                               >
                                 {formatTonnage(weekVol, units)}
                               </div>
@@ -1595,14 +1593,14 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                             <div
                               style={{
                                 flex: 1,
-                                background: 'rgba(255,255,255,0.03)',
+                                background: 'var(--surface-2)',
                                 borderRadius: 8,
                                 padding: '6px 8px',
                                 textAlign: 'center',
                               }}
                             >
-                              <div style={{ fontSize: 9, color: '#fff' }}>Всего сессий</div>
-                              <div style={{ fontSize: 14, fontWeight: 800, color: '#60a5fa' }}>
+                              <div style={{ fontSize: 9, color: 'var(--ink)' }}>Всего сессий</div>
+                              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--chart-7)' }}>
                                 {historyWorkouts.length}
                               </div>
                             </div>
@@ -1637,15 +1635,35 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                               {
                                 label: 'Трен.',
                                 pct: trainedToday ? 100 : planned ? 0 : null,
-                                color: '#00e68a',
+                                color: 'var(--accent)',
                                 onClick: trainedToday
                                   ? () => setMode('history')
                                   : (onStartSession ?? (() => setMode('history'))),
                               },
-                              { label: 'Психо', pct: mindPct, color: '#a78bfa', onClick: () => goRitual('mindset') },
-                              { label: 'Рутина', pct: mobPct, color: '#60a5fa', onClick: () => goRitual('mobility') },
-                              { label: 'Разминка', pct: warmPct, color: '#f97316', onClick: () => goRitual('warmup') },
-                              { label: 'Заминка', pct: coolPct, color: '#38bdf8', onClick: () => goRitual('cooldown') },
+                              {
+                                label: 'Психо',
+                                pct: mindPct,
+                                color: 'var(--chart-12)',
+                                onClick: () => goRitual('mindset'),
+                              },
+                              {
+                                label: 'Рутина',
+                                pct: mobPct,
+                                color: 'var(--chart-7)',
+                                onClick: () => goRitual('mobility'),
+                              },
+                              {
+                                label: 'Разминка',
+                                pct: warmPct,
+                                color: 'var(--chart-10)',
+                                onClick: () => goRitual('warmup'),
+                              },
+                              {
+                                label: 'Заминка',
+                                pct: coolPct,
+                                color: 'var(--chart-2)',
+                                onClick: () => goRitual('cooldown'),
+                              },
                             ];
                             const hasAny = rings.some((r) => r.pct !== null);
                             if (!hasAny) return null;
@@ -1681,14 +1699,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                   }}
                                 >
                                   <svg width="34" height="34" viewBox="0 0 34 34">
-                                    <circle
-                                      cx="17"
-                                      cy="17"
-                                      r={r}
-                                      fill="none"
-                                      stroke="rgba(255,255,255,0.08)"
-                                      strokeWidth="3.5"
-                                    />
+                                    <circle cx="17" cy="17" r={r} fill="none" stroke="var(--rule)" strokeWidth="3.5" />
                                     <circle
                                       cx="17"
                                       cy="17"
@@ -1707,12 +1718,12 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                       textAnchor="middle"
                                       fontSize="9"
                                       fontWeight="700"
-                                      fill={pct === null ? '#fff' : color}
+                                      fill={pct === null ? 'var(--ink)' : color}
                                     >
                                       {pct === null ? '·' : v + '%'}
                                     </text>
                                   </svg>
-                                  <span style={{ fontSize: 8, color: '#fff' }}>{label}</span>
+                                  <span style={{ fontSize: 9, color: 'var(--ink)' }}>{label}</span>
                                 </button>
                               );
                             };
@@ -1733,12 +1744,12 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                         {planned && (
                           <div
                             className="td-plan"
-                            style={{ background: 'rgba(0,230,138,0.05)', borderRadius: 8, padding: '8px 10px' }}
+                            style={{ background: 'var(--accent-soft)', borderRadius: 8, padding: '8px 10px' }}
                           >
                             <div
                               style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}
                             >
-                              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink)' }}>
                                 🎯 По плану сегодня: {planned.name}
                               </div>
                               {reminderTime ? (
@@ -1748,7 +1759,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                     padding: '3px 8px',
                                     borderRadius: 10,
                                     background: 'rgba(96,165,250,0.12)',
-                                    color: '#60a5fa',
+                                    color: 'var(--chart-7)',
                                     border: '1px solid rgba(96,165,250,0.3)',
                                     whiteSpace: 'nowrap',
                                   }}
@@ -1768,9 +1779,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                     fontSize: 9,
                                     padding: '3px 8px',
                                     borderRadius: 10,
-                                    background: 'rgba(255,255,255,0.05)',
-                                    color: '#fff',
-                                    border: '1px solid rgba(255,255,255,0.12)',
+                                    background: 'var(--surface-2)',
+                                    color: 'var(--ink)',
+                                    border: '1px solid var(--rule)',
                                     cursor: 'pointer',
                                     whiteSpace: 'nowrap',
                                   }}
@@ -1779,7 +1790,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                 </button>
                               )}
                             </div>
-                            <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
+                            <div style={{ fontSize: 10, color: 'var(--ink)', marginTop: 4 }}>
                               {planned.exercises
                                 .slice(0, 6)
                                 .map((e) => e.name)
@@ -1794,7 +1805,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                 marginTop: 6,
                               }}
                             >
-                              <div style={{ fontSize: 9, color: '#fff' }}>~{planned.duration} мин</div>
+                              <div style={{ fontSize: 9, color: 'var(--ink)' }}>~{planned.duration} мин</div>
                               <button
                                 onClick={() => setPlanToRecord({ day: planned, nonce: Date.now() })}
                                 style={{
@@ -1803,7 +1814,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                   fontSize: 11,
                                   fontWeight: 700,
                                   background: 'var(--accent)',
-                                  color: '#000',
+                                  color: 'var(--accent-contrast)',
                                   border: 'none',
                                   cursor: 'pointer',
                                 }}
@@ -1814,9 +1825,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                           </div>
                         )}
                         {last && (
-                          <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
+                          <div style={{ fontSize: 10, color: 'var(--ink)', marginTop: 4 }}>
                             {/* legacy-запись без exercises или с exercises={} не должна ронять «Сегодня» */}
-                            Последняя: <span style={{ color: '#fff' }}>{last.split || 'Тренировка'}</span> ·{' '}
+                            Последняя: <span style={{ color: 'var(--ink)' }}>{last.split || 'Тренировка'}</span> ·{' '}
                             {(Array.isArray(last.exercises) ? last.exercises : []).length} упр. ·{' '}
                             <span data-testid="today-last-volume">
                               {formatTonnage(
@@ -1838,7 +1849,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                               fontSize: 10,
                               background: 'rgba(239,68,68,0.08)',
                               border: '1px solid rgba(239,68,68,0.25)',
-                              color: '#ef4444',
+                              color: 'var(--danger)',
                             }}
                           >
                             ⚠️ Менее 6 часов сна ({sleepHours} ч) — учтите в интенсивности сегодняшней тренировки
@@ -1855,7 +1866,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                             fontSize: 10,
                             fontWeight: 700,
                             cursor: 'pointer',
-                            background: 'rgba(255,255,255,0.05)',
+                            background: 'var(--surface-2)',
                             color,
                             border: `1px solid ${color}`,
                             whiteSpace: 'nowrap',
@@ -1877,12 +1888,14 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                           if (trainedToday && !loadCheckins().some((c) => (c.date || '').slice(0, 10) === today)) {
                             rows.push(
                               <div key="checkin" data-todo="checkin" style={rowStyle}>
-                                <span style={labelStyle('#a78bfa')}>🧠 Сегодня тренировка без психо-чек-ина</span>
+                                <span style={labelStyle('var(--chart-12)')}>
+                                  🧠 Сегодня тренировка без психо-чек-ина
+                                </span>
                                 <button
                                   type="button"
                                   data-act="todo-checkin"
                                   onClick={() => goRitual('mindset')}
-                                  style={chip('#a78bfa')}
+                                  style={chip('var(--chart-12)')}
                                 >
                                   Заполнить
                                 </button>
@@ -1911,14 +1924,14 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                               };
                               rows.push(
                                 <div key="mobility" data-todo="mobility" style={rowStyle}>
-                                  <span style={labelStyle('#60a5fa')}>
+                                  <span style={labelStyle('var(--chart-7)')}>
                                     🧘 Ежедневная рутина мобильности не выполнена
                                   </span>
                                   <button
                                     type="button"
                                     data-act="todo-mobility-done"
                                     onClick={markDailyDone}
-                                    style={chip('#60a5fa')}
+                                    style={chip('var(--chart-7)')}
                                   >
                                     ✓ Рутина выполнена
                                   </button>
@@ -1926,7 +1939,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                     type="button"
                                     data-act="todo-mobility-go"
                                     onClick={() => goRitual('mobility')}
-                                    style={chip('#60a5fa')}
+                                    style={chip('var(--chart-7)')}
                                   >
                                     К рутине
                                   </button>
@@ -1943,12 +1956,12 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                             };
                             rows.push(
                               <div key="warmup" data-todo="warmup" style={rowStyle}>
-                                <span style={labelStyle('#f97316')}>🔥 Разминка сегодня не отмечена</span>
+                                <span style={labelStyle('var(--chart-10)')}>🔥 Разминка сегодня не отмечена</span>
                                 <button
                                   type="button"
                                   data-act="todo-warmup-done"
                                   onClick={markWarmupDone}
-                                  style={chip('#f97316')}
+                                  style={chip('var(--chart-10)')}
                                 >
                                   ✓ Разминка выполнена
                                 </button>
@@ -1956,7 +1969,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                   type="button"
                                   data-act="todo-warmup-go"
                                   onClick={() => goRitual('warmup')}
-                                  style={chip('#f97316')}
+                                  style={chip('var(--chart-10)')}
                                 >
                                   К разминке
                                 </button>
@@ -1972,12 +1985,12 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                             };
                             rows.push(
                               <div key="cooldown" data-todo="cooldown" style={rowStyle}>
-                                <span style={labelStyle('#38bdf8')}>❄️ Заминка сегодня не отмечена</span>
+                                <span style={labelStyle('var(--chart-2)')}>❄️ Заминка сегодня не отмечена</span>
                                 <button
                                   type="button"
                                   data-act="todo-cooldown-done"
                                   onClick={markCooldownDone}
-                                  style={chip('#38bdf8')}
+                                  style={chip('var(--chart-2)')}
                                 >
                                   ✓ Заминка выполнена
                                 </button>
@@ -1985,7 +1998,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                   type="button"
                                   data-act="todo-cooldown-go"
                                   onClick={() => goRitual('cooldown')}
-                                  style={chip('#38bdf8')}
+                                  style={chip('var(--chart-2)')}
                                 >
                                   К заминке
                                 </button>
@@ -2001,8 +2014,8 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                 marginTop: 6,
                                 padding: '6px 10px',
                                 borderRadius: 8,
-                                border: '1px solid rgba(255,255,255,0.08)',
-                                background: 'rgba(255,255,255,0.02)',
+                                border: '1px solid var(--rule)',
+                                background: 'var(--surface-2)',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 gap: 6,
@@ -2072,7 +2085,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                     fontWeight: 700,
                                     cursor: 'pointer',
                                     background: mindPct === 100 ? 'rgba(34,197,94,0.12)' : 'rgba(167,139,250,0.12)',
-                                    color: mindPct === 100 ? '#22c55e' : '#a78bfa',
+                                    color: mindPct === 100 ? 'var(--chart-1)' : 'var(--chart-12)',
                                     border: `1px solid ${mindPct === 100 ? 'rgba(34,197,94,0.35)' : 'rgba(167,139,250,0.35)'}`,
                                     whiteSpace: 'nowrap',
                                   }}
@@ -2090,7 +2103,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                     fontWeight: 700,
                                     cursor: 'pointer',
                                     background: mobPct === 100 ? 'rgba(34,197,94,0.12)' : 'rgba(96,165,250,0.12)',
-                                    color: mobPct === 100 ? '#22c55e' : '#60a5fa',
+                                    color: mobPct === 100 ? 'var(--chart-1)' : 'var(--chart-7)',
                                     border: `1px solid ${mobPct === 100 ? 'rgba(34,197,94,0.35)' : 'rgba(96,165,250,0.35)'}`,
                                     whiteSpace: 'nowrap',
                                   }}
@@ -2117,7 +2130,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                 fontSize: 10,
                                 background: 'rgba(167,139,250,0.08)',
                                 border: '1px solid rgba(167,139,250,0.25)',
-                                color: '#a78bfa',
+                                color: 'var(--chart-12)',
                                 display: 'flex',
                                 justifyContent: 'space-between',
                                 alignItems: 'center',
@@ -2134,7 +2147,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                                   fontSize: 9,
                                   fontWeight: 700,
                                   background: 'rgba(167,139,250,0.2)',
-                                  color: '#a78bfa',
+                                  color: 'var(--chart-12)',
                                   border: '1px solid rgba(167,139,250,0.4)',
                                   cursor: 'pointer',
                                   whiteSpace: 'nowrap',
@@ -2170,7 +2183,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                         flexWrap: 'wrap',
                       }}
                     >
-                      <div style={{ ...diaryLabel, marginBottom: 0, color: '#f59e0b' }}>
+                      <div style={{ ...diaryLabel, marginBottom: 0, color: 'var(--chart-3)' }}>
                         🎆 ГОД В ЦИФРАХ · {yearReview.year}
                       </div>
                       <span
@@ -2181,7 +2194,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                           borderRadius: 999,
                           background: 'rgba(245,158,11,0.12)',
                           border: '1px solid rgba(245,158,11,0.3)',
-                          color: '#f59e0b',
+                          color: 'var(--chart-3)',
                           whiteSpace: 'nowrap',
                         }}
                       >
@@ -2214,7 +2227,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                         borderRadius: 10,
                         border: '1px solid rgba(245,158,11,0.35)',
                         background: 'rgba(245,158,11,0.12)',
-                        color: '#f59e0b',
+                        color: 'var(--chart-3)',
                         fontSize: 12,
                         fontWeight: 800,
                         cursor: 'pointer',
@@ -2262,9 +2275,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                     padding: '9px 12px',
                     minHeight: 40,
                     borderRadius: 10,
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(255,255,255,0.03)',
-                    color: '#fff',
+                    border: '1px solid var(--rule)',
+                    background: 'var(--surface-2)',
+                    color: 'var(--ink)',
                     fontSize: 11,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -2319,9 +2332,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   borderRadius: 999,
                   fontSize: 11,
                   fontWeight: 700,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#fff',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--rule)',
+                  color: 'var(--ink)',
                   cursor: 'pointer',
                 }}
               >
@@ -2342,8 +2355,8 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
           {mode === 'more' && (
             <div data-pl="diary-more" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ ...style.card, border: '1px solid rgba(148,163,184,0.18)', padding: '10px 12px' }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>Ещё разделы дневника</div>
-                <div style={{ fontSize: 10, color: '#fff', opacity: 0.8, marginTop: 2 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink)' }}>Ещё разделы дневника</div>
+                <div style={{ fontSize: 10, color: 'var(--ink)', opacity: 0.8, marginTop: 2 }}>
                   Глубокие инструменты и отчёты — здесь. Главные разделы всегда в ленте сверху.
                 </div>
               </div>
@@ -2364,9 +2377,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                       textAlign: 'left',
                       padding: '10px 12px',
                       borderRadius: 12,
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      background: 'rgba(255,255,255,0.035)',
-                      color: '#fff',
+                      border: '1px solid var(--rule)',
+                      background: 'var(--surface-2)',
+                      color: 'var(--ink)',
                       cursor: 'pointer',
                     }}
                   >
@@ -2399,9 +2412,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                     borderRadius: 999,
                     fontSize: 11,
                     fontWeight: 700,
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#fff',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--rule)',
+                    color: 'var(--ink)',
                     cursor: 'pointer',
                   }}
                 >
@@ -2426,9 +2439,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                     borderRadius: 999,
                     fontSize: 11,
                     fontWeight: 700,
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#fff',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--rule)',
+                    color: 'var(--ink)',
                     cursor: 'pointer',
                   }}
                 >
@@ -2463,9 +2476,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                     borderRadius: 999,
                     fontSize: 11,
                     fontWeight: 700,
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#fff',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--rule)',
+                    color: 'var(--ink)',
                     cursor: 'pointer',
                   }}
                 >
@@ -2491,9 +2504,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   borderRadius: 999,
                   fontSize: 11,
                   fontWeight: 700,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#fff',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--rule)',
+                  color: 'var(--ink)',
                   cursor: 'pointer',
                 }}
               >
@@ -2515,9 +2528,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                       flex: 1,
                       padding: '8px 12px',
                       borderRadius: 8,
-                      border: '1px solid rgba(255,255,255,0.06)',
-                      background: 'rgba(255,255,255,0.02)',
-                      color: '#fff',
+                      border: '1px solid var(--rule)',
+                      background: 'var(--surface-2)',
+                      color: 'var(--ink)',
                       fontSize: 11,
                       cursor: 'pointer',
                     }}
@@ -2531,7 +2544,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                       padding: '8px 12px',
                       borderRadius: 8,
                       border: '1px solid var(--accent)',
-                      background: 'rgba(0,230,138,0.12)',
+                      background: 'var(--accent-soft)',
                       color: 'var(--accent)',
                       fontWeight: 700,
                       fontSize: 11,
@@ -2557,9 +2570,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                     borderRadius: 999,
                     fontSize: 11,
                     fontWeight: 700,
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#fff',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--rule)',
+                    color: 'var(--ink)',
                     cursor: 'pointer',
                   }}
                 >
@@ -2588,9 +2601,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   borderRadius: 999,
                   fontSize: 11,
                   fontWeight: 700,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#fff',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--rule)',
+                  color: 'var(--ink)',
                   cursor: 'pointer',
                 }}
               >
@@ -2606,10 +2619,10 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   border: '1px solid rgba(59,130,246,0.18)',
                   fontSize: 11,
                   lineHeight: 1.5,
-                  color: '#fff',
+                  color: 'var(--ink)',
                 }}
               >
-                <div style={{ fontWeight: 800, color: '#3b82f6', marginBottom: 4 }}>🔗 Глубже — в Интеллекте</div>
+                <div style={{ fontWeight: 800, color: 'var(--info)', marginBottom: 4 }}>🔗 Глубже — в Интеллекте</div>
                 <div>
                   ACWR/монотонность/напряжение → <b>⚡ Интеллект → Нагрузка</b> · MEV/MAV/MRV → <b>📐 Объём-хаб</b> ·
                   1RM/VBT/DOTS → <b>🏋️ Анализ силы</b> · прогноз → <b>🔮 Прогноз</b>
@@ -2629,9 +2642,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   borderRadius: 999,
                   fontSize: 11,
                   fontWeight: 700,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#fff',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--rule)',
+                  color: 'var(--ink)',
                   cursor: 'pointer',
                 }}
               >
@@ -2642,8 +2655,8 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                 style={{
                   display: 'flex',
                   gap: 6,
-                  background: 'rgba(24,24,27,0.42)',
-                  border: '1px solid rgba(255,255,255,0.07)',
+                  background: 'var(--surface-1)',
+                  border: '1px solid var(--rule)',
                   backdropFilter: 'blur(12px)',
                   borderRadius: 12,
                   padding: 6,
@@ -2663,9 +2676,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                       flex: 1,
                       padding: '7px 10px',
                       borderRadius: 10,
-                      border: progressSub === k ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.08)',
-                      background: progressSub === k ? 'rgba(34,197,94,0.16)' : 'rgba(255,255,255,0.04)',
-                      color: progressSub === k ? '#22c55e' : '#fff',
+                      border: progressSub === k ? '1px solid var(--chart-1)' : '1px solid var(--rule)',
+                      background: progressSub === k ? 'rgba(34,197,94,0.16)' : 'var(--rule)',
+                      color: progressSub === k ? 'var(--chart-1)' : 'var(--ink)',
                       fontWeight: progressSub === k ? 800 : 600,
                       fontSize: 11,
                       cursor: 'pointer',
@@ -2690,9 +2703,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   borderRadius: 999,
                   fontSize: 11,
                   fontWeight: 700,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#fff',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--rule)',
+                  color: 'var(--ink)',
                   cursor: 'pointer',
                 }}
               >
@@ -2704,8 +2717,8 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   display: 'flex',
                   gap: 6,
                   flexWrap: 'wrap',
-                  background: 'rgba(24,24,27,0.42)',
-                  border: '1px solid rgba(255,255,255,0.07)',
+                  background: 'var(--surface-1)',
+                  border: '1px solid var(--rule)',
                   backdropFilter: 'blur(12px)',
                   borderRadius: 12,
                   padding: 6,
@@ -2729,9 +2742,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                       flex: '1 1 90px',
                       padding: '7px 10px',
                       borderRadius: 10,
-                      border: ritualsSub === k ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.08)',
-                      background: ritualsSub === k ? 'rgba(168,85,247,0.18)' : 'rgba(255,255,255,0.04)',
-                      color: ritualsSub === k ? '#a855f7' : '#fff',
+                      border: ritualsSub === k ? '1px solid var(--chart-4)' : '1px solid var(--rule)',
+                      background: ritualsSub === k ? 'rgba(168,85,247,0.18)' : 'var(--rule)',
+                      color: ritualsSub === k ? 'var(--chart-4)' : 'var(--ink)',
                       fontWeight: ritualsSub === k ? 800 : 600,
                       fontSize: 10,
                       cursor: 'pointer',
@@ -2778,9 +2791,9 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   borderRadius: 999,
                   fontSize: 11,
                   fontWeight: 700,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#fff',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--rule)',
+                  color: 'var(--ink)',
                   cursor: 'pointer',
                 }}
               >

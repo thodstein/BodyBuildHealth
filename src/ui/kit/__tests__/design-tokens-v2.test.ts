@@ -409,13 +409,13 @@ describe('Lumen Ledger tokens v2 — каскад и 4 темы', () => {
     const al = themes.apkLight;
     expect(al['--bg']).toBe('#f3f1ec');
     expect(al['--card-bg']).toBe('#fffdfa');
-    expect(al['--accent']).toBe('#3a7300');
+    expect(al['--accent']).toBe('#366b00');
     expect(al['--accent-contrast']).toBe('#ffffff');
     expect(resolveVar(al['--radius'], al)).toBe('14px');
     expect(resolveVar(al['--font-main'], al)).toContain('Inter');
   });
 
-  it('пользовательские акценты APK: работают в тёмной/amoled, в светлой — фиксированный контрастный #3a7300', () => {
+  it('пользовательские акценты APK: работают в тёмной/amoled, в светлой — фиксированный контрастный #366b00', () => {
     expect(themes.accentMintDark['--accent']).toBe('#00e68a');
     expect(resolveVar(themes.accentMintDark['--accent-soft'], themes.accentMintDark)).toBe('rgba(0, 230, 138, 0.14)');
     expect(themes.accentSkyDark['--accent']).toBe('#38bdf8');
@@ -423,7 +423,7 @@ describe('Lumen Ledger tokens v2 — каскад и 4 темы', () => {
     expect(themes.accentAmberDark['--accent']).toBe('#fbbf24');
     expect(themes.accentMintAmoled['--accent']).toBe('#00e68a');
     expect(themes.accentMintAmoled['--bg']).toBe('#000000');
-    expect(themes.accentSkyLight['--accent']).toBe('#3a7300');
+    expect(themes.accentSkyLight['--accent']).toBe('#366b00');
   });
 
   it('обязательные роли заданы и резолвятся в каждой базовой теме', () => {

@@ -3791,8 +3791,8 @@ html.app-native[data-apk-theme='light'] {
   --text-dim: rgba(11, 21, 38, 0.66);
   --text-light: rgba(11, 21, 38, 0.9);
   --text-faint: rgba(11, 21, 38, 0.6);
-  --accent: #3a7300;
-  --accent-rgb: 58, 115, 0;
+  --accent: #366b00;
+  --accent-rgb: 54, 107, 0;
   --accent-2: #006b45;
   --accent-2-rgb: 0, 107, 69;
   --accent-contrast: #ffffff;
@@ -15511,6 +15511,26 @@ html.app-native:root:not([data-theme='light']):not([data-apk-theme='light']):not
   --input-bg: rgba(255, 255, 255, 0.05);
   --input-border: rgba(255, 255, 255, 0.12);
   --hover-bg: rgba(255, 255, 255, 0.05);
+  /* Графики/категории дневника: AA-тона на тёмных поверхностях */
+  --chart-1: #3ddc84;
+  --chart-2: #5aa9ff;
+  --chart-3: #ffb020;
+  --chart-4: #c084fc;
+  --chart-5: #ff5c69;
+  --chart-6: #34d399;
+  --chart-7: #60a5fa;
+  --chart-8: #f472b6;
+  --chart-9: #facc15;
+  --chart-10: #fb923c;
+  --chart-11: #22d3ee;
+  --chart-12: #a78bfa;
+  /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
+  --heat-0: #181c25;
+  --heat-1: rgba(201, 247, 58, 0.1);
+  --heat-2: rgba(201, 247, 58, 0.18);
+  --heat-3: rgba(201, 247, 58, 0.24);
+  --heat-4: rgba(201, 247, 58, 0.32);
+  /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
 }
 
 html.app-native:root[data-apk-theme='amoled'] {
@@ -15606,15 +15626,15 @@ html.app-native:root[data-apk-theme='light'] {
   --border-bright: var(--rule-strong);
   --border-subtle: var(--rule);
   --border-strong: var(--rule-strong);
-  --accent: #3a7300;
-  --accent-rgb: 58, 115, 0;
+  --accent: #366b00;
+  --accent-rgb: 54, 107, 0;
   --accent-2: #006b45;
   --accent-2-rgb: 0, 107, 69;
-  --accent-soft: rgba(58, 115, 0, 0.12);
-  --accent-dim: rgba(58, 115, 0, 0.1);
-  --accent-glow: rgba(58, 115, 0, 0.22);
-  --accent-line: rgba(58, 115, 0, 0.35);
-  --accent-gradient: linear-gradient(135deg, #3a7300 0%, #006b45 100%);
+  --accent-soft: rgba(54, 107, 0, 0.12);
+  --accent-dim: rgba(54, 107, 0, 0.1);
+  --accent-glow: rgba(54, 107, 0, 0.22);
+  --accent-line: rgba(54, 107, 0, 0.35);
+  --accent-gradient: linear-gradient(135deg, #366b00 0%, #006b45 100%);
   --accent-contrast: #ffffff;
   --ok: #137a38;
   --ok-soft: rgba(19, 122, 56, 0.1);
@@ -15649,6 +15669,26 @@ html.app-native:root[data-apk-theme='light'] {
   --input-bg: rgba(21, 23, 28, 0.05);
   --input-border: rgba(21, 23, 28, 0.16);
   --hover-bg: rgba(21, 23, 28, 0.05);
+  /* Графики/категории дневника: тёмные AA-тона на светлых поверхностях */
+  --chart-1: #0f6a2f;
+  --chart-2: #1d4ed8;
+  --chart-3: #8a5a00;
+  --chart-4: #6d28d9;
+  --chart-5: #b42318;
+  --chart-6: #0f6a2f;
+  --chart-7: #1d4ed8;
+  --chart-8: #be185d;
+  --chart-9: #8a5a00;
+  --chart-10: #c2410c;
+  --chart-11: #0e7490;
+  --chart-12: #6d28d9;
+  /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
+  --heat-0: #f1eee8;
+  --heat-1: rgba(0, 107, 69, 0.1);
+  --heat-2: rgba(0, 107, 69, 0.2);
+  --heat-3: rgba(0, 107, 69, 0.3);
+  --heat-4: rgba(0, 107, 69, 0.42);
+  /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
 }
 
 /* Пользовательские акценты APK (data-apk-accent) — только тёмная/amoled:
@@ -16442,4 +16482,58 @@ html.app-native .train-library .lib-apply:focus-visible {
 }
 html.app-native .train-library .lib-seg button[data-active='true'] span {
   color: var(--accent-contrast, #0a1a08) !important;
+}
+
+/* 127.20. Волна 19 / UI-W3c-2: APK — карточки тренировки, поверхности дневника и
+ * проведения на v2-токенах (solid surface-1/2, rule, elev-1, без blur). Перекрывает
+ * легаси-стекло styles-native.css (.card, .td-*, .th-*, .ta-stats, .cal-*, .se-*). */
+html.app-native .training-screen .card,
+html.app-native .hub-exec .card,
+html.app-native .hub-diary .td-today,
+html.app-native .hub-diary .td-seg,
+html.app-native .hub-diary .td-subnav,
+html.app-native .hub-diary .td-plan,
+html.app-native .train-diaries .card,
+html.app-native .train-diaryhistory .th-filters,
+html.app-native .train-diaryhistory .th-heatmap,
+html.app-native .train-diaryhistory .ww-card,
+html.app-native .train-diaryhistory .th-planfact,
+html.app-native .train-diaryanalytics .ta-stats > div,
+html.app-native .train-calendar .cal-head,
+html.app-native .train-calendar .cal-stat,
+html.app-native .train-calendar .cal-export,
+html.app-native .train-quickentry,
+html.app-native .hub-diary .train-mixdiary {
+  background: var(--surface-1, #12151c) !important;
+  border-color: var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--elev-1, 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.app-native .hub-diary .td-plan {
+  background: var(--accent-soft, rgba(201, 247, 58, 0.14)) !important;
+  border-color: var(--accent-line, rgba(201, 247, 58, 0.45)) !important;
+}
+html.app-native .th-popup-backdrop .th-popup-card,
+html.app-native .train-sessionmodal .se-card {
+  background: var(--surface-1, #12151c) !important;
+  border-color: var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.app-native .hub-diary .td-subnav-btn[data-active='true'] {
+  background: var(--accent) !important;
+  color: var(--accent-contrast, #ffffff) !important;
+  border-color: var(--accent) !important;
+  box-shadow: none !important;
+}
+html.app-native .hub-diary .td-subnav-btn[data-active='false'] {
+  background: var(--surface-2, #181c25) !important;
+  color: var(--ink, #f2f4f8) !important;
+  border-color: var(--rule, rgba(255, 255, 255, 0.08)) !important;
+}
+html.app-native .hub-diary .td-seg button[data-active='false'] {
+  background: var(--surface-2, #181c25) !important;
+  color: var(--ink, #f2f4f8) !important;
+  border-color: var(--rule, rgba(255, 255, 255, 0.08)) !important;
 }

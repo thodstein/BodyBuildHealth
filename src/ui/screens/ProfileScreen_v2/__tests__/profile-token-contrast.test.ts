@@ -36,13 +36,13 @@
  *  - PopupValueEditor «Сохранить» (ui.tsx): ink var(--accent-contrast, #000)
  *    (в jsdom фолбэк #000) на primary #34d399 → withAlpha(primary, 'bb') —
  *    10.92:1 и 6.57:1 / 6.19:1 в композите; в APK ink следует --accent-contrast
- *    (light-тема: белый на #3a7300).
+ *    (light-тема: белый на #366b00).
  *
  *  - diaries/WeightDiary/design.ts (W19-B2): btnPrimary / btnGradient /
  *    segBtn(active) переведены с белого #fff (1.92:1 на #34d399) на ACCENT_INK
  *    = var(--accent-contrast, #04222a): 8.62:1 на полном акценте и 5.94:1 /
  *    5.69:1 в композите полупрозрачного стопа; в APK/light-теме ink следует
- *    --accent-contrast. Light-тема APK: --accent #3a7300 + --accent-rgb 58,115,0
+ *    --accent-contrast. Light-тема APK: --accent #366b00 + --accent-rgb 54,107,0
  *    (rgb добавлен в styles-native.css, чтобы второй стоп градиента не остался
  *    лаймовым 201,247,58) + ink #ffffff: 5.78:1 на первом стопе и ≥4.5:1 на
  *    композите второго (alpha 0.8) над тёмной подложкой; тест читает CSS.
@@ -322,8 +322,8 @@ describe('тёмный ink на акцентных градиентах кноп
     // градиента остаётся лаймовым rgba(201,247,58,0.8) и белый текст на нём ~1.94:1.
     const nativeCss = fs.readFileSync(path.join(process.cwd(), 'src', 'styles-native.css'), 'utf8');
     const light = cssBlockVars(nativeCss, /html\.app-native\[data-apk-theme='light'\]\s*\{/);
-    expect(light['--accent']).toBe('#3a7300');
-    expect(light['--accent-rgb']).toBe('58, 115, 0');
+    expect(light['--accent']).toBe('#366b00');
+    expect(light['--accent-rgb']).toBe('54, 107, 0');
     expect(light['--accent-2']).toBe('#006b45');
     expect(light['--accent-2-rgb']).toBe('0, 107, 69');
     expect(light['--accent-contrast']).toBe('#ffffff');
