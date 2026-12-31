@@ -24,18 +24,72 @@ fn must_have_re(ctx: &mut Ctx, file: &str, text: &str, pattern: &str, label: &st
     }
 }
 
+/// Разбивает список селекторов по запятым верхнего уровня (не внутри
+/// `(...)` / `[...]`), обрезая пробелы у каждого филиала.
+fn split_selector_list(selector: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut paren = 0usize;
+    let mut bracket = 0usize;
+    let mut start = 0usize;
+    for (i, ch) in selector.char_indices() {
+        match ch {
+            '(' => paren += 1,
+            ')' => paren = paren.saturating_sub(1),
+            '[' => bracket += 1,
+            ']' => bracket = bracket.saturating_sub(1),
+            ',' if paren == 0 && bracket == 0 => {
+                parts.push(selector[start..i].trim());
+                start = i + ch.len_utf8();
+            }
+            _ => {}
+        }
+    }
+    parts.push(selector[start..].trim());
+    parts
+}
+
+/// Возвращает список обязательных фрагментов CSS, отсутствующих вне
+/// комментариев (`/* ... */` не удовлетворяют проверку).
+fn css_missing_needles(css: &str, needles: &[&str]) -> Vec<String> {
+    let stripped = js_re(r"(?s)/\*.*?\*/").replace_all(css, " ");
+    let mut missing = Vec::new();
+    for &needle in needles {
+        if !stripped.contains(needle) {
+            missing.push(needle.to_string());
+        }
+    }
+    missing
+}
+
 /// Селекторы верхнего уровня в styles-desktop.css обязаны быть под
 /// `html.app-desktop` (кроме @-правил). Возвращает список нарушителей.
 fn desktop_css_unscoped_selectors(css: &str) -> Vec<String> {
     let stripped = js_re(r"(?s)/\*.*?\*/").replace_all(css, " ");
+    // Конечные @keyframes (from/to/%) — не селекторы: вырезаем их блоки до
+    // проверки скоупа (бесконечные анимации запрещены отдельной проверкой).
+    let without_keyframes =
+        js_re(r"(?s)@keyframes\s+[A-Za-z0-9_-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}")
+            .replace_all(&stripped, " ");
     let mut bad = Vec::new();
     let mut last = 0usize;
-    for (i, ch) in stripped.char_indices() {
+    for (i, ch) in without_keyframes.char_indices() {
         if ch == '{' {
-            let sel = stripped[last..i].trim();
-            if !sel.is_empty() && !sel.starts_with('@') && !sel.starts_with("html.app-desktop") {
-                let brief: Vec<&str> = sel.split_whitespace().take(10).collect();
-                bad.push(brief.join(" "));
+            let raw = without_keyframes[last..i].trim();
+            // Вложенные @-правила (например, @starting-style) идут после
+            // объявлений родительского правила — проверяем только хвост
+            // после последней точки с запятой.
+            let sel = match raw.rfind(';') {
+                Some(pos) => raw[pos + 1..].trim(),
+                None => raw,
+            };
+            if !sel.is_empty() && !sel.starts_with('@') {
+                for branch in split_selector_list(sel) {
+                    if branch.is_empty() || branch.starts_with("html.app-desktop") {
+                        continue;
+                    }
+                    let brief: Vec<&str> = branch.split_whitespace().take(10).collect();
+                    bad.push(brief.join(" "));
+                }
             }
             last = i + 1;
         } else if ch == '}' {
@@ -207,51 +261,80 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                 ));
             }
         }
-        for needle in [
-            ".d-tab-rail",
-            ".d-ambient",
-            ".d-split",
-            ".d-split-divider",
-            ".d-palette-overlay",
-            ".d-switcher",
-            ".d-drawer",
-            ".d-sheet",
-            ".d-context-menu",
-            ".d-hub",
-            ".d-hub-card",
-            ".d-start",
-            ".d-page-header",
-            ".d-kpi2",
-            ".d-seg",
-            ".d-utabs",
-            ".d-findbar",
-            "--g-chrome-bg",
-            "--g-overlay-bg",
-            "--g-floating-bg",
-            "--g-ambient-1",
-            "--elev-4",
-            "--glow-accent",
-            "--dur-3",
-            "--ease-out",
-            "--d-top-h: 88px",
-            "--d-rail-h: 40px",
-            "prefers-reduced-motion",
-            "prefers-reduced-transparency",
-            "forced-colors: active",
-            "prefers-contrast: more",
-            "data-glass='off'",
-            "data-density='compact'",
-            "data-motion='reduced'",
-            "backdrop-filter",
-        ] {
-            if !ws_css.contains(needle) {
-                ctx.fail(format!(
-                    "styles-desktop-workspace.css: нет «{needle}» (Precision Glass Workspace)"
-                ));
-            }
+        let ws_no_comments = js_re(r"(?s)/\*.*?\*/").replace_all(&ws_css, " ");
+        let missing = css_missing_needles(
+            &ws_no_comments,
+            &[
+                ".d-tab-rail",
+                ".d-ambient",
+                ".d-split",
+                ".d-split-divider",
+                ".d-palette-overlay",
+                ".d-switcher",
+                ".d-drawer",
+                ".d-sheet",
+                ".d-context-menu",
+                ".d-hub",
+                ".d-hub-card",
+                ".d-start",
+                ".d-page-header",
+                ".d-kpi2",
+                ".d-seg",
+                ".d-utabs",
+                ".d-findbar",
+                "--g-chrome-bg",
+                "--g-overlay-bg",
+                "--g-floating-bg",
+                "--g-ambient-1",
+                "--elev-4",
+                "--glow-accent",
+                "--dur-3",
+                "--ease-out",
+                "--d-top-h: 88px",
+                "--d-rail-h: 40px",
+                "prefers-reduced-motion",
+                "prefers-reduced-transparency",
+                "forced-colors: active",
+                "prefers-contrast: more",
+                "data-glass='off'",
+                "data-density='compact'",
+                "data-motion='reduced'",
+                "backdrop-filter",
+            ],
+        );
+        for needle in missing {
+            ctx.fail(format!(
+                "styles-desktop-workspace.css: нет «{needle}» (Precision Glass Workspace)"
+            ));
         }
-        if ws_css.contains("@keyframes") {
-            ctx.fail("styles-desktop-workspace.css: @keyframes запрещены (бесконечные пульсации)");
+        if ws_no_comments.contains("infinite") {
+            ctx.fail(
+                "styles-desktop-workspace.css: infinite-анимации запрещены (только конечные переходы/входы)",
+            );
+        }
+        let missing = css_missing_needles(
+            &ws_no_comments,
+            &[
+                "@starting-style",
+                "--enter-delay",
+                ".d-ambient-art",
+                ".d-ambient-ecg",
+                "--g-aurora-1",
+                ".d-hub-card--summary",
+                ".d-hub-summary",
+                ".d-hub-metric",
+                ".d-hub-meter",
+                ".d-start-grid",
+                ".d-home-status",
+                ".d-kpi-meter",
+                ".d-empty-icon",
+                ".d-card-icon",
+            ],
+        );
+        for needle in missing {
+            ctx.fail(format!(
+                "styles-desktop-workspace.css: нет «{needle}» (Bioforge Glass)"
+            ));
         }
         let unscoped = desktop_css_unscoped_selectors(&ws_css);
         if !unscoped.is_empty() {
@@ -263,10 +346,7 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         }
         // Blur-бюджет: backdrop-filter с blur() только у оверлеев (палитра,
         // switcher, drawer, sheet, dialog, context menu, findbar), не у карточек/хрома.
-        let stripped = js_re(r"(?s)/\*.*?\*/")
-            .replace_all(&ws_css, " ")
-            .into_owned();
-        for chunk in stripped.split('}') {
+        for chunk in ws_no_comments.split('}') {
             if let Some(open) = chunk.rfind('{') {
                 let selector = chunk[..open].trim();
                 let body = &chunk[open + 1..];
@@ -281,14 +361,27 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                         "d-findbar",
                         "d-overlay",
                     ];
-                    if !allowed.iter().any(|token| selector.contains(token)) {
+                    let offenders: Vec<&str> = split_selector_list(selector)
+                        .into_iter()
+                        .filter(|branch| {
+                            !branch.is_empty()
+                                && !allowed.iter().any(|token| branch.contains(token))
+                        })
+                        .collect();
+                    if !offenders.is_empty() {
+                        let brief = offenders
+                            .iter()
+                            .map(|branch| {
+                                branch
+                                    .split_whitespace()
+                                    .take(8)
+                                    .collect::<Vec<_>>()
+                                    .join(" ")
+                            })
+                            .collect::<Vec<_>>()
+                            .join(" | ");
                         ctx.fail(format!(
-                            "styles-desktop-workspace.css: backdrop-filter вне оверлеев — {}",
-                            selector
-                                .split_whitespace()
-                                .take(8)
-                                .collect::<Vec<_>>()
-                                .join(" ")
+                            "styles-desktop-workspace.css: backdrop-filter вне оверлеев — {brief}"
                         ));
                     }
                 }
@@ -538,6 +631,10 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         ),
         ("src/ui/desktop/DesktopHome.tsx", "«Пульт» Windows"),
         ("src/ui/desktop/DesktopIcons.tsx", "иконки Windows-оболочки"),
+        (
+            "src/ui/desktop/DesktopAmbientArt.tsx",
+            "анатомический фон Windows (Bioforge Glass)",
+        ),
         (
             "src/core/desktop-workspace.ts",
             "модель рабочего пространства Windows (вкладки/сплит)",
@@ -1051,6 +1148,7 @@ mod tests {
             "src/ui/desktop/DesktopShortcutsDialog.tsx",
             "src/ui/desktop/DesktopHome.tsx",
             "src/ui/desktop/DesktopIcons.tsx",
+            "src/ui/desktop/DesktopAmbientArt.tsx",
             "src/ui/desktop/DesktopTabRail.tsx",
             "src/ui/desktop/DesktopTabSwitcher.tsx",
             "src/ui/desktop/DesktopSplitPane.tsx",
@@ -1315,22 +1413,114 @@ mod tests {
     }
 
     #[test]
-    fn desktop_workspace_css_keyframes_fails() {
+    fn desktop_workspace_css_mixed_blur_selector_list_fails() {
         let dir = windows_fixture();
         let css = dir.join("src/styles-desktop-workspace.css");
         let text = fs::read_to_string(&css).expect("read");
         fs::write(
             css,
             format!(
-                "{text}\n@keyframes he-pulse {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}\n"
+                "{text}\nhtml.app-desktop .d-palette, html.app-desktop .d-hub-card {{ backdrop-filter: blur(10px); }}\n"
             ),
         )
         .expect("write");
         let fails = windows_fails(&dir);
         let _ = fs::remove_dir_all(&dir);
         assert!(
-            fails.iter().any(|f| f.contains("@keyframes запрещены")),
-            "expected keyframes failure, got {fails:#?}"
+            fails
+                .iter()
+                .any(|f| f.contains("backdrop-filter вне оверлеев")),
+            "expected blur budget failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_workspace_css_infinite_animation_fails() {
+        let dir = windows_fixture();
+        let css = dir.join("src/styles-desktop-workspace.css");
+        let text = fs::read_to_string(&css).expect("read");
+        fs::write(
+            css,
+            format!("{text}\nhtml.app-desktop .d-tab {{ animation: d-rise 1s infinite; }}\n"),
+        )
+        .expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("infinite-анимации запрещены")),
+            "expected infinite animation failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_workspace_css_scoped_rule_inside_media_ok() {
+        // Конечные @keyframes и правила внутри @media не должны считаться
+        // нескоупленными селекторами.
+        let css = r#"
+@keyframes d-test { from { opacity: 0; } 50% { opacity: .5; } to { opacity: 1; } }
+@media (max-width: 900px) {
+  html.app-desktop .d-hub { padding: 12px; }
+}
+"#;
+        let bad = desktop_css_unscoped_selectors(css);
+        assert!(bad.is_empty(), "unexpected unscoped selectors: {bad:#?}");
+        let bad2 = desktop_css_unscoped_selectors(
+            "@keyframes d-test { from { opacity: 0; } }\n.hub { color: red; }",
+        );
+        assert_eq!(bad2, vec![".hub".to_string()]);
+    }
+
+    #[test]
+    fn desktop_workspace_css_nested_starting_style_scoped_ok() {
+        let css = r#"
+html.app-desktop .d-card { transition: opacity 180ms; @starting-style { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  html.app-desktop .d-panel { transition: opacity 180ms; @starting-style { opacity: 0; } }
+}
+"#;
+        let bad = desktop_css_unscoped_selectors(css);
+        assert!(bad.is_empty(), "unexpected unscoped selectors: {bad:#?}");
+    }
+
+    #[test]
+    fn desktop_workspace_css_comma_list_unscoped_branch_fails() {
+        let bad = desktop_css_unscoped_selectors("html.app-desktop .a, .b { color: red; }");
+        assert!(!bad.is_empty(), "expected unscoped comma branch");
+        assert!(
+            bad.iter().any(|sel| sel.contains(".b")),
+            "expected offending branch .b, got {bad:#?}"
+        );
+
+        let dir = windows_fixture();
+        let css = dir.join("src/styles-desktop-workspace.css");
+        let text = fs::read_to_string(&css).expect("read");
+        fs::write(
+            css,
+            format!("{text}\nhtml.app-desktop .a, .b {{ color: red; }}\n"),
+        )
+        .expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("без html.app-desktop")),
+            "expected unscoped comma branch failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_workspace_css_comment_only_needle_missing() {
+        assert_eq!(
+            css_missing_needles(
+                "/* .d-ambient-art */\nhtml.app-desktop .x {}",
+                &[".d-ambient-art"]
+            ),
+            vec![".d-ambient-art".to_string()]
+        );
+        assert!(
+            css_missing_needles("html.app-desktop .d-ambient-art {}", &[".d-ambient-art"])
+                .is_empty()
         );
     }
 

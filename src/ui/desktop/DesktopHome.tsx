@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { loadDesktopHomeData, type DesktopHomeData } from '../../core/desktop-home-data';
 import { useProfileRefresh } from '../../core/profile-manager';
+import { DesktopIcon, type DesktopIconName } from './DesktopIcons';
 import {
   RU_DAYS,
   RU_ENTRIES,
@@ -32,15 +33,15 @@ const GREETINGS: Record<DesktopHomeData['greetingKey'], string> = {
   night: 'Доброй ночи',
 };
 
-const QUICK_ACTIONS: ReadonlyArray<{ target: string; label: string; hint: string }> = [
-  { target: 'add-meal', label: 'Приём пищи', hint: 'Добавить еду в дневник' },
-  { target: 'profile-diary-weight', label: 'Вес', hint: 'Записать взвешивание' },
-  { target: 'profile-diary-bp', label: 'Давление', hint: 'Пульс и давление' },
-  { target: 'profile-diary-sleep', label: 'Сон', hint: 'Часы и качество сна' },
-  { target: 'training', label: 'Тренировка', hint: 'План и журнал подходов' },
-  { target: 'labs', label: 'Анализы', hint: 'Биомаркеры и нормы' },
-  { target: 'notes', label: 'Заметка', hint: 'Мысль или напоминание' },
-  { target: 'coach', label: 'AI-коуч', hint: 'Вопрос по плану и восстановлению' },
+const QUICK_ACTIONS: ReadonlyArray<{ target: string; label: string; hint: string; icon: DesktopIconName }> = [
+  { target: 'add-meal', label: 'Приём пищи', hint: 'Добавить еду в дневник', icon: 'meal' },
+  { target: 'profile-diary-weight', label: 'Вес', hint: 'Записать взвешивание', icon: 'weight' },
+  { target: 'profile-diary-bp', label: 'Давление', hint: 'Пульс и давление', icon: 'pressure' },
+  { target: 'profile-diary-sleep', label: 'Сон', hint: 'Часы и качество сна', icon: 'sleep' },
+  { target: 'training', label: 'Тренировка', hint: 'План и журнал подходов', icon: 'training' },
+  { target: 'labs', label: 'Анализы', hint: 'Биомаркеры и нормы', icon: 'labs' },
+  { target: 'notes', label: 'Заметка', hint: 'Мысль или напоминание', icon: 'notes' },
+  { target: 'coach', label: 'AI-коуч', hint: 'Вопрос по плану и восстановлению', icon: 'coach' },
 ];
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -49,6 +50,22 @@ const pad2 = (n: number): string => String(n).padStart(2, '0');
 function num(value: unknown): number {
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** Максимум по массиву чисел; не-массив и мусор → 0. */
+function maxOf(values: unknown): number {
+  if (!Array.isArray(values)) return 0;
+  return values.reduce<number>((max, value) => Math.max(max, num(value)), 0);
+}
+
+/** Честная доля 0..100 от реальных данных; нулевой делитель → 0. */
+function sharePct(part: number, total: number): number {
+  if (!(total > 0)) return 0;
+  return clamp(Math.round((part / total) * 100), 0, 100);
 }
 
 function capitalize(text: string): string {
@@ -75,7 +92,7 @@ function formatHeaderDate(iso: string): string {
 
 function formatShortDate(iso: string): string {
   const date = parseIsoLocal(iso);
-  if (!date) return iso || '—';
+  if (!date) return '—';
   return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
 }
 
@@ -108,6 +125,8 @@ function safeLoad(): DesktopHomeData {
   }
 }
 
+type KpiTone = 'accent' | 'info' | 'ok' | 'warn';
+
 interface KpiProps {
   id: string;
   label: string;
@@ -116,16 +135,30 @@ interface KpiProps {
   sub: string;
   /** Без пробела между числом и единицей (для «%»). */
   tight?: boolean;
+  tone: KpiTone;
+  icon: DesktopIconName;
+  /** Честная доля 0..100 для шкалы; undefined — шкала не рисуется. */
+  meterPct?: number;
 }
 
-const Kpi: React.FC<KpiProps> = ({ id, label, value, unit, sub, tight = false }) => (
-  <article className="d-kpi" data-kpi={id}>
-    <div className="d-kpi-label">{label}</div>
+const Kpi: React.FC<KpiProps> = ({ id, label, value, unit, sub, tight = false, tone, icon, meterPct }) => (
+  <article className="d-kpi" data-kpi={id} data-tone={tone}>
+    <div className="d-kpi-top">
+      <span className="d-kpi-label">{label}</span>
+      <span className="d-kpi-icon" aria-hidden="true">
+        <DesktopIcon name={icon} size={16} />
+      </span>
+    </div>
     <div className="d-kpi-value">
       <span className="d-num">{value}</span>
       {tight ? null : ' '}
       <span className="d-kpi-unit">{unit}</span>
     </div>
+    {meterPct === undefined ? null : (
+      <div className="d-kpi-meter" aria-hidden="true">
+        <span className="d-kpi-meter-fill" style={{ width: `${meterPct}%` }} />
+      </div>
+    )}
     <div className="d-kpi-sub">{sub}</div>
   </article>
 );
@@ -137,18 +170,19 @@ interface WeekBar {
   title: string;
 }
 
-function buildWeekBars(todayIso: string, weekKcal: unknown): { bars: WeekBar[]; maxKcal: number } {
+function buildWeekBars(todayIso: string, weekKcal: unknown): { bars: WeekBar[]; maxKcal: number; totalKcal: number } {
   const today = parseIsoLocal(todayIso) ?? new Date();
   const values: number[] = [];
   for (let i = 0; i < 7; i++) {
     values.push(Array.isArray(weekKcal) ? num(weekKcal[i]) : 0);
   }
   const maxKcal = values.reduce((max, value) => (value > max ? value : max), 0);
+  const totalKcal = values.reduce((sum, value) => sum + value, 0);
   const bars = values.map((kcal, index) => {
     const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - index));
     const weekday = capitalize(day.toLocaleDateString('ru-RU', { weekday: 'short' }));
     const shortDate = day.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-    const pct = maxKcal > 0 ? Math.max(4, Math.round((kcal / maxKcal) * 100)) : 0;
+    const pct = maxKcal > 0 && kcal > 0 ? Math.max(4, Math.round((kcal / maxKcal) * 100)) : 0;
     return {
       key: `${day.getFullYear()}-${pad2(day.getMonth() + 1)}-${pad2(day.getDate())}`,
       label: weekday,
@@ -156,7 +190,7 @@ function buildWeekBars(todayIso: string, weekKcal: unknown): { bars: WeekBar[]; 
       title: `${weekday}, ${shortDate}: ${Math.round(kcal)} ккал`,
     };
   });
-  return { bars, maxKcal };
+  return { bars, maxKcal, totalKcal };
 }
 
 export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
@@ -211,8 +245,16 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
   const drugHigh = Math.round(num(alerts.drugHigh));
 
   const reminders = Array.isArray(data.reminders) ? data.reminders : [];
-  const { bars: weekBars, maxKcal } = buildWeekBars(data.date, data.weekKcal);
+  const { bars: weekBars, maxKcal, totalKcal } = buildWeekBars(data.date, data.weekKcal);
   const hasWeekData = maxKcal > 0;
+  const avgKcal = Math.round(totalKcal / 7).toLocaleString('ru-RU');
+  const peakKcal = Math.round(maxKcal).toLocaleString('ru-RU');
+
+  const kcalPct = sharePct(num(macros.kcal), maxOf(data.weekKcal));
+  const proteinPct = sharePct(num(macros.protein), maxOf(data.weekProtein));
+  const workoutsPct = sharePct(sessions, 7);
+  const adherencePct = clamp(adherence, 0, 100);
+  const symptomsTone: KpiTone = activeSymptoms > 0 ? 'warn' : 'ok';
 
   const lastSession = workout.lastSession && typeof workout.lastSession === 'object' ? workout.lastSession : null;
   const lastDateIso = lastSession && typeof lastSession.date === 'string' ? lastSession.date : '';
@@ -235,6 +277,12 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
             {greeting}, {name || 'атлет'}
           </h1>
           <p className="d-home-sub">Короткая сводка дня: питание, тренировки, напоминания и контроль.</p>
+          <div className="d-home-status" role="group" aria-label="Сводка дня">
+            <span className="d-chip">Серия: {ruCount(streakDays, RU_DAYS)}</span>
+            <span className="d-chip">Приверженность: {adherence}%</span>
+            <span className="d-chip">Тренировок на неделе: {sessions}</span>
+            <span className="d-chip">Объём недели: {weekVolume} кг</span>
+          </div>
         </div>
         <div className="d-home-head-actions">
           <button type="button" className="d-btn d-btn-primary" onClick={() => onNavigate('add-meal')}>
@@ -250,29 +298,65 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
       </header>
 
       <section className="d-home-kpis" aria-label="Ключевые показатели">
-        <Kpi id="kcal" label="Калории" value={kcalValue} unit="ккал" sub={ruCount(entries, RU_ENTRIES)} />
-        <Kpi id="protein" label="Белок" value={String(protein)} unit="г" sub={`Жиры ${fat} г · Углеводы ${carbs} г`} />
-        <Kpi id="water" label="Вода" value={waterValue} unit={waterUnit} sub="за сегодня" />
+        <Kpi
+          id="kcal"
+          label="Калории"
+          value={kcalValue}
+          unit="ккал"
+          sub={ruCount(entries, RU_ENTRIES)}
+          tone="accent"
+          icon="meal"
+          meterPct={kcalPct}
+        />
+        <Kpi
+          id="protein"
+          label="Белок"
+          value={String(protein)}
+          unit="г"
+          sub={`Жиры ${fat} г · Углеводы ${carbs} г`}
+          tone="info"
+          icon="supplements"
+          meterPct={proteinPct}
+        />
+        <Kpi id="water" label="Вода" value={waterValue} unit={waterUnit} sub="за сегодня" tone="info" icon="cardio" />
         <Kpi
           id="workouts"
           label="Тренировки"
           value={String(sessions)}
           unit={ruForm(sessions, RU_TRAININGS)}
           sub={`Объём: ${weekVolume} кг${trainedToday ? ' · сегодня тренировка' : ''}`}
+          tone="accent"
+          icon="training"
+          meterPct={workoutsPct}
         />
-        <Kpi id="adherence" label="Приверженность" value={String(adherence)} unit="%" sub="за 7 дней" tight />
+        <Kpi
+          id="adherence"
+          label="Приверженность"
+          value={String(adherence)}
+          unit="%"
+          sub="за 7 дней"
+          tight
+          tone="ok"
+          icon="check"
+          meterPct={adherencePct}
+        />
         <Kpi
           id="symptoms"
           label="Симптомы"
           value={String(activeSymptoms)}
           unit={ruForm(activeSymptoms, RU_SYMPTOMS)}
           sub="сейчас"
+          tone={symptomsTone}
+          icon="symptoms"
         />
       </section>
 
       <div className="d-home-grid">
         <section className="d-card d-home-reminders">
           <div className="d-card-head">
+            <span className="d-card-icon" aria-hidden="true">
+              <DesktopIcon name="calendar" size={16} />
+            </span>
             <h2>Напоминания на сегодня</h2>
             <button type="button" className="d-btn d-btn-ghost" onClick={() => onNavigate('notifications')}>
               Настроить
@@ -295,29 +379,55 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
               })}
             </ul>
           ) : (
-            <div className="d-empty">Напоминаний на сегодня нет</div>
+            <div className="d-empty">
+              <span className="d-empty-icon" aria-hidden="true">
+                <DesktopIcon name="calendar" size={20} />
+              </span>
+              <span className="d-empty-text">Напоминаний на сегодня нет</span>
+            </div>
           )}
         </section>
 
         <section className="d-card d-home-week">
           <div className="d-card-head">
+            <span className="d-card-icon" aria-hidden="true">
+              <DesktopIcon name="nutrition" size={16} />
+            </span>
             <h2>Питание за 7 дней</h2>
           </div>
           {hasWeekData ? (
-            <div
-              className="d-week-bars"
-              role="img"
-              aria-label={`Калории за 7 дней, максимум ${Math.round(maxKcal)} ккал`}
-            >
-              {weekBars.map((bar) => (
-                <div className="d-week-bar-col" key={bar.key}>
-                  <div className="d-week-bar" style={{ height: `${bar.pct}%` }} title={bar.title} />
-                  <span className="d-week-day">{bar.label}</span>
+            <>
+              <div className="d-week-stats">
+                <div className="d-week-stat">
+                  Среднее за 7 дней: <span className="d-num">{avgKcal}</span> ккал
                 </div>
-              ))}
-            </div>
+                <div className="d-week-stat">
+                  Пик: <span className="d-num">{peakKcal}</span> ккал
+                </div>
+                <div className="d-week-stat">
+                  Белок сегодня: <span className="d-num">{protein}</span> г
+                </div>
+              </div>
+              <div
+                className="d-week-bars"
+                role="img"
+                aria-label={`Калории за 7 дней, максимум ${Math.round(maxKcal)} ккал`}
+              >
+                {weekBars.map((bar) => (
+                  <div className="d-week-bar-col" key={bar.key}>
+                    <div className="d-week-bar" style={{ height: `${bar.pct}%` }} title={bar.title} />
+                    <span className="d-week-day">{bar.label}</span>
+                  </div>
+                ))}
+              </div>
+            </>
           ) : (
-            <div className="d-empty">За 7 дней нет записей питания</div>
+            <div className="d-empty">
+              <span className="d-empty-icon" aria-hidden="true">
+                <DesktopIcon name="nutrition" size={20} />
+              </span>
+              <span className="d-empty-text">За 7 дней нет записей питания</span>
+            </div>
           )}
           <div className="d-week-foot">
             <span className="d-week-protein">
@@ -333,6 +443,9 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
 
         <section className="d-card d-home-last">
           <div className="d-card-head">
+            <span className="d-card-icon" aria-hidden="true">
+              <DesktopIcon name="training" size={16} />
+            </span>
             <h2>Последняя тренировка</h2>
           </div>
           {lastSession ? (
@@ -349,7 +462,12 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
               </div>
             </div>
           ) : (
-            <div className="d-empty">Тренировок пока нет</div>
+            <div className="d-empty">
+              <span className="d-empty-icon" aria-hidden="true">
+                <DesktopIcon name="training" size={20} />
+              </span>
+              <span className="d-empty-text">Тренировок пока нет</span>
+            </div>
           )}
           <div className="d-card-actions">
             {lastSession ? null : (
@@ -365,6 +483,9 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
 
         <section className="d-card d-home-control">
           <div className="d-card-head">
+            <span className="d-card-icon" aria-hidden="true">
+              <DesktopIcon name="health" size={16} />
+            </span>
             <h2>Контроль</h2>
           </div>
           <dl className="d-control-list">
@@ -393,6 +514,9 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
               </dd>
             </div>
           </dl>
+          <div className="d-control-meter" aria-hidden="true">
+            <span className="d-control-meter-fill" style={{ width: `${adherencePct}%` }} />
+          </div>
           {drugHigh > 0 ? (
             <div className="d-control-risk">
               <div className="d-warn" role="alert">
@@ -407,6 +531,9 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
 
         <section className="d-card d-home-quick">
           <div className="d-card-head">
+            <span className="d-card-icon" aria-hidden="true">
+              <DesktopIcon name="plus" size={16} />
+            </span>
             <h2>Быстрые действия</h2>
           </div>
           <div className="d-quick-grid">
@@ -418,8 +545,13 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
                 data-quick={action.target}
                 onClick={() => onNavigate(action.target)}
               >
-                <span className="d-quick-label">{action.label}</span>
-                <span className="d-quick-hint">{action.hint}</span>
+                <span className="d-quick-icon" aria-hidden="true">
+                  <DesktopIcon name={action.icon} size={16} />
+                </span>
+                <span className="d-quick-text">
+                  <span className="d-quick-label">{action.label}</span>
+                  <span className="d-quick-hint">{action.hint}</span>
+                </span>
               </button>
             ))}
           </div>

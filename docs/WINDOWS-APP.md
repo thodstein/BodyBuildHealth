@@ -465,9 +465,10 @@ Windows — отдельная платформа `desktop`.
   ambient), glass off / reduced transparency / reduced motion / forced-colors /
   prefers-contrast, плотность compact, blur только у оверлеев (палитра,
   switcher, drawer, sheet, dialog, context menu, findbar), фокус-кольцо,
-  адаптив 1280/1100/1007–721 (авто-рельс)/≤900/≤720. `@keyframes` не
-  используются (guard запрещает бесконечные пульсации; skeleton статичный,
-  reduced-motion отключает переходы).
+  адаптив 1280/1100/1007–721 (авто-рельс)/≤900/≤720. Входы панелей/карточек/оверлеев и прорисовка фонового SVG — через
+  `@starting-style` + `transition` (`--enter-delay` для stagger, база всегда
+  видима); `@keyframes` не используются, guard запрещает `infinite` (конечные
+  keyframes допускаются парсером), reduced-motion обнуляет длительности/задержки.
 - **Интеграция в App** — `renderScreenFor(tab, subTab, key, desktopOpen)`:
   web/APK-ветка вызывает как раньше, desktop рендерит `DesktopWorkspaceRoot`
   (вкладки/сплит); `go()` из корневых вкладок открывает/фокусирует
@@ -475,18 +476,22 @@ Windows — отдельная платформа `desktop`.
   фокус существующей вкладки без дублей; `goBack()` на desktop — история
   активной вкладки; `data-desktop-tab` и `nav.tabs [data-tab][aria-current]`
   сохранены для e2e.
-- **Пуск и проверки** — `tools/he-verify/src/desktop_ci.rs` расширен (17 тестов
-  модуля; весь крейт `he-verify` — 64 теста: обязательные файлы, needles
-  workspace CSS, скоуп `html.app-desktop`, blur-бюджет, запрет `@keyframes`,
-  ARIA-маркеры TabRail/Switcher/SplitPane, динамические импорты CSS/prefs, IPC
-  find-in-page); e2e `windows-desktop-smoke.mjs` проверяет title bar 48 + rail 40
-  (`main top = 88`), hub-лендинг, историю вкладок, «назад/вперёд», Ctrl+T/W/
-  Shift+T, сплит и разделитель, Ctrl+Tab switcher, персист workspace и сплита
-  после reload, историю на вкладку (Alt+←), reduced-motion, glass off, поиск по
-  данным в палитре и Ctrl+F.
+- **Пуск и проверки** — `tools/he-verify/src/desktop_ci.rs` расширен (22 теста
+  модуля; весь крейт `he-verify` — 69 тестов: обязательные файлы, needles
+  workspace CSS по CSS без комментариев, скоуп `html.app-desktop` по каждой ветке
+  comma-списка, blur-бюджет по каждой ветке, запрет `infinite` (конечные
+  `@keyframes` допускаются, входы — `@starting-style`), ARIA-маркеры TabRail/Switcher/SplitPane,
+  динамические импорты CSS/prefs, IPC find-in-page); e2e
+  `windows-desktop-smoke.mjs` проверяет title bar 48 + rail 40 (`main top = 88`),
+  hub-лендинг, историю вкладок, «назад/вперёд», Ctrl+T/W/Shift+T, сплит и
+  разделитель, Ctrl+Tab switcher, персист workspace и сплита после reload,
+  историю на вкладку (Alt+←), reduced-motion, glass off, поиск по данным в
+  палитре, Ctrl+F и слой Bioforge (SVG-фон, bento 12 колонок, summary,
+  enter-переходы `@starting-style`/`--enter-delay`, отсутствие overflow и
+  клиппинга карточек в pane).
 - **Вне локального объёма (честно):** визуальный QA реального окна на матрице
-  разрешений (1440×900/1024×768/900×700 — снят в этой волне; 768/640/420 — при
-  следующем прогоне) и профилирование FPS/RAM — отдельным шагом; полноценные
+  разрешений (1440×900/1024×768/900×700 — снят, dark/light/amoled; 768/640/420 —
+  при следующем прогоне) и профилирование FPS/RAM — отдельным шагом; полноценные
   3-pane раскладки Заметок/Календаря/Журнала/Статей и редизайн их внутренних
   экранов (W4-09) остаются на следующий шаг — в этой волне они сохранены без
   изменений (desktop-полировка общими стилями), карта экранов §11.5.2
@@ -502,6 +507,69 @@ Windows — отдельная платформа `desktop`.
   в сплите, экраны его пока не вызывают. `desktop-workspace-store` — лёгкий
   core-модуль (~7 КБ gzip), читается App для маршрутизации (как и
   `desktop-bridge`/`desktop-lock`); всё desktop-UI — в lazy-чанках.
+
+### 2.4. Bioforge Glass — визуальная доработка 2.1 (волна 31.12.2026)
+
+Ответ на запрос «красивый фон в стиле бодибилдинг/медицина/dark, стекло и
+свечение, анимации переходов и нажатий, без пустого места»:
+
+- **Фон («анатомическая лаборатория»).** `DesktopAmbientArt.tsx` (desktop-чанк,
+  `aria-hidden`, без интерактива) + слои `.d-ambient`: радиальные световые поля
+  accent/cyan/red, измерительная сетка 56px + точечная матрица 14px, виньетка,
+  SVG-арт — топографические «волокна» (контуры), биометрическое кольцо с
+  рисками, линейка, крестики-ориентиры и ЭКГ-линия (прорисовывается один раз
+  через transition `stroke-dashoffset`, без пульсаций). Токены `--g-aurora-*`,
+  `--g-grid-line`, `--g-art-*`,
+  `--g-vignette` имеют dark/light/amoled-значения; контентные поверхности
+  (`.d-home`, `.d-hub`, `.d-start`, `.d-pane-screen`, `.screen`) прозрачны —
+  фон виден за карточками и в «воздухе» между ними; glass off оставляет канву,
+  reduced transparency / forced-colors скрывают арт, в AMOLED слой `.d-ambient`
+  скрыт (чистая чёрная канва).
+- **Стекло и свечение.** Web-слой (`styles.css`, `.app *`) глушил
+  `backdrop-filter` через `!important` — в desktop-слое возвращён blur только
+  оверлеям (палитра/switcher/sheet/drawer/dialog/меню/findbar: ≤3 областей,
+  `prefers-reduced-transparency: no-preference` + `:not([data-glass='off'])`).
+  Карточки (`.d-card`, `.d-kpi`, `.d-hub-card`, `.d-start-section`) — градиент
+  поверхности, rim-light сверху, sheen-блик по hover, свечение рамки/иконок;
+  primary-кнопки — объёмный градиент + glow; активные вкладки/пункты сайдбара/
+  команды палитры — капсула + accent-кромка + мягкое свечение; KPI — иконки
+  с тонами (`accent/info/ok/warn`) и честные шкалы-метры; тени подъёма —
+  токены `--g-shadow-hover/lift/pop/hero` (dark глубокие, light мягкие);
+  `ghost`/`danger`/`primary:hover` кнопки сохраняют свои варианты поверх
+  стеклянной базы; summary-панели хабов не реагируют hover-подъёмом.
+- **Движение.** Входы через `@starting-style` + `transition` (`--enter-delay`
+  для stagger `:nth-child`): экран панели (opacity+translate), вкладки, KPI,
+  карточки «Пульта», хабы, «Старт», switcher, оверлеи/панели/меню/findbar и
+  прорисовка SVG-арта (`stroke-dashoffset`); база всегда видима — контент не
+  «залипает» при паузе анимаций; нажатия —
+  `:active` scale/brightness для кнопок, карточек, вкладок, быстрых действий и
+  пунктов сайдбара; hover — подъём/сдвиг/свечение. Stagger задерживает только
+  `opacity`/`translate`, поэтому hover/active `transform` срабатывает сразу.
+  Reduced-motion обнуляет длительность и задержки.
+- **Плотность (без пустого места).** «Пульт»: статус-чипы в шапке, 6 KPI с
+  иконками/метрами, bento-сетка 12 колонок с растяжкой карточек (reminders 4 +
+  week 5 + quick 3 на две строки; last 4 + control 5), пустые состояния
+  растянуты и центрированы, быстрые действия — компактные строки с иконками
+  (8 шт.), недельная статистика (среднее/пик/белок). Хабы: bento 12 колонок —
+  главная карточка `--wide` (7) + summary-панель (5) + карточки 4/6/12; summary
+  на реальных данных (последняя тренировка, «Сегодня» с кольцом-метром,
+  последние отклонения, сводка риска с метром, активный курс, стек на сегодня);
+  сетка растягивается на высоту панели (`grid-auto-rows: minmax(104px,1fr)`).
+  «Старт»: 2 колонки (Продолжить+Избранное | Быстрые действия+Подсказки),
+  мета-чипы, панели-секции, колонки выровнены по высоте. Сайдбар: пункты 32px,
+  маска прокрутки, компактный футер. Настройки: плотные строки. Legacy-экраны:
+  прозрачный фон, fluid-контейнеры 1560px, стеклянные `.card`.
+- **Проверки.** Guard: `infinite` запрещён, парсер пропускает блоки `@keyframes`
+  и вложенные `@starting-style`; новые needles — `@starting-style`,
+  `--enter-delay`, `d-ambient-art`, `d-ambient-ecg`, `--g-aurora-1`,
+  `d-hub-card--summary`, `d-hub-summary`, `d-hub-metric`, `d-hub-meter`,
+  `d-start-grid`, `d-home-status`, `d-kpi-meter`, `d-empty-icon`, `d-card-icon`;
+  `desktop-glass-tokens`
+  (8 тестов, включая Bioforge-токены и stagger/reduced-motion),
+  `desktop-ambient-art.test.tsx`, обновлённые тесты «Пульта» (29), «Старта» (12),
+  хабов (33 + 66); e2e-проверки Bioforge; визуальный QA 1440/1024/900 в
+  dark/light/amoled (Пульт, Тренинг/Анализы/Риски-хабы, «Старт», настройки,
+  сплит, палитра, Заметки/дневник анализов, 1024/900).
 
 ## 3. Паритет с Android/iOS и честные ограничения
 
@@ -898,8 +966,12 @@ HTTP Range с переиспользованием блоков старого �
   `DesktopStart.tsx`, `DesktopSettingsSheet.tsx`, `DesktopFindBar.tsx`,
   `DesktopPageHeader.tsx`, `DesktopSegmentedTabs.tsx`, `DesktopUnderlineTabs.tsx`,
   `DesktopKpiCard.tsx`, `DesktopDrawer.tsx`, `DesktopSkeleton.tsx`,
-  `DesktopEmptyState.tsx`, `screens/DesktopHub{Training,Nutrition,Labs,Risks,Pharma,Support}.tsx`;
-  `src/styles-desktop-workspace.css`; правки `src/App.tsx`, `src/main.tsx`,
+  `DesktopEmptyState.tsx`, `DesktopAmbientArt.tsx` (Bioforge-фон),
+  `screens/DesktopHub{Training,Nutrition,Labs,Risks,Pharma,Support}.tsx`;
+  `src/styles-desktop-workspace.css` (разделы 0–10: база, Precision Glass,
+  Bioforge Glass 8–9 и Bioforge Motion 10);
+  тесты `src/ui/__tests__/desktop-ambient-art.test.tsx`,
+  `desktop-glass-tokens.test.ts`; правки `src/App.tsx`, `src/main.tsx`,
   `src/core/desktop-shortcuts.ts`, `src/core/desktop-bridge.ts`,
   `desktop/main.cjs`/`preload.cjs` (IPC find-in-page), `TrainingScreen.tsx`,
   `LabsScreen.tsx`, `RiskScreen.tsx`, `PharmaScreen_parts/index.tsx`,

@@ -11,6 +11,7 @@ import type { WorkspaceRoute, WorkspaceSection } from '../../core/desktop-worksp
 import { sectionLabel } from '../../core/desktop-workspace';
 import { pick, useLocale } from '../../data/interactions-labels';
 import { DesktopIcon, type DesktopIconName } from './DesktopIcons';
+import { routeSubLabel } from './DesktopTabRail';
 
 export interface DesktopStartProps {
   /** Открытые вкладки для блока «Продолжить» (показываются первые 6). */
@@ -149,16 +150,30 @@ export const DesktopStart: React.FC<DesktopStartProps> = ({
 
   return (
     <div className="d-start" data-desktop="start">
-      <div className="d-start-hero">
-        <div className="d-start-eyebrow">{pick(loc, 'СТАРТ', 'START')}</div>
-        <h1 className="d-start-title">{pick(loc, 'С чего начнём?', 'Where do we start?')}</h1>
-        <p className="d-start-sub">
-          {pick(
-            loc,
-            'Продолжите открытую вкладку, откройте раздел или найдите команду в палитре.',
-            'Resume an open tab, jump to a section, or find a command in the palette.',
-          )}
-        </p>
+      <header className="d-start-hero">
+        <div className="d-start-hero-text">
+          <div className="d-start-eyebrow">{pick(loc, 'СТАРТ', 'START')}</div>
+          <h1 className="d-start-title">{pick(loc, 'С чего начнём?', 'Where do we start?')}</h1>
+          <p className="d-start-sub">
+            {pick(
+              loc,
+              'Продолжите открытую вкладку, откройте раздел или найдите команду в палитре.',
+              'Resume an open tab, jump to a section, or find a command in the palette.',
+            )}
+          </p>
+          <div className="d-start-hero-meta">
+            <span className="d-chip">
+              {pick(loc, 'Открытых вкладок: ', 'Open tabs: ')}
+              {tabs.length}
+            </span>
+            {favoriteRoutes.length > 0 ? (
+              <span className="d-chip">
+                {pick(loc, 'В избранном: ', 'Favorites: ')}
+                {favoriteRoutes.length}
+              </span>
+            ) : null}
+          </div>
+        </div>
         <div className="d-start-hero-actions">
           <button type="button" className="d-btn d-btn-primary" onClick={() => onOpenPalette?.()}>
             <DesktopIcon name="command" size={16} />
@@ -169,83 +184,92 @@ export const DesktopStart: React.FC<DesktopStartProps> = ({
             <span>{pick(loc, 'Новая вкладка', 'New tab')}</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      <section className="d-start-section">
-        <h2 className="d-start-section-title">{pick(loc, 'Продолжить', 'Continue')}</h2>
-        {visibleTabs.length > 0 ? (
-          <div className="d-start-recent-list">
-            {visibleTabs.map((tab) => (
-              <button key={tab.id} type="button" className="d-start-recent" onClick={() => onOpenTab?.(tab.id)}>
-                <span className="d-start-recent-icon" aria-hidden="true">
-                  <DesktopIcon name={iconForSection(tab.section)} size={18} />
-                </span>
-                <span className="d-start-recent-text">
-                  <span className="d-start-recent-title">{tab.title}</span>
-                  {tab.subtitle ? <span className="d-start-recent-sub">{tab.subtitle}</span> : null}
-                </span>
-                <span className="d-start-recent-chev" aria-hidden="true">
-                  <DesktopIcon name="chevronRight" size={16} />
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="d-start-empty">{pick(loc, 'Открытых вкладок пока нет', 'No open tabs yet')}</p>
-        )}
-      </section>
+      <div className="d-start-grid">
+        <div className="d-start-col">
+          <section className="d-start-section" data-start-section="continue">
+            <h2 className="d-start-section-title">{pick(loc, 'Продолжить', 'Continue')}</h2>
+            {visibleTabs.length > 0 ? (
+              <div className="d-start-recent-list">
+                {visibleTabs.map((tab) => (
+                  <button key={tab.id} type="button" className="d-start-recent" onClick={() => onOpenTab?.(tab.id)}>
+                    <span className="d-start-recent-icon" aria-hidden="true">
+                      <DesktopIcon name={iconForSection(tab.section)} size={18} />
+                    </span>
+                    <span className="d-start-recent-text">
+                      <span className="d-start-recent-title">{tab.title}</span>
+                      {tab.subtitle ? <span className="d-start-recent-sub">{tab.subtitle}</span> : null}
+                    </span>
+                    <span className="d-start-recent-chev" aria-hidden="true">
+                      <DesktopIcon name="chevronRight" size={16} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="d-start-empty">{pick(loc, 'Открытых вкладок пока нет', 'No open tabs yet')}</p>
+            )}
+          </section>
 
-      {favoriteRoutes.length > 0 ? (
-        <section className="d-start-section">
-          <h2 className="d-start-section-title">{pick(loc, 'Избранное', 'Favorites')}</h2>
-          <div className="d-start-favs">
-            {favoriteRoutes.map((route) => (
-              <button
-                key={`${route.tab}|${route.subTab ?? ''}`}
-                type="button"
-                className="d-start-fav"
-                onClick={() => onOpen({ ...route })}
-              >
-                <DesktopIcon name={iconForSection(route.tab)} size={16} />
-                <span className="d-start-fav-label">{sectionLabel(route.tab, loc)}</span>
-                {route.subTab ? <span className="d-start-fav-sub">{route.subTab}</span> : null}
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="d-start-section">
-        <h2 className="d-start-section-title">{pick(loc, 'Быстрые действия', 'Quick actions')}</h2>
-        <div className="d-start-quick">
-          {QUICK_ACTIONS.map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              className="d-start-quick-btn"
-              data-action={action.id}
-              onClick={() => handleQuickAction(action)}
-            >
-              <span className="d-start-quick-icon" aria-hidden="true">
-                <DesktopIcon name={action.icon} size={20} />
-              </span>
-              <span className="d-start-quick-label">{pick(loc, action.labelRu, action.labelEn)}</span>
-            </button>
-          ))}
+          {favoriteRoutes.length > 0 ? (
+            <section className="d-start-section" data-start-section="favorites">
+              <h2 className="d-start-section-title">{pick(loc, 'Избранное', 'Favorites')}</h2>
+              <div className="d-start-favs">
+                {favoriteRoutes.map((route) => {
+                  const sub = routeSubLabel(route, loc);
+                  return (
+                    <button
+                      key={`${route.tab}|${route.subTab ?? ''}`}
+                      type="button"
+                      className="d-start-fav"
+                      onClick={() => onOpen({ ...route })}
+                    >
+                      <DesktopIcon name={iconForSection(route.tab)} size={16} />
+                      <span className="d-start-fav-label">{sectionLabel(route.tab, loc)}</span>
+                      {sub ? <span className="d-start-fav-sub">{sub}</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
         </div>
-      </section>
 
-      <section className="d-start-section">
-        <h2 className="d-start-section-title">{pick(loc, 'Подсказки', 'Tips')}</h2>
-        <ul className="d-start-tips">
-          {TIPS.map((tip) => (
-            <li key={tip.keys} className="d-start-tip">
-              <kbd className="d-start-tip-keys">{tip.keys}</kbd>
-              <span className="d-start-tip-label">{pick(loc, tip.ru, tip.en)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <div className="d-start-col">
+          <section className="d-start-section" data-start-section="quick">
+            <h2 className="d-start-section-title">{pick(loc, 'Быстрые действия', 'Quick actions')}</h2>
+            <div className="d-start-quick">
+              {QUICK_ACTIONS.map((action) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  className="d-start-quick-btn"
+                  data-action={action.id}
+                  onClick={() => handleQuickAction(action)}
+                >
+                  <span className="d-start-quick-icon" aria-hidden="true">
+                    <DesktopIcon name={action.icon} size={20} />
+                  </span>
+                  <span className="d-start-quick-label">{pick(loc, action.labelRu, action.labelEn)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="d-start-section" data-start-section="tips">
+            <h2 className="d-start-section-title">{pick(loc, 'Подсказки', 'Tips')}</h2>
+            <ul className="d-start-tips">
+              {TIPS.map((tip) => (
+                <li key={tip.keys} className="d-start-tip">
+                  <kbd className="d-start-tip-keys">{tip.keys}</kbd>
+                  <span className="d-start-tip-label">{pick(loc, tip.ru, tip.en)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
     </div>
   );
 };

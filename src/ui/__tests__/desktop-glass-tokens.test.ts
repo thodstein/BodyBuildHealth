@@ -38,6 +38,16 @@ function blockVars(css: string, selector: string): Record<string, string> {
   return parseVars(clean.slice(open + 1, close));
 }
 
+/** Последний блок с селектором (Bioforge-переопределения идут после базовых §0). */
+function lastBlockVars(css: string, selector: string): Record<string, string> {
+  const clean = stripComments(css);
+  const idx = clean.lastIndexOf(`${selector} {`);
+  if (idx < 0) return {};
+  const open = clean.indexOf('{', idx);
+  const close = clean.indexOf('}', open);
+  return parseVars(clean.slice(open + 1, close));
+}
+
 function hexToRgb(hex: string): [number, number, number] | null {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
@@ -189,13 +199,20 @@ describe('desktop-glass-tokens — fallback-режимы и blur-бюджет', 
   });
 
   it('6. все селекторы workspace CSS начинаются с html.app-desktop', () => {
-    const stripped = stripComments(workspaceCss);
+    const stripped = stripComments(workspaceCss).replace(
+      /@keyframes\s+[A-Za-z0-9_-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,
+      ' ',
+    );
     const bad: string[] = [];
     let last = 0;
     for (let i = 0; i < stripped.length; i += 1) {
       const ch = stripped[i];
       if (ch === '{') {
-        const sel = stripped.slice(last, i).trim();
+        // Вложенные @-правила (@starting-style) идут после объявлений —
+        // проверяем только хвост после последней ';'.
+        const raw = stripped.slice(last, i).trim();
+        const cut = raw.lastIndexOf(';');
+        const sel = cut >= 0 ? raw.slice(cut + 1).trim() : raw;
         if (sel && !sel.startsWith('@') && !sel.startsWith('html.app-desktop')) bad.push(sel.slice(0, 80));
         last = i + 1;
       } else if (ch === '}') {
@@ -205,12 +222,18 @@ describe('desktop-glass-tokens — fallback-режимы и blur-бюджет', 
     expect(bad).toEqual([]);
   });
 
-  it('7. нет @keyframes (бесконечные пульсации запрещены), сырых акцентов и blur на карточках/хроме', () => {
-    expect(workspaceCss).not.toMatch(/@keyframes/);
+  it('7. входы через @starting-style (без infinite), сырых акцентов и blur на карточках/хроме нет', () => {
+    expect(stripComments(workspaceCss)).not.toContain('infinite');
+    expect((workspaceCss.match(/@starting-style/g) || []).length).toBeGreaterThanOrEqual(15);
+    expect(workspaceCss).toContain('--enter-delay');
+    expect(workspaceCss).not.toMatch(/(^|\s)animation:\s*d-/m);
     for (const raw of ['#00e68a', '#c9f73a']) {
       expect(workspaceCss.toLowerCase()).not.toContain(raw);
     }
-    const clean = stripComments(workspaceCss);
+    const clean = stripComments(workspaceCss).replace(
+      /@keyframes\s+[A-Za-z0-9_-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,
+      ' ',
+    );
     const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
     let m: RegExpExecArray | null;
     const allowed = [
@@ -240,5 +263,131 @@ describe('desktop-glass-tokens — fallback-режимы и blur-бюджет', 
     }
     expect(blurRules).toBeGreaterThanOrEqual(4);
     expect(blurRules).toBeLessThanOrEqual(12);
+  });
+
+  it('8. Bioforge Glass: токены фона/свечения, SVG-арт и плотные bento-правила на месте', () => {
+    for (const token of [
+      '--g-aurora-1',
+      '--g-aurora-2',
+      '--g-grid-line',
+      '--g-art-1',
+      '--g-art-opacity',
+      '--g-card-bg',
+      '--g-card-border',
+      '--g-card-rim',
+      '--g-glow-soft',
+      '--g-sheen-hi',
+    ]) {
+      expect(workspaceCss, `токен ${token}`).toContain(`${token}:`);
+    }
+    for (const needle of [
+      '.d-ambient-art',
+      '.d-ambient-fibers',
+      '.d-ambient-ecg',
+      '.d-ambient-ring',
+      '.d-home-status',
+      '.d-kpi-meter-fill',
+      '.d-hub-card--summary',
+      '.d-hub-summary',
+      '.d-hub-metric',
+      '.d-hub-meter-fill',
+      '.d-hub-list-row',
+      '.d-start-grid',
+      '.d-start-col',
+      '.d-empty-icon',
+      '.d-card-icon',
+      '.d-quick-icon',
+    ]) {
+      expect(workspaceCss, `селектор ${needle}`).toContain(needle);
+    }
+    // Bento-сетка хабов: 12 колонок и модификаторы широких/summary-карточек.
+    expect(workspaceCss).toMatch(/\.d-hub-grid\s*\{[^}]*repeat\(12,\s*minmax\(0,\s*1fr\)\)/);
+    expect(workspaceCss).toMatch(/\.d-hub-card--wide\s*\{[^}]*grid-column:\s*span 7/);
+    expect(workspaceCss).toMatch(/\.d-hub-card--summary\s*\{[^}]*grid-column:\s*span 5/);
+    // Stagger-задержки входа (--enter-delay) и уважение reduced-motion.
+    expect(workspaceCss).toMatch(/\.d-hub-grid\s*>\s*\*:nth-child\(1\)\s*\{[^}]*--enter-delay/);
+    expect(workspaceCss).toMatch(/\[data-motion='reduced'\][\s\S]*?transition-delay:\s*0ms\s*!important/);
+    expect(workspaceCss).toMatch(/\.d-pane-screen\s*\{[^}]*@starting-style/);
+  });
+
+  it('9. Bioforge 2.2: AMOLED/fallback-инварианты, тени тем, варианты кнопок и ровные заголовки карточек', () => {
+    const bioforgeDark = lastBlockVars(workspaceCss, 'html.app-desktop');
+    const bioforgeLight = lastBlockVars(workspaceCss, "html.app-desktop[data-theme='light']");
+    const bioforgeAmoled = lastBlockVars(workspaceCss, "html.app-desktop[data-theme='amoled']");
+    // AMOLED: чисто чёрная канва — ambient скрыт, aurora и арт прозрачны.
+    expect(bioforgeAmoled['--g-aurora-1']).toBe('transparent');
+    expect(bioforgeAmoled['--g-aurora-2']).toBe('transparent');
+    expect(bioforgeAmoled['--g-art-opacity']).toBe('0');
+    expect(workspaceCss).toMatch(/\[data-theme='amoled'\]\s+\.d-ambient\s*\{[^}]*display:\s*none/);
+    // Reduced transparency скрывает ambient через !important; glass-off не
+    // переопределяет display (иначе бил бы reduced-transparency/AMOLED).
+    expect(workspaceCss).toMatch(
+      /@media \(prefers-reduced-transparency: reduce\)\s*\{\s*html\.app-desktop \.d-ambient\s*\{\s*display:\s*none !important;/,
+    );
+    expect(workspaceCss).not.toMatch(/\[data-glass='off'\]\s+\.d-ambient\s*\{/);
+
+    // Тени подъёма — токены темы: dark глубокие, light мягкие; старые
+    // захардкоженные тёмные значения в hover-правилах не остались.
+    for (const token of ['--g-shadow-hover', '--g-shadow-lift', '--g-shadow-pop', '--g-shadow-hero']) {
+      expect(bioforgeDark[token], `dark ${token}`).toContain('rgba(0, 0, 0');
+      expect(bioforgeLight[token], `light ${token}`).toContain('rgba(15, 23, 42');
+    }
+    const shadowUsage: Array<[string, number]> = [
+      ['--g-shadow-hover', 3],
+      ['--g-shadow-lift', 4],
+      ['--g-shadow-pop', 1],
+      ['--g-shadow-hero', 1],
+    ];
+    for (const [token, min] of shadowUsage) {
+      const uses = (workspaceCss.match(new RegExp(`var\\(${token}\\)`, 'g')) || []).length;
+      expect(uses, `использований ${token}`).toBeGreaterThanOrEqual(min);
+    }
+    // Сами объявления токенов содержат тёмные значения — проверяем, что вне
+    // объявлений --g-shadow-* старых захардкоженных теней в правилах нет.
+    const cssWithoutShadowTokens = workspaceCss.replace(/--g-shadow-(hover|lift|pop|hero):[^;]+;/g, '');
+    for (const stale of [
+      '0 12px 30px rgba(0, 0, 0, 0.32)',
+      '0 12px 30px rgba(0, 0, 0, 0.3)',
+      '0 14px 34px rgba(0, 0, 0, 0.36)',
+      '0 18px 46px rgba(0, 0, 0, 0.34)',
+      '0 10px 26px rgba(0, 0, 0, 0.28)',
+      '0 8px 20px rgba(0, 0, 0, 0.24)',
+      '0 8px 20px rgba(0, 0, 0, 0.26)',
+    ]) {
+      expect(cssWithoutShadowTokens, stale).not.toContain(stale);
+    }
+
+    // Заголовок карточки «Пульта» идёт сразу за иконкой (flex:1), а не по центру/справа.
+    expect(workspaceCss).toMatch(/\.d-card-head h2\s*\{[^}]*flex:\s*1 1 auto/);
+
+    // Summary-панель не «подпрыгивает»: повышенная специфичность перекрывает общий hover.
+    const summaryHover = workspaceCss.match(/\.d-hub-card\.d-hub-card--summary:hover,[\s\S]*?\}/)?.[0] || '';
+    expect(summaryHover).toContain('transform: none');
+    expect(summaryHover).toContain('background: var(--g-card-bg)');
+    expect(workspaceCss).not.toContain('d-hub-card--tip');
+    expect(workspaceCss).not.toContain('d-hub-tip-');
+
+    // Кнопки: нейтральная поверхность не накрывает ghost/danger, у primary свой hover-градиент.
+    expect(workspaceCss).toContain('.d-btn:not(.d-btn-primary):not(.d-btn-ghost):not(.d-btn-danger)');
+    for (const selector of [
+      'html.app-desktop .d-btn-ghost {',
+      'html.app-desktop .d-btn-ghost:hover {',
+      'html.app-desktop .d-btn-danger {',
+      'html.app-desktop .d-btn-danger:hover {',
+    ]) {
+      expect(workspaceCss, selector).toContain(selector);
+    }
+    // В файле есть и ранний hover-блок (тень), и Bioforge-блок с градиентом:
+    // проверяем, что хотя бы один объявляет свой градиент primary-кнопки.
+    const primaryHoverBlocks = Array.from(
+      workspaceCss.matchAll(/html\.app-desktop \.d-btn-primary:hover \{[\s\S]*?\n\}/g),
+      (m) => m[0],
+    );
+    expect(primaryHoverBlocks.some((block) => block.includes('linear-gradient'))).toBe(true);
+
+    // Экран панели входит только по opacity: translate делал бы containing block
+    // для position: fixed потомков (нижние панели/модалки) на время перехода.
+    expect(workspaceCss).toMatch(/html\.app-desktop \.d-pane-screen \{\s*transition: opacity 180ms/);
+    expect(workspaceCss).not.toMatch(/\.d-pane-screen\s*\{[^}]*translate/);
   });
 });

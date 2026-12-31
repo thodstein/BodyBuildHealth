@@ -212,6 +212,9 @@ describe('App + Precision Glass Workspace (desktop)', () => {
     expect(document.querySelector('.d-tab .d-tab-close')).toBeNull();
     expect(document.querySelector('.d-titlebar')).not.toBeNull();
     expect(document.querySelector('.d-ambient')).not.toBeNull();
+    const ambientArt = document.querySelector('.d-ambient svg.d-ambient-art');
+    expect(ambientArt).not.toBeNull();
+    expect(ambientArt?.getAttribute('aria-hidden')).toBe('true');
     expect(document.querySelector('main')?.getAttribute('data-desktop-tab')).toBe('home');
     await waitFor(() =>
       expect(Array.from(document.querySelectorAll('.d-nav-group-title')).map((e) => e.textContent)).toEqual([

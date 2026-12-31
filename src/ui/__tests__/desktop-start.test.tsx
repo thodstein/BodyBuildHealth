@@ -176,8 +176,10 @@ describe('DesktopStart', () => {
     const favs = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-start-fav'));
     expect(favs.length).toBe(2);
     expect(favs[0].textContent).toContain('Анализы');
+    expect(favs[0].querySelector('.d-start-fav-sub')).toBeNull();
     expect(favs[1].textContent).toContain('Тренинг');
-    expect(favs[1].textContent).toContain('runtime');
+    expect(favs[1].querySelector('.d-start-fav-sub')?.textContent).toBe('Тренировка');
+    expect(favs[1].textContent).not.toContain('runtime');
 
     fireEvent.click(favs[0]);
     expect(onOpen).toHaveBeenLastCalledWith({ tab: 'labs', subTab: null });
@@ -226,5 +228,93 @@ describe('DesktopStart', () => {
     const { container } = render(<DesktopStart tabs={[]} onOpen={vi.fn()} />);
     expect(container.querySelector('.d-start-eyebrow')?.textContent).toBe('START');
     expect(screen.getByRole('button', { name: 'Command palette · Ctrl K' })).toBeInTheDocument();
+  });
+
+  it('11. раскладка: header-герой, d-start-grid из двух колонок и секции continue/quick/tips (+favorites)', () => {
+    const onOpen = vi.fn();
+    const { container, rerender } = render(<DesktopStart tabs={TABS} onOpen={onOpen} />);
+    const hero = container.querySelector('.d-start-hero');
+    expect(hero?.tagName).toBe('HEADER');
+    expect(hero?.querySelector('.d-start-hero-text')).not.toBeNull();
+    expect(hero?.querySelector('.d-start-hero-text .d-start-hero-meta')).not.toBeNull();
+    expect(hero?.querySelector('.d-start-hero-actions')).not.toBeNull();
+
+    const grid = container.querySelector('.d-start-grid');
+    expect(grid).not.toBeNull();
+    const cols = Array.from(grid!.querySelectorAll(':scope > .d-start-col'));
+    expect(cols.length).toBe(2);
+
+    const sectionIds = () =>
+      Array.from(container.querySelectorAll('[data-start-section]')).map((el) => el.getAttribute('data-start-section'));
+    expect(sectionIds()).toEqual(['continue', 'quick', 'tips']);
+    expect(cols[0].querySelector('[data-start-section="continue"]')).not.toBeNull();
+    expect(cols[1].querySelector('[data-start-section="quick"]')).not.toBeNull();
+    expect(cols[1].querySelector('[data-start-section="tips"]')).not.toBeNull();
+    expect(container.querySelector('[data-start-section="favorites"]')).toBeNull();
+
+    rerender(<DesktopStart tabs={TABS} onOpen={onOpen} favorites={[{ tab: 'home', subTab: null }]} />);
+    expect(sectionIds()).toEqual(['continue', 'favorites', 'quick', 'tips']);
+    expect(cols[0].querySelector('[data-start-section="favorites"]')).not.toBeNull();
+    expect(cols[1].querySelector('[data-start-section="favorites"]')).toBeNull();
+  });
+
+  it('12. мета-чипы героя: число вкладок и избранное при наличии/отсутствии, RU/EN', () => {
+    const onOpen = vi.fn();
+    const { container, rerender } = render(<DesktopStart tabs={TABS} onOpen={onOpen} />);
+    const chips = () =>
+      Array.from(container.querySelectorAll('.d-start-hero-meta .d-chip')).map((chip) => chip.textContent);
+    expect(chips()).toEqual(['Открытых вкладок: 7']);
+
+    rerender(
+      <DesktopStart
+        tabs={TABS.slice(0, 2)}
+        onOpen={onOpen}
+        favorites={[
+          { tab: 'labs', subTab: null },
+          { tab: 'training', subTab: 'runtime' },
+        ]}
+      />,
+    );
+    expect(chips()).toEqual(['Открытых вкладок: 2', 'В избранном: 2']);
+
+    rerender(<DesktopStart tabs={[]} onOpen={onOpen} favorites={[]} />);
+    expect(chips()).toEqual(['Открытых вкладок: 0']);
+
+    rerender(<DesktopStart tabs={[]} onOpen={onOpen} locale="en" favorites={[{ tab: 'home', subTab: null }]} />);
+    expect(chips()).toEqual(['Open tabs: 0', 'Favorites: 1']);
+  });
+
+  it('13. избранное: подписи подразделов локализованы (RU/EN), неизвестный ключ не показывается', () => {
+    const onOpen = vi.fn();
+    const { container, rerender } = render(
+      <DesktopStart
+        tabs={[]}
+        onOpen={onOpen}
+        favorites={[
+          { tab: 'nutrition', subTab: 'diary' },
+          { tab: 'training', subTab: 'runtime' },
+          { tab: 'labs', subTab: 'unknown_key' },
+        ]}
+      />,
+    );
+    const subs = () => Array.from(container.querySelectorAll('.d-start-fav-sub')).map((el) => el.textContent);
+    expect(subs()).toEqual(['Дневник', 'Тренировка']);
+    expect(container.textContent).not.toContain('unknown_key');
+    expect(container.querySelectorAll('.d-start-fav')).toHaveLength(3);
+
+    rerender(
+      <DesktopStart
+        tabs={[]}
+        onOpen={onOpen}
+        locale="en"
+        favorites={[
+          { tab: 'nutrition', subTab: 'diary' },
+          { tab: 'training', subTab: 'runtime' },
+          { tab: 'labs', subTab: 'unknown_key' },
+        ]}
+      />,
+    );
+    expect(subs()).toEqual(['Diary', 'Workout']);
+    expect(container.textContent).not.toContain('unknown_key');
   });
 });

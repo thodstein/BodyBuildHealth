@@ -80,6 +80,78 @@ function buttonByText(container: HTMLElement, text: string): HTMLButtonElement {
   return btn as HTMLButtonElement;
 }
 
+function summaryEl(container: HTMLElement, name: string): HTMLElement {
+  const el = container.querySelector(`.d-hub-grid > aside.d-hub-card.d-hub-card--summary[data-hub-summary="${name}"]`);
+  if (!el) throw new Error(`Summary «${name}» не найдена`);
+  return el as HTMLElement;
+}
+
+function summaryMetric(summary: HTMLElement, label: string): string {
+  const row = Array.from(summary.querySelectorAll('.d-hub-metric')).find(
+    (el) => (el.querySelector('.d-hub-metric-label')?.textContent ?? '').trim() === label,
+  );
+  if (!row) throw new Error(`Метрика «${label}» не найдена`);
+  return (row.querySelector('.d-hub-metric-value')?.textContent ?? '').trim();
+}
+
+function summaryMetricLabels(summary: HTMLElement): string[] {
+  return Array.from(summary.querySelectorAll('.d-hub-metric-label')).map((el) => (el.textContent ?? '').trim());
+}
+
+function summaryText(summary: HTMLElement, selector: string): string {
+  return (summary.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function summaryListRows(summary: HTMLElement): Array<{ title: string; meta: string }> {
+  return Array.from(summary.querySelectorAll('.d-hub-list .d-hub-list-row')).map((row) => ({
+    title: (row.querySelector('.d-hub-list-title')?.textContent ?? '').trim(),
+    meta: (row.querySelector('.d-hub-list-meta')?.textContent ?? '').trim(),
+  }));
+}
+
+function summaryFootButton(summary: HTMLElement): HTMLButtonElement {
+  const btn = summary.querySelector('.d-hub-summary-foot button.d-btn.d-btn-ghost');
+  if (!btn) throw new Error('Кнопка summary не найдена');
+  return btn as HTMLButtonElement;
+}
+
+function meterInfo(summary: HTMLElement): { role: string | null; label: string; width: string } | null {
+  const meter = summary.querySelector('.d-hub-meter');
+  if (!meter) return null;
+  const fill = meter.querySelector('.d-hub-meter-fill') as HTMLElement | null;
+  return {
+    role: meter.getAttribute('role'),
+    label: meter.getAttribute('aria-label') ?? '',
+    width: fill?.style.width ?? '',
+  };
+}
+
+function gridItemKeys(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll('.d-hub-grid > *')).map((el) => {
+    if (el.tagName === 'ASIDE') return `summary:${el.getAttribute('data-hub-summary') ?? ''}`;
+    return `card:${el.getAttribute('data-hub-card') ?? ''}`;
+  });
+}
+
+class TestErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error): { error: Error } {
+    return { error };
+  }
+
+  componentDidCatch(): void {
+    // Ошибку намеренно ловит граница — тест проверяет, что она долетела сюда.
+  }
+
+  render(): React.ReactNode {
+    if (this.state.error) {
+      return <div data-testid="error-boundary">Ошибка: {this.state.error.message}</div>;
+    }
+    return this.props.children;
+  }
+}
+
 function seedRiskBridge(overrides: Record<string, unknown> = {}): void {
   localStorage.setItem(
     'he_risk_bridge',
@@ -97,6 +169,8 @@ function seedRiskBridge(overrides: Record<string, unknown> = {}): void {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-31T12:00:00'));
   localStorage.clear();
   mockedUseDataLink.mockReset();
   mockedUseDataLink.mockReturnValue(linkData());
@@ -105,6 +179,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -221,10 +296,135 @@ describe('DesktopHubLabs: данные', () => {
     localStorage.setItem('he_lab_diary', '{bad');
     const first = render(<DesktopHubLabs onOpen={vi.fn()} />);
     expect(chipTexts(first.container)).toEqual(['0 маркеров', '0 отклонений', 'нет заборов']);
+    expect(summaryText(summaryEl(first.container, 'labs'), '.d-hub-summary-empty')).toBe(
+      'Отклонений нет или данные не загружены',
+    );
     cleanup();
     localStorage.setItem('he_lab_diary', '{"not":"array"}');
     const second = render(<DesktopHubLabs onOpen={vi.fn()} />);
     expect(chipTexts(second.container)).toEqual(['0 маркеров', '0 отклонений', 'нет заборов']);
+    expect(summaryListRows(summaryEl(second.container, 'labs'))).toEqual([]);
+  });
+});
+
+describe('DesktopHubLabs: bento-сетка и summary', () => {
+  it('раскладка: diary — широкая первая карточка, summary сразу после, 3 обычных и 2 --half', () => {
+    const { container } = render(<DesktopHubLabs onOpen={vi.fn()} />);
+    expect(container.querySelector('[data-desktop-hub="labs"]')?.getAttribute('aria-labelledby')).toBe(
+      'd-hub-labs-title',
+    );
+    expect(gridItemKeys(container)).toEqual([
+      'card:diary',
+      'summary:labs',
+      'card:overview',
+      'card:trends',
+      'card:catalog',
+      'card:risks',
+      'card:reports',
+    ]);
+    expect(cardEl(container, 'diary').className).toBe('d-hub-card d-hub-card--wide');
+    expect(cardEl(container, 'overview').className).toBe('d-hub-card');
+    expect(cardEl(container, 'trends').className).toBe('d-hub-card');
+    expect(cardEl(container, 'catalog').className).toBe('d-hub-card');
+    expect(cardEl(container, 'risks').className).toBe('d-hub-card d-hub-card--half');
+    expect(cardEl(container, 'reports').className).toBe('d-hub-card d-hub-card--half');
+    const summary = summaryEl(container, 'labs');
+    expect(summary.tagName).toBe('ASIDE');
+    expect(summary.getAttribute('data-hub-card')).toBeNull();
+    expect(summary.getAttribute('aria-label')).toBe('Последние отклонения');
+    expect(summaryText(summary, '.d-hub-summary-title')).toBe('Последние отклонения');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('0 маркеров');
+    expect(container.querySelectorAll('.d-page-meta .d-chip[data-chip]').length).toBe(3);
+  });
+
+  it('пустое состояние: empty-текст, нулевые метрики и отсутствие списка', () => {
+    const { container } = render(<DesktopHubLabs onOpen={vi.fn()} />);
+    const summary = summaryEl(container, 'labs');
+    expect(summary.querySelector('.d-hub-list')).toBeNull();
+    expect(summaryText(summary, '.d-hub-summary-empty')).toBe('Отклонений нет или данные не загружены');
+    expect(summaryMetric(summary, 'Маркеров')).toBe('0');
+    expect(summaryMetric(summary, 'Отклонений')).toBe('0');
+    expect(summaryMetricLabels(summary)).toEqual(['Маркеров', 'Отклонений']);
+  });
+
+  it('показывает до 4 отклонений из labs по последнему значению кода и метрики', () => {
+    mockedUseDataLink.mockReturnValue(
+      linkData({
+        labs: [
+          { id: '1', code: 'ALT', date: '2026-10-01', value: 90, unit: 'Ед/л', name: 'АЛТ', isAbnormal: true },
+          { id: '2', code: 'ALT', date: '2026-12-01', value: 30, unit: 'Ед/л', name: 'АЛТ', isAbnormal: false },
+          { id: '3', code: 'CRP', date: '2026-12-01', value: 12, unit: 'мг/л', name: 'СРБ', isAbnormal: true },
+          { id: '4', code: 'HGB', date: '2026-12-01', value: 110, unit: 'г/л', name: 'Гемоглобин', isAbnormal: true },
+          { id: '5', code: 'WBC', date: '2026-12-01', value: 12, unit: '10^9/л', name: 'Лейкоциты', isAbnormal: true },
+          {
+            id: '6',
+            code: 'PLT',
+            date: '2026-12-01',
+            value: 400,
+            unit: '10^9/л',
+            name: 'Тромбоциты',
+            isAbnormal: true,
+          },
+          { id: '7', code: 'GLU', date: '2026-12-01', value: 7, unit: 'ммоль/л', name: 'Глюкоза', isAbnormal: true },
+        ] as unknown as LinkedData['labs'],
+      }),
+    );
+    const { container } = render(<DesktopHubLabs onOpen={vi.fn()} />);
+    const summary = summaryEl(container, 'labs');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('6 маркеров');
+    expect(summaryMetric(summary, 'Маркеров')).toBe('6');
+    expect(summaryMetric(summary, 'Отклонений')).toBe('5');
+    expect(summaryListRows(summary)).toEqual([
+      { title: 'СРБ', meta: '12 мг/л' },
+      { title: 'Гемоглобин', meta: '110 г/л' },
+      { title: 'Лейкоциты', meta: '12 10^9/л' },
+      { title: 'Тромбоциты', meta: '400 10^9/л' },
+    ]);
+    expect(summary.querySelector('.d-hub-summary-empty')).toBeNull();
+  });
+
+  it('берёт отклонения последнего забора из he_lab_diary (inRange: false)', () => {
+    localStorage.setItem(
+      'he_lab_diary',
+      JSON.stringify([
+        {
+          date: '2026-11-10',
+          markers: [{ code: 'ALT', name: 'АЛТ', value: 90, unit: 'Ед/л', inRange: false }],
+          totalMarkers: 1,
+          abnormalCount: 1,
+        },
+        {
+          date: '2026-12-15',
+          markers: [
+            { code: 'ALT', name: 'АЛТ', value: 30, unit: 'Ед/л', inRange: true },
+            { code: 'CRP', name: 'СРБ', value: 12, unit: 'мг/л', inRange: false },
+            { code: 'HGB', name: 'Гемоглобин', value: 110, unit: 'г/л', inRange: false },
+          ],
+          totalMarkers: 3,
+          abnormalCount: 2,
+        },
+      ]),
+    );
+    const { container } = render(<DesktopHubLabs onOpen={vi.fn()} />);
+    const summary = summaryEl(container, 'labs');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('3 маркера');
+    expect(summaryMetric(summary, 'Маркеров')).toBe('3');
+    expect(summaryMetric(summary, 'Отклонений')).toBe('2');
+    expect(summaryListRows(summary)).toEqual([
+      { title: 'СРБ', meta: '12 мг/л' },
+      { title: 'Гемоглобин', meta: '110 г/л' },
+    ]);
+  });
+
+  it('кнопка summary «Дневник анализов» вызывает onOpen с точным маршрутом', () => {
+    const onOpen = vi.fn();
+    const { container } = render(<DesktopHubLabs onOpen={onOpen} />);
+    const foot = summaryFootButton(summaryEl(container, 'labs'));
+    expect((foot.textContent ?? '').trim()).toBe('Дневник анализов');
+    expect(foot.className).toBe('d-btn d-btn-ghost');
+    fireEvent.click(foot);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'labs', subTab: 'diary', title: 'Дневник анализов' });
   });
 });
 
@@ -286,6 +486,9 @@ describe('DesktopHubRisks: данные', () => {
     seedRiskBridge({ timestamp: Date.now() - 25 * 60 * 60 * 1000 });
     const { container } = render(<DesktopHubRisks onOpen={vi.fn()} />);
     expect(chipTexts(container)).toEqual(['нет данных', 'систем: 6', 'механизмов: 28']);
+    const summary = summaryEl(container, 'risks');
+    expect(summaryText(summary, '.d-hub-summary-empty')).toBe('Расчёт ещё не выполнялся');
+    expect(meterInfo(summary)).toBeNull();
   });
 
   it('нулевой риск с непустым стеком показывается как 0%, а не «нет данных»', () => {
@@ -299,6 +502,90 @@ describe('DesktopHubRisks: данные', () => {
     localStorage.setItem('he_drug_warnings', '{bad');
     const { container } = render(<DesktopHubRisks onOpen={vi.fn()} />);
     expect(chipTexts(container)).toEqual(['нет данных', 'систем: 6', 'механизмов: 28']);
+    expect(summaryText(summaryEl(container, 'risks'), '.d-hub-summary-empty')).toBe('Расчёт ещё не выполнялся');
+  });
+});
+
+describe('DesktopHubRisks: bento-сетка и summary', () => {
+  it('раскладка: calculations — широкая первая, summary сразу после, 3 обычных и reports --full', () => {
+    const { container } = render(<DesktopHubRisks onOpen={vi.fn()} />);
+    expect(container.querySelector('[data-desktop-hub="risks"]')?.getAttribute('aria-labelledby')).toBe(
+      'd-hub-risks-title',
+    );
+    expect(gridItemKeys(container)).toEqual([
+      'card:calculations',
+      'summary:risks',
+      'card:clinical',
+      'card:tz_spec',
+      'card:info',
+      'card:reports',
+    ]);
+    expect(cardEl(container, 'calculations').className).toBe('d-hub-card d-hub-card--wide');
+    expect(cardEl(container, 'clinical').className).toBe('d-hub-card');
+    expect(cardEl(container, 'tz_spec').className).toBe('d-hub-card');
+    expect(cardEl(container, 'info').className).toBe('d-hub-card');
+    expect(cardEl(container, 'reports').className).toBe('d-hub-card d-hub-card--full');
+    const summary = summaryEl(container, 'risks');
+    expect(summary.tagName).toBe('ASIDE');
+    expect(summary.getAttribute('data-hub-card')).toBeNull();
+    expect(summary.getAttribute('aria-label')).toBe('Сводка риска');
+    expect(summaryText(summary, '.d-hub-summary-title')).toBe('Сводка риска');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('нет данных');
+    expect(container.querySelectorAll('.d-page-meta .d-chip[data-chip]').length).toBe(3);
+  });
+
+  it('без моста: empty-состояние, 6 систем, 28 механизмов, без meter и предупреждений', () => {
+    const { container } = render(<DesktopHubRisks onOpen={vi.fn()} />);
+    const summary = summaryEl(container, 'risks');
+    expect(summaryText(summary, '.d-hub-summary-empty')).toBe('Расчёт ещё не выполнялся');
+    expect(summaryMetric(summary, 'Систем')).toBe('6');
+    expect(summaryMetric(summary, 'Механизмов')).toBe('28');
+    expect(summaryMetricLabels(summary)).toEqual(['Систем', 'Механизмов']);
+    expect(meterInfo(summary)).toBeNull();
+  });
+
+  it('с мостом и предупреждениями: риск 21%, meter role=img/width и метрика предупреждений', () => {
+    seedRiskBridge();
+    localStorage.setItem('he_drug_warnings', JSON.stringify({ count: 2, highCount: 1, warnings: [] }));
+    const { container } = render(<DesktopHubRisks onOpen={vi.fn()} />);
+    const summary = summaryEl(container, 'risks');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('риск: 21%');
+    expect(summaryMetric(summary, 'Риск сейчас')).toBe('21%');
+    expect(summaryMetric(summary, 'Систем')).toBe('6');
+    expect(summaryMetric(summary, 'Механизмов')).toBe('28');
+    expect(summaryMetric(summary, 'Предупреждений')).toBe('2');
+    expect(summaryMetricLabels(summary)).toEqual(['Риск сейчас', 'Систем', 'Механизмов', 'Предупреждений']);
+    expect(meterInfo(summary)).toEqual({ role: 'img', label: 'Риск сейчас: 21%', width: '21%' });
+    expect(summary.querySelector('.d-hub-summary-empty')).toBeNull();
+    expect(container.querySelectorAll('.d-page-meta .d-chip[data-chip="warnings"]').length).toBe(1);
+  });
+
+  it('meter ограничен 0..100% при риске вне диапазона', () => {
+    seedRiskBridge({ riskBefore: 50, riskAfter: 143.2 });
+    const { container } = render(<DesktopHubRisks onOpen={vi.fn()} />);
+    const summary = summaryEl(container, 'risks');
+    expect(summaryMetric(summary, 'Риск сейчас')).toBe('100%');
+    expect(meterInfo(summary)).toEqual({ role: 'img', label: 'Риск сейчас: 100%', width: '100%' });
+  });
+
+  it('нулевой риск — это 0% с meter, а не отсутствие данных', () => {
+    seedRiskBridge({ riskBefore: 0, riskAfter: 0 });
+    const { container } = render(<DesktopHubRisks onOpen={vi.fn()} />);
+    const summary = summaryEl(container, 'risks');
+    expect(summaryMetric(summary, 'Риск сейчас')).toBe('0%');
+    expect(meterInfo(summary)).toEqual({ role: 'img', label: 'Риск сейчас: 0%', width: '0%' });
+    expect(summary.querySelector('.d-hub-summary-empty')).toBeNull();
+  });
+
+  it('кнопка summary «Рассчитать риски» вызывает onOpen с точным маршрутом', () => {
+    const onOpen = vi.fn();
+    const { container } = render(<DesktopHubRisks onOpen={onOpen} />);
+    const foot = summaryFootButton(summaryEl(container, 'risks'));
+    expect((foot.textContent ?? '').trim()).toBe('Рассчитать риски');
+    expect(foot.className).toBe('d-btn d-btn-ghost');
+    fireEvent.click(foot);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'risks', subTab: 'calculations', title: 'Расчёт рисков' });
   });
 });
 
@@ -377,6 +664,13 @@ describe('DesktopHubPharma: данные', () => {
     expect(cardMeta(container, 'course')).toBe('в курсе: 2');
     expect(cardMeta(container, 'reports')).toBe('риск: 43%');
     expect(cardMeta(container, 'info')).toBe(`каталог: ${CATALOG_SIZE}`);
+    const summary = summaryEl(container, 'pharma');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('в курсе: 2');
+    expect(summaryMetric(summary, 'В курсе')).toBe('2');
+    expect(summaryMetric(summary, 'Каталог')).toBe(String(CATALOG_SIZE));
+    expect(summaryMetric(summary, 'Риск')).toBe('43%');
+    expect(summaryMetricLabels(summary)).toEqual(['В курсе', 'Каталог', 'Риск']);
+    expect(summary.querySelector('.d-hub-summary-empty')).toBeNull();
   });
 
   it('пустой курс и отсутствие риска → честные «в курсе: 0» и «риск: —»', () => {
@@ -384,6 +678,12 @@ describe('DesktopHubPharma: данные', () => {
     expect(chipTexts(container)).toEqual(['в курсе: 0', 'риск: —', `каталог: ${CATALOG_SIZE}`]);
     expect(cardMeta(container, 'course')).toBe('курс не заведён');
     expect(cardMeta(container, 'reports')).toBe('риск не рассчитан');
+    const summary = summaryEl(container, 'pharma');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('курс не заведён');
+    expect(summaryText(summary, '.d-hub-summary-empty')).toBe('Курс не задан');
+    expect(summaryMetric(summary, 'В курсе')).toBe('0');
+    expect(summaryMetric(summary, 'Каталог')).toBe(String(CATALOG_SIZE));
+    expect(summaryMetric(summary, 'Риск')).toBe('—');
   });
 
   it('нечисловой overallNet и не-массив course → «риск: —» и «в курсе: 0»', () => {
@@ -395,6 +695,46 @@ describe('DesktopHubPharma: данные', () => {
     );
     const { container } = render(<DesktopHubPharma onOpen={vi.fn()} />);
     expect(chipTexts(container)).toEqual(['в курсе: 0', 'риск: —', `каталог: ${CATALOG_SIZE}`]);
+    expect(summaryMetric(summaryEl(container, 'pharma'), 'Риск')).toBe('—');
+    expect(summaryText(summaryEl(container, 'pharma'), '.d-hub-summary-empty')).toBe('Курс не задан');
+  });
+});
+
+describe('DesktopHubPharma: bento-сетка и summary', () => {
+  it('раскладка: course — широкая первая, summary сразу после и 3 обычных карточки', () => {
+    const { container } = render(<DesktopHubPharma onOpen={vi.fn()} />);
+    expect(container.querySelector('[data-desktop-hub="pharma"]')?.getAttribute('aria-labelledby')).toBe(
+      'd-hub-pharma-title',
+    );
+    expect(gridItemKeys(container)).toEqual([
+      'card:course',
+      'summary:pharma',
+      'card:reports',
+      'card:calculators',
+      'card:info',
+    ]);
+    expect(cardEl(container, 'course').className).toBe('d-hub-card d-hub-card--wide');
+    expect(cardEl(container, 'reports').className).toBe('d-hub-card');
+    expect(cardEl(container, 'calculators').className).toBe('d-hub-card');
+    expect(cardEl(container, 'info').className).toBe('d-hub-card');
+    const summary = summaryEl(container, 'pharma');
+    expect(summary.tagName).toBe('ASIDE');
+    expect(summary.getAttribute('data-hub-card')).toBeNull();
+    expect(summary.getAttribute('aria-label')).toBe('Активный курс');
+    expect(summaryText(summary, '.d-hub-summary-title')).toBe('Активный курс');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('курс не заведён');
+    expect(container.querySelectorAll('.d-page-meta .d-chip[data-chip]').length).toBe(3);
+  });
+
+  it('кнопка summary «Открыть курс» вызывает onOpen с точным маршрутом', () => {
+    const onOpen = vi.fn();
+    const { container } = render(<DesktopHubPharma onOpen={onOpen} />);
+    const foot = summaryFootButton(summaryEl(container, 'pharma'));
+    expect((foot.textContent ?? '').trim()).toBe('Открыть курс');
+    expect(foot.className).toBe('d-btn d-btn-ghost');
+    fireEvent.click(foot);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'pharma', subTab: 'course', title: 'Курс' });
   });
 });
 
@@ -464,6 +804,14 @@ describe('DesktopHubSupport: данные', () => {
     expect(chipTexts(container)).toEqual(['в плане: 3', 'записей дневника: 2', 'сегодня: 2/5']);
     expect(cardMeta(container, 'calculator')).toBe('в плане: 3');
     expect(cardMeta(container, 'diary')).toBe('записей: 2');
+    const summary = summaryEl(container, 'support');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('сегодня: 2/5');
+    expect(summaryMetric(summary, 'В плане')).toBe('3');
+    expect(summaryMetric(summary, 'Записей дневника')).toBe('2');
+    expect(summaryMetric(summary, 'Сегодня')).toBe('2/5');
+    expect(summaryMetricLabels(summary)).toEqual(['В плане', 'Записей дневника', 'Сегодня']);
+    expect(meterInfo(summary)).toEqual({ role: 'img', label: 'Принято сегодня: 2 из 5', width: '40%' });
+    expect(summary.querySelector('.d-hub-summary-empty')).toBeNull();
   });
 
   it('читает he_general_plan как фолбэк, если he_support_plan_result пуст', () => {
@@ -475,6 +823,10 @@ describe('DesktopHubSupport: данные', () => {
     );
     const { container } = render(<DesktopHubSupport onOpen={vi.fn()} />);
     expect(chipTexts(container)).toEqual(['в плане: 2', 'записей дневника: 1', 'сегодня: 1/2']);
+    const summary = summaryEl(container, 'support');
+    expect(summaryMetric(summary, 'В плане')).toBe('2');
+    expect(summaryMetric(summary, 'Сегодня')).toBe('1/2');
+    expect(meterInfo(summary)?.width).toBe('50%');
   });
 
   it('без записи за сегодня → «сегодня: нет данных», план всё равно виден', () => {
@@ -485,6 +837,10 @@ describe('DesktopHubSupport: данные', () => {
     );
     const { container } = render(<DesktopHubSupport onOpen={vi.fn()} />);
     expect(chipTexts(container)).toEqual(['в плане: 1', 'записей дневника: 1', 'сегодня: нет данных']);
+    const summary = summaryEl(container, 'support');
+    expect(summaryMetric(summary, 'Сегодня')).toBe('нет данных');
+    expect(meterInfo(summary)).toBeNull();
+    expect(summary.querySelector('.d-hub-summary-empty')).toBeNull();
   });
 
   it('пустой storage → честные нули и «сегодня: нет данных»', () => {
@@ -492,6 +848,13 @@ describe('DesktopHubSupport: данные', () => {
     expect(chipTexts(container)).toEqual(['в плане: 0', 'записей дневника: 0', 'сегодня: нет данных']);
     expect(cardMeta(container, 'calculator')).toBe('план не собран');
     expect(cardMeta(container, 'diary')).toBe('записей пока нет');
+    const summary = summaryEl(container, 'support');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('сегодня: нет данных');
+    expect(summaryText(summary, '.d-hub-summary-empty')).toBe('План приёма не задан');
+    expect(summaryMetric(summary, 'В плане')).toBe('0');
+    expect(summaryMetric(summary, 'Записей дневника')).toBe('0');
+    expect(summaryMetric(summary, 'Сегодня')).toBe('нет данных');
+    expect(meterInfo(summary)).toBeNull();
   });
 
   it('битый he_support_diary: "{bad" не роняет хаб', () => {
@@ -500,6 +863,7 @@ describe('DesktopHubSupport: данные', () => {
     localStorage.setItem('he_support_diary', '{bad');
     const { container } = render(<DesktopHubSupport onOpen={vi.fn()} />);
     expect(chipTexts(container)).toEqual(['в плане: 0', 'записей дневника: 0', 'сегодня: нет данных']);
+    expect(summaryText(summaryEl(container, 'support'), '.d-hub-summary-empty')).toBe('План приёма не задан');
   });
 
   it('чужие формы JSON (объект вместо массива) дают честные нули', () => {
@@ -508,6 +872,61 @@ describe('DesktopHubSupport: данные', () => {
     localStorage.setItem('he_support_diary', '{"x":1}');
     const { container } = render(<DesktopHubSupport onOpen={vi.fn()} />);
     expect(chipTexts(container)).toEqual(['в плане: 0', 'записей дневника: 0', 'сегодня: нет данных']);
+  });
+});
+
+describe('DesktopHubSupport: bento-сетка и summary', () => {
+  it('раскладка: diary — широкая первая, summary сразу после и 6 обычных карточек (2×3)', () => {
+    const { container } = render(<DesktopHubSupport onOpen={vi.fn()} />);
+    expect(container.querySelector('[data-desktop-hub="support"]')?.getAttribute('aria-labelledby')).toBe(
+      'd-hub-support-title',
+    );
+    expect(gridItemKeys(container)).toEqual([
+      'card:diary',
+      'summary:support',
+      'card:calculator',
+      'card:protocols',
+      'card:info',
+      'card:catalog',
+      'card:symptoms',
+      'card:women',
+    ]);
+    expect(cardEl(container, 'diary').className).toBe('d-hub-card d-hub-card--wide');
+    for (const id of ['calculator', 'protocols', 'info', 'catalog', 'symptoms', 'women']) {
+      expect(cardEl(container, id).className).toBe('d-hub-card');
+    }
+    const summary = summaryEl(container, 'support');
+    expect(summary.tagName).toBe('ASIDE');
+    expect(summary.getAttribute('data-hub-card')).toBeNull();
+    expect(summary.getAttribute('aria-label')).toBe('Стек на сегодня');
+    expect(summaryText(summary, '.d-hub-summary-title')).toBe('Стек на сегодня');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('сегодня: нет данных');
+    expect(container.querySelectorAll('.d-page-meta .d-chip[data-chip]').length).toBe(3);
+  });
+
+  it('прогресс за сегодня без плана: empty про план, но meter по дневнику', () => {
+    localStorage.setItem(
+      'he_support_diary',
+      JSON.stringify([{ date: dayOffset(0), substances: { creatine: { taken: true } } }]),
+    );
+    const { container } = render(<DesktopHubSupport onOpen={vi.fn()} />);
+    const summary = summaryEl(container, 'support');
+    expect(summaryText(summary, '.d-hub-summary-empty')).toBe('План приёма не задан');
+    expect(summaryMetric(summary, 'В плане')).toBe('0');
+    expect(summaryMetric(summary, 'Записей дневника')).toBe('1');
+    expect(summaryMetric(summary, 'Сегодня')).toBe('1/1');
+    expect(meterInfo(summary)).toEqual({ role: 'img', label: 'Принято сегодня: 1 из 1', width: '100%' });
+  });
+
+  it('кнопка summary «Дневник БАДов» вызывает onOpen с точным маршрутом', () => {
+    const onOpen = vi.fn();
+    const { container } = render(<DesktopHubSupport onOpen={onOpen} />);
+    const foot = summaryFootButton(summaryEl(container, 'support'));
+    expect((foot.textContent ?? '').trim()).toBe('Дневник БАДов');
+    expect(foot.className).toBe('d-btn d-btn-ghost');
+    fireEvent.click(foot);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'support', subTab: 'diary', title: 'Дневник БАДов' });
   });
 });
 
@@ -530,6 +949,76 @@ describe('Устойчивость: все четыре хаба при бито
       const onOpen = vi.fn();
       expect(() => render(<Hub onOpen={onOpen} />)).not.toThrow();
       cleanup();
+    }
+  });
+});
+
+describe('Порядок хуков: useDataLink вызывается безусловно (не внутри try/catch)', () => {
+  it('DesktopHubLabs: исключение useDataLink доходит до ErrorBoundary, а следующий рендер с данными успешен', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockedUseDataLink.mockImplementation(() => {
+        throw new Error('data-link: labs boom');
+      });
+      const failed = render(
+        <TestErrorBoundary>
+          <DesktopHubLabs onOpen={vi.fn()} />
+        </TestErrorBoundary>,
+      );
+      expect(failed.container.querySelector('[data-testid="error-boundary"]')?.textContent).toBe(
+        'Ошибка: data-link: labs boom',
+      );
+      expect(failed.container.querySelector('[data-desktop-hub="labs"]')).toBeNull();
+      failed.unmount();
+
+      mockedUseDataLink.mockReturnValue(linkData());
+      const onOpen = vi.fn();
+      const recovered = render(
+        <TestErrorBoundary>
+          <DesktopHubLabs onOpen={onOpen} />
+        </TestErrorBoundary>,
+      );
+      expect(recovered.container.querySelector('[data-testid="error-boundary"]')).toBeNull();
+      expect(recovered.container.querySelector('[data-desktop-hub="labs"]')).not.toBeNull();
+      expect(chipTexts(recovered.container)).toEqual(['0 маркеров', '0 отклонений', 'нет заборов']);
+      fireEvent.click(buttonByText(recovered.container, 'Дневник анализов'));
+      expect(onOpen).toHaveBeenCalledWith({ tab: 'labs', subTab: 'diary', title: 'Дневник анализов' });
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it('DesktopHubPharma: исключение useDataLink доходит до ErrorBoundary, а следующий рендер с данными успешен', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockedUseDataLink.mockImplementation(() => {
+        throw new Error('data-link: pharma boom');
+      });
+      const failed = render(
+        <TestErrorBoundary>
+          <DesktopHubPharma onOpen={vi.fn()} />
+        </TestErrorBoundary>,
+      );
+      expect(failed.container.querySelector('[data-testid="error-boundary"]')?.textContent).toBe(
+        'Ошибка: data-link: pharma boom',
+      );
+      expect(failed.container.querySelector('[data-desktop-hub="pharma"]')).toBeNull();
+      failed.unmount();
+
+      mockedUseDataLink.mockReturnValue(linkData());
+      const onOpen = vi.fn();
+      const recovered = render(
+        <TestErrorBoundary>
+          <DesktopHubPharma onOpen={onOpen} />
+        </TestErrorBoundary>,
+      );
+      expect(recovered.container.querySelector('[data-testid="error-boundary"]')).toBeNull();
+      expect(recovered.container.querySelector('[data-desktop-hub="pharma"]')).not.toBeNull();
+      expect(chipTexts(recovered.container)).toEqual(['в курсе: 0', 'риск: —', `каталог: ${CATALOG_SIZE}`]);
+      fireEvent.click(buttonByText(recovered.container, 'Каталог'));
+      expect(onOpen).toHaveBeenCalledWith({ tab: 'pharma', subTab: 'info' });
+    } finally {
+      consoleError.mockRestore();
     }
   });
 });

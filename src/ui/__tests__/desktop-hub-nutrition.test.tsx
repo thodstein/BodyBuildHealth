@@ -2,8 +2,9 @@
  * desktop-hub-nutrition.test.tsx — landing-хаб «Питание» Windows-десктопа.
  *
  * Проверяет шапку и стат-чипы по реальному дневнику v2 / воде / цели плана,
- * честные нули при пустом и битом хранилище, склонения записей, точные
- * маршруты onOpen для всех карточек и кнопок шапки, флаг sessionStorage
+ * честные нули при пустом и битом хранилище, склонения записей, summary-панель
+ * «Сегодня» (метрики, метр калорий, foot-кнопка), раскладку wide/half,
+ * точные маршруты onOpen для всех карточек и кнопок шапки, флаг sessionStorage
  * `he:nut-open=add` (и его отказ не ломает переход), type="button".
  */
 import React from 'react';
@@ -40,6 +41,14 @@ const CARD_ROUTES = [
   { tab: 'nutrition', subTab: 'charts', title: 'Графики' },
   { tab: 'nutrition', subTab: 'reports', title: 'Отчёты' },
 ];
+const CARD_CLASSES = [
+  'd-hub-card d-hub-card--wide',
+  'd-hub-card',
+  'd-hub-card',
+  'd-hub-card',
+  'd-hub-card d-hub-card--half',
+  'd-hub-card d-hub-card--half',
+];
 
 function norm(value: string | null | undefined): string {
   return (value ?? '')
@@ -52,6 +61,19 @@ function chip(container: HTMLElement, id: string): string {
   const el = container.querySelector(`.d-page-meta .d-chip[data-chip="${id}"]`);
   if (!el) throw new Error(`Чип ${id} не найден`);
   return norm(el.textContent);
+}
+
+function summaryPanel(container: HTMLElement): HTMLElement {
+  const el = container.querySelector<HTMLElement>('.d-hub-grid > aside.d-hub-card--summary');
+  if (!el) throw new Error('Summary-панель не найдена');
+  return el;
+}
+
+function summaryMetric(panel: HTMLElement, label: string): string {
+  const rows = Array.from(panel.querySelectorAll('.d-hub-metric'));
+  const row = rows.find((r) => norm(r.querySelector('.d-hub-metric-label')?.textContent) === label);
+  if (!row) throw new Error(`Метрика ${label} не найдена`);
+  return norm(row.querySelector('.d-hub-metric-value')?.textContent);
 }
 
 /** Дневник за сегодня: 946 ккал, Б 56 · Ж 19 · У 129, 3 записи (+ вчерашний день, который не считаем). */
@@ -174,7 +196,17 @@ describe('DesktopHubNutrition: честные нули и устойчивост
     expect(chip(container, 'macros')).toBe('Б 0 г · Ж 0 г · У 0 г');
     expect(chip(container, 'water')).toBe('Вода 0 мл');
     expect(chip(container, 'entries')).toBe('0 записей');
-    expect(container.querySelectorAll('.d-hub-card').length).toBe(6);
+    expect(container.querySelectorAll('.d-hub-grid > button.d-hub-card').length).toBe(6);
+    expect(container.querySelectorAll('.d-hub-grid > .d-hub-card--summary').length).toBe(1);
+    expect(container.querySelectorAll('.d-hub-card').length).toBe(7);
+
+    const panel = summaryPanel(container);
+    expect(summaryMetric(panel, 'Калории')).toBe('0 ккал');
+    expect(summaryMetric(panel, 'Белок')).toBe('0 г');
+    expect(summaryMetric(panel, 'Жиры')).toBe('0 г');
+    expect(summaryMetric(panel, 'Углеводы')).toBe('0 г');
+    expect(summaryMetric(panel, 'Вода')).toBe('0 мл');
+    expect(panel.querySelector('.d-hub-meter')).toBeNull();
   });
 
   it('6. полностью пустое хранилище → нули без исключений', () => {
@@ -187,6 +219,8 @@ describe('DesktopHubNutrition: честные нули и устойчивост
     expect(chip(container, 'macros')).toBe('Б 0 г · Ж 0 г · У 0 г');
     expect(chip(container, 'water')).toBe('Вода 0 мл');
     expect(chip(container, 'entries')).toBe('0 записей');
+    expect(summaryMetric(summaryPanel(container), 'Калории')).toBe('0 ккал');
+    expect(summaryPanel(container).querySelector('.d-hub-meter')).toBeNull();
   });
 
   it('7. падение readDiaryV2 и битый JSON воды/цели → честные нули, экран не падает', () => {
@@ -204,7 +238,51 @@ describe('DesktopHubNutrition: честные нули и устойчивост
     expect(chip(container, 'macros')).toBe('Б 0 г · Ж 0 г · У 0 г');
     expect(chip(container, 'water')).toBe('Вода 0 мл');
     expect(chip(container, 'entries')).toBe('0 записей');
-    expect(container.querySelectorAll('.d-hub-card').length).toBe(6);
+    expect(container.querySelectorAll('.d-hub-grid > button.d-hub-card').length).toBe(6);
+    expect(container.querySelectorAll('.d-hub-grid > .d-hub-card--summary').length).toBe(1);
+    expect(container.querySelectorAll('.d-hub-card').length).toBe(7);
+
+    const panel = summaryPanel(container);
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('23 нояб.');
+    expect(summaryMetric(panel, 'Калории')).toBe('0 ккал');
+    expect(summaryMetric(panel, 'Белок')).toBe('0 г');
+    expect(summaryMetric(panel, 'Жиры')).toBe('0 г');
+    expect(summaryMetric(panel, 'Углеводы')).toBe('0 г');
+    expect(summaryMetric(panel, 'Вода')).toBe('0 мл');
+    expect(panel.querySelector('.d-hub-meter')).toBeNull();
+  });
+
+  it('7b. мусорные значения дневника/воды/цели → честные нули, без метра и исключений', () => {
+    mockedReadDiary.mockReturnValue({
+      [TODAY]: {
+        meals: {
+          Завтрак: [{ name: 'Битое', kcal: Number.NaN, p: -5, f: 'oops', c: null, qty: 100 }, null],
+        },
+      },
+    } as never);
+    localStorage.setItem(
+      WATER_KEY,
+      JSON.stringify([{ date: TODAY, amountMl: 'много' }, null, { date: TODAY, amountMl: -300 }]),
+    );
+    seedTargets({ kcal: -100, protein: 100, fats: 50, carbs: 200 });
+    let view: ReturnType<typeof render> | null = null;
+    expect(() => {
+      view = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    }).not.toThrow();
+    const container = view!.container;
+    expect(chip(container, 'kcal')).toBe('Сегодня: 0 ккал');
+    expect(chip(container, 'macros')).toBe('Б 0 г · Ж 0 г · У 0 г');
+    expect(chip(container, 'water')).toBe('Вода 0 мл');
+    expect(chip(container, 'entries')).toBe('1 запись');
+
+    const panel = summaryPanel(container);
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('23 нояб.');
+    expect(summaryMetric(panel, 'Калории')).toBe('0 ккал');
+    expect(summaryMetric(panel, 'Белок')).toBe('0 г');
+    expect(summaryMetric(panel, 'Жиры')).toBe('0 г');
+    expect(summaryMetric(panel, 'Углеводы')).toBe('0 г');
+    expect(summaryMetric(panel, 'Вода')).toBe('0 мл');
+    expect(panel.querySelector('.d-hub-meter')).toBeNull();
   });
 
   it('8. вода: массив с несколькими записями за сегодня суммируется, старый одиночный объект тоже читается', () => {
@@ -217,22 +295,24 @@ describe('DesktopHubNutrition: честные нули и устойчивост
     ]);
     const first = render(<DesktopHubNutrition onOpen={vi.fn()} />);
     expect(chip(first.container, 'water')).toBe('Вода 750 мл');
+    expect(summaryMetric(summaryPanel(first.container), 'Вода')).toBe('750 мл');
     cleanup();
 
     seedWater({ date: TODAY, amountMl: 900 });
     const second = render(<DesktopHubNutrition onOpen={vi.fn()} />);
     expect(chip(second.container, 'water')).toBe('Вода 900 мл');
+    expect(summaryMetric(summaryPanel(second.container), 'Вода')).toBe('900 мл');
   });
 });
 
 describe('DesktopHubNutrition: карточки, маршруты и действия шапки', () => {
   it('9. все карточки: id, структура, иконки, стрелка и type="button"', () => {
     const { container } = setupRich();
-    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > .d-hub-card'));
+    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > button.d-hub-card'));
     expect(cards.map((c) => c.getAttribute('data-hub-card'))).toEqual(CARD_IDS);
     cards.forEach((card, index) => {
       expect(card.getAttribute('type')).toBe('button');
-      expect(card.className).toBe('d-hub-card');
+      expect(card.className).toBe(CARD_CLASSES[index]);
       expect(card.querySelector('.d-hub-card-icon svg')).not.toBeNull();
       expect(card.querySelector('.d-hub-card-body')).not.toBeNull();
       expect(card.querySelector('.d-hub-card-title')?.textContent).toBe(CARD_TITLES[index]);
@@ -246,7 +326,7 @@ describe('DesktopHubNutrition: карточки, маршруты и дейст�
 
   it('10. клик по каждой карточке вызывает onOpen с точными {tab, subTab, title} в порядке DOM', () => {
     const { container, onOpen } = setupRich();
-    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > .d-hub-card'));
+    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > button.d-hub-card'));
     expect(cards.length).toBe(CARD_IDS.length);
     for (const card of cards) fireEvent.click(card);
     expect(onOpen.mock.calls.map((call) => call[0])).toEqual(CARD_ROUTES);
@@ -305,11 +385,113 @@ describe('DesktopHubNutrition: карточки, маршруты и дейст�
     setSpy.mockRestore();
   });
 
-  it('13. все кнопки экрана имеют type="button" (2 в шапке + 6 карточек)', () => {
+  it('13. все кнопки экрана имеют type="button" (2 в шапке + 6 карточек + 1 в summary)', () => {
     const { container } = setupRich();
     const buttons = Array.from(container.querySelectorAll('button'));
-    expect(buttons.length).toBe(8);
+    expect(buttons.length).toBe(9);
     for (const button of buttons) expect(button.getAttribute('type')).toBe('button');
     expect(container.querySelectorAll('button:not([type="button"])').length).toBe(0);
+  });
+});
+
+describe('DesktopHubNutrition: summary «Сегодня» и bento-раскладка', () => {
+  it('14. порядок детей сетки: diary wide → summary → 3 обычных → 2 half (ровные ряды 12 колонок)', () => {
+    const { container } = setupRich();
+    const children = Array.from(container.querySelectorAll('.d-hub-grid > *'));
+    expect(children.map((el) => el.getAttribute('data-hub-card') ?? el.getAttribute('data-hub-summary'))).toEqual([
+      'diary',
+      'nutrition-today',
+      'mealplan',
+      'catalog',
+      'reference',
+      'charts',
+      'reports',
+    ]);
+    expect(container.querySelectorAll('.d-hub-grid > button.d-hub-card--wide').length).toBe(1);
+    expect(container.querySelectorAll('.d-hub-grid > button.d-hub-card--half').length).toBe(2);
+    expect(container.querySelectorAll('.d-hub-grid > .d-hub-card--summary').length).toBe(1);
+    expect(container.querySelectorAll('.d-hub-grid > button.d-hub-card').length).toBe(6);
+  });
+
+  it('15. aside сразу после широкой diary: заголовок, бейдж-дата, 5 метрик и метр калорий', () => {
+    const { container } = setupRich();
+    const diary = container.querySelector('[data-hub-card="diary"]') as HTMLElement;
+    const panel = summaryPanel(container);
+    expect(panel.tagName).toBe('ASIDE');
+    expect(panel.getAttribute('data-hub-summary')).toBe('nutrition-today');
+    expect(panel.getAttribute('aria-label')).toBe('Сегодня');
+    expect(panel.hasAttribute('data-hub-card')).toBe(false);
+    expect(panel.className).toBe('d-hub-card d-hub-card--summary');
+    expect(diary.className).toBe('d-hub-card d-hub-card--wide');
+    expect(diary.nextElementSibling).toBe(panel);
+
+    expect(norm(panel.querySelector('.d-hub-summary-title')?.textContent)).toBe('Сегодня');
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('23 нояб.');
+    expect(Array.from(panel.querySelectorAll('.d-hub-metric-label')).map((el) => norm(el.textContent))).toEqual([
+      'Калории',
+      'Белок',
+      'Жиры',
+      'Углеводы',
+      'Вода',
+    ]);
+    expect(summaryMetric(panel, 'Калории')).toBe('946 / 2400');
+    expect(summaryMetric(panel, 'Белок')).toBe('56 г');
+    expect(summaryMetric(panel, 'Жиры')).toBe('19 г');
+    expect(summaryMetric(panel, 'Углеводы')).toBe('129 г');
+    expect(summaryMetric(panel, 'Вода')).toBe('750 мл');
+
+    const body = panel.querySelector('.d-hub-summary-body') as HTMLElement;
+    expect(
+      Array.from(body.children).every(
+        (el) => el.classList.contains('d-hub-metric') || el.classList.contains('d-hub-meter'),
+      ),
+    ).toBe(true);
+
+    const meter = panel.querySelector('.d-hub-meter') as HTMLElement;
+    expect(meter).not.toBeNull();
+    expect(meter.getAttribute('role')).toBe('img');
+    expect(meter.getAttribute('aria-label')).toBe('Калории: 946 из 2400');
+    const fill = meter.querySelector('.d-hub-meter-fill') as HTMLElement;
+    expect(fill).not.toBeNull();
+    expect(fill.style.width).toBe('39%');
+  });
+
+  it('16. без цели плана: «Калории» = «N ккал», метр не рендерится', () => {
+    seedDiary();
+    const { container } = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    const panel = summaryPanel(container);
+    expect(summaryMetric(panel, 'Калории')).toBe('946 ккал');
+    expect(summaryMetric(panel, 'Белок')).toBe('56 г');
+    expect(summaryMetric(panel, 'Жиры')).toBe('19 г');
+    expect(summaryMetric(panel, 'Углеводы')).toBe('129 г');
+    expect(panel.querySelector('.d-hub-meter')).toBeNull();
+  });
+
+  it('17. перебор цели: метр ограничен 100%, aria-label показывает факт и цель', () => {
+    writeDiaryV2({
+      [TODAY]: { meals: { Обед: [{ name: 'Калорийный обед', kcal: 3000, p: 100, f: 80, c: 300, qty: 500 }] } },
+    });
+    seedTargets({ kcal: 2000, protein: 150, fats: 70, carbs: 250 });
+    const { container } = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    const panel = summaryPanel(container);
+    expect(summaryMetric(panel, 'Калории')).toBe('3000 / 2000');
+    const meter = panel.querySelector('.d-hub-meter') as HTMLElement;
+    expect(meter).not.toBeNull();
+    expect(meter.getAttribute('aria-label')).toBe('Калории: 3000 из 2000');
+    expect((meter.querySelector('.d-hub-meter-fill') as HTMLElement).style.width).toBe('100%');
+  });
+
+  it('18. foot-кнопка «Дневник питания» — ghost, type="button", ведёт в diary без флага he:nut-open', () => {
+    const { container, onOpen } = setupRich();
+    const panel = summaryPanel(container);
+    const foot = panel.querySelector('.d-hub-summary-foot button') as HTMLButtonElement;
+    expect(foot).not.toBeNull();
+    expect(foot.getAttribute('type')).toBe('button');
+    expect(foot.className).toBe('d-btn d-btn-ghost');
+    expect(norm(foot.textContent)).toBe('Дневник питания');
+    fireEvent.click(foot);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'nutrition', subTab: 'diary', title: 'Дневник питания' });
+    expect(sessionStorage.getItem('he:nut-open')).toBeNull();
   });
 });

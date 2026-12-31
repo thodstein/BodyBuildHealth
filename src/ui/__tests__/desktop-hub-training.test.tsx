@@ -3,8 +3,9 @@
  *
  * Проверяет шапку и стат-чипы из замоканного движка тренировок, честные нули
  * при пустых и падающих данных, широкую карточку старта с последней
- * тренировкой, точные маршруты onOpen для всех карточек и кнопок шапки,
- * склонения ruCount и type="button" у каждой кнопки.
+ * тренировкой, summary-панель «Последняя тренировка» (метрики, пустое
+ * состояние, foot-кнопка), точные маршруты onOpen для всех карточек и кнопок
+ * шапки, склонения ruCount и type="button" у каждой кнопки.
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -108,6 +109,19 @@ function lastSessionMeta(container: HTMLElement): string {
   const el = container.querySelector('[data-hub-card="start"] .d-hub-card-meta');
   if (!el) throw new Error('Мета последней тренировки не найдена');
   return norm(el.textContent);
+}
+
+function summaryPanel(container: HTMLElement): HTMLElement {
+  const el = container.querySelector<HTMLElement>('.d-hub-grid > aside.d-hub-card--summary');
+  if (!el) throw new Error('Summary-панель не найдена');
+  return el;
+}
+
+function summaryMetric(panel: HTMLElement, label: string): string {
+  const rows = Array.from(panel.querySelectorAll('.d-hub-metric'));
+  const row = rows.find((r) => norm(r.querySelector('.d-hub-metric-label')?.textContent) === label);
+  if (!row) throw new Error(`Метрика ${label} не найдена`);
+  return norm(row.querySelector('.d-hub-metric-value')?.textContent);
 }
 
 function setupRich() {
@@ -262,6 +276,13 @@ describe('DesktopHubTraining: честные нули и устойчивост�
     expect(chip(container, 'total')).toBe('Всего: 0 тренировок');
     expect(chip(container, 'volume')).toBe('Объём: 0 кг');
     expect(lastSessionMeta(container)).toBe('Последняя тренировка: нет данных');
+
+    const panel = summaryPanel(container);
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('—');
+    expect(norm(panel.querySelector('.d-hub-summary-empty')?.textContent)).toBe(
+      'Тренировок пока нет — начните первую сессию',
+    );
+    expect(panel.querySelectorAll('.d-hub-metric').length).toBe(0);
   });
 
   it('5. исключения движка → честные нули, экран не падает', () => {
@@ -285,7 +306,16 @@ describe('DesktopHubTraining: честные нули и устойчивост�
     expect(chip(container, 'total')).toBe('Всего: 0 тренировок');
     expect(chip(container, 'volume')).toBe('Объём: 0 кг');
     expect(lastSessionMeta(container)).toBe('Последняя тренировка: нет данных');
-    expect(container.querySelectorAll('.d-hub-card').length).toBe(7);
+    expect(container.querySelectorAll('.d-hub-grid > button.d-hub-card').length).toBe(7);
+    expect(container.querySelectorAll('.d-hub-grid > .d-hub-card--summary').length).toBe(1);
+    expect(container.querySelectorAll('.d-hub-grid > .d-hub-card').length).toBe(8);
+
+    const panel = summaryPanel(container);
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('—');
+    expect(norm(panel.querySelector('.d-hub-summary-empty')?.textContent)).toBe(
+      'Тренировок пока нет — начните первую сессию',
+    );
+    expect(panel.querySelectorAll('.d-hub-metric').length).toBe(0);
 
     fireEvent.click(container.querySelector('[data-hub-card="start"]') as HTMLElement);
     expect(onOpen).toHaveBeenCalledWith({ tab: 'training', subTab: 'runtime', title: 'Тренировка' });
@@ -309,7 +339,7 @@ describe('DesktopHubTraining: честные нули и устойчивост�
 describe('DesktopHubTraining: карточки и маршруты', () => {
   it('8. все карточки: id, структура, иконки, стрелка и type="button"', () => {
     const { container } = setupRich();
-    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > .d-hub-card'));
+    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > button.d-hub-card'));
     expect(cards.map((c) => c.getAttribute('data-hub-card'))).toEqual(CARD_IDS);
     cards.forEach((card, index) => {
       expect(card.getAttribute('type')).toBe('button');
@@ -332,18 +362,100 @@ describe('DesktopHubTraining: карточки и маршруты', () => {
 
   it('9. клик по каждой карточке вызывает onOpen с точными {tab, subTab, title} в порядке DOM', () => {
     const { container, onOpen } = setupRich();
-    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > .d-hub-card'));
+    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > button.d-hub-card'));
     expect(cards.length).toBe(CARD_IDS.length);
     for (const card of cards) fireEvent.click(card);
     expect(onOpen.mock.calls.map((call) => call[0])).toEqual(CARD_ROUTES);
     expect(onOpen).toHaveBeenCalledTimes(CARD_IDS.length);
   });
 
-  it('10. все кнопки экрана имеют type="button" (2 в шапке + 7 карточек)', () => {
+  it('10. все кнопки экрана имеют type="button" (2 в шапке + 7 карточек + 1 в summary)', () => {
     const { container } = setupRich();
     const buttons = Array.from(container.querySelectorAll('button'));
-    expect(buttons.length).toBe(9);
+    expect(buttons.length).toBe(10);
     for (const button of buttons) expect(button.getAttribute('type')).toBe('button');
     expect(container.querySelectorAll('button:not([type="button"])').length).toBe(0);
+  });
+});
+
+describe('DesktopHubTraining: summary «Последняя тренировка»', () => {
+  it('11. aside сразу после широкой start: заголовок, бейдж-дата и 4 метрики', () => {
+    const { container } = setupRich();
+    const start = container.querySelector('[data-hub-card="start"]') as HTMLElement;
+    const panel = summaryPanel(container);
+    expect(panel.tagName).toBe('ASIDE');
+    expect(panel.getAttribute('data-hub-summary')).toBe('training-last');
+    expect(panel.getAttribute('aria-label')).toBe('Последняя тренировка');
+    expect(panel.hasAttribute('data-hub-card')).toBe(false);
+    expect(panel.className).toBe('d-hub-card d-hub-card--summary');
+    expect(start.nextElementSibling).toBe(panel);
+
+    expect(norm(panel.querySelector('.d-hub-summary-title')?.textContent)).toBe('Последняя тренировка');
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('23 нояб.');
+    expect(panel.querySelector('.d-hub-summary-empty')).toBeNull();
+    expect(Array.from(panel.querySelectorAll('.d-hub-metric-label')).map((el) => norm(el.textContent))).toEqual([
+      'Фокус',
+      'Дата',
+      'Объём',
+      'Длительность',
+    ]);
+    expect(summaryMetric(panel, 'Фокус')).toBe('Грудь и трицепс');
+    expect(summaryMetric(panel, 'Дата')).toBe('23 нояб.');
+    expect(summaryMetric(panel, 'Объём')).toBe('5 200 кг');
+    expect(summaryMetric(panel, 'Длительность')).toBe('62 мин');
+  });
+
+  it('12. foot-кнопка «Дневник тренировок» — ghost, type="button", ведёт в diary', () => {
+    const { container, onOpen } = setupRich();
+    const panel = summaryPanel(container);
+    const foot = panel.querySelector('.d-hub-summary-foot button') as HTMLButtonElement;
+    expect(foot).not.toBeNull();
+    expect(foot.getAttribute('type')).toBe('button');
+    expect(foot.className).toBe('d-btn d-btn-ghost');
+    expect(norm(foot.textContent)).toBe('Дневник тренировок');
+    fireEvent.click(foot);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'training', subTab: 'diary', title: 'Дневник тренировок' });
+  });
+
+  it('13. без последней тренировки: badge «—», empty-текст, без метрик; foot работает', () => {
+    const { container, onOpen } = setupEmpty();
+    const panel = summaryPanel(container);
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('—');
+    expect(norm(panel.querySelector('.d-hub-summary-empty')?.textContent)).toBe(
+      'Тренировок пока нет — начните первую сессию',
+    );
+    expect(panel.querySelectorAll('.d-hub-metric').length).toBe(0);
+    expect(panel.querySelector('.d-hub-list')).toBeNull();
+
+    const foot = panel.querySelector('.d-hub-summary-foot button') as HTMLButtonElement;
+    fireEvent.click(foot);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'training', subTab: 'diary', title: 'Дневник тренировок' });
+  });
+
+  it('14. битые поля сессии (пустой фокус, невалидная дата, NaN/минус) → честные значения без падения', () => {
+    mockedSessionsInWeek.mockReturnValue([]);
+    mockedStats.mockReturnValue(makeStats({ totalSessions: 0, totalVolume: 0, streak: 0 }));
+    mockedLastSession.mockReturnValue(
+      makeSession({
+        focus: '   ',
+        date: '2026-13-99',
+        totalVolume: Number.NaN,
+        durationMin: -30,
+      }),
+    );
+    let view: ReturnType<typeof render> | null = null;
+    expect(() => {
+      view = render(<DesktopHubTraining onOpen={vi.fn()} />);
+    }).not.toThrow();
+    const container = view!.container;
+    const panel = summaryPanel(container);
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('—');
+    expect(panel.querySelector('.d-hub-summary-empty')).toBeNull();
+    expect(summaryMetric(panel, 'Фокус')).toBe('Тренировка');
+    expect(summaryMetric(panel, 'Дата')).toBe('—');
+    expect(summaryMetric(panel, 'Объём')).toBe('0 кг');
+    expect(summaryMetric(panel, 'Длительность')).toBe('0 мин');
   });
 });

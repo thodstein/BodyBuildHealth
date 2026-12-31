@@ -4,7 +4,8 @@
  *
  * Сводка недели из локального журнала тренировок: сессии текущей недели,
  * серия дней, всего тренировок и накопленный объём, плюс последняя тренировка
- * в широкой карточке старта. Каждое чтение обёрнуто в try/catch: сбой движка
+ * в широкой карточке старта и в summary-панели «Последняя тренировка».
+ * Каждое чтение обёрнуто в try/catch: сбой движка
  * даёт честные нули и «нет данных», а не падение экрана.
  */
 import React from 'react';
@@ -117,17 +118,41 @@ function formatShortDate(value: unknown): string {
   return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
 }
 
-/** Строка последней тренировки для широкой карточки; без записи — «нет данных». */
-function describeLastSession(session: WorkoutSession | null): string {
-  if (!session) return 'Последняя тренировка: нет данных';
+interface LastSessionSummary {
+  hasSession: boolean;
+  focus: string;
+  dateLabel: string;
+  minutes: number;
+  volumeLabel: string;
+  durationLabel: string;
+}
+
+/** Поля последней тренировки для summary-панели; без записи — пустой снимок. */
+function readLastSessionSummary(session: WorkoutSession | null): LastSessionSummary {
+  if (!session) {
+    return { hasSession: false, focus: '', dateLabel: '', minutes: 0, volumeLabel: '', durationLabel: '' };
+  }
   const focus = typeof session.focus === 'string' && session.focus.trim() ? session.focus.trim() : 'Тренировка';
   const volume = Math.round(num(session.totalVolume)).toLocaleString('ru-RU');
   const minutes = Math.round(num(session.durationMin));
-  const dateLabel = formatShortDate(session.date);
-  const parts = [`Последняя: ${focus}`];
-  if (dateLabel) parts.push(dateLabel);
-  parts.push(`${volume} кг`);
-  parts.push(ruCount(minutes, RU_MINUTES));
+  return {
+    hasSession: true,
+    focus,
+    dateLabel: formatShortDate(session.date),
+    minutes,
+    volumeLabel: `${volume} кг`,
+    durationLabel: `${minutes} мин`,
+  };
+}
+
+/** Строка последней тренировки для широкой карточки; без записи — «нет данных». */
+function describeLastSession(session: WorkoutSession | null): string {
+  const summary = readLastSessionSummary(session);
+  if (!summary.hasSession) return 'Последняя тренировка: нет данных';
+  const parts = [`Последняя: ${summary.focus}`];
+  if (summary.dateLabel) parts.push(summary.dateLabel);
+  parts.push(summary.volumeLabel);
+  parts.push(ruCount(summary.minutes, RU_MINUTES));
   return parts.join(' · ');
 }
 
@@ -189,6 +214,9 @@ export const DesktopHubTraining: React.FC<DesktopHubProps> = ({ onOpen }) => {
     onOpen({ tab: 'training', subTab, title });
   };
 
+  const last = readLastSessionSummary(snapshot.lastSession);
+  const lastBadge = last.dateLabel || '—';
+
   return (
     <section className="d-hub" data-desktop-hub="training" aria-labelledby="d-hub-training-title">
       <header className="d-page-header">
@@ -244,6 +272,46 @@ export const DesktopHubTraining: React.FC<DesktopHubProps> = ({ onOpen }) => {
           </span>
           <DesktopIcon name="chevronRight" size={16} className="d-hub-card-arrow" />
         </button>
+
+        <aside
+          className="d-hub-card d-hub-card--summary"
+          data-hub-summary="training-last"
+          aria-label="Последняя тренировка"
+        >
+          <div className="d-hub-summary-head">
+            <span className="d-hub-summary-title">Последняя тренировка</span>
+            <span className="d-hub-summary-badge">{lastBadge}</span>
+          </div>
+          <div className="d-hub-summary-body">
+            {last.hasSession ? (
+              <>
+                <div className="d-hub-metric">
+                  <span className="d-hub-metric-label">Фокус</span>
+                  <span className="d-hub-metric-value">{last.focus}</span>
+                </div>
+                <div className="d-hub-metric">
+                  <span className="d-hub-metric-label">Дата</span>
+                  <span className="d-hub-metric-value">{last.dateLabel || '—'}</span>
+                </div>
+                <div className="d-hub-metric">
+                  <span className="d-hub-metric-label">Объём</span>
+                  <span className="d-hub-metric-value">{last.volumeLabel}</span>
+                </div>
+                <div className="d-hub-metric">
+                  <span className="d-hub-metric-label">Длительность</span>
+                  <span className="d-hub-metric-value">{last.durationLabel}</span>
+                </div>
+              </>
+            ) : (
+              <p className="d-hub-summary-empty">Тренировок пока нет — начните первую сессию</p>
+            )}
+          </div>
+          <div className="d-hub-summary-foot">
+            <button type="button" className="d-btn d-btn-ghost" onClick={() => open('diary', 'Дневник тренировок')}>
+              Дневник тренировок
+            </button>
+          </div>
+        </aside>
 
         {TRAINING_CARDS.map((card) => (
           <button

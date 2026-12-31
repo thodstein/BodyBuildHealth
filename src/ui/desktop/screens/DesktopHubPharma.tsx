@@ -67,14 +67,16 @@ interface HubCardDef {
   title: string;
   text: string;
   meta: string;
-  wide?: boolean;
+  span?: 'wide' | 'half' | 'full';
 }
 
 export const DesktopHubPharma: React.FC<DesktopHubProps> = ({ onOpen }) => {
+  // Хук вызывается безусловно на верхнем уровне: try/catch вокруг хука ломал бы
+  // порядок хуков при исключении. Глушим только чтение данных из снимка.
+  const linked = useDataLink();
   let courseInput: unknown = [];
   let riskInput: unknown = null;
   try {
-    const linked = useDataLink();
     courseInput = linked?.course ?? [];
     riskInput = linked?.risk ?? null;
   } catch {
@@ -91,8 +93,14 @@ export const DesktopHubPharma: React.FC<DesktopHubProps> = ({ onOpen }) => {
 
   const catalogLabel = data.catalogCount > 0 ? `каталог: ${data.catalogCount}` : 'каталог: нет данных';
   const riskLabel = data.riskNet != null ? `риск: ${data.riskNet}%` : 'риск: —';
+  const summaryRisk = data.riskNet != null ? `${data.riskNet}%` : '—';
+  const summaryBadge = data.courseCount > 0 ? `в курсе: ${data.courseCount}` : 'курс не заведён';
 
-  const chips = [`в курсе: ${data.courseCount}`, riskLabel, catalogLabel];
+  const chips = [
+    { id: 'course', text: `в курсе: ${data.courseCount}` },
+    { id: 'risk', text: riskLabel },
+    { id: 'catalog', text: catalogLabel },
+  ];
 
   const cards: HubCardDef[] = [
     {
@@ -101,7 +109,7 @@ export const DesktopHubPharma: React.FC<DesktopHubProps> = ({ onOpen }) => {
       title: 'Курс',
       text: 'Активные вещества, дозы, частота и сроки курса.',
       meta: data.courseCount > 0 ? `в курсе: ${data.courseCount}` : 'курс не заведён',
-      wide: true,
+      span: 'wide',
     },
     {
       id: 'reports',
@@ -130,6 +138,13 @@ export const DesktopHubPharma: React.FC<DesktopHubProps> = ({ onOpen }) => {
     onOpen(title ? { tab: 'pharma', subTab, title } : { tab: 'pharma', subTab });
   };
 
+  const cardClassName = (card: HubCardDef) => {
+    if (card.span === 'wide') return 'd-hub-card d-hub-card--wide';
+    if (card.span === 'half') return 'd-hub-card d-hub-card--half';
+    if (card.span === 'full') return 'd-hub-card d-hub-card--full';
+    return 'd-hub-card';
+  };
+
   return (
     <section className="d-hub" data-desktop-hub="pharma" aria-labelledby="d-hub-pharma-title">
       <header className="d-page-header">
@@ -140,9 +155,9 @@ export const DesktopHubPharma: React.FC<DesktopHubProps> = ({ onOpen }) => {
           </h1>
           <p className="d-page-sub">Курс, риск, калькуляторы и каталог веществ.</p>
           <div className="d-page-meta">
-            {chips.map((chip, index) => (
-              <span className="d-chip" key={`pharma-chip-${index}`}>
-                {chip}
+            {chips.map((chip) => (
+              <span className="d-chip" data-chip={chip.id} key={`pharma-chip-${chip.id}`}>
+                {chip.text}
               </span>
             ))}
           </div>
@@ -157,24 +172,48 @@ export const DesktopHubPharma: React.FC<DesktopHubProps> = ({ onOpen }) => {
         </div>
       </header>
       <div className="d-hub-grid">
-        {cards.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            className={card.wide ? 'd-hub-card d-hub-card--wide' : 'd-hub-card'}
-            data-hub-card={card.id}
-            onClick={() => open(card.id)}
-          >
-            <span className="d-hub-card-icon">
-              <DesktopIcon name={card.icon} size={22} />
-            </span>
-            <span className="d-hub-card-body">
-              <span className="d-hub-card-title">{card.title}</span>
-              <span className="d-hub-card-text">{card.text}</span>
-              <span className="d-hub-card-meta">{card.meta}</span>
-            </span>
-            <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
-          </button>
+        {cards.map((card, index) => (
+          <React.Fragment key={card.id}>
+            <button type="button" className={cardClassName(card)} data-hub-card={card.id} onClick={() => open(card.id)}>
+              <span className="d-hub-card-icon">
+                <DesktopIcon name={card.icon} size={22} />
+              </span>
+              <span className="d-hub-card-body">
+                <span className="d-hub-card-title">{card.title}</span>
+                <span className="d-hub-card-text">{card.text}</span>
+                <span className="d-hub-card-meta">{card.meta}</span>
+              </span>
+              <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
+            </button>
+            {index === 0 ? (
+              <aside className="d-hub-card d-hub-card--summary" data-hub-summary="pharma" aria-label="Активный курс">
+                <div className="d-hub-summary-head">
+                  <span className="d-hub-summary-title">Активный курс</span>
+                  <span className="d-hub-summary-badge">{summaryBadge}</span>
+                </div>
+                <div className="d-hub-summary-body">
+                  {data.courseCount === 0 ? <p className="d-hub-summary-empty">Курс не задан</p> : null}
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">В курсе</span>
+                    <span className="d-hub-metric-value">{data.courseCount}</span>
+                  </div>
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">Каталог</span>
+                    <span className="d-hub-metric-value">{data.catalogCount}</span>
+                  </div>
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">Риск</span>
+                    <span className="d-hub-metric-value">{summaryRisk}</span>
+                  </div>
+                </div>
+                <div className="d-hub-summary-foot">
+                  <button type="button" className="d-btn d-btn-ghost" onClick={() => open('course', 'Курс')}>
+                    Открыть курс
+                  </button>
+                </div>
+              </aside>
+            ) : null}
+          </React.Fragment>
         ))}
       </div>
     </section>

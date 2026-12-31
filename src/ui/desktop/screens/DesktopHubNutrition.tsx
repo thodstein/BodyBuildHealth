@@ -6,10 +6,11 @@
  * (`nutrition_diary_v2`), вода (`he_water_log`) и цель плана
  * (`he_plan_kbju_targets`). Каждое чтение обёрнуто в try/catch: пустое или
  * битое хранилище даёт честные нули и «без цели», без выдуманных чисел.
+ * В bento-сетке за широкой карточкой дневника идёт summary-панель «Сегодня».
  */
 import React from 'react';
 import type { WorkspaceSection } from '../../../core/desktop-workspace';
-import { localIsoDate } from '../../../core/local-date';
+import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
 import { RU_ENTRIES, ruCount } from '../../../engines/ru-plural';
 import { readDiaryV2 } from '../../screens/NutritionScreen_parts/diary-storage-v2';
 import {
@@ -33,6 +34,8 @@ interface NutritionCardDef {
   meta: string;
   subTab: string;
   routeTitle: string;
+  wide?: boolean;
+  half?: boolean;
 }
 
 const NUTRITION_CARDS: readonly NutritionCardDef[] = [
@@ -44,6 +47,7 @@ const NUTRITION_CARDS: readonly NutritionCardDef[] = [
     meta: 'Записи · КБЖУ · вода',
     subTab: 'diary',
     routeTitle: 'Дневник питания',
+    wide: true,
   },
   {
     id: 'mealplan',
@@ -80,6 +84,7 @@ const NUTRITION_CARDS: readonly NutritionCardDef[] = [
     meta: 'Динамика · цели · тренды',
     subTab: 'charts',
     routeTitle: 'Графики',
+    half: true,
   },
   {
     id: 'reports',
@@ -89,6 +94,7 @@ const NUTRITION_CARDS: readonly NutritionCardDef[] = [
     meta: 'Период · оценка · архив',
     subTab: 'reports',
     routeTitle: 'Отчёты',
+    half: true,
   },
 ];
 
@@ -209,10 +215,27 @@ function readToday(): string {
   }
 }
 
+/** Локальная дата `YYYY-MM-DD` → «23 нояб.»; невалидная → пустая строка. */
+function formatShortDate(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const date = parseLocalIsoDate(value);
+  if (!date || localIsoDate(date) !== value) return '';
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+}
+
+/** Класс карточки в 12-колоночной bento-сетке: wide → 7, half → 6, обычная → 4. */
+function cardClassName(card: NutritionCardDef): string {
+  if (card.wide) return 'd-hub-card d-hub-card--wide';
+  if (card.half) return 'd-hub-card d-hub-card--half';
+  return 'd-hub-card';
+}
+
 export const DesktopHubNutrition: React.FC<DesktopHubProps> = ({ onOpen }) => {
+  let today = '';
   let snapshot: NutritionSnapshot;
   try {
-    snapshot = readNutritionSnapshot(readToday());
+    today = readToday();
+    snapshot = readNutritionSnapshot(today);
   } catch {
     snapshot = { totals: { ...EMPTY_TOTALS }, waterMl: 0, targetKcal: null };
   }
@@ -220,6 +243,9 @@ export const DesktopHubNutrition: React.FC<DesktopHubProps> = ({ onOpen }) => {
   const { totals, waterMl, targetKcal } = snapshot;
   const kcalLabel =
     targetKcal != null ? `Сегодня: ${totals.kcal} / ${targetKcal} ккал` : `Сегодня: ${totals.kcal} ккал`;
+  const todayBadge = formatShortDate(today) || 'сегодня';
+  const kcalValue = targetKcal != null ? `${totals.kcal} / ${targetKcal}` : `${totals.kcal} ккал`;
+  const kcalPercent = targetKcal != null ? Math.min(100, Math.round((totals.kcal / targetKcal) * 100)) : null;
 
   const open = (subTab: string, title: string) => {
     onOpen({ tab: 'nutrition', subTab, title });
@@ -233,6 +259,47 @@ export const DesktopHubNutrition: React.FC<DesktopHubProps> = ({ onOpen }) => {
     }
     open('diary', 'Дневник питания');
   };
+
+  const summaryPanel = (
+    <aside className="d-hub-card d-hub-card--summary" data-hub-summary="nutrition-today" aria-label="Сегодня">
+      <div className="d-hub-summary-head">
+        <span className="d-hub-summary-title">Сегодня</span>
+        <span className="d-hub-summary-badge">{todayBadge}</span>
+      </div>
+      <div className="d-hub-summary-body">
+        <div className="d-hub-metric">
+          <span className="d-hub-metric-label">Калории</span>
+          <span className="d-hub-metric-value">{kcalValue}</span>
+        </div>
+        {targetKcal != null && kcalPercent != null && (
+          <div className="d-hub-meter" role="img" aria-label={`Калории: ${totals.kcal} из ${targetKcal}`}>
+            <span className="d-hub-meter-fill" style={{ width: `${kcalPercent}%` }} />
+          </div>
+        )}
+        <div className="d-hub-metric">
+          <span className="d-hub-metric-label">Белок</span>
+          <span className="d-hub-metric-value">{totals.protein} г</span>
+        </div>
+        <div className="d-hub-metric">
+          <span className="d-hub-metric-label">Жиры</span>
+          <span className="d-hub-metric-value">{totals.fat} г</span>
+        </div>
+        <div className="d-hub-metric">
+          <span className="d-hub-metric-label">Углеводы</span>
+          <span className="d-hub-metric-value">{totals.carbs} г</span>
+        </div>
+        <div className="d-hub-metric">
+          <span className="d-hub-metric-label">Вода</span>
+          <span className="d-hub-metric-value">{waterMl} мл</span>
+        </div>
+      </div>
+      <div className="d-hub-summary-foot">
+        <button type="button" className="d-btn d-btn-ghost" onClick={() => open('diary', 'Дневник питания')}>
+          Дневник питания
+        </button>
+      </div>
+    </aside>
+  );
 
   return (
     <section className="d-hub" data-desktop-hub="nutrition" aria-labelledby="d-hub-nutrition-title">
@@ -274,23 +341,25 @@ export const DesktopHubNutrition: React.FC<DesktopHubProps> = ({ onOpen }) => {
 
       <div className="d-hub-grid">
         {NUTRITION_CARDS.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            className="d-hub-card"
-            data-hub-card={card.id}
-            onClick={() => open(card.subTab, card.routeTitle)}
-          >
-            <span className="d-hub-card-icon">
-              <DesktopIcon name={card.icon} size={22} />
-            </span>
-            <span className="d-hub-card-body">
-              <span className="d-hub-card-title">{card.title}</span>
-              <span className="d-hub-card-text">{card.text}</span>
-              <span className="d-hub-card-meta">{card.meta}</span>
-            </span>
-            <DesktopIcon name="chevronRight" size={16} className="d-hub-card-arrow" />
-          </button>
+          <React.Fragment key={card.id}>
+            <button
+              type="button"
+              className={cardClassName(card)}
+              data-hub-card={card.id}
+              onClick={() => open(card.subTab, card.routeTitle)}
+            >
+              <span className="d-hub-card-icon">
+                <DesktopIcon name={card.icon} size={22} />
+              </span>
+              <span className="d-hub-card-body">
+                <span className="d-hub-card-title">{card.title}</span>
+                <span className="d-hub-card-text">{card.text}</span>
+                <span className="d-hub-card-meta">{card.meta}</span>
+              </span>
+              <DesktopIcon name="chevronRight" size={16} className="d-hub-card-arrow" />
+            </button>
+            {card.wide ? summaryPanel : null}
+          </React.Fragment>
         ))}
       </div>
     </section>

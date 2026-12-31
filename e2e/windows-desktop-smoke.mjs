@@ -267,7 +267,7 @@ try {
   check(layout?.overflow === false, 'нет горизонтального переполнения окна');
 
   // Сворачиваемая навигация: кнопка .desktop-nav-toggle сжимает сайдбар в
-  // иконочный рельс 64px и расширяет контент; состояние сохраняется.
+  // иконочный рельс 56px (--d-nav-rail-w) и расширяет контент; состояние сохраняется.
   const toggled = await window.evaluate(() => {
     const btn = document.querySelector('.desktop-nav-toggle');
     if (!btn) return null;
@@ -284,7 +284,19 @@ try {
     btn.click();
     return before;
   });
-  await window.waitForTimeout(350);
+  // Ширина сайдбара меняется CSS-переходом (0.18s): ждём завершения, чтобы
+  // не замерять промежуточный кадр на загруженной машине.
+  await window
+    .waitForFunction(
+      () => {
+        const tabs = document.querySelector('.tabs');
+        return Boolean(tabs) && tabs.getBoundingClientRect().width < 80;
+      },
+      null,
+      { timeout: 6000 },
+    )
+    .catch(() => {});
+  await window.waitForTimeout(150);
   const collapsed = await window.evaluate(() => {
     const btn = document.querySelector('.desktop-nav-toggle');
     const main = document.querySelector('main');
@@ -318,7 +330,7 @@ try {
       collapsed.stored === '1' &&
       collapsed.spanDisplay === 'none' &&
       collapsed.overflow === false,
-    `свёрнутый рельс 64px и расширение контента (${JSON.stringify(collapsed)})`,
+    `свёрнутый рельс 56px и расширение контента (${JSON.stringify(collapsed)})`,
   );
   // Нативное меню «Вид → Свернуть/развернуть навигацию» (Ctrl+B) шлёт he:toggle-nav.
   const menuToggled = await app.evaluate(({ Menu }) => {
@@ -333,7 +345,17 @@ try {
     }
     return false;
   });
-  await window.waitForTimeout(350);
+  await window
+    .waitForFunction(
+      () => {
+        const tabs = document.querySelector('.tabs');
+        return Boolean(tabs) && tabs.getBoundingClientRect().width > 200;
+      },
+      null,
+      { timeout: 6000 },
+    )
+    .catch(() => {});
+  await window.waitForTimeout(150);
   const afterMenu = await window.evaluate(() => ({
     sidebarW: Math.round(document.querySelector('.tabs')?.getBoundingClientRect().width || 0),
     expanded: document.querySelector('.desktop-nav-toggle')?.getAttribute('aria-expanded'),
@@ -427,6 +449,58 @@ try {
       afterPalette.activeTabTitle === 'Анализы' &&
       afterPalette.backDisabled === true,
     `палитра: Enter открывает hub «Анализы» новой вкладкой (${JSON.stringify(afterPalette)})`,
+  );
+
+  // Bioforge Glass: density bento (12 колонок, wide + summary), входы через
+  // @starting-style-переходы (stagger --enter-delay) и отсутствие переполнения.
+  const bioforgeHub = await window.evaluate(() => {
+    const grid = document.querySelector('[data-desktop-hub="labs"] .d-hub-grid');
+    const card = document.querySelector('[data-desktop-hub="labs"] .d-hub-card');
+    const cs = grid ? getComputedStyle(grid) : null;
+    const cardCs = card ? getComputedStyle(card) : null;
+    const items = document.querySelectorAll('[data-desktop-hub="labs"] .d-hub-grid > *');
+    const second = items[1] ? getComputedStyle(items[1]) : null;
+    const maxDelay = second
+      ? Math.max(0, ...(second.transitionDelay || '').split(',').map((raw) => parseFloat(raw.trim()) || 0))
+      : 0;
+    const hub = document.querySelector('[data-desktop-hub="labs"] .d-hub');
+    const pane = hub?.closest('.d-pane-screen');
+    const paneRight = pane ? pane.getBoundingClientRect().right : 0;
+    const cardsClipped = pane
+      ? Array.from(document.querySelectorAll('[data-desktop-hub="labs"] .d-hub-grid > *')).some(
+          (el) => el.getBoundingClientRect().right > paneRight + 1,
+        )
+      : false;
+    return {
+      cols: cs ? cs.gridTemplateColumns.split(' ').filter(Boolean).length : 0,
+      wide: Boolean(document.querySelector('[data-desktop-hub="labs"] .d-hub-card--wide')),
+      summary: Boolean(document.querySelector('[data-desktop-hub="labs"] .d-hub-card--summary')),
+      summaryTitle: document.querySelector('[data-desktop-hub="labs"] .d-hub-summary-title')?.textContent || '',
+      summaryData: document.querySelectorAll(
+        '[data-desktop-hub="labs"] .d-hub-metric, [data-desktop-hub="labs"] .d-hub-list-row, [data-desktop-hub="labs"] .d-hub-summary-empty',
+      ).length,
+      animProp: cardCs ? cardCs.transitionProperty : '',
+      extraDelay: maxDelay,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      hubScrollOverflow:
+        (hub ? hub.scrollWidth > hub.clientWidth + 1 : false) ||
+        (pane ? pane.scrollWidth > pane.clientWidth + 1 : false),
+      cardsClipped,
+      motion: document.documentElement.getAttribute('data-motion') || '',
+    };
+  });
+  check(
+    bioforgeHub.cols === 12 &&
+      bioforgeHub.wide &&
+      bioforgeHub.summary &&
+      bioforgeHub.summaryTitle.length > 0 &&
+      bioforgeHub.summaryData > 0 &&
+      bioforgeHub.animProp.includes('translate') &&
+      (bioforgeHub.motion === 'reduced' || bioforgeHub.extraDelay > 0) &&
+      bioforgeHub.overflow === false &&
+      bioforgeHub.hubScrollOverflow === false &&
+      bioforgeHub.cardsClipped === false,
+    `Bioforge Glass: bento-хаб 12 колонок, summary и enter-переход (${JSON.stringify(bioforgeHub)})`,
   );
 
   // История вкладки: карточка хаба → подраздел внутри вкладки → назад/вперёд.
@@ -549,6 +623,34 @@ try {
   check(
     startTab.start && startTab.tabs === 3 && startTab.activeTitle === 'Старт' && startTab.recent >= 2,
     `Ctrl+T открывает вкладку «Старт» (${JSON.stringify(startTab)})`,
+  );
+  const startLayout = await window.evaluate(() => {
+    const start = document.querySelector('.d-start');
+    const pane = start?.closest('.d-pane-screen');
+    const paneRight = pane ? pane.getBoundingClientRect().right : 0;
+    return {
+      grid: Boolean(document.querySelector('.d-start-grid')),
+      cols: document.querySelectorAll('.d-start-grid > .d-start-col').length,
+      chips: document.querySelectorAll('.d-start-hero-meta .d-chip').length,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      startScrollOverflow:
+        (start ? start.scrollWidth > start.clientWidth + 1 : false) ||
+        (pane ? pane.scrollWidth > pane.clientWidth + 1 : false),
+      colsClipped: pane
+        ? Array.from(document.querySelectorAll('.d-start-grid > *')).some(
+            (el) => el.getBoundingClientRect().right > paneRight + 1,
+          )
+        : false,
+    };
+  });
+  check(
+    startLayout.grid &&
+      startLayout.cols === 2 &&
+      startLayout.chips >= 1 &&
+      startLayout.overflow === false &&
+      startLayout.startScrollOverflow === false &&
+      startLayout.colsClipped === false,
+    `«Старт»: плотная 2-колоночная раскладка и мета-чипы (${JSON.stringify(startLayout)})`,
   );
 
   await window.keyboard.press('Control+W');
@@ -715,6 +817,65 @@ try {
     `стекло выключается (data-glass=off → непрозрачный хром) (${JSON.stringify(glassOff)})`,
   );
 
+  // Bioforge Glass: «Пульт» — статус-чипы, KPI-метры, иконки, переходы входа
+  // через @starting-style, анатомический SVG-фон.
+  const bioforgeHome = await window.evaluate(() => {
+    const status = document.querySelectorAll('.d-home-status .d-chip').length;
+    const meters = document.querySelectorAll('.d-home-kpis .d-kpi-meter-fill').length;
+    const kpis = document.querySelectorAll('.d-home-kpis .d-kpi').length;
+    const tiles = document.querySelectorAll('.d-quick-btn .d-quick-icon').length;
+    const headIcons = document.querySelectorAll('.d-home .d-card-icon').length;
+    const grid = document.querySelector('.d-home-grid');
+    const cols = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length : 0;
+    const card = document.querySelector('.d-home-grid .d-card');
+    const screen = document.querySelector('.d-pane-screen');
+    const csCard = card ? getComputedStyle(card) : null;
+    const csScreen = screen ? getComputedStyle(screen) : null;
+    const home = document.querySelector('.d-home');
+    const pane = home?.closest('.d-pane-screen');
+    const paneRight = pane ? pane.getBoundingClientRect().right : 0;
+    const cardsClipped = pane
+      ? Array.from(document.querySelectorAll('.d-home-grid > *')).some(
+          (el) => el.getBoundingClientRect().right > paneRight + 1,
+        )
+      : false;
+    return {
+      status,
+      meters,
+      kpis,
+      tiles,
+      headIcons,
+      cols,
+      cardAnim: csCard ? csCard.transitionProperty : '',
+      screenAnim: csScreen ? csScreen.transitionProperty : '',
+      art: Boolean(document.querySelector('.d-ambient svg.d-ambient-art')),
+      artPaths: document.querySelectorAll(
+        '.d-ambient-art path, .d-ambient-art ellipse, .d-ambient-art circle, .d-ambient-art line',
+      ).length,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      homeScrollOverflow:
+        (home ? home.scrollWidth > home.clientWidth + 1 : false) ||
+        (pane ? pane.scrollWidth > pane.clientWidth + 1 : false),
+      cardsClipped,
+    };
+  });
+  check(
+    bioforgeHome.status === 4 &&
+      bioforgeHome.meters >= 4 &&
+      bioforgeHome.kpis === 6 &&
+      bioforgeHome.tiles === 8 &&
+      bioforgeHome.headIcons === 5 &&
+      bioforgeHome.cols === 12 &&
+      bioforgeHome.cardAnim.includes('translate') &&
+      bioforgeHome.screenAnim.includes('opacity') &&
+      bioforgeHome.art &&
+      bioforgeHome.artPaths >= 60 &&
+      bioforgeHome.overflow === false &&
+      bioforgeHome.homeScrollOverflow === false &&
+      bioforgeHome.cardsClipped === false,
+    `Bioforge Glass: «Пульт» (статус-чипы, KPI-метры, иконки, анимации, фон) (${JSON.stringify(bioforgeHome)})`,
+  );
+
   // История на вкладку: Alt+← на «Главной» не меняет корневую вкладку, а на
   // «Анализах» возвращает с подраздела на hub, не затрагивая другие вкладки.
   await window.keyboard.press('Alt+ArrowLeft');
@@ -800,15 +961,23 @@ try {
       const raw = (getComputedStyle(el).transitionDuration || '0s').split(',')[0].trim();
       return raw.endsWith('ms') ? parseFloat(raw) / 1000 : parseFloat(raw);
     };
+    const parseAnim = (el) => {
+      if (!el) return 1;
+      const raw = (getComputedStyle(el).transitionDuration || '0s').split(',')[0].trim();
+      return raw.endsWith('ms') ? parseFloat(raw) / 1000 : parseFloat(raw);
+    };
+    const animEl = document.querySelector('.d-pane-screen');
     root.setAttribute('data-motion', 'reduced');
     const reduced = parse(tab);
+    const reducedAnim = parseAnim(animEl);
     root.setAttribute('data-motion', before || 'full');
     const normal = parse(tab);
-    return { before, reduced, normal };
+    return { before, reduced, normal, reducedAnim };
   });
   check(
     (reducedMotion.before === 'full' || reducedMotion.before === 'reduced') &&
       reducedMotion.reduced <= 0.001 &&
+      reducedMotion.reducedAnim <= 0.001 &&
       reducedMotion.normal > 0.01,
     `reduced-motion отключает переходы (${JSON.stringify(reducedMotion)})`,
   );

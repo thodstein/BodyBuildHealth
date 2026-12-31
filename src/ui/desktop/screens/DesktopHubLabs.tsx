@@ -54,9 +54,39 @@ function readDiaryEntries(): unknown[] {
   }
 }
 
-/** Сводка хаба «Анализы»; не бросает на битых/чужих данных. */
-export function readLabsHubData(labsInput: unknown): LabsHubData {
-  const latestByCode = new Map<string, { date: string; isAbnormal: boolean }>();
+interface LatestLabMarker {
+  date: string;
+  isAbnormal: boolean;
+  title: string;
+  meta: string;
+}
+
+interface LabsDeviation {
+  title: string;
+  meta: string;
+}
+
+interface LabsHubDetails {
+  data: LabsHubData;
+  deviations: LabsDeviation[];
+}
+
+function markerTitle(name: unknown, code: string): string {
+  const text = typeof name === 'string' ? name.trim() : '';
+  return text || code;
+}
+
+function markerMeta(value: unknown, unit: unknown, fallbackDate: string): string {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const unitText = typeof unit === 'string' ? unit.trim() : '';
+    return unitText ? `${value} ${unitText}` : String(value);
+  }
+  return fallbackDate ? formatIsoDate(fallbackDate) : '';
+}
+
+/** Сводка и список последних отклонений; не бросает на битых/чужих данных. */
+function readLabsHubDetails(labsInput: unknown): LabsHubDetails {
+  const latestByCode = new Map<string, LatestLabMarker>();
   const labDates = new Set<string>();
 
   if (Array.isArray(labsInput)) {
@@ -70,7 +100,13 @@ export function readLabsHubData(labsInput: unknown): LabsHubData {
       const prev = latestByCode.get(code);
       // Последнее значение по коду: более старая или недатированная запись не перекрывает датированную.
       if (prev && prev.date && (!date || date < prev.date)) continue;
-      latestByCode.set(code, { date: date || prev?.date || '', isAbnormal: item.isAbnormal === true });
+      const resolvedDate = date || prev?.date || '';
+      latestByCode.set(code, {
+        date: resolvedDate,
+        isAbnormal: item.isAbnormal === true,
+        title: markerTitle(item.name, code),
+        meta: markerMeta(item.value, item.unit, resolvedDate),
+      });
     }
   }
 
@@ -100,6 +136,7 @@ export function readLabsHubData(labsInput: unknown): LabsHubData {
   let latestTotal = 0;
   let latestAbnormal = 0;
   let hasDiaryAbnormal = false;
+  const diaryDeviations: LabsDeviation[] = [];
   if (latestEntry) {
     const markers = Array.isArray(latestEntry.markers) ? latestEntry.markers : [];
     latestTotal = Math.max(toNonNegInt(latestEntry.totalMarkers) ?? 0, markers.length);
@@ -108,6 +145,17 @@ export function readLabsHubData(labsInput: unknown): LabsHubData {
       const abnormalFromMarkers = markers.filter((m) => isRecord(m) && m.inRange === false).length;
       latestAbnormal = Math.min(abnormalField ?? abnormalFromMarkers, latestTotal);
       hasDiaryAbnormal = true;
+      const entryDate = typeof latestEntry.date === 'string' ? latestEntry.date.trim() : '';
+      for (const marker of markers) {
+        if (!isRecord(marker) || marker.inRange !== false) continue;
+        const code = typeof marker.code === 'string' ? marker.code.trim() : '';
+        const title = markerTitle(marker.name, code);
+        if (!title) continue;
+        diaryDeviations.push({
+          title,
+          meta: markerMeta(marker.value, marker.unit, isIsoDate(entryDate) ? entryDate : ''),
+        });
+      }
     }
   }
 
@@ -118,15 +166,27 @@ export function readLabsHubData(labsInput: unknown): LabsHubData {
   const entries = diaryEntries > 0 ? diaryEntries : labDates.size;
 
   let abnormal = 0;
+  const labsDeviations: LabsDeviation[] = [];
   if (hasDiaryAbnormal) {
     abnormal = latestAbnormal;
   } else {
     for (const item of latestByCode.values()) {
-      if (item.isAbnormal) abnormal += 1;
+      if (item.isAbnormal) {
+        abnormal += 1;
+        labsDeviations.push({ title: item.title, meta: item.meta });
+      }
     }
   }
 
-  return { markers, abnormal, lastDate, entries };
+  return {
+    data: { markers, abnormal, lastDate, entries },
+    deviations: (hasDiaryAbnormal ? diaryDeviations : labsDeviations).slice(0, 4),
+  };
+}
+
+/** Сводка хаба «Анализы»; не бросает на битых/чужих данных. */
+export function readLabsHubData(labsInput: unknown): LabsHubData {
+  return readLabsHubDetails(labsInput).data;
 }
 
 interface HubCardDef {
@@ -135,46 +195,49 @@ interface HubCardDef {
   title: string;
   text: string;
   meta: string;
-  wide?: boolean;
+  span?: 'wide' | 'half' | 'full';
 }
 
 export const DesktopHubLabs: React.FC<DesktopHubProps> = ({ onOpen }) => {
+  // Хук вызывается безусловно на верхнем уровне: try/catch вокруг хука ломал бы
+  // порядок хуков при исключении. Глушим только чтение данных из снимка.
+  const linked = useDataLink();
   let labsInput: unknown = [];
   try {
-    const linked = useDataLink();
     labsInput = linked?.labs ?? [];
   } catch {
     labsInput = [];
   }
 
-  let data: LabsHubData;
+  let details: LabsHubDetails;
   try {
-    data = readLabsHubData(labsInput);
+    details = readLabsHubDetails(labsInput);
   } catch {
-    data = EMPTY_LABS_DATA;
+    details = { data: EMPTY_LABS_DATA, deviations: [] };
   }
+  const { data, deviations } = details;
 
   const chips = [
-    ruCount(data.markers, RU_MARKERS),
-    ruCount(data.abnormal, RU_DEVIATIONS),
-    data.lastDate ? `последний забор: ${formatIsoDate(data.lastDate)}` : 'нет заборов',
+    { id: 'markers', text: ruCount(data.markers, RU_MARKERS) },
+    { id: 'abnormal', text: ruCount(data.abnormal, RU_DEVIATIONS) },
+    { id: 'last', text: data.lastDate ? `последний забор: ${formatIsoDate(data.lastDate)}` : 'нет заборов' },
   ];
 
   const cards: HubCardDef[] = [
-    {
-      id: 'overview',
-      icon: 'labs',
-      title: 'Анализы · обзор',
-      text: 'Ключевые биомаркеры, нормы и интерпретация последнего забора.',
-      meta: data.markers > 0 ? `маркеров: ${data.markers} · отклонений: ${data.abnormal}` : 'нет данных',
-      wide: true,
-    },
     {
       id: 'diary',
       icon: 'journal',
       title: 'Дневник и архив',
       text: 'Заборы по датам, история значений и архив бланков.',
       meta: data.entries > 0 ? ruCount(data.entries, RU_ENTRIES) : 'записей пока нет',
+      span: 'wide',
+    },
+    {
+      id: 'overview',
+      icon: 'labs',
+      title: 'Анализы · обзор',
+      text: 'Ключевые биомаркеры, нормы и интерпретация последнего забора.',
+      meta: data.markers > 0 ? `маркеров: ${data.markers} · отклонений: ${data.abnormal}` : 'нет данных',
     },
     {
       id: 'trends',
@@ -196,6 +259,7 @@ export const DesktopHubLabs: React.FC<DesktopHubProps> = ({ onOpen }) => {
       title: 'Риски и индексы',
       text: 'Расчётные индексы и риски по лабораторным показателям.',
       meta: 'индексы и интерпретации',
+      span: 'half',
     },
     {
       id: 'reports',
@@ -203,11 +267,19 @@ export const DesktopHubLabs: React.FC<DesktopHubProps> = ({ onOpen }) => {
       title: 'Отчёты',
       text: 'Сводный отчёт по дневнику и маркерам для печати и экспорта.',
       meta: 'сводка по анализам',
+      span: 'half',
     },
   ];
 
   const open = (subTab: string, title?: string) => {
     onOpen(title ? { tab: 'labs', subTab, title } : { tab: 'labs', subTab });
+  };
+
+  const cardClassName = (card: HubCardDef) => {
+    if (card.span === 'wide') return 'd-hub-card d-hub-card--wide';
+    if (card.span === 'half') return 'd-hub-card d-hub-card--half';
+    if (card.span === 'full') return 'd-hub-card d-hub-card--full';
+    return 'd-hub-card';
   };
 
   return (
@@ -220,9 +292,9 @@ export const DesktopHubLabs: React.FC<DesktopHubProps> = ({ onOpen }) => {
           </h1>
           <p className="d-page-sub">Биомаркеры, дневник заборов, тренды и отчёты в одном месте.</p>
           <div className="d-page-meta">
-            {chips.map((chip, index) => (
-              <span className="d-chip" key={`labs-chip-${index}`}>
-                {chip}
+            {chips.map((chip) => (
+              <span className="d-chip" data-chip={chip.id} key={`labs-chip-${chip.id}`}>
+                {chip.text}
               </span>
             ))}
           </div>
@@ -237,24 +309,59 @@ export const DesktopHubLabs: React.FC<DesktopHubProps> = ({ onOpen }) => {
         </div>
       </header>
       <div className="d-hub-grid">
-        {cards.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            className={card.wide ? 'd-hub-card d-hub-card--wide' : 'd-hub-card'}
-            data-hub-card={card.id}
-            onClick={() => open(card.id)}
-          >
-            <span className="d-hub-card-icon">
-              <DesktopIcon name={card.icon} size={22} />
-            </span>
-            <span className="d-hub-card-body">
-              <span className="d-hub-card-title">{card.title}</span>
-              <span className="d-hub-card-text">{card.text}</span>
-              <span className="d-hub-card-meta">{card.meta}</span>
-            </span>
-            <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
-          </button>
+        {cards.map((card, index) => (
+          <React.Fragment key={card.id}>
+            <button type="button" className={cardClassName(card)} data-hub-card={card.id} onClick={() => open(card.id)}>
+              <span className="d-hub-card-icon">
+                <DesktopIcon name={card.icon} size={22} />
+              </span>
+              <span className="d-hub-card-body">
+                <span className="d-hub-card-title">{card.title}</span>
+                <span className="d-hub-card-text">{card.text}</span>
+                <span className="d-hub-card-meta">{card.meta}</span>
+              </span>
+              <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
+            </button>
+            {index === 0 ? (
+              <aside
+                className="d-hub-card d-hub-card--summary"
+                data-hub-summary="labs"
+                aria-label="Последние отклонения"
+              >
+                <div className="d-hub-summary-head">
+                  <span className="d-hub-summary-title">Последние отклонения</span>
+                  <span className="d-hub-summary-badge">{ruCount(data.markers, RU_MARKERS)}</span>
+                </div>
+                <div className="d-hub-summary-body">
+                  {deviations.length > 0 ? (
+                    <ul className="d-hub-list">
+                      {deviations.map((deviation, deviationIndex) => (
+                        <li className="d-hub-list-row" key={`labs-deviation-${deviationIndex}`}>
+                          <span className="d-hub-list-title">{deviation.title}</span>
+                          <span className="d-hub-list-meta">{deviation.meta}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="d-hub-summary-empty">Отклонений нет или данные не загружены</p>
+                  )}
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">Маркеров</span>
+                    <span className="d-hub-metric-value">{data.markers}</span>
+                  </div>
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">Отклонений</span>
+                    <span className="d-hub-metric-value">{data.abnormal}</span>
+                  </div>
+                </div>
+                <div className="d-hub-summary-foot">
+                  <button type="button" className="d-btn d-btn-ghost" onClick={() => open('diary', 'Дневник анализов')}>
+                    Дневник анализов
+                  </button>
+                </div>
+              </aside>
+            ) : null}
+          </React.Fragment>
         ))}
       </div>
     </section>

@@ -92,7 +92,7 @@ interface HubCardDef {
   title: string;
   text: string;
   meta: string;
-  wide?: boolean;
+  span?: 'wide' | 'half' | 'full';
 }
 
 export const DesktopHubRisks: React.FC<DesktopHubProps> = ({ onOpen }) => {
@@ -104,17 +104,18 @@ export const DesktopHubRisks: React.FC<DesktopHubProps> = ({ onOpen }) => {
   }
 
   const riskShown = data.riskAfter ?? data.riskBefore;
+  const riskMeterPct = riskShown != null ? Math.max(0, Math.min(100, Math.round(riskShown))) : null;
   const riskChip = riskShown != null ? `риск: ${riskShown}%` : 'нет данных';
   const warningsChip =
     data.warnings > 0
       ? `${ruCount(data.warnings, RU_WARNINGS)}${data.highWarnings > 0 ? ` · высоких: ${data.highWarnings}` : ''}`
       : null;
 
-  const chips: Array<string | null> = [
-    riskChip,
-    `систем: ${TZ_MODEL_SYSTEMS}`,
-    `механизмов: ${TZ_MODEL_MECHANISMS}`,
-    warningsChip,
+  const chips: Array<{ id: string; text: string } | null> = [
+    { id: 'risk', text: riskChip },
+    { id: 'systems', text: `систем: ${TZ_MODEL_SYSTEMS}` },
+    { id: 'mechanisms', text: `механизмов: ${TZ_MODEL_MECHANISMS}` },
+    warningsChip ? { id: 'warnings', text: warningsChip } : null,
   ];
 
   const riskMeta =
@@ -136,7 +137,7 @@ export const DesktopHubRisks: React.FC<DesktopHubProps> = ({ onOpen }) => {
       title: 'Механизм-ориентированная',
       text: 'Расчёт по механизмам и системам: базовый профиль, V7 и MDSS.',
       meta: riskMeta,
-      wide: true,
+      span: 'wide',
     },
     {
       id: 'clinical',
@@ -165,11 +166,19 @@ export const DesktopHubRisks: React.FC<DesktopHubProps> = ({ onOpen }) => {
       title: 'Отчёты',
       text: 'Сводный отчёт по рискам, системам и динамике.',
       meta: 'отчёты по рискам',
+      span: 'full',
     },
   ];
 
   const open = (subTab: string, title?: string) => {
     onOpen(title ? { tab: 'risks', subTab, title } : { tab: 'risks', subTab });
+  };
+
+  const cardClassName = (card: HubCardDef) => {
+    if (card.span === 'wide') return 'd-hub-card d-hub-card--wide';
+    if (card.span === 'half') return 'd-hub-card d-hub-card--half';
+    if (card.span === 'full') return 'd-hub-card d-hub-card--full';
+    return 'd-hub-card';
   };
 
   return (
@@ -182,10 +191,10 @@ export const DesktopHubRisks: React.FC<DesktopHubProps> = ({ onOpen }) => {
           </h1>
           <p className="d-page-sub">Механизм-ориентированная оценка, клинический слой и отчёты по рискам.</p>
           <div className="d-page-meta">
-            {chips.map((chip, index) =>
+            {chips.map((chip) =>
               chip ? (
-                <span className="d-chip" key={`risks-chip-${index}`}>
-                  {chip}
+                <span className="d-chip" data-chip={chip.id} key={`risks-chip-${chip.id}`}>
+                  {chip.text}
                 </span>
               ) : null,
             )}
@@ -201,24 +210,66 @@ export const DesktopHubRisks: React.FC<DesktopHubProps> = ({ onOpen }) => {
         </div>
       </header>
       <div className="d-hub-grid">
-        {cards.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            className={card.wide ? 'd-hub-card d-hub-card--wide' : 'd-hub-card'}
-            data-hub-card={card.id}
-            onClick={() => open(card.id)}
-          >
-            <span className="d-hub-card-icon">
-              <DesktopIcon name={card.icon} size={22} />
-            </span>
-            <span className="d-hub-card-body">
-              <span className="d-hub-card-title">{card.title}</span>
-              <span className="d-hub-card-text">{card.text}</span>
-              <span className="d-hub-card-meta">{card.meta}</span>
-            </span>
-            <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
-          </button>
+        {cards.map((card, index) => (
+          <React.Fragment key={card.id}>
+            <button type="button" className={cardClassName(card)} data-hub-card={card.id} onClick={() => open(card.id)}>
+              <span className="d-hub-card-icon">
+                <DesktopIcon name={card.icon} size={22} />
+              </span>
+              <span className="d-hub-card-body">
+                <span className="d-hub-card-title">{card.title}</span>
+                <span className="d-hub-card-text">{card.text}</span>
+                <span className="d-hub-card-meta">{card.meta}</span>
+              </span>
+              <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
+            </button>
+            {index === 0 ? (
+              <aside className="d-hub-card d-hub-card--summary" data-hub-summary="risks" aria-label="Сводка риска">
+                <div className="d-hub-summary-head">
+                  <span className="d-hub-summary-title">Сводка риска</span>
+                  <span className="d-hub-summary-badge">{riskChip}</span>
+                </div>
+                <div className="d-hub-summary-body">
+                  {riskShown != null && riskMeterPct != null ? (
+                    <>
+                      <div className="d-hub-metric">
+                        <span className="d-hub-metric-label">Риск сейчас</span>
+                        <span className="d-hub-metric-value">{riskShown}%</span>
+                      </div>
+                      <div className="d-hub-meter" role="img" aria-label={`Риск сейчас: ${riskShown}%`}>
+                        <span className="d-hub-meter-fill" style={{ width: `${riskMeterPct}%` }} />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="d-hub-summary-empty">Расчёт ещё не выполнялся</p>
+                  )}
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">Систем</span>
+                    <span className="d-hub-metric-value">{TZ_MODEL_SYSTEMS}</span>
+                  </div>
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">Механизмов</span>
+                    <span className="d-hub-metric-value">{TZ_MODEL_MECHANISMS}</span>
+                  </div>
+                  {data.warnings > 0 ? (
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">Предупреждений</span>
+                      <span className="d-hub-metric-value">{data.warnings}</span>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="d-hub-summary-foot">
+                  <button
+                    type="button"
+                    className="d-btn d-btn-ghost"
+                    onClick={() => open('calculations', 'Расчёт рисков')}
+                  >
+                    Рассчитать риски
+                  </button>
+                </div>
+              </aside>
+            ) : null}
+          </React.Fragment>
         ))}
       </div>
     </section>

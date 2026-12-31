@@ -44,6 +44,7 @@ import { DesktopCommandPalette } from './DesktopCommandPalette';
 import { DesktopShortcutsDialog } from './DesktopShortcutsDialog';
 import { DesktopSettingsSheet } from './DesktopSettingsSheet';
 import { DesktopFindBar } from './DesktopFindBar';
+import { DesktopAmbientArt } from './DesktopAmbientArt';
 import { DesktopIcon } from './DesktopIcons';
 
 export interface DesktopChromeProps {
@@ -770,7 +771,9 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
 
   return (
     <>
-      <div className="d-ambient" aria-hidden="true" />
+      <div className="d-ambient" aria-hidden="true">
+        <DesktopAmbientArt />
+      </div>
       <DesktopTitleBar
         activeLabel={activeInfo.ru}
         activeLabelEn={activeInfo.en}

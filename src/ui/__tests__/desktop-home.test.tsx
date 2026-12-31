@@ -138,6 +138,33 @@ describe('DesktopHome: шапка и приветствие', () => {
     fireEvent.click(buttons[2]);
     expect(onNavigate.mock.calls).toEqual([['add-meal'], ['training'], ['labs']]);
   });
+
+  it('19. строка статуса: role="group" + aria-label, 4 чипа с реальными числами, в пустом снимке — честные нули', () => {
+    const { container } = setup();
+    const status = container.querySelector('.d-home-status') as HTMLElement;
+    expect(status).not.toBeNull();
+    expect(status.getAttribute('role')).toBe('group');
+    expect(status.getAttribute('aria-label')).toBe('Сводка дня');
+    expect(screen.getByRole('group', { name: 'Сводка дня' })).toBe(status);
+    const chips = Array.from(status.querySelectorAll('.d-chip')).map((el) => norm(el.textContent));
+    expect(chips).toEqual([
+      'Серия: 5 дней',
+      'Приверженность: 75%',
+      'Тренировок на неделе: 3',
+      'Объём недели: 12 450 кг',
+    ]);
+    expect(container.querySelector('.d-home-head-text > .d-home-status')).toBe(status);
+    cleanup();
+
+    const empty = setup(makeEmptyData()).container;
+    const emptyChips = Array.from(empty.querySelectorAll('.d-home-status .d-chip')).map((el) => norm(el.textContent));
+    expect(emptyChips).toEqual([
+      'Серия: 0 дней',
+      'Приверженность: 0%',
+      'Тренировок на неделе: 0',
+      'Объём недели: 0 кг',
+    ]);
+  });
 });
 
 describe('DesktopHome: ключевые показатели', () => {
@@ -215,6 +242,95 @@ describe('DesktopHome: ключевые показатели', () => {
     expect(last.querySelector('.d-last-focus')?.textContent).toBe('Тренировка');
     expect(norm(last.querySelector('.d-last-volume')?.textContent)).toBe('0 кг · 60 минут');
   });
+
+  it('20. KPI: data-tone у всех 6, иконка в .d-kpi-top перед подписью, data-tone симптомов зависит от их наличия', () => {
+    const { container } = setup();
+    const expectedTones: Record<string, string> = {
+      kcal: 'accent',
+      protein: 'info',
+      water: 'info',
+      workouts: 'accent',
+      adherence: 'ok',
+      symptoms: 'warn',
+    };
+    for (const [id, tone] of Object.entries(expectedTones)) {
+      const card = kpiCard(container, id);
+      expect(card.getAttribute('data-tone')).toBe(tone);
+      const top = card.querySelector('.d-kpi-top') as HTMLElement;
+      expect(top).not.toBeNull();
+      expect(top.firstElementChild?.className).toBe('d-kpi-label');
+      expect(top.firstElementChild?.textContent).toBe(card.querySelector('.d-kpi-label')?.textContent);
+      const icon = top.querySelector(':scope > .d-kpi-icon');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(icon?.querySelector('svg')).not.toBeNull();
+    }
+    cleanup();
+
+    const noSymptoms = setup(
+      makeRichData({ alerts: { activeSymptoms: 0, adherence7d: 75, drugWarnings: 2, drugHigh: 1 } }),
+    ).container;
+    expect(kpiCard(noSymptoms, 'symptoms').getAttribute('data-tone')).toBe('ok');
+    cleanup();
+
+    const empty = setup(makeEmptyData()).container;
+    expect(kpiCard(empty, 'symptoms').getAttribute('data-tone')).toBe('ok');
+    expect(kpiCard(empty, 'adherence').getAttribute('data-tone')).toBe('ok');
+  });
+
+  it('21. KPI: шкалы у 4 карточек с честной долей от данных; у воды и симптомов шкалы нет', () => {
+    const { container } = setup();
+    const expectedPct: Record<string, string> = {
+      kcal: '84%',
+      protein: '88%',
+      workouts: '43%',
+      adherence: '75%',
+    };
+    for (const [id, width] of Object.entries(expectedPct)) {
+      const card = kpiCard(container, id);
+      const meter = card.querySelector('.d-kpi-meter') as HTMLElement | null;
+      expect(meter).not.toBeNull();
+      expect(meter?.getAttribute('aria-hidden')).toBe('true');
+      const fill = meter?.querySelector('.d-kpi-meter-fill') as HTMLElement | null;
+      expect(fill?.style.width).toBe(width);
+    }
+    for (const id of ['water', 'symptoms']) {
+      expect(kpiCard(container, id).querySelector('.d-kpi-meter')).toBeNull();
+    }
+    cleanup();
+
+    const empty = setup(makeEmptyData()).container;
+    for (const id of ['kcal', 'protein', 'workouts', 'adherence']) {
+      const fill = kpiCard(empty, id).querySelector('.d-kpi-meter-fill') as HTMLElement | null;
+      expect(fill?.style.width).toBe('0%');
+    }
+  });
+
+  it('22. KPI: доли ограничены 100%, при нулевом делителе — 0%', () => {
+    const overflow = setup(
+      makeRichData({
+        macros: { date: TODAY, kcal: 5000, protein: 500, fat: 100, carbs: 300, waterMl: 0, entries: 5 },
+        workout: { weekSessions: 10, weekVolumeKg: 0, trainedToday: false, lastSession: null },
+        alerts: { activeSymptoms: 0, adherence7d: 140, drugWarnings: 0, drugHigh: 0 },
+      }),
+    ).container;
+    for (const id of ['kcal', 'protein', 'workouts', 'adherence']) {
+      const fill = kpiCard(overflow, id).querySelector('.d-kpi-meter-fill') as HTMLElement | null;
+      expect(fill?.style.width).toBe('100%');
+    }
+    cleanup();
+
+    const noWeek = setup(
+      makeRichData({
+        macros: { date: TODAY, kcal: 900, protein: 80, fat: 20, carbs: 80, waterMl: 0, entries: 1 },
+        weekKcal: [0, 0, 0, 0, 0, 0, 0],
+        weekProtein: [0, 0, 0, 0, 0, 0, 0],
+      }),
+    ).container;
+    expect((kpiCard(noWeek, 'kcal').querySelector('.d-kpi-meter-fill') as HTMLElement | null)?.style.width).toBe('0%');
+    expect((kpiCard(noWeek, 'protein').querySelector('.d-kpi-meter-fill') as HTMLElement | null)?.style.width).toBe(
+      '0%',
+    );
+  });
 });
 
 describe('DesktopHome: напоминания', () => {
@@ -263,7 +379,7 @@ describe('DesktopHome: питание за 7 дней', () => {
     expect(cols).toHaveLength(7);
     const bars = Array.from(chart.querySelectorAll('.d-week-bar')) as HTMLElement[];
     expect(bars).toHaveLength(7);
-    expect(bars.map((bar) => bar.style.height)).toEqual(['95%', '4%', '82%', '89%', '100%', '91%', '84%']);
+    expect(bars.map((bar) => bar.style.height)).toEqual(['95%', '0%', '82%', '89%', '100%', '91%', '84%']);
     expect(bars[0].getAttribute('title')).toBe('Вт, 17 нояб.: 2100 ккал');
     expect(bars[4].getAttribute('title')).toBe('Сб, 21 нояб.: 2200 ккал');
     expect(Array.from(chart.querySelectorAll('.d-week-day')).map((el) => el.textContent)).toEqual([
@@ -292,9 +408,57 @@ describe('DesktopHome: питание за 7 дней', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Записать приём пищи' }));
     expect(onNavigate).toHaveBeenCalledWith('add-meal');
   });
+
+  it('27. недельный график: нулевые/отрицательные дни — 0%, малые положительные получают минимум 4%', () => {
+    const { container } = setup(makeRichData({ weekKcal: [10000, -500, 10, 0, 0, 0, 50] }));
+    const card = container.querySelector('.d-home-week') as HTMLElement;
+    const bars = Array.from(card.querySelectorAll('.d-week-bar')) as HTMLElement[];
+    expect(bars).toHaveLength(7);
+    expect(bars.map((bar) => bar.style.height)).toEqual(['100%', '0%', '4%', '0%', '0%', '0%', '4%']);
+    expect(card.querySelector('.d-week-bars')?.getAttribute('aria-label')).toBe(
+      'Калории за 7 дней, максимум 10000 ккал',
+    );
+  });
+
+  it('23. при данных над барабанами .d-week-stats с 3 реальными показателями; при пустой неделе его нет', () => {
+    const { container } = setup();
+    const card = container.querySelector('.d-home-week') as HTMLElement;
+    const stats = card.querySelector('.d-week-stats') as HTMLElement | null;
+    expect(stats).not.toBeNull();
+    const items = Array.from(card.querySelectorAll('.d-week-stats .d-week-stat')).map((el) => norm(el.textContent));
+    expect(items).toEqual(['Среднее за 7 дней: 1 699 ккал', 'Пик: 2 200 ккал', 'Белок сегодня: 133 г']);
+    const chart = card.querySelector('.d-week-bars') as HTMLElement;
+    expect((stats as HTMLElement).compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+
+    const empty = setup(makeEmptyData()).container;
+    const emptyCard = empty.querySelector('.d-home-week') as HTMLElement;
+    expect(emptyCard.querySelector('.d-week-stats')).toBeNull();
+    expect(emptyCard.querySelectorAll('.d-week-stat')).toHaveLength(0);
+  });
 });
 
 describe('DesktopHome: последняя тренировка', () => {
+  it('28. невалидная, пустая или отсутствующая дата последней тренировки показывает «—», а не сырой мусор', () => {
+    for (const badDate of ['2026-13-45', 'not-a-date', '', '   ']) {
+      const view = setup(
+        makeRichData({
+          workout: {
+            weekSessions: 3,
+            weekVolumeKg: 12450,
+            trainedToday: true,
+            lastSession: { date: badDate, focus: 'Грудь', totalVolume: 5200, durationMin: 60 },
+          },
+        }),
+      );
+      const dateEl = view.container.querySelector('.d-last-date') as HTMLElement | null;
+      expect(dateEl).not.toBeNull();
+      expect(dateEl?.textContent).toBe('—');
+      if (badDate.trim()) expect(dateEl?.textContent).not.toContain(badDate.trim());
+      cleanup();
+    }
+  });
+
   it('11. показывает фокус, дату, объём и длительность; «Дневник тренировок» → workout-log', () => {
     const { container, onNavigate } = setup();
     const card = container.querySelector('.d-home-last') as HTMLElement;
@@ -348,6 +512,32 @@ describe('DesktopHome: контроль', () => {
     expect(within(card).queryByRole('button', { name: 'Открыть риски' })).toBeNull();
     expect(controlValue(card, 'Предупреждения взаимодействий')).toBe('2 предупреждения');
   });
+
+  it('25. шкала приверженности под списком: ширина по adherence, 0..100', () => {
+    const { container } = setup();
+    const card = container.querySelector('.d-home-control') as HTMLElement;
+    const meter = card.querySelector('.d-control-meter') as HTMLElement | null;
+    expect(meter).not.toBeNull();
+    expect(meter?.getAttribute('aria-hidden')).toBe('true');
+    const fill = meter?.querySelector('.d-control-meter-fill') as HTMLElement | null;
+    expect(fill?.style.width).toBe('75%');
+    const dl = card.querySelector('.d-control-list') as HTMLElement;
+    expect(dl.compareDocumentPosition(meter as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+
+    const empty = setup(makeEmptyData()).container;
+    expect((empty.querySelector('.d-home-control .d-control-meter-fill') as HTMLElement | null)?.style.width).toBe(
+      '0%',
+    );
+    cleanup();
+
+    const overflow = setup(
+      makeRichData({ alerts: { activeSymptoms: 0, adherence7d: 140, drugWarnings: 0, drugHigh: 0 } }),
+    ).container;
+    expect((overflow.querySelector('.d-home-control .d-control-meter-fill') as HTMLElement | null)?.style.width).toBe(
+      '100%',
+    );
+  });
 });
 
 describe('DesktopHome: быстрые действия', () => {
@@ -378,6 +568,23 @@ describe('DesktopHome: быстрые действия', () => {
       expect(onNavigate).toHaveBeenLastCalledWith(target);
     }
     expect(onNavigate).toHaveBeenCalledTimes(QUICK_EXPECTED.length);
+  });
+
+  it('24. у всех 8 кнопок есть .d-quick-icon с SVG и обёртка .d-quick-text вокруг label/hint', () => {
+    const { container } = setup();
+    const section = container.querySelector('.d-home-quick') as HTMLElement;
+    const buttons = Array.from(section.querySelectorAll('button.d-quick-btn'));
+    expect(buttons).toHaveLength(QUICK_EXPECTED.length);
+    for (const [target] of QUICK_EXPECTED) {
+      const btn = section.querySelector(`button.d-quick-btn[data-quick="${target}"]`) as HTMLElement | null;
+      const icon = btn?.querySelector('.d-quick-icon');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(icon?.querySelector('svg')).not.toBeNull();
+      expect(btn?.firstElementChild).toBe(icon);
+      const text = btn?.querySelector('.d-quick-text');
+      expect(text?.contains(btn?.querySelector('.d-quick-label') ?? null)).toBe(true);
+      expect(text?.contains(btn?.querySelector('.d-quick-hint') ?? null)).toBe(true);
+    }
   });
 });
 
@@ -430,6 +637,36 @@ describe('DesktopHome: пустой снимок и устойчивость', (
     expect(screen.queryByRole('alert')).toBeNull();
     expect(kpiValue(container, 'kcal')).toBe('0 ккал');
     expect(kpiValue(container, 'water')).toBe('0 мл');
+  });
+
+  it('26. иконки в .d-card-head у всех 5 карточек и в пустых состояниях; тексты пустых состояний дословно сохранены', () => {
+    const { container } = setup(makeEmptyData());
+    const cards = ['.d-home-reminders', '.d-home-week', '.d-home-last', '.d-home-control', '.d-home-quick'] as const;
+    for (const selector of cards) {
+      const card = container.querySelector(selector) as HTMLElement;
+      const head = card.querySelector('.d-card-head') as HTMLElement;
+      const icon = head.querySelector(':scope > .d-card-icon');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(icon?.querySelector('svg')).not.toBeNull();
+      expect(head.querySelector('h2')).not.toBeNull();
+      expect(
+        (icon as HTMLElement).compareDocumentPosition(head.querySelector('h2') as HTMLElement) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+
+    const emptyCases: ReadonlyArray<[selector: string, text: string]> = [
+      ['.d-home-reminders', 'Напоминаний на сегодня нет'],
+      ['.d-home-week', 'За 7 дней нет записей питания'],
+      ['.d-home-last', 'Тренировок пока нет'],
+    ];
+    for (const [selector, text] of emptyCases) {
+      const empty = container.querySelector(`${selector} .d-empty`) as HTMLElement;
+      const icon = empty.querySelector('.d-empty-icon');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(icon?.querySelector('svg')).not.toBeNull();
+      expect(empty.querySelector('.d-empty-text')?.textContent).toBe(text);
+    }
   });
 });
 

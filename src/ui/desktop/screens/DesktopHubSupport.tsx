@@ -117,7 +117,7 @@ interface HubCardDef {
   title: string;
   text: string;
   meta: string;
-  wide?: boolean;
+  span?: 'wide' | 'half' | 'full';
 }
 
 export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
@@ -132,17 +132,38 @@ export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
     data.todayTaken != null && data.todayTotal != null
       ? `сегодня: ${data.todayTaken}/${data.todayTotal}`
       : 'сегодня: нет данных';
+  const todaySummary =
+    data.todayTaken != null && data.todayTotal != null ? `${data.todayTaken}/${data.todayTotal}` : 'нет данных';
+  const todayProgress =
+    data.todayTaken != null && data.todayTotal != null && data.todayTotal > 0
+      ? {
+          taken: data.todayTaken,
+          total: data.todayTotal,
+          pct: Math.max(0, Math.min(100, Math.round((data.todayTaken / data.todayTotal) * 100))),
+        }
+      : null;
 
-  const chips = [`в плане: ${data.planCount}`, `записей дневника: ${data.diaryEntries}`, todayLabel];
+  const chips = [
+    { id: 'plan', text: `в плане: ${data.planCount}` },
+    { id: 'diary', text: `записей дневника: ${data.diaryEntries}` },
+    { id: 'today', text: todayLabel },
+  ];
 
   const cards: HubCardDef[] = [
+    {
+      id: 'diary',
+      icon: 'journal',
+      title: 'Дневник и избранное',
+      text: 'Приём по дням, приверженность и избранные позиции.',
+      meta: data.diaryEntries > 0 ? `записей: ${data.diaryEntries}` : 'записей пока нет',
+      span: 'wide',
+    },
     {
       id: 'calculator',
       icon: 'plan',
       title: 'Калькулятор поддержки',
       text: 'Подбор стека, синергии, эффективные дозы и совместимость.',
       meta: data.planCount > 0 ? `в плане: ${data.planCount}` : 'план не собран',
-      wide: true,
     },
     {
       id: 'protocols',
@@ -166,13 +187,6 @@ export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
       meta: 'каталог препаратов',
     },
     {
-      id: 'diary',
-      icon: 'journal',
-      title: 'Дневник и избранное',
-      text: 'Приём по дням, приверженность и избранные позиции.',
-      meta: data.diaryEntries > 0 ? `записей: ${data.diaryEntries}` : 'записей пока нет',
-    },
-    {
       id: 'symptoms',
       icon: 'symptoms',
       title: 'Дневник симптомов',
@@ -192,6 +206,13 @@ export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
     onOpen(title ? { tab: 'support', subTab, title } : { tab: 'support', subTab });
   };
 
+  const cardClassName = (card: HubCardDef) => {
+    if (card.span === 'wide') return 'd-hub-card d-hub-card--wide';
+    if (card.span === 'half') return 'd-hub-card d-hub-card--half';
+    if (card.span === 'full') return 'd-hub-card d-hub-card--full';
+    return 'd-hub-card';
+  };
+
   return (
     <section className="d-hub" data-desktop-hub="support" aria-labelledby="d-hub-support-title">
       <header className="d-page-header">
@@ -202,9 +223,9 @@ export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
           </h1>
           <p className="d-page-sub">Стек, протоколы, дневник приёма и симптомы в одном месте.</p>
           <div className="d-page-meta">
-            {chips.map((chip, index) => (
-              <span className="d-chip" key={`support-chip-${index}`}>
-                {chip}
+            {chips.map((chip) => (
+              <span className="d-chip" data-chip={chip.id} key={`support-chip-${chip.id}`}>
+                {chip.text}
               </span>
             ))}
           </div>
@@ -219,24 +240,57 @@ export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
         </div>
       </header>
       <div className="d-hub-grid">
-        {cards.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            className={card.wide ? 'd-hub-card d-hub-card--wide' : 'd-hub-card'}
-            data-hub-card={card.id}
-            onClick={() => open(card.id)}
-          >
-            <span className="d-hub-card-icon">
-              <DesktopIcon name={card.icon} size={22} />
-            </span>
-            <span className="d-hub-card-body">
-              <span className="d-hub-card-title">{card.title}</span>
-              <span className="d-hub-card-text">{card.text}</span>
-              <span className="d-hub-card-meta">{card.meta}</span>
-            </span>
-            <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
-          </button>
+        {cards.map((card, index) => (
+          <React.Fragment key={card.id}>
+            <button type="button" className={cardClassName(card)} data-hub-card={card.id} onClick={() => open(card.id)}>
+              <span className="d-hub-card-icon">
+                <DesktopIcon name={card.icon} size={22} />
+              </span>
+              <span className="d-hub-card-body">
+                <span className="d-hub-card-title">{card.title}</span>
+                <span className="d-hub-card-text">{card.text}</span>
+                <span className="d-hub-card-meta">{card.meta}</span>
+              </span>
+              <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
+            </button>
+            {index === 0 ? (
+              <aside className="d-hub-card d-hub-card--summary" data-hub-summary="support" aria-label="Стек на сегодня">
+                <div className="d-hub-summary-head">
+                  <span className="d-hub-summary-title">Стек на сегодня</span>
+                  <span className="d-hub-summary-badge">{todayLabel}</span>
+                </div>
+                <div className="d-hub-summary-body">
+                  {data.planCount === 0 ? <p className="d-hub-summary-empty">План приёма не задан</p> : null}
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">В плане</span>
+                    <span className="d-hub-metric-value">{data.planCount}</span>
+                  </div>
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">Записей дневника</span>
+                    <span className="d-hub-metric-value">{data.diaryEntries}</span>
+                  </div>
+                  <div className="d-hub-metric">
+                    <span className="d-hub-metric-label">Сегодня</span>
+                    <span className="d-hub-metric-value">{todaySummary}</span>
+                  </div>
+                  {todayProgress ? (
+                    <div
+                      className="d-hub-meter"
+                      role="img"
+                      aria-label={`Принято сегодня: ${todayProgress.taken} из ${todayProgress.total}`}
+                    >
+                      <span className="d-hub-meter-fill" style={{ width: `${todayProgress.pct}%` }} />
+                    </div>
+                  ) : null}
+                </div>
+                <div className="d-hub-summary-foot">
+                  <button type="button" className="d-btn d-btn-ghost" onClick={() => open('diary', 'Дневник БАДов')}>
+                    Дневник БАДов
+                  </button>
+                </div>
+              </aside>
+            ) : null}
+          </React.Fragment>
         ))}
       </div>
     </section>
