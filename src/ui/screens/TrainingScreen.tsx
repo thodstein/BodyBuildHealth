@@ -1418,32 +1418,8 @@ export const TrainingScreen: React.FC<{
 
         {/* ─── CONSTRUCTOR WINDOW — уровень 3: сам конструктор (новое окно, 100% контента) ─── */}
         {page === 'constructor' && (
-          <div
-            className="training-constructor"
-            data-track={planningTrack as string}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 102,
-              display: 'flex',
-              flexDirection: 'column',
-              background: '#0a0a0a',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              className="tp-cbar"
-              style={{
-                flexShrink: 0,
-                padding: '8px 10px',
-                minHeight: 56,
-                background: trainAlpha(TRAIN_ACCENT_VAR, '08'),
-                borderBottom: '1px solid rgba(255,255,255,0.08)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
+          <div className="training-constructor" data-track={planningTrack as string}>
+            <div className="tp-cbar">
               <button
                 className="tp-cback"
                 onClick={() => {
@@ -1452,95 +1428,26 @@ export const TrainingScreen: React.FC<{
                     if (ok) setPage('planning');
                   });
                 }}
-                style={{
-                  padding: '10px 14px',
-                  minHeight: 44,
-                  borderRadius: 12,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  background: 'rgba(255,255,255,0.06)',
-                  color: '#fff',
-                  whiteSpace: 'nowrap',
-                }}
               >
                 ← К выбору
               </button>
-              <div
-                className="tp-ctrack"
-                style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10 }}
-              >
-                <span
-                  className="tp-cicon"
-                  data-track={planningTrack as string}
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    background: trainAlpha(TRAIN_ACCENT_VAR, '12'),
-                    border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '22')}`,
-                    color: '#fff',
-                  }}
-                >
+              <div className="tp-ctrack">
+                <span className="tp-cicon" data-track={planningTrack as string} aria-hidden="true">
                   <NativeIcon name={PLANNER_MODES.find((x) => x.id === planningTrack)?.icon ?? 'layers'} size={18} />
                 </span>
-                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-                  <span
-                    className="tp-ctitle"
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 800,
-                      color: '#fff',
-                      lineHeight: 1.2,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
+                <span className="tp-cheading">
+                  <span className="tp-ctitle">
                     {PLANNER_MODES.find((x) => x.id === planningTrack)?.label ?? 'Конструктор'}
                   </span>
-                  <span
-                    className="tp-csub"
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 600,
-                      color: 'rgba(255,255,255,0.55)',
-                      lineHeight: 1.3,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
+                  <span className="tp-csub">
                     {PLANNER_MODES.find((x) => x.id === planningTrack)?.hint ?? 'Сборка плана'}
                   </span>
                 </span>
               </div>
-              <span
-                className="tp-cstep"
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: 'var(--accent, #00e68a)',
-                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
-                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
-                  borderRadius: 999,
-                  padding: '6px 11px',
-                  minHeight: 32,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  flexShrink: 0,
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                3/3
-              </span>
+              <span className="tp-cstep">3/3</span>
               <button
                 className="tp-cclose"
+                aria-label="Закрыть конструктор"
                 onClick={() => {
                   hapticImpact('light');
                   void requestConstructorExit().then((ok) => {
@@ -1550,32 +1457,11 @@ export const TrainingScreen: React.FC<{
                     }
                   });
                 }}
-                style={{
-                  padding: '10px 12px',
-                  minHeight: 44,
-                  minWidth: 44,
-                  borderRadius: 12,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: '1px solid rgba(255,255,255,0.10)',
-                  background: 'transparent',
-                  color: 'rgba(255,255,255,0.7)',
-                }}
               >
                 ✕
               </button>
             </div>
-            <div
-              className="tp-cbody"
-              style={{
-                flex: 1,
-                overflow: 'auto',
-                padding: '12px',
-                paddingBottom: 'calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px)',
-                WebkitOverflowScrolling: 'touch',
-              }}
-            >
+            <div className="tp-cbody">
               {(planningTrack as string) === 'pl' && <PlannerPlAuto />}
               {(planningTrack as string) === 'bb' && <PlannerBbAuto />}
               {(planningTrack as string) === 'manual' && <ProgramManagerPanel />}
@@ -1587,57 +1473,20 @@ export const TrainingScreen: React.FC<{
           </div>
         )}
 
-        {/* ─── TAB VIEW HEADER — ультракомпактный ─── */}
+        {/* ─── TAB VIEW HEADER ─── */}
         {page === 'tabs' && (
-          <div
-            className="training-tabs-head tp-tabs-head"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '8px 10px',
-              flexShrink: 0,
-              borderBottom: '1px solid rgba(255,255,255,0.06)',
-              minHeight: 56,
-            }}
-          >
+          <div className="training-tabs-head tp-tabs-head">
             <button
               className="tp-tabs-back"
               onClick={() => {
                 setPage('hero');
                 setZone(null);
               }}
-              style={{
-                padding: '10px 14px',
-                minHeight: 44,
-                borderRadius: 12,
-                cursor: 'pointer',
-                fontSize: 12,
-                color: 'var(--tp-tabs-fg, #fff)',
-                border: '1px solid var(--tp-tabs-bd, rgba(255,255,255,0.10))',
-                background: 'var(--tp-tabs-bg, rgba(255,255,255,0.06))',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-              }}
             >
               ← На главную
             </button>
             {zone && (
-              <span
-                className="tp-tabs-zone"
-                style={{
-                  fontSize: 12,
-                  fontWeight: 800,
-                  color: `var(--tp-zone-fg, ${ZONES[zone].color})`,
-                  marginLeft: 2,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
+              <span className="tp-tabs-zone" data-zone={zone}>
                 {ZONES[zone].title}
               </span>
             )}
@@ -1645,12 +1494,9 @@ export const TrainingScreen: React.FC<{
         )}
 
         {page === 'tabs' && (
-          <div className="tp-tabs-body" style={{ padding: '0 4px' }}>
+          <div className="tp-tabs-body">
             {zone && zone !== 'calculators' && (
-              <h2
-                className="tp-tabs-title"
-                style={{ margin: '0 0 6px', fontSize: 14, color: ZONES[zone].color, wordBreak: 'break-word' }}
-              >
+              <h2 className="tp-tabs-title" data-zone={zone}>
                 {ZONES[zone].title}
               </h2>
             )}
@@ -1661,145 +1507,46 @@ export const TrainingScreen: React.FC<{
               zone !== 'calculators' &&
               (() => {
                 const cats = ZONES[zone].categories;
+                const renderPill = (k: TrainingTab) => (
+                  <button
+                    key={k}
+                    onClick={() => {
+                      hapticImpact('light');
+                      goTab(k);
+                    }}
+                    data-active={tab === k ? 'true' : 'false'}
+                    className="tp-tabs-pill"
+                  >
+                    {TAB_LABELS[k]}
+                  </button>
+                );
                 if (cats) {
                   return (
-                    <div
-                      className="tp-tabs-cats"
-                      style={{ marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 8 }}
-                    >
+                    <div className="tp-tabs-cats">
                       {cats.map((cat) => (
-                        <div
-                          key={cat.label}
-                          className="training-subnav-card tp-tabs-cat"
-                          style={{
-                            background: 'rgba(24,24,27,0.42)',
-                            border: '1px solid rgba(255,255,255,0.07)',
-                            backdropFilter: 'blur(12px)' as any,
-                            borderRadius: 14,
-                            padding: '10px 12px',
-                          }}
-                        >
-                          <div
-                            className="tp-tabs-catlabel"
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 800,
-                              color: '#fff',
-                              marginBottom: 8,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 8,
-                              letterSpacing: 0.3,
-                              textTransform: 'uppercase' as any,
-                            }}
-                          >
-                            <span
-                              className="tp-tabs-caticon"
-                              style={{
-                                width: 28,
-                                height: 28,
-                                borderRadius: 9,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                background: 'rgba(255,255,255,0.06)',
-                                border: '1px solid rgba(255,255,255,0.08)',
-                                color: '#fff',
-                              }}
-                            >
+                        <div key={cat.label} className="training-subnav-card tp-tabs-cat">
+                          <div className="tp-tabs-catlabel">
+                            <span className="tp-tabs-caticon" aria-hidden="true">
                               <NativeIcon name={cat.icon} size={13} />
                             </span>{' '}
                             {cat.label}
                           </div>
-                          <div className="training-subnav" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                            {cat.tabs.map((k) => (
-                              <button
-                                key={k}
-                                onClick={() => {
-                                  hapticImpact('light');
-                                  goTab(k);
-                                }}
-                                data-active={tab === k ? 'true' : 'false'}
-                                className="tp-tabs-pill"
-                                style={{
-                                  padding: '10px 14px',
-                                  minHeight: 44,
-                                  borderRadius: 13,
-                                  fontSize: 12,
-                                  fontWeight: 700,
-                                  background:
-                                    tab === k
-                                      ? 'linear-gradient(135deg, var(--accent), #00c853)'
-                                      : 'rgba(255,255,255,0.04)',
-                                  color: tab === k ? '#000' : '#fff',
-                                  border: tab === k ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
-                                  cursor: 'pointer',
-                                  transition: 'all 0.2s',
-                                  whiteSpace: 'normal',
-                                  wordBreak: 'break-word',
-                                  boxShadow: tab === k ? `0 2px 8px ${trainAlpha(TRAIN_ACCENT_VAR, '25')}` : 'none',
-                                }}
-                              >
-                                {TAB_LABELS[k]}
-                              </button>
-                            ))}
-                          </div>
+                          <div className="training-subnav">{cat.tabs.map(renderPill)}</div>
                         </div>
                       ))}
                     </div>
                   );
                 }
                 return (
-                  <div
-                    className="training-subnav training-subnav-card tp-tabs-flat"
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      marginBottom: 10,
-                      flexWrap: 'wrap',
-                      background: 'rgba(24,24,27,0.42)',
-                      border: '1px solid rgba(255,255,255,0.07)',
-                      backdropFilter: 'blur(12px)' as any,
-                      borderRadius: 14,
-                      padding: '10px 12px',
-                    }}
-                  >
-                    {ZONES[zone].tabs.map((k) => (
-                      <button
-                        key={k}
-                        onClick={() => {
-                          hapticImpact('light');
-                          goTab(k);
-                        }}
-                        data-active={tab === k ? 'true' : 'false'}
-                        className="tp-tabs-pill"
-                        style={{
-                          padding: '10px 14px',
-                          minHeight: 44,
-                          borderRadius: 13,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          background:
-                            tab === k ? 'linear-gradient(135deg, var(--accent), #00c853)' : 'rgba(255,255,255,0.04)',
-                          color: tab === k ? '#000' : '#fff',
-                          border: tab === k ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s',
-                          whiteSpace: 'normal',
-                          wordBreak: 'break-word',
-                          boxShadow: tab === k ? `0 2px 8px ${trainAlpha(TRAIN_ACCENT_VAR, '25')}` : 'none',
-                        }}
-                      >
-                        {TAB_LABELS[k]}
-                      </button>
-                    ))}
+                  <div className="training-subnav training-subnav-card tp-tabs-flat">
+                    {ZONES[zone].tabs.map(renderPill)}
                   </div>
                 );
               })()}
 
             {/* Readiness card — only on training tabs, compact for mobile */}
             {readiness && zone === 'training' && (
-              <div className="card tp-readiness" style={{ marginBottom: 6, padding: '12px 14px', borderRadius: 16 }}>
+              <div className="card tp-readiness">
                 <div
                   className="tp-readiness-head"
                   role="button"
@@ -1814,103 +1561,57 @@ export const TrainingScreen: React.FC<{
                       setReadinessOpen((v) => !v);
                     }
                   }}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 8,
-                    marginBottom: readinessOpen ? 8 : 0,
-                    cursor: 'pointer',
-                  }}
                 >
-                  <h4 style={{ margin: 0, fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <h4>
                     <NativeIcon name="chart" size={13} /> Готовность к тренировке
                   </h4>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span className="tp-readiness-side">
                     <span
                       className="tp-readiness-val"
-                      style={{
-                        fontSize: 13,
-                        color: readiness.recovery >= 70 ? '#22c55e' : readiness.recovery >= 40 ? '#eab308' : '#ef4444',
-                        fontWeight: 800,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
+                      data-tone={readiness.recovery >= 70 ? 'ok' : readiness.recovery >= 40 ? 'warn' : 'danger'}
                     >
                       {Math.round(readiness.recovery)}%
                     </span>
-                    <span style={{ fontSize: 10, opacity: 0.7 }}>{readinessOpen ? '▲' : '▼'}</span>
+                    <span className="tp-readiness-caret" aria-hidden="true">
+                      {readinessOpen ? '▲' : '▼'}
+                    </span>
                   </span>
                 </div>
                 <div data-pl="readiness-body" style={{ display: readinessOpen ? 'block' : 'none' }}>
-                  <div
-                    className="tp-readiness-grid"
-                    style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}
-                  >
+                  <div className="tp-readiness-grid">
                     {[
                       {
                         label: 'Восст.',
                         value: readiness.recovery,
-                        color: readiness.recovery >= 70 ? '#22c55e' : '#eab308',
+                        tone: readiness.recovery >= 70 ? 'ok' : 'warn',
                       },
                       {
                         label: 'Питание',
                         value: readiness.nutrition ?? 50,
-                        color: (readiness.nutrition ?? 50) >= 70 ? '#22c55e' : '#eab308',
+                        tone: (readiness.nutrition ?? 50) >= 70 ? 'ok' : 'warn',
                       },
                       {
                         label: 'Сон',
                         value: readiness.sleep ?? 50,
-                        color: (readiness.sleep ?? 50) >= 70 ? '#22c55e' : '#eab308',
+                        tone: (readiness.sleep ?? 50) >= 70 ? 'ok' : 'warn',
                       },
                       {
                         label: 'Поддержка',
                         value: readiness.support ?? 50,
-                        color: (readiness.support ?? 50) >= 70 ? '#22c55e' : '#eab308',
+                        tone: (readiness.support ?? 50) >= 70 ? 'ok' : 'warn',
                       },
                       {
                         label: 'Усталость',
                         value: 100 - (readiness.fatigue ?? 50),
-                        color: (readiness.fatigue ?? 50) < 40 ? '#22c55e' : '#ef4444',
+                        tone: (readiness.fatigue ?? 50) < 40 ? 'ok' : 'danger',
                       },
                     ].map((item) => (
-                      <div
-                        key={item.label}
-                        className="tp-readiness-row"
-                        style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-                      >
-                        <span style={{ fontSize: 12, color: '#fff', minWidth: 52, whiteSpace: 'normal' }}>
-                          {item.label}
-                        </span>
-                        <div
-                          style={{
-                            flex: 1,
-                            background: 'rgba(255,255,255,0.04)',
-                            borderRadius: 4,
-                            height: 6,
-                            overflow: 'hidden',
-                          }}
-                        >
-                          <div
-                            style={{
-                              width: `${Math.min(100, Math.max(0, item.value))}%`,
-                              height: '100%',
-                              background: item.color,
-                              borderRadius: 4,
-                            }}
-                          />
+                      <div key={item.label} className="tp-readiness-row" data-tone={item.tone}>
+                        <span className="tp-readiness-label">{item.label}</span>
+                        <div className="tp-readiness-bar">
+                          <div style={{ width: `${Math.min(100, Math.max(0, item.value))}%` }} />
                         </div>
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: item.color,
-                            minWidth: 40,
-                            textAlign: 'right',
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          {Math.round(item.value)}%
-                        </span>
+                        <span className="tp-readiness-pct">{Math.round(item.value)}%</span>
                       </div>
                     ))}
                   </div>
@@ -1918,14 +1619,8 @@ export const TrainingScreen: React.FC<{
                     const srpe = loadSRPESessions();
                     if (srpe.length < 2) return null;
                     const acwr = acuteChronicRatio(toDailyLoads(srpe));
-                    const zoneColor =
-                      acwr.ratio > 1.5
-                        ? '#ef4444'
-                        : acwr.ratio > 1.3
-                          ? '#eab308'
-                          : acwr.ratio < 0.8
-                            ? '#3b82f6'
-                            : '#22c55e';
+                    const tone =
+                      acwr.ratio > 1.5 ? 'danger' : acwr.ratio > 1.3 ? 'warn' : acwr.ratio < 0.8 ? 'info' : 'ok';
                     const zoneLabel =
                       acwr.ratio > 1.5
                         ? 'опасно'
@@ -1935,39 +1630,12 @@ export const TrainingScreen: React.FC<{
                             ? 'недотрен'
                             : 'оптимум';
                     return (
-                      <div
-                        className="tp-readiness-acwr"
-                        style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}
-                      >
-                        <span style={{ color: '#fff', minWidth: 52 }}>Нагрузка</span>
-                        <div
-                          style={{
-                            flex: 1,
-                            background: 'rgba(255,255,255,0.04)',
-                            borderRadius: 4,
-                            height: 6,
-                            overflow: 'hidden',
-                          }}
-                        >
-                          <div
-                            style={{
-                              width: Math.min(100, acwr.ratio * 50) + '%',
-                              height: '100%',
-                              background: zoneColor,
-                              borderRadius: 4,
-                            }}
-                          />
+                      <div className="tp-readiness-acwr" data-tone={tone}>
+                        <span className="tp-readiness-label">Нагрузка</span>
+                        <div className="tp-readiness-bar">
+                          <div style={{ width: Math.min(100, acwr.ratio * 50) + '%' }} />
                         </div>
-                        <span
-                          style={{
-                            fontWeight: 800,
-                            color: zoneColor,
-                            minWidth: 50,
-                            textAlign: 'right',
-                            fontSize: 12,
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
+                        <span className="tp-readiness-acwr-val">
                           ACWR {acwr.ratio.toFixed(2)} · {zoneLabel}
                         </span>
                       </div>
@@ -1979,62 +1647,24 @@ export const TrainingScreen: React.FC<{
 
             {/* Training Score Card перенесён в подвкладку Восстановление тренировочного блока */}
 
-            {/* ═══════════ PLAN TAB ═══════════ */}
-
             {/* ═══════════ ПЛАНИРОВЩИК (зона) — fallback для старых ссылок tabs: ведёт в новые окна ── */}
             {zone === 'planner' && (
               <InfoErrorBoundary label="Планировщик">
-                <div
-                  className="tp-fallback"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12,
-                    padding: '16px',
-                    borderRadius: 18,
-                    background: trainAlpha(TRAIN_ACCENT_VAR, '06'),
-                    border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '18')}`,
-                  }}
-                >
-                  <div
-                    className="tp-fallback-title"
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 800,
-                      color: TRAIN_ACCENT_VAR,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                    }}
-                  >
+                <div className="tp-fallback">
+                  <div className="tp-fallback-title">
                     <NativeIcon name="layers" size={16} /> Планировщик теперь в отдельных окнах
                   </div>
-                  <div
-                    className="tp-fallback-text"
-                    style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', lineHeight: 1.55 }}
-                  >
-                    Структура: <b style={{ color: '#fff' }}>Тренировки</b> →{' '}
-                    <b style={{ color: TRAIN_ACCENT_VAR }}>Планирование</b> (выбор конструктора) →{' '}
-                    <b style={{ color: '#fff' }}>Конструктор</b> (контент). Каждый шаг открывается в новом окне, весь
-                    контент сохранён без упрощений.
+                  <div className="tp-fallback-text">
+                    Структура: <b>Тренировки</b> → <b className="tp-fallback-accent">Планирование</b> (выбор
+                    конструктора) → <b>Конструктор</b> (контент). Каждый шаг открывается в новом окне, весь контент
+                    сохранён без упрощений.
                   </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div className="tp-fallback-actions">
                     <button
                       className="tp-fallback-go"
                       onClick={() => {
                         hapticImpact('medium');
                         setPage('planning');
-                      }}
-                      style={{
-                        padding: '10px 14px',
-                        minHeight: 48,
-                        borderRadius: 14,
-                        fontSize: 13,
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        background: `linear-gradient(135deg, ${TRAIN_ACCENT_VAR}, var(--accent-2, #00c853))`,
-                        color: 'var(--accent-contrast, #06281c)',
-                        border: 'none',
                       }}
                     >
                       К выбору конструктора →
@@ -2044,17 +1674,6 @@ export const TrainingScreen: React.FC<{
                       onClick={() => {
                         hapticImpact('medium');
                         openConstructor(planningTrack);
-                      }}
-                      style={{
-                        padding: '10px 14px',
-                        minHeight: 48,
-                        borderRadius: 14,
-                        fontSize: 13,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        background: 'rgba(255,255,255,0.06)',
-                        color: '#fff',
-                        border: '1px solid rgba(255,255,255,0.12)',
                       }}
                     >
                       Открыть {PLANNER_MODES.find((m) => m.id === planningTrack)?.label ?? 'конструктор'} →

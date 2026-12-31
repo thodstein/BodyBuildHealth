@@ -51,11 +51,25 @@
 | Вне скоупа инкремента (baseline, не трогали) | `library` (200 dark / 392 web light / 3045 native light) и `intellect` (1 dark) — зоны W3b/W3c |
 | `vite build` | локально Windows — esbuild OOM (окружение); прод-сборка проверяется CI Pipeline на push |
 
-## 3. Осталось по волне 19 / дальше
+## 3. Инкремент 2 (W3a-2): шапка вкладок/поднавигация, готовность, fallback, chrome конструктора
 
-- W3a-2: `.training-tabs-head`/`.tp-tabs-*`, readiness-карточка, fallback, chrome конструктора — на v2 (с сохранением
-  source-контрактов `training-readiness-collapse`/`manual-sticky-modal`).
-- W3b: `TrainingStudioHub`, `TrainingIntelligenceDashboard`, `StudioKit`, `TrainingStudio.css`, `Studio*.css` — перевод
-  Ledger-токенов на `--ink/--surface-*/--rule/--font-display`, light/amoled, контраст 0.
-- W3c: `LibraryZone`/`library-zone.css`, `TrainingDiaryHub`, `ExecutionZone`, `TimersTab`, `ExerciseLab*`, `VBTCalcTab` (V-06).
+- `TrainingScreen.tsx`: `.training-tabs-head`/`.tp-tabs-back`/`.tp-tabs-zone`, `.tp-tabs-body`/`.tp-tabs-title`,
+  категории/`.tp-tabs-cat`/`.tp-tabs-pill` (активная — `--accent`/`--accent-contrast`), readiness-карточка
+  (`.tp-readiness*`, `data-tone=ok|warn|danger|info`, сохранены source-контракты `data-act="readiness-toggle"`,
+  `aria-expanded={readinessOpen}`, `setReadinessOpen((v) => !v)`, `data-pl="readiness-body"`,
+  `"display: readinessOpen ? 'block' : 'none'"`, `tp-readiness-val`), fallback планировщика (`.tp-fallback*`),
+  chrome конструктора (`.training-constructor`/`.tp-cbar`/`.tp-cback`/`.tp-ctrack`/`.tp-cicon`/`.tp-ctitle`/
+  `.tp-csub`/`.tp-cstep`/`.tp-cclose`/`.tp-cbody`) — на классах и токенах, без inline-градиентов/hex/blur.
+- `styles.css` §127.19 + `styles-native.css` §127.18: v2-поверхности/токены, тона зон и треков (light-версии
+  AA-оттенков), focus-visible, reduced-motion; legacy APK blur/navy перекрыты.
+- Проверки: `manual-exit-guard` (`.tp-cback`/`.tp-cclose` guard-сценарии), `training-native`,
+  `training-readiness-collapse`, `training-v2`, `design-tokens-v2`, `apk-top-pack` — 6 files / 58 passed; tsgo 0;
+  prettier clean. QA hero/planning из инкремента 1 не затронут (разметка/стили hero/planning не менялись).
+
+## 4. Осталось по волне 19 / дальше
+
+- W3b: `TrainingStudioHub`, `TrainingIntelligenceDashboard`, `StudioKit`, `TrainingStudio.css`, `Studio*.css` —
+  перевод Ledger-токенов на `--ink/--surface-*/--rule/--font-display`, light/amoled, контраст 0.
+- W3c: `LibraryZone`/`library-zone.css`, `TrainingDiaryHub`/`DiaryAnalyticsZone`, `ExecutionZone`, `ExerciseLab*`,
+  `TimersTab`, `TrainingPopups`/`EditorPopup`, `VBTCalcTab` (V-06).
 - W2d и глубокая переверстка диарей/отчётов — остаются в плане §9.

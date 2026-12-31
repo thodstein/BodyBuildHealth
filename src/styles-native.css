@@ -16310,3 +16310,71 @@ html.app-native .training-screen .training-planning .tp-dot {
 html.app-native .training-screen .training-planning .tp-dot--muted {
   background: var(--border-strong, rgba(255, 255, 255, 0.2)) !important;
 }
+
+/* 127.18. Волна 19 / UI-W3a (инкремент 2): шапка вкладок/поднавигация, готовность и chrome
+ * конструктора — override legacy APK-правил (blur/navy/!important) на токены v2. */
+html.app-native .training-screen .training-tabs-head {
+  background: var(--surface-1, #12151c) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  padding: 8px 12px !important;
+  min-height: 56px !important;
+}
+html.app-native .training-screen .training-tabs-head .tp-tabs-back {
+  min-height: 44px !important;
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+  background: var(--surface-2, #181c25) !important;
+  color: var(--ink, #f2f4f8) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12)) !important;
+}
+html.app-native .training-screen .tp-tabs-body .tp-tabs-cat,
+html.app-native .training-screen .tp-tabs-body .tp-tabs-flat {
+  background: var(--surface-1, #12151c) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.app-native .training-screen .tp-tabs-body .tp-tabs-pill {
+  min-height: 44px !important;
+  color: var(--ink, #f2f4f8) !important;
+  background: var(--surface-2, #181c25) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+}
+html.app-native .training-screen .tp-tabs-body .tp-tabs-pill[data-active='true'] {
+  color: var(--accent-contrast, #06281c) !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+html.app-native .training-screen .tp-tabs-body .tp-readiness {
+  background: var(--surface-1, #12151c) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+}
+html.app-native .training-screen .training-constructor {
+  background: var(--surface-canvas, #090b0f) !important;
+}
+html.app-native .training-screen .training-constructor .tp-cbar {
+  background: var(--surface-1, #12151c) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+}
+html.app-native .training-screen .training-constructor .tp-cback {
+  background: var(--surface-2, #181c25) !important;
+  color: var(--ink, #f2f4f8) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12)) !important;
+}
+html.app-native .training-screen .training-constructor .tp-cclose {
+  color: var(--ink-dim, #b9c0cd) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.1)) !important;
+  background: transparent !important;
+}
+html.app-native .training-screen .training-constructor .tp-cstep {
+  color: var(--tone, var(--accent)) !important;
+  background: var(--surface-2, #181c25) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.12)) !important;
+  box-shadow: none !important;
+}
