@@ -10760,3 +10760,16 @@ html:not(.app-desktop) .lx-shell-content {
   box-shadow: var(--focus-ring, 0 0 0 2px #0b0d11, 0 0 0 4px #c9f73a);
   border-radius: 4px;
 }
+
+/* 127.16.4. Полноэкранные окна «Планировщик»/«Конструктор» BB-Auto (inline fixed inset:0, z 101/102) — ниже
+ * ContextBar и правее Rail ≥1180: иначе шапка .tp-head уходит под фиксированную оболочку (e2e bb-auto-smoke). */
+html:not(.app-native):not(.app-desktop) .training-planning,
+html:not(.app-native):not(.app-desktop) .training-constructor {
+  top: calc(var(--lx-shell-bar-h, 56px) + max(env(safe-area-inset-top, 0px), var(--tg-safe-top, 0px))) !important;
+}
+@media (min-width: 1180px) {
+  html:not(.app-native):not(.app-desktop) .training-planning,
+  html:not(.app-native):not(.app-desktop) .training-constructor {
+    left: var(--lx-rail-w, 252px) !important;
+  }
+}
