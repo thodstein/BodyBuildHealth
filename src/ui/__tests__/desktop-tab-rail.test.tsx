@@ -102,6 +102,33 @@ describe('DesktopTabRail — рендер и доступность', () => {
   });
 });
 
+describe('DesktopTabRail — FLIP-анимация (Motion 2.3)', () => {
+  it('4b. вход вкладок анимируется через WAAPI (transform/opacity); reduced-motion отключает анимацию', () => {
+    const proto = HTMLElement.prototype as unknown as { animate?: (...args: unknown[]) => unknown };
+    const original = proto.animate;
+    const animateSpy = vi.fn(() => ({ cancel: () => {}, finish: () => {} }));
+    proto.animate = animateSpy;
+    try {
+      renderRail();
+      expect(animateSpy).toHaveBeenCalled();
+      const keyframes = animateSpy.mock.calls[0]?.[0] as Array<Record<string, string>>;
+      expect(Array.isArray(keyframes)).toBe(true);
+      expect(keyframes[0]).toHaveProperty('opacity', 0);
+      expect(String(keyframes[0]?.transform || '')).toContain('translate');
+
+      cleanup();
+      animateSpy.mockClear();
+      document.documentElement.setAttribute('data-motion', 'reduced');
+      renderRail();
+      expect(animateSpy).not.toHaveBeenCalled();
+    } finally {
+      document.documentElement.removeAttribute('data-motion');
+      proto.animate = original;
+      cleanup();
+    }
+  });
+});
+
 describe('DesktopTabRail — действия', () => {
   it('5. клик по вкладке вызывает onActivate; крестик — onClose без активации', () => {
     const { container, props, tabs } = renderRail();

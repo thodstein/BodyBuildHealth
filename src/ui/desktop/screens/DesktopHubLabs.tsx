@@ -3,16 +3,23 @@
  *
  * Сводка по лаборатории: уникальные маркеры, отклонения, последний забор и
  * число записей дневника. Данные — `useDataLink().labs` (последнее значение по
- * коду) и зеркало `he_lab_diary` через `getLabDiary()`. Любое чтение обёрнуто в
- * try/catch: битый storage даёт честные нули и «нет заборов», а не падение.
+ * коду) и зеркало `he_lab_diary` через `getLabDiary()`. Заголовок — через
+ * `DesktopPageHeader`, пустое summary — через `DesktopEmptyState`; строки
+ * переключаются `useLocale()`/`pick()` (RU/EN). Сбой чтения не маскируется
+ * нулями: сетка заменяется `DesktopErrorState` с retry (тик состояния).
  */
 import React from 'react';
 import type { WorkspaceSection } from '../../../core/desktop-workspace';
 import { useDataLink } from '../../../core/data-link';
 import { isIsoDate } from '../../../core/local-date';
+import type { Locale } from '../../../data/interactions-labels';
+import { pick, useLocale } from '../../../data/interactions-labels';
 import { getLabDiary } from '../../../engines/lab-diary.engine';
 import { RU_DEVIATIONS, RU_ENTRIES, RU_MARKERS, ruCount } from '../../../engines/ru-plural';
+import { DesktopEmptyState } from '../DesktopEmptyState';
+import { DesktopErrorState } from '../DesktopErrorState';
 import { DesktopIcon, type DesktopIconName } from '../DesktopIcons';
+import { DesktopPageHeader } from '../DesktopPageHeader';
 
 export interface DesktopHubProps {
   onOpen: (route: { tab: WorkspaceSection; subTab: string | null; title?: string }) => void;
@@ -40,9 +47,28 @@ function toNonNegInt(value: unknown): number | null {
   return Math.floor(value);
 }
 
-function formatIsoDate(iso: string): string {
+/** Английский счёт: «1 marker» / «2 markers» (для RU — `ruCount`). */
+function enCount(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function markersLabel(locale: Locale, n: number): string {
+  return locale === 'en' ? enCount(n, 'marker', 'markers') : ruCount(n, RU_MARKERS);
+}
+
+function deviationsLabel(locale: Locale, n: number): string {
+  return locale === 'en' ? enCount(n, 'deviation', 'deviations') : ruCount(n, RU_DEVIATIONS);
+}
+
+function entriesLabel(locale: Locale, n: number): string {
+  return locale === 'en' ? enCount(n, 'entry', 'entries') : ruCount(n, RU_ENTRIES);
+}
+
+/** ISO-дата `YYYY-MM-DD` → `ДД.ММ.ГГГГ` (ru-RU) или `ММ/ДД/ГГГГ` (en-US). */
+function formatIsoDate(iso: string, locale: Locale = 'ru'): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return match ? `${match[3]}.${match[2]}.${match[1]}` : iso;
+  if (!match) return iso;
+  return locale === 'en' ? `${match[2]}/${match[3]}/${match[1]}` : `${match[3]}.${match[2]}.${match[1]}`;
 }
 
 function readDiaryEntries(): unknown[] {
@@ -76,16 +102,16 @@ function markerTitle(name: unknown, code: string): string {
   return text || code;
 }
 
-function markerMeta(value: unknown, unit: unknown, fallbackDate: string): string {
+function markerMeta(value: unknown, unit: unknown, fallbackDate: string, locale: Locale): string {
   if (typeof value === 'number' && Number.isFinite(value)) {
     const unitText = typeof unit === 'string' ? unit.trim() : '';
     return unitText ? `${value} ${unitText}` : String(value);
   }
-  return fallbackDate ? formatIsoDate(fallbackDate) : '';
+  return fallbackDate ? formatIsoDate(fallbackDate, locale) : '';
 }
 
 /** Сводка и список последних отклонений; не бросает на битых/чужих данных. */
-function readLabsHubDetails(labsInput: unknown): LabsHubDetails {
+function readLabsHubDetails(labsInput: unknown, locale: Locale = 'ru'): LabsHubDetails {
   const latestByCode = new Map<string, LatestLabMarker>();
   const labDates = new Set<string>();
 
@@ -105,7 +131,7 @@ function readLabsHubDetails(labsInput: unknown): LabsHubDetails {
         date: resolvedDate,
         isAbnormal: item.isAbnormal === true,
         title: markerTitle(item.name, code),
-        meta: markerMeta(item.value, item.unit, resolvedDate),
+        meta: markerMeta(item.value, item.unit, resolvedDate, locale),
       });
     }
   }
@@ -153,7 +179,7 @@ function readLabsHubDetails(labsInput: unknown): LabsHubDetails {
         if (!title) continue;
         diaryDeviations.push({
           title,
-          meta: markerMeta(marker.value, marker.unit, isIsoDate(entryDate) ? entryDate : ''),
+          meta: markerMeta(marker.value, marker.unit, isIsoDate(entryDate) ? entryDate : '', locale),
         });
       }
     }
@@ -199,80 +225,126 @@ interface HubCardDef {
 }
 
 export const DesktopHubLabs: React.FC<DesktopHubProps> = ({ onOpen }) => {
-  // Хук вызывается безусловно на верхнем уровне: try/catch вокруг хука ломал бы
+  // Хуки вызываются безусловно на верхнем уровне: try/catch вокруг хука ломал бы
   // порядок хуков при исключении. Глушим только чтение данных из снимка.
   const linked = useDataLink();
-  let labsInput: unknown = [];
-  try {
-    labsInput = linked?.labs ?? [];
-  } catch {
-    labsInput = [];
-  }
+  const locale = useLocale();
+  const [, setReloadTick] = React.useState(0);
+  const reload = () => setReloadTick((tick) => tick + 1);
 
-  let details: LabsHubDetails;
+  let loadError = false;
+  let details: LabsHubDetails = { data: EMPTY_LABS_DATA, deviations: [] };
   try {
-    details = readLabsHubDetails(labsInput);
+    details = readLabsHubDetails(linked?.labs ?? [], locale);
   } catch {
     details = { data: EMPTY_LABS_DATA, deviations: [] };
+    loadError = true;
   }
   const { data, deviations } = details;
 
+  const title = pick(locale, 'Лаборатория', 'Laboratory');
+  const diaryTitle = pick(locale, 'Дневник анализов', 'Lab diary');
+  const deviationsTitle = pick(locale, 'Последние отклонения', 'Latest deviations');
+
   const chips = [
-    { id: 'markers', text: ruCount(data.markers, RU_MARKERS) },
-    { id: 'abnormal', text: ruCount(data.abnormal, RU_DEVIATIONS) },
-    { id: 'last', text: data.lastDate ? `последний забор: ${formatIsoDate(data.lastDate)}` : 'нет заборов' },
+    { id: 'markers', text: markersLabel(locale, data.markers) },
+    { id: 'abnormal', text: deviationsLabel(locale, data.abnormal) },
+    {
+      id: 'last',
+      text: data.lastDate
+        ? pick(
+            locale,
+            `последний забор: ${formatIsoDate(data.lastDate, locale)}`,
+            `last draw: ${formatIsoDate(data.lastDate, locale)}`,
+          )
+        : pick(locale, 'нет заборов', 'no draws'),
+    },
   ];
 
   const cards: HubCardDef[] = [
     {
       id: 'diary',
       icon: 'journal',
-      title: 'Дневник и архив',
-      text: 'Заборы по датам, история значений и архив бланков.',
-      meta: data.entries > 0 ? ruCount(data.entries, RU_ENTRIES) : 'записей пока нет',
+      title: pick(locale, 'Дневник и архив', 'Diary & archive'),
+      text: pick(
+        locale,
+        'Заборы по датам, история значений и архив бланков.',
+        'Lab draws by date, value history and archived forms.',
+      ),
+      meta: data.entries > 0 ? entriesLabel(locale, data.entries) : pick(locale, 'записей пока нет', 'no entries yet'),
       span: 'wide',
     },
     {
       id: 'overview',
       icon: 'labs',
-      title: 'Анализы · обзор',
-      text: 'Ключевые биомаркеры, нормы и интерпретация последнего забора.',
-      meta: data.markers > 0 ? `маркеров: ${data.markers} · отклонений: ${data.abnormal}` : 'нет данных',
+      title: pick(locale, 'Анализы · обзор', 'Labs · overview'),
+      text: pick(
+        locale,
+        'Ключевые биомаркеры, нормы и интерпретация последнего забора.',
+        'Key biomarkers, reference ranges and interpretation of the latest draw.',
+      ),
+      meta:
+        data.markers > 0
+          ? pick(
+              locale,
+              `маркеров: ${data.markers} · отклонений: ${data.abnormal}`,
+              `markers: ${data.markers} · deviations: ${data.abnormal}`,
+            )
+          : pick(locale, 'нет данных', 'no data'),
     },
     {
       id: 'trends',
       icon: 'health',
-      title: 'Тренды',
-      text: 'Динамика маркеров на графиках за выбранный период.',
-      meta: data.markers > 0 ? `маркеров: ${data.markers}` : 'нет данных для графика',
+      title: pick(locale, 'Тренды', 'Trends'),
+      text: pick(
+        locale,
+        'Динамика маркеров на графиках за выбранный период.',
+        'Marker dynamics charts for the selected period.',
+      ),
+      meta:
+        data.markers > 0
+          ? pick(locale, `маркеров: ${data.markers}`, `markers: ${data.markers}`)
+          : pick(locale, 'нет данных для графика', 'no data for chart'),
     },
     {
       id: 'catalog',
       icon: 'articles',
-      title: 'Каталог маркеров',
-      text: 'Справочник биомаркеров, единиц измерения и референсных норм.',
-      meta: 'нормы и единицы',
+      title: pick(locale, 'Каталог маркеров', 'Marker catalog'),
+      text: pick(
+        locale,
+        'Справочник биомаркеров, единиц измерения и референсных норм.',
+        'Reference guide to biomarkers, units and reference ranges.',
+      ),
+      meta: pick(locale, 'нормы и единицы', 'ranges and units'),
     },
     {
       id: 'risks',
       icon: 'risks',
-      title: 'Риски и индексы',
-      text: 'Расчётные индексы и риски по лабораторным показателям.',
-      meta: 'индексы и интерпретации',
+      title: pick(locale, 'Риски и индексы', 'Risks & indices'),
+      text: pick(
+        locale,
+        'Расчётные индексы и риски по лабораторным показателям.',
+        'Calculated indices and risks from lab markers.',
+      ),
+      meta: pick(locale, 'индексы и интерпретации', 'indices and interpretation'),
       span: 'half',
     },
     {
       id: 'reports',
       icon: 'reports',
-      title: 'Отчёты',
-      text: 'Сводный отчёт по дневнику и маркерам для печати и экспорта.',
-      meta: 'сводка по анализам',
+      title: pick(locale, 'Отчёты', 'Reports'),
+      text: pick(
+        locale,
+        'Сводный отчёт по дневнику и маркерам для печати и экспорта.',
+        'Summary report on diary and markers for print and export.',
+      ),
+      meta: pick(locale, 'сводка по анализам', 'lab summary'),
       span: 'half',
     },
   ];
 
-  const open = (subTab: string, title?: string) => {
-    onOpen(title ? { tab: 'labs', subTab, title } : { tab: 'labs', subTab });
+  const open = (subTab: string, routeTitle?: string) => {
+    onOpen(routeTitle ? { tab: 'labs', subTab, title: routeTitle } : { tab: 'labs', subTab });
   };
 
   const cardClassName = (card: HubCardDef) => {
@@ -284,86 +356,111 @@ export const DesktopHubLabs: React.FC<DesktopHubProps> = ({ onOpen }) => {
 
   return (
     <section className="d-hub" data-desktop-hub="labs" aria-labelledby="d-hub-labs-title">
-      <header className="d-page-header">
-        <div className="d-page-header-text">
-          <div className="d-page-eyebrow">АНАЛИЗЫ</div>
-          <h1 className="d-page-title" id="d-hub-labs-title">
-            Лаборатория
-          </h1>
-          <p className="d-page-sub">Биомаркеры, дневник заборов, тренды и отчёты в одном месте.</p>
-          <div className="d-page-meta">
-            {chips.map((chip) => (
-              <span className="d-chip" data-chip={chip.id} key={`labs-chip-${chip.id}`}>
-                {chip.text}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="d-page-actions">
-          <button type="button" className="d-btn d-btn-primary" onClick={() => open('diary', 'Дневник анализов')}>
-            Добавить анализы
-          </button>
-          <button type="button" className="d-btn" onClick={() => open('trends')}>
-            Тренды
-          </button>
-        </div>
-      </header>
-      <div className="d-hub-grid">
-        {cards.map((card, index) => (
-          <React.Fragment key={card.id}>
-            <button type="button" className={cardClassName(card)} data-hub-card={card.id} onClick={() => open(card.id)}>
-              <span className="d-hub-card-icon">
-                <DesktopIcon name={card.icon} size={22} />
-              </span>
-              <span className="d-hub-card-body">
-                <span className="d-hub-card-title">{card.title}</span>
-                <span className="d-hub-card-text">{card.text}</span>
-                <span className="d-hub-card-meta">{card.meta}</span>
-              </span>
-              <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
-            </button>
-            {index === 0 ? (
-              <aside
-                className="d-hub-card d-hub-card--summary"
-                data-hub-summary="labs"
-                aria-label="Последние отклонения"
-              >
-                <div className="d-hub-summary-head">
-                  <span className="d-hub-summary-title">Последние отклонения</span>
-                  <span className="d-hub-summary-badge">{ruCount(data.markers, RU_MARKERS)}</span>
-                </div>
-                <div className="d-hub-summary-body">
-                  {deviations.length > 0 ? (
-                    <ul className="d-hub-list">
-                      {deviations.map((deviation, deviationIndex) => (
-                        <li className="d-hub-list-row" key={`labs-deviation-${deviationIndex}`}>
-                          <span className="d-hub-list-title">{deviation.title}</span>
-                          <span className="d-hub-list-meta">{deviation.meta}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="d-hub-summary-empty">Отклонений нет или данные не загружены</p>
-                  )}
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">Маркеров</span>
-                    <span className="d-hub-metric-value">{data.markers}</span>
-                  </div>
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">Отклонений</span>
-                    <span className="d-hub-metric-value">{data.abnormal}</span>
-                  </div>
-                </div>
-                <div className="d-hub-summary-foot">
-                  <button type="button" className="d-btn d-btn-ghost" onClick={() => open('diary', 'Дневник анализов')}>
-                    Дневник анализов
-                  </button>
-                </div>
-              </aside>
-            ) : null}
-          </React.Fragment>
+      <span id="d-hub-labs-title" hidden>
+        {title}
+      </span>
+      <DesktopPageHeader
+        eyebrow={pick(locale, 'АНАЛИЗЫ', 'LABS')}
+        title={title}
+        subtitle={pick(
+          locale,
+          'Биомаркеры, дневник заборов, тренды и отчёты в одном месте.',
+          'Biomarkers, lab diary, trends and reports in one place.',
+        )}
+        meta={chips.map((chip) => (
+          <span className="d-chip" data-chip={chip.id} key={`labs-chip-${chip.id}`}>
+            {chip.text}
+          </span>
         ))}
-      </div>
+        actions={
+          <>
+            <button type="button" className="d-btn d-btn-primary" onClick={() => open('diary', diaryTitle)}>
+              {pick(locale, 'Добавить анализы', 'Add lab results')}
+            </button>
+            <button type="button" className="d-btn" onClick={() => open('trends')}>
+              {pick(locale, 'Тренды', 'Trends')}
+            </button>
+          </>
+        }
+      />
+      {loadError ? (
+        <DesktopErrorState
+          title={pick(locale, 'Не удалось загрузить анализы', "Couldn't load labs")}
+          text={pick(
+            locale,
+            'Не получилось прочитать дневник анализов или снимок данных. Попробуйте ещё раз.',
+            "Couldn't read the lab diary or data snapshot. Please try again.",
+          )}
+          onRetry={reload}
+          retryLabel={pick(locale, 'Повторить', 'Retry')}
+        />
+      ) : (
+        <div className="d-hub-grid">
+          {cards.map((card, index) => (
+            <React.Fragment key={card.id}>
+              <button
+                type="button"
+                className={cardClassName(card)}
+                data-hub-card={card.id}
+                onClick={() => open(card.id)}
+              >
+                <span className="d-hub-card-icon">
+                  <DesktopIcon name={card.icon} size={22} />
+                </span>
+                <span className="d-hub-card-body">
+                  <span className="d-hub-card-title">{card.title}</span>
+                  <span className="d-hub-card-text">{card.text}</span>
+                  <span className="d-hub-card-meta">{card.meta}</span>
+                </span>
+                <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
+              </button>
+              {index === 0 ? (
+                <aside className="d-hub-card d-hub-card--summary" data-hub-summary="labs" aria-label={deviationsTitle}>
+                  <div className="d-hub-summary-head">
+                    <span className="d-hub-summary-title">{deviationsTitle}</span>
+                    <span className="d-hub-summary-badge">{markersLabel(locale, data.markers)}</span>
+                  </div>
+                  <div className="d-hub-summary-body">
+                    {deviations.length > 0 ? (
+                      <ul className="d-hub-list">
+                        {deviations.map((deviation, deviationIndex) => (
+                          <li className="d-hub-list-row" key={`labs-deviation-${deviationIndex}`}>
+                            <span className="d-hub-list-title">{deviation.title}</span>
+                            <span className="d-hub-list-meta">{deviation.meta}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <DesktopEmptyState
+                        className="d-hub-summary-empty"
+                        icon={<DesktopIcon name="labs" size={20} />}
+                        title={pick(
+                          locale,
+                          'Отклонений нет или данные не загружены',
+                          'No deviations or data not loaded',
+                        )}
+                      />
+                    )}
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">{pick(locale, 'Маркеров', 'Markers')}</span>
+                      <span className="d-hub-metric-value">{data.markers}</span>
+                    </div>
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">{pick(locale, 'Отклонений', 'Deviations')}</span>
+                      <span className="d-hub-metric-value">{data.abnormal}</span>
+                    </div>
+                  </div>
+                  <div className="d-hub-summary-foot">
+                    <button type="button" className="d-btn d-btn-ghost" onClick={() => open('diary', diaryTitle)}>
+                      {diaryTitle}
+                    </button>
+                  </div>
+                </aside>
+              ) : null}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
     </section>
   );
 };

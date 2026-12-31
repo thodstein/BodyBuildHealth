@@ -16,13 +16,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { desktopInfoSync } from '../../core/desktop-bridge';
 import {
   setDesktopPrefs,
+  setDesktopThemeMode,
+  setDesktopUiScale,
   useDesktopPrefs,
   type DesktopDensity,
   type DesktopGlass,
   type DesktopMotion,
   type DesktopTheme,
+  type DesktopUiScale,
 } from '../../core/desktop-prefs';
-import { pick, useLocale, type Locale } from '../../data/interactions-labels';
+import { pick, setLocale, useLocale, type Locale } from '../../data/interactions-labels';
 import { DesktopIcon, type DesktopIconName } from './DesktopIcons';
 import { DesktopSecurityCard } from './DesktopSecurityCard';
 import { DesktopUpdateCard } from './DesktopUpdateCard';
@@ -58,12 +61,12 @@ const PANEL_ID = 'd-settings-panel';
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-interface SegOption<T extends string> {
+interface SegOption<T extends string | number> {
   value: T;
   label: string;
 }
 
-interface SegRowProps<T extends string> {
+interface SegRowProps<T extends string | number> {
   name: string;
   label: string;
   hint: string;
@@ -73,7 +76,15 @@ interface SegRowProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-function SegRow<T extends string>({ name, label, hint, groupLabel, options, value, onChange }: SegRowProps<T>) {
+function SegRow<T extends string | number>({
+  name,
+  label,
+  hint,
+  groupLabel,
+  options,
+  value,
+  onChange,
+}: SegRowProps<T>) {
   return (
     <div className="d-settings-row" data-settings-row={name}>
       <div className="d-settings-row-label">
@@ -103,21 +114,28 @@ function SegRow<T extends string>({ name, label, hint, groupLabel, options, valu
   );
 }
 
+type ThemeChoice = DesktopTheme | 'system';
+
 const AppearanceSection: React.FC<{ locale: Locale; onOpenShortcuts?: () => void }> = ({ locale, onOpenShortcuts }) => {
   const prefs = useDesktopPrefs();
+  const themeValue: ThemeChoice = prefs.themeMode === 'system' ? 'system' : prefs.theme;
   return (
     <div className="d-settings-section" data-settings-section="appearance">
-      <SegRow<DesktopTheme>
+      <SegRow<ThemeChoice>
         name="theme"
         label={pick(locale, 'Тема', 'Theme')}
         hint={pick(locale, 'Цветовая схема интерфейса', 'Interface color scheme')}
         groupLabel={pick(locale, 'Тема', 'Theme')}
-        value={prefs.theme}
-        onChange={(theme) => setDesktopPrefs({ theme })}
+        value={themeValue}
+        onChange={(theme) => {
+          if (theme === 'system') setDesktopThemeMode('system');
+          else setDesktopPrefs({ theme });
+        }}
         options={[
           { value: 'dark', label: pick(locale, 'Тёмная', 'Dark') },
           { value: 'light', label: pick(locale, 'Светлая', 'Light') },
           { value: 'amoled', label: 'AMOLED' },
+          { value: 'system', label: pick(locale, 'Системная', 'System') },
         ]}
       />
       <SegRow<DesktopDensity>
@@ -163,6 +181,32 @@ const AppearanceSection: React.FC<{ locale: Locale; onOpenShortcuts?: () => void
         options={[
           { value: 'full', label: pick(locale, 'Полные', 'Full') },
           { value: 'reduced', label: pick(locale, 'Уменьшенные', 'Reduced') },
+        ]}
+      />
+      <SegRow<DesktopUiScale>
+        name="uiScale"
+        label={pick(locale, 'Масштаб интерфейса', 'Interface scale')}
+        hint={pick(locale, 'Масштаб окна: 100, 110, 125 или 150%', 'Window zoom: 100, 110, 125 or 150%')}
+        groupLabel={pick(locale, 'Масштаб интерфейса', 'Interface scale')}
+        value={prefs.uiScale}
+        onChange={(scale) => setDesktopUiScale(scale)}
+        options={[
+          { value: 100, label: '100%' },
+          { value: 110, label: '110%' },
+          { value: 125, label: '125%' },
+          { value: 150, label: '150%' },
+        ]}
+      />
+      <SegRow<Locale>
+        name="language"
+        label={pick(locale, 'Язык', 'Language')}
+        hint={pick(locale, 'Язык интерфейса', 'Interface language')}
+        groupLabel={pick(locale, 'Язык', 'Language')}
+        value={locale}
+        onChange={(next) => setLocale(next === 'en' ? 'en' : 'ru')}
+        options={[
+          { value: 'ru', label: 'Русский' },
+          { value: 'en', label: 'English' },
         ]}
       />
       <div className="d-settings-row" data-settings-row="shortcuts">

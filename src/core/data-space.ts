@@ -119,6 +119,21 @@ const DEVICE_LEVEL_KEYS: ReadonlySet<string> = new Set([
   'he_desktop_glass_v1',
   'he_desktop_motion_v1',
   'he_desktop_workspace_v1',
+  // Windows-версия v3: недавние команды, пресеты раскладок, раскладка «Пульта»,
+  // карта клавиш, онбординг, «что нового», масштаб интерфейса, режим темы,
+  // ширина/группы сайдбара и вертикальные вкладки — настройки окна устройства,
+  // а не атлета. Иначе переключение пространства сбрасывало бы вид оболочки.
+  'he_desktop_recent_commands_v1',
+  'he_desktop_workspaces_v1',
+  'he_desktop_home_layout_v1',
+  'he_desktop_keybindings_v1',
+  'he_desktop_onboarding_v1',
+  'he_desktop_whats_new_seen_v1',
+  'he_desktop_ui_scale_v1',
+  'he_desktop_theme_mode_v1',
+  'he_desktop_sidebar_width_v1',
+  'he_desktop_sidebar_groups_v1',
+  'he_desktop_vertical_tabs_v1',
 ]);
 
 export interface DataSpaceRecord {

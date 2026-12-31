@@ -13,8 +13,8 @@
 html.app-desktop {
   /* --- Layout --- */
   --d-chrome-h: 48px;
-  --d-nav-w: 244px;
-  --d-nav-rail-w: 68px;
+  --d-nav-w: 256px;
+  --d-nav-rail-w: 56px;
   --d-content-max: 1240px;
   --d-content-wide: 1320px;
   --d-pad-x: 36px;

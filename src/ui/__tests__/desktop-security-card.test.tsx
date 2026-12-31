@@ -20,6 +20,7 @@ vi.mock('../../core/app-platform', () => platformMocks);
 vi.mock('../../core/native-bridge', () => bridgeMocks);
 
 import { DesktopSecurityCard } from '../desktop/DesktopSecurityCard';
+import { setLocale } from '../../data/interactions-labels';
 import {
   isDesktopLockEnabled,
   loadDesktopLock,
@@ -31,6 +32,7 @@ import {
 } from '../../core/desktop-lock';
 
 beforeEach(() => {
+  setLocale('ru');
   try {
     localStorage.clear();
   } catch {
@@ -46,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   resetDesktopPinThrottle();
+  setLocale('ru');
   try {
     localStorage.clear();
   } catch {
@@ -303,5 +306,51 @@ describe('DesktopSecurityCard: Windows Hello', () => {
     expect(loadDesktopLock().hello).toBe(false);
     expect(isDesktopLockEnabled()).toBe(true);
     expect((await verifyDesktopPin('1234')).ok).toBe(true);
+  });
+});
+
+describe('DesktopSecurityCard: EN', () => {
+  it('английские подписи без кириллицы: статус, форма смены PIN, select, Hello и ошибка', async () => {
+    setLocale('en');
+    await setDesktopPin('1234');
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: not connected'));
+    expect(container.querySelector('[data-desktop="security-card"]')?.getAttribute('aria-label')).toBe('App lock');
+    expect(statusText(container)).toContain('Lock enabled');
+    expect(statusText(container)).toContain('PIN: set');
+
+    expect(screen.getByRole('button', { name: 'Change PIN' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Disable lock' })).toBeTruthy();
+    expect(screen.getByLabelText('Auto-lock on inactivity')).toBeTruthy();
+    const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
+      'Off',
+      'After 5 minutes',
+      'After 15 minutes',
+      'After 30 minutes',
+      'After 1 hour',
+    ]);
+    expect(screen.getByRole('button', { name: 'Connect Windows Hello' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change PIN' }));
+    expect(screen.getByLabelText('Current PIN')).toBeTruthy();
+    expect(screen.getByLabelText('New PIN (4–8 digits)')).toBeTruthy();
+    expect(screen.getByLabelText('Confirm PIN')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save PIN' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('New PIN (4–8 digits)'), { target: { value: '2468' } });
+    fireEvent.change(screen.getByLabelText('Confirm PIN'), { target: { value: '2469' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save PIN' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('PIN and confirmation do not match.');
+
+    const cyrillic = /[А-Яа-яЁё]/;
+    expect(container.textContent).not.toMatch(cyrillic);
+    for (const el of Array.from(container.querySelectorAll('[aria-label], [title], [placeholder]'))) {
+      for (const name of ['aria-label', 'title', 'placeholder']) {
+        const value = el.getAttribute(name);
+        if (value) expect(value).not.toMatch(cyrillic);
+      }
+    }
   });
 });

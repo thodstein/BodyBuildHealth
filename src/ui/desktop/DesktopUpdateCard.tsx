@@ -22,6 +22,7 @@ import {
   type DesktopUpdateRollbackState,
   type DesktopUpdateStatus,
 } from '../../core/desktop-bridge';
+import { pick, useLocale, type Locale } from '../../data/interactions-labels';
 import {
   desktopUpdateErrorText,
   desktopUpdateHistoryLine,
@@ -30,8 +31,11 @@ import {
   desktopUpdateSignatureNote,
 } from './update-text';
 
-const NOTE_TEXT =
+const NOTE_TEXT_RU =
   'Обновления обязательны: приложение автоматически скачивает проверенный установщик и ставит его при выходе (кнопка перезапускает сразу). Установщик установленной версии сохраняется в папке данных (updates) как копия для ручного отката. SmartScreen: без Authenticode-сертификата Windows может показать предупреждение при ручном запуске установщика; целостность и журнал обновлений — в userData (update-history.json).';
+
+const NOTE_TEXT_EN =
+  'Updates are mandatory: the app automatically downloads the verified installer and installs it on exit (the restart button installs immediately). The installer of the installed version is kept in the data folder (updates) as a copy for manual rollback. SmartScreen: without an Authenticode certificate Windows may warn when the installer is launched manually; integrity and the update log live in userData (update-history.json).';
 
 const cardStyle: React.CSSProperties = {
   background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
@@ -97,39 +101,50 @@ function buttonStyle(tone: 'primary' | 'ghost'): React.CSSProperties {
   };
 }
 
-function updateStatusText(status: DesktopUpdateStatus | null): string {
-  if (!status) return 'Проверяем обновления…';
+function updateStatusText(status: DesktopUpdateStatus | null, locale: Locale): string {
+  const checking = pick(locale, 'Проверяем обновления…', 'Checking for updates…');
+  if (!status) return checking;
   const latest = String(status.latestVersion || '').trim();
   const current = String(status.currentVersion || '').trim();
   switch (status.phase) {
     case 'idle':
     case 'checking':
-      return 'Проверяем обновления…';
+      return checking;
     case 'up-to-date': {
       const version = current || latest;
-      return version ? `Установлена последняя версия ${version}` : 'Установлена последняя версия';
+      return version
+        ? pick(locale, `Установлена последняя версия ${version}`, `Latest version ${version} is installed`)
+        : pick(locale, 'Установлена последняя версия', 'Latest version is installed');
     }
     case 'available':
-      return latest ? `Доступно обновление ${latest}` : 'Доступно обновление';
+      return latest
+        ? pick(locale, `Доступно обновление ${latest}`, `Update ${latest} is available`)
+        : pick(locale, 'Доступно обновление', 'Update available');
     case 'downloading': {
       const pct = desktopUpdatePercent(status.percent);
-      return latest ? `Скачивание обновления ${latest}… ${pct}%` : `Скачивание обновления… ${pct}%`;
+      return latest
+        ? pick(locale, `Скачивание обновления ${latest}… ${pct}%`, `Downloading update ${latest}… ${pct}%`)
+        : pick(locale, `Скачивание обновления… ${pct}%`, `Downloading update… ${pct}%`);
     }
     case 'verifying':
-      return 'Проверка целостности и подписи…';
+      return pick(locale, 'Проверка целостности и подписи…', 'Verifying integrity and signature…');
     case 'ready':
-      return latest ? `Обновление ${latest} готово к установке` : 'Обновление готово к установке';
+      return latest
+        ? pick(locale, `Обновление ${latest} готово к установке`, `Update ${latest} is ready to install`)
+        : pick(locale, 'Обновление готово к установке', 'Update is ready to install');
     case 'installing':
-      return 'Установка…';
+      return pick(locale, 'Установка…', 'Installing…');
     case 'error':
-      return desktopUpdateErrorText(status.errorCode || '', status.error || '', false);
+      return desktopUpdateErrorText(status.errorCode || '', status.error || '', locale === 'en');
     default:
-      return 'Проверяем обновления…';
+      return checking;
   }
 }
 
 export function DesktopUpdateCard() {
   const desktop = isDesktopApp();
+  const locale = useLocale();
+  const en = locale === 'en';
   const [status, setStatus] = useState<DesktopUpdateStatus | null>(null);
   const [history, setHistory] = useState<DesktopUpdateHistoryEvent[]>([]);
   const [rollbackState, setRollbackState] = useState<DesktopUpdateRollbackState | null>(null);
@@ -214,11 +229,12 @@ export function DesktopUpdateCard() {
   const phase = status?.phase ?? 'idle';
   const currentVersion = String(status?.currentVersion || '').trim();
   const pct = desktopUpdatePercent(status?.percent ?? 0);
-  const statusText = updateStatusText(status);
-  const signatureNote = phase === 'ready' && status ? desktopUpdateSignatureNote(status, false) : '';
+  const statusText = updateStatusText(status, locale);
+  const signatureNote = phase === 'ready' && status ? desktopUpdateSignatureNote(status, en) : '';
   const checkDisabled =
     checkBusy || phase === 'checking' || phase === 'downloading' || phase === 'verifying' || phase === 'installing';
-  const checkLabel = phase === 'error' ? 'Повторить' : 'Проверить обновления';
+  const checkLabel =
+    phase === 'error' ? pick(locale, 'Повторить', 'Retry') : pick(locale, 'Проверить обновления', 'Check for updates');
   const canRestart = phase === 'ready' || status?.canRestart === true;
 
   const handleCheck = async () => {
@@ -229,7 +245,15 @@ export function DesktopUpdateCard() {
       const next = await desktopCheckUpdate();
       if (aliveRef.current && next && typeof next === 'object') setStatus(next);
     } catch {
-      if (aliveRef.current) setActionError('Не удалось проверить обновления. Попробуйте ещё раз.');
+      if (aliveRef.current) {
+        setActionError(
+          pick(
+            locale,
+            'Не удалось проверить обновления. Попробуйте ещё раз.',
+            'Could not check for updates. Please try again.',
+          ),
+        );
+      }
     } finally {
       if (aliveRef.current) setCheckBusy(false);
     }
@@ -243,10 +267,10 @@ export function DesktopUpdateCard() {
       const res = await desktopInstallUpdate();
       if (!res || res.ok !== true) {
         const detail = res && typeof res.error === 'string' ? res.error.trim() : '';
-        if (aliveRef.current) setActionError(detail || desktopUpdateErrorText('install', '', false));
+        if (aliveRef.current) setActionError(detail || desktopUpdateErrorText('install', '', en));
       }
     } catch {
-      if (aliveRef.current) setActionError(desktopUpdateErrorText('install', '', false));
+      if (aliveRef.current) setActionError(desktopUpdateErrorText('install', '', en));
     } finally {
       if (aliveRef.current) setInstallBusy(false);
     }
@@ -260,10 +284,27 @@ export function DesktopUpdateCard() {
       const res = await desktopInstallRollback();
       if (!res || res.ok !== true) {
         const detail = res && typeof res.error === 'string' ? res.error.trim() : '';
-        if (aliveRef.current) setActionError(detail || 'Не удалось запустить откат на предыдущую версию.');
+        if (aliveRef.current) {
+          setActionError(
+            detail ||
+              pick(
+                locale,
+                'Не удалось запустить откат на предыдущую версию.',
+                'Could not start rollback to the previous version.',
+              ),
+          );
+        }
       }
     } catch {
-      if (aliveRef.current) setActionError('Не удалось запустить откат на предыдущую версию.');
+      if (aliveRef.current) {
+        setActionError(
+          pick(
+            locale,
+            'Не удалось запустить откат на предыдущую версию.',
+            'Could not start rollback to the previous version.',
+          ),
+        );
+      }
     } finally {
       if (aliveRef.current) setRollbackBusy(false);
     }
@@ -289,13 +330,19 @@ export function DesktopUpdateCard() {
     >
       <div>
         <h3 id="desktop-update-card-title" style={titleStyle}>
-          Обновления (Windows)
+          {pick(locale, 'Обновления (Windows)', 'Updates (Windows)')}
         </h3>
-        <p style={subtitleStyle}>Автоматическая проверка и загрузка · установка при выходе</p>
+        <p style={subtitleStyle}>
+          {pick(
+            locale,
+            'Автоматическая проверка и загрузка · установка при выходе',
+            'Automatic check and download · install on exit',
+          )}
+        </p>
       </div>
 
       <div data-desktop="update-current" style={metaStyle}>
-        {`Текущая версия: ${currentVersion || '—'}`}
+        {`${pick(locale, 'Текущая версия', 'Current version')}: ${currentVersion || '—'}`}
       </div>
 
       <div
@@ -313,7 +360,7 @@ export function DesktopUpdateCard() {
       {phase === 'downloading' ? (
         <div
           role="progressbar"
-          aria-label="Прогресс скачивания обновления"
+          aria-label={pick(locale, 'Прогресс скачивания обновления', 'Update download progress')}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
@@ -345,11 +392,21 @@ export function DesktopUpdateCard() {
       {rollbackInfo || heldVersion ? (
         <div data-desktop="update-rollback" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }}>
           {rollbackInfo ? (
-            <div style={metaStyle}>{`Сохранён установщик предыдущей версии ${rollbackInfo.version} (для отката).`}</div>
+            <div style={metaStyle}>
+              {pick(
+                locale,
+                `Сохранён установщик предыдущей версии ${rollbackInfo.version} (для отката).`,
+                `The previous version installer ${rollbackInfo.version} is kept (for rollback).`,
+              )}
+            </div>
           ) : null}
           {heldVersion && heldVersion !== currentVersion ? (
             <div data-desktop="update-rollback-hold" style={metaStyle}>
-              {`Автообновление на ${heldVersion} приостановлено после отката; выход новой версии или «Проверить обновления» возобновят обновления.`}
+              {pick(
+                locale,
+                `Автообновление на ${heldVersion} приостановлено после отката; выход новой версии или «Проверить обновления» возобновят обновления.`,
+                `Auto-update to ${heldVersion} is paused after rollback; a new release or "Check for updates" will resume updates.`,
+              )}
             </div>
           ) : null}
           {rollbackInfo ? (
@@ -357,7 +414,11 @@ export function DesktopUpdateCard() {
               <button
                 type="button"
                 data-testid="desktop-update-rollback"
-                aria-label={`Установить предыдущую версию ${rollbackInfo.version}`}
+                aria-label={pick(
+                  locale,
+                  `Установить предыдущую версию ${rollbackInfo.version}`,
+                  `Install previous version ${rollbackInfo.version}`,
+                )}
                 disabled={rollbackDisabled}
                 onClick={() => void handleRollback()}
                 style={{
@@ -366,7 +427,9 @@ export function DesktopUpdateCard() {
                   cursor: rollbackDisabled ? 'default' : 'pointer',
                 }}
               >
-                {rollbackBusy ? 'Запускаем откат…' : `Откатить к ${rollbackInfo.version}`}
+                {rollbackBusy
+                  ? pick(locale, 'Запускаем откат…', 'Starting rollback…')
+                  : pick(locale, `Откатить к ${rollbackInfo.version}`, `Roll back to ${rollbackInfo.version}`)}
               </button>
             </div>
           ) : null}
@@ -375,7 +438,7 @@ export function DesktopUpdateCard() {
 
       {history.length > 0 ? (
         <div data-desktop="update-history" style={{ marginTop: 2 }}>
-          <div style={{ ...metaStyle, fontWeight: 700 }}>История обновлений</div>
+          <div style={{ ...metaStyle, fontWeight: 700 }}>{pick(locale, 'История обновлений', 'Update history')}</div>
           <ul
             style={{
               listStyle: 'none',
@@ -388,7 +451,7 @@ export function DesktopUpdateCard() {
           >
             {history.slice(0, 5).map((ev, index) => (
               <li key={`${ev.at}-${ev.phase}-${index}`} data-desktop="update-history-item" style={metaStyle}>
-                {`${desktopUpdateHistoryTime(ev.at)} · ${desktopUpdateHistoryLine(ev, false)}`}
+                {`${desktopUpdateHistoryTime(ev.at)} · ${desktopUpdateHistoryLine(ev, en)}`}
               </li>
             ))}
           </ul>
@@ -400,7 +463,7 @@ export function DesktopUpdateCard() {
           <button
             type="button"
             data-testid="desktop-update-restart"
-            aria-label="Перезапустить и обновить"
+            aria-label={pick(locale, 'Перезапустить и обновить', 'Restart and update')}
             disabled={installBusy}
             onClick={() => void handleInstall()}
             style={{
@@ -409,7 +472,9 @@ export function DesktopUpdateCard() {
               cursor: installBusy ? 'default' : 'pointer',
             }}
           >
-            {installBusy ? 'Перезапускаем…' : 'Перезапустить и обновить'}
+            {installBusy
+              ? pick(locale, 'Перезапускаем…', 'Restarting…')
+              : pick(locale, 'Перезапустить и обновить', 'Restart and update')}
           </button>
         ) : null}
         <button
@@ -424,11 +489,11 @@ export function DesktopUpdateCard() {
             cursor: checkDisabled ? 'default' : 'pointer',
           }}
         >
-          {checkBusy && phase !== 'error' ? 'Проверяем…' : checkLabel}
+          {checkBusy && phase !== 'error' ? pick(locale, 'Проверяем…', 'Checking…') : checkLabel}
         </button>
       </div>
 
-      <p style={noteStyle}>{NOTE_TEXT}</p>
+      <p style={noteStyle}>{pick(locale, NOTE_TEXT_RU, NOTE_TEXT_EN)}</p>
     </section>
   );
 }

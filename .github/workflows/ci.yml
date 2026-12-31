@@ -32,6 +32,12 @@ jobs:
           npm run verify:apk-ci
           npm run verify:windows-ci
           npm run verify:ios-ci
+      - name: Guard crate tests (he-verify)
+        run: cargo test --manifest-path tools/he-verify/Cargo.toml --quiet
+      - name: Desktop (Windows) UI tests
+        run: npx vitest run src/ui/__tests__/desktop- src/ui/__tests__/app-desktop- src/core/__tests__/desktop-
+        env:
+          NODE_OPTIONS: '--max-old-space-size=2048'
       - name: Run BB-Auto PRO regression tests
         run: |
           npx vitest run \

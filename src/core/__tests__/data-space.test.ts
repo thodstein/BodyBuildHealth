@@ -91,6 +91,18 @@ describe('классификация ключей', () => {
       'he_desktop_glass_v1',
       'he_desktop_motion_v1',
       'he_desktop_workspace_v1',
+      // Windows v3: команды/раскладки/клавиши/масштаб/режим темы/сайдбар — свойства ПК
+      'he_desktop_recent_commands_v1',
+      'he_desktop_workspaces_v1',
+      'he_desktop_home_layout_v1',
+      'he_desktop_keybindings_v1',
+      'he_desktop_onboarding_v1',
+      'he_desktop_whats_new_seen_v1',
+      'he_desktop_ui_scale_v1',
+      'he_desktop_theme_mode_v1',
+      'he_desktop_sidebar_width_v1',
+      'he_desktop_sidebar_groups_v1',
+      'he_desktop_vertical_tabs_v1',
       // Напоминания протоколов/студий/единоборств — локальные будильники устройства
       'he_protocol_reminders_v1',
       'he_protocol_reminder_ids_v1',
@@ -154,8 +166,40 @@ describe('преобразование ключей', () => {
       'he_studio_reminders_v1',
       'he_studio_reminder_ids_v1',
       'he_combat_reminder_ids_v1',
+      'he_desktop_recent_commands_v1',
+      'he_desktop_workspaces_v1',
+      'he_desktop_home_layout_v1',
+      'he_desktop_keybindings_v1',
+      'he_desktop_onboarding_v1',
+      'he_desktop_whats_new_seen_v1',
+      'he_desktop_ui_scale_v1',
+      'he_desktop_theme_mode_v1',
+      'he_desktop_sidebar_width_v1',
+      'he_desktop_sidebar_groups_v1',
+      'he_desktop_vertical_tabs_v1',
     ]) {
       expect(toPhysicalKey(sid, k), k).toBe(k);
+    }
+  });
+
+  it('Windows v3: ключи команд/раскладок/настроек окна — данные устройства', () => {
+    const sid = athleteSpaceId('a1');
+    for (const k of [
+      'he_desktop_recent_commands_v1',
+      'he_desktop_workspaces_v1',
+      'he_desktop_home_layout_v1',
+      'he_desktop_keybindings_v1',
+      'he_desktop_onboarding_v1',
+      'he_desktop_whats_new_seen_v1',
+      'he_desktop_ui_scale_v1',
+      'he_desktop_theme_mode_v1',
+      'he_desktop_sidebar_width_v1',
+      'he_desktop_sidebar_groups_v1',
+      'he_desktop_vertical_tabs_v1',
+    ]) {
+      expect(isDeviceLevelKey(k), k).toBe(true);
+      expect(toPhysicalKey(sid, k), k).toBe(k);
+      expect(toLogicalKey(k), k).toBe(k);
     }
   });
 

@@ -16,6 +16,7 @@ const bridgeMocks = vi.hoisted(() => ({
 vi.mock('../../core/native-bridge', () => bridgeMocks);
 
 import { DesktopAppLock } from '../desktop/DesktopAppLock';
+import { setLocale } from '../../data/interactions-labels';
 import {
   loadDesktopLock,
   resetDesktopPinThrottle,
@@ -25,6 +26,7 @@ import {
 } from '../../core/desktop-lock';
 
 beforeEach(() => {
+  setLocale('ru');
   try {
     localStorage.clear();
   } catch {
@@ -39,6 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   resetDesktopPinThrottle();
+  setLocale('ru');
   try {
     localStorage.clear();
   } catch {
@@ -190,5 +193,33 @@ describe('App.tsx: интеграция desktop-замка', () => {
     expect(app).toContain('{!isNativeApp() && !appLocked && initialized && <WebOfflinePill />}');
     expect(app).toContain('<NativeAppLock onUnlocked={() => setAppLocked(false)} />');
     expect(app).toContain("if (document.visibilityState === 'visible') check();");
+  });
+});
+
+describe('DesktopAppLock: EN', () => {
+  it('английский замок без кириллицы: заголовок, placeholder, кнопка и ошибка', async () => {
+    setLocale('en');
+    await setDesktopPin('2468');
+    const onUnlocked = vi.fn();
+    render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    const dialog = screen.getByRole('alertdialog', { name: 'App locked' });
+    const input = screen.getByLabelText('PIN') as HTMLInputElement;
+    expect(input.getAttribute('placeholder')).toBe('4–8 digits');
+    expect(screen.getByRole('button', { name: 'Unlock' })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: '0000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Incorrect PIN. Attempts left: 4.');
+    expect(onUnlocked).not.toHaveBeenCalled();
+
+    const cyrillic = /[А-Яа-яЁё]/;
+    expect(dialog.textContent).not.toMatch(cyrillic);
+    for (const el of Array.from(dialog.querySelectorAll('[aria-label], [title], [placeholder]'))) {
+      for (const name of ['aria-label', 'title', 'placeholder']) {
+        const value = el.getAttribute(name);
+        if (value) expect(value).not.toMatch(cyrillic);
+      }
+    }
   });
 });

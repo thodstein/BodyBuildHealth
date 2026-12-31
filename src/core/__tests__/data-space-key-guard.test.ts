@@ -59,6 +59,17 @@ const KNOWN_DEVICE_LITERALS = new Set<string>([
   'he_desktop_glass_v1',
   'he_desktop_motion_v1',
   'he_desktop_workspace_v1',
+  'he_desktop_recent_commands_v1',
+  'he_desktop_workspaces_v1',
+  'he_desktop_home_layout_v1',
+  'he_desktop_keybindings_v1',
+  'he_desktop_onboarding_v1',
+  'he_desktop_whats_new_seen_v1',
+  'he_desktop_ui_scale_v1',
+  'he_desktop_theme_mode_v1',
+  'he_desktop_sidebar_width_v1',
+  'he_desktop_sidebar_groups_v1',
+  'he_desktop_vertical_tabs_v1',
 ]);
 
 /**

@@ -16,6 +16,7 @@ import {
   desktopSyncReminderTasks,
   type DesktopReminderTaskInfo,
 } from '../../core/desktop-bridge';
+import { pick, useLocale, type Locale } from '../../data/interactions-labels';
 
 export interface DesktopWindowsSettings {
   closeToTray: boolean;
@@ -27,21 +28,73 @@ type LoadState = 'loading' | 'ready' | 'unavailable';
 
 const DEFAULT_VALUES: DesktopWindowsSettings = { closeToTray: true, startAtLogin: false };
 
-const ROWS: { key: SettingKey; label: string; hint: string }[] = [
+const ROWS: { key: SettingKey; labelRu: string; labelEn: string; hintRu: string; hintEn: string }[] = [
   {
     key: 'closeToTray',
-    label: 'Сворачивать в трей при закрытии',
-    hint: 'Крестик прячет окно в системный трей — приложение продолжает работать.',
+    labelRu: 'Сворачивать в трей при закрытии',
+    labelEn: 'Minimize to tray on close',
+    hintRu: 'Крестик прячет окно в системный трей — приложение продолжает работать.',
+    hintEn: 'The close button hides the window to the system tray — the app keeps running.',
   },
   {
     key: 'startAtLogin',
-    label: 'Запускать при входе в Windows',
-    hint: 'Добавить приложение в автозапуск Windows.',
+    labelRu: 'Запускать при входе в Windows',
+    labelEn: 'Launch at Windows sign-in',
+    hintRu: 'Добавить приложение в автозапуск Windows.',
+    hintEn: 'Add the app to Windows startup.',
   },
 ];
 
-const SAVE_ERROR = 'Не удалось сохранить настройку. Попробуйте ещё раз.';
-const LOAD_ERROR = 'Не удалось загрузить настройки Windows-версии.';
+const SAVE_ERROR_RU = 'Не удалось сохранить настройку. Попробуйте ещё раз.';
+const SAVE_ERROR_EN = 'Could not save the setting. Please try again.';
+const LOAD_ERROR_RU = 'Не удалось загрузить настройки Windows-версии.';
+const LOAD_ERROR_EN = 'Could not load Windows version settings.';
+
+type LoadErrorCode = '' | 'save' | 'load';
+
+function reminderStatusText(info: DesktopReminderTaskInfo | null, locale: Locale): string {
+  if (!info) return '';
+  const { enabled, status } = info;
+  if (!enabled) {
+    return pick(
+      locale,
+      'Фоновые напоминания при закрытом приложении доступны в установленной версии.',
+      'Background reminders while the app is closed are available in the installed version.',
+    );
+  }
+  if (status.skipped) {
+    return pick(
+      locale,
+      'Фоновые задачи Планировщика Windows отключены в тестовом профиле.',
+      'Windows Task Scheduler background tasks are disabled in the test profile.',
+    );
+  }
+  if (status.lastSyncAt <= 0) {
+    return pick(
+      locale,
+      'Фоновые задачи Планировщика Windows ещё не синхронизированы.',
+      'Windows Task Scheduler background tasks have not been synced yet.',
+    );
+  }
+  if (!status.ok) {
+    return pick(
+      locale,
+      `Фоновые задачи не созданы${status.error ? `: ${status.error}` : ''}. Напоминания работают, пока приложение открыто; повтор синхронизации выполнится автоматически.`,
+      `Background tasks were not created${status.error ? `: ${status.error}` : ''}. Reminders work while the app is open; sync will be retried automatically.`,
+    );
+  }
+  return status.registered > 0
+    ? pick(
+        locale,
+        `Фоновые задачи Планировщика Windows: ${status.registered} (сработают и при закрытом приложении)`,
+        `Windows Task Scheduler background tasks: ${status.registered} (they run even when the app is closed)`,
+      )
+    : pick(
+        locale,
+        'Фоновые задачи Планировщика Windows: активных нет',
+        'Windows Task Scheduler background tasks: none active',
+      );
+}
 
 const cardStyle: React.CSSProperties = {
   background: 'var(--card-bg, rgba(20, 28, 44, 0.86))',
@@ -168,10 +221,11 @@ function parseSettings(raw: unknown): Partial<DesktopWindowsSettings> | null {
 }
 
 export const DesktopWindowsCard: React.FC = () => {
+  const locale = useLocale();
   const [values, setValues] = useState<DesktopWindowsSettings>(DEFAULT_VALUES);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [saving, setSaving] = useState<SettingKey | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<LoadErrorCode>('');
   const [taskInfo, setTaskInfo] = useState<DesktopReminderTaskInfo | null>(null);
   const [syncingTasks, setSyncingTasks] = useState(false);
   const mountedRef = useRef(true);
@@ -193,7 +247,7 @@ export const DesktopWindowsCard: React.FC = () => {
         }
       } catch {
         if (cancelled) return;
-        setError(LOAD_ERROR);
+        setError('load');
         setLoadState('unavailable');
       }
     })();
@@ -231,10 +285,10 @@ export const DesktopWindowsCard: React.FC = () => {
             key === 'closeToTray' ? { ...prev, closeToTray: nextValue } : { ...prev, startAtLogin: nextValue },
           );
         } else {
-          setError(SAVE_ERROR);
+          setError('save');
         }
       } catch {
-        if (mountedRef.current) setError(SAVE_ERROR);
+        if (mountedRef.current) setError('save');
       } finally {
         savingRef.current = null;
         if (mountedRef.current) setSaving(null);
@@ -257,19 +311,10 @@ export const DesktopWindowsCard: React.FC = () => {
   }, [syncingTasks]);
 
   const disabled = loadState !== 'ready' || saving !== null;
-  const reminderStatusText = (() => {
-    if (!taskInfo) return '';
-    const { enabled, status } = taskInfo;
-    if (!enabled) return 'Фоновые напоминания при закрытом приложении доступны в установленной версии.';
-    if (status.skipped) return 'Фоновые задачи Планировщика Windows отключены в тестовом профиле.';
-    if (status.lastSyncAt <= 0) return 'Фоновые задачи Планировщика Windows ещё не синхронизированы.';
-    if (!status.ok) {
-      return `Фоновые задачи не созданы${status.error ? `: ${status.error}` : ''}. Напоминания работают, пока приложение открыто; повтор синхронизации выполнится автоматически.`;
-    }
-    return status.registered > 0
-      ? `Фоновые задачи Планировщика Windows: ${status.registered} (сработают и при закрытом приложении)`
-      : 'Фоновые задачи Планировщика Windows: активных нет';
-  })();
+  const errorText = error
+    ? pick(locale, error === 'load' ? LOAD_ERROR_RU : SAVE_ERROR_RU, error === 'load' ? LOAD_ERROR_EN : SAVE_ERROR_EN)
+    : '';
+  const reminderStatus = reminderStatusText(taskInfo, locale);
 
   return (
     <section
@@ -280,29 +325,31 @@ export const DesktopWindowsCard: React.FC = () => {
     >
       <div>
         <h3 id="desktop-windows-card-title" style={titleStyle}>
-          Windows-версия
+          {pick(locale, 'Windows-версия', 'Windows version')}
         </h3>
-        <p style={subtitleStyle}>Поведение приложения при закрытии и входе в систему</p>
+        <p style={subtitleStyle}>
+          {pick(locale, 'Поведение приложения при закрытии и входе в систему', 'App behavior on close and sign-in')}
+        </p>
       </div>
 
-      {error ? (
+      {errorText ? (
         <div role="alert" style={errorStyle}>
-          {error}
+          {errorText}
         </div>
       ) : null}
       {loadState === 'loading' ? (
         <div role="status" style={statusStyle}>
-          Загрузка настроек…
+          {pick(locale, 'Загрузка настроек…', 'Loading settings…')}
         </div>
       ) : null}
       {loadState === 'unavailable' ? (
         <div role="status" style={statusStyle}>
-          Настройки Windows-версии недоступны.
+          {pick(locale, 'Настройки Windows-версии недоступны.', 'Windows version settings are unavailable.')}
         </div>
       ) : null}
 
       <div style={rowsStyle}>
-        {ROWS.map(({ key, label, hint }) => {
+        {ROWS.map(({ key, labelRu, labelEn, hintRu, hintEn }) => {
           const checked = values[key];
           const labelId = `desktop-windows-setting-${key}`;
           const hintId = `${labelId}-hint`;
@@ -310,10 +357,10 @@ export const DesktopWindowsCard: React.FC = () => {
             <div key={key} style={rowStyle}>
               <div style={rowTextStyle}>
                 <span id={labelId} style={labelStyle}>
-                  {label}
+                  {pick(locale, labelRu, labelEn)}
                 </span>
                 <span id={hintId} style={hintStyle}>
-                  {hint}
+                  {pick(locale, hintRu, hintEn)}
                 </span>
               </div>
               <button
@@ -336,14 +383,14 @@ export const DesktopWindowsCard: React.FC = () => {
         })}
       </div>
 
-      {reminderStatusText ? (
+      {reminderStatus ? (
         <div
           role="status"
           data-testid="desktop-reminder-task-status"
           data-desktop="reminder-task-status"
           style={statusStyle}
         >
-          {reminderStatusText}
+          {reminderStatus}
         </div>
       ) : null}
 
@@ -352,7 +399,11 @@ export const DesktopWindowsCard: React.FC = () => {
           <button
             type="button"
             data-testid="desktop-reminder-sync-now"
-            aria-label="Пересинхронизировать задачи напоминаний в Планировщике Windows"
+            aria-label={pick(
+              locale,
+              'Пересинхронизировать задачи напоминаний в Планировщике Windows',
+              'Resync reminder tasks in Windows Task Scheduler',
+            )}
             aria-busy={syncingTasks}
             disabled={syncingTasks}
             onClick={() => void resyncTasks()}
@@ -369,14 +420,19 @@ export const DesktopWindowsCard: React.FC = () => {
               color: 'var(--text, #f4f7ff)',
             }}
           >
-            {syncingTasks ? 'Синхронизируем…' : 'Пересинхронизировать задачи'}
+            {syncingTasks
+              ? pick(locale, 'Синхронизируем…', 'Syncing…')
+              : pick(locale, 'Пересинхронизировать задачи', 'Resync tasks')}
           </button>
         </div>
       ) : null}
 
       <p style={noteStyle}>
-        Напоминания продолжают работать, пока приложение находится в трее, а с фоновыми задачами Планировщика Windows —
-        и при закрытом приложении.
+        {pick(
+          locale,
+          'Напоминания продолжают работать, пока приложение находится в трее, а с фоновыми задачами Планировщика Windows — и при закрытом приложении.',
+          'Reminders keep working while the app is in the tray, and with Windows Task Scheduler background tasks — even when the app is closed.',
+        )}
       </p>
     </section>
   );

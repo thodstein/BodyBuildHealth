@@ -2,14 +2,21 @@
  * DesktopHubPharma.tsx — хаб «Фарма» Windows-десктопа (Precision Glass Workspace).
  *
  * Данные: `useDataLink()` → `course` (активные записи курса) и `risk.overallNet`;
- * размер каталога — `Object.keys(PHARMA_DB).length`. Любое чтение обёрнуто в
- * try/catch: нет курса/риска — честные «в курсе: 0» и «риск: —».
+ * размер каталога — `Object.keys(PHARMA_DB).length`. Нет курса/риска — честные
+ * «в курсе: 0» и «риск: —». Заголовок — через `DesktopPageHeader`, пустое
+ * summary — через `DesktopEmptyState`; строки переключаются
+ * `useLocale()`/`pick()` (RU/EN). Сбой чтения не маскируется нулями: сетка
+ * заменяется `DesktopErrorState` с retry (тик состояния).
  */
 import React from 'react';
 import type { WorkspaceSection } from '../../../core/desktop-workspace';
 import { useDataLink } from '../../../core/data-link';
 import { PHARMA_DB } from '../../../core/pharma-database';
+import { pick, useLocale } from '../../../data/interactions-labels';
+import { DesktopEmptyState } from '../DesktopEmptyState';
+import { DesktopErrorState } from '../DesktopErrorState';
 import { DesktopIcon, type DesktopIconName } from '../DesktopIcons';
+import { DesktopPageHeader } from '../DesktopPageHeader';
 
 export interface DesktopHubProps {
   onOpen: (route: { tab: WorkspaceSection; subTab: string | null; title?: string }) => void;
@@ -71,33 +78,47 @@ interface HubCardDef {
 }
 
 export const DesktopHubPharma: React.FC<DesktopHubProps> = ({ onOpen }) => {
-  // Хук вызывается безусловно на верхнем уровне: try/catch вокруг хука ломал бы
+  // Хуки вызываются безусловно на верхнем уровне: try/catch вокруг хука ломал бы
   // порядок хуков при исключении. Глушим только чтение данных из снимка.
   const linked = useDataLink();
-  let courseInput: unknown = [];
-  let riskInput: unknown = null;
-  try {
-    courseInput = linked?.course ?? [];
-    riskInput = linked?.risk ?? null;
-  } catch {
-    courseInput = [];
-    riskInput = null;
-  }
+  const locale = useLocale();
+  const [, setReloadTick] = React.useState(0);
+  const reload = () => setReloadTick((tick) => tick + 1);
 
-  let data: PharmaHubData;
+  let loadError = false;
+  let data: PharmaHubData = EMPTY_PHARMA_DATA;
   try {
+    const courseInput = linked?.course ?? [];
+    const riskInput = linked?.risk ?? null;
     data = readPharmaHubData({ course: courseInput, risk: riskInput });
   } catch {
     data = EMPTY_PHARMA_DATA;
+    loadError = true;
   }
 
-  const catalogLabel = data.catalogCount > 0 ? `каталог: ${data.catalogCount}` : 'каталог: нет данных';
-  const riskLabel = data.riskNet != null ? `риск: ${data.riskNet}%` : 'риск: —';
+  const title = pick(locale, 'Фармакология', 'Pharmacology');
+  const courseTitle = pick(locale, 'Курс', 'Course');
+  const summaryTitle = pick(locale, 'Активный курс', 'Active course');
+
+  const catalogLabel =
+    data.catalogCount > 0
+      ? pick(locale, `каталог: ${data.catalogCount}`, `catalog: ${data.catalogCount}`)
+      : pick(locale, 'каталог: нет данных', 'catalog: no data');
+  const riskLabel =
+    data.riskNet != null
+      ? pick(locale, `риск: ${data.riskNet}%`, `risk: ${data.riskNet}%`)
+      : pick(locale, 'риск: —', 'risk: —');
   const summaryRisk = data.riskNet != null ? `${data.riskNet}%` : '—';
-  const summaryBadge = data.courseCount > 0 ? `в курсе: ${data.courseCount}` : 'курс не заведён';
+  const summaryBadge =
+    data.courseCount > 0
+      ? pick(locale, `в курсе: ${data.courseCount}`, `in course: ${data.courseCount}`)
+      : pick(locale, 'курс не заведён', 'no course set');
 
   const chips = [
-    { id: 'course', text: `в курсе: ${data.courseCount}` },
+    {
+      id: 'course',
+      text: pick(locale, `в курсе: ${data.courseCount}`, `in course: ${data.courseCount}`),
+    },
     { id: 'risk', text: riskLabel },
     { id: 'catalog', text: catalogLabel },
   ];
@@ -106,36 +127,58 @@ export const DesktopHubPharma: React.FC<DesktopHubProps> = ({ onOpen }) => {
     {
       id: 'course',
       icon: 'course',
-      title: 'Курс',
-      text: 'Активные вещества, дозы, частота и сроки курса.',
-      meta: data.courseCount > 0 ? `в курсе: ${data.courseCount}` : 'курс не заведён',
+      title: courseTitle,
+      text: pick(
+        locale,
+        'Активные вещества, дозы, частота и сроки курса.',
+        'Active substances, doses, frequency and course timing.',
+      ),
+      meta:
+        data.courseCount > 0
+          ? pick(locale, `в курсе: ${data.courseCount}`, `in course: ${data.courseCount}`)
+          : pick(locale, 'курс не заведён', 'no course set'),
       span: 'wide',
     },
     {
       id: 'reports',
       icon: 'reports',
-      title: 'Фарма-отчёт',
-      text: 'Сводка по курсу, рискам и лабораторным показателям.',
-      meta: data.riskNet != null ? `риск: ${data.riskNet}%` : 'риск не рассчитан',
+      title: pick(locale, 'Фарма-отчёт', 'Pharma report'),
+      text: pick(
+        locale,
+        'Сводка по курсу, рискам и лабораторным показателям.',
+        'Summary of course, risks and lab markers.',
+      ),
+      meta:
+        data.riskNet != null
+          ? pick(locale, `риск: ${data.riskNet}%`, `risk: ${data.riskNet}%`)
+          : pick(locale, 'риск не рассчитан', 'risk not calculated'),
     },
     {
       id: 'calculators',
       icon: 'plan',
-      title: 'Калькуляторы',
-      text: 'PK/PD, дозировки, пептиды, маппер и диагностика.',
-      meta: 'PK/PD · дозировки · пептиды',
+      title: pick(locale, 'Калькуляторы', 'Calculators'),
+      text: pick(
+        locale,
+        'PK/PD, дозировки, пептиды, маппер и диагностика.',
+        'PK/PD, dosing, peptides, mapper and diagnostics.',
+      ),
+      meta: pick(locale, 'PK/PD · дозировки · пептиды', 'PK/PD · dosing · peptides'),
     },
     {
       id: 'info',
       icon: 'articles',
-      title: 'Каталог и знания',
-      text: 'Каталог веществ, механизмы, побочные эффекты и взаимодействия.',
+      title: pick(locale, 'Каталог и знания', 'Catalog & knowledge'),
+      text: pick(
+        locale,
+        'Каталог веществ, механизмы, побочные эффекты и взаимодействия.',
+        'Substance catalog, mechanisms, side effects and interactions.',
+      ),
       meta: catalogLabel,
     },
   ];
 
-  const open = (subTab: string, title?: string) => {
-    onOpen(title ? { tab: 'pharma', subTab, title } : { tab: 'pharma', subTab });
+  const open = (subTab: string, routeTitle?: string) => {
+    onOpen(routeTitle ? { tab: 'pharma', subTab, title: routeTitle } : { tab: 'pharma', subTab });
   };
 
   const cardClassName = (card: HubCardDef) => {
@@ -147,75 +190,102 @@ export const DesktopHubPharma: React.FC<DesktopHubProps> = ({ onOpen }) => {
 
   return (
     <section className="d-hub" data-desktop-hub="pharma" aria-labelledby="d-hub-pharma-title">
-      <header className="d-page-header">
-        <div className="d-page-header-text">
-          <div className="d-page-eyebrow">ФАРМА</div>
-          <h1 className="d-page-title" id="d-hub-pharma-title">
-            Фармакология
-          </h1>
-          <p className="d-page-sub">Курс, риск, калькуляторы и каталог веществ.</p>
-          <div className="d-page-meta">
-            {chips.map((chip) => (
-              <span className="d-chip" data-chip={chip.id} key={`pharma-chip-${chip.id}`}>
-                {chip.text}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="d-page-actions">
-          <button type="button" className="d-btn d-btn-primary" onClick={() => open('course', 'Курс')}>
-            Открыть курс
-          </button>
-          <button type="button" className="d-btn" onClick={() => open('info')}>
-            Каталог
-          </button>
-        </div>
-      </header>
-      <div className="d-hub-grid">
-        {cards.map((card, index) => (
-          <React.Fragment key={card.id}>
-            <button type="button" className={cardClassName(card)} data-hub-card={card.id} onClick={() => open(card.id)}>
-              <span className="d-hub-card-icon">
-                <DesktopIcon name={card.icon} size={22} />
-              </span>
-              <span className="d-hub-card-body">
-                <span className="d-hub-card-title">{card.title}</span>
-                <span className="d-hub-card-text">{card.text}</span>
-                <span className="d-hub-card-meta">{card.meta}</span>
-              </span>
-              <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
-            </button>
-            {index === 0 ? (
-              <aside className="d-hub-card d-hub-card--summary" data-hub-summary="pharma" aria-label="Активный курс">
-                <div className="d-hub-summary-head">
-                  <span className="d-hub-summary-title">Активный курс</span>
-                  <span className="d-hub-summary-badge">{summaryBadge}</span>
-                </div>
-                <div className="d-hub-summary-body">
-                  {data.courseCount === 0 ? <p className="d-hub-summary-empty">Курс не задан</p> : null}
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">В курсе</span>
-                    <span className="d-hub-metric-value">{data.courseCount}</span>
-                  </div>
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">Каталог</span>
-                    <span className="d-hub-metric-value">{data.catalogCount}</span>
-                  </div>
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">Риск</span>
-                    <span className="d-hub-metric-value">{summaryRisk}</span>
-                  </div>
-                </div>
-                <div className="d-hub-summary-foot">
-                  <button type="button" className="d-btn d-btn-ghost" onClick={() => open('course', 'Курс')}>
-                    Открыть курс
-                  </button>
-                </div>
-              </aside>
-            ) : null}
-          </React.Fragment>
+      <span id="d-hub-pharma-title" hidden>
+        {title}
+      </span>
+      <DesktopPageHeader
+        eyebrow={pick(locale, 'ФАРМА', 'PHARMA')}
+        title={title}
+        subtitle={pick(
+          locale,
+          'Курс, риск, калькуляторы и каталог веществ.',
+          'Course, risk, calculators and substance catalog.',
+        )}
+        meta={chips.map((chip) => (
+          <span className="d-chip" data-chip={chip.id} key={`pharma-chip-${chip.id}`}>
+            {chip.text}
+          </span>
         ))}
-      </div>
+        actions={
+          <>
+            <button type="button" className="d-btn d-btn-primary" onClick={() => open('course', courseTitle)}>
+              {pick(locale, 'Открыть курс', 'Open course')}
+            </button>
+            <button type="button" className="d-btn" onClick={() => open('info')}>
+              {pick(locale, 'Каталог', 'Catalog')}
+            </button>
+          </>
+        }
+      />
+      {loadError ? (
+        <DesktopErrorState
+          title={pick(locale, 'Не удалось загрузить фарму', "Couldn't load pharma")}
+          text={pick(
+            locale,
+            'Не получилось прочитать данные курса или риска. Попробуйте ещё раз.',
+            "Couldn't read course or risk data. Please try again.",
+          )}
+          onRetry={reload}
+          retryLabel={pick(locale, 'Повторить', 'Retry')}
+        />
+      ) : (
+        <div className="d-hub-grid">
+          {cards.map((card, index) => (
+            <React.Fragment key={card.id}>
+              <button
+                type="button"
+                className={cardClassName(card)}
+                data-hub-card={card.id}
+                onClick={() => open(card.id)}
+              >
+                <span className="d-hub-card-icon">
+                  <DesktopIcon name={card.icon} size={22} />
+                </span>
+                <span className="d-hub-card-body">
+                  <span className="d-hub-card-title">{card.title}</span>
+                  <span className="d-hub-card-text">{card.text}</span>
+                  <span className="d-hub-card-meta">{card.meta}</span>
+                </span>
+                <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
+              </button>
+              {index === 0 ? (
+                <aside className="d-hub-card d-hub-card--summary" data-hub-summary="pharma" aria-label={summaryTitle}>
+                  <div className="d-hub-summary-head">
+                    <span className="d-hub-summary-title">{summaryTitle}</span>
+                    <span className="d-hub-summary-badge">{summaryBadge}</span>
+                  </div>
+                  <div className="d-hub-summary-body">
+                    {data.courseCount === 0 ? (
+                      <DesktopEmptyState
+                        className="d-hub-summary-empty"
+                        icon={<DesktopIcon name="course" size={20} />}
+                        title={pick(locale, 'Курс не задан', 'No course set')}
+                      />
+                    ) : null}
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">{pick(locale, 'В курсе', 'In course')}</span>
+                      <span className="d-hub-metric-value">{data.courseCount}</span>
+                    </div>
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">{pick(locale, 'Каталог', 'Catalog')}</span>
+                      <span className="d-hub-metric-value">{data.catalogCount}</span>
+                    </div>
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">{pick(locale, 'Риск', 'Risk')}</span>
+                      <span className="d-hub-metric-value">{summaryRisk}</span>
+                    </div>
+                  </div>
+                  <div className="d-hub-summary-foot">
+                    <button type="button" className="d-btn d-btn-ghost" onClick={() => open('course', courseTitle)}>
+                      {pick(locale, 'Открыть курс', 'Open course')}
+                    </button>
+                  </div>
+                </aside>
+              ) : null}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
     </section>
   );
 };

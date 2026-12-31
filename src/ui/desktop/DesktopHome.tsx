@@ -1,16 +1,21 @@
 /**
  * DesktopHome.tsx — домашний «Пульт» Windows-десктопа (Electron).
  *
- * Сводка дня: приветствие, шесть ключевых показателей, напоминания, недельный
- * график калорий, последняя тренировка, контроль рисков и быстрые действия.
- * Данные — read-only снапшот loadDesktopHomeData(); при ошибке загрузки
- * показывается честный пустой снимок. Обновление: фокус окна, смена профиля
- * и раз в 60 секунд.
+ * Сводка дня: приветствие, шесть ключевых показателей (count-up), напоминания,
+ * недельный график калорий со спарклайном, последняя тренировка, контроль
+ * рисков и быстрые действия. Данные — read-only снапшот loadDesktopHomeData();
+ * при ошибке загрузки показывается DesktopErrorState с повтором (retry).
+ * Обновление: фокус окна, смена профиля и раз в 60 секунд. Тексты RU/EN.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { loadDesktopHomeData, type DesktopHomeData } from '../../core/desktop-home-data';
 import { useProfileRefresh } from '../../core/profile-manager';
+import { pick, useLocale, type Locale } from '../../data/interactions-labels';
+import { DesktopCard } from './DesktopCard';
+import { DesktopErrorState } from './DesktopErrorState';
 import { DesktopIcon, type DesktopIconName } from './DesktopIcons';
+import { DesktopSparkline } from './DesktopSparkline';
+import { useCountUp } from './useCountUp';
 import {
   RU_DAYS,
   RU_ENTRIES,
@@ -26,22 +31,85 @@ export interface DesktopHomeProps {
   onNavigate: (screen: string) => void;
 }
 
-const GREETINGS: Record<DesktopHomeData['greetingKey'], string> = {
-  morning: 'Доброе утро',
-  day: 'Добрый день',
-  evening: 'Добрый вечер',
-  night: 'Доброй ночи',
+const GREETINGS: Record<DesktopHomeData['greetingKey'], { ru: string; en: string }> = {
+  morning: { ru: 'Доброе утро', en: 'Good morning' },
+  day: { ru: 'Добрый день', en: 'Good afternoon' },
+  evening: { ru: 'Добрый вечер', en: 'Good evening' },
+  night: { ru: 'Доброй ночи', en: 'Good night' },
 };
 
-const QUICK_ACTIONS: ReadonlyArray<{ target: string; label: string; hint: string; icon: DesktopIconName }> = [
-  { target: 'add-meal', label: 'Приём пищи', hint: 'Добавить еду в дневник', icon: 'meal' },
-  { target: 'profile-diary-weight', label: 'Вес', hint: 'Записать взвешивание', icon: 'weight' },
-  { target: 'profile-diary-bp', label: 'Давление', hint: 'Пульс и давление', icon: 'pressure' },
-  { target: 'profile-diary-sleep', label: 'Сон', hint: 'Часы и качество сна', icon: 'sleep' },
-  { target: 'training', label: 'Тренировка', hint: 'План и журнал подходов', icon: 'training' },
-  { target: 'labs', label: 'Анализы', hint: 'Биомаркеры и нормы', icon: 'labs' },
-  { target: 'notes', label: 'Заметка', hint: 'Мысль или напоминание', icon: 'notes' },
-  { target: 'coach', label: 'AI-коуч', hint: 'Вопрос по плану и восстановлению', icon: 'coach' },
+const QUICK_ACTIONS: ReadonlyArray<{
+  target: string;
+  labelRu: string;
+  labelEn: string;
+  hintRu: string;
+  hintEn: string;
+  icon: DesktopIconName;
+}> = [
+  {
+    target: 'add-meal',
+    labelRu: 'Приём пищи',
+    labelEn: 'Add meal',
+    hintRu: 'Добавить еду в дневник',
+    hintEn: 'Add food to the diary',
+    icon: 'meal',
+  },
+  {
+    target: 'profile-diary-weight',
+    labelRu: 'Вес',
+    labelEn: 'Weight',
+    hintRu: 'Записать взвешивание',
+    hintEn: 'Log a weigh-in',
+    icon: 'weight',
+  },
+  {
+    target: 'profile-diary-bp',
+    labelRu: 'Давление',
+    labelEn: 'Blood pressure',
+    hintRu: 'Пульс и давление',
+    hintEn: 'Pulse and blood pressure',
+    icon: 'pressure',
+  },
+  {
+    target: 'profile-diary-sleep',
+    labelRu: 'Сон',
+    labelEn: 'Sleep',
+    hintRu: 'Часы и качество сна',
+    hintEn: 'Sleep hours and quality',
+    icon: 'sleep',
+  },
+  {
+    target: 'training',
+    labelRu: 'Тренировка',
+    labelEn: 'Workout',
+    hintRu: 'План и журнал подходов',
+    hintEn: 'Plan and set log',
+    icon: 'training',
+  },
+  {
+    target: 'labs',
+    labelRu: 'Анализы',
+    labelEn: 'Labs',
+    hintRu: 'Биомаркеры и нормы',
+    hintEn: 'Biomarkers and reference ranges',
+    icon: 'labs',
+  },
+  {
+    target: 'notes',
+    labelRu: 'Заметка',
+    labelEn: 'Note',
+    hintRu: 'Мысль или напоминание',
+    hintEn: 'Thought or reminder',
+    icon: 'notes',
+  },
+  {
+    target: 'coach',
+    labelRu: 'AI-коуч',
+    labelEn: 'AI Coach',
+    hintRu: 'Вопрос по плану и восстановлению',
+    hintEn: 'Question about plan and recovery',
+    icon: 'coach',
+  },
 ];
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -72,6 +140,20 @@ function capitalize(text: string): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
+function localeTag(locale: Locale): string {
+  return locale === 'en' ? 'en-US' : 'ru-RU';
+}
+
+/** Английское согласование числительного: 1 day / 2 days. */
+function enNoun(n: number, one: string, many: string): string {
+  const abs = Math.abs(Math.trunc(Number.isFinite(n) ? n : 0));
+  return abs === 1 ? one : many;
+}
+
+function enCount(n: number, one: string, many: string): string {
+  return `${n} ${enNoun(n, one, many)}`;
+}
+
 /** Локальная дата `YYYY-MM-DD` без сдвига часового пояса; невалидная → null. */
 function parseIsoLocal(iso: unknown): Date | null {
   if (typeof iso !== 'string') return null;
@@ -85,15 +167,15 @@ function parseIsoLocal(iso: unknown): Date | null {
   return date;
 }
 
-function formatHeaderDate(iso: string): string {
+function formatHeaderDate(iso: string, locale: Locale): string {
   const date = parseIsoLocal(iso) ?? new Date();
-  return capitalize(date.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }));
+  return capitalize(date.toLocaleDateString(localeTag(locale), { weekday: 'short', day: 'numeric', month: 'long' }));
 }
 
-function formatShortDate(iso: string): string {
+function formatShortDate(iso: string, locale: Locale): string {
   const date = parseIsoLocal(iso);
   if (!date) return '—';
-  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString(localeTag(locale), { day: 'numeric', month: 'short' });
 }
 
 /** Безопасный пустой снимок: честные нули, пустые списки, без выдуманных целей. */
@@ -117,11 +199,17 @@ function emptySnapshot(): DesktopHomeData {
   };
 }
 
-function safeLoad(): DesktopHomeData {
+interface HomeLoadState {
+  data: DesktopHomeData;
+  error: boolean;
+}
+
+/** Загрузка снимка без исключений: сбой → пустой снимок + флаг ошибки для retry. */
+function safeLoad(): HomeLoadState {
   try {
-    return loadDesktopHomeData();
+    return { data: loadDesktopHomeData(), error: false };
   } catch {
-    return emptySnapshot();
+    return { data: emptySnapshot(), error: true };
   }
 }
 
@@ -170,8 +258,14 @@ interface WeekBar {
   title: string;
 }
 
-function buildWeekBars(todayIso: string, weekKcal: unknown): { bars: WeekBar[]; maxKcal: number; totalKcal: number } {
+function buildWeekBars(
+  todayIso: string,
+  weekKcal: unknown,
+  locale: Locale,
+): { bars: WeekBar[]; maxKcal: number; totalKcal: number } {
   const today = parseIsoLocal(todayIso) ?? new Date();
+  const tag = localeTag(locale);
+  const kcalUnit = pick(locale, 'ккал', 'kcal');
   const values: number[] = [];
   for (let i = 0; i < 7; i++) {
     values.push(Array.isArray(weekKcal) ? num(weekKcal[i]) : 0);
@@ -180,26 +274,28 @@ function buildWeekBars(todayIso: string, weekKcal: unknown): { bars: WeekBar[]; 
   const totalKcal = values.reduce((sum, value) => sum + value, 0);
   const bars = values.map((kcal, index) => {
     const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - index));
-    const weekday = capitalize(day.toLocaleDateString('ru-RU', { weekday: 'short' }));
-    const shortDate = day.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+    const weekday = capitalize(day.toLocaleDateString(tag, { weekday: 'short' }));
+    const shortDate = day.toLocaleDateString(tag, { day: 'numeric', month: 'short' });
     const pct = maxKcal > 0 && kcal > 0 ? Math.max(4, Math.round((kcal / maxKcal) * 100)) : 0;
     return {
       key: `${day.getFullYear()}-${pad2(day.getMonth() + 1)}-${pad2(day.getDate())}`,
       label: weekday,
       pct,
-      title: `${weekday}, ${shortDate}: ${Math.round(kcal)} ккал`,
+      title: `${weekday}, ${shortDate}: ${Math.round(kcal)} ${kcalUnit}`,
     };
   });
   return { bars, maxKcal, totalKcal };
 }
 
 export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
-  const [data, setData] = useState<DesktopHomeData>(() => safeLoad());
+  const locale = useLocale();
+  const tag = localeTag(locale);
+  const [loadState, setLoadState] = useState<HomeLoadState>(() => safeLoad());
   const profile = useProfileRefresh();
   const firstProfileRef = useRef(profile);
 
   const refresh = useCallback(() => {
-    setData(safeLoad());
+    setLoadState(safeLoad());
   }, []);
 
   useEffect(() => {
@@ -218,37 +314,54 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
     };
   }, [refresh]);
 
+  const { data, error } = loadState;
   const macros = data.macros;
   const workout = data.workout;
   const alerts = data.alerts;
 
-  const kcalValue = String(Math.round(num(macros.kcal)));
-  const protein = Math.round(num(macros.protein));
+  const kcalTarget = Math.round(num(macros.kcal));
+  const proteinTarget = Math.round(num(macros.protein));
   const fat = Math.round(num(macros.fat));
   const carbs = Math.round(num(macros.carbs));
   const entries = Math.round(num(macros.entries));
   const waterMl = num(macros.waterMl);
-  const waterValue =
-    waterMl >= 1000
-      ? (waterMl / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
-      : String(Math.round(waterMl));
-  const waterUnit = waterMl >= 1000 ? 'л' : 'мл';
-
+  const waterInLiters = waterMl >= 1000;
   const sessions = Math.round(num(workout.weekSessions));
-  const weekVolume = Math.round(num(workout.weekVolumeKg)).toLocaleString('ru-RU');
-  const trainedToday = workout.trainedToday === true;
-
   const adherence = Math.round(num(alerts.adherence7d));
   const activeSymptoms = Math.round(num(alerts.activeSymptoms));
+
+  const kcalAnim = useCountUp(kcalTarget);
+  const proteinAnim = useCountUp(proteinTarget);
+  const waterAnim = useCountUp(waterMl);
+  const sessionsAnim = useCountUp(sessions);
+  const adherenceAnim = useCountUp(adherence);
+  const symptomsAnim = useCountUp(activeSymptoms);
+
+  const kcalValue = String(Math.round(kcalAnim));
+  const proteinValue = String(Math.round(proteinAnim));
+  const waterValue = waterInLiters
+    ? (waterAnim / 1000).toLocaleString(tag, { maximumFractionDigits: 1 })
+    : String(Math.round(waterAnim));
+  const waterUnit = waterInLiters ? pick(locale, 'л', 'L') : pick(locale, 'мл', 'mL');
+  const sessionsValue = String(Math.round(sessionsAnim));
+  const adherenceValue = String(Math.round(adherenceAnim));
+  const symptomsValue = String(Math.round(symptomsAnim));
+  const sessionsShown = Math.round(sessionsAnim);
+  const symptomsShown = Math.round(symptomsAnim);
+  const workoutsUnit = pick(locale, ruForm(sessionsShown, RU_TRAININGS), enNoun(sessionsShown, 'workout', 'workouts'));
+  const symptomsUnit = pick(locale, ruForm(symptomsShown, RU_SYMPTOMS), enNoun(symptomsShown, 'symptom', 'symptoms'));
+
+  const weekVolume = Math.round(num(workout.weekVolumeKg)).toLocaleString(tag);
+  const trainedToday = workout.trainedToday === true;
   const streakDays = Math.round(num(data.streakDays));
   const drugWarnings = Math.round(num(alerts.drugWarnings));
   const drugHigh = Math.round(num(alerts.drugHigh));
 
   const reminders = Array.isArray(data.reminders) ? data.reminders : [];
-  const { bars: weekBars, maxKcal, totalKcal } = buildWeekBars(data.date, data.weekKcal);
+  const { bars: weekBars, maxKcal, totalKcal } = buildWeekBars(data.date, data.weekKcal, locale);
   const hasWeekData = maxKcal > 0;
-  const avgKcal = Math.round(totalKcal / 7).toLocaleString('ru-RU');
-  const peakKcal = Math.round(maxKcal).toLocaleString('ru-RU');
+  const avgKcal = Math.round(totalKcal / 7).toLocaleString(tag);
+  const peakKcal = Math.round(maxKcal).toLocaleString(tag);
 
   const kcalPct = sharePct(num(macros.kcal), maxOf(data.weekKcal));
   const proteinPct = sharePct(num(macros.protein), maxOf(data.weekProtein));
@@ -261,302 +374,383 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({ onNavigate }) => {
   const lastFocus =
     lastSession && typeof lastSession.focus === 'string' && lastSession.focus.trim()
       ? lastSession.focus.trim()
-      : 'Тренировка';
-  const lastVolume = lastSession ? Math.round(num(lastSession.totalVolume)).toLocaleString('ru-RU') : '0';
+      : pick(locale, 'Тренировка', 'Workout');
+  const lastVolume = lastSession ? Math.round(num(lastSession.totalVolume)).toLocaleString(tag) : '0';
   const lastMinutes = lastSession ? Math.round(num(lastSession.durationMin)) : 0;
 
   const name = typeof data.name === 'string' ? data.name.trim() : '';
-  const greeting = GREETINGS[data.greetingKey] ?? GREETINGS.morning;
+  const greetingEntry = GREETINGS[data.greetingKey] ?? GREETINGS.morning;
+  const greeting = pick(locale, greetingEntry.ru, greetingEntry.en);
+  const greetingFallback = pick(locale, 'атлет', 'athlete');
+  const kilograms = pick(locale, 'кг', 'kg');
+  const grams = pick(locale, 'г', 'g');
+  const kcalUnit = pick(locale, 'ккал', 'kcal');
 
   return (
     <div className="d-home" data-desktop="home">
       <header className="d-home-head">
         <div className="d-home-head-text">
-          <div className="d-home-eyebrow">ПУЛЬТ · {formatHeaderDate(data.date)}</div>
-          <h1 className="d-home-title">
-            {greeting}, {name || 'атлет'}
-          </h1>
-          <p className="d-home-sub">Короткая сводка дня: питание, тренировки, напоминания и контроль.</p>
-          <div className="d-home-status" role="group" aria-label="Сводка дня">
-            <span className="d-chip">Серия: {ruCount(streakDays, RU_DAYS)}</span>
-            <span className="d-chip">Приверженность: {adherence}%</span>
-            <span className="d-chip">Тренировок на неделе: {sessions}</span>
-            <span className="d-chip">Объём недели: {weekVolume} кг</span>
+          <div className="d-home-eyebrow">
+            {pick(locale, 'ПУЛЬТ', 'DASHBOARD')} · {formatHeaderDate(data.date, locale)}
           </div>
+          <h1 className="d-home-title">
+            {greeting}, {name || greetingFallback}
+          </h1>
+          <p className="d-home-sub">
+            {pick(
+              locale,
+              'Короткая сводка дня: питание, тренировки, напоминания и контроль.',
+              'A quick daily summary: nutrition, workouts, reminders, and control.',
+            )}
+          </p>
+          {error ? null : (
+            <div className="d-home-status" role="group" aria-label={pick(locale, 'Сводка дня', 'Daily summary')}>
+              <span className="d-chip">
+                {pick(
+                  locale,
+                  `Серия: ${ruCount(streakDays, RU_DAYS)}`,
+                  `Streak: ${enCount(streakDays, 'day', 'days')}`,
+                )}
+              </span>
+              <span className="d-chip">
+                {pick(locale, `Приверженность: ${adherence}%`, `Adherence: ${adherence}%`)}
+              </span>
+              <span className="d-chip">
+                {pick(locale, `Тренировок на неделе: ${sessions}`, `Workouts this week: ${sessions}`)}
+              </span>
+              <span className="d-chip">
+                {pick(locale, `Объём недели: ${weekVolume} кг`, `Weekly volume: ${weekVolume} kg`)}
+              </span>
+            </div>
+          )}
         </div>
         <div className="d-home-head-actions">
           <button type="button" className="d-btn d-btn-primary" onClick={() => onNavigate('add-meal')}>
-            + Записать приём пищи
+            {pick(locale, '+ Записать приём пищи', '+ Log a meal')}
           </button>
           <button type="button" className="d-btn" onClick={() => onNavigate('training')}>
-            Тренировка
+            {pick(locale, 'Тренировка', 'Workout')}
           </button>
           <button type="button" className="d-btn" onClick={() => onNavigate('labs')}>
-            Анализы
+            {pick(locale, 'Анализы', 'Labs')}
           </button>
         </div>
       </header>
 
-      <section className="d-home-kpis" aria-label="Ключевые показатели">
-        <Kpi
-          id="kcal"
-          label="Калории"
-          value={kcalValue}
-          unit="ккал"
-          sub={ruCount(entries, RU_ENTRIES)}
-          tone="accent"
-          icon="meal"
-          meterPct={kcalPct}
-        />
-        <Kpi
-          id="protein"
-          label="Белок"
-          value={String(protein)}
-          unit="г"
-          sub={`Жиры ${fat} г · Углеводы ${carbs} г`}
-          tone="info"
-          icon="supplements"
-          meterPct={proteinPct}
-        />
-        <Kpi id="water" label="Вода" value={waterValue} unit={waterUnit} sub="за сегодня" tone="info" icon="cardio" />
-        <Kpi
-          id="workouts"
-          label="Тренировки"
-          value={String(sessions)}
-          unit={ruForm(sessions, RU_TRAININGS)}
-          sub={`Объём: ${weekVolume} кг${trainedToday ? ' · сегодня тренировка' : ''}`}
-          tone="accent"
-          icon="training"
-          meterPct={workoutsPct}
-        />
-        <Kpi
-          id="adherence"
-          label="Приверженность"
-          value={String(adherence)}
-          unit="%"
-          sub="за 7 дней"
-          tight
-          tone="ok"
-          icon="check"
-          meterPct={adherencePct}
-        />
-        <Kpi
-          id="symptoms"
-          label="Симптомы"
-          value={String(activeSymptoms)}
-          unit={ruForm(activeSymptoms, RU_SYMPTOMS)}
-          sub="сейчас"
-          tone={symptomsTone}
-          icon="symptoms"
-        />
-      </section>
-
-      <div className="d-home-grid">
-        <section className="d-card d-home-reminders">
-          <div className="d-card-head">
-            <span className="d-card-icon" aria-hidden="true">
-              <DesktopIcon name="calendar" size={16} />
-            </span>
-            <h2>Напоминания на сегодня</h2>
-            <button type="button" className="d-btn d-btn-ghost" onClick={() => onNavigate('notifications')}>
-              Настроить
-            </button>
-          </div>
-          {reminders.length > 0 ? (
-            <ul className="d-reminder-list">
-              {reminders.map((reminder, index) => {
-                const time = typeof reminder?.time === 'string' ? reminder.time : '';
-                const title = typeof reminder?.title === 'string' && reminder.title ? reminder.title : 'Напоминание';
-                const kind = typeof reminder?.kind === 'string' ? reminder.kind : 'other';
-                return (
-                  <li className="d-reminder-row" key={`${kind}-${time}-${index}`}>
-                    <time className="d-reminder-time d-num" dateTime={time || undefined}>
-                      {time || '—'}
-                    </time>
-                    <span className="d-reminder-title">{title}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <div className="d-empty">
-              <span className="d-empty-icon" aria-hidden="true">
-                <DesktopIcon name="calendar" size={20} />
-              </span>
-              <span className="d-empty-text">Напоминаний на сегодня нет</span>
-            </div>
+      {error ? (
+        <DesktopErrorState
+          title={pick(locale, 'Не удалось загрузить «Пульт»', 'Could not load the dashboard')}
+          text={pick(
+            locale,
+            'Сводка дня не прочитана из хранилища. Повторите попытку.',
+            'Today’s summary could not be read from storage. Please try again.',
           )}
-        </section>
+          onRetry={refresh}
+          retryLabel={pick(locale, 'Повторить', 'Retry')}
+        />
+      ) : (
+        <>
+          <section className="d-home-kpis" aria-label={pick(locale, 'Ключевые показатели', 'Key metrics')}>
+            <Kpi
+              id="kcal"
+              label={pick(locale, 'Калории', 'Calories')}
+              value={kcalValue}
+              unit={kcalUnit}
+              sub={pick(locale, ruCount(entries, RU_ENTRIES), enCount(entries, 'entry', 'entries'))}
+              tone="accent"
+              icon="meal"
+              meterPct={kcalPct}
+            />
+            <Kpi
+              id="protein"
+              label={pick(locale, 'Белок', 'Protein')}
+              value={proteinValue}
+              unit={grams}
+              sub={pick(locale, `Жиры ${fat} г · Углеводы ${carbs} г`, `Fat ${fat} g · Carbs ${carbs} g`)}
+              tone="info"
+              icon="supplements"
+              meterPct={proteinPct}
+            />
+            <Kpi
+              id="water"
+              label={pick(locale, 'Вода', 'Water')}
+              value={waterValue}
+              unit={waterUnit}
+              sub={pick(locale, 'за сегодня', 'today')}
+              tone="info"
+              icon="cardio"
+            />
+            <Kpi
+              id="workouts"
+              label={pick(locale, 'Тренировки', 'Workouts')}
+              value={sessionsValue}
+              unit={workoutsUnit}
+              sub={pick(
+                locale,
+                `Объём: ${weekVolume} кг${trainedToday ? ' · сегодня тренировка' : ''}`,
+                `Volume: ${weekVolume} kg${trainedToday ? ' · trained today' : ''}`,
+              )}
+              tone="accent"
+              icon="training"
+              meterPct={workoutsPct}
+            />
+            <Kpi
+              id="adherence"
+              label={pick(locale, 'Приверженность', 'Adherence')}
+              value={adherenceValue}
+              unit="%"
+              sub={pick(locale, 'за 7 дней', 'over 7 days')}
+              tight
+              tone="ok"
+              icon="check"
+              meterPct={adherencePct}
+            />
+            <Kpi
+              id="symptoms"
+              label={pick(locale, 'Симптомы', 'Symptoms')}
+              value={symptomsValue}
+              unit={symptomsUnit}
+              sub={pick(locale, 'сейчас', 'now')}
+              tone={symptomsTone}
+              icon="symptoms"
+            />
+          </section>
 
-        <section className="d-card d-home-week">
-          <div className="d-card-head">
-            <span className="d-card-icon" aria-hidden="true">
-              <DesktopIcon name="nutrition" size={16} />
-            </span>
-            <h2>Питание за 7 дней</h2>
-          </div>
-          {hasWeekData ? (
-            <>
-              <div className="d-week-stats">
-                <div className="d-week-stat">
-                  Среднее за 7 дней: <span className="d-num">{avgKcal}</span> ккал
-                </div>
-                <div className="d-week-stat">
-                  Пик: <span className="d-num">{peakKcal}</span> ккал
-                </div>
-                <div className="d-week-stat">
-                  Белок сегодня: <span className="d-num">{protein}</span> г
-                </div>
+          <div className="d-home-grid">
+            <DesktopCard className="d-home-reminders">
+              <div className="d-card-head">
+                <span className="d-card-icon" aria-hidden="true">
+                  <DesktopIcon name="calendar" size={16} />
+                </span>
+                <h2>{pick(locale, 'Напоминания на сегодня', 'Today’s reminders')}</h2>
+                <button type="button" className="d-btn d-btn-ghost" onClick={() => onNavigate('notifications')}>
+                  {pick(locale, 'Настроить', 'Configure')}
+                </button>
               </div>
-              <div
-                className="d-week-bars"
-                role="img"
-                aria-label={`Калории за 7 дней, максимум ${Math.round(maxKcal)} ккал`}
-              >
-                {weekBars.map((bar) => (
-                  <div className="d-week-bar-col" key={bar.key}>
-                    <div className="d-week-bar" style={{ height: `${bar.pct}%` }} title={bar.title} />
-                    <span className="d-week-day">{bar.label}</span>
+              {reminders.length > 0 ? (
+                <ul className="d-reminder-list">
+                  {reminders.map((reminder, index) => {
+                    const time = typeof reminder?.time === 'string' ? reminder.time : '';
+                    const title =
+                      typeof reminder?.title === 'string' && reminder.title
+                        ? reminder.title
+                        : pick(locale, 'Напоминание', 'Reminder');
+                    const kind = typeof reminder?.kind === 'string' ? reminder.kind : 'other';
+                    return (
+                      <li className="d-reminder-row" key={`${kind}-${time}-${index}`}>
+                        <time className="d-reminder-time d-num" dateTime={time || undefined}>
+                          {time || '—'}
+                        </time>
+                        <span className="d-reminder-title">{title}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="d-empty">
+                  <span className="d-empty-icon" aria-hidden="true">
+                    <DesktopIcon name="calendar" size={20} />
+                  </span>
+                  <span className="d-empty-text">
+                    {pick(locale, 'Напоминаний на сегодня нет', 'No reminders for today')}
+                  </span>
+                </div>
+              )}
+            </DesktopCard>
+
+            <DesktopCard className="d-home-week">
+              <div className="d-card-head">
+                <span className="d-card-icon" aria-hidden="true">
+                  <DesktopIcon name="nutrition" size={16} />
+                </span>
+                <h2>{pick(locale, 'Питание за 7 дней', 'Nutrition · 7 days')}</h2>
+              </div>
+              {hasWeekData ? (
+                <>
+                  <div className="d-week-stats">
+                    <div className="d-week-stat">
+                      {pick(locale, 'Среднее за 7 дней: ', '7-day average: ')}
+                      <span className="d-num">{avgKcal}</span>
+                      {pick(locale, ' ккал', ' kcal')}
+                    </div>
+                    <div className="d-week-stat">
+                      {pick(locale, 'Пик: ', 'Peak: ')}
+                      <span className="d-num">{peakKcal}</span>
+                      {pick(locale, ' ккал', ' kcal')}
+                    </div>
+                    <div className="d-week-stat">
+                      {pick(locale, 'Белок сегодня: ', 'Protein today: ')}
+                      <span className="d-num">{proteinTarget}</span> {grams}
+                    </div>
                   </div>
+                  <div
+                    className="d-week-bars"
+                    role="img"
+                    aria-label={pick(
+                      locale,
+                      `Калории за 7 дней, максимум ${Math.round(maxKcal)} ккал`,
+                      `Calories over 7 days, max ${Math.round(maxKcal)} kcal`,
+                    )}
+                  >
+                    {weekBars.map((bar) => (
+                      <div className="d-week-bar-col" key={bar.key}>
+                        <div className="d-week-bar" style={{ height: `${bar.pct}%` }} title={bar.title} />
+                        <span className="d-week-day">{bar.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="d-week-spark" style={{ maxWidth: 180 }}>
+                    <DesktopSparkline
+                      values={weekBars.map((bar) => bar.pct)}
+                      ariaLabel={pick(locale, 'Динамика калорий за 7 дней', '7-day calorie trend')}
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="d-empty">
+                  <span className="d-empty-icon" aria-hidden="true">
+                    <DesktopIcon name="nutrition" size={20} />
+                  </span>
+                  <span className="d-empty-text">
+                    {pick(locale, 'За 7 дней нет записей питания', 'No nutrition entries in the last 7 days')}
+                  </span>
+                </div>
+              )}
+              <div className="d-week-foot">
+                <span className="d-week-protein">
+                  {pick(locale, 'Белок за сегодня: ', 'Protein today: ')}
+                  <span className="d-num">{proteinTarget}</span> {grams}
+                </span>
+                {hasWeekData ? null : (
+                  <button type="button" className="d-btn d-btn-primary" onClick={() => onNavigate('add-meal')}>
+                    {pick(locale, 'Записать приём пищи', 'Log a meal')}
+                  </button>
+                )}
+              </div>
+            </DesktopCard>
+
+            <DesktopCard className="d-home-last">
+              <div className="d-card-head">
+                <span className="d-card-icon" aria-hidden="true">
+                  <DesktopIcon name="training" size={16} />
+                </span>
+                <h2>{pick(locale, 'Последняя тренировка', 'Last workout')}</h2>
+              </div>
+              {lastSession ? (
+                <div className="d-last-session">
+                  <div className="d-last-focus">{lastFocus}</div>
+                  <div className="d-last-meta">
+                    <time className="d-last-date" dateTime={lastDateIso || undefined}>
+                      {formatShortDate(lastDateIso, locale)}
+                    </time>
+                    <span className="d-last-volume">
+                      <span className="d-num">{lastVolume}</span> {kilograms} ·{' '}
+                      <span className="d-num">{lastMinutes}</span>{' '}
+                      {pick(locale, ruForm(lastMinutes, RU_MINUTES), enNoun(lastMinutes, 'minute', 'minutes'))}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="d-empty">
+                  <span className="d-empty-icon" aria-hidden="true">
+                    <DesktopIcon name="training" size={20} />
+                  </span>
+                  <span className="d-empty-text">{pick(locale, 'Тренировок пока нет', 'No workouts yet')}</span>
+                </div>
+              )}
+              <div className="d-card-actions">
+                {lastSession ? null : (
+                  <button type="button" className="d-btn d-btn-primary" onClick={() => onNavigate('training')}>
+                    {pick(locale, 'Открыть тренировки', 'Open workouts')}
+                  </button>
+                )}
+                <button type="button" className="d-btn d-btn-ghost" onClick={() => onNavigate('workout-log')}>
+                  {pick(locale, 'Дневник тренировок', 'Workout diary')}
+                </button>
+              </div>
+            </DesktopCard>
+
+            <DesktopCard className="d-home-control">
+              <div className="d-card-head">
+                <span className="d-card-icon" aria-hidden="true">
+                  <DesktopIcon name="health" size={16} />
+                </span>
+                <h2>{pick(locale, 'Контроль', 'Control')}</h2>
+              </div>
+              <dl className="d-control-list">
+                <div className="d-control-row">
+                  <dt>{pick(locale, 'Активные симптомы', 'Active symptoms')}</dt>
+                  <dd>
+                    <span className="d-num">{activeSymptoms}</span>{' '}
+                    {pick(locale, ruForm(activeSymptoms, RU_SYMPTOMS), enNoun(activeSymptoms, 'symptom', 'symptoms'))}
+                  </dd>
+                </div>
+                <div className="d-control-row">
+                  <dt>{pick(locale, 'Приверженность за 7 дней', '7-day adherence')}</dt>
+                  <dd>
+                    <span className="d-num">{adherence}</span>%
+                  </dd>
+                </div>
+                <div className="d-control-row">
+                  <dt>{pick(locale, 'Серия дней с питанием', 'Nutrition streak')}</dt>
+                  <dd>
+                    <span className="d-num">{streakDays}</span>{' '}
+                    {pick(locale, ruForm(streakDays, RU_DAYS), enNoun(streakDays, 'day', 'days'))}
+                  </dd>
+                </div>
+                <div className="d-control-row">
+                  <dt>{pick(locale, 'Предупреждения взаимодействий', 'Interaction warnings')}</dt>
+                  <dd>
+                    <span className="d-num">{drugWarnings}</span>{' '}
+                    {pick(locale, ruForm(drugWarnings, RU_WARNINGS), enNoun(drugWarnings, 'warning', 'warnings'))}
+                  </dd>
+                </div>
+              </dl>
+              <div className="d-control-meter" aria-hidden="true">
+                <span className="d-control-meter-fill" style={{ width: `${adherencePct}%` }} />
+              </div>
+              {drugHigh > 0 ? (
+                <div className="d-control-risk">
+                  <div className="d-warn" role="alert">
+                    {pick(locale, `Высокий риск: ${drugHigh}`, `High risk: ${drugHigh}`)}
+                  </div>
+                  <button type="button" className="d-btn d-btn-danger" onClick={() => onNavigate('risks')}>
+                    {pick(locale, 'Открыть риски', 'Open risks')}
+                  </button>
+                </div>
+              ) : null}
+            </DesktopCard>
+
+            <DesktopCard className="d-home-quick">
+              <div className="d-card-head">
+                <span className="d-card-icon" aria-hidden="true">
+                  <DesktopIcon name="plus" size={16} />
+                </span>
+                <h2>{pick(locale, 'Быстрые действия', 'Quick actions')}</h2>
+              </div>
+              <div className="d-quick-grid">
+                {QUICK_ACTIONS.map((action) => (
+                  <button
+                    key={action.target}
+                    type="button"
+                    className="d-quick-btn"
+                    data-quick={action.target}
+                    onClick={() => onNavigate(action.target)}
+                  >
+                    <span className="d-quick-icon" aria-hidden="true">
+                      <DesktopIcon name={action.icon} size={16} />
+                    </span>
+                    <span className="d-quick-text">
+                      <span className="d-quick-label">{pick(locale, action.labelRu, action.labelEn)}</span>
+                      <span className="d-quick-hint">{pick(locale, action.hintRu, action.hintEn)}</span>
+                    </span>
+                  </button>
                 ))}
               </div>
-            </>
-          ) : (
-            <div className="d-empty">
-              <span className="d-empty-icon" aria-hidden="true">
-                <DesktopIcon name="nutrition" size={20} />
-              </span>
-              <span className="d-empty-text">За 7 дней нет записей питания</span>
-            </div>
-          )}
-          <div className="d-week-foot">
-            <span className="d-week-protein">
-              Белок за сегодня: <span className="d-num">{protein}</span> г
-            </span>
-            {hasWeekData ? null : (
-              <button type="button" className="d-btn d-btn-primary" onClick={() => onNavigate('add-meal')}>
-                Записать приём пищи
-              </button>
-            )}
+            </DesktopCard>
           </div>
-        </section>
-
-        <section className="d-card d-home-last">
-          <div className="d-card-head">
-            <span className="d-card-icon" aria-hidden="true">
-              <DesktopIcon name="training" size={16} />
-            </span>
-            <h2>Последняя тренировка</h2>
-          </div>
-          {lastSession ? (
-            <div className="d-last-session">
-              <div className="d-last-focus">{lastFocus}</div>
-              <div className="d-last-meta">
-                <time className="d-last-date" dateTime={lastDateIso || undefined}>
-                  {formatShortDate(lastDateIso)}
-                </time>
-                <span className="d-last-volume">
-                  <span className="d-num">{lastVolume}</span> кг · <span className="d-num">{lastMinutes}</span>{' '}
-                  {ruForm(lastMinutes, RU_MINUTES)}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="d-empty">
-              <span className="d-empty-icon" aria-hidden="true">
-                <DesktopIcon name="training" size={20} />
-              </span>
-              <span className="d-empty-text">Тренировок пока нет</span>
-            </div>
-          )}
-          <div className="d-card-actions">
-            {lastSession ? null : (
-              <button type="button" className="d-btn d-btn-primary" onClick={() => onNavigate('training')}>
-                Открыть тренировки
-              </button>
-            )}
-            <button type="button" className="d-btn d-btn-ghost" onClick={() => onNavigate('workout-log')}>
-              Дневник тренировок
-            </button>
-          </div>
-        </section>
-
-        <section className="d-card d-home-control">
-          <div className="d-card-head">
-            <span className="d-card-icon" aria-hidden="true">
-              <DesktopIcon name="health" size={16} />
-            </span>
-            <h2>Контроль</h2>
-          </div>
-          <dl className="d-control-list">
-            <div className="d-control-row">
-              <dt>Активные симптомы</dt>
-              <dd>
-                <span className="d-num">{activeSymptoms}</span> {ruForm(activeSymptoms, RU_SYMPTOMS)}
-              </dd>
-            </div>
-            <div className="d-control-row">
-              <dt>Приверженность за 7 дней</dt>
-              <dd>
-                <span className="d-num">{adherence}</span>%
-              </dd>
-            </div>
-            <div className="d-control-row">
-              <dt>Серия дней с питанием</dt>
-              <dd>
-                <span className="d-num">{streakDays}</span> {ruForm(streakDays, RU_DAYS)}
-              </dd>
-            </div>
-            <div className="d-control-row">
-              <dt>Предупреждения взаимодействий</dt>
-              <dd>
-                <span className="d-num">{drugWarnings}</span> {ruForm(drugWarnings, RU_WARNINGS)}
-              </dd>
-            </div>
-          </dl>
-          <div className="d-control-meter" aria-hidden="true">
-            <span className="d-control-meter-fill" style={{ width: `${adherencePct}%` }} />
-          </div>
-          {drugHigh > 0 ? (
-            <div className="d-control-risk">
-              <div className="d-warn" role="alert">
-                Высокий риск: {drugHigh}
-              </div>
-              <button type="button" className="d-btn d-btn-danger" onClick={() => onNavigate('risks')}>
-                Открыть риски
-              </button>
-            </div>
-          ) : null}
-        </section>
-
-        <section className="d-card d-home-quick">
-          <div className="d-card-head">
-            <span className="d-card-icon" aria-hidden="true">
-              <DesktopIcon name="plus" size={16} />
-            </span>
-            <h2>Быстрые действия</h2>
-          </div>
-          <div className="d-quick-grid">
-            {QUICK_ACTIONS.map((action) => (
-              <button
-                key={action.target}
-                type="button"
-                className="d-quick-btn"
-                data-quick={action.target}
-                onClick={() => onNavigate(action.target)}
-              >
-                <span className="d-quick-icon" aria-hidden="true">
-                  <DesktopIcon name={action.icon} size={16} />
-                </span>
-                <span className="d-quick-text">
-                  <span className="d-quick-label">{action.label}</span>
-                  <span className="d-quick-hint">{action.hint}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      </div>
+        </>
+      )}
     </div>
   );
 };

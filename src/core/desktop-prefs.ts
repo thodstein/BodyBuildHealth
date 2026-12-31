@@ -1,20 +1,26 @@
 /**
  * desktop-prefs.ts — пользовательские настройки внешности Windows-версии:
- * тема (dark/light/amoled), плотность (comfortable/compact), стекло
- * (on/off/auto) и движение (full/reduced). Применяются атрибутами на <html>
- * (`data-theme`, `data-density`, `data-glass`, `data-motion`), которые читает
- * `styles-desktop-workspace.css`. Тема использует общий ключ `he_app_theme`.
+ * тема (dark/light/amoled, режим manual/system), масштаб интерфейса
+ * (100/110/125/150), плотность (comfortable/compact), стекло (on/off/auto)
+ * и движение (full/reduced). Применяются атрибутами на <html>
+ * (`data-theme`, `data-theme-mode`, `data-density`, `data-glass`, `data-motion`),
+ * которые читает `styles-desktop-workspace.css`. Тема использует общий ключ
+ * `he_app_theme`; масштаб применяется к окну через `window.heDesktop.setUiZoom`.
  */
 
 import { useSyncExternalStore } from 'react';
 
 export type DesktopTheme = 'dark' | 'light' | 'amoled';
+export type DesktopThemeMode = 'manual' | 'system';
+export type DesktopUiScale = 100 | 110 | 125 | 150;
 export type DesktopDensity = 'comfortable' | 'compact';
 export type DesktopGlass = 'on' | 'off' | 'auto';
 export type DesktopMotion = 'full' | 'reduced';
 
 export interface DesktopPrefs {
   theme: DesktopTheme;
+  themeMode: DesktopThemeMode;
+  uiScale: DesktopUiScale;
   density: DesktopDensity;
   glass: DesktopGlass;
   motion: DesktopMotion;
@@ -22,6 +28,8 @@ export interface DesktopPrefs {
 
 export const DESKTOP_PREFS_KEYS = {
   theme: 'he_app_theme',
+  themeMode: 'he_desktop_theme_mode_v1',
+  uiScale: 'he_desktop_ui_scale_v1',
   density: 'he_desktop_density_v1',
   glass: 'he_desktop_glass_v1',
   motion: 'he_desktop_motion_v1',
@@ -29,6 +37,8 @@ export const DESKTOP_PREFS_KEYS = {
 
 export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = {
   theme: 'dark',
+  themeMode: 'manual',
+  uiScale: 100,
   density: 'comfortable',
   glass: 'on',
   motion: 'full',
@@ -54,6 +64,15 @@ function normalizeTheme(value: unknown): DesktopTheme {
   return value === 'light' || value === 'amoled' ? value : 'dark';
 }
 
+function normalizeThemeMode(value: unknown): DesktopThemeMode {
+  return value === 'system' ? 'system' : 'manual';
+}
+
+function normalizeUiScale(value: unknown): DesktopUiScale {
+  const n = typeof value === 'number' ? value : Number(String(value ?? '').trim());
+  return n === 110 || n === 125 || n === 150 ? n : 100;
+}
+
 function normalizeDensity(value: unknown): DesktopDensity {
   return value === 'compact' ? 'compact' : 'comfortable';
 }
@@ -75,8 +94,13 @@ export function loadDesktopPrefs(storage?: PrefsStorage | null): DesktopPrefs {
       return '';
     }
   };
+  const themeMode = normalizeThemeMode(read(DESKTOP_PREFS_KEYS.themeMode));
+  const theme: DesktopTheme =
+    themeMode === 'system' ? resolveSystemTheme() : normalizeTheme(read(DESKTOP_PREFS_KEYS.theme));
   return {
-    theme: normalizeTheme(read(DESKTOP_PREFS_KEYS.theme)),
+    theme,
+    themeMode,
+    uiScale: normalizeUiScale(read(DESKTOP_PREFS_KEYS.uiScale)),
     density: normalizeDensity(read(DESKTOP_PREFS_KEYS.density)),
     glass: normalizeGlass(read(DESKTOP_PREFS_KEYS.glass)),
     motion: normalizeMotion(read(DESKTOP_PREFS_KEYS.motion)),
@@ -89,15 +113,36 @@ export function saveDesktopPrefs(patch: Partial<DesktopPrefs>, storage?: PrefsSt
   // тему мог поменять ProPanelSection напрямую (общий ключ he_app_theme), и
   // сохранение плотности/стекла не должно «откатывать» её к старой.
   const base = store ? loadDesktopPrefs(store) : snapshot;
+  let themeMode: DesktopThemeMode =
+    patch.themeMode === undefined ? base.themeMode : normalizeThemeMode(patch.themeMode);
+  let theme: DesktopTheme;
+  if (patch.themeMode === 'system') {
+    // Системный режим сам определяет тему по схеме ОС.
+    themeMode = 'system';
+    theme = resolveSystemTheme();
+  } else if (patch.theme !== undefined) {
+    // Явный выбор темы — ручной режим (обратная совместимость saveDesktopPrefs({theme})).
+    themeMode = 'manual';
+    theme = normalizeTheme(patch.theme);
+  } else if (themeMode === 'system') {
+    theme = resolveSystemTheme();
+  } else {
+    theme = normalizeTheme(patch.theme ?? base.theme);
+  }
   const next: DesktopPrefs = {
-    theme: normalizeTheme(patch.theme ?? base.theme),
+    theme,
+    themeMode,
+    uiScale: normalizeUiScale(patch.uiScale ?? base.uiScale),
     density: normalizeDensity(patch.density ?? base.density),
     glass: normalizeGlass(patch.glass ?? base.glass),
     motion: normalizeMotion(patch.motion ?? base.motion),
   };
   if (store) {
     try {
+      // he_app_theme — общий ключ с ProPanelSection: храним уже разрешённую тему.
       store.setItem(DESKTOP_PREFS_KEYS.theme, next.theme);
+      store.setItem(DESKTOP_PREFS_KEYS.themeMode, next.themeMode);
+      store.setItem(DESKTOP_PREFS_KEYS.uiScale, String(next.uiScale));
       store.setItem(DESKTOP_PREFS_KEYS.density, next.density);
       store.setItem(DESKTOP_PREFS_KEYS.glass, next.glass);
       store.setItem(DESKTOP_PREFS_KEYS.motion, next.motion);
@@ -114,6 +159,16 @@ function mediaMatch(query: string): boolean {
     return window.matchMedia(query).matches === true;
   } catch {
     return false;
+  }
+}
+
+/** Схема ОС: без matchMedia (jsdom/SSR) считаем тёмной — дефолт приложения. */
+export function resolveSystemTheme(): 'dark' | 'light' {
+  try {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'dark';
+    return window.matchMedia('(prefers-color-scheme: dark)').matches === true ? 'dark' : 'light';
+  } catch {
+    return 'dark';
   }
 }
 
@@ -151,6 +206,7 @@ export function applyDesktopPrefs(
     const el = root || (typeof document !== 'undefined' ? document.documentElement : null);
     if (!el) return;
     el.setAttribute('data-theme', prefs.theme);
+    el.setAttribute('data-theme-mode', normalizeThemeMode(prefs.themeMode));
     el.setAttribute('data-density', prefs.density);
     el.setAttribute('data-glass', resolveGlass(prefs, env?.reducedTransparency ?? prefersReducedTransparency()));
     el.setAttribute('data-motion', resolveMotion(prefs, env?.reducedMotion ?? prefersReducedMotion()));
@@ -186,10 +242,41 @@ function emit(): void {
 
 export function setDesktopPrefs(patch: Partial<DesktopPrefs>): DesktopPrefs {
   const base = getDesktopPrefs();
-  snapshot = saveDesktopPrefs({ ...base, ...patch });
+  const merged: Partial<DesktopPrefs> = { ...base, ...patch };
+  // Явный выбор конкретной темы — ручной режим: не тащим themeMode:'system'
+  // из базового снимка, иначе saveDesktopPrefs оставит системную тему.
+  if (patch.theme !== undefined && patch.themeMode === undefined) delete merged.themeMode;
+  snapshot = saveDesktopPrefs(merged);
   applyDesktopPrefs(snapshot);
   emit();
   return snapshot;
+}
+
+/** Явный выбор режима темы: 'system' пересчитывает тему по схеме ОС. */
+export function setDesktopThemeMode(mode: DesktopThemeMode): DesktopPrefs {
+  return setDesktopPrefs({ themeMode: mode === 'system' ? 'system' : 'manual' });
+}
+
+/** Масштаб интерфейса: сохраняется в prefs и применяется к окну Electron. */
+export function setDesktopUiScale(scale: DesktopUiScale): DesktopPrefs {
+  const next = setDesktopPrefs({ uiScale: normalizeUiScale(scale) });
+  applyDesktopUiScale(next.uiScale);
+  return next;
+}
+
+/** Применить масштаб к окну Electron; на web/APK и без моста — безопасный no-op. */
+export function applyDesktopUiScale(scale: DesktopUiScale): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const api = window.heDesktop;
+    if (!api || typeof api.setUiZoom !== 'function') return;
+    const result = api.setUiZoom(normalizeUiScale(scale)) as unknown;
+    if (result && typeof (result as Promise<unknown>).catch === 'function') {
+      (result as Promise<unknown>).catch(() => {});
+    }
+  } catch {
+    /* мост недоступен — масштаб применится при следующем запуске */
+  }
 }
 
 export function useDesktopPrefs(): DesktopPrefs {
@@ -213,23 +300,43 @@ export function initDesktopPrefs(): () => void {
   snapshot = loadDesktopPrefs();
   initialized = true;
   applyDesktopPrefs(snapshot);
+  applyDesktopUiScale(snapshot.uiScale);
   const cleanups: Array<() => void> = [];
+  const bindMedia = (query: string, handler: () => void): void => {
+    const list = window.matchMedia(query);
+    if (!list) return;
+    if (typeof list.addEventListener === 'function') {
+      list.addEventListener('change', handler);
+      cleanups.push(() => list.removeEventListener('change', handler));
+    } else if (typeof (list as MediaQueryList).addListener === 'function') {
+      const legacy = list as MediaQueryList;
+      legacy.addListener(handler);
+      cleanups.push(() => legacy.removeListener(handler));
+    }
+  };
   try {
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       const queries = ['(prefers-reduced-motion: reduce)', '(prefers-reduced-transparency: reduce)'];
       for (const query of queries) {
-        const list = window.matchMedia(query);
-        if (!list) continue;
-        const onChange = () => applyDesktopPrefs(snapshot);
-        if (typeof list.addEventListener === 'function') {
-          list.addEventListener('change', onChange);
-          cleanups.push(() => list.removeEventListener('change', onChange));
-        } else if (typeof (list as MediaQueryList).addListener === 'function') {
-          const legacy = list as MediaQueryList;
-          legacy.addListener(onChange);
-          cleanups.push(() => legacy.removeListener(onChange));
-        }
+        bindMedia(query, () => applyDesktopPrefs(snapshot));
       }
+      // Тема «Системная»: при смене схемы ОС пересчитываем тему и обновляем
+      // общий ключ he_app_theme, чтобы ProPanelSection видел ту же тему.
+      bindMedia('(prefers-color-scheme: dark)', () => {
+        if (snapshot.themeMode !== 'system') return;
+        const theme = resolveSystemTheme();
+        if (theme === snapshot.theme) return;
+        snapshot = { ...snapshot, theme };
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(DESKTOP_PREFS_KEYS.theme, theme);
+          }
+        } catch {
+          /* приватный режим/квота */
+        }
+        applyDesktopPrefs(snapshot);
+        emit();
+      });
     }
   } catch {
     /* matchMedia недоступен — статичные настройки */
@@ -243,7 +350,9 @@ export function initDesktopPrefs(): () => void {
         const attr = document.documentElement.getAttribute('data-theme');
         const theme = normalizeTheme(attr);
         if (attr && theme !== snapshot.theme) {
-          snapshot = { ...snapshot, theme };
+          // Внешняя смена темы (ProPanelSection) — это ручной выбор пользователя,
+          // иначе системный режим перезатрёт её при следующем событии ОС.
+          snapshot = { ...snapshot, theme, themeMode: 'manual' };
           emit();
         }
       });

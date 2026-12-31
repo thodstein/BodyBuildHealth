@@ -30,6 +30,7 @@ import {
   type DesktopPinError,
   type DesktopPinVerifyResult,
 } from '../../core/desktop-lock';
+import { pick, useLocale, type Locale } from '../../data/interactions-labels';
 
 type PinMode = 'idle' | 'enable' | 'change' | 'disable';
 
@@ -110,12 +111,20 @@ const selectStyle: React.CSSProperties = {
   cursor: 'pointer',
 };
 
-const AUTO_LOCK_LABEL: Record<DesktopAutoLockMinutes, string> = {
+const AUTO_LOCK_LABEL_RU: Record<DesktopAutoLockMinutes, string> = {
   0: 'Выключена',
   5: 'Через 5 минут',
   15: 'Через 15 минут',
   30: 'Через 30 минут',
   60: 'Через 1 час',
+};
+
+const AUTO_LOCK_LABEL_EN: Record<DesktopAutoLockMinutes, string> = {
+  0: 'Off',
+  5: 'After 5 minutes',
+  15: 'After 15 minutes',
+  30: 'After 30 minutes',
+  60: 'After 1 hour',
 };
 
 const errorStyle: React.CSSProperties = {
@@ -132,34 +141,72 @@ const noticeStyle: React.CSSProperties = {
   color: 'var(--text-muted, rgba(226,236,255,0.75))',
 };
 
-function pinErrorText(error: DesktopPinError): string {
-  const text = desktopPinPolicyErrorText(error);
-  return text || 'Не удалось сохранить PIN.';
+function pinErrorText(error: DesktopPinError, locale: Locale): string {
+  if (locale !== 'en') return desktopPinPolicyErrorText(error) || 'Не удалось сохранить PIN.';
+  switch (error) {
+    case 'short':
+      return `PIN is shorter than ${DESKTOP_PIN_MIN} digits — too easy to guess.`;
+    case 'long':
+      return `PIN is longer than ${DESKTOP_PIN_MAX} digits — hard to remember and no extra protection.`;
+    case 'nondigit':
+      return 'PIN must contain digits only (0–9).';
+    case 'weak-storage':
+      return 'WebCrypto is unavailable on this device — the PIN cannot be stored securely.';
+    case 'storage':
+      return 'Could not save the setting to storage. Free up space and try again.';
+    default:
+      return 'Could not save the PIN.';
+  }
 }
 
-function verifyFailText(res: DesktopPinVerifyResult): string {
+function verifyFailText(res: DesktopPinVerifyResult, locale: Locale): string {
   if (res.locked || res.remainingMs > 0) {
     const sec = Math.max(1, Math.ceil(res.remainingMs / 1000));
-    return `Слишком много неверных попыток. Повторите через ${sec} с.`;
+    return pick(
+      locale,
+      `Слишком много неверных попыток. Повторите через ${sec} с.`,
+      `Too many incorrect attempts. Try again in ${sec} s.`,
+    );
   }
-  return `Неверный PIN. Осталось попыток: ${res.remainingAttempts}.`;
+  return pick(
+    locale,
+    `Неверный PIN. Осталось попыток: ${res.remainingAttempts}.`,
+    `Incorrect PIN. Attempts left: ${res.remainingAttempts}.`,
+  );
 }
 
-function helloErrorText(error: DesktopHelloError): string {
+function helloErrorText(error: DesktopHelloError, locale: Locale): string {
   switch (error) {
     case 'no-pin':
-      return 'Сначала включите PIN: Windows Hello работает как дополнение к нему.';
+      return pick(
+        locale,
+        'Сначала включите PIN: Windows Hello работает как дополнение к нему.',
+        'Enable PIN first: Windows Hello works as an addition to it.',
+      );
     case 'unavailable':
-      return 'Windows Hello недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.';
+      return pick(
+        locale,
+        'Windows Hello недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.',
+        'Windows Hello is unavailable on this device or for this launch method. PIN sign-in keeps working.',
+      );
     case 'failed':
-      return 'Windows Hello не подтверждён (отмена или ошибка). Вход по PIN продолжает работать.';
+      return pick(
+        locale,
+        'Windows Hello не подтверждён (отмена или ошибка). Вход по PIN продолжает работать.',
+        'Windows Hello was not confirmed (cancelled or failed). PIN sign-in keeps working.',
+      );
     default:
-      return 'Не удалось подключить Windows Hello. Вход по PIN продолжает работать.';
+      return pick(
+        locale,
+        'Не удалось подключить Windows Hello. Вход по PIN продолжает работать.',
+        'Could not connect Windows Hello. PIN sign-in keeps working.',
+      );
   }
 }
 
 export function DesktopSecurityCard() {
   const desktop = isDesktopApp();
+  const locale = useLocale();
   const [settings, setSettings] = useState<DesktopLockSettings>(() => loadDesktopLock());
   const [mode, setMode] = useState<PinMode>('idle');
   const [currentPin, setCurrentPin] = useState('');
@@ -221,10 +268,10 @@ export function DesktopSecurityCard() {
     try {
       const res = setDesktopAutoLock(minutes);
       setSettings(res.settings);
-      if (res.ok) setAutoLockNotice('Автоблокировка обновлена.');
-      else setAutoLockError('Не удалось сохранить автоблокировку.');
+      if (res.ok) setAutoLockNotice(pick(locale, 'Автоблокировка обновлена.', 'Auto-lock updated.'));
+      else setAutoLockError(pick(locale, 'Не удалось сохранить автоблокировку.', 'Could not save auto-lock.'));
     } catch {
-      setAutoLockError('Не удалось сохранить автоблокировку.');
+      setAutoLockError(pick(locale, 'Не удалось сохранить автоблокировку.', 'Could not save auto-lock.'));
     } finally {
       setAutoLockBusy(false);
     }
@@ -243,11 +290,11 @@ export function DesktopSecurityCard() {
     if (mode === 'enable' || mode === 'change') {
       const policy = desktopPinPolicyError(newPin);
       if (policy) {
-        setPinError(pinErrorText(policy));
+        setPinError(pinErrorText(policy, locale));
         return;
       }
       if (newPin !== confirmPin) {
-        setPinError('PIN и подтверждение не совпадают.');
+        setPinError(pick(locale, 'PIN и подтверждение не совпадают.', 'PIN and confirmation do not match.'));
         return;
       }
     }
@@ -258,13 +305,21 @@ export function DesktopSecurityCard() {
         const res = await setDesktopPin(newPin);
         setSettings(res.settings);
         if (!res.ok) {
-          setPinError(pinErrorText(res.error));
+          setPinError(pinErrorText(res.error, locale));
           return;
         }
-        setPinNotice('Блокировка включена. При следующем запуске приложение попросит PIN.');
+        setPinNotice(
+          pick(
+            locale,
+            'Блокировка включена. При следующем запуске приложение попросит PIN.',
+            'Lock enabled. On the next launch the app will ask for the PIN.',
+          ),
+        );
         resetForm();
       } catch {
-        setPinError('Не удалось сохранить PIN. Попробуйте ещё раз.');
+        setPinError(
+          pick(locale, 'Не удалось сохранить PIN. Попробуйте ещё раз.', 'Could not save the PIN. Please try again.'),
+        );
       } finally {
         setBusy(false);
       }
@@ -272,7 +327,7 @@ export function DesktopSecurityCard() {
     }
 
     if (!/^\d+$/.test(currentPin)) {
-      setPinError('Введите текущий PIN.');
+      setPinError(pick(locale, 'Введите текущий PIN.', 'Enter the current PIN.'));
       return;
     }
 
@@ -280,32 +335,50 @@ export function DesktopSecurityCard() {
     try {
       const check = await verifyDesktopPin(currentPin);
       if (!check.ok) {
-        setPinError(verifyFailText(check));
+        setPinError(verifyFailText(check, locale));
         return;
       }
       if (mode === 'change') {
         const res = await setDesktopPin(newPin);
         setSettings(res.settings);
         if (!res.ok) {
-          setPinError(pinErrorText(res.error));
+          setPinError(pinErrorText(res.error, locale));
           return;
         }
-        setPinNotice('PIN изменён.');
+        setPinNotice(pick(locale, 'PIN изменён.', 'PIN changed.'));
         resetForm();
         return;
       }
       const result = disableDesktopLock();
       setSettings(result.settings);
       if (!result.ok) {
-        setPinError('Не удалось сохранить отключение блокировки. Проверьте хранилище и повторите.');
+        setPinError(
+          pick(
+            locale,
+            'Не удалось сохранить отключение блокировки. Проверьте хранилище и повторите.',
+            'Could not save lock disablement. Check storage and try again.',
+          ),
+        );
         return;
       }
-      setPinNotice('Блокировка выключена. PIN и Windows Hello сняты.');
+      setPinNotice(
+        pick(
+          locale,
+          'Блокировка выключена. PIN и Windows Hello сняты.',
+          'Lock disabled. PIN and Windows Hello removed.',
+        ),
+      );
       setHelloError(null);
       setHelloNotice(null);
       resetForm();
     } catch {
-      setPinError('Не удалось выполнить действие. Попробуйте ещё раз.');
+      setPinError(
+        pick(
+          locale,
+          'Не удалось выполнить действие. Попробуйте ещё раз.',
+          'Could not complete the action. Please try again.',
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -321,10 +394,23 @@ export function DesktopSecurityCard() {
     try {
       const res = await setDesktopHello(true);
       setSettings(res.settings);
-      if (res.ok) setHelloNotice('Windows Hello подключён. На экране блокировки появится кнопка входа.');
-      else setHelloError(helloErrorText(res.error));
+      if (res.ok) {
+        setHelloNotice(
+          pick(
+            locale,
+            'Windows Hello подключён. На экране блокировки появится кнопка входа.',
+            'Windows Hello connected. A sign-in button will appear on the lock screen.',
+          ),
+        );
+      } else setHelloError(helloErrorText(res.error, locale));
     } catch {
-      setHelloError('Не удалось подключить Windows Hello. Вход по PIN продолжает работать.');
+      setHelloError(
+        pick(
+          locale,
+          'Не удалось подключить Windows Hello. Вход по PIN продолжает работать.',
+          'Could not connect Windows Hello. PIN sign-in keeps working.',
+        ),
+      );
     } finally {
       setHelloBusy(false);
     }
@@ -340,43 +426,78 @@ export function DesktopSecurityCard() {
     try {
       const res = await setDesktopHello(false);
       setSettings(res.settings);
-      if (res.ok) setHelloNotice('Windows Hello отключён. Вход по PIN остаётся.');
-      else setHelloError('Не удалось сохранить отключение Windows Hello.');
+      if (res.ok)
+        setHelloNotice(
+          pick(
+            locale,
+            'Windows Hello отключён. Вход по PIN остаётся.',
+            'Windows Hello disconnected. PIN sign-in remains.',
+          ),
+        );
+      else
+        setHelloError(
+          pick(locale, 'Не удалось сохранить отключение Windows Hello.', 'Could not save Windows Hello disconnection.'),
+        );
     } catch {
-      setHelloError('Не удалось отключить Windows Hello. Вход по PIN продолжает работать.');
+      setHelloError(
+        pick(
+          locale,
+          'Не удалось отключить Windows Hello. Вход по PIN продолжает работать.',
+          'Could not disconnect Windows Hello. PIN sign-in keeps working.',
+        ),
+      );
     } finally {
       setHelloBusy(false);
     }
   };
 
   const helloStatus = settings.hello
-    ? 'подключён'
+    ? pick(locale, 'подключён', 'connected')
     : helloAvailable === null
-      ? 'проверяем…'
+      ? pick(locale, 'проверяем…', 'checking…')
       : helloAvailable
-        ? 'не подключён'
-        : 'недоступен';
+        ? pick(locale, 'не подключён', 'not connected')
+        : pick(locale, 'недоступен', 'unavailable');
 
   const helloHint = settings.hello
-    ? 'Windows Hello подключён и дополняет PIN на экране блокировки.'
+    ? pick(
+        locale,
+        'Windows Hello подключён и дополняет PIN на экране блокировки.',
+        'Windows Hello is connected and complements the PIN on the lock screen.',
+      )
     : helloAvailable === null
-      ? 'Проверяем доступность Windows Hello…'
+      ? pick(locale, 'Проверяем доступность Windows Hello…', 'Checking Windows Hello availability…')
       : helloAvailable === false
-        ? 'Windows Hello недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.'
+        ? pick(
+            locale,
+            'Windows Hello недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.',
+            'Windows Hello is unavailable on this device or for this launch method. PIN sign-in keeps working.',
+          )
         : !settings.enabled
-          ? 'Сначала включите PIN — Windows Hello работает как дополнение к нему.'
-          : 'Можно подключить Windows Hello: система попросит подтвердить личность, и на экране блокировки появится кнопка входа.';
+          ? pick(
+              locale,
+              'Сначала включите PIN — Windows Hello работает как дополнение к нему.',
+              'Enable the PIN first — Windows Hello works as an addition to it.',
+            )
+          : pick(
+              locale,
+              'Можно подключить Windows Hello: система попросит подтвердить личность, и на экране блокировки появится кнопка входа.',
+              'You can connect Windows Hello: the system will ask you to confirm your identity, and a sign-in button will appear on the lock screen.',
+            );
 
   const helloConnectDisabled = helloBusy || helloAvailable !== true || !settings.enabled;
 
   return (
-    <div data-desktop="security-card" aria-label="Блокировка приложения" style={cardStyle}>
+    <div data-desktop="security-card" aria-label={pick(locale, 'Блокировка приложения', 'App lock')} style={cardStyle}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={titleStyle}>Блокировка приложения (Windows)</div>
+          <div style={titleStyle}>{pick(locale, 'Блокировка приложения (Windows)', 'App lock (Windows)')}</div>
           <div data-desktop="lock-status" style={{ ...subStyle, marginTop: 2 }}>
-            {settings.enabled ? 'Блокировка включена' : 'Блокировка выключена'}
-            {' · '}PIN: {settings.enabled ? 'установлен' : 'не установлен'}
+            {settings.enabled
+              ? pick(locale, 'Блокировка включена', 'Lock enabled')
+              : pick(locale, 'Блокировка выключена', 'Lock disabled')}
+            {' · '}PIN:{' '}
+            {settings.enabled ? pick(locale, 'установлен', 'set') : pick(locale, 'не установлен', 'not set')}
             {' · '}Windows Hello: {helloStatus}
           </div>
         </div>
@@ -388,7 +509,7 @@ export function DesktopSecurityCard() {
             onClick={() => openMode('enable')}
             style={buttonStyle('primary')}
           >
-            Включить блокировку
+            {pick(locale, 'Включить блокировку', 'Enable lock')}
           </button>
         ) : (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -399,7 +520,7 @@ export function DesktopSecurityCard() {
               onClick={() => openMode('change')}
               style={buttonStyle('ghost')}
             >
-              Изменить PIN
+              {pick(locale, 'Изменить PIN', 'Change PIN')}
             </button>
             <button
               type="button"
@@ -408,7 +529,7 @@ export function DesktopSecurityCard() {
               onClick={() => openMode('disable')}
               style={buttonStyle('danger')}
             >
-              Выключить блокировку
+              {pick(locale, 'Выключить блокировку', 'Disable lock')}
             </button>
           </div>
         )}
@@ -422,13 +543,17 @@ export function DesktopSecurityCard() {
         >
           {mode === 'disable' && (
             <div data-desktop="pin-disable-hint" style={subStyle}>
-              Введите текущий PIN, чтобы снять блокировку. Windows Hello тоже будет отключён.
+              {pick(
+                locale,
+                'Введите текущий PIN, чтобы снять блокировку. Windows Hello тоже будет отключён.',
+                'Enter the current PIN to disable the lock. Windows Hello will be disconnected too.',
+              )}
             </div>
           )}
           {(mode === 'change' || mode === 'disable') && (
             <div>
               <label style={labelStyle} htmlFor="desktop-pin-current">
-                Текущий PIN
+                {pick(locale, 'Текущий PIN', 'Current PIN')}
               </label>
               <input
                 id="desktop-pin-current"
@@ -448,8 +573,16 @@ export function DesktopSecurityCard() {
               <div>
                 <label style={labelStyle} htmlFor="desktop-pin-new">
                   {mode === 'change'
-                    ? `Новый PIN (${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} цифр)`
-                    : `PIN (${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} цифр)`}
+                    ? pick(
+                        locale,
+                        `Новый PIN (${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} цифр)`,
+                        `New PIN (${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} digits)`,
+                      )
+                    : pick(
+                        locale,
+                        `PIN (${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} цифр)`,
+                        `PIN (${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} digits)`,
+                      )}
                 </label>
                 <input
                   id="desktop-pin-new"
@@ -465,7 +598,7 @@ export function DesktopSecurityCard() {
               </div>
               <div>
                 <label style={labelStyle} htmlFor="desktop-pin-confirm">
-                  Повторите PIN
+                  {pick(locale, 'Повторите PIN', 'Confirm PIN')}
                 </label>
                 <input
                   id="desktop-pin-confirm"
@@ -480,8 +613,11 @@ export function DesktopSecurityCard() {
                 />
               </div>
               <div data-desktop="pin-hint" style={subStyle}>
-                PIN — только цифры, {DESKTOP_PIN_MIN}–{DESKTOP_PIN_MAX} знаков. Он защищает экран приложения на этом ПК
-                и не шифрует файлы данных.
+                {pick(
+                  locale,
+                  `PIN — только цифры, ${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} знаков. Он защищает экран приложения на этом ПК и не шифрует файлы данных.`,
+                  `PIN is digits only, ${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} characters. It protects the app screen on this PC and does not encrypt data files.`,
+                )}
               </div>
             </>
           )}
@@ -493,12 +629,12 @@ export function DesktopSecurityCard() {
               style={{ ...buttonStyle(mode === 'disable' ? 'danger' : 'primary'), opacity: busy ? 0.6 : 1 }}
             >
               {busy
-                ? 'Сохраняем…'
+                ? pick(locale, 'Сохраняем…', 'Saving…')
                 : mode === 'enable'
-                  ? 'Включить'
+                  ? pick(locale, 'Включить', 'Enable')
                   : mode === 'change'
-                    ? 'Сохранить PIN'
-                    : 'Подтвердить выключение'}
+                    ? pick(locale, 'Сохранить PIN', 'Save PIN')
+                    : pick(locale, 'Подтвердить выключение', 'Confirm disable')}
             </button>
             <button
               type="button"
@@ -507,7 +643,7 @@ export function DesktopSecurityCard() {
               disabled={busy}
               style={buttonStyle('ghost')}
             >
-              Отмена
+              {pick(locale, 'Отмена', 'Cancel')}
             </button>
           </div>
         </form>
@@ -526,7 +662,7 @@ export function DesktopSecurityCard() {
 
       <div data-desktop="auto-lock" style={{ marginTop: 12 }}>
         <label style={labelStyle} htmlFor="desktop-auto-lock">
-          Автоблокировка при бездействии
+          {pick(locale, 'Автоблокировка при бездействии', 'Auto-lock on inactivity')}
         </label>
         <select
           id="desktop-auto-lock"
@@ -543,14 +679,22 @@ export function DesktopSecurityCard() {
         >
           {DESKTOP_AUTO_LOCK_OPTIONS.map((minutes) => (
             <option key={minutes} value={minutes}>
-              {AUTO_LOCK_LABEL[minutes]}
+              {pick(locale, AUTO_LOCK_LABEL_RU[minutes], AUTO_LOCK_LABEL_EN[minutes])}
             </option>
           ))}
         </select>
         <div id="desktop-auto-lock-hint" data-desktop="auto-lock-hint" style={{ ...subStyle, marginTop: 4 }}>
           {settings.enabled
-            ? 'Если приложение не используется, экран блокируется. Отсчёт идёт по бездействию Windows (клавиатура/мышь).'
-            : 'Сначала включите блокировку — настройка станет доступной.'}
+            ? pick(
+                locale,
+                'Если приложение не используется, экран блокируется. Отсчёт идёт по бездействию Windows (клавиатура/мышь).',
+                'When the app is idle, the screen locks. The timer follows Windows inactivity (keyboard/mouse).',
+              )
+            : pick(
+                locale,
+                'Сначала включите блокировку — настройка станет доступной.',
+                'Enable the lock first — the setting will become available.',
+              )}
         </div>
         {autoLockError && (
           <div role="alert" data-desktop="auto-lock-error" style={errorStyle}>
@@ -579,7 +723,9 @@ export function DesktopSecurityCard() {
             disabled={helloBusy}
             style={{ ...buttonStyle('ghost'), opacity: helloBusy ? 0.6 : 1 }}
           >
-            {helloBusy ? 'Отключаем…' : 'Отключить Windows Hello'}
+            {helloBusy
+              ? pick(locale, 'Отключаем…', 'Disconnecting…')
+              : pick(locale, 'Отключить Windows Hello', 'Disconnect Windows Hello')}
           </button>
         ) : (
           <button
@@ -589,9 +735,13 @@ export function DesktopSecurityCard() {
             disabled={helloConnectDisabled}
             title={
               helloAvailable === false
-                ? 'Windows Hello недоступен — вход по PIN продолжает работать'
+                ? pick(
+                    locale,
+                    'Windows Hello недоступен — вход по PIN продолжает работать',
+                    'Windows Hello is unavailable — PIN sign-in keeps working',
+                  )
                 : !settings.enabled
-                  ? 'Сначала включите PIN'
+                  ? pick(locale, 'Сначала включите PIN', 'Enable the PIN first')
                   : undefined
             }
             style={{
@@ -601,7 +751,9 @@ export function DesktopSecurityCard() {
               border: `1px solid ${helloConnectDisabled ? 'rgba(255,255,255,0.12)' : ACCENT_FOCUS}`,
             }}
           >
-            {helloBusy ? 'Проверяем…' : 'Подключить Windows Hello'}
+            {helloBusy
+              ? pick(locale, 'Проверяем…', 'Checking…')
+              : pick(locale, 'Подключить Windows Hello', 'Connect Windows Hello')}
           </button>
         )}
         {helloError && (
@@ -619,8 +771,11 @@ export function DesktopSecurityCard() {
       <div
         style={{ marginTop: 10, fontSize: 10.5, lineHeight: 1.45, color: 'var(--text-muted, rgba(226,236,255,0.55))' }}
       >
-        PIN защищает экран приложения на этом ПК и не шифрует файлы данных. Windows Hello необязателен: если он
-        недоступен, вход по PIN продолжает работать.
+        {pick(
+          locale,
+          'PIN защищает экран приложения на этом ПК и не шифрует файлы данных. Windows Hello необязателен: если он недоступен, вход по PIN продолжает работать.',
+          'PIN protects the app screen on this PC and does not encrypt data files. Windows Hello is optional: if it is unavailable, PIN sign-in keeps working.',
+        )}
       </div>
     </div>
   );

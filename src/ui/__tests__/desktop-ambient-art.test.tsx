@@ -40,4 +40,30 @@ describe('DesktopAmbientArt', () => {
     const { container } = render(<DesktopAmbientArt />);
     expect(container.querySelectorAll('button, a, input, [tabindex]').length).toBe(0);
   });
+
+  it('4. Bioforge Atlas: зерно (feTurbulence) и доменные группы — векторы, решётка, капсулы', () => {
+    const { container } = render(<DesktopAmbientArt />);
+    expect(container.querySelector('filter#d-ambient-grain feTurbulence')).not.toBeNull();
+    const grain = container.querySelector('rect.d-ambient-grain');
+    expect(grain?.getAttribute('filter')).toBe('url(#d-ambient-grain)');
+    expect(container.querySelectorAll('.d-ambient-vectors line').length).toBeGreaterThanOrEqual(4);
+    expect(container.querySelectorAll('.d-ambient-lattice circle').length).toBeGreaterThanOrEqual(12);
+    expect(container.querySelectorAll('.d-ambient-lattice line').length).toBeGreaterThanOrEqual(12);
+    expect(container.querySelectorAll('.d-ambient-capsules rect').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('5. параллакс: pointermove пишет --art-px/--art-py; при data-motion=reduced координаты не ставятся', async () => {
+    const { container } = render(<DesktopAmbientArt />);
+    const svg = container.querySelector('svg.d-ambient-art') as SVGSVGElement;
+    document.documentElement.removeAttribute('data-motion');
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: Math.round(window.innerWidth * 0.9), clientY: 10 }));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(svg.style.getPropertyValue('--art-px')).not.toBe('');
+    document.documentElement.setAttribute('data-motion', 'reduced');
+    svg.style.removeProperty('--art-px');
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 5, clientY: 5 }));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(svg.style.getPropertyValue('--art-px')).toBe('');
+    document.documentElement.removeAttribute('data-motion');
+  });
 });

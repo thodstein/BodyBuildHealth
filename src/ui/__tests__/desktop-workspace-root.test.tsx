@@ -46,6 +46,12 @@ describe('DesktopWorkspaceRoot', () => {
     expect(captured[0].key).toContain('ws-tab-1-home-main-0');
     expect(captured[0].paneId).toBe('p1');
     expect(screen.getByTestId('screen-home-main')).not.toBeNull();
+
+    const workspace = document.getElementById('d-workspace');
+    expect(workspace).not.toBeNull();
+    expect(workspace?.getAttribute('tabindex')).toBe('-1');
+    expect(workspace?.getAttribute('data-panes')).toBe('1');
+    expect(document.querySelector('.d-pane.is-active')?.getAttribute('aria-label')).toBe('Основная панель');
   });
 
   it('2. openRoute меняет отображаемый экран; переключение вкладок монтирует только активную', () => {
@@ -105,7 +111,11 @@ describe('DesktopWorkspaceRoot', () => {
       workspaceActions.toggleSplit();
     });
     expect(container.querySelector('.d-workspace')?.getAttribute('data-panes')).toBe('2');
+    expect(container.querySelector('.d-workspace')?.id).toBe('d-workspace');
+    expect(container.querySelector('.d-workspace')?.getAttribute('tabindex')).toBe('-1');
     expect(container.querySelectorAll('.d-pane')).toHaveLength(2);
+    expect(container.querySelector('[data-pane="p1"]')?.getAttribute('aria-label')).toBe('Основная панель');
+    expect(container.querySelector('[data-pane="p2"]')?.getAttribute('aria-label')).toBe('Дополнительная панель');
     const sep = screen.getByRole('separator');
     fireEvent.keyDown(sep, { key: 'ArrowRight' });
     expect(getWorkspaceState().splitRatio).toBe(0.52);
@@ -178,5 +188,27 @@ describe('DesktopWorkspaceRoot', () => {
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: original });
     }
+  });
+
+  it('9. EN: d-workspace (id, tabIndex=-1) и aria-label панелей локализованы в single и split', () => {
+    setLocale('en');
+    renderRoot();
+    let workspace = document.getElementById('d-workspace');
+    expect(workspace).not.toBeNull();
+    expect(workspace?.getAttribute('tabindex')).toBe('-1');
+    expect(workspace?.getAttribute('data-panes')).toBe('1');
+    expect(document.querySelector('.d-pane.is-active')?.getAttribute('aria-label')).toBe('Main pane');
+
+    act(() => {
+      workspaceActions.openRoute({ tab: 'labs', subTab: null });
+      workspaceActions.toggleSplit();
+    });
+    workspace = document.getElementById('d-workspace');
+    expect(workspace?.id).toBe('d-workspace');
+    expect(workspace?.getAttribute('tabindex')).toBe('-1');
+    expect(workspace?.getAttribute('data-panes')).toBe('2');
+    expect(document.querySelector('[data-pane="p1"]')?.getAttribute('aria-label')).toBe('Primary pane');
+    expect(document.querySelector('[data-pane="p2"]')?.getAttribute('aria-label')).toBe('Secondary pane');
+    expect(screen.getByRole('separator').getAttribute('aria-label')).toBe('Pane divider');
   });
 });

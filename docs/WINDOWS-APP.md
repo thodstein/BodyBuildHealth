@@ -128,8 +128,8 @@ Windows — отдельная платформа `desktop`.
 - **Сгруппированный сайдбар** (`DesktopSidebar`): «Обзор» (Главная),
   «Тренировки» (Тренинг, Питание), «Здоровье» (Анализы, Риски, Фарма, БАДы),
   «Личное» (Профиль, Заметки, Календарь, Журнал, AI-коуч), футер (Статьи,
-  Магазин, Настройки, версия/локальность). Ширина 244px; `Ctrl+B` или кнопка
-  `.desktop-nav-toggle` (меню «Вид») сжимает в иконочный рельс 68px
+  Магазин, Настройки, версия/локальность). Ширина 256px; `Ctrl+B` или кнопка
+  `.desktop-nav-toggle` (меню «Вид») сжимает в иконочный рельс 56px
   (`localStorage he_desktop_nav_collapsed_v1`); `main` получает
   `margin-left`/`margin-top` + `transform: translateZ(0)`, поэтому все
   внутренние `position: fixed` экраны/оверлеи автоматически живут в
@@ -348,9 +348,10 @@ Windows — отдельная платформа `desktop`.
 - **Deep links `healthengine://`.** Формат
   `healthengine://open?target=<цель>&day=<n>&exercise=<имя>&period=<week|month|year|all>`
   (также короткая форма `healthengine://<цель>`); цели те же, что у виджетов
-  Android (`training`, `training_run`, `training_summary`, `training_exercise`,
-  `nutrition_add`, `nutrition_scan`, `support`, `calendar`, `notes`, `home`,
-  `labs` и др.).
+  Android (`training`, `training_run`, `training_quick`, `training_summary`,
+  `training_exercise`, `nutrition`, `nutrition_add`, `nutrition_scan`,
+  `nutrition_photo`, `nutrition_card_import`, `support`, `calendar`, `notes`,
+  `home`, `labs`), плюс desktop-цели `settings` и `reminder`.
   `desktop/deep-links.cjs` строго валидирует URL (схема, цели, границы `day`,
   длина `exercise`, без credentials/порта); установленное приложение
   регистрирует протокол в HKCU (`app.setAsDefaultProtocolClient`), холодный
@@ -493,8 +494,9 @@ Windows — отдельная платформа `desktop`.
   разрешений (1440×900/1024×768/900×700 — снят, dark/light/amoled; 768/640/420 —
   при следующем прогоне) и профилирование FPS/RAM — отдельным шагом; полноценные
   3-pane раскладки Заметок/Календаря/Журнала/Статей и редизайн их внутренних
-  экранов (W4-09) остаются на следующий шаг — в этой волне они сохранены без
-  изменений (desktop-полировка общими стилями), карта экранов §11.5.2
+  экранов (W4-09) вынесены в план 3.0
+  (`docs/WINDOWS-APP-V3-MASTER-PLAN-2026-12-31.md`) — в этой волне они
+  сохранены без изменений (desktop-полировка общими стилями), карта экранов §11.5.2
   реализована для «Пульта», 6 хабов, «Старта», настроек и сплита. API модели
   для dirty/preview/заголовка вкладки (`setTabDirty`/`setTabTitle`/`preview`)
   готов и покрыт тестами, но экраны (редактор заметок и т.п.) его пока не
@@ -570,6 +572,9 @@ Windows — отдельная платформа `desktop`.
   хабов (33 + 66); e2e-проверки Bioforge; визуальный QA 1440/1024/900 в
   dark/light/amoled (Пульт, Тренинг/Анализы/Риски-хабы, «Старт», настройки,
   сплит, палитра, Заметки/дневник анализов, 1024/900).
+- **Остатки и следующий шаг:** план 3.0 «Bioforge Atlas» —
+  `docs/WINDOWS-APP-V3-MASTER-PLAN-2026-12-31.md` (инвентарь L01–L38, волны
+  W5-xx, внешние блокеры).
 
 ## 3. Паритет с Android/iOS и честные ограничения
 

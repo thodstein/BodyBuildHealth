@@ -391,6 +391,15 @@ try {
       workspace: document.querySelector('.d-workspace')?.getAttribute('data-panes') || '',
       ambient: Boolean(document.querySelector('.d-ambient')),
       fab: Boolean(document.querySelector('.native-fab-wrap')),
+      section: document.documentElement.getAttribute('data-desktop-section') || '',
+      homeDomain: getComputedStyle(document.documentElement).getPropertyValue('--g-domain').trim(),
+      vectorsDisplay: (() => {
+        const el = document.querySelector('.d-ambient-vectors');
+        return el ? getComputedStyle(el).display : '';
+      })(),
+      skipHref: document.querySelector('a.d-skip-link')?.getAttribute('href') || '',
+      workspaceRoot: Boolean(document.getElementById('d-workspace')),
+      stdCards: document.querySelectorAll('.d-home .d-card.d-card--standard').length,
     };
   });
   check(
@@ -409,6 +418,23 @@ try {
     `Windows-оболочка: title bar 48 + tab rail 40, «Пульт» (${JSON.stringify(chrome)})`,
   );
   check(chrome.tabs === 1, `лента вкладок стартует с одной «Главной» (${chrome.tabs})`);
+  check(
+    chrome.section === 'home' &&
+      chrome.homeDomain.length > 0 &&
+      chrome.vectorsDisplay !== '' &&
+      chrome.vectorsDisplay !== 'none' &&
+      chrome.skipHref === '#d-workspace' &&
+      chrome.workspaceRoot === true &&
+      chrome.stdCards >= 1,
+    `Bioforge Atlas: «Пульт» — раздел home, --g-domain, векторы, skip-link и китовые карточки (${JSON.stringify({
+      section: chrome.section,
+      homeDomain: chrome.homeDomain,
+      vectorsDisplay: chrome.vectorsDisplay,
+      skipHref: chrome.skipHref,
+      workspaceRoot: chrome.workspaceRoot,
+      stdCards: chrome.stdCards,
+    })})`,
+  );
 
   await window.keyboard.press('Control+K');
   await window.waitForTimeout(450);
@@ -449,6 +475,40 @@ try {
       afterPalette.activeTabTitle === 'Анализы' &&
       afterPalette.backDisabled === true,
     `палитра: Enter открывает hub «Анализы» новой вкладкой (${JSON.stringify(afterPalette)})`,
+  );
+
+  // Bioforge Atlas: хаб «Анализы» — раздел labs меняет доменный тинт, скрывает
+  // доменные векторы, использует заголовок кита и не показывает ошибку при
+  // живых данных.
+  await window
+    .waitForFunction(
+      (homeDomain) => getComputedStyle(document.documentElement).getPropertyValue('--g-domain').trim() !== homeDomain,
+      chrome.homeDomain,
+      { timeout: 3000 },
+    )
+    .catch(() => {});
+  const atlasLabs = await window.evaluate(() => {
+    const root = document.documentElement;
+    const vectors = document.querySelector('.d-ambient-vectors');
+    return {
+      section: root.getAttribute('data-desktop-section') || '',
+      domain: getComputedStyle(root).getPropertyValue('--g-domain').trim(),
+      vectorsDisplay: vectors ? getComputedStyle(vectors).display : '',
+      hubHeader: Boolean(document.querySelector('[data-desktop-hub="labs"].d-hub .d-page-header')),
+      errorState: Boolean(document.querySelector('.d-error-state')),
+    };
+  });
+  check(
+    atlasLabs.section === 'labs' &&
+      atlasLabs.domain.length > 0 &&
+      atlasLabs.domain !== chrome.homeDomain &&
+      atlasLabs.vectorsDisplay === 'none' &&
+      atlasLabs.hubHeader === true &&
+      atlasLabs.errorState === false,
+    `Bioforge Atlas: хаб «Анализы» — labs-тинт, скрытые векторы, .d-page-header и без .d-error-state (${JSON.stringify({
+      ...atlasLabs,
+      homeDomain: chrome.homeDomain,
+    })})`,
   );
 
   // Bioforge Glass: density bento (12 колонок, wide + summary), входы через
@@ -607,6 +667,68 @@ try {
   await window.waitForTimeout(350);
   const shortcutsClosed = await window.evaluate(() => Boolean(document.querySelector('.d-dialog')));
   check(shortcutsClosed === false, 'Escape закрывает диалог горячих клавиш');
+
+  // Bioforge Atlas: лист настроек (Ctrl+,) — 6 категорий и сегменты внешнего
+  // вида: тема (включая «Системная»), масштаб интерфейса (data-seg="uiScale") и
+  // язык (data-seg="language").
+  await window.keyboard.press('Control+Comma');
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('.d-settings-sheet')), null, { timeout: 8000 })
+    .catch(() => {});
+  await window.waitForTimeout(350);
+  const settingsSheet = await window.evaluate(() => {
+    const segButtons = (name) =>
+      Array.from(document.querySelectorAll(`.d-settings-sheet [data-seg="${name}"] .d-seg-btn`));
+    const segLabels = (name) => segButtons(name).map((b) => (b.textContent || '').trim());
+    const themeLabels = segLabels('theme');
+    const uiScaleLabels = segLabels('uiScale');
+    const languageLabels = segLabels('language');
+    return {
+      open: Boolean(document.querySelector('.d-settings-sheet')),
+      navItems: document.querySelectorAll('.d-settings-sheet .d-sheet-nav-item').length,
+      panel: Boolean(document.querySelector('#d-settings-panel')),
+      theme: {
+        exists: Boolean(document.querySelector('.d-settings-sheet [data-seg="theme"]')),
+        count: themeLabels.length,
+        labels: themeLabels,
+        hasSystem: themeLabels.some((label) => /Системная|System/i.test(label)),
+      },
+      uiScale: {
+        exists: Boolean(document.querySelector('.d-settings-sheet [data-seg="uiScale"]')),
+        count: uiScaleLabels.length,
+        labels: uiScaleLabels,
+      },
+      language: {
+        exists: Boolean(document.querySelector('.d-settings-sheet [data-seg="language"]')),
+        count: languageLabels.length,
+        labels: languageLabels,
+      },
+      rows: {
+        uiScale: Boolean(document.querySelector('.d-settings-sheet [data-settings-row="uiScale"]')),
+        language: Boolean(document.querySelector('.d-settings-sheet [data-settings-row="language"]')),
+      },
+    };
+  });
+  check(
+    settingsSheet.open &&
+      settingsSheet.navItems === 6 &&
+      settingsSheet.panel &&
+      settingsSheet.theme.exists &&
+      settingsSheet.theme.count === 4 &&
+      settingsSheet.theme.hasSystem &&
+      settingsSheet.uiScale.exists &&
+      settingsSheet.uiScale.count === 4 &&
+      settingsSheet.uiScale.labels.some((label) => label.includes('100%')) &&
+      settingsSheet.language.exists &&
+      settingsSheet.language.count === 2 &&
+      settingsSheet.rows.uiScale &&
+      settingsSheet.rows.language,
+    `лист настроек Ctrl+,: 6 категорий и сегменты темы/масштаба/языка (${JSON.stringify(settingsSheet)})`,
+  );
+  await window.keyboard.press('Escape');
+  await window.waitForTimeout(300);
+  const settingsClosed = await window.evaluate(() => Boolean(document.querySelector('.d-settings-sheet')));
+  check(settingsClosed === false, 'Escape закрывает лист настроек');
 
   // ── Precision Glass Workspace: вкладки, Ctrl+T/W/Shift+T, сплит, switcher ──
   await window.keyboard.press('Control+T');

@@ -17,12 +17,14 @@ const bridge = vi.hoisted(() => ({
 
 vi.mock('../../core/desktop-bridge', () => bridge);
 
+import { setLocale } from '../../data/interactions-labels';
 import { DesktopWindowsCard } from '../desktop/DesktopWindowsCard';
 
 const CLOSE_LABEL = 'Сворачивать в трей при закрытии';
 const LOGIN_LABEL = 'Запускать при входе в Windows';
 
 beforeEach(() => {
+  setLocale('ru');
   bridge.desktopGetSettings.mockReset();
   bridge.desktopSetSettings.mockReset();
   bridge.desktopGetReminderTaskStatus.mockReset();
@@ -33,6 +35,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setLocale('ru');
 });
 
 describe('DesktopWindowsCard', () => {
@@ -237,5 +240,56 @@ describe('DesktopWindowsCard', () => {
     render(<DesktopWindowsCard />);
     expect(await screen.findByTestId('desktop-reminder-task-status')).not.toBeNull();
     expect(screen.queryByTestId('desktop-reminder-sync-now')).toBeNull();
+  });
+
+  it('10. EN: заголовок, переключатели, статус Планировщика, кнопка, ошибка и заметка без кириллицы', async () => {
+    setLocale('en');
+    bridge.desktopGetSettings.mockResolvedValue({ closeToTray: true, startAtLogin: false });
+    bridge.desktopGetReminderTaskStatus.mockResolvedValue({
+      enabled: true,
+      status: {
+        lastSyncAt: 1_700_000_000_000,
+        ok: true,
+        skipped: false,
+        expected: 2,
+        registered: 2,
+        missing: 0,
+        error: '',
+      },
+    });
+    const cyrillic = /[А-Яа-яЁё]/;
+    const checkNoCyrillic = (container: HTMLElement) => {
+      expect(container.textContent).not.toMatch(cyrillic);
+      for (const el of Array.from(container.querySelectorAll('[aria-label], [title], [placeholder]'))) {
+        for (const name of ['aria-label', 'title', 'placeholder']) {
+          const value = el.getAttribute(name);
+          if (value) expect(value).not.toMatch(cyrillic);
+        }
+      }
+    };
+
+    const view = render(<DesktopWindowsCard />);
+    expect(screen.getByRole('heading', { name: 'Windows version' })).not.toBeNull();
+    const closeSwitch = screen.getByRole('switch', { name: 'Minimize to tray on close' }) as HTMLButtonElement;
+    await waitFor(() => expect(closeSwitch.disabled).toBe(false));
+    expect(closeSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('switch', { name: 'Launch at Windows sign-in' }).getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    expect((await screen.findByTestId('desktop-reminder-task-status')).textContent).toContain(
+      'Windows Task Scheduler background tasks: 2',
+    );
+    expect(screen.getByTestId('desktop-reminder-sync-now').getAttribute('aria-label')).toBe(
+      'Resync reminder tasks in Windows Task Scheduler',
+    );
+    expect(view.container.textContent).toContain('Reminders keep working while the app is in the tray');
+    checkNoCyrillic(view.container);
+    view.unmount();
+
+    bridge.desktopGetSettings.mockRejectedValue(new Error('bridge down'));
+    const failed = render(<DesktopWindowsCard />);
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not load Windows version settings.');
+    expect(screen.getByText('Windows version settings are unavailable.')).not.toBeNull();
+    checkNoCyrillic(failed.container);
   });
 });

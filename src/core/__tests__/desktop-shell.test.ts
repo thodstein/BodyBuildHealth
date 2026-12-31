@@ -4,6 +4,7 @@
  * подписи nav-кнопок (title), восстановление состояния и сигнал меню Ctrl+B.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLocale } from '../../data/interactions-labels';
 import {
   DESKTOP_NAV_COLLAPSED_CLASS,
   DESKTOP_NAV_STORAGE_KEY,
@@ -26,6 +27,7 @@ function clearDesktop(): void {
   } catch {
     /* ignore */
   }
+  setLocale('ru');
 }
 
 function installDesktopBridge() {
@@ -128,5 +130,27 @@ describe('desktop-shell — сворачиваемая навигация Window
     const button = document.getElementById(DESKTOP_NAV_TOGGLE_ID) as HTMLButtonElement;
     button.click();
     expect(isDesktopNavCollapsed()).toBe(true);
+  });
+
+  it('5. подписи кнопки локализованы (RU/EN) и обновляются по событию he-locale', () => {
+    document.documentElement.classList.add('app-desktop');
+    cleanup = initDesktopShell();
+    const button = document.getElementById(DESKTOP_NAV_TOGGLE_ID) as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('Свернуть боковую панель');
+    expect(button.getAttribute('title')).toBe('Свернуть боковую панель (Ctrl+B)');
+
+    setLocale('en');
+    expect(button.getAttribute('aria-label')).toBe('Collapse sidebar');
+    expect(button.getAttribute('title')).toBe('Collapse sidebar (Ctrl+B)');
+    button.click();
+    expect(button.getAttribute('aria-label')).toBe('Expand sidebar');
+    expect(button.getAttribute('title')).toBe('Expand sidebar (Ctrl+B)');
+    button.click();
+    expect(button.getAttribute('aria-label')).toBe('Collapse sidebar');
+    expect(button.getAttribute('title')).toBe('Collapse sidebar (Ctrl+B)');
+
+    setLocale('ru');
+    expect(button.getAttribute('aria-label')).toBe('Свернуть боковую панель');
+    expect(button.getAttribute('title')).toBe('Свернуть боковую панель (Ctrl+B)');
   });
 });

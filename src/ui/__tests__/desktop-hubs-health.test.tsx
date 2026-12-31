@@ -8,21 +8,35 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
 
 vi.mock('../../core/data-link', () => ({
   useDataLink: vi.fn(),
 }));
 
+vi.mock('../../core/local-date', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../core/local-date')>();
+  return { ...actual, localIsoDate: vi.fn(actual.localIsoDate) };
+});
+
+vi.mock('../../engines/risk-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../engines/risk-bridge')>();
+  return { ...actual, readRiskBridge: vi.fn(actual.readRiskBridge) };
+});
+
 import { useDataLink, type LinkedData } from '../../core/data-link';
 import { localIsoDate } from '../../core/local-date';
 import { PHARMA_DB } from '../../core/pharma-database';
+import { setLocale } from '../../data/interactions-labels';
+import { readRiskBridge } from '../../engines/risk-bridge';
 import { DesktopHubLabs } from '../desktop/screens/DesktopHubLabs';
 import { DesktopHubRisks } from '../desktop/screens/DesktopHubRisks';
 import { DesktopHubPharma } from '../desktop/screens/DesktopHubPharma';
 import { DesktopHubSupport } from '../desktop/screens/DesktopHubSupport';
 
 const mockedUseDataLink = vi.mocked(useDataLink);
+const mockedLocalIsoDate = vi.mocked(localIsoDate);
+const mockedReadRiskBridge = vi.mocked(readRiskBridge);
 
 const CATALOG_SIZE = Object.keys(PHARMA_DB).length;
 
@@ -168,16 +182,23 @@ function seedRiskBridge(overrides: Record<string, unknown> = {}): void {
   );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-31T12:00:00'));
   localStorage.clear();
   mockedUseDataLink.mockReset();
   mockedUseDataLink.mockReturnValue(linkData());
+  // restoreAllMocks() в afterEach сбрасывает и реализации vi.fn из vi.mock — возвращаем настоящие.
+  const actualLocalDate = await vi.importActual<typeof import('../../core/local-date')>('../../core/local-date');
+  mockedLocalIsoDate.mockImplementation(actualLocalDate.localIsoDate);
+  const actualRiskBridge =
+    await vi.importActual<typeof import('../../engines/risk-bridge')>('../../engines/risk-bridge');
+  mockedReadRiskBridge.mockImplementation(actualRiskBridge.readRiskBridge);
 });
 
 afterEach(() => {
   cleanup();
+  setLocale('ru');
   localStorage.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -1019,6 +1040,234 @@ describe('Порядок хуков: useDataLink вызывается безус
       expect(onOpen).toHaveBeenCalledWith({ tab: 'pharma', subTab: 'info' });
     } finally {
       consoleError.mockRestore();
+    }
+  });
+});
+
+describe('Ошибки чтения и retry (DesktopErrorState)', () => {
+  it('DesktopHubLabs: сбой чтения data-link → role=alert, retry перечитывает снимок', () => {
+    const broken = linkData();
+    Object.defineProperty(broken, 'labs', {
+      configurable: true,
+      get() {
+        throw new Error('labs read failed');
+      },
+    });
+    mockedUseDataLink.mockReturnValue(broken);
+    const { container } = render(<DesktopHubLabs onOpen={vi.fn()} />);
+    const alert = container.querySelector('.d-error-state[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent ?? '').toContain('Не удалось загрузить анализы');
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+    expect(container.querySelector('[data-desktop-hub="labs"]')).not.toBeNull();
+    expect(container.querySelector('#d-hub-labs-title')?.textContent).toBe('Лаборатория');
+
+    mockedUseDataLink.mockReturnValue(linkData());
+    fireEvent.click(within(alert as HTMLElement).getByRole('button', { name: 'Повторить' }));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector('.d-hub-grid')).not.toBeNull();
+    expect(chipTexts(container)).toEqual(['0 маркеров', '0 отклонений', 'нет заборов']);
+    expect(summaryEl(container, 'labs')).not.toBeNull();
+  });
+
+  it('DesktopHubRisks: сбой чтения риск-моста → role=alert, retry перечитывает мост', () => {
+    mockedReadRiskBridge.mockImplementationOnce(() => {
+      throw new Error('risk bridge read failed');
+    });
+    const { container } = render(<DesktopHubRisks onOpen={vi.fn()} />);
+    const alert = container.querySelector('.d-error-state[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent ?? '').toContain('Не удалось загрузить риски');
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+
+    seedRiskBridge({ riskBefore: 30, riskAfter: 12 });
+    fireEvent.click(within(alert as HTMLElement).getByRole('button', { name: 'Повторить' }));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector('.d-hub-grid')).not.toBeNull();
+    expect(chipTexts(container)[0]).toBe('риск: 12%');
+    expect(summaryEl(container, 'risks')).not.toBeNull();
+  });
+
+  it('DesktopHubPharma: сбой чтения data-link → role=alert, retry перечитывает снимок', () => {
+    const broken = linkData();
+    Object.defineProperty(broken, 'course', {
+      configurable: true,
+      get() {
+        throw new Error('course read failed');
+      },
+    });
+    mockedUseDataLink.mockReturnValue(broken);
+    const { container } = render(<DesktopHubPharma onOpen={vi.fn()} />);
+    const alert = container.querySelector('.d-error-state[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent ?? '').toContain('Не удалось загрузить фарму');
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+
+    mockedUseDataLink.mockReturnValue(linkData());
+    fireEvent.click(within(alert as HTMLElement).getByRole('button', { name: 'Повторить' }));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector('.d-hub-grid')).not.toBeNull();
+    expect(chipTexts(container)).toEqual(['в курсе: 0', 'риск: —', `каталог: ${CATALOG_SIZE}`]);
+    expect(summaryEl(container, 'pharma')).not.toBeNull();
+  });
+
+  it('DesktopHubSupport: сбой чтения локального плана → role=alert, retry перечитывает данные', () => {
+    mockedLocalIsoDate.mockImplementationOnce(() => {
+      throw new Error('local date read failed');
+    });
+    const { container } = render(<DesktopHubSupport onOpen={vi.fn()} />);
+    const alert = container.querySelector('.d-error-state[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent ?? '').toContain('Не удалось загрузить БАДы');
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+
+    localStorage.setItem('he_support_plan_result', JSON.stringify(['creatine']));
+    fireEvent.click(within(alert as HTMLElement).getByRole('button', { name: 'Повторить' }));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector('.d-hub-grid')).not.toBeNull();
+    expect(chipTexts(container)).toEqual(['в плане: 1', 'записей дневника: 0', 'сегодня: нет данных']);
+    expect(summaryEl(container, 'support')).not.toBeNull();
+  });
+});
+
+describe('EN/RU: локализация хабов здоровья', () => {
+  const noCyrillic = (text: string | null | undefined) => {
+    expect(text ?? '').not.toMatch(/[А-Яа-яЁё]/);
+  };
+
+  afterEach(() => {
+    // Сначала размонтируем деревья: setLocale уведомляет подписчиков useLocale.
+    cleanup();
+    setLocale('ru');
+  });
+
+  it('Анализы: EN-подписи, чипы, дата en-US и отсутствие русских меток', () => {
+    setLocale('en');
+    mockedUseDataLink.mockReturnValue(
+      linkData({
+        labs: [
+          { id: '1', code: 'ALT', date: '2026-12-01', value: 80, unit: 'U/L', name: 'ALT', isAbnormal: true },
+        ] as unknown as LinkedData['labs'],
+      }),
+    );
+    const { container } = render(<DesktopHubLabs onOpen={vi.fn()} />);
+    expect(container.querySelector('h1.d-page-title')?.textContent).toBe('Laboratory');
+    expect(container.querySelector('.d-page-eyebrow')?.textContent).toBe('LABS');
+    expect(chipTexts(container)).toEqual(['1 marker', '1 deviation', 'last draw: 12/01/2026']);
+    expect(cardMeta(container, 'overview')).toBe('markers: 1 · deviations: 1');
+    const summary = summaryEl(container, 'labs');
+    expect(summaryText(summary, '.d-hub-summary-title')).toBe('Latest deviations');
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('1 marker');
+    expect(summaryMetric(summary, 'Markers')).toBe('1');
+    expect(summaryMetric(summary, 'Deviations')).toBe('1');
+    expect(buttonByText(container, 'Add lab results')).toBeTruthy();
+    noCyrillic(container.textContent);
+    for (const el of Array.from(container.querySelectorAll('[aria-label]'))) {
+      noCyrillic(el.getAttribute('aria-label'));
+    }
+  });
+
+  it('Риски: EN-подписи, meter aria-label и отсутствие русских меток', () => {
+    setLocale('en');
+    seedRiskBridge();
+    localStorage.setItem('he_drug_warnings', JSON.stringify({ count: 2, highCount: 1, warnings: [] }));
+    const { container } = render(<DesktopHubRisks onOpen={vi.fn()} />);
+    expect(container.querySelector('h1.d-page-title')?.textContent).toBe('Risk assessment');
+    expect(container.querySelector('.d-page-eyebrow')?.textContent).toBe('RISKS');
+    expect(chipTexts(container)).toEqual(['risk: 21%', 'systems: 6', 'mechanisms: 28', '2 warnings · high: 1']);
+    expect(cardMeta(container, 'calculations')).toBe('before support: 38% → after: 21%');
+    expect(cardMeta(container, 'clinical')).toBe('2 warnings · high: 1');
+    const summary = summaryEl(container, 'risks');
+    expect(summaryText(summary, '.d-hub-summary-title')).toBe('Risk summary');
+    expect(summaryMetric(summary, 'Risk now')).toBe('21%');
+    expect(summaryMetric(summary, 'Warnings')).toBe('2');
+    expect(meterInfo(summary)).toEqual({ role: 'img', label: 'Risk now: 21%', width: '21%' });
+    noCyrillic(container.textContent);
+    for (const el of Array.from(container.querySelectorAll('[aria-label]'))) {
+      noCyrillic(el.getAttribute('aria-label'));
+    }
+  });
+
+  it('Фарма: EN-подписи, пустой курс и отсутствие русских меток', () => {
+    setLocale('en');
+    const { container } = render(<DesktopHubPharma onOpen={vi.fn()} />);
+    expect(container.querySelector('h1.d-page-title')?.textContent).toBe('Pharmacology');
+    expect(container.querySelector('.d-page-eyebrow')?.textContent).toBe('PHARMA');
+    expect(chipTexts(container)).toEqual(['in course: 0', 'risk: —', `catalog: ${CATALOG_SIZE}`]);
+    expect(cardMeta(container, 'course')).toBe('no course set');
+    expect(cardMeta(container, 'reports')).toBe('risk not calculated');
+    const summary = summaryEl(container, 'pharma');
+    expect(summary.getAttribute('aria-label')).toBe('Active course');
+    expect(summaryText(summary, '.d-hub-summary-title')).toBe('Active course');
+    expect(summaryText(summary, '.d-hub-summary-empty')).toBe('No course set');
+    expect(summaryMetricLabels(summary)).toEqual(['In course', 'Catalog', 'Risk']);
+    expect(buttonByText(container, 'Open course')).toBeTruthy();
+    noCyrillic(container.textContent);
+    for (const el of Array.from(container.querySelectorAll('[aria-label]'))) {
+      noCyrillic(el.getAttribute('aria-label'));
+    }
+  });
+
+  it('БАДы: EN-подписи, прогресс дня и отсутствие русских меток', () => {
+    setLocale('en');
+    localStorage.setItem('he_support_plan_result', JSON.stringify(['creatine', 'd3', 'omega']));
+    localStorage.setItem(
+      'he_support_diary',
+      JSON.stringify([
+        {
+          date: dayOffset(0),
+          substances: {
+            creatine: { taken: true },
+            d3: { taken: false },
+            extra: {
+              taken: true,
+              doses: [
+                { slot: 'morning', taken: true },
+                { slot: 'evening', taken: false },
+              ],
+            },
+          },
+        },
+        { date: dayOffset(-1), substances: { creatine: { taken: true } } },
+      ]),
+    );
+    const { container } = render(<DesktopHubSupport onOpen={vi.fn()} />);
+    expect(container.querySelector('h1.d-page-title')?.textContent).toBe('Support');
+    expect(container.querySelector('.d-page-eyebrow')?.textContent).toBe('SUPPLEMENTS');
+    expect(chipTexts(container)).toEqual(['in plan: 3', 'diary entries: 2', 'today: 2/5']);
+    expect(cardMeta(container, 'calculator')).toBe('in plan: 3');
+    expect(cardMeta(container, 'diary')).toBe('entries: 2');
+    const summary = summaryEl(container, 'support');
+    expect(summary.getAttribute('aria-label')).toBe("Today's stack");
+    expect(summaryText(summary, '.d-hub-summary-title')).toBe("Today's stack");
+    expect(summaryText(summary, '.d-hub-summary-badge')).toBe('today: 2/5');
+    expect(summaryMetricLabels(summary)).toEqual(['In plan', 'Diary entries', 'Today']);
+    expect(meterInfo(summary)).toEqual({ role: 'img', label: 'Taken today: 2 of 5', width: '40%' });
+    expect(buttonByText(container, 'Intake diary')).toBeTruthy();
+    noCyrillic(container.textContent);
+    for (const el of Array.from(container.querySelectorAll('[aria-label]'))) {
+      noCyrillic(el.getAttribute('aria-label'));
+    }
+  });
+
+  it('пустые summary всех четырёх хабов на английском без кириллицы', () => {
+    setLocale('en');
+    const cases = [
+      { Hub: DesktopHubLabs, empty: 'No deviations or data not loaded' },
+      { Hub: DesktopHubRisks, empty: 'Calculation has not been run yet' },
+      { Hub: DesktopHubPharma, empty: 'No course set' },
+      { Hub: DesktopHubSupport, empty: 'Intake plan not set' },
+    ];
+    for (const { Hub, empty } of cases) {
+      const { container } = render(<Hub onOpen={vi.fn()} />);
+      const summary = container.querySelector('.d-hub-card--summary') as HTMLElement;
+      expect(summary).not.toBeNull();
+      expect(summaryText(summary, '.d-hub-summary-empty')).toBe(empty);
+      noCyrillic(container.textContent);
+      for (const el of Array.from(container.querySelectorAll('[aria-label]'))) {
+        noCyrillic(el.getAttribute('aria-label'));
+      }
+      cleanup();
     }
   });
 });

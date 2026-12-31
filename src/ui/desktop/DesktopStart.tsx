@@ -10,6 +10,7 @@ import React from 'react';
 import type { WorkspaceRoute, WorkspaceSection } from '../../core/desktop-workspace';
 import { sectionLabel } from '../../core/desktop-workspace';
 import { pick, useLocale } from '../../data/interactions-labels';
+import { DesktopEmptyState } from './DesktopEmptyState';
 import { DesktopIcon, type DesktopIconName } from './DesktopIcons';
 import { routeSubLabel } from './DesktopTabRail';
 
@@ -208,7 +209,10 @@ export const DesktopStart: React.FC<DesktopStartProps> = ({
                 ))}
               </div>
             ) : (
-              <p className="d-start-empty">{pick(loc, 'Открытых вкладок пока нет', 'No open tabs yet')}</p>
+              <DesktopEmptyState
+                className="d-start-empty"
+                title={pick(loc, 'Открытых вкладок пока нет', 'No open tabs yet')}
+              />
             )}
           </section>
 

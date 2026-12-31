@@ -23,6 +23,7 @@ vi.mock('../../core/desktop-bridge', () => ({
 import { isDesktopApp } from '../../core/app-platform';
 import * as desktop from '../../core/desktop-bridge';
 import type { DesktopUpdateStatus } from '../../core/desktop-bridge';
+import { setLocale } from '../../data/interactions-labels';
 import { DesktopUpdateCard } from '../desktop/DesktopUpdateCard';
 
 const mockedIsDesktop = vi.mocked(isDesktopApp);
@@ -55,6 +56,7 @@ let emit: (status: DesktopUpdateStatus) => void = () => {};
 let unsubscribe: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  setLocale('ru');
   vi.clearAllMocks();
   emit = () => {};
   unsubscribe = vi.fn();
@@ -74,6 +76,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setLocale('ru');
 });
 
 describe('DesktopUpdateCard', () => {
@@ -265,5 +268,63 @@ describe('DesktopUpdateCard', () => {
     expect(container.querySelector('[data-desktop="update-rollback-hold"]')).not.toBeNull();
     const rollbackBtn = screen.getByTestId('desktop-update-rollback') as HTMLButtonElement;
     expect(rollbackBtn.disabled).toBe(true);
+  });
+
+  it('11. EN: все строки карточки, статус, история, откат и aria-label без кириллицы', async () => {
+    setLocale('en');
+    mockedDesktop.desktopGetUpdateState.mockResolvedValue(
+      makeStatus({ phase: 'ready', latestVersion: '3.1.0', signatureStatus: 'valid', canRestart: true }),
+    );
+    mockedDesktop.desktopGetUpdateHistory.mockResolvedValue([
+      {
+        at: new Date(2026, 11, 29, 13, 14).getTime(),
+        phase: 'installed',
+        fromVersion: '3.0.0',
+        latestVersion: '3.1.0',
+        errorCode: '',
+        signatureStatus: 'unsigned',
+        installerName: 'HealthEngine-Setup-3.1.0-windows-x64.exe',
+        bytes: 123,
+        message: '',
+      },
+      {
+        at: new Date(2026, 11, 29, 13, 10).getTime(),
+        phase: 'error',
+        fromVersion: '3.0.0',
+        latestVersion: '3.1.0',
+        errorCode: 'disk-space',
+        signatureStatus: '',
+        installerName: '',
+        bytes: 0,
+        message: '',
+      },
+    ]);
+    mockedDesktop.desktopGetUpdateRollback.mockResolvedValue({
+      rollback: {
+        version: '3.0.56',
+        installerName: 'HealthEngine-Setup-3.0.56-windows-x64.exe',
+        size: 100,
+      },
+      heldVersion: '3.1.0',
+    });
+    const { container } = render(<DesktopUpdateCard />);
+    expect(await screen.findByText('Update 3.1.0 is ready to install')).not.toBeNull();
+    expect(screen.getByText('Updates (Windows)')).not.toBeNull();
+    expect(screen.getByText('Current version: 3.0.0')).not.toBeNull();
+    expect(screen.getByText('Installer signature verified')).not.toBeNull();
+    expect(screen.getByTestId('desktop-update-restart').getAttribute('aria-label')).toBe('Restart and update');
+    expect(screen.getByTestId('desktop-update-check').getAttribute('aria-label')).toBe('Check for updates');
+    expect(screen.getByTestId('desktop-update-rollback').getAttribute('aria-label')).toBe(
+      'Install previous version 3.0.56',
+    );
+
+    const cyrillic = /[А-Яа-яЁё]/;
+    expect(container.textContent).not.toMatch(cyrillic);
+    for (const el of Array.from(container.querySelectorAll('[aria-label], [title], [placeholder]'))) {
+      for (const name of ['aria-label', 'title', 'placeholder']) {
+        const value = el.getAttribute(name);
+        if (value) expect(value).not.toMatch(cyrillic);
+      }
+    }
   });
 });

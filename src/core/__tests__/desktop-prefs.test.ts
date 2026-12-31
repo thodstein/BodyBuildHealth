@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyDesktopPrefs,
+  applyDesktopUiScale,
   DEFAULT_DESKTOP_PREFS,
   DESKTOP_PREFS_KEYS,
   getDesktopPrefs,
@@ -18,8 +19,11 @@ import {
   resetDesktopPrefsForTests,
   resolveGlass,
   resolveMotion,
+  resolveSystemTheme,
   saveDesktopPrefs,
   setDesktopPrefs,
+  setDesktopThemeMode,
+  setDesktopUiScale,
   subscribeDesktopPrefs,
   type DesktopPrefs,
 } from '../desktop-prefs';
@@ -60,6 +64,7 @@ beforeEach(() => {
   resetDesktopPrefsForTests();
   localStorage.clear();
   document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('data-theme-mode');
   document.documentElement.removeAttribute('data-density');
   document.documentElement.removeAttribute('data-glass');
   document.documentElement.removeAttribute('data-motion');
@@ -67,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  delete (window as unknown as { heDesktop?: unknown }).heDesktop;
   resetDesktopPrefsForTests();
 });
 
@@ -74,6 +80,8 @@ describe('desktop-prefs — загрузка и сохранение', () => {
   it('1. дефолты при пустом хранилище', () => {
     expect(loadDesktopPrefs(memoryStorage().storage)).toEqual({
       theme: 'dark',
+      themeMode: 'manual',
+      uiScale: 100,
       density: 'comfortable',
       glass: 'on',
       motion: 'full',
@@ -87,9 +95,12 @@ describe('desktop-prefs — загрузка и сохранение', () => {
       [DESKTOP_PREFS_KEYS.density]: 'compact',
       [DESKTOP_PREFS_KEYS.glass]: 'off',
       [DESKTOP_PREFS_KEYS.motion]: 'reduced',
+      [DESKTOP_PREFS_KEYS.uiScale]: '125',
     });
     expect(loadDesktopPrefs(storage)).toEqual({
       theme: 'light',
+      themeMode: 'manual',
+      uiScale: 125,
       density: 'compact',
       glass: 'off',
       motion: 'reduced',
@@ -121,8 +132,12 @@ describe('desktop-prefs — загрузка и сохранение', () => {
 
   it('4. amoled-тема поддерживается и сохраняется', () => {
     const { storage } = memoryStorage();
-    expect(saveDesktopPrefs({ theme: 'amoled' }, storage).theme).toBe('amoled');
+    const saved = saveDesktopPrefs({ theme: 'amoled' }, storage);
+    expect(saved.theme).toBe('amoled');
+    // Обратная совместимость: явная тема без themeMode — ручной режим.
+    expect(saved.themeMode).toBe('manual');
     expect(storage.getItem(DESKTOP_PREFS_KEYS.theme)).toBe('amoled');
+    expect(storage.getItem(DESKTOP_PREFS_KEYS.themeMode)).toBe('manual');
     expect(loadDesktopPrefs(storage).theme).toBe('amoled');
   });
 });
@@ -143,21 +158,25 @@ describe('desktop-prefs — резолв и применение атрибут�
     expect(resolveMotion({ ...base, motion: 'full' }, false)).toBe('full');
   });
 
-  it('7. applyDesktopPrefs выставляет data-theme/density/glass/motion на root', () => {
+  it('7. applyDesktopPrefs выставляет data-theme/data-theme-mode/density/glass/motion на root', () => {
     const root = document.createElement('html');
-    applyDesktopPrefs({ theme: 'light', density: 'compact', glass: 'auto', motion: 'full' }, root, {
-      reducedMotion: false,
-      reducedTransparency: true,
-    });
+    applyDesktopPrefs(
+      { theme: 'light', themeMode: 'manual', uiScale: 100, density: 'compact', glass: 'auto', motion: 'full' },
+      root,
+      { reducedMotion: false, reducedTransparency: true },
+    );
     expect(root.getAttribute('data-theme')).toBe('light');
+    expect(root.getAttribute('data-theme-mode')).toBe('manual');
     expect(root.getAttribute('data-density')).toBe('compact');
     expect(root.getAttribute('data-glass')).toBe('off');
     expect(root.getAttribute('data-motion')).toBe('full');
-    applyDesktopPrefs({ theme: 'amoled', density: 'comfortable', glass: 'on', motion: 'reduced' }, root, {
-      reducedMotion: false,
-      reducedTransparency: false,
-    });
+    applyDesktopPrefs(
+      { theme: 'amoled', themeMode: 'system', uiScale: 125, density: 'comfortable', glass: 'on', motion: 'reduced' },
+      root,
+      { reducedMotion: false, reducedTransparency: false },
+    );
     expect(root.getAttribute('data-theme')).toBe('amoled');
+    expect(root.getAttribute('data-theme-mode')).toBe('system');
     expect(root.getAttribute('data-motion')).toBe('reduced');
   });
 
@@ -230,6 +249,153 @@ describe('desktop-prefs — подписка, setDesktopPrefs, init', () => {
       expect(cb).toHaveBeenCalled();
     } finally {
       off();
+      cleanup();
+    }
+  });
+});
+
+describe('desktop-prefs — системная тема и масштаб интерфейса', () => {
+  it('13. системная тема: resolveSystemTheme и loadDesktopPrefs читают prefers-color-scheme', () => {
+    mockMatchMedia((q) => q.includes('prefers-color-scheme: dark'));
+    expect(resolveSystemTheme()).toBe('dark');
+    const darkStore = memoryStorage({
+      he_app_theme: 'light',
+      [DESKTOP_PREFS_KEYS.themeMode]: 'system',
+    }).storage;
+    expect(loadDesktopPrefs(darkStore)).toMatchObject({ theme: 'dark', themeMode: 'system' });
+
+    vi.unstubAllGlobals();
+    mockMatchMedia((q) => !q.includes('prefers-color-scheme: dark'));
+    expect(resolveSystemTheme()).toBe('light');
+    const lightStore = memoryStorage({
+      he_app_theme: 'amoled',
+      [DESKTOP_PREFS_KEYS.themeMode]: 'system',
+    }).storage;
+    expect(loadDesktopPrefs(lightStore)).toMatchObject({ theme: 'light', themeMode: 'system' });
+
+    vi.stubGlobal('matchMedia', undefined);
+    expect(resolveSystemTheme()).toBe('dark');
+  });
+
+  it('14. init: смена prefers-color-scheme пересчитывает системную тему и пишет he_app_theme', () => {
+    let dark = false;
+    const media = mockMatchMedia((q) => (q.includes('prefers-color-scheme: dark') ? dark : false));
+    localStorage.setItem(DESKTOP_PREFS_KEYS.themeMode, 'system');
+    const cb = vi.fn();
+    const off = subscribeDesktopPrefs(cb);
+    const cleanup = initDesktopPrefs();
+    try {
+      expect(getDesktopPrefs()).toMatchObject({ theme: 'light', themeMode: 'system' });
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      expect(document.documentElement.getAttribute('data-theme-mode')).toBe('system');
+      expect(cb).toHaveBeenCalledTimes(0);
+
+      dark = true;
+      media.fire();
+      expect(getDesktopPrefs().theme).toBe('dark');
+      expect(localStorage.getItem('he_app_theme')).toBe('dark');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      expect(document.documentElement.getAttribute('data-theme-mode')).toBe('system');
+      expect(cb).toHaveBeenCalledTimes(1);
+    } finally {
+      off();
+      cleanup();
+    }
+  });
+
+  it('15. ручной выбор темы переключает системный режим на manual; патч сохраняет поля', () => {
+    mockMatchMedia((q) => q.includes('prefers-color-scheme: dark'));
+    const { storage } = memoryStorage();
+    expect(saveDesktopPrefs({ themeMode: 'system' }, storage)).toMatchObject({ theme: 'dark', themeMode: 'system' });
+    expect(storage.getItem(DESKTOP_PREFS_KEYS.theme)).toBe('dark');
+    expect(storage.getItem(DESKTOP_PREFS_KEYS.themeMode)).toBe('system');
+    expect(saveDesktopPrefs({ density: 'compact' }, storage)).toMatchObject({
+      theme: 'dark',
+      themeMode: 'system',
+      density: 'compact',
+      uiScale: 100,
+    });
+    expect(saveDesktopPrefs({ theme: 'light' }, storage)).toMatchObject({ theme: 'light', themeMode: 'manual' });
+    expect(storage.getItem(DESKTOP_PREFS_KEYS.themeMode)).toBe('manual');
+    expect(storage.getItem(DESKTOP_PREFS_KEYS.theme)).toBe('light');
+  });
+
+  it('16. setDesktopThemeMode: system резолвит тему, ручной override в setDesktopPrefs переводит в manual', () => {
+    mockMatchMedia((q) => q.includes('prefers-color-scheme: dark'));
+    setDesktopThemeMode('system');
+    expect(getDesktopPrefs()).toMatchObject({ theme: 'dark', themeMode: 'system' });
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.themeMode)).toBe('system');
+    expect(localStorage.getItem('he_app_theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme-mode')).toBe('system');
+
+    setDesktopPrefs({ theme: 'amoled' });
+    expect(getDesktopPrefs()).toMatchObject({ theme: 'amoled', themeMode: 'manual' });
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.themeMode)).toBe('manual');
+    expect(localStorage.getItem('he_app_theme')).toBe('amoled');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('amoled');
+    expect(document.documentElement.getAttribute('data-theme-mode')).toBe('manual');
+  });
+
+  it('17. uiScale: допустимые 100/110/125/150, мусор → 100; патч сохраняет остальные поля', () => {
+    const { storage } = memoryStorage();
+    expect(saveDesktopPrefs({ uiScale: 125 }, storage)).toMatchObject({ uiScale: 125, themeMode: 'manual' });
+    expect(storage.getItem(DESKTOP_PREFS_KEYS.uiScale)).toBe('125');
+    expect(saveDesktopPrefs({ density: 'compact' }, storage)).toMatchObject({ uiScale: 125, density: 'compact' });
+    expect(saveDesktopPrefs({ uiScale: 137 as unknown as 100 }, storage).uiScale).toBe(100);
+    expect(storage.getItem(DESKTOP_PREFS_KEYS.uiScale)).toBe('100');
+    for (const [raw, expected] of [
+      ['', 100],
+      ['99', 100],
+      ['133', 100],
+      ['abc', 100],
+      ['110', 110],
+      ['125', 125],
+      ['150', 150],
+    ] as const) {
+      expect(loadDesktopPrefs(memoryStorage({ [DESKTOP_PREFS_KEYS.uiScale]: raw }).storage).uiScale, raw).toBe(
+        expected,
+      );
+    }
+  });
+
+  it('18. applyDesktopUiScale вызывает window.heDesktop.setUiZoom и безопасен без моста', () => {
+    const setUiZoom = vi.fn(async (percent: number) => ({ ok: true, percent }));
+    (window as unknown as { heDesktop?: unknown }).heDesktop = { isDesktop: true, setUiZoom };
+    applyDesktopUiScale(125);
+    expect(setUiZoom).toHaveBeenCalledWith(125);
+
+    (window as unknown as { heDesktop?: unknown }).heDesktop = {
+      isDesktop: true,
+      setUiZoom: vi.fn(() => {
+        throw new Error('ipc down');
+      }),
+    };
+    expect(() => applyDesktopUiScale(110)).not.toThrow();
+
+    delete (window as unknown as { heDesktop?: unknown }).heDesktop;
+    expect(() => applyDesktopUiScale(150)).not.toThrow();
+  });
+
+  it('19. setDesktopUiScale сохраняет масштаб и применяет zoom; init применяет сохранённый', () => {
+    const setUiZoom = vi.fn(async (percent: number) => ({ ok: true, percent }));
+    (window as unknown as { heDesktop?: unknown }).heDesktop = { isDesktop: true, setUiZoom };
+    const next = setDesktopUiScale(125);
+    expect(next.uiScale).toBe(125);
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.uiScale)).toBe('125');
+    expect(setUiZoom).toHaveBeenCalledWith(125);
+
+    setDesktopUiScale(137 as unknown as 100);
+    expect(getDesktopPrefs().uiScale).toBe(100);
+    expect(setUiZoom).toHaveBeenLastCalledWith(100);
+
+    setUiZoom.mockClear();
+    localStorage.setItem(DESKTOP_PREFS_KEYS.uiScale, '150');
+    mockMatchMedia(() => false);
+    const cleanup = initDesktopPrefs();
+    try {
+      expect(getDesktopPrefs().uiScale).toBe(150);
+      expect(setUiZoom).toHaveBeenCalledWith(150);
+    } finally {
       cleanup();
     }
   });

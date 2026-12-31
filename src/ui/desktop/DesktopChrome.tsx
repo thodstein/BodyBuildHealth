@@ -251,6 +251,17 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     };
   }, [focusMode]);
 
+  // Доменный раздел для CSS-тинта «Bioforge Atlas» (html[data-desktop-section]):
+  // активная вкладка панели задаёт --g-domain и видимые группы фонового арта.
+  const domainSection = activeTabRecord?.route.tab ?? activeTab;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-desktop-section', domainSection);
+    return () => {
+      root.removeAttribute('data-desktop-section');
+    };
+  }, [domainSection]);
+
   // Экран «Старт» (вкладка Ctrl+T) просит открыть палитру событием.
   useEffect(() => {
     const onOpenPalette = () => {

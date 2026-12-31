@@ -3,13 +3,21 @@
  *
  * Данные: мост `he_risk_bridge` через `readRiskBridge()` (нетто-риск после
  * поддержки, до поддержки) и счётчик предупреждений `he_drug_warnings`.
- * Без моста показываем «нет данных», а не выдуманные проценты.
+ * Без моста показываем «нет данных», а не выдуманные проценты. Заголовок —
+ * через `DesktopPageHeader`, пустое summary — через `DesktopEmptyState`; строки
+ * переключаются `useLocale()`/`pick()` (RU/EN). Сбой чтения не маскируется
+ * нулями: сетка заменяется `DesktopErrorState` с retry (тик состояния).
  */
 import React from 'react';
 import type { WorkspaceSection } from '../../../core/desktop-workspace';
-import { readRiskBridge, type RiskBridgeData } from '../../../engines/risk-bridge';
+import type { Locale } from '../../../data/interactions-labels';
+import { pick, useLocale } from '../../../data/interactions-labels';
+import { readRiskBridge } from '../../../engines/risk-bridge';
 import { RU_WARNINGS, ruCount } from '../../../engines/ru-plural';
+import { DesktopEmptyState } from '../DesktopEmptyState';
+import { DesktopErrorState } from '../DesktopErrorState';
 import { DesktopIcon, type DesktopIconName } from '../DesktopIcons';
+import { DesktopPageHeader } from '../DesktopPageHeader';
 
 export interface DesktopHubProps {
   onOpen: (route: { tab: WorkspaceSection; subTab: string | null; title?: string }) => void;
@@ -46,12 +54,16 @@ function clampPercent(value: unknown): number | null {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-function readBridgeSafe(): RiskBridgeData | null {
-  try {
-    return readRiskBridge();
-  } catch {
-    return null;
+/** Английский счёт: «1 warning» / «2 warnings» (для RU — `ruCount`). */
+function enCount(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function warningsLabel(locale: Locale, warnings: number, high: number): string {
+  if (locale === 'en') {
+    return `${enCount(warnings, 'warning', 'warnings')}${high > 0 ? ` · high: ${high}` : ''}`;
   }
+  return `${ruCount(warnings, RU_WARNINGS)}${high > 0 ? ` · высоких: ${high}` : ''}`;
 }
 
 function readDrugWarnings(): { count: number; high: number } {
@@ -70,9 +82,12 @@ function readDrugWarnings(): { count: number; high: number } {
   }
 }
 
-/** Сводка хаба «Риски»; не бросает на битом storage. */
+/**
+ * Сводка хаба «Риски»; битый storage даёт честные нули, а сбой чтения моста
+ * (исключение ридера) пробрасывается наверх — компонент покажет ошибку с retry.
+ */
 export function readRisksHubData(): RisksHubData {
-  const bridge = readBridgeSafe();
+  const bridge = readRiskBridge();
   if (!bridge) {
     const warnings = readDrugWarnings();
     return { ...EMPTY_RISKS_DATA, warnings: warnings.count, highWarnings: warnings.high };
@@ -96,82 +111,126 @@ interface HubCardDef {
 }
 
 export const DesktopHubRisks: React.FC<DesktopHubProps> = ({ onOpen }) => {
-  let data: RisksHubData;
+  const locale = useLocale();
+  const [, setReloadTick] = React.useState(0);
+  const reload = () => setReloadTick((tick) => tick + 1);
+
+  let loadError = false;
+  let data: RisksHubData = EMPTY_RISKS_DATA;
   try {
     data = readRisksHubData();
   } catch {
     data = EMPTY_RISKS_DATA;
+    loadError = true;
   }
+
+  const title = pick(locale, 'Оценка рисков', 'Risk assessment');
+  const riskCalcTitle = pick(locale, 'Расчёт рисков', 'Risk calculation');
+  const summaryTitle = pick(locale, 'Сводка риска', 'Risk summary');
 
   const riskShown = data.riskAfter ?? data.riskBefore;
   const riskMeterPct = riskShown != null ? Math.max(0, Math.min(100, Math.round(riskShown))) : null;
-  const riskChip = riskShown != null ? `риск: ${riskShown}%` : 'нет данных';
-  const warningsChip =
-    data.warnings > 0
-      ? `${ruCount(data.warnings, RU_WARNINGS)}${data.highWarnings > 0 ? ` · высоких: ${data.highWarnings}` : ''}`
-      : null;
+  const riskChip =
+    riskShown != null
+      ? pick(locale, `риск: ${riskShown}%`, `risk: ${riskShown}%`)
+      : pick(locale, 'нет данных', 'no data');
+  const warningsChip = data.warnings > 0 ? warningsLabel(locale, data.warnings, data.highWarnings) : null;
 
   const chips: Array<{ id: string; text: string } | null> = [
     { id: 'risk', text: riskChip },
-    { id: 'systems', text: `систем: ${TZ_MODEL_SYSTEMS}` },
-    { id: 'mechanisms', text: `механизмов: ${TZ_MODEL_MECHANISMS}` },
+    {
+      id: 'systems',
+      text: pick(locale, `систем: ${TZ_MODEL_SYSTEMS}`, `systems: ${TZ_MODEL_SYSTEMS}`),
+    },
+    {
+      id: 'mechanisms',
+      text: pick(locale, `механизмов: ${TZ_MODEL_MECHANISMS}`, `mechanisms: ${TZ_MODEL_MECHANISMS}`),
+    },
     warningsChip ? { id: 'warnings', text: warningsChip } : null,
   ];
 
   const riskMeta =
     data.riskBefore != null && data.riskAfter != null && data.riskBefore !== data.riskAfter
-      ? `до поддержки: ${data.riskBefore}% → после: ${data.riskAfter}%`
+      ? pick(
+          locale,
+          `до поддержки: ${data.riskBefore}% → после: ${data.riskAfter}%`,
+          `before support: ${data.riskBefore}% → after: ${data.riskAfter}%`,
+        )
       : riskShown != null
-        ? `риск: ${riskShown}%`
-        : 'расчёт ещё не выполнен';
+        ? pick(locale, `риск: ${riskShown}%`, `risk: ${riskShown}%`)
+        : pick(locale, 'расчёт ещё не выполнен', 'calculation not run yet');
 
   const clinicalMeta =
     data.warnings > 0
-      ? `${ruCount(data.warnings, RU_WARNINGS)}${data.highWarnings > 0 ? ` · высоких: ${data.highWarnings}` : ''}`
-      : 'нет предупреждений';
+      ? warningsLabel(locale, data.warnings, data.highWarnings)
+      : pick(locale, 'нет предупреждений', 'no warnings');
 
   const cards: HubCardDef[] = [
     {
       id: 'calculations',
       icon: 'risks',
-      title: 'Механизм-ориентированная',
-      text: 'Расчёт по механизмам и системам: базовый профиль, V7 и MDSS.',
+      title: pick(locale, 'Механизм-ориентированная', 'Mechanism-oriented'),
+      text: pick(
+        locale,
+        'Расчёт по механизмам и системам: базовый профиль, V7 и MDSS.',
+        'Calculation across mechanisms and systems: base profile, V7 and MDSS.',
+      ),
       meta: riskMeta,
       span: 'wide',
     },
     {
       id: 'clinical',
       icon: 'health',
-      title: 'Клиника и комплаенс',
-      text: 'Приверженность, клинические риски и лабораторные пороги.',
+      title: pick(locale, 'Клиника и комплаенс', 'Clinic & compliance'),
+      text: pick(
+        locale,
+        'Приверженность, клинические риски и лабораторные пороги.',
+        'Adherence, clinical risks and laboratory thresholds.',
+      ),
       meta: clinicalMeta,
     },
     {
       id: 'tz_spec',
       icon: 'plan',
-      title: 'T3-модель',
-      text: '6 систем и 28 механизмов: ТЗ-спецификация, синергии и поддержка.',
-      meta: `систем: ${TZ_MODEL_SYSTEMS} · механизмов: ${TZ_MODEL_MECHANISMS}`,
+      title: pick(locale, 'T3-модель', 'T3 model'),
+      text: pick(
+        locale,
+        '6 систем и 28 механизмов: ТЗ-спецификация, синергии и поддержка.',
+        '6 systems and 28 mechanisms: spec, synergies and support.',
+      ),
+      meta: pick(
+        locale,
+        `систем: ${TZ_MODEL_SYSTEMS} · механизмов: ${TZ_MODEL_MECHANISMS}`,
+        `systems: ${TZ_MODEL_SYSTEMS} · mechanisms: ${TZ_MODEL_MECHANISMS}`,
+      ),
     },
     {
       id: 'info',
       icon: 'articles',
-      title: 'Общая информация',
-      text: 'Методика, механизмы, пороги и принципы расчёта рисков.',
-      meta: 'справочник',
+      title: pick(locale, 'Общая информация', 'General information'),
+      text: pick(
+        locale,
+        'Методика, механизмы, пороги и принципы расчёта рисков.',
+        'Methodology, mechanisms, thresholds and risk calculation principles.',
+      ),
+      meta: pick(locale, 'справочник', 'reference'),
     },
     {
       id: 'reports',
       icon: 'reports',
-      title: 'Отчёты',
-      text: 'Сводный отчёт по рискам, системам и динамике.',
-      meta: 'отчёты по рискам',
+      title: pick(locale, 'Отчёты', 'Reports'),
+      text: pick(
+        locale,
+        'Сводный отчёт по рискам, системам и динамике.',
+        'Summary report on risks, systems and dynamics.',
+      ),
+      meta: pick(locale, 'отчёты по рискам', 'risk reports'),
       span: 'full',
     },
   ];
 
-  const open = (subTab: string, title?: string) => {
-    onOpen(title ? { tab: 'risks', subTab, title } : { tab: 'risks', subTab });
+  const open = (subTab: string, routeTitle?: string) => {
+    onOpen(routeTitle ? { tab: 'risks', subTab, title: routeTitle } : { tab: 'risks', subTab });
   };
 
   const cardClassName = (card: HubCardDef) => {
@@ -183,95 +242,124 @@ export const DesktopHubRisks: React.FC<DesktopHubProps> = ({ onOpen }) => {
 
   return (
     <section className="d-hub" data-desktop-hub="risks" aria-labelledby="d-hub-risks-title">
-      <header className="d-page-header">
-        <div className="d-page-header-text">
-          <div className="d-page-eyebrow">РИСКИ</div>
-          <h1 className="d-page-title" id="d-hub-risks-title">
-            Оценка рисков
-          </h1>
-          <p className="d-page-sub">Механизм-ориентированная оценка, клинический слой и отчёты по рискам.</p>
-          <div className="d-page-meta">
-            {chips.map((chip) =>
-              chip ? (
-                <span className="d-chip" data-chip={chip.id} key={`risks-chip-${chip.id}`}>
-                  {chip.text}
-                </span>
-              ) : null,
-            )}
-          </div>
-        </div>
-        <div className="d-page-actions">
-          <button type="button" className="d-btn d-btn-primary" onClick={() => open('calculations', 'Расчёт рисков')}>
-            Рассчитать риски
-          </button>
-          <button type="button" className="d-btn" onClick={() => open('reports')}>
-            Отчёты
-          </button>
-        </div>
-      </header>
-      <div className="d-hub-grid">
-        {cards.map((card, index) => (
-          <React.Fragment key={card.id}>
-            <button type="button" className={cardClassName(card)} data-hub-card={card.id} onClick={() => open(card.id)}>
-              <span className="d-hub-card-icon">
-                <DesktopIcon name={card.icon} size={22} />
-              </span>
-              <span className="d-hub-card-body">
-                <span className="d-hub-card-title">{card.title}</span>
-                <span className="d-hub-card-text">{card.text}</span>
-                <span className="d-hub-card-meta">{card.meta}</span>
-              </span>
-              <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
+      <span id="d-hub-risks-title" hidden>
+        {title}
+      </span>
+      <DesktopPageHeader
+        eyebrow={pick(locale, 'РИСКИ', 'RISKS')}
+        title={title}
+        subtitle={pick(
+          locale,
+          'Механизм-ориентированная оценка, клинический слой и отчёты по рискам.',
+          'Mechanism-oriented assessment, clinical layer and risk reports.',
+        )}
+        meta={chips.map((chip) =>
+          chip ? (
+            <span className="d-chip" data-chip={chip.id} key={`risks-chip-${chip.id}`}>
+              {chip.text}
+            </span>
+          ) : null,
+        )}
+        actions={
+          <>
+            <button type="button" className="d-btn d-btn-primary" onClick={() => open('calculations', riskCalcTitle)}>
+              {pick(locale, 'Рассчитать риски', 'Calculate risks')}
             </button>
-            {index === 0 ? (
-              <aside className="d-hub-card d-hub-card--summary" data-hub-summary="risks" aria-label="Сводка риска">
-                <div className="d-hub-summary-head">
-                  <span className="d-hub-summary-title">Сводка риска</span>
-                  <span className="d-hub-summary-badge">{riskChip}</span>
-                </div>
-                <div className="d-hub-summary-body">
-                  {riskShown != null && riskMeterPct != null ? (
-                    <>
-                      <div className="d-hub-metric">
-                        <span className="d-hub-metric-label">Риск сейчас</span>
-                        <span className="d-hub-metric-value">{riskShown}%</span>
-                      </div>
-                      <div className="d-hub-meter" role="img" aria-label={`Риск сейчас: ${riskShown}%`}>
-                        <span className="d-hub-meter-fill" style={{ width: `${riskMeterPct}%` }} />
-                      </div>
-                    </>
-                  ) : (
-                    <p className="d-hub-summary-empty">Расчёт ещё не выполнялся</p>
-                  )}
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">Систем</span>
-                    <span className="d-hub-metric-value">{TZ_MODEL_SYSTEMS}</span>
+            <button type="button" className="d-btn" onClick={() => open('reports')}>
+              {pick(locale, 'Отчёты', 'Reports')}
+            </button>
+          </>
+        }
+      />
+      {loadError ? (
+        <DesktopErrorState
+          title={pick(locale, 'Не удалось загрузить риски', "Couldn't load risks")}
+          text={pick(
+            locale,
+            'Не получилось прочитать мост рисков или предупреждения. Попробуйте ещё раз.',
+            "Couldn't read the risk bridge or warnings. Please try again.",
+          )}
+          onRetry={reload}
+          retryLabel={pick(locale, 'Повторить', 'Retry')}
+        />
+      ) : (
+        <div className="d-hub-grid">
+          {cards.map((card, index) => (
+            <React.Fragment key={card.id}>
+              <button
+                type="button"
+                className={cardClassName(card)}
+                data-hub-card={card.id}
+                onClick={() => open(card.id)}
+              >
+                <span className="d-hub-card-icon">
+                  <DesktopIcon name={card.icon} size={22} />
+                </span>
+                <span className="d-hub-card-body">
+                  <span className="d-hub-card-title">{card.title}</span>
+                  <span className="d-hub-card-text">{card.text}</span>
+                  <span className="d-hub-card-meta">{card.meta}</span>
+                </span>
+                <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
+              </button>
+              {index === 0 ? (
+                <aside className="d-hub-card d-hub-card--summary" data-hub-summary="risks" aria-label={summaryTitle}>
+                  <div className="d-hub-summary-head">
+                    <span className="d-hub-summary-title">{summaryTitle}</span>
+                    <span className="d-hub-summary-badge">{riskChip}</span>
                   </div>
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">Механизмов</span>
-                    <span className="d-hub-metric-value">{TZ_MODEL_MECHANISMS}</span>
-                  </div>
-                  {data.warnings > 0 ? (
+                  <div className="d-hub-summary-body">
+                    {riskShown != null && riskMeterPct != null ? (
+                      <>
+                        <div className="d-hub-metric">
+                          <span className="d-hub-metric-label">{pick(locale, 'Риск сейчас', 'Risk now')}</span>
+                          <span className="d-hub-metric-value">{riskShown}%</span>
+                        </div>
+                        <div
+                          className="d-hub-meter"
+                          role="img"
+                          aria-label={pick(locale, `Риск сейчас: ${riskShown}%`, `Risk now: ${riskShown}%`)}
+                        >
+                          <span className="d-hub-meter-fill" style={{ width: `${riskMeterPct}%` }} />
+                        </div>
+                      </>
+                    ) : (
+                      <DesktopEmptyState
+                        className="d-hub-summary-empty"
+                        icon={<DesktopIcon name="risks" size={20} />}
+                        title={pick(locale, 'Расчёт ещё не выполнялся', 'Calculation has not been run yet')}
+                      />
+                    )}
                     <div className="d-hub-metric">
-                      <span className="d-hub-metric-label">Предупреждений</span>
-                      <span className="d-hub-metric-value">{data.warnings}</span>
+                      <span className="d-hub-metric-label">{pick(locale, 'Систем', 'Systems')}</span>
+                      <span className="d-hub-metric-value">{TZ_MODEL_SYSTEMS}</span>
                     </div>
-                  ) : null}
-                </div>
-                <div className="d-hub-summary-foot">
-                  <button
-                    type="button"
-                    className="d-btn d-btn-ghost"
-                    onClick={() => open('calculations', 'Расчёт рисков')}
-                  >
-                    Рассчитать риски
-                  </button>
-                </div>
-              </aside>
-            ) : null}
-          </React.Fragment>
-        ))}
-      </div>
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">{pick(locale, 'Механизмов', 'Mechanisms')}</span>
+                      <span className="d-hub-metric-value">{TZ_MODEL_MECHANISMS}</span>
+                    </div>
+                    {data.warnings > 0 ? (
+                      <div className="d-hub-metric">
+                        <span className="d-hub-metric-label">{pick(locale, 'Предупреждений', 'Warnings')}</span>
+                        <span className="d-hub-metric-value">{data.warnings}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="d-hub-summary-foot">
+                    <button
+                      type="button"
+                      className="d-btn d-btn-ghost"
+                      onClick={() => open('calculations', riskCalcTitle)}
+                    >
+                      {pick(locale, 'Рассчитать риски', 'Calculate risks')}
+                    </button>
+                  </div>
+                </aside>
+              ) : null}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
     </section>
   );
 };

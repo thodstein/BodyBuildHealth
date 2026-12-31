@@ -183,7 +183,6 @@ html.app-desktop[data-density='compact'] .d-page-header {
   padding-bottom: 14px;
   margin-bottom: 18px;
 }
-html.app-desktop[data-density='compact'] .d-nav-btn,
 html.app-desktop[data-density='compact'] .tabs .nav-btn {
   min-height: 32px !important;
   padding-top: 4px !important;
@@ -2440,6 +2439,42 @@ html.app-desktop {
   --g-shadow-lift: 0 12px 30px rgba(0, 0, 0, 0.32);
   --g-shadow-pop: 0 14px 34px rgba(0, 0, 0, 0.36);
   --g-shadow-hero: 0 18px 46px rgba(0, 0, 0, 0.34);
+
+  /* Bioforge Atlas v3 (§11): домен, типографика, поверхности, движение. */
+  --g-domain: var(--accent);
+  --g-domain-soft: color-mix(in srgb, var(--g-domain) 14%, transparent);
+  --g-domain-ink: color-mix(in srgb, var(--g-domain) 72%, var(--d-text));
+  --font-display: 'Segoe UI Variable Display', 'Bahnschrift SemiCondensed', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --type-display-1: 34px;
+  --type-display-2: 30px;
+  --type-h1: 26px;
+  --type-h2: 14px;
+  --type-metric: 30px;
+  --type-body: 13px;
+  --type-caption: 11px;
+  --type-label: 10px;
+  --g-stage-1: rgba(255, 255, 255, 0.035);
+  --g-stage-2: rgba(0, 0, 0, 0.18);
+  --g-stage-3: rgba(0, 0, 0, 0.34);
+  --g-edge-hi: rgba(255, 255, 255, 0.1);
+  --g-edge-lo: rgba(0, 0, 0, 0.28);
+  --g-grain-opacity: 0.035;
+  --g-aura-hero: radial-gradient(
+    620px 300px at 78% -20%,
+    color-mix(in srgb, var(--g-domain) 16%, transparent),
+    transparent 70%
+  );
+  --g-selection: color-mix(in srgb, var(--g-domain) 30%, transparent);
+  --g-danger-bg: color-mix(in srgb, var(--d-danger) 14%, transparent);
+  --g-danger-border: color-mix(in srgb, var(--d-danger) 42%, transparent);
+  --g-ok-bg: color-mix(in srgb, var(--d-success) 14%, transparent);
+  --dur-enter: 280ms;
+  --dur-domain: 400ms;
+  --dur-count: 600ms;
+  font-family: var(--font-body);
+  transition: --g-domain 400ms var(--ease-out);
 }
 
 html.app-desktop[data-theme='light'] {
@@ -2460,6 +2495,15 @@ html.app-desktop[data-theme='light'] {
   --g-shadow-lift: 0 12px 28px rgba(15, 23, 42, 0.12);
   --g-shadow-pop: 0 14px 32px rgba(15, 23, 42, 0.14);
   --g-shadow-hero: 0 18px 44px rgba(15, 23, 42, 0.12);
+  --g-stage-1: rgba(15, 23, 42, 0.03);
+  --g-stage-2: rgba(15, 23, 42, 0.06);
+  --g-stage-3: rgba(15, 23, 42, 0.1);
+  --g-edge-hi: rgba(15, 23, 42, 0.04);
+  --g-edge-lo: rgba(15, 23, 42, 0.12);
+  --g-grain-opacity: 0.02;
+  --g-danger-bg: color-mix(in srgb, var(--d-danger) 10%, transparent);
+  --g-danger-border: color-mix(in srgb, var(--d-danger) 36%, transparent);
+  --g-ok-bg: color-mix(in srgb, var(--d-success) 10%, transparent);
 }
 
 html.app-desktop[data-theme='amoled'] {
@@ -2471,6 +2515,11 @@ html.app-desktop[data-theme='amoled'] {
   --g-card-bg:
     linear-gradient(158deg, color-mix(in srgb, var(--d-surface-2) 90%, transparent) 0%, var(--d-surface) 55%),
     var(--d-surface);
+  --g-grain-opacity: 0.02;
+  --g-stage-1: rgba(255, 255, 255, 0.02);
+  --g-stage-2: rgba(0, 0, 0, 0.3);
+  --g-stage-3: rgba(0, 0, 0, 0.5);
+  --g-edge-hi: rgba(255, 255, 255, 0.08);
 }
 
 /* AMOLED: чисто чёрная канва — ambient-фон и SVG-арт скрыты (экономия OLED). */
@@ -4960,5 +5009,1245 @@ html.app-desktop[data-motion='reduced'] *::after {
   html.app-desktop *::after {
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
+  }
+}
+
+/* ==========================================================================
+ * 11. Bioforge Atlas — токены/типографика/домены (v3.0)
+ *
+ * Три регистра шрифта (Display/Body/Mono — системные шрифты Windows, без
+ * сети), доменный акцент --g-domain (плавный переход 400 мс через @property)
+ * и уровни поверхности/границ/состояний нового слоя. Базовые значения тем
+ * dark/light/amoled — в §8.1; селекторы — только html.app-desktop.
+ * ========================================================================== */
+
+@property --g-domain {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+/* --- 11.1 Доменные акценты: смысловой цвет раздела (html[data-desktop-section]) --- */
+html.app-desktop[data-desktop-section='training'] {
+  --g-domain: var(--accent);
+}
+html.app-desktop[data-desktop-section='nutrition'] {
+  --g-domain: var(--d-success);
+}
+html.app-desktop[data-desktop-section='labs'] {
+  --g-domain: var(--d-info);
+}
+html.app-desktop[data-desktop-section='risks'] {
+  --g-domain: var(--d-warning);
+}
+html.app-desktop[data-desktop-section='pharma'] {
+  --g-domain: #b48cff;
+}
+html.app-desktop[data-desktop-section='support'] {
+  --g-domain: #3ddad7;
+}
+html.app-desktop[data-desktop-section='profile'],
+html.app-desktop[data-desktop-section='notes'],
+html.app-desktop[data-desktop-section='calendar'],
+html.app-desktop[data-desktop-section='journal'],
+html.app-desktop[data-desktop-section='coach'] {
+  --g-domain: var(--d-info);
+}
+html.app-desktop[data-desktop-section='health'] {
+  --g-domain: var(--d-info);
+}
+html.app-desktop[data-desktop-section='articles'],
+html.app-desktop[data-desktop-section='marketplace'] {
+  --g-domain: var(--accent);
+}
+
+/* --- 11.2 Типографика: Display — заголовки, Mono — метрики/статусы --- */
+html.app-desktop .d-home-title,
+html.app-desktop .d-page-title,
+html.app-desktop .d-start-title,
+html.app-desktop .d-start-hero-title,
+html.app-desktop .d-dialog-title,
+html.app-desktop .d-dialog-head h2,
+html.app-desktop .d-sheet-title,
+html.app-desktop .d-sheet-head h2,
+html.app-desktop .d-palette-title,
+html.app-desktop .d-card-head h2 {
+  font-family: var(--font-display);
+}
+
+html.app-desktop .d-kpi-value,
+html.app-desktop .d-kpi2-value,
+html.app-desktop .d-hub-metric-value,
+html.app-desktop .d-week-stat-value,
+html.app-desktop .d-week-stat strong,
+html.app-desktop .d-week-stat .d-num,
+html.app-desktop .d-metric-value,
+html.app-desktop .d-home-status .d-chip,
+html.app-desktop .d-sidebar-status {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- 11.3 Доменный акцент в деталях: черта eyebrow и выделение --- */
+html.app-desktop .d-page-eyebrow::before {
+  background: var(--g-domain);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--g-domain) 55%, transparent);
+}
+
+html.app-desktop ::selection {
+  background: var(--g-selection);
+}
+
+/* ==========================================================================
+ * 12. Ambient 3.0 — доменный тинт, зерно, параллакс
+ *
+ * Световые поля и SVG-арт берут цвет из --g-domain: смена раздела плавно
+ * перекрашивает фон (переход --g-domain на html, 400 мс). Доменные группы
+ * арта (векторы/решётка/капсулы) видны только в своих разделах; зерно —
+ * тонкий feTurbulence-слой; параллакс — ±6px по --art-px/--art-py (пишет
+ * DesktopAmbientArt), отключён при reduced-motion и в AMOLED.
+ * ========================================================================== */
+
+/* --- 12.1 Доменный тинт aurora и линий арта --- */
+html.app-desktop .d-ambient {
+  --g-aurora-1: color-mix(in srgb, var(--g-domain) 11%, transparent);
+  --g-aurora-2: color-mix(in srgb, var(--g-domain) 7%, transparent);
+  --g-aurora-3: color-mix(in srgb, var(--g-domain) 10%, transparent);
+  --g-art-1: color-mix(in srgb, var(--g-domain) 55%, transparent);
+  --g-art-2: color-mix(in srgb, var(--g-domain) 36%, transparent);
+  --g-art-neutral: color-mix(in srgb, var(--g-domain) 22%, transparent);
+}
+
+html.app-desktop[data-theme='light'] .d-ambient {
+  --g-aurora-1: color-mix(in srgb, var(--g-domain) 9%, transparent);
+  --g-aurora-2: color-mix(in srgb, var(--g-domain) 6%, transparent);
+  --g-aurora-3: color-mix(in srgb, var(--g-domain) 8%, transparent);
+  --g-art-1: color-mix(in srgb, var(--g-domain) 46%, transparent);
+  --g-art-2: color-mix(in srgb, var(--g-domain) 32%, transparent);
+  --g-art-neutral: color-mix(in srgb, var(--g-domain) 20%, transparent);
+}
+
+/* --- 12.2 Доменные группы арта: тренировки/Пульт — векторы, фарма —
+   решётка, БАДы — капсулы; остальные разделы их скрывают --- */
+html.app-desktop .d-ambient-vectors,
+html.app-desktop .d-ambient-lattice,
+html.app-desktop .d-ambient-capsules {
+  display: none;
+}
+
+html.app-desktop[data-desktop-section='training'] .d-ambient-vectors,
+html.app-desktop[data-desktop-section='home'] .d-ambient-vectors {
+  display: inline;
+}
+
+html.app-desktop[data-desktop-section='pharma'] .d-ambient-lattice {
+  display: inline;
+}
+
+html.app-desktop[data-desktop-section='support'] .d-ambient-capsules {
+  display: inline;
+}
+
+html.app-desktop .d-ambient-vectors line {
+  stroke: var(--g-art-2);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+html.app-desktop .d-ambient-lattice line {
+  stroke: var(--g-art-neutral);
+  stroke-width: 0.9;
+}
+
+html.app-desktop .d-ambient-lattice circle {
+  fill: var(--g-art-2);
+}
+
+html.app-desktop .d-ambient-capsules rect {
+  fill: none;
+  stroke: var(--g-art-1);
+  stroke-width: 1.2;
+}
+
+/* --- 12.3 Зерно и параллакс --- */
+html.app-desktop .d-ambient-grain {
+  opacity: var(--g-grain-opacity);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+html.app-desktop .d-ambient-art {
+  transform: translate3d(calc(var(--art-px, 0) * 6px), calc(var(--art-py, 0) * 6px), 0);
+  transition: transform 420ms var(--ease-out);
+}
+
+html.app-desktop[data-motion='reduced'] .d-ambient-art,
+html.app-desktop[data-theme='amoled'] .d-ambient-art {
+  transform: none;
+  transition: none;
+}
+
+/* ==========================================================================
+ * 13. Кит v3 и WorkspaceChrome — карточки-уровни, тулбар, таблица,
+ *     инспектор, баннер, ошибка, спарклайн, skip-link
+ *
+ * Классы d-* для DesktopCard/Toolbar/DataTable/Inspector/Banner/ErrorState/
+ * Sparkline (src/ui/desktop/*). Blur не добавляется: инспектор-оверлей —
+ * плотная поверхность var(--g-card-bg) + тень (blur-бюджет — только оверлеи).
+ * ========================================================================== */
+
+/* --- 13.1 Уровни карточек: hero / summary / standard / ghost --- */
+html.app-desktop .d-card--hero {
+  border-radius: 20px;
+  padding: 18px 20px;
+  background: var(--g-aura-hero), var(--g-card-bg);
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--g-card-border));
+}
+
+html.app-desktop .d-card--summary {
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--d-surface-2) 55%, transparent);
+  border-color: var(--g-card-border);
+  box-shadow: var(--g-card-rim);
+}
+
+html.app-desktop .d-card--standard {
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: var(--g-card-bg);
+  border-color: var(--g-card-border);
+}
+
+html.app-desktop .d-card--ghost {
+  background: transparent;
+  border: 1px dashed var(--g-card-border);
+  box-shadow: none;
+}
+
+/* --- 13.2 Тулбар: фильтры/поиск/сортировка/действия экрана --- */
+html.app-desktop .d-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--g-card-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--d-surface-2) 55%, transparent);
+}
+
+html.app-desktop .d-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html.app-desktop .d-toolbar-spacer {
+  flex: 1 1 auto;
+}
+
+/* --- 13.3 Таблица данных: моно-числа, сортировка, выбор строки --- */
+html.app-desktop .d-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--g-card-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--d-surface) 70%, transparent);
+}
+
+html.app-desktop .d-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+html.app-desktop .d-table th {
+  text-align: left;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--d-text-faint);
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--g-border);
+  white-space: nowrap;
+}
+
+html.app-desktop .d-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-border) 60%, transparent);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-table tr:last-child td {
+  border-bottom: none;
+}
+
+html.app-desktop .d-table-row {
+  cursor: pointer;
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-table-row:hover {
+  background: color-mix(in srgb, var(--g-domain) 7%, transparent);
+}
+
+html.app-desktop .d-table-row:focus-visible {
+  outline: 2px solid var(--g-domain);
+  outline-offset: -2px;
+}
+
+html.app-desktop .d-table-row.is-selected {
+  background: color-mix(in srgb, var(--g-domain) 12%, transparent);
+}
+
+html.app-desktop .d-table-sort {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+}
+
+html.app-desktop .d-table-sort:focus-visible {
+  outline: 2px solid var(--g-domain);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+html.app-desktop .d-table-empty {
+  padding: 18px 12px;
+  color: var(--d-text-dim);
+  font-size: 12.5px;
+}
+
+html.app-desktop .d-table--num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- 13.4 Инспектор: правый (resizable) или оверлей у правого края --- */
+html.app-desktop .d-inspector {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--d-inspector-w, 400px);
+  max-width: 46%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--g-card-border);
+  background: var(--g-card-bg);
+  border-radius: 14px;
+  box-shadow: var(--g-card-rim), var(--g-shadow-lift);
+  overflow: hidden;
+}
+
+html.app-desktop .d-inspector[data-variant='overlay'] {
+  position: fixed;
+  top: var(--d-top-h);
+  right: 0;
+  bottom: 0;
+  width: min(460px, 92vw);
+  max-width: none;
+  z-index: var(--z-overlay);
+  border-radius: 16px 0 0 16px;
+  box-shadow: var(--g-card-rim), var(--elev-4);
+}
+
+html.app-desktop .d-inspector-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--g-border);
+}
+
+html.app-desktop .d-inspector-title {
+  flex: 1 1 auto;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-inspector-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--d-text-dim);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-inspector-close:hover {
+  background: var(--d-hover);
+  border-color: var(--g-border);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-inspector-close:focus-visible {
+  outline: 2px solid var(--g-domain);
+  outline-offset: 2px;
+}
+
+html.app-desktop .d-inspector-body {
+  padding: 12px 14px 16px;
+  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+html.app-desktop .d-inspector-foot {
+  padding: 10px 14px;
+  border-top: 1px solid var(--g-border);
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* --- 13.5 Баннер: ok / warning / danger / info + действие --- */
+html.app-desktop .d-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--d-surface-2) 60%, transparent);
+  font-size: 12.5px;
+}
+
+html.app-desktop .d-banner[data-tone='ok'] {
+  border-color: color-mix(in srgb, var(--d-success) 40%, transparent);
+  background: var(--g-ok-bg);
+}
+
+html.app-desktop .d-banner[data-tone='warning'] {
+  border-color: color-mix(in srgb, var(--d-warning) 42%, transparent);
+  background: color-mix(in srgb, var(--d-warning) 12%, transparent);
+}
+
+html.app-desktop .d-banner[data-tone='danger'] {
+  border-color: var(--g-danger-border);
+  background: var(--g-danger-bg);
+}
+
+html.app-desktop .d-banner[data-tone='info'] {
+  border-color: color-mix(in srgb, var(--d-info) 42%, transparent);
+  background: color-mix(in srgb, var(--d-info) 12%, transparent);
+}
+
+html.app-desktop .d-banner-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+html.app-desktop .d-banner-title {
+  font-weight: 700;
+}
+
+html.app-desktop .d-banner-action {
+  flex: 0 0 auto;
+}
+
+/* --- 13.6 Ошибка с повтором --- */
+html.app-desktop .d-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 26px 18px;
+  border: 1px dashed color-mix(in srgb, var(--d-danger) 45%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--d-danger) 6%, transparent);
+}
+
+html.app-desktop .d-error-title {
+  font-weight: 800;
+  font-size: 13px;
+}
+
+html.app-desktop .d-error-text {
+  color: var(--d-text-dim);
+  font-size: 12.5px;
+  max-width: 52ch;
+}
+
+html.app-desktop .d-error-retry {
+  margin-top: 4px;
+}
+
+/* --- 13.7 Спарклайн: прорисовка через stroke-dashoffset (база видима) --- */
+html.app-desktop .d-sparkline {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+html.app-desktop .d-sparkline-path {
+  fill: none;
+  stroke: var(--g-domain);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 520ms var(--ease-out);
+}
+
+html.app-desktop .d-sparkline-path.is-draw {
+  @starting-style {
+    stroke-dashoffset: 1;
+  }
+}
+
+html.app-desktop .d-sparkline-baseline {
+  stroke: var(--g-border);
+  stroke-width: 1;
+}
+
+/* --- 13.8 Skip-link и визуально скрытый текст --- */
+html.app-desktop .d-skip-link {
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  transform: translate(-50%, -200%);
+  z-index: calc(var(--z-overlay) + 10);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--d-surface);
+  color: var(--d-text);
+  border: 1px solid var(--g-border-strong);
+  font-size: 12px;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-skip-link:focus,
+html.app-desktop .d-skip-link:focus-visible {
+  transform: translate(-50%, 0);
+}
+
+html.app-desktop .d-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+ * 16. Движение 2.3 — crossfade крошек, FLIP вкладок, reduced-motion
+ *
+ * Только конечные переходы и @starting-style; FLIP ленты вкладок двигает
+ * WAAPI inline transform (CSS готовит will-change), keyframes/infinite нет.
+ * ========================================================================== */
+
+/* --- 16.1 Крошки заголовка: crossfade при смене раздела (key remount) --- */
+html.app-desktop .d-titlebar-context,
+html.app-desktop .d-titlebar-crumb-sub {
+  display: inline-block;
+  transition:
+    opacity 180ms var(--ease-out),
+    translate 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+/* --- 16.2 FLIP вкладок ленты: WAAPI пишет inline transform --- */
+html.app-desktop .d-tab.is-flipping {
+  will-change: transform;
+}
+
+/* --- 16.3 Reduced-motion: параллакс арта и доменный переход — мгновенно --- */
+html.app-desktop[data-motion='reduced'] {
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.app-desktop .d-ambient-art {
+    transform: none !important;
+  }
+  html.app-desktop:root {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+ * 17. Fallback/light/amoled v3 — forced-colors, prefers-contrast,
+ *     reduced-motion для нового слоя
+ * ========================================================================== */
+
+/* --- 17.1 Light/AMOLED: новые поверхности без стеклянного blur --- */
+html.app-desktop[data-theme='light'] .d-table-wrap {
+  background: color-mix(in srgb, var(--d-surface) 88%, transparent);
+}
+
+html.app-desktop[data-theme='light'] .d-toolbar {
+  background: color-mix(in srgb, var(--d-surface-2) 82%, transparent);
+}
+
+html.app-desktop[data-theme='light'] .d-inspector[data-variant='overlay'] {
+  box-shadow: var(--g-card-rim), var(--elev-4);
+}
+
+html.app-desktop[data-theme='amoled'] .d-table-wrap {
+  background: color-mix(in srgb, var(--d-surface) 92%, transparent);
+}
+
+html.app-desktop[data-theme='amoled'] .d-toolbar {
+  background: color-mix(in srgb, var(--d-surface-2) 72%, transparent);
+}
+
+html.app-desktop[data-theme='amoled'] .d-inspector[data-variant='overlay'] {
+  background: var(--d-surface);
+}
+
+/* --- 17.2 High contrast: системные цвета для новых компонентов --- */
+@media (forced-colors: active) {
+  html.app-desktop .d-table-wrap,
+  html.app-desktop .d-table th,
+  html.app-desktop .d-table td,
+  html.app-desktop .d-inspector,
+  html.app-desktop .d-inspector[data-variant='overlay'],
+  html.app-desktop .d-inspector-head,
+  html.app-desktop .d-inspector-foot,
+  html.app-desktop .d-banner,
+  html.app-desktop .d-toolbar,
+  html.app-desktop .d-error-state {
+    background: Canvas !important;
+    border-color: CanvasText !important;
+    box-shadow: none !important;
+  }
+  html.app-desktop .d-inspector-title,
+  html.app-desktop .d-table th,
+  html.app-desktop .d-banner-body {
+    color: CanvasText !important;
+  }
+  html.app-desktop .d-table-row:hover {
+    background: Canvas !important;
+  }
+  html.app-desktop .d-table-row.is-selected,
+  html.app-desktop .d-table-row.is-selected td {
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  html.app-desktop .d-table-row:focus-visible,
+  html.app-desktop .d-table-sort:focus-visible,
+  html.app-desktop .d-inspector-close:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+  html.app-desktop .d-sparkline-path {
+    stroke: CanvasText !important;
+  }
+  html.app-desktop .d-sparkline-baseline {
+    stroke: GrayText !important;
+  }
+  html.app-desktop .d-skip-link:focus,
+  html.app-desktop .d-skip-link:focus-visible {
+    background: Highlight !important;
+    color: HighlightText !important;
+    border-color: CanvasText !important;
+  }
+}
+
+/* --- 17.3 Усиленный контраст: границы и заголовки таблиц --- */
+@media (prefers-contrast: more) {
+  html.app-desktop .d-table th {
+    color: var(--d-text);
+    border-bottom-color: var(--g-border-strong);
+  }
+  html.app-desktop .d-table td {
+    border-bottom-color: var(--g-border);
+  }
+  html.app-desktop .d-banner {
+    border-color: var(--g-border-strong);
+  }
+  html.app-desktop .d-toolbar,
+  html.app-desktop .d-table-wrap {
+    border-color: var(--g-border-strong);
+  }
+}
+
+/* --- 17.4 Reduced motion: спарклайн и крошки без переходов --- */
+html.app-desktop[data-motion='reduced'] .d-sparkline-path,
+html.app-desktop[data-motion='reduced'] .d-titlebar-context,
+html.app-desktop[data-motion='reduced'] .d-titlebar-crumb-sub {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.app-desktop .d-sparkline-path,
+  html.app-desktop .d-titlebar-context,
+  html.app-desktop .d-titlebar-crumb-sub {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+ * 18. Command-first Workspace 3.0 — Quick Capture (Spotlight), превью
+ *     вкладки, Command Center v3 (preview/live/help), онбординг, «Что
+ *     нового», редактор клавиш и рабочие пространства (Волна 2)
+ *
+ * Только конечные transition/@starting-style, без blur. Каждая ветка
+ * селектора начинается с html.app-desktop. Reduced-motion для новых
+ * переходов покрыт глобальными правилами html.app-desktop * (разделы 0/10),
+ * поэтому отдельные дубли не нужны.
+ * ========================================================================== */
+
+/* --- 18.1 Quick Capture (Spotlight, Ctrl+Shift+N) --- */
+html.app-desktop .d-qc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-dialog) + 40);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 16px 24px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+html.app-desktop .d-qc-panel {
+  width: min(680px, 94vw);
+  max-height: 70vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--g-border-strong);
+  background: var(--d-surface);
+  box-shadow: var(--g-card-rim), var(--g-shadow-pop);
+}
+
+html.app-desktop .d-qc-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 16px;
+  font-family: var(--font-body);
+  color: var(--d-text);
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border-strong);
+  background: color-mix(in srgb, var(--d-surface-2) 70%, transparent);
+  outline: none;
+}
+
+html.app-desktop .d-qc-input:focus-visible {
+  border-color: var(--g-domain);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-domain) 30%, transparent);
+}
+
+html.app-desktop .d-qc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 22px;
+  align-items: center;
+}
+
+html.app-desktop .d-qc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--g-domain) 40%, transparent);
+  background: color-mix(in srgb, var(--g-domain) 14%, transparent);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-qc-chip--error {
+  border-color: var(--g-danger-border);
+  background: var(--g-danger-bg);
+}
+
+html.app-desktop .d-qc-preview {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--d-text-dim);
+  padding: 8px 10px;
+  border-left: 2px solid var(--g-domain);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--d-surface-2) 55%, transparent);
+}
+
+html.app-desktop .d-qc-error {
+  font-size: 12px;
+  color: var(--d-danger);
+}
+
+html.app-desktop .d-qc-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html.app-desktop .d-qc-example {
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--d-text-dim);
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--g-border);
+  background: transparent;
+  cursor: pointer;
+}
+
+html.app-desktop .d-qc-example:hover {
+  color: var(--d-text);
+  border-color: var(--g-border-strong);
+}
+
+html.app-desktop .d-qc-help {
+  font-size: 11px;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-qc-saved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-qc-key {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--g-border);
+  color: var(--d-text-dim);
+}
+
+/* --- 18.2 Превью вкладки (left/top задаются инлайном как position: fixed) --- */
+html.app-desktop .d-tab-preview {
+  position: fixed;
+  z-index: calc(var(--z-overlay) + 5);
+  width: 264px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border-strong);
+  background: var(--d-surface-2);
+  box-shadow: var(--g-card-rim), var(--g-shadow-pop);
+  pointer-events: none;
+  transition:
+    opacity 120ms var(--ease-out),
+    translate 120ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+html.app-desktop .d-tab-preview-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-tab-preview-sub {
+  font-size: 11.5px;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-tab-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+html.app-desktop .d-tab-preview-badge {
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--g-border);
+  color: var(--d-text-dim);
+}
+
+/* --- 18.3 Command Center v3: превью справа, live-регион, справка --- */
+html.app-desktop .d-palette {
+  position: relative;
+}
+
+html.app-desktop .d-palette-with-preview {
+  width: min(880px, 94vw);
+}
+
+html.app-desktop .d-palette-preview {
+  position: absolute;
+  top: 58px;
+  right: 12px;
+  bottom: 46px;
+  width: 252px;
+  padding-left: 12px;
+  border-left: 1px solid var(--g-border);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html.app-desktop .d-palette-with-preview .d-palette-list {
+  padding-right: 276px;
+}
+
+html.app-desktop .d-palette-preview-title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-palette-preview-sub {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-palette-preview-meta {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-palette-preview-kbd {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+html.app-desktop .d-palette-preview-kbd kbd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--g-border);
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-palette-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+html.app-desktop .d-palette-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-palette-help-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-palette-help-row kbd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--g-border);
+  color: var(--d-text-dim);
+}
+
+/* --- 18.4 Онбординг: тур с подсветкой элемента (spotlight) --- */
+html.app-desktop .d-onboarding {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-dialog) + 30);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+html.app-desktop .d-onboarding-card {
+  position: relative;
+  z-index: calc(var(--z-dialog) + 32);
+  width: min(460px, 94vw);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 20px;
+  border: 1px solid var(--g-border-strong);
+  background: var(--d-surface);
+  box-shadow: var(--g-card-rim), var(--g-shadow-hero);
+}
+
+html.app-desktop .d-onboarding-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  margin: 0;
+}
+
+html.app-desktop .d-onboarding-text {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--d-text-dim);
+  margin: 0;
+}
+
+html.app-desktop .d-onboarding-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-onboarding-dots {
+  display: flex;
+  gap: 6px;
+}
+
+html.app-desktop .d-onboarding-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--g-border-strong);
+}
+
+html.app-desktop .d-onboarding-dot[aria-current='step'],
+html.app-desktop .d-onboarding-dot.is-active {
+  background: var(--g-domain);
+}
+
+html.app-desktop .d-onboarding-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+html.app-desktop .d-onboarding-spot {
+  position: fixed;
+  z-index: calc(var(--z-dialog) + 31);
+  pointer-events: none;
+  border: 2px solid var(--g-domain);
+  border-radius: 12px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--g-domain) 24%, transparent);
+  transition:
+    top 200ms var(--ease-out),
+    left 200ms var(--ease-out),
+    width 200ms var(--ease-out),
+    height 200ms var(--ease-out);
+}
+
+html.app-desktop .is-onboarding-target {
+  outline: 2px solid var(--g-domain);
+  outline-offset: 2px;
+}
+
+/* --- 18.5 «Что нового» после обновления версии --- */
+html.app-desktop .d-whatsnew {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-dialog) + 35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+html.app-desktop .d-whatsnew-card {
+  width: min(520px, 94vw);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 20px;
+  border: 1px solid var(--g-border-strong);
+  background: var(--d-surface);
+  box-shadow: var(--g-card-rim), var(--g-shadow-hero);
+}
+
+html.app-desktop .d-whatsnew-version {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--g-domain);
+}
+
+html.app-desktop .d-whatsnew-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  margin: 0;
+}
+
+html.app-desktop .d-whatsnew-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html.app-desktop .d-whatsnew-list li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-whatsnew-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--g-domain);
+}
+
+html.app-desktop .d-whatsnew-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* --- 18.6 Редактор клавиш, рабочие пространства, спарклайн недели --- */
+html.app-desktop .d-keybinding-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-border) 60%, transparent);
+}
+
+html.app-desktop .d-keybinding-row:last-child {
+  border-bottom: none;
+}
+
+html.app-desktop .d-keybinding-label {
+  flex: 1 1 auto;
+  font-size: 12.5px;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-keybinding-key {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  min-width: 132px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--g-border-strong);
+  background: color-mix(in srgb, var(--d-surface-2) 70%, transparent);
+  color: var(--d-text);
+  cursor: pointer;
+  text-align: center;
+}
+
+html.app-desktop .d-keybinding-key[data-recording='1'] {
+  border-color: var(--g-domain);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-domain) 26%, transparent);
+}
+
+html.app-desktop .d-keybinding-reset {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+html.app-desktop .d-keybinding-error {
+  font-size: 11.5px;
+  color: var(--d-danger);
+  padding: 4px 0;
+}
+
+html.app-desktop .d-side-link-star {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-week-spark {
+  max-width: 180px;
+}
+
+html.app-desktop .d-workspace-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+
+html.app-desktop .d-workspace-item:hover {
+  background: color-mix(in srgb, var(--g-domain) 8%, transparent);
+  border-color: var(--g-border);
+}
+
+/* --- 18.7 Адаптив: узкое окно (< 900px) прячет превью палитры --- */
+@media (max-width: 900px) {
+  html.app-desktop .d-palette-preview {
+    display: none;
+  }
+  html.app-desktop .d-palette-with-preview .d-palette-list {
+    padding-right: 0;
+  }
+}
+
+/* --- 18.8 Forced colors: системные поверхности новых оверлеев --- */
+@media (forced-colors: active) {
+  html.app-desktop .d-qc-panel,
+  html.app-desktop .d-onboarding-card,
+  html.app-desktop .d-whatsnew-card,
+  html.app-desktop .d-tab-preview {
+    background: Canvas !important;
+    border-color: CanvasText !important;
+    box-shadow: none !important;
   }
 }

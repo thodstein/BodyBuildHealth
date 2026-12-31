@@ -10,6 +10,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { setLocale } from '../../data/interactions-labels';
 import type { WorkoutSession, WorkoutStats } from '../../engines/workout-logger.engine';
 
 vi.mock('../../engines/workout-logger.engine', () => ({
@@ -149,6 +150,7 @@ function setupEmpty() {
 }
 
 beforeEach(() => {
+  setLocale('ru');
   vi.useFakeTimers({ toFake: ['Date'] });
   // Локальное 00:30: UTC-дата отличается, поэтому проверяется именно локальный канон даты.
   vi.setSystemTime(new Date(2026, 10, 23, 0, 30, 0));
@@ -159,6 +161,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setLocale('ru');
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -279,13 +282,14 @@ describe('DesktopHubTraining: честные нули и устойчивост�
 
     const panel = summaryPanel(container);
     expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('—');
+    expect(panel.querySelector('.d-empty2.d-hub-summary-empty')).not.toBeNull();
     expect(norm(panel.querySelector('.d-hub-summary-empty')?.textContent)).toBe(
       'Тренировок пока нет — начните первую сессию',
     );
     expect(panel.querySelectorAll('.d-hub-metric').length).toBe(0);
   });
 
-  it('5. исключения движка → честные нули, экран не падает', () => {
+  it('5. исключения движка → DesktopErrorState с retry; после восстановления retry рендерит хаб', () => {
     mockedSessionsInWeek.mockImplementation(() => {
       throw new Error('storage down');
     });
@@ -301,24 +305,53 @@ describe('DesktopHubTraining: честные нули и устойчивост�
       view = render(<DesktopHubTraining onOpen={onOpen} />);
     }).not.toThrow();
     const container = view!.container;
+    const alert = screen.getByRole('alert');
+    expect(alert.classList.contains('d-error-state')).toBe(true);
+    expect(alert.textContent).toContain('Не удалось загрузить тренировки');
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+    expect(container.querySelector('.d-page-header')).not.toBeNull();
     expect(chip(container, 'week')).toBe('0 тренировок на неделе');
-    expect(chip(container, 'streak')).toBe('Серия: 0 дней');
-    expect(chip(container, 'total')).toBe('Всего: 0 тренировок');
-    expect(chip(container, 'volume')).toBe('Объём: 0 кг');
-    expect(lastSessionMeta(container)).toBe('Последняя тренировка: нет данных');
+    expect(mockedSessionsInWeek).toHaveBeenCalledTimes(1);
+
+    mockedSessionsInWeek.mockReturnValue([
+      makeSession({ sessionId: 's1' }),
+      makeSession({ sessionId: 's2' }),
+      makeSession({ sessionId: 's3' }),
+    ]);
+    mockedStats.mockReturnValue(makeStats());
+    mockedLastSession.mockReturnValue(
+      makeSession({ sessionId: 'last', focus: 'Грудь и трицепс', totalVolume: 5200, durationMin: 62 }),
+    );
+    fireEvent.click(within(alert).getByRole('button', { name: 'Повторить' }));
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(chip(container, 'week')).toBe('3 тренировки на неделе');
+    expect(chip(container, 'streak')).toBe('Серия: 5 дней');
+    expect(chip(container, 'total')).toBe('Всего: 42 тренировки');
+    expect(chip(container, 'volume')).toBe('Объём: 124 500 кг');
+    expect(lastSessionMeta(container)).toBe('Последняя: Грудь и трицепс · 23 нояб. · 5 200 кг · 62 минуты');
     expect(container.querySelectorAll('.d-hub-grid > button.d-hub-card').length).toBe(7);
     expect(container.querySelectorAll('.d-hub-grid > .d-hub-card--summary').length).toBe(1);
-    expect(container.querySelectorAll('.d-hub-grid > .d-hub-card').length).toBe(8);
-
-    const panel = summaryPanel(container);
-    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('—');
-    expect(norm(panel.querySelector('.d-hub-summary-empty')?.textContent)).toBe(
-      'Тренировок пока нет — начните первую сессию',
-    );
-    expect(panel.querySelectorAll('.d-hub-metric').length).toBe(0);
+    expect(mockedSessionsInWeek).toHaveBeenCalledTimes(2);
+    expect(mockedStats).toHaveBeenCalledTimes(1);
+    expect(mockedLastSession).toHaveBeenCalledTimes(1);
 
     fireEvent.click(container.querySelector('[data-hub-card="start"]') as HTMLElement);
     expect(onOpen).toHaveBeenCalledWith({ tab: 'training', subTab: 'runtime', title: 'Тренировка' });
+  });
+
+  it('5b. ошибка только в статистике → error state, а не молчаливые нули', () => {
+    mockedSessionsInWeek.mockReturnValue([makeSession()]);
+    mockedStats.mockImplementation(() => {
+      throw new Error('stats down');
+    });
+    mockedLastSession.mockReturnValue(null);
+    const { container } = render(<DesktopHubTraining onOpen={vi.fn()} />);
+    const alert = screen.getByRole('alert');
+    expect(alert.classList.contains('d-error-state')).toBe(true);
+    expect(alert.textContent).toContain('Не удалось загрузить тренировки');
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+    expect(container.querySelector('.d-hub-summary')).toBeNull();
   });
 
   it('6. широкая карточка старта показывает последнюю тренировку (фокус, дата, объём, минуты)', () => {
@@ -422,6 +455,7 @@ describe('DesktopHubTraining: summary «Последняя тренировка�
     const { container, onOpen } = setupEmpty();
     const panel = summaryPanel(container);
     expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('—');
+    expect(panel.querySelector('.d-empty2.d-hub-summary-empty')).not.toBeNull();
     expect(norm(panel.querySelector('.d-hub-summary-empty')?.textContent)).toBe(
       'Тренировок пока нет — начните первую сессию',
     );
@@ -457,5 +491,102 @@ describe('DesktopHubTraining: summary «Последняя тренировка�
     expect(summaryMetric(panel, 'Дата')).toBe('—');
     expect(summaryMetric(panel, 'Объём')).toBe('0 кг');
     expect(summaryMetric(panel, 'Длительность')).toBe('0 мин');
+  });
+});
+
+describe('DesktopHubTraining: EN-локаль', () => {
+  const CYRILLIC = /[А-Яа-яЁё]/;
+
+  it('15. все статические строки, чипы, summary и карточки — по-английски, без кириллицы', () => {
+    setLocale('en');
+    mockedSessionsInWeek.mockReturnValue([
+      makeSession({ sessionId: 's1' }),
+      makeSession({ sessionId: 's2' }),
+      makeSession({ sessionId: 's3' }),
+    ]);
+    mockedStats.mockReturnValue(makeStats());
+    mockedLastSession.mockReturnValue(
+      makeSession({ sessionId: 'last', focus: 'Chest & triceps', totalVolume: 5200, durationMin: 62 }),
+    );
+    const onOpen = vi.fn();
+    const { container } = render(<DesktopHubTraining onOpen={onOpen} />);
+
+    expect(container.querySelector('.d-page-eyebrow')?.textContent).toBe('TRAINING');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Training');
+    expect(container.querySelector('.d-hub')?.getAttribute('aria-label')).toBe('Training');
+    expect(chip(container, 'week')).toBe('3 trainings this week');
+    expect(chip(container, 'streak')).toBe('Streak: 5 days');
+    expect(chip(container, 'total')).toBe('Total: 42 trainings');
+    expect(chip(container, 'volume')).toBe('Volume: 124,500 kg');
+    expect(lastSessionMeta(container)).toBe('Last: Chest & triceps · Nov 23 · 5,200 kg · 62 minutes');
+
+    const panel = summaryPanel(container);
+    expect(panel.getAttribute('aria-label')).toBe('Last workout');
+    expect(norm(panel.querySelector('.d-hub-summary-title')?.textContent)).toBe('Last workout');
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('Nov 23');
+    expect(Array.from(panel.querySelectorAll('.d-hub-metric-label')).map((el) => norm(el.textContent))).toEqual([
+      'Focus',
+      'Date',
+      'Volume',
+      'Duration',
+    ]);
+    expect(summaryMetric(panel, 'Focus')).toBe('Chest & triceps');
+    expect(summaryMetric(panel, 'Date')).toBe('Nov 23');
+    expect(summaryMetric(panel, 'Volume')).toBe('5,200 kg');
+    expect(summaryMetric(panel, 'Duration')).toBe('62 min');
+    expect(norm(panel.querySelector('.d-hub-summary-foot button')?.textContent)).toBe('Workout diary');
+
+    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > button.d-hub-card'));
+    expect(cards.map((c) => norm(c.querySelector('.d-hub-card-title')?.textContent))).toEqual([
+      'Start workout',
+      'Planner',
+      'Workout',
+      'Diary',
+      'Analytics',
+      'Training intelligence',
+      'Library',
+    ]);
+    const actions = within(container.querySelector('.d-page-actions') as HTMLElement).getAllByRole('button');
+    expect(actions.map((b) => norm(b.textContent))).toEqual(['Start workout', 'Diary']);
+    expect(CYRILLIC.test(container.textContent ?? '')).toBe(false);
+
+    fireEvent.click(cards[1]);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'training', subTab: 'planner', title: 'Planner' });
+  });
+
+  it('16. EN-локаль: пустые данные и empty-state без кириллицы', () => {
+    setLocale('en');
+    mockedSessionsInWeek.mockReturnValue([]);
+    mockedStats.mockReturnValue(makeStats({ totalSessions: 0, totalVolume: 0, streak: 0 }));
+    mockedLastSession.mockReturnValue(null);
+    const { container } = render(<DesktopHubTraining onOpen={vi.fn()} />);
+
+    expect(chip(container, 'week')).toBe('0 trainings this week');
+    expect(chip(container, 'streak')).toBe('Streak: 0 days');
+    expect(chip(container, 'total')).toBe('Total: 0 trainings');
+    expect(chip(container, 'volume')).toBe('Volume: 0 kg');
+    expect(lastSessionMeta(container)).toBe('Last workout: no data');
+    const panel = summaryPanel(container);
+    expect(norm(panel.querySelector('.d-hub-summary-empty')?.textContent)).toBe(
+      'No workouts yet — start your first session',
+    );
+    expect(CYRILLIC.test(container.textContent ?? '')).toBe(false);
+  });
+
+  it('17. EN-локаль: ошибка загрузки — английские тексты и retry', () => {
+    setLocale('en');
+    mockedSessionsInWeek.mockImplementation(() => {
+      throw new Error('storage down');
+    });
+    mockedStats.mockReturnValue(makeStats());
+    mockedLastSession.mockReturnValue(null);
+    const { container } = render(<DesktopHubTraining onOpen={vi.fn()} />);
+
+    const alert = screen.getByRole('alert');
+    expect(alert.classList.contains('d-error-state')).toBe(true);
+    expect(alert.textContent).toContain("Couldn't load training");
+    expect(within(alert).getByRole('button', { name: 'Retry' })).toBeDefined();
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+    expect(CYRILLIC.test(container.textContent ?? '')).toBe(false);
   });
 });

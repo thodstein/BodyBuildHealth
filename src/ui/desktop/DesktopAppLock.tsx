@@ -15,6 +15,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DESKTOP_PIN_MAX, DESKTOP_PIN_MIN, loadDesktopLock, verifyDesktopPin } from '../../core/desktop-lock';
 import { authenticateWithBiometrics, isBiometricAvailable } from '../../core/native-bridge';
+import { pick, useLocale } from '../../data/interactions-labels';
 
 export interface DesktopAppLockProps {
   onUnlocked: () => void;
@@ -130,6 +131,7 @@ function readHelloSaved(): boolean {
 }
 
 export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
+  const locale = useLocale();
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +180,13 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
 
   const remainingSec = lockedUntil > now ? Math.max(1, Math.ceil((lockedUntil - now) / 1000)) : 0;
   const isLockedOut = remainingSec > 0;
-  const lockoutText = isLockedOut ? `Слишком много неверных попыток. Повторите через ${remainingSec} с.` : null;
+  const lockoutText = isLockedOut
+    ? pick(
+        locale,
+        `Слишком много неверных попыток. Повторите через ${remainingSec} с.`,
+        `Too many incorrect attempts. Try again in ${remainingSec} s.`,
+      )
+    : null;
   const message = lockoutText ?? error;
   const showHello = helloSaved && helloAvailable;
 
@@ -188,7 +196,13 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
     const clean = pin.replace(/\D/g, '').slice(0, DESKTOP_PIN_MAX);
     if (!clean) return;
     if (clean.length < DESKTOP_PIN_MIN) {
-      setError(`PIN — ${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} цифр.`);
+      setError(
+        pick(
+          locale,
+          `PIN — ${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} цифр.`,
+          `PIN — ${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} digits.`,
+        ),
+      );
       return;
     }
     submittingRef.current = true;
@@ -208,7 +222,13 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
         setError(null);
         return;
       }
-      setError(`Неверный PIN. Осталось попыток: ${res.remainingAttempts}.`);
+      setError(
+        pick(
+          locale,
+          `Неверный PIN. Осталось попыток: ${res.remainingAttempts}.`,
+          `Incorrect PIN. Attempts left: ${res.remainingAttempts}.`,
+        ),
+      );
       setPin('');
       try {
         inputRef.current?.focus();
@@ -216,7 +236,9 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
         /* ignore */
       }
     } catch {
-      setError('Не удалось проверить PIN. Попробуйте ещё раз.');
+      setError(
+        pick(locale, 'Не удалось проверить PIN. Попробуйте ещё раз.', 'Could not verify the PIN. Please try again.'),
+      );
     } finally {
       submittingRef.current = false;
       setBusy(false);
@@ -228,14 +250,22 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
     setHelloBusy(true);
     setError(null);
     try {
-      const ok = await authenticateWithBiometrics('Разблокировка Health Engine');
+      const ok = await authenticateWithBiometrics(pick(locale, 'Разблокировка Health Engine', 'Unlock Health Engine'));
       if (ok) {
         onUnlocked();
         return;
       }
-      setError('Windows Hello не подтверждён — введите PIN.');
+      setError(
+        pick(
+          locale,
+          'Windows Hello не подтверждён — введите PIN.',
+          'Windows Hello was not confirmed — enter your PIN.',
+        ),
+      );
     } catch {
-      setError('Windows Hello недоступен — введите PIN.');
+      setError(
+        pick(locale, 'Windows Hello недоступен — введите PIN.', 'Windows Hello is unavailable — enter your PIN.'),
+      );
     } finally {
       setHelloBusy(false);
     }
@@ -246,7 +276,7 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
     <div
       role="alertdialog"
       aria-modal="true"
-      aria-label="Приложение заблокировано"
+      aria-label={pick(locale, 'Приложение заблокировано', 'App locked')}
       aria-describedby={message ? 'desktop-lock-message' : undefined}
       data-desktop="app-lock"
       style={overlayStyle}
@@ -254,8 +284,14 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
       <div aria-hidden="true" style={{ fontSize: 46, marginBottom: 8 }}>
         🔒
       </div>
-      <h1 style={titleStyle}>Приложение заблокировано</h1>
-      <div style={subtitleStyle}>Введите PIN, чтобы открыть Health Engine на этом компьютере</div>
+      <h1 style={titleStyle}>{pick(locale, 'Приложение заблокировано', 'App locked')}</h1>
+      <div style={subtitleStyle}>
+        {pick(
+          locale,
+          'Введите PIN, чтобы открыть Health Engine на этом компьютере',
+          'Enter your PIN to open Health Engine on this computer',
+        )}
+      </div>
 
       <form
         onSubmit={(e) => {
@@ -290,7 +326,11 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
           disabled={busy}
           aria-invalid={Boolean(message)}
           aria-describedby={message ? 'desktop-lock-message' : undefined}
-          placeholder={`${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} цифр`}
+          placeholder={pick(
+            locale,
+            `${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} цифр`,
+            `${DESKTOP_PIN_MIN}–${DESKTOP_PIN_MAX} digits`,
+          )}
           style={inputStyle}
         />
         <button
@@ -303,7 +343,7 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
             cursor: busy || isLockedOut ? 'default' : 'pointer',
           }}
         >
-          {busy ? 'Проверяем…' : 'Разблокировать'}
+          {busy ? pick(locale, 'Проверяем…', 'Checking…') : pick(locale, 'Разблокировать', 'Unlock')}
         </button>
       </form>
 
@@ -321,7 +361,7 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
           disabled={helloBusy || busy}
           style={{ ...helloButtonStyle, opacity: helloBusy || busy ? 0.6 : 1 }}
         >
-          {helloBusy ? 'Ждите…' : 'Windows Hello'}
+          {helloBusy ? pick(locale, 'Ждите…', 'Please wait…') : 'Windows Hello'}
         </button>
       )}
     </div>,

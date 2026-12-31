@@ -51,6 +51,9 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
 
   return (
     <header className="d-titlebar" role="banner" data-desktop="titlebar">
+      <a className="d-skip-link" href="#d-workspace">
+        {pick(locale, 'К содержимому', 'Skip to content')}
+      </a>
       <div className="d-titlebar-left">
         <span className="d-titlebar-logo">
           <DesktopIcon name="brand" size={20} />
@@ -78,7 +81,7 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
           <DesktopIcon name="forward" size={16} />
         </button>
         <span className="d-titlebar-crumbs">
-          <span className="d-titlebar-context" title={contextLabel}>
+          <span className="d-titlebar-context" key={contextLabel} title={contextLabel}>
             {contextLabel}
           </span>
           {subContext ? (
@@ -86,7 +89,7 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
               <span className="d-titlebar-crumb-sep" aria-hidden="true">
                 ›
               </span>
-              <span className="d-titlebar-crumb-sub" title={subContext}>
+              <span className="d-titlebar-crumb-sub" key={subContext} title={subContext}>
                 {subContext}
               </span>
             </>

@@ -128,7 +128,14 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
   // общем пуле и доступны из ленты.
   if (hasSplit && !narrow) {
     return (
-      <div className="d-workspace" data-desktop="workspace" data-panes="2" data-active-pane={activePane}>
+      <div
+        className="d-workspace"
+        id="d-workspace"
+        tabIndex={-1}
+        data-desktop="workspace"
+        data-panes="2"
+        data-active-pane={activePane}
+      >
         <DesktopSplitPane
           ratio={splitRatio}
           onChangeRatio={(ratio) => workspaceActions.setSplitRatio(ratio)}
@@ -150,6 +157,8 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
   return (
     <div
       className="d-workspace"
+      id="d-workspace"
+      tabIndex={-1}
       data-desktop="workspace"
       data-panes="1"
       data-active-pane={singlePaneId}
@@ -159,7 +168,7 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
         className="d-pane is-active"
         data-pane={singlePaneId}
         id={`d-pane-${singlePaneId}`}
-        aria-label="Основная панель"
+        aria-label={loc === 'en' ? 'Main pane' : 'Основная панель'}
         tabIndex={-1}
       >
         <div className="d-pane-body" id={`d-pane-body-${singlePaneId}`}>

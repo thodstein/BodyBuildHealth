@@ -336,6 +336,33 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                 "styles-desktop-workspace.css: нет «{needle}» (Bioforge Glass)"
             ));
         }
+        let missing = css_missing_needles(
+            &ws_no_comments,
+            &[
+                "@property --g-domain",
+                "--font-display",
+                "--font-mono",
+                "--g-grain-opacity",
+                ".d-ambient-grain",
+                ".d-ambient-vectors",
+                ".d-ambient-lattice",
+                ".d-ambient-capsules",
+                ".d-card--hero",
+                ".d-toolbar",
+                ".d-table-wrap",
+                ".d-inspector",
+                ".d-banner",
+                ".d-error-state",
+                ".d-sparkline-path",
+                ".d-skip-link",
+                ".d-sr-only",
+            ],
+        );
+        for needle in missing {
+            ctx.fail(format!(
+                "styles-desktop-workspace.css: нет «{needle}» (Bioforge Atlas)"
+            ));
+        }
         let unscoped = desktop_css_unscoped_selectors(&ws_css);
         if !unscoped.is_empty() {
             ctx.fail(format!(
@@ -718,6 +745,22 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "src/ui/desktop/screens/DesktopHubSupport.tsx",
             "хаб БАДы Windows",
         ),
+        (
+            "src/core/desktop-quick-capture.ts",
+            "парсер Quick Capture Windows",
+        ),
+        (
+            "src/core/desktop-workspaces.ts",
+            "рабочие пространства (пресеты раскладки) Windows",
+        ),
+        ("src/ui/desktop/DesktopToolbar.tsx", "Toolbar Windows"),
+        ("src/ui/desktop/DesktopCard.tsx", "Card tiers Windows"),
+        ("src/ui/desktop/DesktopDataTable.tsx", "DataTable Windows"),
+        ("src/ui/desktop/DesktopInspector.tsx", "Inspector Windows"),
+        ("src/ui/desktop/DesktopBanner.tsx", "Banner Windows"),
+        ("src/ui/desktop/DesktopErrorState.tsx", "ErrorState Windows"),
+        ("src/ui/desktop/DesktopSparkline.tsx", "Sparkline Windows"),
+        ("src/ui/desktop/useCountUp.ts", "count-up чисел Windows"),
         ("src/styles-desktop.css", "desktop-стили экранов"),
         ("desktop/main.cjs", "main-процесс Electron"),
         ("desktop/preload.cjs", "preload с мостом window.heDesktop"),
@@ -731,6 +774,49 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         ("docs/WINDOWS-APP.md", "документация Windows-версии"),
     ] {
         ctx.must_exist(rel, label);
+    }
+
+    // Wave 1 «Bioforge Atlas»: визуальный слой, утилиты и мост масштаба UI.
+    for (rel, needles) in [
+        (
+            "src/ui/desktop/DesktopChrome.tsx",
+            &["data-desktop-section"][..],
+        ),
+        ("src/ui/desktop/DesktopTitleBar.tsx", &["d-skip-link"][..]),
+        (
+            "src/ui/desktop/DesktopAmbientArt.tsx",
+            &["d-ambient-grain", "useAmbientParallax"][..],
+        ),
+        (
+            "src/ui/desktop/DesktopHome.tsx",
+            &["DesktopSparkline", "useCountUp", "DesktopErrorState"][..],
+        ),
+        (
+            "src/ui/desktop/screens/DesktopHubLabs.tsx",
+            &["DesktopPageHeader", "DesktopErrorState"][..],
+        ),
+        (
+            "src/ui/desktop/screens/DesktopHubTraining.tsx",
+            &["DesktopPageHeader", "DesktopErrorState"][..],
+        ),
+        (
+            "src/core/desktop-prefs.ts",
+            &["he_desktop_ui_scale_v1", "themeMode"][..],
+        ),
+        (
+            "src/ui/desktop/DesktopSettingsSheet.tsx",
+            &["setDesktopUiScale", "setDesktopThemeMode"][..],
+        ),
+        ("desktop/main.cjs", &["he:set-ui-zoom"][..]),
+        ("desktop/preload.cjs", &["setUiZoom"][..]),
+    ] {
+        if let Some(text) = ctx.read(rel) {
+            for needle in needles {
+                if !text.contains(needle) {
+                    ctx.fail(format!("{rel}: нет «{needle}» (Bioforge Atlas)"));
+                }
+            }
+        }
     }
 
     if let Some(main_js) = ctx.read("desktop/main.cjs") {
@@ -1137,6 +1223,16 @@ mod tests {
             "src/core/desktop-workspace-store.ts",
             "src/core/desktop-prefs.ts",
             "src/core/desktop-data-search.ts",
+            "src/core/desktop-quick-capture.ts",
+            "src/core/desktop-workspaces.ts",
+            "src/ui/desktop/DesktopToolbar.tsx",
+            "src/ui/desktop/DesktopCard.tsx",
+            "src/ui/desktop/DesktopDataTable.tsx",
+            "src/ui/desktop/DesktopInspector.tsx",
+            "src/ui/desktop/DesktopBanner.tsx",
+            "src/ui/desktop/DesktopErrorState.tsx",
+            "src/ui/desktop/DesktopSparkline.tsx",
+            "src/ui/desktop/useCountUp.ts",
             "src/ui/desktop/DesktopWindowsCard.tsx",
             "src/ui/desktop/DesktopSecurityCard.tsx",
             "src/ui/desktop/DesktopUpdateCard.tsx",
@@ -1557,6 +1653,24 @@ html.app-desktop .d-card { transition: opacity 180ms; @starting-style { opacity:
         assert!(
             fails.iter().any(|f| f.contains("DesktopWorkspaceRoot")),
             "expected DesktopWorkspaceRoot failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn wave1_bioforge_needle_missing_fails() {
+        let dir = windows_fixture();
+        let home = dir.join("src/ui/desktop/DesktopHome.tsx");
+        let text = fs::read_to_string(&home).expect("read");
+        let patched = text.replace("useCountUp", "removedCountUp");
+        assert!(patched != text, "fixture must contain useCountUp");
+        fs::write(&home, patched).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("Bioforge Atlas") && f.contains("useCountUp")),
+            "expected Bioforge Atlas failure, got {fails:#?}"
         );
     }
 

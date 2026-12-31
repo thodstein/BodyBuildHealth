@@ -9,13 +9,25 @@
  * (все вкладки / вернуть закрытую / split) и горизонтальную прокрутку колесом.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { pick, useLocale } from '../../data/interactions-labels';
 import type { WorkspacePaneId, WorkspaceRoute, WorkspaceSection, WorkspaceTab } from '../../core/desktop-workspace';
 import { sectionLabel } from '../../core/desktop-workspace';
 import { DesktopIcon, type DesktopIconName } from './DesktopIcons';
 
 export type DesktopTabReorderPosition = 'before' | 'after';
+
+/** Включён ли reduced-motion (настройка data-motion или системный prefers-reduced-motion). */
+function shouldReduceMotion(): boolean {
+  try {
+    if (document.documentElement.getAttribute('data-motion') === 'reduced') return true;
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return true;
+  }
+}
+
+const FLIP_EASING = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
 
 export interface DesktopTabRailProps {
   /** Вкладки в порядке ленты. */
@@ -210,6 +222,41 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
       }
     }
   }, [activeTabId, tabs.length]);
+
+  // FLIP вкладок (Bioforge Motion 2.3): при перестановке/открытии/закрытии
+  // элементы плавно доезжают из старой позиции (WAAPI, только transform и
+  // opacity, finite; reduced-motion — без анимации).
+  const prevRectsRef = useRef<Map<string, DOMRect>>(new Map());
+  const flipKey = tabs.map((tab) => tab.id).join('|');
+  useLayoutEffect(() => {
+    const prev = prevRectsRef.current;
+    const next = new Map<string, DOMRect>();
+    const reduced = shouldReduceMotion();
+    tabRefs.current.forEach((el, id) => {
+      const rect = el.getBoundingClientRect();
+      next.set(id, rect);
+      if (reduced || typeof el.animate !== 'function') return;
+      const old = prev.get(id);
+      if (!old) {
+        el.animate(
+          [
+            { opacity: 0, transform: 'translateY(4px)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 160, easing: FLIP_EASING },
+        );
+        return;
+      }
+      const dx = old.left - rect.left;
+      if (Math.abs(dx) > 1) {
+        el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], {
+          duration: 180,
+          easing: FLIP_EASING,
+        });
+      }
+    });
+    prevRectsRef.current = next;
+  }, [flipKey]);
 
   // Закрытие меню по клику вне и по Esc.
   useEffect(() => {

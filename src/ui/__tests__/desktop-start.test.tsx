@@ -317,4 +317,46 @@ describe('DesktopStart', () => {
     expect(subs()).toEqual(['Diary', 'Workout']);
     expect(container.textContent).not.toContain('unknown_key');
   });
+
+  it('14. EN без русских строк: setLocale("en") + locale="en", текст и aria/title/placeholder без кириллицы', () => {
+    setLocale('en');
+    const cyrillic = /[А-Яа-яЁё]/;
+    const checkNoCyrillic = (container: HTMLElement) => {
+      expect(container.textContent).not.toMatch(cyrillic);
+      const attrs = Array.from(container.querySelectorAll('[aria-label], [title], [placeholder]'));
+      for (const el of attrs) {
+        for (const name of ['aria-label', 'title', 'placeholder']) {
+          const value = el.getAttribute(name);
+          if (value) expect(value).not.toMatch(cyrillic);
+        }
+      }
+    };
+
+    const { container, rerender } = render(<DesktopStart tabs={[]} onOpen={vi.fn()} locale="en" />);
+    expect(container.querySelector('.d-start-empty')?.textContent).toBe('No open tabs yet');
+    checkNoCyrillic(container);
+
+    rerender(
+      <DesktopStart
+        tabs={[
+          { id: 'tab-a', title: 'Home', subtitle: 'Overview', section: 'home' },
+          { id: 'tab-b', title: 'Labs', subtitle: 'Diary', section: 'labs' },
+        ]}
+        favorites={[
+          { tab: 'nutrition', subTab: 'diary' },
+          { tab: 'training', subTab: 'runtime' },
+          { tab: 'home', subTab: null },
+        ]}
+        onOpen={vi.fn()}
+        onOpenPalette={vi.fn()}
+        onNewTab={vi.fn()}
+        onOpenTab={vi.fn()}
+        locale="en"
+      />,
+    );
+    expect(container.querySelectorAll('.d-start-recent').length).toBe(2);
+    expect(container.querySelectorAll('.d-start-fav').length).toBe(3);
+    expect(container.querySelectorAll('.d-start-tip').length).toBe(7);
+    checkNoCyrillic(container);
+  });
 });

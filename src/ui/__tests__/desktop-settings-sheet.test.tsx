@@ -35,7 +35,7 @@ import { DESKTOP_PREFS_KEYS, resetDesktopPrefsForTests } from '../../core/deskto
 import { setLocale } from '../../data/interactions-labels';
 import { DesktopSettingsSheet, type DesktopSettingsSheetProps } from '../desktop/DesktopSettingsSheet';
 
-const HTML_PREF_ATTRS = ['data-theme', 'data-density', 'data-glass', 'data-motion'] as const;
+const HTML_PREF_ATTRS = ['data-theme', 'data-theme-mode', 'data-density', 'data-glass', 'data-motion'] as const;
 
 function clearHtmlPrefAttrs(): void {
   for (const attr of HTML_PREF_ATTRS) document.documentElement.removeAttribute(attr);
@@ -57,6 +57,7 @@ beforeEach(() => {
   setLocale('ru');
   resetDesktopPrefsForTests();
   localStorage.clear();
+  delete (window as unknown as { heDesktop?: unknown }).heDesktop;
   document.body.style.overflow = '';
   clearHtmlPrefAttrs();
   bridge.desktopInfoSync.mockReset();
@@ -71,9 +72,11 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   setLocale('ru');
   resetDesktopPrefsForTests();
   localStorage.clear();
+  delete (window as unknown as { heDesktop?: unknown }).heDesktop;
   document.body.style.overflow = '';
   clearHtmlPrefAttrs();
 });
@@ -186,6 +189,7 @@ describe('DesktopSettingsSheet', () => {
 
     fireEvent.click(light);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme-mode')).toBe('manual');
     expect(localStorage.getItem(DESKTOP_PREFS_KEYS.theme)).toBe('light');
     expect(light.getAttribute('aria-pressed')).toBe('true');
     expect(light.classList.contains('is-active')).toBe(true);
@@ -230,7 +234,7 @@ describe('DesktopSettingsSheet', () => {
     expect(reduced.getAttribute('aria-pressed')).toBe('true');
     expect(full.getAttribute('aria-pressed')).toBe('false');
 
-    expect(container.querySelectorAll('.d-settings-row').length).toBe(5);
+    expect(container.querySelectorAll('.d-settings-row').length).toBe(7);
   });
 
   it('5. кнопка «Горячие клавиши» вызывает onOpenShortcuts и безопасна без обработчика', () => {
@@ -522,5 +526,83 @@ describe('DesktopSettingsSheet', () => {
     expect(screen.getByRole('button', { name: 'Export settings' })).not.toBeNull();
     expect(container.querySelector('[data-setting-value="platform"]')?.textContent).toBe('Windows · x64');
     expect(screen.getByRole('tabpanel').textContent).toContain('not a medical device');
+  });
+
+  it('17. тема «Системная»: следует prefers-color-scheme, сохраняет режим; ручной выбор → manual', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    renderSheet();
+
+    const initialGroup = screen.getByRole('group', { name: 'Тема' });
+    const system = within(initialGroup).getByRole('button', { name: 'Системная' });
+    expect(system.getAttribute('aria-pressed')).toBe('false');
+    expect(within(initialGroup).getByRole('button', { name: 'Тёмная' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(system);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme-mode')).toBe('system');
+    expect(localStorage.getItem('he_app_theme')).toBe('light');
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.themeMode)).toBe('system');
+    const activeGroup = screen.getByRole('group', { name: 'Тема' });
+    expect(within(activeGroup).getByRole('button', { name: 'Системная' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(activeGroup).getByRole('button', { name: 'Тёмная' }).getAttribute('aria-pressed')).toBe('false');
+
+    // Ручной выбор после системного режима возвращает manual.
+    fireEvent.click(within(activeGroup).getByRole('button', { name: 'Тёмная' }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme-mode')).toBe('manual');
+    expect(localStorage.getItem('he_app_theme')).toBe('dark');
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.themeMode)).toBe('manual');
+    const manualGroup = screen.getByRole('group', { name: 'Тема' });
+    expect(within(manualGroup).getByRole('button', { name: 'Тёмная' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(manualGroup).getByRole('button', { name: 'Системная' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('18. масштаб интерфейса: 125% сохраняется и вызывает window.heDesktop.setUiZoom', () => {
+    const setUiZoom = vi.fn(async (percent: number) => ({ ok: true, percent }));
+    (window as unknown as { heDesktop?: unknown }).heDesktop = { isDesktop: true, setUiZoom };
+    renderSheet();
+
+    const scaleGroup = screen.getByRole('group', { name: 'Масштаб интерфейса' });
+    expect(within(scaleGroup).getByRole('button', { name: '100%' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(scaleGroup).getByRole('button', { name: '125%' }));
+
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.uiScale)).toBe('125');
+    expect(setUiZoom).toHaveBeenCalledWith(125);
+    const activeGroup = screen.getByRole('group', { name: 'Масштаб интерфейса' });
+    expect(within(activeGroup).getByRole('button', { name: '125%' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(activeGroup).getByRole('button', { name: '100%' }).getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(within(activeGroup).getByRole('button', { name: '150%' }));
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.uiScale)).toBe('150');
+    expect(setUiZoom).toHaveBeenLastCalledWith(150);
+  });
+
+  it('19. язык: English сохраняет he_locale_v1 и перерисовывает лист; Русский возвращает RU', () => {
+    renderSheet();
+    const langGroup = screen.getByRole('group', { name: 'Язык' });
+    expect(within(langGroup).getByRole('button', { name: 'Русский' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(within(langGroup).getByRole('button', { name: 'English' }));
+    expect(localStorage.getItem('he_locale_v1')).toBe('en');
+    expect(document.documentElement.getAttribute('lang')).toBe('en');
+    expect(screen.getByRole('heading', { level: 2, name: 'Settings' })).not.toBeNull();
+    expect(screen.getByRole('tab', { name: 'Appearance' })).not.toBeNull();
+
+    const enGroup = screen.getByRole('group', { name: 'Language' });
+    expect(within(enGroup).getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(enGroup).getByRole('button', { name: 'Русский' }).getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(within(enGroup).getByRole('button', { name: 'Русский' }));
+    expect(localStorage.getItem('he_locale_v1')).toBe('ru');
+    expect(screen.getByRole('heading', { level: 2, name: 'Настройки' })).not.toBeNull();
+    expect(screen.getByRole('tab', { name: 'Внешний вид' })).not.toBeNull();
   });
 });

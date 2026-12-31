@@ -1,8 +1,9 @@
 /**
  * desktop-home.test.tsx — домашний «Пульт» Windows-десктопа.
- * Проверяет приветствие, KPI, напоминания, недельный график, последнюю
- * тренировку, контроль рисков, быстрые действия, пустой снимок и обновление
- * по focus/интервалу 60 с.
+ * Проверяет приветствие, KPI (count-up), напоминания, недельный график со
+ * спарклайном, последнюю тренировку, контроль рисков, быстрые действия,
+ * пустой снимок, ошибку загрузки с retry, EN-локаль и обновление по
+ * focus/интервалу 60 с.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, act, within } from '@testing-library/react';
@@ -11,6 +12,7 @@ vi.mock('../../core/desktop-home-data', () => ({
   loadDesktopHomeData: vi.fn(),
 }));
 
+import { setLocale } from '../../data/interactions-labels';
 import { loadDesktopHomeData, type DesktopHomeData } from '../../core/desktop-home-data';
 import { DesktopHome } from '../desktop/DesktopHome';
 
@@ -98,11 +100,18 @@ function controlValue(card: HTMLElement, label: string): string {
 beforeEach(() => {
   mockedLoad.mockReset();
   mockedLoad.mockReturnValue(makeRichData());
+  // Детерминированные синхронные проверки: reduced-motion отключает count-up
+  // (useCountUp сразу возвращает целевое значение). Анимацию проверяет тест 30.
+  document.documentElement.setAttribute('data-motion', 'reduced');
+  setLocale('ru');
 });
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  document.documentElement.removeAttribute('data-motion');
+  setLocale('ru');
 });
 
 describe('DesktopHome: шапка и приветствие', () => {
@@ -371,9 +380,14 @@ describe('DesktopHome: питание за 7 дней', () => {
     const card = container.querySelector('.d-home-week') as HTMLElement;
     expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Питание за 7 дней');
 
-    const chart = within(card).getByRole('img');
+    const chart = within(card).getByRole('img', { name: 'Калории за 7 дней, максимум 2200 ккал' });
     expect(chart.className).toBe('d-week-bars');
-    expect(chart.getAttribute('aria-label')).toBe('Калории за 7 дней, максимум 2200 ккал');
+    expect(within(card).getAllByRole('img')).toHaveLength(2);
+
+    const sparkline = card.querySelector('svg.d-sparkline') as SVGSVGElement | null;
+    expect(sparkline).not.toBeNull();
+    expect(sparkline?.getAttribute('aria-label')).toBe('Динамика калорий за 7 дней');
+    expect(sparkline?.querySelector('.d-sparkline-path')?.getAttribute('d')).toContain('M');
 
     const cols = Array.from(chart.querySelectorAll('.d-week-bar-col'));
     expect(cols).toHaveLength(7);
@@ -401,6 +415,7 @@ describe('DesktopHome: питание за 7 дней', () => {
     const { container, onNavigate } = setup(makeEmptyData());
     const card = container.querySelector('.d-home-week') as HTMLElement;
     expect(within(card).queryByRole('img')).toBeNull();
+    expect(card.querySelector('svg.d-sparkline')).toBeNull();
     expect(card.querySelectorAll('.d-week-bar')).toHaveLength(0);
     expect(card.querySelector('.d-empty')?.textContent).toBe('За 7 дней нет записей питания');
     expect(norm(card.querySelector('.d-week-protein')?.textContent)).toBe('Белок за сегодня: 0 г');
@@ -623,20 +638,47 @@ describe('DesktopHome: пустой снимок и устойчивость', (
     expect(container.querySelectorAll('.d-quick-btn')).toHaveLength(8);
   });
 
-  it('17. ошибка загрузчика не роняет компонент: безопасный пустой снимок', () => {
-    mockedLoad.mockImplementation(() => {
+  it('17. ошибка загрузчика → DesktopErrorState с retry (не молчаливые нули); повтор после восстановления показывает данные', () => {
+    mockedLoad.mockImplementationOnce(() => {
       throw new Error('storage broken');
     });
     const onNavigate = vi.fn();
     const { container } = render(<DesktopHome onNavigate={onNavigate} />);
     expect(container.querySelector('[data-desktop="home"]')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('атлет');
-    expect(screen.getByText('Напоминаний на сегодня нет')).not.toBeNull();
-    expect(screen.getByText('За 7 дней нет записей питания')).not.toBeNull();
-    expect(screen.getByText('Тренировок пока нет')).not.toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(kpiValue(container, 'kcal')).toBe('0 ккал');
-    expect(kpiValue(container, 'water')).toBe('0 мл');
+
+    const alert = screen.getByRole('alert');
+    expect(alert.classList.contains('d-error-state')).toBe(true);
+    expect(norm(alert.querySelector('.d-error-title')?.textContent)).toBe('Не удалось загрузить «Пульт»');
+    expect(norm(alert.querySelector('.d-error-text')?.textContent)).toBe(
+      'Сводка дня не прочитана из хранилища. Повторите попытку.',
+    );
+    expect(alert.querySelector('.d-error-retry')?.textContent).toBe('Повторить');
+    // Вместо нулей и пустых состояний — только ошибка; статус-чипы со скрытыми нулями не рисуются.
+    expect(container.querySelector('.d-home-kpis')).toBeNull();
+    expect(container.querySelector('.d-home-grid')).toBeNull();
+    expect(container.querySelectorAll('.d-kpi')).toHaveLength(0);
+    expect(container.querySelector('.d-home-status')).toBeNull();
+    expect(screen.queryByText('Напоминаний на сегодня нет')).toBeNull();
+
+    // Повтор снова падает → ошибка остаётся, исключение не всплывает.
+    mockedLoad.mockImplementationOnce(() => {
+      throw new Error('still broken');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(screen.getByRole('alert').classList.contains('d-error-state')).toBe(true);
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+
+    // Повтор после восстановления → данные «Пульта» и никакого alert.
+    mockedLoad.mockReturnValueOnce(makeRichData());
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(container.querySelector('.d-error-state')).toBeNull();
+    expect(container.querySelectorAll('.d-kpi')).toHaveLength(6);
+    expect(kpiValue(container, 'kcal')).toBe('1840 ккал');
+    expect(container.querySelector('.d-home-status')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Доброе утро, Алексей');
+    // Единственный оставшийся alert — штатный риск-алерт контроля (drugHigh = 1).
+    expect(screen.getByRole('alert').className).toBe('d-warn');
   });
 
   it('26. иконки в .d-card-head у всех 5 карточек и в пустых состояниях; тексты пустых состояний дословно сохранены', () => {
@@ -644,6 +686,9 @@ describe('DesktopHome: пустой снимок и устойчивость', (
     const cards = ['.d-home-reminders', '.d-home-week', '.d-home-last', '.d-home-control', '.d-home-quick'] as const;
     for (const selector of cards) {
       const card = container.querySelector(selector) as HTMLElement;
+      // Карточки «Пульта» собраны китовым DesktopCard (tier standard).
+      expect(card.classList.contains('d-card')).toBe(true);
+      expect(card.classList.contains('d-card--standard')).toBe(true);
       const head = card.querySelector('.d-card-head') as HTMLElement;
       const icon = head.querySelector(':scope > .d-card-icon');
       expect(icon?.getAttribute('aria-hidden')).toBe('true');
@@ -702,5 +747,219 @@ describe('DesktopHome: обновление данных', () => {
       window.dispatchEvent(new Event('focus'));
     });
     expect(mockedLoad).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('DesktopHome: count-up и EN-локаль', () => {
+  const CYRILLIC = /[А-Яа-яЁё]/;
+
+  function expectNoCyrillic(root: HTMLElement) {
+    expect(root.textContent ?? '').not.toMatch(CYRILLIC);
+    for (const el of Array.from(root.querySelectorAll('[aria-label], [title]'))) {
+      expect(el.getAttribute('aria-label') ?? '', `aria-label у ${el.tagName}`).not.toMatch(CYRILLIC);
+      expect(el.getAttribute('title') ?? '', `title у ${el.tagName}`).not.toMatch(CYRILLIC);
+    }
+  }
+
+  function makeEnData(overrides: Partial<DesktopHomeData> = {}): DesktopHomeData {
+    return makeRichData({
+      name: 'Alex',
+      workout: {
+        weekSessions: 3,
+        weekVolumeKg: 12450,
+        trainedToday: true,
+        lastSession: { date: TODAY, focus: 'Chest & triceps', totalVolume: 5200.6, durationMin: 62 },
+      },
+      reminders: [
+        { time: '07:30', title: 'Weigh-in', kind: 'weigh' },
+        { time: '08:00', title: 'Breakfast', kind: 'meal' },
+        { time: '', title: 'Injection', kind: 'injection' },
+      ],
+      ...overrides,
+    });
+  }
+
+  it('30. KPI: count-up анимирует значения 0 → цель по rAF, без reduced-motion', () => {
+    document.documentElement.removeAttribute('data-motion');
+    const callbacks = new Map<number, FrameRequestCallback>();
+    let nextId = 1;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      const id = nextId++;
+      callbacks.set(id, cb);
+      return id;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+      callbacks.delete(id);
+    });
+
+    const { container } = setup();
+    expect(kpiValue(container, 'kcal')).toBe('0 ккал');
+    expect(kpiValue(container, 'protein')).toBe('0 г');
+    expect(kpiValue(container, 'water')).toBe('0 л');
+    expect(kpiValue(container, 'adherence')).toBe('0%');
+
+    const flush = (ts: number) => {
+      const entries = Array.from(callbacks.values());
+      callbacks.clear();
+      act(() => {
+        for (const cb of entries) cb(ts);
+      });
+    };
+
+    flush(0);
+    flush(300);
+    // easeOutCubic(0.5) = 0.875: 1840.4 × 0.875 = 1610.35 → 1610; 75 × 0.875 = 65.625 → 66.
+    expect(kpiValue(container, 'kcal')).toBe('1610 ккал');
+    expect(kpiValue(container, 'adherence')).toBe('66%');
+
+    flush(600);
+    expect(kpiValue(container, 'kcal')).toBe('1840 ккал');
+    expect(kpiValue(container, 'protein')).toBe('133 г');
+    expect(kpiValue(container, 'water')).toBe('1,2 л');
+    expect(kpiValue(container, 'workouts')).toBe('3 тренировки');
+    expect(kpiValue(container, 'adherence')).toBe('75%');
+    expect(kpiValue(container, 'symptoms')).toBe('2 симптома');
+    expect(callbacks.size).toBe(0);
+  });
+
+  it('31. EN: все тексты, aria-label и title без кириллицы; даты и числа en-US; подписи переведены', () => {
+    setLocale('en');
+    const { container } = setup(makeEnData());
+    expectNoCyrillic(container);
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good morning, Alex');
+    expect(container.querySelector('.d-home-eyebrow')?.textContent).toBe('DASHBOARD · Mon, November 23');
+    expect(container.querySelector('.d-home-sub')?.textContent).toBe(
+      'A quick daily summary: nutrition, workouts, reminders, and control.',
+    );
+    const status = screen.getByRole('group', { name: 'Daily summary' });
+    const chips = Array.from(status.querySelectorAll('.d-chip')).map((el) => norm(el.textContent));
+    expect(chips).toEqual(['Streak: 5 days', 'Adherence: 75%', 'Workouts this week: 3', 'Weekly volume: 12,450 kg']);
+    const actions = container.querySelector('.d-home-head-actions') as HTMLElement;
+    expect(
+      within(actions)
+        .getAllByRole('button')
+        .map((b) => b.textContent?.trim()),
+    ).toEqual(['+ Log a meal', 'Workout', 'Labs']);
+
+    expect(screen.getByRole('region', { name: 'Key metrics' })).not.toBeNull();
+    expect(kpiCard(container, 'kcal').querySelector('.d-kpi-label')?.textContent).toBe('Calories');
+    expect(kpiValue(container, 'kcal')).toBe('1840 kcal');
+    expect(kpiSub(container, 'kcal')).toBe('3 entries');
+    expect(kpiCard(container, 'protein').querySelector('.d-kpi-label')?.textContent).toBe('Protein');
+    expect(kpiValue(container, 'protein')).toBe('133 g');
+    expect(kpiSub(container, 'protein')).toBe('Fat 58 g · Carbs 191 g');
+    expect(kpiValue(container, 'water')).toBe('1.2 L');
+    expect(kpiSub(container, 'water')).toBe('today');
+    expect(kpiCard(container, 'workouts').querySelector('.d-kpi-label')?.textContent).toBe('Workouts');
+    expect(kpiValue(container, 'workouts')).toBe('3 workouts');
+    expect(kpiSub(container, 'workouts')).toBe('Volume: 12,450 kg · trained today');
+    expect(kpiCard(container, 'adherence').querySelector('.d-kpi-label')?.textContent).toBe('Adherence');
+    expect(kpiValue(container, 'adherence')).toBe('75%');
+    expect(kpiSub(container, 'adherence')).toBe('over 7 days');
+    expect(kpiCard(container, 'symptoms').querySelector('.d-kpi-label')?.textContent).toBe('Symptoms');
+    expect(kpiValue(container, 'symptoms')).toBe('2 symptoms');
+    expect(kpiSub(container, 'symptoms')).toBe('now');
+
+    const reminders = container.querySelector('.d-home-reminders') as HTMLElement;
+    expect(within(reminders).getByRole('heading', { level: 2 }).textContent).toBe('Today’s reminders');
+    expect(within(reminders).getByRole('button').textContent).toBe('Configure');
+
+    const week = container.querySelector('.d-home-week') as HTMLElement;
+    expect(within(week).getByRole('heading', { level: 2 }).textContent).toBe('Nutrition · 7 days');
+    const chart = within(week).getByRole('img', { name: 'Calories over 7 days, max 2200 kcal' });
+    const bars = Array.from(chart.querySelectorAll('.d-week-bar')) as HTMLElement[];
+    expect(bars[0].getAttribute('title')).toBe('Tue, Nov 17: 2100 kcal');
+    expect(bars[4].getAttribute('title')).toBe('Sat, Nov 21: 2200 kcal');
+    expect(Array.from(chart.querySelectorAll('.d-week-day')).map((el) => el.textContent)).toEqual([
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+      'Mon',
+    ]);
+    expect(week.querySelector('svg.d-sparkline')?.getAttribute('aria-label')).toBe('7-day calorie trend');
+    expect(Array.from(week.querySelectorAll('.d-week-stats .d-week-stat')).map((el) => norm(el.textContent))).toEqual([
+      '7-day average: 1,699 kcal',
+      'Peak: 2,200 kcal',
+      'Protein today: 133 g',
+    ]);
+    expect(norm(week.querySelector('.d-week-protein')?.textContent)).toBe('Protein today: 133 g');
+
+    const last = container.querySelector('.d-home-last') as HTMLElement;
+    expect(within(last).getByRole('heading', { level: 2 }).textContent).toBe('Last workout');
+    expect(last.querySelector('.d-last-focus')?.textContent).toBe('Chest & triceps');
+    expect(last.querySelector('.d-last-date')?.textContent).toBe('Nov 23');
+    expect(norm(last.querySelector('.d-last-volume')?.textContent)).toBe('5,201 kg · 62 minutes');
+    expect(within(last).getByRole('button', { name: 'Workout diary' })).not.toBeNull();
+
+    const control = container.querySelector('.d-home-control') as HTMLElement;
+    expect(within(control).getByRole('heading', { level: 2 }).textContent).toBe('Control');
+    expect(controlValue(control, 'Active symptoms')).toBe('2 symptoms');
+    expect(controlValue(control, '7-day adherence')).toBe('75%');
+    expect(controlValue(control, 'Nutrition streak')).toBe('5 days');
+    expect(controlValue(control, 'Interaction warnings')).toBe('2 warnings');
+    expect(within(control).getByRole('alert').textContent).toBe('High risk: 1');
+    expect(within(control).getByRole('button', { name: 'Open risks' })).not.toBeNull();
+
+    const quick = container.querySelector('.d-home-quick') as HTMLElement;
+    expect(within(quick).getByRole('heading', { level: 2 }).textContent).toBe('Quick actions');
+    const quickButtons = Array.from(quick.querySelectorAll('button.d-quick-btn'));
+    expect(quickButtons.map((btn) => btn.querySelector('.d-quick-label')?.textContent)).toEqual([
+      'Add meal',
+      'Weight',
+      'Blood pressure',
+      'Sleep',
+      'Workout',
+      'Labs',
+      'Note',
+      'AI Coach',
+    ]);
+    for (const btn of quickButtons) {
+      expect((btn.querySelector('.d-quick-hint')?.textContent ?? '').length).toBeGreaterThan(0);
+    }
+  });
+
+  it('32. EN: пустой снимок — пустые состояния и запасное имя без кириллицы', () => {
+    setLocale('en');
+    const { container } = setup(makeEmptyData());
+    expectNoCyrillic(container);
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good night, athlete');
+    expect(container.querySelector('.d-home-reminders .d-empty')?.textContent).toBe('No reminders for today');
+    expect(container.querySelector('.d-home-week .d-empty')?.textContent).toBe(
+      'No nutrition entries in the last 7 days',
+    );
+    expect(container.querySelector('.d-home-last .d-empty')?.textContent).toBe('No workouts yet');
+    expect(kpiValue(container, 'kcal')).toBe('0 kcal');
+    expect(kpiValue(container, 'water')).toBe('0 mL');
+    expect(kpiValue(container, 'workouts')).toBe('0 workouts');
+    expect(kpiValue(container, 'symptoms')).toBe('0 symptoms');
+    expect(container.querySelectorAll('.d-quick-btn')).toHaveLength(8);
+  });
+
+  it('33. EN: ошибка загрузчика — DesktopErrorState и retry без кириллицы', () => {
+    setLocale('en');
+    mockedLoad.mockImplementationOnce(() => {
+      throw new Error('storage broken');
+    });
+    const { container } = render(<DesktopHome onNavigate={vi.fn()} />);
+    expectNoCyrillic(container);
+
+    const alert = screen.getByRole('alert');
+    expect(alert.classList.contains('d-error-state')).toBe(true);
+    expect(norm(alert.querySelector('.d-error-title')?.textContent)).toBe('Could not load the dashboard');
+    expect(norm(alert.querySelector('.d-error-text')?.textContent)).toBe(
+      'Today’s summary could not be read from storage. Please try again.',
+    );
+    expect(alert.querySelector('.d-error-retry')?.textContent).toBe('Retry');
+
+    mockedLoad.mockReturnValueOnce(makeEnData());
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(container.querySelector('.d-error-state')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good morning, Alex');
+    expectNoCyrillic(container);
   });
 });

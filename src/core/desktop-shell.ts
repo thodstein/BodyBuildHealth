@@ -11,6 +11,7 @@
  */
 
 import { desktopOnToggleNav, desktopSetTitleBarTheme } from './desktop-bridge';
+import { getLocale, pick } from '../data/interactions-labels';
 
 export const DESKTOP_NAV_STORAGE_KEY = 'he_desktop_nav_collapsed_v1';
 export const DESKTOP_NAV_COLLAPSED_CLASS = 'app-desktop-nav-collapsed';
@@ -64,7 +65,10 @@ function storeCollapsed(collapsed: boolean): void {
 
 function syncToggleButton(button: HTMLButtonElement | null, collapsed: boolean): void {
   if (!button) return;
-  const label = collapsed ? 'Развернуть боковую панель' : 'Свернуть боковую панель';
+  const locale = getLocale();
+  const label = collapsed
+    ? pick(locale, 'Развернуть боковую панель', 'Expand sidebar')
+    : pick(locale, 'Свернуть боковую панель', 'Collapse sidebar');
   button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
   button.setAttribute('aria-label', label);
   button.setAttribute('title', `${label} (Ctrl+B)`);
@@ -115,6 +119,14 @@ export function initDesktopShell(): () => void {
   };
   button.addEventListener('click', onClick);
 
+  // Подписи кнопки зависят от локали (setLocale шлёт событие he-locale).
+  const onLocaleChange = () => {
+    syncToggleButton(button, isDesktopNavCollapsed());
+  };
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('he-locale', onLocaleChange);
+  }
+
   const offMenu = desktopOnToggleNav(() => {
     toggleDesktopNav();
   });
@@ -158,6 +170,9 @@ export function initDesktopShell(): () => void {
 
   return () => {
     button?.removeEventListener('click', onClick);
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('he-locale', onLocaleChange);
+    }
     button?.remove();
     observer?.disconnect();
     observer = null;

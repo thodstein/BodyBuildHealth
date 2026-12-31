@@ -10,6 +10,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { setLocale } from '../../data/interactions-labels';
 
 const hoisted = vi.hoisted(() => ({
   readDiaryV2: null as null | typeof import('../screens/NutritionScreen_parts/diary-storage-v2').readDiaryV2,
@@ -119,6 +120,7 @@ function setupRich() {
 }
 
 beforeEach(() => {
+  setLocale('ru');
   vi.useFakeTimers({ toFake: ['Date'] });
   // Локальное 00:30: UTC-дата отличается, поэтому проверяется именно локальный канон даты.
   vi.setSystemTime(new Date(2026, 10, 23, 0, 30, 0));
@@ -130,6 +132,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setLocale('ru');
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -223,7 +226,7 @@ describe('DesktopHubNutrition: честные нули и устойчивост
     expect(summaryPanel(container).querySelector('.d-hub-meter')).toBeNull();
   });
 
-  it('7. падение readDiaryV2 и битый JSON воды/цели → честные нули, экран не падает', () => {
+  it('7. падение readDiaryV2 → DesktopErrorState; retry после восстановления рендерит хаб с честными нулями', () => {
     mockedReadDiary.mockImplementation(() => {
       throw new Error('storage down');
     });
@@ -234,6 +237,19 @@ describe('DesktopHubNutrition: честные нули и устойчивост
       view = render(<DesktopHubNutrition onOpen={vi.fn()} />);
     }).not.toThrow();
     const container = view!.container;
+    const alert = screen.getByRole('alert');
+    expect(alert.classList.contains('d-error-state')).toBe(true);
+    expect(alert.textContent).toContain('Не удалось загрузить питание');
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+    expect(container.querySelector('.d-page-header')).not.toBeNull();
+    expect(container.querySelectorAll('.d-hub-card').length).toBe(0);
+    expect(mockedReadDiary).toHaveBeenCalledTimes(1);
+
+    mockedReadDiary.mockImplementation(hoisted.readDiaryV2!);
+    fireEvent.click(within(alert).getByRole('button', { name: 'Повторить' }));
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mockedReadDiary).toHaveBeenCalledTimes(2);
     expect(chip(container, 'kcal')).toBe('Сегодня: 0 ккал');
     expect(chip(container, 'macros')).toBe('Б 0 г · Ж 0 г · У 0 г');
     expect(chip(container, 'water')).toBe('Вода 0 мл');
@@ -250,6 +266,24 @@ describe('DesktopHubNutrition: честные нули и устойчивост
     expect(summaryMetric(panel, 'Углеводы')).toBe('0 г');
     expect(summaryMetric(panel, 'Вода')).toBe('0 мл');
     expect(panel.querySelector('.d-hub-meter')).toBeNull();
+  });
+
+  it('7c. отказ localStorage.getItem (реальный сбой хранилища) → error state; retry после восстановления', () => {
+    const originalGetItem = localStorage.getItem;
+    const getSpy = vi.spyOn(localStorage, 'getItem').mockImplementation((key: string) => {
+      if (key === WATER_KEY) throw new Error('SecurityError');
+      return originalGetItem(key);
+    });
+    const { container } = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Не удалось загрузить питание');
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+    getSpy.mockRestore();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Повторить' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(chip(container, 'kcal')).toBe('Сегодня: 0 ккал');
+    expect(container.querySelectorAll('.d-hub-grid > button.d-hub-card').length).toBe(6);
   });
 
   it('7b. мусорные значения дневника/воды/цели → честные нули, без метра и исключений', () => {
@@ -493,5 +527,115 @@ describe('DesktopHubNutrition: summary «Сегодня» и bento-раскла�
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onOpen).toHaveBeenCalledWith({ tab: 'nutrition', subTab: 'diary', title: 'Дневник питания' });
     expect(sessionStorage.getItem('he:nut-open')).toBeNull();
+  });
+});
+
+describe('DesktopHubNutrition: EN-локаль', () => {
+  const CYRILLIC = /[А-Яа-яЁё]/;
+
+  it('19. все статические строки, чипы, summary, метр и карточки — по-английски, без кириллицы', () => {
+    setLocale('en');
+    writeDiaryV2({
+      [TODAY]: {
+        meals: {
+          Breakfast: [
+            { name: 'Oats', kcal: 320, p: 12, f: 6, c: 54, qty: 200 },
+            { name: 'Banana', kcal: 105, p: 1.3, f: 0.4, c: 27, qty: 120 },
+          ],
+          Lunch: [{ name: 'Chicken & rice', kcal: 520.6, p: 42.4, f: 12.2, c: 48.3, qty: 350 }],
+          Snack: [],
+        },
+      },
+    });
+    seedTargets({ kcal: 2400, protein: 180, fats: 80, carbs: 260 });
+    seedWater([
+      { date: TODAY, amountMl: 500 },
+      { date: TODAY, amountMl: 250 },
+    ]);
+    const onOpen = vi.fn();
+    const { container } = render(<DesktopHubNutrition onOpen={onOpen} />);
+
+    expect(container.querySelector('.d-page-eyebrow')?.textContent).toBe('NUTRITION');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nutrition');
+    expect(container.querySelector('.d-hub')?.getAttribute('aria-label')).toBe('Nutrition');
+    expect(chip(container, 'kcal')).toBe('Today: 946 / 2400 kcal');
+    expect(chip(container, 'macros')).toBe('P 56 g · F 19 g · C 129 g');
+    expect(chip(container, 'water')).toBe('Water 750 ml');
+    expect(chip(container, 'entries')).toBe('3 entries');
+
+    const panel = summaryPanel(container);
+    expect(panel.getAttribute('aria-label')).toBe('Today');
+    expect(norm(panel.querySelector('.d-hub-summary-title')?.textContent)).toBe('Today');
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('Nov 23');
+    expect(Array.from(panel.querySelectorAll('.d-hub-metric-label')).map((el) => norm(el.textContent))).toEqual([
+      'Calories',
+      'Protein',
+      'Fat',
+      'Carbs',
+      'Water',
+    ]);
+    expect(summaryMetric(panel, 'Calories')).toBe('946 / 2400');
+    expect(summaryMetric(panel, 'Protein')).toBe('56 g');
+    expect(summaryMetric(panel, 'Fat')).toBe('19 g');
+    expect(summaryMetric(panel, 'Carbs')).toBe('129 g');
+    expect(summaryMetric(panel, 'Water')).toBe('750 ml');
+    const meter = panel.querySelector('.d-hub-meter') as HTMLElement;
+    expect(meter.getAttribute('aria-label')).toBe('Calories: 946 of 2400');
+    expect((meter.querySelector('.d-hub-meter-fill') as HTMLElement).style.width).toBe('39%');
+    expect(norm(panel.querySelector('.d-hub-summary-foot button')?.textContent)).toBe('Nutrition diary');
+
+    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.d-hub-grid > button.d-hub-card'));
+    expect(cards.map((c) => norm(c.querySelector('.d-hub-card-title')?.textContent))).toEqual([
+      'Diary & analytics',
+      'My meal plan',
+      'Kitchen & catalog',
+      'Knowledge & analysis',
+      'Charts',
+      'Reports',
+    ]);
+    const actions = within(container.querySelector('.d-page-actions') as HTMLElement).getAllByRole('button');
+    expect(actions.map((b) => norm(b.textContent))).toEqual(['Log a meal', 'Recipes']);
+    expect(CYRILLIC.test(container.textContent ?? '')).toBe(false);
+
+    fireEvent.click(cards[1]);
+    expect(onOpen).toHaveBeenCalledWith({ tab: 'nutrition', subTab: 'mealplan', title: 'My meal plan' });
+  });
+
+  it('20. EN-локаль: пустое хранилище — нули и английские подписи без кириллицы', () => {
+    setLocale('en');
+    const { container } = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+
+    expect(chip(container, 'kcal')).toBe('Today: 0 kcal');
+    expect(chip(container, 'macros')).toBe('P 0 g · F 0 g · C 0 g');
+    expect(chip(container, 'water')).toBe('Water 0 ml');
+    expect(chip(container, 'entries')).toBe('0 entries');
+    const panel = summaryPanel(container);
+    expect(norm(panel.querySelector('.d-hub-summary-badge')?.textContent)).toBe('Nov 23');
+    expect(summaryMetric(panel, 'Calories')).toBe('0 kcal');
+    expect(summaryMetric(panel, 'Protein')).toBe('0 g');
+    expect(summaryMetric(panel, 'Water')).toBe('0 ml');
+    expect(panel.querySelector('.d-hub-meter')).toBeNull();
+    expect(CYRILLIC.test(container.textContent ?? '')).toBe(false);
+  });
+
+  it('21. EN-локаль: ошибка загрузки — английские тексты и retry', () => {
+    setLocale('en');
+    mockedReadDiary.mockImplementation(() => {
+      throw new Error('storage down');
+    });
+    const { container } = render(<DesktopHubNutrition onOpen={vi.fn()} />);
+
+    const alert = screen.getByRole('alert');
+    expect(alert.classList.contains('d-error-state')).toBe(true);
+    expect(alert.textContent).toContain("Couldn't load nutrition");
+    expect(within(alert).getByRole('button', { name: 'Retry' })).toBeDefined();
+    expect(container.querySelector('.d-hub-grid')).toBeNull();
+    expect(CYRILLIC.test(container.textContent ?? '')).toBe(false);
+
+    mockedReadDiary.mockImplementation(hoisted.readDiaryV2!);
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(chip(container, 'kcal')).toBe('Today: 0 kcal');
+    expect(CYRILLIC.test(container.textContent ?? '')).toBe(false);
   });
 });

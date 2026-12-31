@@ -6,13 +6,20 @@
  * - `he_support_diary` — массив дней `{date, substances: {id: {taken, doses?}}}`;
  *   прогресс за сегодня считается по тем же единицам приёма, что и
  *   `support-diary-logic.ts` (`intakeDoseUnits`), — без импорта тяжёлых движков.
- * Битый/чужой JSON даёт честные нули и «сегодня: нет данных».
+ * Битый/чужой JSON даёт честные нули и «сегодня: нет данных». Заголовок —
+ * через `DesktopPageHeader`, пустое summary — через `DesktopEmptyState`; строки
+ * переключаются `useLocale()`/`pick()` (RU/EN). Сбой чтения не маскируется
+ * нулями: сетка заменяется `DesktopErrorState` с retry (тик состояния).
  */
 import React from 'react';
 import type { WorkspaceSection } from '../../../core/desktop-workspace';
 import { isIsoDate, localIsoDate } from '../../../core/local-date';
 import { intakeDoseUnits } from '../../../core/support-diary-units';
+import { pick, useLocale } from '../../../data/interactions-labels';
+import { DesktopEmptyState } from '../DesktopEmptyState';
+import { DesktopErrorState } from '../DesktopErrorState';
 import { DesktopIcon, type DesktopIconName } from '../DesktopIcons';
+import { DesktopPageHeader } from '../DesktopPageHeader';
 
 export interface DesktopHubProps {
   onOpen: (route: { tab: WorkspaceSection; subTab: string | null; title?: string }) => void;
@@ -121,19 +128,31 @@ interface HubCardDef {
 }
 
 export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
-  let data: SupportHubData;
+  const locale = useLocale();
+  const [, setReloadTick] = React.useState(0);
+  const reload = () => setReloadTick((tick) => tick + 1);
+
+  let loadError = false;
+  let data: SupportHubData = EMPTY_SUPPORT_DATA;
   try {
     data = readSupportHubData();
   } catch {
     data = EMPTY_SUPPORT_DATA;
+    loadError = true;
   }
+
+  const title = pick(locale, 'Поддержка', 'Support');
+  const diaryTitle = pick(locale, 'Дневник БАДов', 'Supplement diary');
+  const summaryTitle = pick(locale, 'Стек на сегодня', "Today's stack");
 
   const todayLabel =
     data.todayTaken != null && data.todayTotal != null
-      ? `сегодня: ${data.todayTaken}/${data.todayTotal}`
-      : 'сегодня: нет данных';
+      ? pick(locale, `сегодня: ${data.todayTaken}/${data.todayTotal}`, `today: ${data.todayTaken}/${data.todayTotal}`)
+      : pick(locale, 'сегодня: нет данных', 'today: no data');
   const todaySummary =
-    data.todayTaken != null && data.todayTotal != null ? `${data.todayTaken}/${data.todayTotal}` : 'нет данных';
+    data.todayTaken != null && data.todayTotal != null
+      ? `${data.todayTaken}/${data.todayTotal}`
+      : pick(locale, 'нет данных', 'no data');
   const todayProgress =
     data.todayTaken != null && data.todayTotal != null && data.todayTotal > 0
       ? {
@@ -144,8 +163,11 @@ export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
       : null;
 
   const chips = [
-    { id: 'plan', text: `в плане: ${data.planCount}` },
-    { id: 'diary', text: `записей дневника: ${data.diaryEntries}` },
+    { id: 'plan', text: pick(locale, `в плане: ${data.planCount}`, `in plan: ${data.planCount}`) },
+    {
+      id: 'diary',
+      text: pick(locale, `записей дневника: ${data.diaryEntries}`, `diary entries: ${data.diaryEntries}`),
+    },
     { id: 'today', text: todayLabel },
   ];
 
@@ -153,57 +175,91 @@ export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
     {
       id: 'diary',
       icon: 'journal',
-      title: 'Дневник и избранное',
-      text: 'Приём по дням, приверженность и избранные позиции.',
-      meta: data.diaryEntries > 0 ? `записей: ${data.diaryEntries}` : 'записей пока нет',
+      title: pick(locale, 'Дневник и избранное', 'Diary & favorites'),
+      text: pick(
+        locale,
+        'Приём по дням, приверженность и избранные позиции.',
+        'Intake by day, adherence and favorites.',
+      ),
+      meta:
+        data.diaryEntries > 0
+          ? pick(locale, `записей: ${data.diaryEntries}`, `entries: ${data.diaryEntries}`)
+          : pick(locale, 'записей пока нет', 'no entries yet'),
       span: 'wide',
     },
     {
       id: 'calculator',
       icon: 'plan',
-      title: 'Калькулятор поддержки',
-      text: 'Подбор стека, синергии, эффективные дозы и совместимость.',
-      meta: data.planCount > 0 ? `в плане: ${data.planCount}` : 'план не собран',
+      title: pick(locale, 'Калькулятор поддержки', 'Support calculator'),
+      text: pick(
+        locale,
+        'Подбор стека, синергии, эффективные дозы и совместимость.',
+        'Stack builder, synergies, effective doses and compatibility.',
+      ),
+      meta:
+        data.planCount > 0
+          ? pick(locale, `в плане: ${data.planCount}`, `in plan: ${data.planCount}`)
+          : pick(locale, 'план не собран', 'plan not built'),
     },
     {
       id: 'protocols',
       icon: 'course',
-      title: 'Протоколы поддержки',
-      text: 'Готовые схемы поддержки по системам и периодам.',
-      meta: 'протоколы по системам',
+      title: pick(locale, 'Протоколы поддержки', 'Support protocols'),
+      text: pick(
+        locale,
+        'Готовые схемы поддержки по системам и периодам.',
+        'Ready-made support schemes by system and period.',
+      ),
+      meta: pick(locale, 'протоколы по системам', 'protocols by system'),
     },
     {
       id: 'info',
       icon: 'health',
-      title: 'Общая информация',
-      text: 'Общая информация, ограничения и правила приёма.',
-      meta: 'справочник',
+      title: pick(locale, 'Общая информация', 'General information'),
+      text: pick(
+        locale,
+        'Общая информация, ограничения и правила приёма.',
+        'General information, limitations and intake rules.',
+      ),
+      meta: pick(locale, 'справочник', 'reference'),
     },
     {
       id: 'catalog',
       icon: 'articles',
-      title: 'Каталог',
-      text: 'Препараты поддержки: формы, дозы и доказательность.',
-      meta: 'каталог препаратов',
+      title: pick(locale, 'Каталог', 'Catalog'),
+      text: pick(
+        locale,
+        'Препараты поддержки: формы, дозы и доказательность.',
+        'Support agents: forms, doses and evidence.',
+      ),
+      meta: pick(locale, 'каталог препаратов', 'catalog of agents'),
     },
     {
       id: 'symptoms',
       icon: 'symptoms',
-      title: 'Дневник симптомов',
-      text: 'Наблюдения за самочувствием и побочными эффектами.',
-      meta: 'дневник наблюдений',
+      title: pick(locale, 'Дневник симптомов', 'Symptom diary'),
+      text: pick(
+        locale,
+        'Наблюдения за самочувствием и побочными эффектами.',
+        'Well-being and side effect observations.',
+      ),
+      meta: pick(locale, 'дневник наблюдений', 'observation diary'),
     },
     {
       id: 'women',
       icon: 'support',
-      title: 'Женщины и ААС',
-      text: 'Особенности поддержки и рисков у женщин на ААС.',
-      meta: 'отдельный раздел',
+      title: pick(locale, 'Женщины и ААС', 'Women & AAS'),
+      text: pick(
+        locale,
+        'Особенности поддержки и рисков у женщин на ААС.',
+        'Support and risk specifics for women on AAS.',
+      ),
+      meta: pick(locale, 'отдельный раздел', 'dedicated section'),
     },
   ];
 
-  const open = (subTab: string, title?: string) => {
-    onOpen(title ? { tab: 'support', subTab, title } : { tab: 'support', subTab });
+  const open = (subTab: string, routeTitle?: string) => {
+    onOpen(routeTitle ? { tab: 'support', subTab, title: routeTitle } : { tab: 'support', subTab });
   };
 
   const cardClassName = (card: HubCardDef) => {
@@ -215,84 +271,115 @@ export const DesktopHubSupport: React.FC<DesktopHubProps> = ({ onOpen }) => {
 
   return (
     <section className="d-hub" data-desktop-hub="support" aria-labelledby="d-hub-support-title">
-      <header className="d-page-header">
-        <div className="d-page-header-text">
-          <div className="d-page-eyebrow">БАДЫ</div>
-          <h1 className="d-page-title" id="d-hub-support-title">
-            Поддержка
-          </h1>
-          <p className="d-page-sub">Стек, протоколы, дневник приёма и симптомы в одном месте.</p>
-          <div className="d-page-meta">
-            {chips.map((chip) => (
-              <span className="d-chip" data-chip={chip.id} key={`support-chip-${chip.id}`}>
-                {chip.text}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="d-page-actions">
-          <button type="button" className="d-btn d-btn-primary" onClick={() => open('diary', 'Дневник БАДов')}>
-            Дневник приёма
-          </button>
-          <button type="button" className="d-btn" onClick={() => open('calculator')}>
-            Калькулятор
-          </button>
-        </div>
-      </header>
-      <div className="d-hub-grid">
-        {cards.map((card, index) => (
-          <React.Fragment key={card.id}>
-            <button type="button" className={cardClassName(card)} data-hub-card={card.id} onClick={() => open(card.id)}>
-              <span className="d-hub-card-icon">
-                <DesktopIcon name={card.icon} size={22} />
-              </span>
-              <span className="d-hub-card-body">
-                <span className="d-hub-card-title">{card.title}</span>
-                <span className="d-hub-card-text">{card.text}</span>
-                <span className="d-hub-card-meta">{card.meta}</span>
-              </span>
-              <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
-            </button>
-            {index === 0 ? (
-              <aside className="d-hub-card d-hub-card--summary" data-hub-summary="support" aria-label="Стек на сегодня">
-                <div className="d-hub-summary-head">
-                  <span className="d-hub-summary-title">Стек на сегодня</span>
-                  <span className="d-hub-summary-badge">{todayLabel}</span>
-                </div>
-                <div className="d-hub-summary-body">
-                  {data.planCount === 0 ? <p className="d-hub-summary-empty">План приёма не задан</p> : null}
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">В плане</span>
-                    <span className="d-hub-metric-value">{data.planCount}</span>
-                  </div>
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">Записей дневника</span>
-                    <span className="d-hub-metric-value">{data.diaryEntries}</span>
-                  </div>
-                  <div className="d-hub-metric">
-                    <span className="d-hub-metric-label">Сегодня</span>
-                    <span className="d-hub-metric-value">{todaySummary}</span>
-                  </div>
-                  {todayProgress ? (
-                    <div
-                      className="d-hub-meter"
-                      role="img"
-                      aria-label={`Принято сегодня: ${todayProgress.taken} из ${todayProgress.total}`}
-                    >
-                      <span className="d-hub-meter-fill" style={{ width: `${todayProgress.pct}%` }} />
-                    </div>
-                  ) : null}
-                </div>
-                <div className="d-hub-summary-foot">
-                  <button type="button" className="d-btn d-btn-ghost" onClick={() => open('diary', 'Дневник БАДов')}>
-                    Дневник БАДов
-                  </button>
-                </div>
-              </aside>
-            ) : null}
-          </React.Fragment>
+      <span id="d-hub-support-title" hidden>
+        {title}
+      </span>
+      <DesktopPageHeader
+        eyebrow={pick(locale, 'БАДЫ', 'SUPPLEMENTS')}
+        title={title}
+        subtitle={pick(
+          locale,
+          'Стек, протоколы, дневник приёма и симптомы в одном месте.',
+          'Stack, protocols, intake diary and symptoms in one place.',
+        )}
+        meta={chips.map((chip) => (
+          <span className="d-chip" data-chip={chip.id} key={`support-chip-${chip.id}`}>
+            {chip.text}
+          </span>
         ))}
-      </div>
+        actions={
+          <>
+            <button type="button" className="d-btn d-btn-primary" onClick={() => open('diary', diaryTitle)}>
+              {pick(locale, 'Дневник приёма', 'Intake diary')}
+            </button>
+            <button type="button" className="d-btn" onClick={() => open('calculator')}>
+              {pick(locale, 'Калькулятор', 'Calculator')}
+            </button>
+          </>
+        }
+      />
+      {loadError ? (
+        <DesktopErrorState
+          title={pick(locale, 'Не удалось загрузить БАДы', "Couldn't load supplements")}
+          text={pick(
+            locale,
+            'Не получилось прочитать план приёма или дневник. Попробуйте ещё раз.',
+            "Couldn't read the intake plan or diary. Please try again.",
+          )}
+          onRetry={reload}
+          retryLabel={pick(locale, 'Повторить', 'Retry')}
+        />
+      ) : (
+        <div className="d-hub-grid">
+          {cards.map((card, index) => (
+            <React.Fragment key={card.id}>
+              <button
+                type="button"
+                className={cardClassName(card)}
+                data-hub-card={card.id}
+                onClick={() => open(card.id)}
+              >
+                <span className="d-hub-card-icon">
+                  <DesktopIcon name={card.icon} size={22} />
+                </span>
+                <span className="d-hub-card-body">
+                  <span className="d-hub-card-title">{card.title}</span>
+                  <span className="d-hub-card-text">{card.text}</span>
+                  <span className="d-hub-card-meta">{card.meta}</span>
+                </span>
+                <DesktopIcon name="chevronRight" className="d-hub-card-arrow" />
+              </button>
+              {index === 0 ? (
+                <aside className="d-hub-card d-hub-card--summary" data-hub-summary="support" aria-label={summaryTitle}>
+                  <div className="d-hub-summary-head">
+                    <span className="d-hub-summary-title">{summaryTitle}</span>
+                    <span className="d-hub-summary-badge">{todayLabel}</span>
+                  </div>
+                  <div className="d-hub-summary-body">
+                    {data.planCount === 0 ? (
+                      <DesktopEmptyState
+                        className="d-hub-summary-empty"
+                        icon={<DesktopIcon name="support" size={20} />}
+                        title={pick(locale, 'План приёма не задан', 'Intake plan not set')}
+                      />
+                    ) : null}
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">{pick(locale, 'В плане', 'In plan')}</span>
+                      <span className="d-hub-metric-value">{data.planCount}</span>
+                    </div>
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">{pick(locale, 'Записей дневника', 'Diary entries')}</span>
+                      <span className="d-hub-metric-value">{data.diaryEntries}</span>
+                    </div>
+                    <div className="d-hub-metric">
+                      <span className="d-hub-metric-label">{pick(locale, 'Сегодня', 'Today')}</span>
+                      <span className="d-hub-metric-value">{todaySummary}</span>
+                    </div>
+                    {todayProgress ? (
+                      <div
+                        className="d-hub-meter"
+                        role="img"
+                        aria-label={pick(
+                          locale,
+                          `Принято сегодня: ${todayProgress.taken} из ${todayProgress.total}`,
+                          `Taken today: ${todayProgress.taken} of ${todayProgress.total}`,
+                        )}
+                      >
+                        <span className="d-hub-meter-fill" style={{ width: `${todayProgress.pct}%` }} />
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="d-hub-summary-foot">
+                    <button type="button" className="d-btn d-btn-ghost" onClick={() => open('diary', diaryTitle)}>
+                      {diaryTitle}
+                    </button>
+                  </div>
+                </aside>
+              ) : null}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
     </section>
   );
 };
