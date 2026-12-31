@@ -72,15 +72,33 @@ class PaletteBoundary extends React.Component<{ children: React.ReactNode; onErr
 }
 
 /** Заглушка на время загрузки чанка палитры: стеклянный шит со статусом. */
-const PaletteLoading: React.FC<{ label: string }> = ({ label }) => (
-  <div className="lx-sheet-backdrop lx-palette-backdrop">
-    <div className="lx-sheet lx-palette">
-      <div className="lx-palette__empty" role="status" aria-live="polite">
-        {label}
+const PaletteLoading: React.FC<{ label: string; onClose?: () => void }> = ({ label, onClose }) => {
+  useEffect(() => {
+    if (!onClose) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="lx-sheet-backdrop lx-palette-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      <div className="lx-sheet lx-palette">
+        <div className="lx-palette__empty" role="status" aria-live="polite">
+          {label}
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export interface AppContextBarProps {
   tab: RegistryTabId;
@@ -445,7 +463,11 @@ export const AppOverlays: React.FC<AppOverlaysProps> = ({
             onClosePalette();
           }}
         >
-          <Suspense fallback={<PaletteLoading label={pick(locale, 'Загрузка поиска…', 'Loading search…')} />}>
+          <Suspense
+            fallback={
+              <PaletteLoading label={pick(locale, 'Загрузка поиска…', 'Loading search…')} onClose={onClosePalette} />
+            }
+          >
             <PaletteComponent open={paletteOpen} onClose={onClosePalette} onPaletteAction={onPaletteAction} />
           </Suspense>
         </PaletteBoundary>

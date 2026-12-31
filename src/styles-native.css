@@ -15855,3 +15855,190 @@ html.app-native .lx-qsheet__action {
 html.app-native .lx-qsheet__action:active {
   transform: none;
 }
+
+/* === 127.16. ВОЛНА 18 / UI-W2a (APK): «Сегодня» (PRO-лендинг) и Профиль (hero + subnav)
+ * Токены v2 вместо navy-стекла: карточки — solid var(--surface-*), чернила var(--ink),
+ * акцент var(--accent). Только html.app-native; raw-акценты не вводятся. === */
+html.app-native {
+  --lx-hero-bg: #0b0d11;
+  --lx-hero-ink: #f2f4f8;
+  --lx-home-shade: rgba(5, 11, 22, 0.72);
+}
+html.app-native[data-apk-theme='amoled'] {
+  --lx-hero-bg: #000000;
+  --lx-home-shade: rgba(0, 0, 0, 0.88);
+}
+html.app-native[data-apk-theme='light'] {
+  --lx-hero-bg: #0b0d11;
+  --lx-home-shade: rgba(243, 241, 236, 0.72);
+}
+
+/* Главная (PRO-лендинг): фон и скрим следуют теме, карточки — поверхностям v2. */
+html.app-native .native-home {
+  background: var(--bg, #0b0d11) !important;
+}
+html.app-native .native-home-shade {
+  background: linear-gradient(
+    180deg,
+    rgba(5, 11, 22, 0.12) 0%,
+    rgba(5, 11, 22, 0) 30%,
+    var(--lx-home-shade, rgba(5, 11, 22, 0.72)) 66%,
+    var(--bg, #0b0d11) 100%
+  ) !important;
+}
+html.app-native .native-home-stat {
+  min-height: 56px;
+  border-radius: var(--radius-m, 14px) !important;
+  background: var(--surface-1, #12151c) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--elev-1, 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+  color: var(--ink, #f2f4f8) !important;
+}
+html.app-native .native-home-stat:focus-visible,
+html.app-native .native-home-rail-item:focus-visible,
+html.app-native .native-home-alert:focus-visible,
+html.app-native .native-home-cta:focus-visible,
+html.app-native .native-home-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring) !important;
+}
+html.app-native .native-home-stat-v {
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif);
+  font-size: 22px;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+  color: var(--accent) !important;
+  text-shadow: none !important;
+}
+html.app-native .native-home-stat-l {
+  color: var(--ink-dim, #b9c0cd) !important;
+}
+html.app-native .native-home-cta {
+  gap: 8px;
+  border-radius: var(--radius-m, 14px) !important;
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif);
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+html.app-native .native-home-cta > svg {
+  flex: none;
+}
+html.app-native .native-home-rail-item {
+  min-height: 44px;
+  color: var(--ink, #f2f4f8) !important;
+  background: var(--surface-1, #12151c) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+}
+html.app-native .native-home-rail-item:active {
+  background: var(--surface-2, #181c25) !important;
+}
+html.app-native .native-home-tile {
+  border-radius: var(--radius-l, 20px) !important;
+  color: var(--ink, #f2f4f8) !important;
+  background: var(--surface-1, #12151c) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--elev-1, 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+}
+html.app-native .native-home-tile-label {
+  color: var(--ink, #f2f4f8);
+}
+html.app-native .native-home-alert {
+  color: var(--ink, #f2f4f8) !important;
+  background: var(--surface-1, #12151c) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  border-left: 3px solid var(--accent) !important;
+  box-shadow: var(--elev-1, 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+}
+html.app-native .native-home-alert--danger {
+  border-left-color: var(--danger, #ff5c69) !important;
+}
+html.app-native .native-home-alert > svg:first-child {
+  color: var(--accent) !important;
+}
+html.app-native .native-home-alert--danger > svg:first-child {
+  color: var(--danger, #ff5c69) !important;
+}
+html.app-native .native-home-alert small {
+  color: var(--ink-dim, #b9c0cd) !important;
+}
+html.app-native .native-home-alert > svg:last-child {
+  color: var(--ink-faint, #8e96a6) !important;
+}
+html.app-native .native-home-flash {
+  border-radius: 999px;
+}
+
+/* Профиль: hero-обложка тёмная во всех темах, карточки и поднавигация — v2. */
+html.app-native .profile-hero.pf-hero {
+  background: var(--lx-hero-bg, #0b0d11) !important;
+}
+html.app-native .profile-hero.pf-hero .profile-hero-name {
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif);
+  font-size: 24px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  color: var(--lx-hero-ink, #f2f4f8) !important;
+}
+html.app-native .profile-hero.pf-hero .pf-hero-glass,
+html.app-native .profile-hero.pf-hero .pf-hero-card,
+html.app-native .profile-hero.pf-hero .profile-hero-card {
+  background: var(--surface-1, #12151c) !important;
+  border-color: var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--elev-1, 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+}
+html.app-native .profile-hero.pf-hero .pf-hero-glass {
+  border-radius: var(--radius-l, 20px) !important;
+}
+html.app-native .profile-hero.pf-hero .pf-hero-card,
+html.app-native .profile-hero.pf-hero .profile-hero-card {
+  border-radius: var(--radius-m, 14px) !important;
+}
+html.app-native .profile-hero.pf-hero .pf-quick-link {
+  background: var(--surface-1, #12151c) !important;
+  color: var(--ink, #f2f4f8) !important;
+  border-radius: var(--radius-s, 10px) !important;
+}
+html.app-native .profile-hero.pf-hero .profile-hero-cta.pf-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-color: transparent !important;
+  border-radius: 999px !important;
+}
+html.app-native .profile-hero.pf-hero .profile-hero-progress {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+html.app-native .pf-inner .pf-head {
+  border-bottom-color: var(--rule, rgba(255, 255, 255, 0.08)) !important;
+}
+html.app-native .pf-inner .pf-head-title {
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif);
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+}
+html.app-native .pf-inner .pf-subnav-btn {
+  border-radius: 999px !important;
+}
+html.app-native .pf-inner .pf-head-back:focus-visible,
+html.app-native .pf-inner .pf-head-search:focus-visible,
+html.app-native .pf-inner .pf-undo:focus-visible,
+html.app-native .pf-inner .pf-subnav-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring) !important;
+}
+
+/* v2-поверхности «Сегодня» и Профиля — solid: старые blur-правила (.native-home-stat,
+ * .native-home-rail-item, .native-home-alert, .native-home-tile, карточки Профиля)
+ * больше не создают слой композитинга (blur — только на chrome .lx-rail/.lx-bar/.lx-sheet). */
+html.app-native .native-home-stat,
+html.app-native .native-home-rail-item,
+html.app-native .native-home-alert,
+html.app-native .native-home-tile,
+html.app-native .profile-hero.pf-hero .pf-hero-glass,
+html.app-native .profile-hero.pf-hero .pf-hero-card,
+html.app-native .profile-hero.pf-hero .profile-hero-card {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

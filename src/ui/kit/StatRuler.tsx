@@ -24,7 +24,9 @@ export const StatRuler: React.FC<StatRulerProps> = ({ items, ariaLabel = 'Клю
   if (items.length === 0) return null;
   const cls = ['lx-ruler', className || ''].filter(Boolean).join(' ');
   return (
-    <dl className={cls} aria-label={ariaLabel} data-lx-ruler>
+    // tabIndex=0: горизонтальная линейка — фокусируемая скролл-область (клавиатура:
+    // Tab до линейки, затем стрелки прокручивают к 5-му показанию на узких экранах).
+    <dl className={cls} aria-label={ariaLabel} data-lx-ruler tabIndex={0}>
       {items.map((it, i) => (
         <div
           key={it.id ?? `${it.label}-${i}`}

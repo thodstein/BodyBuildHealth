@@ -46,7 +46,7 @@ const PROFILE_DIARY_VIEWS: ProfileDiaryView[] = [
   'health',
 ];
 import { colors, withAlpha } from './ui';
-import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
+import { Icon, type IconName } from '../../kit/Icon';
 import { pick, tr, useLocale, type Locale } from './profile-i18n';
 
 export class ProfileErrorBoundary extends React.Component<
@@ -147,7 +147,7 @@ export class ProfileErrorBoundary extends React.Component<
 
 type Tab = 'user' | 'diaries' | 'settings' | 'reports';
 
-const TAB_META: Record<Tab, { icon: NativeIconName; title: string; titleEn: string; color: string }> = {
+const TAB_META: Record<Tab, { icon: IconName; title: string; titleEn: string; color: string }> = {
   user: { icon: 'user', title: 'Пользователь', titleEn: 'User', color: colors.primary },
   diaries: { icon: 'notebook', title: 'Дневники', titleEn: 'Diaries', color: colors.orange },
   reports: { icon: 'chart', title: 'Отчёты', titleEn: 'Reports', color: colors.blue },
@@ -404,7 +404,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
             borderRadius: 'var(--ath-radius-sm, 10px)',
           }}
         >
-          ←
+          <Icon name="chevronLeft" size={18} />
         </button>
         <span
           aria-hidden="true"
@@ -422,7 +422,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
             flexShrink: 0,
           }}
         >
-          <NativeIcon name={meta.icon} size={18} />
+          <Icon name={meta.icon} size={18} />
         </span>
         <div className="pf-head-title" style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
           <div
@@ -483,7 +483,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
             flexShrink: 0,
           }}
         >
-          <NativeIcon name="search" size={18} />
+          <Icon name="search" size={18} />
         </button>
         <div className="pf-head-undo-row">
           <UndoButton undoAvailable={undoAvailable} setUndoAvailable={setUndoAvailable} />
@@ -542,7 +542,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
                   color: active ? 'var(--accent, #00e68a)' : 'var(--text-muted, rgba(248,250,252,0.58))',
                 }}
               >
-                <NativeIcon name={m.icon} size={14} />
+                <Icon name={m.icon} size={14} />
               </span>
               {mTitle}
             </button>

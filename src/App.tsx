@@ -324,6 +324,8 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
   risks: { tab: 'risks' },
   nutrition: { tab: 'nutrition' },
   calendar: { tab: 'calendar' },
+  // Хаб «Здоровье» (волна 17): 4 карточки-сегмента labs/risks/pharma/support.
+  health: { tab: 'health' },
   profile: { tab: 'profile' },
   'add-meal': { tab: 'nutrition', subTab: 'diary' },
   notifications: { tab: 'profile', subTab: 'notifications' },

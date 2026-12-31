@@ -15,12 +15,10 @@ import { storeExerciseSheetDeepLink, storeSummaryPeriodDeepLink } from '../../co
 import { hasPendingQuickSet, markPendingQuickSet } from '../../core/widget-quick-set';
 import { syncAllWidgets } from '../native/widget-sync';
 import { usePullToRefresh } from '../native/usePullToRefresh';
-import { getLocale } from '../../data/interactions-labels';
-import { NativeIcon } from '../native/NativeIcons';
+import { pick, useLocale } from '../../data/interactions-labels';
+import { Icon } from '../kit/Icon';
 import { getSymptomDiaryStats } from '../../engines/symptom-diary.engine';
-import { getAdherenceStats } from '../../engines/symptom-adherence.engine';
-import { getSessionsInWeek } from '../../engines/workout-logger.engine';
-import { loadFoodLog } from '../../engines/nutrition-tracker.engine';
+import { readAdherenceSummary, readHomeDayCounts } from '../dashboard-today-model';
 
 export type DashboardNativeNavId =
   | 'training'
@@ -41,21 +39,21 @@ interface Props {
 }
 
 const TRIO: { id: DashboardNativeNavId; icon: React.ReactNode; labelRu: string; labelEn: string }[] = [
-  { id: 'profile', icon: <NativeIcon name="user" size={34} />, labelRu: 'Профиль', labelEn: 'Profile' },
-  { id: 'marketplace', icon: <NativeIcon name="bag" size={34} />, labelRu: 'Магазин', labelEn: 'Store' },
-  { id: 'articles', icon: <NativeIcon name="bookOpen" size={34} />, labelRu: 'Статьи', labelEn: 'Articles' },
+  { id: 'profile', icon: <Icon name="user" size={34} />, labelRu: 'Профиль', labelEn: 'Profile' },
+  { id: 'marketplace', icon: <Icon name="bag" size={34} />, labelRu: 'Магазин', labelEn: 'Store' },
+  { id: 'articles', icon: <Icon name="bookOpen" size={34} />, labelRu: 'Статьи', labelEn: 'Articles' },
 ];
 
 /** Карусель разделов: 6 рабочих табов (трио уже ведёт в профиль/магазин/статьи). */
 const RAIL: { id: DashboardNativeNavId; icon: React.ReactNode; labelRu: string; labelEn: string }[] = [
-  { id: 'training', icon: <NativeIcon name="dumbbell" size={17} />, labelRu: 'Тренинг', labelEn: 'Training' },
-  { id: 'nutrition', icon: <NativeIcon name="bowl" size={17} />, labelRu: 'Питание', labelEn: 'Food' },
-  { id: 'calendar', icon: <NativeIcon name="clock" size={17} />, labelRu: 'Календарь', labelEn: 'Calendar' },
-  { id: 'notes', icon: <NativeIcon name="notebook" size={17} />, labelRu: 'Заметки', labelEn: 'Notes' },
-  { id: 'labs', icon: <NativeIcon name="flask" size={17} />, labelRu: 'Анализы', labelEn: 'Labs' },
-  { id: 'risks', icon: <NativeIcon name="alertTriangle" size={17} />, labelRu: 'Риски', labelEn: 'Risks' },
-  { id: 'pharma', icon: <NativeIcon name="pill" size={17} />, labelRu: 'Фарма', labelEn: 'Gear' },
-  { id: 'support', icon: <NativeIcon name="shield" size={17} />, labelRu: 'БАДы', labelEn: 'Stack' },
+  { id: 'training', icon: <Icon name="dumbbell" size={17} />, labelRu: 'Тренинг', labelEn: 'Training' },
+  { id: 'nutrition', icon: <Icon name="bowl" size={17} />, labelRu: 'Питание', labelEn: 'Food' },
+  { id: 'calendar', icon: <Icon name="clock" size={17} />, labelRu: 'Календарь', labelEn: 'Calendar' },
+  { id: 'notes', icon: <Icon name="notebook" size={17} />, labelRu: 'Заметки', labelEn: 'Notes' },
+  { id: 'labs', icon: <Icon name="flask" size={17} />, labelRu: 'Анализы', labelEn: 'Labs' },
+  { id: 'risks', icon: <Icon name="alertTriangle" size={17} />, labelRu: 'Риски', labelEn: 'Risks' },
+  { id: 'pharma', icon: <Icon name="pill" size={17} />, labelRu: 'Фарма', labelEn: 'Gear' },
+  { id: 'support', icon: <Icon name="shield" size={17} />, labelRu: 'БАДы', labelEn: 'Stack' },
 ];
 
 export interface HomeToday {
@@ -67,26 +65,16 @@ export interface HomeToday {
 
 export function readHomeToday(): HomeToday {
   try {
-    const d = new Date();
-    const iso = `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
-    let sessionsToday = 0;
-    try {
-      // Неделя по датам, а не по `weekNumber` (у сессий плеера это неделя ПЛАНА 1..N).
-      sessionsToday = getSessionsInWeek(iso).filter((s) => s.date === iso).length;
-    } catch {
-      sessionsToday = 0;
-    }
-    let kcalToday = 0;
-    try {
-      kcalToday = Math.round(
-        loadFoodLog()
-          .filter((e) => e.date === iso)
-          .reduce((a, e) => a + (e.kcal || 0), 0),
-      );
-    } catch {
-      kcalToday = 0;
-    }
-    return { trained: sessionsToday > 0, sessionsToday, kcalToday, queue: 0 };
+    // Лёгкий селектор модели «Сегодня»: канон питания — nutrition_diary_v2 (волна 18),
+    // а не только legacy he_food_log, который после миграции дневника пуст.
+    // Без чтения здоровья/хаба/целей — только сессии и ккал для лендинга.
+    const c = readHomeDayCounts();
+    return {
+      trained: c.sessionsToday > 0,
+      sessionsToday: c.sessionsToday,
+      kcalToday: c.kcal,
+      queue: 0,
+    };
   } catch {
     return { trained: false, sessionsToday: 0, kcalToday: 0, queue: 0 };
   }
@@ -102,14 +90,22 @@ export interface HomeAlerts {
   symptoms: number;
   improving: number;
   worsening: number;
-  adherence: number;
+  /** Приверженность за 7 дней по фактическим отметкам приёма; null — нет данных. */
+  adherence: number | null;
   drugWarnings: number;
   drugHigh: number;
 }
 
 /** Симптомы/приверженность/взаимодействия для PRO-карточек (тихий no-op при битых данных). */
 export function readHomeAlerts(): HomeAlerts {
-  const empty: HomeAlerts = { symptoms: 0, improving: 0, worsening: 0, adherence: 0, drugWarnings: 0, drugHigh: 0 };
+  const empty: HomeAlerts = {
+    symptoms: 0,
+    improving: 0,
+    worsening: 0,
+    adherence: null,
+    drugWarnings: 0,
+    drugHigh: 0,
+  };
   try {
     const s = getSymptomDiaryStats() as { activeSymptoms?: number; improving?: number; worsening?: number };
     if (s && typeof s === 'object') {
@@ -121,8 +117,9 @@ export function readHomeAlerts(): HomeAlerts {
     /* ignore */
   }
   try {
-    const a = getAdherenceStats() as { adherence7d?: number };
-    if (a && typeof a === 'object') empty.adherence = a.adherence7d || 0;
+    // Только фактические отметки приёма (без выдуманных 100% при нуле доз) и
+    // только при активных назначениях.
+    empty.adherence = readAdherenceSummary().adherence7d;
   } catch {
     /* ignore */
   }
@@ -147,16 +144,9 @@ export function nextHomeAction(t: HomeToday): HomeCta {
   return { id: 'training', labelRu: 'Дневник тренировок', labelEn: 'Training log' };
 }
 
-function isEn(): boolean {
-  try {
-    return getLocale() === 'en';
-  } catch {
-    return false;
-  }
-}
-
 export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
-  const en = isEn();
+  const locale = useLocale();
+  const en = locale === 'en';
   // Pull-to-refresh Главной: повторный синк виджетов жестом вниз.
   const ptr = usePullToRefresh({
     onRefresh: async () => {
@@ -300,6 +290,15 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
   }, [onNavigate]);
 
   const cta = nextHomeAction(today);
+  const symptomMeta = [
+    alerts.improving > 0 ? `▲${alerts.improving}` : '',
+    alerts.worsening > 0 ? `▼${alerts.worsening}` : '',
+    alerts.adherence !== null
+      ? pick(locale, `приверженность ${alerts.adherence}%`, `adherence ${alerts.adherence}%`)
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const onFlushQueue = async () => {
     try {
@@ -349,18 +348,20 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
             type="button"
             className="native-home-alert native-home-alert--danger native-fade-up"
             onClick={() => onNavigate?.('risks')}
-            aria-label={
-              en ? `Drug interactions: ${alerts.drugHigh} critical` : `Критических взаимодействий: ${alerts.drugHigh}`
-            }
+            aria-label={pick(
+              locale,
+              `Критических взаимодействий: ${alerts.drugHigh}`,
+              `Drug interactions: ${alerts.drugHigh} critical`,
+            )}
           >
-            <NativeIcon name="alertTriangle" size={18} />
+            <Icon name="alertTriangle" size={18} />
             <span>
               <b>
-                {en ? 'Interactions' : 'Взаимодействия'} · {alerts.drugHigh}
+                {pick(locale, 'Взаимодействия', 'Interactions')} · {alerts.drugHigh}
               </b>
-              <small>{en ? 'check risks' : 'проверить риски'}</small>
+              <small>{pick(locale, 'проверить риски', 'check risks')}</small>
             </span>
-            <NativeIcon name="chevronRight" size={16} />
+            <Icon name="chevronRight" size={16} />
           </button>
         )}
         {alerts.drugHigh === 0 && alerts.symptoms > 0 && (
@@ -368,20 +369,16 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
             type="button"
             className="native-home-alert native-fade-up"
             onClick={() => onNavigate?.('profile')}
-            aria-label={en ? `Symptoms: ${alerts.symptoms} active` : `Активных симптомов: ${alerts.symptoms}`}
+            aria-label={pick(locale, `Активных симптомов: ${alerts.symptoms}`, `Symptoms: ${alerts.symptoms} active`)}
           >
-            <NativeIcon name="activity" size={18} />
+            <Icon name="activity" size={18} />
             <span>
               <b>
-                {en ? 'Symptoms' : 'Симптомы'} · {alerts.symptoms}
+                {pick(locale, 'Симптомы', 'Symptoms')} · {alerts.symptoms}
               </b>
-              <small>
-                {alerts.improving > 0 ? `▲${alerts.improving} ` : ''}
-                {alerts.worsening > 0 ? `▼${alerts.worsening} ` : ''}
-                {en ? `adherence ${alerts.adherence}%` : `приверженность ${alerts.adherence}%`}
-              </small>
+              {symptomMeta && <small>{symptomMeta}</small>}
             </span>
-            <NativeIcon name="chevronRight" size={16} />
+            <Icon name="chevronRight" size={16} />
           </button>
         )}
         {flash && (
@@ -389,53 +386,57 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
             {flash}
           </div>
         )}
-        <div className="native-home-today native-fade-up" aria-label={en ? 'Today' : 'Сегодня'}>
+        <div className="native-home-today native-fade-up" aria-label={pick(locale, 'Сегодня', 'Today')}>
           <button
             type="button"
             className="native-home-stat"
             onClick={() => onNavigate?.('training')}
-            aria-label={en ? `Workouts today: ${today.sessionsToday}` : `Тренировок сегодня: ${today.sessionsToday}`}
+            aria-label={pick(
+              locale,
+              `Тренировок сегодня: ${today.sessionsToday}`,
+              `Workouts today: ${today.sessionsToday}`,
+            )}
           >
             <span className="native-home-stat-v">{today.sessionsToday}</span>
-            <span className="native-home-stat-l">{en ? 'workouts' : 'тренировки'}</span>
+            <span className="native-home-stat-l">{pick(locale, 'тренировки', 'workouts')}</span>
           </button>
           <button
             type="button"
             className="native-home-stat"
             onClick={() => onNavigate?.('nutrition')}
-            aria-label={en ? `Calories today: ${today.kcalToday}` : `Ккал сегодня: ${today.kcalToday}`}
+            aria-label={pick(locale, `Ккал сегодня: ${today.kcalToday}`, `Calories today: ${today.kcalToday}`)}
           >
             <span className="native-home-stat-v">{today.kcalToday}</span>
-            <span className="native-home-stat-l">{en ? 'kcal' : 'ккал'}</span>
+            <span className="native-home-stat-l">{pick(locale, 'ккал', 'kcal')}</span>
           </button>
           <button
             type="button"
             className="native-home-stat"
             onClick={() => void onFlushQueue()}
-            aria-label={en ? `Widget queue: ${today.queue}` : `Очередь виджетов: ${today.queue}`}
+            aria-label={pick(locale, `Очередь виджетов: ${today.queue}`, `Widget queue: ${today.queue}`)}
           >
             <span className="native-home-stat-v">{today.queue}</span>
-            <span className="native-home-stat-l">{en ? 'queue' : 'очередь'}</span>
+            <span className="native-home-stat-l">{pick(locale, 'очередь', 'queue')}</span>
           </button>
         </div>
         <button type="button" className="native-home-cta native-fade-up" onClick={onCta}>
           <span className="native-home-cta-dot" aria-hidden="true" />
-          {en ? cta.labelEn : cta.labelRu}
-          <span aria-hidden="true"> →</span>
+          {pick(locale, cta.labelRu, cta.labelEn)}
+          <Icon name="chevronRight" size={16} />
         </button>
-        <div className="native-home-rail" aria-label={en ? 'Sections' : 'Разделы'}>
+        <div className="native-home-rail" aria-label={pick(locale, 'Разделы', 'Sections')}>
           {RAIL.map((r) => (
             <button
               key={r.id}
               type="button"
               className="native-home-rail-item"
               onClick={() => onNavigate?.(r.id)}
-              aria-label={en ? r.labelEn : r.labelRu}
+              aria-label={pick(locale, r.labelRu, r.labelEn)}
             >
               <span className="native-home-rail-icon" aria-hidden="true">
                 {r.icon}
               </span>
-              <span>{en ? r.labelEn : r.labelRu}</span>
+              <span>{pick(locale, r.labelRu, r.labelEn)}</span>
             </button>
           ))}
         </div>
@@ -443,15 +444,16 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
           {TRIO.map((a, ai) => (
             <button
               key={a.id}
+              type="button"
               className="native-home-tile native-fade-up"
               style={{ animationDelay: `${ai * 60}ms` }}
               onClick={() => onNavigate?.(a.id)}
-              aria-label={en ? a.labelEn : a.labelRu}
+              aria-label={pick(locale, a.labelRu, a.labelEn)}
             >
               <span className="native-home-tile-icon" aria-hidden="true">
                 {a.icon}
               </span>
-              <span className="native-home-tile-label">{en ? a.labelEn : a.labelRu}</span>
+              <span className="native-home-tile-label">{pick(locale, a.labelRu, a.labelEn)}</span>
             </button>
           ))}
         </div>

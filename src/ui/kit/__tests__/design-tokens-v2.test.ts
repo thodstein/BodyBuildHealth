@@ -527,4 +527,27 @@ describe('Lumen Ledger — инварианты CSS kit', () => {
       expect(body, `44px у ${sel}`).toMatch(/min-height:\s*44px|height:\s*44px/);
     }
   });
+
+  it('styles-native §127.16 (волна 18): v2-поверхности «Сегодня»/Профиля — solid, без blur', () => {
+    const i = nativeV2.indexOf('127.16.');
+    expect(i, 'нет секции §127.16').toBeGreaterThan(0);
+    const block = nativeV2.slice(i);
+    const solidRules = nativeV2Rules.filter(
+      (r) =>
+        /backdrop-filter:\s*none\s*!important/.test(r.body) &&
+        /-webkit-backdrop-filter:\s*none\s*!important/.test(r.body),
+    );
+    expect(solidRules.length, 'нет solid-правила с backdrop-filter: none').toBeGreaterThan(0);
+    const selectors = solidRules.flatMap((r) => splitSelectors(r.selector));
+    for (const sel of [
+      'html.app-native .native-home-stat',
+      'html.app-native .native-home-rail-item',
+      'html.app-native .native-home-alert',
+      'html.app-native .profile-hero.pf-hero .pf-hero-card',
+      'html.app-native .profile-hero.pf-hero .pf-hero-glass',
+    ]) {
+      expect(selectors, `нет solid-правила для ${sel}`).toContain(sel);
+    }
+    expect(block).toContain('v2-поверхности');
+  });
 });

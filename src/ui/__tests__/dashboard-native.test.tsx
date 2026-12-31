@@ -85,7 +85,8 @@ describe('DashboardScreen platform branching', () => {
     expect(document.querySelector('.native-home-tile-icon')?.textContent).not.toMatch(/👤|🛍|📚/);
   });
 
-  it('2c. native → CTA ведёт первым незакрытым; nextHomeAction — чистая логика', async () => {    const { nextHomeAction } = await import('../screens/DashboardScreen.native');
+  it('2c. native → CTA ведёт первым незакрытым; nextHomeAction — чистая логика', async () => {
+    const { nextHomeAction } = await import('../screens/DashboardScreen.native');
     expect(nextHomeAction({ trained: false, sessionsToday: 0, kcalToday: 0, queue: 0 }).id).toBe('training');
     expect(nextHomeAction({ trained: true, sessionsToday: 1, kcalToday: 500, queue: 3 }).id).toBeNull();
     expect(nextHomeAction({ trained: true, sessionsToday: 1, kcalToday: 0, queue: 0 }).id).toBe('nutrition');
@@ -103,7 +104,10 @@ describe('DashboardScreen platform branching', () => {
     setCapacitorNative();
     await resetPlatform();
     try {
-      localStorage.setItem('he_drug_warnings', JSON.stringify({ date: '2026-09-06', count: 3, highCount: 2, warnings: ['A+B'] }));
+      localStorage.setItem(
+        'he_drug_warnings',
+        JSON.stringify({ date: '2026-09-06', count: 3, highCount: 2, warnings: ['A+B'] }),
+      );
     } catch {}
     const calls: string[] = [];
     render(<DashboardScreen onNavigate={(s) => calls.push(s)} />);
@@ -121,10 +125,59 @@ describe('DashboardScreen platform branching', () => {
     expect(document.querySelector('.native-home-alert')).toBeNull();
   });
 
-  it('3. web/Telegram → классический hero без изменений (3 кнопки)', async () => {
+  it('2f. native → алерт симптомов не выдумывает приверженность без отметок приёма', async () => {
+    setCapacitorNative();
     await resetPlatform();
+    const { localIsoDate } = await import('../../core/local-date');
+    const today = localIsoDate();
+    try {
+      localStorage.setItem(
+        'he_symptom_diary',
+        JSON.stringify([
+          {
+            date: today,
+            entries: [{ date: today, symptomId: 'ache1', severity: 6, trend: 'stable' }],
+            overallScore: 6,
+            symptomCount: 1,
+          },
+        ]),
+      );
+      localStorage.setItem(
+        'he_symptom_assignments',
+        JSON.stringify([{ id: 'as1', symptomId: 'ache1', status: 'active', drug: 'X' }]),
+      );
+    } catch {
+      /* ignore */
+    }
     render(<DashboardScreen />);
+    const alert = document.querySelector('.native-home-alert') as HTMLElement | null;
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent).toContain('Симптомы · 1');
+    expect(alert?.textContent).not.toContain('приверженность');
+
+    // Появилась фактическая отметка приёма → процент показывается.
+    try {
+      localStorage.setItem(
+        'he_symptom_intake_log',
+        JSON.stringify([{ id: 'l1', assignmentId: 'as1', date: today, taken: true }]),
+      );
+    } catch {
+      /* ignore */
+    }
+    cleanup();
+    render(<DashboardScreen />);
+    const alert2 = document.querySelector('.native-home-alert') as HTMLElement | null;
+    expect(alert2?.textContent).toContain('приверженность 100%');
+  });
+
+  it('3. web/Telegram → лента «Сегодня» v2 (обложка, 4 секции, быстрые плитки, разделы) без native-лендинга', async () => {
+    await resetPlatform();
+    const { container } = render(<DashboardScreen />);
     expect(document.querySelector('.native-home')).toBeNull();
+    expect(container.querySelector('.lx-home')).not.toBeNull();
+    expect(container.querySelector('[data-lx-header]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-home-section]').length).toBe(4);
+    expect(container.querySelectorAll('[data-home-quick]').length).toBe(6);
     expect(screen.getByText('Профиль')).not.toBeNull();
     expect(screen.getByText('Магазин')).not.toBeNull();
     expect(screen.getByText('Статьи')).not.toBeNull();

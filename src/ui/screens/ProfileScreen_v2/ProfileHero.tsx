@@ -23,7 +23,7 @@ import {
 } from '../../../core/profile-manager';
 import { onAnyProfileChange } from '../../../core/profile-events';
 import { localIsoDate } from '../../../core/local-date';
-import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
+import { Icon, type IconName } from '../../kit/Icon';
 import { formatWeight, normalizeProfileUnits } from '../../../core/profile-units';
 import { colors, withAlpha } from './ui';
 import { COMPLETENESS_FIELDS, calcProfileGap, openProfileSection, readLatestDiaryWeight } from './profile-completeness';
@@ -52,7 +52,7 @@ const safeLocalStorage = (): Storage | null => {
 
 interface TabDef {
   id: 'user' | 'diaries' | 'reports' | 'settings';
-  icon: NativeIconName;
+  icon: IconName;
   label: string;
   labelEn: string;
   desc: string;
@@ -104,7 +104,7 @@ interface QuickLinkDef {
   id: string;
   /** Ключ навигации App (NAV_TARGETS). */
   screen: string;
-  icon: NativeIconName;
+  icon: IconName;
   label: string;
   labelEn: string;
   /** Короткая подпись на плитке (полная остаётся в aria-label). */
@@ -613,7 +613,7 @@ export const ProfileHero: React.FC<{
                 flexShrink: 0,
               }}
             >
-              <NativeIcon name="search" size={18} />
+              <Icon name="search" size={18} />
             </button>
             {undoAvailable && (
               <button
@@ -806,7 +806,8 @@ export const ProfileHero: React.FC<{
                   minHeight: 44,
                 }}
               >
-                {pick(locale, '✨ Дозаполнить профиль →', '✨ Complete profile →')}
+                {pick(locale, 'Дозаполнить профиль', 'Complete profile')}
+                <Icon name="chevronRight" size={14} />
               </button>
             )}
           </div>
@@ -862,7 +863,7 @@ export const ProfileHero: React.FC<{
                     border: `1px solid ${withAlpha(t.color, '35')}`,
                   }}
                 >
-                  <NativeIcon name={t.icon} size={17} />
+                  <Icon name={t.icon} size={17} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
@@ -901,7 +902,7 @@ export const ProfileHero: React.FC<{
                     opacity: 0.9,
                   }}
                 >
-                  →
+                  <Icon name="chevronRight" size={14} />
                 </span>
               </div>
             ))}
@@ -914,7 +915,7 @@ export const ProfileHero: React.FC<{
                 fontSize: 10,
                 fontWeight: 800,
                 letterSpacing: '1px',
-                color: 'rgba(255,255,255,0.6)',
+                color: 'rgba(255,255,255,0.72)',
                 paddingLeft: 2,
               }}
             >
@@ -987,7 +988,7 @@ export const ProfileHero: React.FC<{
                         border: `1px solid ${withAlpha(q.color, '33')}`,
                       }}
                     >
-                      <NativeIcon name={q.icon} size={13} />
+                      <Icon name={q.icon} size={13} />
                     </span>
                     <span
                       style={{
@@ -1089,7 +1090,7 @@ export const ProfileHero: React.FC<{
             aria-live="polite"
             style={{
               fontSize: 11,
-              color: 'rgba(255,255,255,0.5)',
+              color: 'rgba(255,255,255,0.72)',
               textAlign: 'center',
               lineHeight: 1.2,
               letterSpacing: '0.2px',

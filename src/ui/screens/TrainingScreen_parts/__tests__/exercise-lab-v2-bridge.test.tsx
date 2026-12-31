@@ -262,6 +262,40 @@ describe('ExerciseLabMerged ↔ StudioExerciseV2 (мост E-02/E-03/E-05/E-08)'
     });
   });
 
+  it('pendingV2Id из палитры (волна 17): неизвестное v2 → «Своё упражнение», ключ очищается, выбор сохранён', async () => {
+    localStorage.setItem(
+      LAB_KEY,
+      JSON.stringify({ selectedId: 'bench_bar', pendingV2Id: V2_UNKNOWN_ID, history: [{ exId: 'keep_me' }] }),
+    );
+    render(<ExerciseLabMerged />);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Своё упражнение' });
+    expect(within(dialog).getByLabelText('Название')).toHaveValue('Zzz Unknown Exercise');
+    expect(within(dialog).getByLabelText('Оборудование')).toHaveValue('body only');
+    expect(screen.getByText('✓ Жим штанги лёжа')).toBeInTheDocument();
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem(LAB_KEY) || 'null');
+      expect(saved?.pendingV2Id).toBeUndefined();
+      expect(saved?.selectedId).toBe('bench_bar');
+      // Прежняя история лаборатории не теряется (компонент дописывает текущий выбор).
+      expect(Array.isArray(saved?.history)).toBe(true);
+      expect(saved.history.some((h: { exId?: string }) => h.exId === 'keep_me')).toBe(true);
+    });
+  });
+
+  it('pendingV2Id из палитры с парой в лаборатории выбирает lab-упражнение и чистит ключ', async () => {
+    localStorage.setItem(LAB_KEY, JSON.stringify({ selectedId: 'squat', pendingV2Id: V2_RU_DB_ID }));
+    render(<ExerciseLabMerged />);
+
+    await waitFor(() => expect(screen.getByText('✓ Жим гантелей лёжа')).toBeInTheDocument());
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem(LAB_KEY) || 'null');
+      expect(saved?.selectedId).toBe('bench_db');
+      expect(saved?.pendingV2Id).toBeUndefined();
+    });
+    expect(screen.queryByRole('dialog', { name: 'Своё упражнение' })).toBeNull();
+  });
+
   it('неизвестное упражнение v2: «Своё упражнение» открывается с подсказкой, панель закрывается', async () => {
     const toast = vi.fn();
     (window as any).showToast = toast;

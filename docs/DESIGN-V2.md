@@ -190,13 +190,20 @@ desktop-web ≥1180 — левый Rail; ⌘K — Command Palette; вторич�
 `[data-quick-link]`. Темы: web — `dark`/`light` (`data-theme`); native — `dark`/`amoled`/`light` (`html.app-native` +
 `data-apk-theme`). Скриншоты и `report.json` — только в `%TEMP%\opencode\` (не в репозитории).
 
+Волна 18 (UI-W2a): `qa18.mjs` и `contrast18.mjs` (там же, `%TEMP%\opencode\`) проходят «Сегодня» и «Профиль» (hero +
+вкладка «Пользователь») на 390×844 и 1440×900 × темы (web dark/light; APK dark/amoled/light): скриншоты, overflow
+документа и скроллеров (`.lx-home`, `.pf-hero-body`, `.profile-body`), NaN/undefined, `pageerror`/console, наличие
+4 секций/линейки/плиток, тач-цели ≥44px и клавиатурный Tab; контраст — композит alpha по цепочке предков, градиенты
+по худшему стопу, AA 4.5/3, микрошрифт < 9px, группировка `home` / `profile-hero` / `profile-tab` / `lx-*`.
+
 ## 7. Волны UI (карта работ)
 
 | Волна    | Содержание                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------- |
 | UI-W0    | ✅ Токены v2 (4 темы), kit (`Icon` + 8 примитивов), QA/контраст-скрипты на всё приложение, этот документ |
 | UI-W1    | ✅ `nav-registry.ts`, `nav-palette.ts`, App shell: ContextBar/док 5 слотов/Rail ≥1180/CommandPalette/QuickSheet, хаб «Здоровье», свайпы/бейджи/prefetch, тесты навигации (волна 17, `docs/UI-V2-WAVE17-REPORT-2026-12-31.md`) |
-| UI-W2    | Сегодня · Профиль · вторичные (Календарь/Заметки/Журнал/Тренер/Статьи/Магазин)                          |
+| UI-W2a   | ✅ «Сегодня» (web/TG): обложка + `StatRuler` + 4 секции (чек-ин/тренировка/питание/здоровье) + плитки Quick Sheet; APK PRO-лендинг переведён на токены v2/`Icon`/`useLocale`/канон питания `nutrition_diary_v2`; Профиль: hero + subnav на v2 (`Icon`, без эмодзи, темы) (волна 18, `docs/UI-V2-WAVE18-REPORT-2026-12-31.md`) |
+| UI-W2    | Сегодня · Профиль · вторичные (Календарь/Заметки/Журнал/Тренер/Статьи/Магазин); W2b–W2d — следующие подволны |
 | UI-W3    | Тренировка: hero/зоны/студии, Library/Diary/Execution/ExerciseLab/Timers + V-06 (`VBTCalcTab`)          |
 | UI-W4    | Питание: 25 вкладок → 4 секции + `SegmentedRail`, Diary/AddFood, рецепты/план/аналитика, S-03           |
 | UI-W5    | Здоровье: Labs/Risks/Pharma/Support + HS-волна 1 (7-я студия «Здоровье»)                                |
