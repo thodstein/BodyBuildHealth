@@ -53,17 +53,17 @@ interface CoachReportSheetProps {
 }
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: '1px solid rgba(255,255,255,0.10)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
   borderRadius: 16,
   padding: 14,
 };
 
 const btn = (kind: 'primary' | 'ghost'): React.CSSProperties => ({
   appearance: 'none',
-  border: kind === 'primary' ? 'none' : '1px solid rgba(255,255,255,0.14)',
-  background: kind === 'primary' ? ACCENT : 'rgba(255,255,255,0.05)',
-  color: kind === 'primary' ? '#04222a' : '#fff',
+  border: kind === 'primary' ? 'none' : '1px solid var(--border-subtle, rgba(255,255,255,0.14))',
+  background: kind === 'primary' ? ACCENT : 'var(--surface-2, rgba(255,255,255,0.05))',
+  color: kind === 'primary' ? 'var(--accent-contrast, #04222a)' : '#fff',
   borderRadius: 10,
   padding: '8px 12px',
   fontSize: 12,
@@ -74,11 +74,11 @@ const btn = (kind: 'primary' | 'ghost'): React.CSSProperties => ({
 
 const dateInputStyle: React.CSSProperties = {
   width: '100%',
-  background: 'rgba(255,255,255,0.05)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  background: 'var(--surface-2, rgba(255,255,255,0.05))',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
   borderRadius: 10,
   padding: '9px 11px',
-  color: '#fff',
+  color: 'var(--ink, #fff)',
   // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
   fontSize: 16,
   minHeight: 44,
@@ -676,7 +676,16 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
     <div data-coach="report" style={{ ...cardStyle, marginTop: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 140 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div
+            style={{
+              fontSize: 13,
+              fontWeight: 800,
+              color: 'var(--ink, #fff)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
             <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
               <NativeIcon name="activity" size={14} />
             </span>

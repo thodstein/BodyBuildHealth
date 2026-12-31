@@ -89,8 +89,8 @@ const VIOLET = '#a78bfa';
 const AMBER = '#f59e0b';
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: '1px solid rgba(255,255,255,0.10)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
   borderRadius: 16,
   padding: 14,
 };
@@ -102,9 +102,14 @@ const btn = (kind: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
       ? 'none'
       : kind === 'danger'
         ? '1px solid rgba(239,68,68,0.55)'
-        : '1px solid rgba(255,255,255,0.14)',
-  background: kind === 'primary' ? ACCENT : kind === 'danger' ? 'rgba(239,68,68,0.14)' : 'rgba(255,255,255,0.05)',
-  color: kind === 'primary' ? '#04222a' : '#fff',
+        : '1px solid var(--border-subtle, rgba(255,255,255,0.14))',
+  background:
+    kind === 'primary'
+      ? ACCENT
+      : kind === 'danger'
+        ? 'rgba(239,68,68,0.14)'
+        : 'var(--surface-2, rgba(255,255,255,0.05))',
+  color: kind === 'primary' ? 'var(--accent-contrast, #04222a)' : '#fff',
   borderRadius: 10,
   padding: '8px 12px',
   fontSize: 11.5,
@@ -118,11 +123,11 @@ const btn = (kind: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  background: 'rgba(255,255,255,0.05)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  background: 'var(--surface-2, rgba(255,255,255,0.05))',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
   borderRadius: 10,
   padding: '9px 11px',
-  color: '#fff',
+  color: 'var(--ink, #fff)',
   // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
   fontSize: 16,
   minHeight: 44,
@@ -896,7 +901,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   return (
     <div style={cardStyle} data-coach="assignments">
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Назначения')}</div>
+        <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink, #fff)' }}>{L('Назначения')}</div>
         <div style={{ fontSize: 11, color: colors.textSubtle }}>{L('рацион · БАДы · курс · анализы · лист')}</div>
       </div>
       <div style={{ marginTop: 4, fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
@@ -961,7 +966,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   onKeyDown={(e) => onTabKeyDown(e, index)}
                   style={{
                     ...btn('ghost'),
-                    border: `1px solid ${on ? withAlpha(ACCENT, '70') : 'rgba(255,255,255,0.12)'}`,
+                    border: `1px solid ${on ? withAlpha(ACCENT, '70') : 'var(--border-subtle, rgba(255,255,255,0.12))'}`,
                     background: on ? withAlpha(ACCENT, '1f') : 'rgba(255,255,255,0.04)',
                     color: on ? '#fff' : 'rgba(255,255,255,0.7)',
                   }}
@@ -1051,11 +1056,11 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                     marginTop: 10,
                     padding: 11,
                     borderRadius: 12,
-                    border: '1px solid rgba(255,255,255,0.10)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
                     background: 'rgba(255,255,255,0.03)',
                   }}
                 >
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{L('Собрать курс')}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink, #fff)' }}>{L('Собрать курс')}</div>
                   <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
                     {L(
                       'Препараты, дозы и недели задаёт тренер: приложение ничего не «подбирает» и не считает безопасным.',
@@ -1248,7 +1253,9 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                             border: '1px solid rgba(255,255,255,0.08)',
                           }}
                         >
-                          <span style={{ flex: 1, fontSize: 11.5, color: '#fff' }}>{courseItemLine(item)}</span>
+                          <span style={{ flex: 1, fontSize: 11.5, color: 'var(--ink, #fff)' }}>
+                            {courseItemLine(item)}
+                          </span>
                           <button
                             type="button"
                             aria-label={pickText(locale, `Убрать ${item.name}`, `Remove ${item.name}`)}
@@ -1336,13 +1343,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                         data-coach="assign-template"
                         data-kind={t.kind}
                         style={{
-                          border: '1px solid rgba(255,255,255,0.10)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
                           borderRadius: 12,
                           padding: '10px 11px',
                           background: 'rgba(255,255,255,0.03)',
                         }}
                       >
-                        <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>{t.name}</div>
+                        <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--ink, #fff)' }}>{t.name}</div>
                         <div style={{ marginTop: 2, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
                           {d.parts.join(' · ')}
                         </div>
@@ -1422,7 +1429,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                     background: withAlpha(ACCENT, '12'),
                   }}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--ink, #fff)' }}>
                     {pickText(locale, `Выдать: ${issuing.template.name}`, `Issue: ${issuing.template.name}`)}
                   </div>
                   <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
@@ -1442,7 +1449,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                         ariaLabel={pickText(locale, `Выбрать атлета ${a.name}`, `Select athlete ${a.name}`)}
                         accent={ACCENT}
                         extraData={{ 'data-athlete-id': a.id }}
-                        style={{ color: '#fff', fontSize: 12 }}
+                        style={{ color: 'var(--ink, #fff)', fontSize: 12 }}
                       >
                         {a.name}
                       </PlannerCheckButton>
@@ -1484,7 +1491,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
               style={{ marginTop: 10 }}
               data-coach="assign-labs"
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{L('Назначить анализы')}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink, #fff)' }}>{L('Назначить анализы')}</div>
               <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
                 {L('Маркеры из каталога приложения. Это список к сдаче, а не медицинское назначение.')}
               </div>
@@ -1596,7 +1603,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                 {pickText(locale, `Назначить (${labCodes.length})`, `Order (${labCodes.length})`)}
               </button>
 
-              <div style={{ marginTop: 12, fontSize: 12, fontWeight: 800, color: '#fff' }}>
+              <div style={{ marginTop: 12, fontSize: 12, fontWeight: 800, color: 'var(--ink, #fff)' }}>
                 {L('Назначено этому атлету')}
               </div>
               <div style={{ marginTop: 6, display: 'grid', gap: 6 }} data-coach="assign-lab-orders">
@@ -1611,7 +1618,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                         data-coach="assign-lab-order"
                         data-state={state}
                         style={{
-                          border: '1px solid rgba(255,255,255,0.10)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
                           borderRadius: 10,
                           padding: '9px 10px',
                           background: state === 'overdue' ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.03)',
@@ -1622,7 +1629,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                           style={{
                             fontSize: 12,
                             fontWeight: 700,
-                            color: '#fff',
+                            color: 'var(--ink, #fff)',
                             textDecoration: state === 'done' ? 'line-through' : 'none',
                           }}
                         >
@@ -1695,7 +1702,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
               style={{ marginTop: 10 }}
               data-coach="assign-sheet"
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{L('Лист назначения')}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink, #fff)' }}>{L('Лист назначения')}</div>
               <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
                 {L(
                   'Одна страница: тренировка, рацион, БАДы, курс, анализы и ваш комментарий. Печать → «Сохранить как PDF».',

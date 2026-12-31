@@ -193,7 +193,9 @@ function chip(active: boolean): React.CSSProperties {
     cursor: 'pointer',
     whiteSpace: 'nowrap',
     flexShrink: 0,
-    border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    border: active
+      ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
     color: active ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
     background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
   };
@@ -769,7 +771,9 @@ export const ShoppingListPanel: React.FC = () => {
             style={{
               ...STEP_BTN,
               flexShrink: 0,
-              border: item.checked ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              border: item.checked
+                ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               background: item.checked ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
               color: colors.primary,
             }}
@@ -790,7 +794,6 @@ export const ShoppingListPanel: React.FC = () => {
               }}
             >
               {item.name}
-              {item.important ? ' ⭐' : ''}
             </div>
             {item.note && noteEditId !== item.id && (
               <div
@@ -817,7 +820,7 @@ export const ShoppingListPanel: React.FC = () => {
               opacity: item.important ? 1 : 0.7,
             }}
           >
-            {item.important ? '⭐' : '☆'}
+            <NativeIcon name="star" size={15} filled={!!item.important} />
           </button>
           <button
             type="button"
@@ -1085,7 +1088,11 @@ export const ShoppingListPanel: React.FC = () => {
           : L('Импорт списка', 'Import list');
 
   return (
-    <div data-shopping="root" className="ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 12 }}>
+    <div
+      data-shopping="root"
+      className="ath-scope"
+      style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 12 }}
+    >
       {notice && (
         <div
           data-shopping="notice"
@@ -1197,7 +1204,7 @@ export const ShoppingListPanel: React.FC = () => {
             onClick={() => selectList(l.id)}
             style={chip(l.id === list.id)}
           >
-            {l.icon || '🛒'} {l.name}
+            <NativeIcon name="cart" size={14} /> {l.name}
             {l.archived ? ` · ${L('архив', 'archived')}` : ''}
             {l.items.length > 0 ? ` · ${l.items.length}` : ''}
           </button>

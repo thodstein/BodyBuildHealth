@@ -65,9 +65,9 @@ const inputStyle: React.CSSProperties = {
   padding: '10px 12px',
   // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
   fontSize: 16,
-  color: '#fff',
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  color: 'var(--ink, #fff)',
+  background: 'var(--surface-2, rgba(255,255,255,0.06))',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
   outline: 'none',
   boxSizing: 'border-box',
 };
@@ -82,20 +82,24 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   border:
     tone === 'primary'
       ? '1px solid transparent'
-      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'rgba(255,255,255,0.14)'}`,
+      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-subtle, rgba(255,255,255,0.14))'}`,
   color:
-    tone === 'primary' ? 'var(--accent-contrast, #04222a)' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
+    tone === 'primary'
+      ? 'var(--accent-contrast, #04222a)'
+      : tone === 'danger'
+        ? '#fca5a5'
+        : 'var(--ink-dim, rgba(255,255,255,0.82))',
   background:
     tone === 'primary'
       ? `linear-gradient(135deg, ${ACCENT}, ${withAlpha(ACCENT, 'cc')})`
       : tone === 'danger'
         ? 'rgba(239,68,68,0.14)'
-        : 'rgba(255,255,255,0.05)',
+        : 'var(--surface-2, rgba(255,255,255,0.05))',
 });
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: '1px solid rgba(255,255,255,0.10)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
   borderRadius: 16,
   padding: 14,
 };
@@ -112,7 +116,7 @@ const codeStyle: React.CSSProperties = {
   color: 'rgba(255,255,255,0.9)',
 };
 
-const sectionTitle: React.CSSProperties = { fontSize: 13.5, fontWeight: 800, color: '#fff' };
+const sectionTitle: React.CSSProperties = { fontSize: 13.5, fontWeight: 800, color: 'var(--ink, #fff)' };
 const hint: React.CSSProperties = { fontSize: 11, color: colors.textSubtle, lineHeight: 1.5 };
 
 /** EN-переводы состояний (ошибки/уведомления/joinError); RU — дефолт и ключ. */
@@ -633,7 +637,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                     overflowY: 'auto',
                     padding: 4,
                     borderRadius: 12,
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
                     background: colors.bgSolid,
                   }}
                 >
@@ -664,7 +668,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                             active ? withAlpha(ACCENT, '80') : highlighted ? withAlpha(ACCENT, '40') : 'transparent'
                           }`,
                           background: active ? withAlpha(ACCENT, '29') : 'rgba(255,255,255,0.03)',
-                          color: '#fff',
+                          color: 'var(--ink, #fff)',
                           fontSize: 12.5,
                           fontWeight: active ? 800 : 600,
                           cursor: 'pointer',

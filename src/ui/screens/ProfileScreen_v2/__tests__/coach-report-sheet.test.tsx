@@ -53,7 +53,8 @@ vi.mock('../../../../core/apk-share', () => ({
     shareMock.copied.push(text);
     return 'copied';
   }),
-  shareOutcomeLabel: (o: string) => `[${o}]`,
+  // Как реальный core/apk-share: RU-подпись приходит с эмодзи-префиксом, UI тренера его снимает.
+  shareOutcomeLabel: (o: string) => `⚠ [${o}]`,
 }));
 
 import {
@@ -606,6 +607,8 @@ describe('отчёт: XLSX-экспорт', () => {
     expect(outcome?.getAttribute('role')).toBe('status');
     expect(outcome?.textContent).toContain('[saved]');
     expect(outcome?.textContent ?? '').not.toContain('[failed]');
+    // Эмодзи-префикс apk-share снят (UI-W2c).
+    expect(outcome?.textContent ?? '').not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
   it('saveBlobApk вернул failed → резервный HTML-XLS .xls с экранированием и честной подписью', async () => {

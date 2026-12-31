@@ -48,6 +48,8 @@ const ACCENT_INK_FILES = [
   'ProfileCoachTab.tsx',
   'CoachLockSettingsCard.tsx',
   'CoachDeviceInviteCard.tsx',
+  'CoachReportSheet.tsx',
+  'CoachAssignmentsCard.tsx',
   'sections/UserPersonalSection.tsx',
   'sections/UserGoalsSection.tsx',
   'sections/UserHealthSection.tsx',
@@ -127,6 +129,8 @@ describe('accent-ink: тёмный литерал только как фолбэ
       ['ProfileCoachTab.tsx', 'var(--accent-contrast, #04222a)', 2],
       ['CoachLockSettingsCard.tsx', 'var(--accent-contrast, #04222a)', 1],
       ['CoachDeviceInviteCard.tsx', 'var(--accent-contrast, #04222a)', 1],
+      ['CoachReportSheet.tsx', 'var(--accent-contrast, #04222a)', 1],
+      ['CoachAssignmentsCard.tsx', 'var(--accent-contrast, #04222a)', 1],
     ];
     for (const [rel, token, count] of expected) {
       expect((read(rel).match(new RegExp(token.replace(/[()[\]]/g, '\\$&'), 'g')) ?? []).length, rel).toBe(count);

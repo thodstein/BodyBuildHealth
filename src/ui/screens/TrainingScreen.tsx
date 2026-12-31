@@ -1269,72 +1269,15 @@ export const TrainingScreen: React.FC<{
       >
         {/* ─── HERO PAGE ─── */}
         {page === 'hero' && (
-          <div
-            className="training-hero"
-            style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column' }}
-          >
-            <HeroImg
-              webp="/training-hero.webp"
-              src="/training-hero.jpg"
-              alt=""
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                objectPosition: 'center top',
-                opacity: 0.5,
-              }}
-            />
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                background:
-                  'linear-gradient(180deg, rgba(9,11,15,0.45) 0%, rgba(9,11,15,0.78) 45%, var(--surface-canvas, #090b0f) 100%)',
-              }}
-            />
-            <div
-              className="tp-herobody"
-              style={{
-                position: 'relative',
-                zIndex: 2,
-                flex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'flex-end',
-                padding: '16px 16px calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px)',
-              }}
-            >
-              <h1
-                className="training-hero-title tp-herotitle"
-                style={{
-                  fontSize: 26,
-                  fontWeight: 800,
-                  color: 'var(--text, #f8fafc)',
-                  margin: '0 0 4px',
-                  letterSpacing: '-0.02em',
-                }}
-              >
-                Тренировки
-              </h1>
-              <p
-                className="training-hero-sub tp-herosub"
-                style={{
-                  fontSize: 12.5,
-                  color: 'var(--text-dim, rgba(248,250,252,0.68))',
-                  margin: '0 0 16px',
-                  lineHeight: 1.45,
-                }}
-              >
-                План, дневник, упражнения, калькуляторы и аналитика
-              </p>
+          <div className="training-hero">
+            <HeroImg webp="/training-hero.webp" src="/training-hero.jpg" alt="" className="training-hero-img" />
+            <div className="training-hero-scrim" aria-hidden="true" />
+            <div className="tp-herobody training-hero-body">
+              <p className="training-hero-kicker">Журнал мастера · тренировка</p>
+              <h1 className="training-hero-title tp-herotitle">Тренировки</h1>
+              <p className="training-hero-sub tp-herosub">План, дневник, упражнения, калькуляторы и аналитика</p>
               {isNativeApp() && <TrainingHeroStats />}
-              <div
-                className="training-hero-zones native-fade-up"
-                style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-              >
+              <div className="training-hero-zones native-fade-up">
                 {ZONE_ORDER.map((z, zi) => {
                   const group = ZONES[z];
                   return (
@@ -1354,80 +1297,17 @@ export const TrainingScreen: React.FC<{
                       }}
                       className="training-hero-zone native-fade-up"
                       data-zone={z}
-                      style={{
-                        animationDelay: `${zi * 55}ms`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 12,
-                        padding: '10px 12px',
-                        minHeight: 68,
-                        borderRadius: 14,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        width: '100%',
-                        background: 'var(--surface-1, #12161d)',
-                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                        borderLeft: `3px solid ${group.color}`,
-                        color: 'var(--text, #f8fafc)',
-                        boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
-                        transition: 'background-color 0.14s ease, border-color 0.14s ease',
-                      }}
+                      style={{ animationDelay: `${zi * 55}ms` }}
                     >
-                      <div
-                        className="tp-hicon"
-                        style={{
-                          width: 42,
-                          height: 42,
-                          borderRadius: 10,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                          background: trainAlpha(group.color, '18'),
-                          border: `1px solid ${trainAlpha(group.color, '33')}`,
-                          color: group.color,
-                        }}
-                      >
+                      <span className="tp-hicon" aria-hidden="true">
                         <NativeIcon name={group.icon} size={22} />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          className="tp-htitle"
-                          style={{
-                            fontSize: 14,
-                            fontWeight: 800,
-                            marginBottom: 2,
-                            color: 'var(--text, #f8fafc)',
-                            lineHeight: 1.2,
-                          }}
-                        >
-                          {group.title}
-                        </div>
-                        <div
-                          className="tp-hsub"
-                          style={{ fontSize: 11.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.45 }}
-                        >
-                          {group.subtitle}
-                        </div>
-                      </div>
-                      <span
-                        className="tp-hchev"
-                        style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 10,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                          background: 'var(--surface-2, #181d26)',
-                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                          color: group.color,
-                          fontSize: 14,
-                          fontWeight: 800,
-                        }}
-                      >
-                        →
+                      </span>
+                      <span className="tp-hbody">
+                        <span className="tp-htitle">{group.title}</span>
+                        <span className="tp-hsub">{group.subtitle}</span>
+                      </span>
+                      <span className="tp-hchev" aria-hidden="true">
+                        <NativeIcon name="chevronRight" size={16} />
                       </span>
                     </button>
                   );
@@ -1437,35 +1317,10 @@ export const TrainingScreen: React.FC<{
           </div>
         )}
 
-        {/* ─── PLANNING WINDOW — уровень 2: выбор конструктора — современно, стеклянные карточки ─── */}
+        {/* ─── PLANNING WINDOW — уровень 2: выбор конструктора ─── */}
         {page === 'planning' && (
-          <div
-            className="training-planning"
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 101,
-              display: 'flex',
-              flexDirection: 'column',
-              background: 'var(--surface-canvas, #090b0f)',
-              overflow: 'auto',
-            }}
-          >
-            <div
-              className="tp-head"
-              style={{
-                position: 'relative',
-                zIndex: 1,
-                flexShrink: 0,
-                padding: '10px 96px 10px 12px',
-                minHeight: 56,
-                background: 'transparent',
-                borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
+          <div className="training-planning">
+            <div className="tp-head" style={{ position: 'relative' }}>
               <button
                 className="tp-back"
                 onClick={() => {
@@ -1473,153 +1328,35 @@ export const TrainingScreen: React.FC<{
                   setPage('hero');
                   setZone(null);
                 }}
-                style={{
-                  padding: '10px 14px',
-                  minHeight: 44,
-                  borderRadius: 12,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: '1px solid rgba(255,255,255,0.10)',
-                  background: 'rgba(255,255,255,0.06)',
-                  color: '#fff',
-                  whiteSpace: 'nowrap',
-                }}
               >
                 ← На главную
               </button>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  className="tp-title"
-                  style={{
-                    fontSize: 15,
-                    fontWeight: 800,
-                    color: 'var(--text, #f8fafc)',
-                    letterSpacing: -0.2,
-                    lineHeight: 1.2,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 7,
-                  }}
-                >
-                  <span className="tp-title-icon" style={{ display: 'inline-flex', color: TRAIN_ACCENT_VAR }}>
-                    <NativeIcon name="layers" size={14} />
-                  </span>{' '}
+              <div className="tp-heading">
+                <div className="tp-title">
+                  <span className="tp-title-icon" aria-hidden="true">
+                    <NativeIcon name="layers" size={15} />
+                  </span>
                   Планирование
                 </div>
-                <div
-                  className="tp-sub"
-                  style={{
-                    fontSize: 11,
-                    color: 'var(--text-dim, rgba(248,250,252,0.68))',
-                    marginTop: 2,
-                    lineHeight: 1.3,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {PLANNER_MODES.length} конструкторов · один клик
-                </div>
+                <div className="tp-sub">{PLANNER_MODES.length} конструкторов · один клик</div>
               </div>
-              <span
-                className="tp-step"
-                data-step="2/3"
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: 'var(--accent, #00e68a)',
-                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
-                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
-                  borderRadius: 999,
-                  padding: '6px 11px',
-                  minHeight: 32,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  whiteSpace: 'nowrap',
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
+              <span className="tp-step" data-step="2/3">
                 Шаг 2/3
               </span>
             </div>
-            <div
-              className="tp-body"
-              style={{
-                padding: '16px 14px calc(var(--nav-height) + env(safe-area-inset-bottom) + 28px)',
-                maxWidth: 760,
-                width: '100%',
-                margin: '0 auto',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 14,
-              }}
-            >
-              <div
-                className="tp-hint"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '10px 12px',
-                  minHeight: 48,
-                  borderRadius: 14,
-                  background: 'var(--surface-1, #12161d)',
-                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                }}
-              >
-                <span
-                  className="tp-hint-icon"
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
-                    border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
-                    color: 'var(--accent, #00e68a)',
-                  }}
-                >
+            <div className="tp-body">
+              <div className="tp-hint">
+                <span className="tp-hint-icon" aria-hidden="true">
                   <NativeIcon name="zap" size={16} />
                 </span>
-                <div
-                  className="tp-hint-text"
-                  style={{ fontSize: 12, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.5, flex: 1 }}
-                >
-                  Тренировки → <b style={{ color: TRAIN_ACCENT_VAR }}>Планирование</b> → Конструктор ·{' '}
-                  {PLANNER_MODES.length} направлений · один клик до сборки
+                <div className="tp-hint-text">
+                  Тренировки → <b>Планирование</b> → Конструктор · {PLANNER_MODES.length} направлений · один клик до
+                  сборки
                 </div>
-                <span
-                  className="tp-hint-count"
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--text-muted, rgba(248,250,252,0.58))',
-                    whiteSpace: 'nowrap',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {PLANNER_MODES.length} шт
-                </span>
+                <span className="tp-hint-count">{PLANNER_MODES.length} шт</span>
               </div>
-              <div
-                className="tp-grid"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}
-              >
+              <div className="tp-grid">
                 {PLANNER_MODES.map((m) => {
-                  const ACC: Record<string, string> = {
-                    pl: '#a78bfa',
-                    bb: TRAIN_ACCENT_VAR,
-                    manual: '#3b82f6',
-                    cardio: '#ef4444',
-                    strength: '#f59e0b',
-                    combat: '#ec4899',
-                    arm: TRAIN_ACCENT_VAR,
-                  };
-                  const accent = ACC[m.id] ?? TRAIN_ACCENT_VAR;
                   const active = (planningTrack as string) === (m.id as string);
                   return (
                     <button
@@ -1631,96 +1368,15 @@ export const TrainingScreen: React.FC<{
                         openConstructor(m.id as any);
                       }}
                       className="tp-card"
-                      style={{
-                        position: 'relative',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 10,
-                        padding: '16px 14px 14px',
-                        minHeight: 120,
-                        borderRadius: 14,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        overflow: 'hidden',
-                        background: active ? 'var(--surface-2, #181d26)' : 'var(--surface-1, #12161d)',
-                        border: active
-                          ? '1px solid var(--border-strong, rgba(255,255,255,0.16))'
-                          : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                        borderLeft: `3px solid ${accent}`,
-                        boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
-                        transition: 'background-color 0.14s ease, border-color 0.14s ease',
-                      }}
                     >
-                      <div
-                        className="tp-topglow"
-                        style={{
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: 2,
-                          background: active ? accent : 'transparent',
-                        }}
-                      />
-                      <div
-                        className="tp-glow"
-                        style={{
-                          position: 'absolute',
-                          top: -18,
-                          right: -18,
-                          width: 86,
-                          height: 86,
-                          borderRadius: 86,
-                          background: 'transparent',
-                          pointerEvents: 'none',
-                        }}
-                      />
-                      <div
-                        className="tp-row"
-                        style={{ display: 'flex', alignItems: 'center', gap: 10, position: 'relative' }}
-                      >
-                        <div
-                          className="tp-icon"
-                          style={{
-                            width: 48,
-                            height: 48,
-                            borderRadius: 14,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                            background: trainAlpha(accent, '18'),
-                            color: accent,
-                            fontWeight: 800,
-                            border: `1px solid ${trainAlpha(accent, '33')}`,
-                          }}
-                        >
+                      <span className="tp-topglow" aria-hidden="true" />
+                      <span className="tp-row">
+                        <span className="tp-icon" aria-hidden="true">
                           <NativeIcon name={m.icon} size={22} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div
-                            className="tp-ttitle"
-                            style={{
-                              fontSize: 14,
-                              fontWeight: 800,
-                              color: 'var(--text, #f8fafc)',
-                              lineHeight: 1.2,
-                              letterSpacing: -0.15,
-                            }}
-                          >
-                            {m.label}
-                          </div>
-                          <div
-                            className="tp-meta"
-                            style={{
-                              fontSize: 10,
-                              fontWeight: 700,
-                              color: 'var(--text-muted, rgba(248,250,252,0.56))',
-                              marginTop: 3,
-                              letterSpacing: 0.2,
-                              textTransform: 'uppercase',
-                            }}
-                          >
+                        </span>
+                        <span className="tp-heading">
+                          <span className="tp-ttitle">{m.label}</span>
+                          <span className="tp-meta">
                             {m.id === 'pl'
                               ? 'LMS • ПМ • пик'
                               : m.id === 'bb'
@@ -1734,127 +1390,27 @@ export const TrainingScreen: React.FC<{
                                       : m.id === 'combat'
                                         ? 'ММА • бокс • хват'
                                         : 'Стол • хваты • сухожильный лимит'}
-                          </div>
-                        </div>
-                        {active && (
-                          <span
-                            className="tp-badge"
-                            style={{
-                              fontSize: 10,
-                              fontWeight: 900,
-                              color: accent,
-                              background: trainAlpha(accent, '14'),
-                              border: `1px solid ${trainAlpha(accent, '33')}`,
-                              borderRadius: 20,
-                              padding: '6px 10px',
-                              minHeight: 28,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              letterSpacing: 0.3,
-                              fontVariantNumeric: 'tabular-nums',
-                            }}
-                          >
-                            выбран
                           </span>
-                        )}
-                      </div>
-                      <div
-                        className="tp-desc"
-                        style={{
-                          fontSize: 12,
-                          color: 'var(--text-dim, rgba(248,250,252,0.68))',
-                          lineHeight: 1.55,
-                          minHeight: 36,
-                          position: 'relative',
-                        }}
-                      >
-                        {m.hint}
-                      </div>
-                      <div
-                        className="tp-openrow"
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          marginTop: 2,
-                          position: 'relative',
-                        }}
-                      >
-                        <span
-                          className="tp-openlabel"
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 800,
-                            color: accent,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 6,
-                          }}
-                        >
-                          Открыть <span style={{ fontSize: 12 }}>→</span>
                         </span>
-                        <span
-                          className="tp-chev"
-                          style={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: 12,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            background: active ? accent : 'var(--surface-2, #181d26)',
-                            color: active
-                              ? 'var(--accent-contrast, #06281c)'
-                              : 'var(--text-dim, rgba(248,250,252,0.68))',
-                            border: active
-                              ? `1px solid ${accent}`
-                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                            fontSize: 14,
-                            fontWeight: 800,
-                          }}
-                        >
-                          →
+                        {active && <span className="tp-badge">выбран</span>}
+                      </span>
+                      <span className="tp-desc">{m.hint}</span>
+                      <span className="tp-openrow">
+                        <span className="tp-openlabel">
+                          Открыть <NativeIcon name="chevronRight" size={13} />
                         </span>
-                      </div>
+                        <span className="tp-chev" aria-hidden="true">
+                          <NativeIcon name="chevronRight" size={16} />
+                        </span>
+                      </span>
                     </button>
                   );
                 })}
               </div>
-              <div
-                className="tp-foot"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  justifyContent: 'center',
-                  fontSize: 11,
-                  color: 'var(--text-muted, rgba(248,250,252,0.56))',
-                  textAlign: 'center',
-                  padding: '8px 4px',
-                  lineHeight: 1.5,
-                }}
-              >
-                <span
-                  className="tp-dot"
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: 6,
-                    background: 'var(--accent, #00e68a)',
-                    flexShrink: 0,
-                  }}
-                />
-                Выбранный конструктор запомнится · Назад — «← На главную», вперёд — клик по карточке
-                <span
-                  className="tp-dot"
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: 6,
-                    background: 'var(--border-strong, rgba(255,255,255,0.16))',
-                    flexShrink: 0,
-                  }}
-                />
+              <div className="tp-foot">
+                <span className="tp-dot" aria-hidden="true" />
+                Выбранный конструктор запомнится · Назад — «На главную», вперёд — клик по карточке
+                <span className="tp-dot tp-dot--muted" aria-hidden="true" />
               </div>
             </div>
           </div>

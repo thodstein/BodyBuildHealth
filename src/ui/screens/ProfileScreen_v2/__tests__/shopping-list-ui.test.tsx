@@ -192,7 +192,10 @@ describe('ShoppingListPanel — добавление, чек, количеств
 
     // важное
     fireEvent.click(row().querySelector('[data-shopping="important"]') as HTMLElement);
-    expect(itemByName(container, 'курица').querySelector('[data-shopping="item-name"]')?.textContent).toContain('⭐');
+    const impBtn = itemByName(container, 'курица').querySelector('[data-shopping="important"]');
+    expect(impBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(impBtn?.querySelector('svg')).not.toBeNull();
+    expect(itemByName(container, 'курица').querySelector('[data-shopping="item-name"]')?.textContent).toBe('курица');
     expect(readShoppingStore(localStorage).lists[0].items[0]).toMatchObject({
       important: true,
       note: 'для запекания',
@@ -267,7 +270,7 @@ describe('ShoppingListPanel — поиск, фильтры, списки, шаб
     fireEvent.click(container.querySelector('[data-shopping="filter"][data-filter="open"]') as HTMLElement);
     expect(items(container).map((el) => el.querySelector('[data-shopping="item-name"]')?.textContent)).toEqual([
       'курица',
-      'молоко ⭐',
+      'молоко',
     ]);
     fireEvent.click(container.querySelector('[data-shopping="filter"][data-filter="important"]') as HTMLElement);
     expect(items(container)).toHaveLength(1);
@@ -292,7 +295,7 @@ describe('ShoppingListPanel — поиск, фильтры, списки, шаб
     fireEvent.click(container.querySelector('[data-shopping="sort"][data-sort="name"]') as HTMLElement);
     expect(items(container).map((el) => el.querySelector('[data-shopping="item-name"]')?.textContent)).toEqual([
       'курица',
-      'молоко ⭐',
+      'молоко',
       'хлеб',
     ]);
   });

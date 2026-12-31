@@ -61,17 +61,17 @@ interface CoachWeekViewProps {
 }
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: '1px solid rgba(255,255,255,0.10)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
   borderRadius: 16,
   padding: 14,
 };
 
 const ghostBtn: React.CSSProperties = {
   appearance: 'none',
-  border: '1px solid rgba(255,255,255,0.14)',
-  background: 'rgba(255,255,255,0.05)',
-  color: '#fff',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.14))',
+  background: 'var(--surface-2, rgba(255,255,255,0.05))',
+  color: 'var(--ink, #fff)',
   borderRadius: 10,
   padding: '7px 11px',
   minHeight: 44,
@@ -708,7 +708,7 @@ export function CoachWeekView({
     <div data-coach="week" data-week-start={week.weekStart} data-week-offset={String(weekOffset)} style={cardStyle}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 140 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Неделя')}</div>
+          <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink, #fff)' }}>{L('Неделя')}</div>
           <div style={{ fontSize: 11, color: colors.textMuted, fontVariantNumeric: 'tabular-nums' }}>
             {locale === 'en'
               ? `${formatProfileDate(week.weekStart, 'en', { month: 'short', day: 'numeric' })}–${formatProfileDate(week.weekEnd, 'en', { month: 'short', day: 'numeric' })}`
@@ -730,8 +730,8 @@ export function CoachWeekView({
             disabled={busy}
             style={{
               ...ghostBtn,
-              borderColor: reminders.enabled ? withAlpha(ACCENT, '66') : 'rgba(255,255,255,0.14)',
-              background: reminders.enabled ? withAlpha(ACCENT, '18') : 'rgba(255,255,255,0.05)',
+              borderColor: reminders.enabled ? withAlpha(ACCENT, '66') : 'var(--border-subtle, rgba(255,255,255,0.14))',
+              background: reminders.enabled ? withAlpha(ACCENT, '18') : 'var(--surface-2, rgba(255,255,255,0.05))',
               color: reminders.enabled ? ACCENT : '#fff',
               opacity: busy ? 0.6 : 1,
             }}
@@ -856,7 +856,7 @@ export function CoachWeekView({
                 padding: '7px 8px',
                 textAlign: 'left',
                 fontFamily: 'inherit',
-                color: '#fff',
+                color: 'var(--ink, #fff)',
                 cursor: 'pointer',
                 border: `1px solid ${
                   isSelected
@@ -889,7 +889,7 @@ export function CoachWeekView({
                     display: 'block',
                     marginTop: 3,
                     fontSize: 10.5,
-                    color: 'rgba(255,255,255,0.82)',
+                    color: 'var(--ink-dim, rgba(255,255,255,0.82))',
                     lineHeight: 1.35,
                   }}
                 >
@@ -934,11 +934,11 @@ export function CoachWeekView({
             marginTop: 10,
             borderRadius: 12,
             padding: 10,
-            border: '1px solid rgba(255,255,255,0.10)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
             background: 'rgba(255,255,255,0.03)',
           }}
         >
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#fff' }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--ink, #fff)' }}>
             {selectedDay.label}
             {selectedDay.isToday ? pick(locale, ' · сегодня', ' · today') : ''}
           </div>
@@ -962,7 +962,7 @@ export function CoachWeekView({
                     >
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <b style={{ color: '#fff' }}>{t.title}</b>
+                          <b style={{ color: 'var(--ink, #fff)' }}>{t.title}</b>
                           {timeLabel ? ` · ${timeLabel}` : ''}
                           {' · '}
                           {t.done ? L('сделано') : L('открыто')}
@@ -1001,7 +1001,7 @@ export function CoachWeekView({
                               cursor: 'pointer',
                               fontSize: 12,
                               fontWeight: 800,
-                              border: `1px solid ${menuOpen ? withAlpha(ACCENT, '88') : 'rgba(255,255,255,0.12)'}`,
+                              border: `1px solid ${menuOpen ? withAlpha(ACCENT, '88') : 'var(--border-subtle, rgba(255,255,255,0.12))'}`,
                               background: menuOpen ? withAlpha(ACCENT, '22') : 'transparent',
                               color: menuOpen ? '#fff' : colors.textMuted,
                             }}
@@ -1095,7 +1095,7 @@ export function CoachWeekView({
       )}
 
       <div data-coach="week-review" style={{ marginTop: 4 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginTop: 8 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink, #fff)', marginTop: 8 }}>
           {L('Обзор недели')}
           {reviewCount > 0 ? ` · ${reviewCount}` : ''}
         </div>
@@ -1113,7 +1113,7 @@ export function CoachWeekView({
                     onClick={() => onSelectAthlete?.(x.athleteId, x.athleteName)}
                     style={linkBtn}
                   >
-                    <b style={{ color: '#fff' }}>{x.athleteName}</b> —{' '}
+                    <b style={{ color: 'var(--ink, #fff)' }}>{x.athleteName}</b> —{' '}
                     {pick(locale, `${x.done} из ${x.planned}`, `${x.done} of ${x.planned}`)}
                   </button>
                 ))}
@@ -1160,7 +1160,7 @@ export function CoachWeekView({
                     key={`${c.athleteId}:${c.body}`}
                     style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)', lineHeight: 1.45 }}
                   >
-                    <b style={{ color: '#fff' }}>{c.athleteName}:</b> {c.body}
+                    <b style={{ color: 'var(--ink, #fff)' }}>{c.athleteName}:</b> {c.body}
                   </div>
                 ))}
               </WeekNote>

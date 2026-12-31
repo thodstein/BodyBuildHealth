@@ -16064,3 +16064,249 @@ html.app-native .pf-inner .profile-accordion .pf-acc-btn > div > div > span:firs
   font-weight: 600 !important;
   letter-spacing: -0.01em !important;
 }
+
+/* 127.17. Волна 19 / UI-W3a (инкремент 1): hero «Тренировки» и «Планирование» на v2.
+ * Перекрывает legacy APK-правила (navy/blur/!important) — solid surfaces, AA-текст. */
+html.app-native .training-screen .training-hero {
+  background: #090d14 !important;
+  color: #f2f4f8 !important;
+}
+html.app-native .training-screen .training-hero .tp-herobody,
+html.app-native .training-screen .training-hero .training-hero-body {
+  max-height: 100% !important;
+  overflow-y: auto !important;
+  gap: 0 !important;
+  padding: 18px 16px calc(var(--nav-height, 72px) + max(env(safe-area-inset-bottom, 0px), 16px) + 18px) !important;
+}
+html.app-native .training-screen .training-hero .tp-herotitle {
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif) !important;
+  font-size: clamp(30px, 8vw, 40px) !important;
+  font-weight: 600 !important;
+  line-height: 1.05 !important;
+  color: #f6f8fb !important;
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+html.app-native .training-screen .training-hero .tp-herosub {
+  color: rgba(242, 244, 248, 0.8) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+html.app-native .training-screen .training-hero .training-hero-zones {
+  gap: 8px !important;
+  padding-bottom: 0 !important;
+}
+html.app-native .training-screen .training-hero .training-hero-zone {
+  min-height: 68px !important;
+  border-radius: var(--radius-m, 14px) !important;
+  padding: 12px 12px 12px 14px !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(13, 19, 27, 0.86) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-left: 3px solid var(--zone-tone) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3) !important;
+}
+html.app-native .training-screen .training-hero .training-hero-zone:active {
+  transform: scale(0.995) !important;
+}
+html.app-native .training-screen .training-hero .training-hero-zone:focus-visible {
+  outline: 2px solid #9fd8ff !important;
+  outline-offset: 2px !important;
+}
+html.app-native .training-screen .training-hero .tp-hicon {
+  width: 42px !important;
+  height: 42px !important;
+  box-shadow: none !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+html.app-native .training-screen .training-hero .tp-htitle {
+  color: #f6f8fb !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+}
+html.app-native .training-screen .training-hero .tp-hsub {
+  color: rgba(242, 244, 248, 0.76) !important;
+  font-size: 11.5px !important;
+  line-height: 1.42 !important;
+}
+html.app-native .training-screen .training-hero .tp-hchev {
+  width: 34px !important;
+  height: 34px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #f6f8fb !important;
+}
+html.app-native .training-screen .training-hero .training-hero-stats {
+  margin: 0 0 14px !important;
+  display: flex !important;
+  gap: 8px !important;
+}
+html.app-native .training-screen .training-hero .training-hero-stat {
+  flex: 1 !important;
+  min-width: 0 !important;
+  padding: 9px 11px !important;
+  border-radius: 12px !important;
+  background: rgba(13, 19, 27, 0.84) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+html.app-native .training-screen .training-hero .training-hero-stat--wide {
+  flex: 1.35 !important;
+}
+html.app-native .training-screen .training-hero .training-hero-stat-v {
+  color: #f6f8fb !important;
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html.app-native .training-screen .training-hero .training-hero-stat-l {
+  color: rgba(242, 244, 248, 0.78) !important;
+  font-size: 10.5px !important;
+}
+html.app-native .training-screen .training-hero .training-hero-zone:active .tp-hchev,
+html.app-native .training-screen .training-hero .training-hero-zone:active {
+  transition: none !important;
+}
+
+/* Планирование: шапка и карточки без navy/blur, на токенах v2. */
+html.app-native .training-screen .training-planning {
+  top: calc(var(--app-safe-top, 32px) + 56px) !important;
+  background: var(--surface-canvas, #090b0f) !important;
+  color: var(--ink, #f2f4f8) !important;
+}
+html.app-native .training-screen .training-planning .tp-head {
+  min-height: 56px !important;
+  padding: 10px 12px !important;
+  background: var(--surface-1, #12151c) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+}
+html.app-native .training-screen .training-planning .tp-back {
+  min-height: 44px !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+  font-size: 12px !important;
+  background: var(--surface-2, #181c25) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12)) !important;
+  color: var(--ink, #f2f4f8) !important;
+}
+html.app-native .training-screen .training-planning .tp-title-icon {
+  filter: none !important;
+}
+html.app-native .training-screen .training-planning .tp-sub {
+  color: var(--ink-dim, #b9c0cd) !important;
+  font-size: 11px !important;
+}
+html.app-native .training-screen .training-planning .tp-step {
+  box-shadow: none !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: var(--accent-contrast, #06281c) !important;
+  background: var(--accent) !important;
+  border: 1px solid var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+}
+html.app-native .training-screen .training-planning .tp-hint {
+  border-radius: 14px !important;
+  padding: 10px 12px !important;
+  background: var(--surface-1, #12151c) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--elev-1, 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+}
+html.app-native .training-screen .training-planning .tp-hint-icon {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  background: var(--accent-dim, rgba(0, 230, 138, 0.12)) !important;
+  border: 1px solid var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+  color: var(--accent) !important;
+}
+html.app-native .training-screen .training-planning .tp-hint-text {
+  color: var(--ink-dim, #b9c0cd) !important;
+  font-size: 12px !important;
+}
+html.app-native .training-screen .training-planning .tp-hint-text b {
+  color: var(--accent) !important;
+}
+html.app-native .training-screen .training-planning .tp-hint-count {
+  color: var(--ink-dim, #b9c0cd) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+html.app-native .training-screen .training-planning .tp-card {
+  border-radius: var(--radius-m, 14px) !important;
+  padding: 16px 14px 14px !important;
+  min-height: 120px !important;
+  background: var(--surface-1, #12151c) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  border-left: 3px solid var(--tone) !important;
+  box-shadow: var(--elev-1, 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+}
+html.app-native .training-screen .training-planning .tp-card[data-active='true'] {
+  background: var(--surface-2, #181c25) !important;
+  border-color: var(--tone) !important;
+  border-left-color: var(--tone) !important;
+  box-shadow: var(--elev-1, 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+}
+html.app-native .training-screen .training-planning .tp-card:active,
+html.app-native .training-screen .training-planning .tp-card[data-active='false']:active {
+  transform: scale(0.995) !important;
+}
+html.app-native .training-screen .training-planning .tp-icon {
+  box-shadow: none !important;
+  background: var(--surface-2, rgba(255, 255, 255, 0.06)) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.1)) !important;
+  color: var(--tone) !important;
+}
+html.app-native .training-screen .training-planning .tp-card[data-active='true'] .tp-icon {
+  box-shadow: none !important;
+}
+html.app-native .training-screen .training-planning .tp-ttitle {
+  color: var(--ink, #f2f4f8) !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+html.app-native .training-screen .training-planning .tp-meta {
+  color: var(--ink-dim, #b9c0cd) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html.app-native .training-screen .training-planning .tp-badge {
+  box-shadow: none !important;
+  text-transform: none !important;
+  color: var(--tone) !important;
+  background: var(--surface-2, rgba(255, 255, 255, 0.06)) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.12)) !important;
+}
+html.app-native .training-screen .training-planning .tp-desc {
+  color: var(--ink-dim, #b9c0cd) !important;
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+}
+html.app-native .training-screen .training-planning .tp-openlabel {
+  color: var(--tone) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html.app-native .training-screen .training-planning .tp-chev {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 12px !important;
+  background: var(--surface-2, #181c25) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.1)) !important;
+  color: var(--ink-dim, #b9c0cd) !important;
+}
+html.app-native .training-screen .training-planning .tp-card[data-active='true'] .tp-chev {
+  border-color: var(--tone) !important;
+  color: var(--tone) !important;
+  background: var(--surface-2, #181c25) !important;
+}
+html.app-native .training-screen .training-planning .tp-dot {
+  box-shadow: none !important;
+  background: var(--accent) !important;
+}
+html.app-native .training-screen .training-planning .tp-dot--muted {
+  background: var(--border-strong, rgba(255, 255, 255, 0.2)) !important;
+}

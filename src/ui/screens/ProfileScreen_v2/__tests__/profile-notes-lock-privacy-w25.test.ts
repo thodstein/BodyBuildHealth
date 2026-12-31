@@ -59,7 +59,8 @@ describe('заметки под PIN — без утечек', () => {
       notes: [{ id: 'n1', title: 'Секретный заголовок', body: 'секретное тело', dueAt: '2099-01-01', locked: true }],
     });
     expect(items).toHaveLength(1);
-    expect(items[0].title).toContain('Заблокировано');
+    expect(items[0].title).toBe('Заметка: Заблокировано');
+    expect(items[0].title).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(items[0].title).not.toContain('Секретный');
     expect(items[0].body).not.toContain('секрет');
   });
@@ -82,6 +83,7 @@ describe('заметки под PIN — без утечек', () => {
     ).store;
     const snap = notesForWidget(store);
     expect(snap.notes[0].title).toBe('Заблокировано');
+    expect(snap.notes[0].title).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(snap.notes[0].title).not.toContain('Секретный');
     expect(snap.notes[0].files).toBe(0);
     expect(snap.notes[0].total).toBe(0);

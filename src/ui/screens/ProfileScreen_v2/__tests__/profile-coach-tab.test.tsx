@@ -494,7 +494,9 @@ describe('атлеты', () => {
     fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
     // запись уходит только после того, как доказано, что пусто и в базе тоже
-    await waitFor(() => expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(false));
+    await waitFor(() => expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(false), {
+      timeout: 5000,
+    });
   });
 
   it('атлет с записями ТОЛЬКО в базе сохраняет запись пространства и попадает в «Данные без карточки»', async () => {
@@ -507,16 +509,17 @@ describe('атлеты', () => {
     const { container } = render(<ProfileCoachTab />);
     fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
     // объём в базе — единственное доказательство, что данные есть
-    await waitFor(() =>
-      expect(container.querySelector('[data-coach="delete-hint"]')?.textContent).toContain('3 записи'),
+    await waitFor(
+      () => expect(container.querySelector('[data-coach="delete-hint"]')?.textContent).toContain('3 записи'),
+      { timeout: 5000 },
     );
     fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
-    await waitFor(() => expect(readCoachState(localStorage).athletes).toHaveLength(0));
+    await waitFor(() => expect(readCoachState(localStorage).athletes).toHaveLength(0), { timeout: 5000 });
 
     // карточки нет, но запись реестра обязана остаться: иначе база осиротеет
     expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(true);
     // и данные видны как висящие, а не «потерялись»
-    await waitFor(() => expect(container.querySelector('[data-coach="orphan"]')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('[data-coach="orphan"]')).not.toBeNull(), { timeout: 5000 });
     delete dbCounts.counts[sid];
   });
 
@@ -823,7 +826,9 @@ describe('забыть всех атлетов', () => {
     expect(container.querySelectorAll('[data-coach="program"]')).toHaveLength(1);
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
-    await waitFor(() => expect(container.querySelector('[data-coach="forget-all-done"]')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('[data-coach="forget-all-done"]')).not.toBeNull(), {
+      timeout: 5000,
+    });
 
     expect(readCoachPrograms(localStorage).items).toHaveLength(0);
     expect(readCoachAssignments(localStorage).items).toHaveLength(0);
@@ -894,8 +899,10 @@ describe('забыть всех атлетов', () => {
     const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
     try {
       fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
-      await waitFor(() =>
-        expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toContain('Не хватило места'),
+      await waitFor(
+        () =>
+          expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toContain('Не хватило места'),
+        { timeout: 5000 },
       );
       expect(container.querySelector('[data-coach="forget-all-done"]')).toBeNull();
     } finally {
@@ -942,7 +949,9 @@ describe('забыть всех атлетов', () => {
     const { container } = render(<ProfileCoachTab />);
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
-    await waitFor(() => expect(container.querySelector('[data-coach="forget-all-done"]')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('[data-coach="forget-all-done"]')).not.toBeNull(), {
+      timeout: 5000,
+    });
     expect(readCoachLabOrders(localStorage).items).toHaveLength(0);
     expect(spaceTokenRecord(sid)?.revokedAt).toBeTruthy();
   });

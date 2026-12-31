@@ -19,16 +19,28 @@
   (RU и EN) — тосты заметок/планера/тренера/дневников/настроек стали эмодзи-фри.
 - `src/ui/native/widget-sync.ts` и `src/core/notifications.ts`: заголовок заблокированной заметки без `🔒`.
 - Гард `profile-w2b-emoji-free.test.ts` распространён на весь `ProfileScreen_v2` (исключения W2c убраны),
-  разрешённая типографика: стрелки, `♂♀`, `✓ ★ ✗`, чекбоксы `✓/□`.
+  разрешённая типографика: стрелки, `♂♀`, `✓ ★ ✗`, чекбоксы `✓/□`. Вкладка «Покупки» (`ShoppingListPanel.tsx`,
+  вне `ProfileScreen_v2`): звезда важности и иконка списка — `NativeIcon star/cart` (экспортные строки движка
+  shopping-list пока сохраняют `🛒/⭐` — отдельная волна W2d).
+- `CoachReportSheet`/`CoachAssignmentsCard`: primary-ink — `var(--accent-contrast, #04222a)` (в light — белый
+  на AA-градиенте), файлы добавлены в `ACCENT_INK_FILES`; гард `profile-w2c-light-theme.test.ts` проверяет
+  полноту цветовых маппингов §127.17 (25 rgb-групп, web+APK), токен градиента и отсутствие `backdrop-filter`.
 
 ### 1.2. Светлая тема для `.tool-screen` (web + APK light)
 
 - `src/styles.css` §127.17: зеркальный токен-слой для экранов Заметок/Календаря/Тренера — инлайн-белый текст
-  → `--pf-text`, amber → `#8a5a00`, red/light-red → `#b42318`, blue → `#1d4ed8`, pink → `#9d174d`,
-  yellow → `#7a4a00`; первичные кнопки — белый текст на тёмно-зелёном градиенте (`#006b45 → #005a3a`).
+  → `--pf-text`; пастельные акценты W2c (amber/yellow → `#8a5a00`, red/light-red/rose → `#b42318`,
+  blue/sky → `#1d4ed8`, indigo → `#3730a3`, violet → `#5b21b6/#6d28d9`, pink → `#9d174d`,
+  green/mint/emerald → `#0f6a2f`, teal → `#115e59`, orange → `#9a3412`, slate → `#475569`) —
+  покрыты бейджи папок заметок, чипы/подсказки планера, уведомления тренера; первичные кнопки — белый текст
+  на AA-градиенте токена `--accent-gradient` (web light `#006b45→#005a3a`, APK light `#3a7300→#006b45`).
   Селекторы — только `[data-theme='light'] .tool-screen` и `html.app-native[data-apk-theme='light'] .tool-screen`.
 - До слоя QA показывал 12/16/20 находок контраста в светлой теме (notes/calendar/coach на 390 и 1440);
-  после — 0 на всех 12 комбинациях web и 18 комбинациях native.
+  после — 0 на всех 12 комбинациях web и 18 комбинациях native (включая бейджи папок в seed QA).
+- Тёмные оверлеи заметок (просмотр вложения, крестик удаления вложения) используют явный светлый ink
+  `#f8fafc`, а не `var(--text)`, — в light-теме кнопки читаемы. Карточки/инпуты/ghost-кнопки Coach-компонентов
+  (`CoachReportSheet`, `CoachAssignmentsCard`, `CoachWeekView`, `CoachDeviceInviteCard`, `CoachLockSettingsCard`)
+  переведены с полупрозрачных `rgba(255,255,255,…)` на токены `--surface-1/2`, `--border-subtle`, `--ink`.
 
 ### 1.3. Исправленные дефекты
 
@@ -58,13 +70,13 @@
 | Команда | Результат |
 | --- | --- |
 | `npx tsgo --noEmit -p tsconfig.json` | exit 0 |
-| `npx vitest run src/ui/screens/ProfileScreen_v2` | **163 files / 2109 passed** (вкл. новый тест key-warning; 0 падений) |
-| `npx vitest run src/core/__tests__/apk-share-locale-w30.test.ts src/core/__tests__/widget-*.test.ts src/core/__tests__/notifications.test.ts` | 7 files / 331 passed |
+| `npx vitest run src/ui/screens/ProfileScreen_v2` | **164 files / 2114 passed** (вкл. key-warning, `profile-w2c-light-theme`, обновлённые secondary-tokens/coach-report/shopping-list; 0 падений) |
+| `npx vitest run src/core/__tests__/apk-share-locale-w30.test.ts src/core/__tests__/widget-bridge.test.ts src/core/__tests__/widget-sync-tasks.test.ts src/core/__tests__/widget-sync-serial.test.ts src/core/__tests__/widget-workout-integrity.test.ts src/core/__tests__/widget-live-workout.test.ts src/core/__tests__/notifications.test.ts` | 7 files / 331 passed |
 | `design-tokens-v2` + `apk-top-pack` + `profile-token-contrast` | 3 files / 60 passed |
 | `npm run verify:apk-design` | OK |
 | `prettier --check` изменённых файлов и доков | clean |
-| QA W2c web (`.tmp/qa/qa-w2c.mjs`, Vite dev, 3 экрана × 390×844/1440×900 × dark/light, base + scroll) | **24 скриншота, 0 issues, 0 pageErrors, контраст 0**; 4 console — сетевые `ERR_CONNECTION_TIMED_OUT` (внешний синк), React-warning нет |
-| QA W2c native (3 экрана × 2 вьюпорта × dark/amoled/light) | **36 скриншотов, 0 issues, 0 pageErrors, контраст 0**; 4 console — те же сетевые таймауты |
+| QA W2c web (`.tmp/qa/qa-w2c.mjs`, Vite dev, 3 экрана × 390×844/1440×900 × dark/light, seed с заметками/папками/задачами, base + scroll) | **24 скриншота, 0 issues, 0 pageErrors, контраст 0**; 3 console — сетевые `ERR_CONNECTION_TIMED_OUT` (внешний синк), React-warning нет |
+| QA W2c native (3 экрана × 2 вьюпорта × dark/amoled/light) | **36 скриншотов, 0 issues, 0 pageErrors, контраст 0**; 2 console — те же сетевые таймауты |
 | `vite build` | локально Windows — esbuild `fatal error: out of memory` (окружение, 8 ГБ); прод-сборка проверена CI Pipeline на push (Linux) |
 
 ## 3. Осталось / следующие шаги

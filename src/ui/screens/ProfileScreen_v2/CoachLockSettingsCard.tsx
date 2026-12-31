@@ -148,9 +148,9 @@ const inputStyle: React.CSSProperties = {
   padding: '10px 12px',
   // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
   fontSize: 16,
-  color: '#fff',
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  color: 'var(--ink, #fff)',
+  background: 'var(--surface-2, rgba(255,255,255,0.06))',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
   outline: 'none',
   boxSizing: 'border-box',
   letterSpacing: 2,
@@ -166,20 +166,24 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   border:
     tone === 'primary'
       ? '1px solid transparent'
-      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'rgba(255,255,255,0.14)'}`,
+      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-subtle, rgba(255,255,255,0.14))'}`,
   color:
-    tone === 'primary' ? 'var(--accent-contrast, #04222a)' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
+    tone === 'primary'
+      ? 'var(--accent-contrast, #04222a)'
+      : tone === 'danger'
+        ? '#fca5a5'
+        : 'var(--ink-dim, rgba(255,255,255,0.82))',
   background:
     tone === 'primary'
       ? `linear-gradient(135deg, ${ACCENT}, ${withAlpha(ACCENT, 'cc')})`
       : tone === 'danger'
         ? 'rgba(239,68,68,0.14)'
-        : 'rgba(255,255,255,0.05)',
+        : 'var(--surface-2, rgba(255,255,255,0.05))',
 });
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: '1px solid rgba(255,255,255,0.10)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
   borderRadius: 16,
   padding: 14,
 };
@@ -247,7 +251,7 @@ export function CoachLockSettingsCard({
 
   const fieldStyle = (field: 'pin' | 'confirm' | 'off'): React.CSSProperties => ({
     ...inputStyle,
-    borderColor: focusedField === field ? withAlpha(ACCENT, '99') : 'rgba(255,255,255,0.12)',
+    borderColor: focusedField === field ? withAlpha(ACCENT, '99') : 'var(--border-subtle, rgba(255,255,255,0.12))',
     boxShadow: focusedField === field ? `0 0 0 3px ${withAlpha(ACCENT, '22')}` : 'none',
   });
 
@@ -411,7 +415,7 @@ export function CoachLockSettingsCard({
     <div data-coach="lock-card" style={cardStyle}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 140 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>
+          <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink, #fff)' }}>
             {pick(locale, 'Доступ к профилю тренера', 'Coach profile access')}
           </div>
           <div style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
@@ -501,7 +505,7 @@ export function CoachLockSettingsCard({
             minHeight: 44,
             padding: '8px 10px',
             borderRadius: 12,
-            border: `1px solid ${settings.biometry ? withAlpha(ACCENT, '80') : 'rgba(255,255,255,0.12)'}`,
+            border: `1px solid ${settings.biometry ? withAlpha(ACCENT, '80') : 'var(--border-subtle, rgba(255,255,255,0.12))'}`,
             background: settings.biometry ? withAlpha(ACCENT, '22') : 'rgba(255,255,255,0.04)',
             color: 'rgba(255,255,255,0.88)',
             fontSize: 12,

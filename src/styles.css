@@ -11021,10 +11021,740 @@ html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(253, 2
 html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(253, 230, 138'] {
   color: #7a4a00 !important;
 }
-/* Первичные кнопки (.tool-screen): белый текст на тёмно-зелёном градиенте (в light тема
- * подставляла светлый --profile-accent → 4.37); фиксируем AA-фон в обеих платформах. */
+/* Первичные кнопки (.tool-screen): белый текст на AA-градиенте темы (в light
+ * --accent-contrast = #fff, а старый фон давал 4.37 — берём токен --accent-gradient). */
 [data-theme='light'] .tool-screen [style*='color: var(--accent-contrast'],
 html.app-native[data-apk-theme='light'] .tool-screen [style*='color: var(--accent-contrast'] {
   color: #ffffff !important;
-  background: linear-gradient(135deg, #006b45, #005a3a) !important;
+  background: var(--accent-gradient, linear-gradient(135deg, #006b45, #005a3a)) !important;
+}
+/* Пастельные текстовые акценты W2c-экранов (плашки/бейджи/подсказки/папки/уведомления тренера):
+ * в светлой теме переводятся в тёмные AA-оттенки (те же группы — web + APK light). */
+[data-theme='light'] .tool-screen [style^='color: rgb(191, 219, 254)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(191, 219, 254)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(191, 219, 254'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(191, 219, 254'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(191, 219, 254)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(191, 219, 254)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(191, 219, 254'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(191, 219, 254'] {
+  color: #1d4ed8 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(199, 210, 254)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(199, 210, 254)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(199, 210, 254'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(199, 210, 254'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(199, 210, 254)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(199, 210, 254)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(199, 210, 254'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(199, 210, 254'] {
+  color: #3730a3 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(196, 181, 253)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(196, 181, 253)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(196, 181, 253'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(196, 181, 253'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(196, 181, 253)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(196, 181, 253)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(196, 181, 253'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(196, 181, 253'] {
+  color: #5b21b6 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(254, 202, 202)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(254, 202, 202)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(254, 202, 202'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(254, 202, 202'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(254, 202, 202)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(254, 202, 202)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(254, 202, 202'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(254, 202, 202'] {
+  color: #b42318 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(167, 243, 208)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(167, 243, 208)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(167, 243, 208'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(167, 243, 208'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(167, 243, 208)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(167, 243, 208)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(167, 243, 208'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(167, 243, 208'] {
+  color: #0f6a2f !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(187, 247, 208)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(187, 247, 208)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(187, 247, 208'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(187, 247, 208'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(187, 247, 208)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(187, 247, 208)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(187, 247, 208'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(187, 247, 208'] {
+  color: #0f6a2f !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(52, 211, 153)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(52, 211, 153)'],
+[data-theme='light'] .tool-screen [style^='color: rgb(34, 197, 94)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(52, 211, 153)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(52, 211, 153)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(34, 197, 94)'] {
+  color: #0f6a2f !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(74, 222, 128)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(74, 222, 128)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(74, 222, 128'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(74, 222, 128'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(74, 222, 128)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(74, 222, 128)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(74, 222, 128'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(74, 222, 128'] {
+  color: #0f6a2f !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(250, 204, 21)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(250, 204, 21)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(250, 204, 21'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(250, 204, 21'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(250, 204, 21)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(250, 204, 21)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(250, 204, 21'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(250, 204, 21'] {
+  color: #8a5a00 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(251, 191, 36)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(251, 191, 36)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(251, 191, 36'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(251, 191, 36'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(251, 191, 36)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(251, 191, 36)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(251, 191, 36'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(251, 191, 36'] {
+  color: #8a5a00 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(244, 114, 182)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(244, 114, 182)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(244, 114, 182'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(244, 114, 182'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(244, 114, 182)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(244, 114, 182)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(244, 114, 182'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(244, 114, 182'] {
+  color: #9d174d !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(45, 212, 191)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(45, 212, 191)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(45, 212, 191'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(45, 212, 191'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(45, 212, 191)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(45, 212, 191)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(45, 212, 191'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(45, 212, 191'] {
+  color: #115e59 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(251, 146, 60)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(251, 146, 60)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(251, 146, 60'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(251, 146, 60'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(251, 146, 60)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(251, 146, 60)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(251, 146, 60'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(251, 146, 60'] {
+  color: #9a3412 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(148, 163, 184)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(148, 163, 184)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(148, 163, 184'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(148, 163, 184'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(148, 163, 184)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(148, 163, 184)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(148, 163, 184'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(148, 163, 184'] {
+  color: #475569 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(248, 113, 113)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(248, 113, 113)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(248, 113, 113'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(248, 113, 113'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(248, 113, 113)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(248, 113, 113)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(248, 113, 113'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(248, 113, 113'] {
+  color: #b42318 !important;
+}
+[data-theme='light'] .tool-screen [style^='color: rgb(167, 139, 250)'],
+[data-theme='light'] .tool-screen [style*='; color: rgb(167, 139, 250)'],
+[data-theme='light'] .tool-screen [style^='color: rgba(167, 139, 250'],
+[data-theme='light'] .tool-screen [style*='; color: rgba(167, 139, 250'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgb(167, 139, 250)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgb(167, 139, 250)'],
+html.app-native[data-apk-theme='light'] .tool-screen [style^='color: rgba(167, 139, 250'],
+html.app-native[data-apk-theme='light'] .tool-screen [style*='; color: rgba(167, 139, 250'] {
+  color: #6d28d9 !important;
+}
+
+/* 127.18. Волна 19 / UI-W3a (инкремент 1): hero «Тренировки» (5 зон) и окно «Планирование» на v2.
+ * Только токены/классы; hero — тёмная обложка в любой теме (как .lx-home), контент — solid surfaces. */
+.training-screen .training-hero {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: #090d14;
+  color: #f2f4f8;
+  overflow: hidden;
+}
+.training-screen .training-hero .training-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  opacity: 0.55;
+}
+.training-screen .training-hero .training-hero-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(7, 11, 16, 0.42) 0%, rgba(7, 11, 16, 0.82) 46%, #090d14 100%);
+}
+.training-screen .training-hero .tp-herobody,
+.training-screen .training-hero .training-hero-body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px 16px calc(var(--nav-height, 72px) + env(safe-area-inset-bottom, 0px) + 18px);
+  overflow-y: auto;
+  max-height: 100%;
+}
+.training-screen .training-hero .training-hero-kicker {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(242, 244, 248, 0.78);
+}
+.training-screen .training-hero .tp-herotitle {
+  margin: 0 0 6px;
+  color: #f6f8fb;
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif);
+  font-size: clamp(32px, 8.5vw, 44px);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+.training-screen .training-hero .tp-herosub {
+  margin: 0 0 16px;
+  max-width: 36em;
+  color: rgba(242, 244, 248, 0.8);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.training-screen .training-hero .training-hero-stats {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.training-screen .training-hero .training-hero-stat {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(13, 19, 27, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.training-screen .training-hero .training-hero-stat--wide {
+  flex: 1.35;
+}
+.training-screen .training-hero .training-hero-stat-v {
+  color: #f6f8fb;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.training-screen .training-hero .training-hero-stat-l {
+  color: rgba(242, 244, 248, 0.78);
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.training-screen .training-hero .training-hero-zones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.training-screen .training-hero .training-hero-zone {
+  --zone-tone: #34d399;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--radius-m, 14px);
+  cursor: pointer;
+  text-align: left;
+  color: #f2f4f8;
+  background: rgba(13, 19, 27, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid var(--zone-tone);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.16s ease;
+}
+.training-screen .training-hero .training-hero-zone[data-zone='planner'] {
+  --zone-tone: #34d399;
+}
+.training-screen .training-hero .training-hero-zone[data-zone='training'] {
+  --zone-tone: #4ade80;
+}
+.training-screen .training-hero .training-hero-zone[data-zone='diary'] {
+  --zone-tone: #c4b5fd;
+}
+.training-screen .training-hero .training-hero-zone[data-zone='calculators'] {
+  --zone-tone: #93c5fd;
+}
+.training-screen .training-hero .training-hero-zone[data-zone='library'] {
+  --zone-tone: #fcd34d;
+}
+.training-screen .training-hero .training-hero-zone:hover {
+  background: rgba(20, 28, 38, 0.94);
+  border-color: rgba(255, 255, 255, 0.22);
+  border-left-color: var(--zone-tone);
+}
+.training-screen .training-hero .training-hero-zone:active {
+  transform: scale(0.995);
+}
+.training-screen .training-hero .training-hero-zone:focus-visible {
+  outline: 2px solid #9fd8ff;
+  outline-offset: 2px;
+}
+.training-screen .training-hero .tp-hicon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--zone-tone);
+}
+.training-screen .training-hero .tp-hbody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.training-screen .training-hero .tp-htitle {
+  color: #f6f8fb;
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.training-screen .training-hero .tp-hsub {
+  color: rgba(242, 244, 248, 0.76);
+  font-size: 11.5px;
+  line-height: 1.42;
+}
+.training-screen .training-hero .tp-hchev {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f6f8fb;
+}
+@media (prefers-reduced-motion: reduce) {
+  .training-screen .training-hero .training-hero-zone {
+    transition: none;
+  }
+  .training-screen .training-hero .training-hero-zone:active {
+    transform: none;
+  }
+}
+
+/* Окно «Планирование»: выбор конструктора (7 карточек) — v2-поверхности и AA-текст. */
+.training-screen .training-planning {
+  position: fixed;
+  inset: 0;
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--surface-canvas, #090b0f);
+  color: var(--ink, #f2f4f8);
+}
+.training-screen .training-planning .tp-head {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: calc(var(--tg-safe-top, 0px) + 10px) 12px 10px 12px;
+  background: var(--surface-1, #12151c);
+  border-bottom: 1px solid var(--rule, rgba(255, 255, 255, 0.08));
+}
+.training-screen .training-planning .tp-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  background: var(--surface-2, #181c25);
+  color: var(--ink, #f2f4f8);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.training-screen .training-planning .tp-back:active {
+  transform: scale(0.97);
+}
+.training-screen .training-planning .tp-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.training-screen .training-planning .tp-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  color: var(--ink, #f2f4f8);
+}
+.training-screen .training-planning .tp-title-icon {
+  display: inline-flex;
+  color: var(--accent, #00e68a);
+}
+.training-screen .training-planning .tp-sub {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink-dim, #b9c0cd);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.training-screen .training-planning .tp-step {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-contrast, #06281c);
+  background: var(--accent, #00e68a);
+  border: 1px solid var(--accent-line, rgba(0, 230, 138, 0.45));
+}
+.training-screen .training-planning .tp-body {
+  padding: 16px 14px calc(var(--nav-height, 72px) + env(safe-area-inset-bottom, 0px) + 28px);
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.training-screen .training-planning .tp-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  min-height: 48px;
+  border-radius: 14px;
+  background: var(--surface-1, #12151c);
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08));
+}
+.training-screen .training-planning .tp-hint-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--accent-dim, rgba(0, 230, 138, 0.12));
+  border: 1px solid var(--accent-line, rgba(0, 230, 138, 0.45));
+  color: var(--accent, #00e68a);
+}
+.training-screen .training-planning .tp-hint-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-dim, #b9c0cd);
+}
+.training-screen .training-planning .tp-hint-text b {
+  color: var(--accent, #00e68a);
+  font-weight: 800;
+}
+.training-screen .training-planning .tp-hint-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-dim, #b9c0cd);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.training-screen .training-planning .tp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.training-screen .training-planning .tp-card {
+  --tone: var(--info, #5aa9ff);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 14px 14px;
+  min-height: 120px;
+  border-radius: var(--radius-m, 14px);
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  color: var(--ink, #f2f4f8);
+  background: var(--surface-1, #12151c);
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08));
+  border-left: 3px solid var(--tone);
+  box-shadow: var(--elev-1, 0 8px 24px rgba(0, 0, 0, 0.28));
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.training-screen .training-planning .tp-card[data-track='pl'],
+.training-screen .training-planning .tp-card[data-track='combat'] {
+  --tone: #c084fc;
+}
+.training-screen .training-planning .tp-card[data-track='bb'],
+.training-screen .training-planning .tp-card[data-track='arm'] {
+  --tone: #34d399;
+}
+.training-screen .training-planning .tp-card[data-track='manual'] {
+  --tone: #60a5fa;
+}
+.training-screen .training-planning .tp-card[data-track='cardio'] {
+  --tone: #f87171;
+}
+.training-screen .training-planning .tp-card[data-track='strength'] {
+  --tone: #fbbf24;
+}
+.training-screen .training-planning .tp-card:hover {
+  border-color: var(--tone);
+  border-left-color: var(--tone);
+}
+.training-screen .training-planning .tp-card:active {
+  transform: scale(0.995);
+}
+.training-screen .training-planning .tp-card:focus-visible {
+  outline: 2px solid #9fd8ff;
+  outline-offset: 2px;
+}
+.training-screen .training-planning .tp-card[data-active='true'] {
+  background: var(--surface-2, #181c25);
+  border-color: var(--tone);
+  border-left-color: var(--tone);
+}
+.training-screen .training-planning .tp-topglow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: transparent;
+}
+.training-screen .training-planning .tp-card[data-active='true'] .tp-topglow {
+  background: var(--tone);
+}
+.training-screen .training-planning .tp-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.training-screen .training-planning .tp-row .tp-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.training-screen .training-planning .tp-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.1));
+  color: var(--tone);
+}
+.training-screen .training-planning .tp-ttitle {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.15px;
+  color: var(--ink, #f2f4f8);
+}
+.training-screen .training-planning .tp-meta {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+  color: var(--ink-dim, #b9c0cd);
+}
+.training-screen .training-planning .tp-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--tone);
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.12));
+}
+.training-screen .training-planning .tp-desc {
+  position: relative;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-dim, #b9c0cd);
+  min-height: 36px;
+}
+.training-screen .training-planning .tp-openrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+.training-screen .training-planning .tp-openlabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--tone);
+}
+.training-screen .training-planning .tp-chev {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--surface-2, #181c25);
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.1));
+  color: var(--ink-dim, #b9c0cd);
+}
+.training-screen .training-planning .tp-card[data-active='true'] .tp-chev {
+  border-color: var(--tone);
+  color: var(--tone);
+}
+.training-screen .training-planning .tp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-dim, #b9c0cd);
+  text-align: center;
+}
+.training-screen .training-planning .tp-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--accent, #00e68a);
+}
+.training-screen .training-planning .tp-dot--muted {
+  background: var(--rule-strong, var(--border-strong, rgba(255, 255, 255, 0.2)));
+}
+@media (prefers-reduced-motion: reduce) {
+  .training-screen .training-planning .tp-card,
+  .training-screen .training-planning .tp-back {
+    transition: none;
+  }
+  .training-screen .training-planning .tp-card:active,
+  .training-screen .training-planning .tp-back:active {
+    transform: none;
+  }
+}
+/* Светлая тема (web/TG и APK light): тёмные AA-оттенки тонов карточек. */
+[data-theme='light'] .training-screen .training-planning .tp-card[data-track='pl'],
+[data-theme='light'] .training-screen .training-planning .tp-card[data-track='combat'],
+html.app-native[data-apk-theme='light'] .training-screen .training-planning .tp-card[data-track='pl'],
+html.app-native[data-apk-theme='light'] .training-screen .training-planning .tp-card[data-track='combat'] {
+  --tone: #6d28d9;
+}
+[data-theme='light'] .training-screen .training-planning .tp-card[data-track='bb'],
+[data-theme='light'] .training-screen .training-planning .tp-card[data-track='arm'],
+html.app-native[data-apk-theme='light'] .training-screen .training-planning .tp-card[data-track='bb'],
+html.app-native[data-apk-theme='light'] .training-screen .training-planning .tp-card[data-track='arm'] {
+  --tone: #0f6a2f;
+}
+[data-theme='light'] .training-screen .training-planning .tp-card[data-track='manual'],
+html.app-native[data-apk-theme='light'] .training-screen .training-planning .tp-card[data-track='manual'] {
+  --tone: #1d4ed8;
+}
+[data-theme='light'] .training-screen .training-planning .tp-card[data-track='cardio'],
+html.app-native[data-apk-theme='light'] .training-screen .training-planning .tp-card[data-track='cardio'] {
+  --tone: #b42318;
+}
+[data-theme='light'] .training-screen .training-planning .tp-card[data-track='strength'],
+html.app-native[data-apk-theme='light'] .training-screen .training-planning .tp-card[data-track='strength'] {
+  --tone: #8a5a00;
 }
