@@ -10773,3 +10773,167 @@ html:not(.app-native):not(.app-desktop) .training-constructor {
     left: var(--lx-rail-w, 252px) !important;
   }
 }
+
+/* 127.16.5. Волна 18 / UI-W2b (продолжение): вкладки Профиля (Пользователь · Дневники · Отчёты · Настройки).
+ * Светлая тема web/TG: инлайн-белый текст и легаси-цвета внутри .pf-inner перекрываются
+ * токенами (зеркало тёмного GRAY-TEXT→WHITE слоя); заголовки аккордеонов — сериф v2.
+ * Селекторы с `; color:`/`^color:` матчат только объявления color (не border-color). */
+[data-theme='light'] .pf-inner [style^='color: rgb(255, 255, 255'],
+[data-theme='light'] .pf-inner [style*='; color: rgb(255, 255, 255'],
+[data-theme='light'] .pf-inner [style^='color: rgba(255, 255, 255'],
+[data-theme='light'] .pf-inner [style*='; color: rgba(255, 255, 255'] {
+  color: var(--pf-text, #1d1d1f) !important;
+}
+[data-theme='light'] .pf-inner [style^='color: rgb(239, 68, 68'],
+[data-theme='light'] .pf-inner [style*='; color: rgb(239, 68, 68'],
+[data-theme='light'] .pf-inner [style^='color: rgba(239, 68, 68'],
+[data-theme='light'] .pf-inner [style*='; color: rgba(239, 68, 68'] {
+  color: var(--danger, #b42318) !important;
+}
+[data-theme='light'] .pf-inner [style^='color: rgb(0, 107, 69'],
+[data-theme='light'] .pf-inner [style*='; color: rgb(0, 107, 69'],
+[data-theme='light'] .pf-inner [style^='color: rgba(0, 107, 69'],
+[data-theme='light'] .pf-inner [style*='; color: rgba(0, 107, 69'] {
+  color: var(--profile-accent, #006b45) !important;
+}
+.pf-inner .profile-accordion .pf-acc-btn > div > div > span:first-child {
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif);
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+}
+/* Семантические инлайн-цвета легаси-диарей (светлая тема): те же оттенки, но AA на светлых тонах. */
+[data-theme='light'] .pf-inner [style^='color: rgb(167, 139, 250)'],
+[data-theme='light'] .pf-inner [style*='; color: rgb(167, 139, 250)'],
+[data-theme='light'] .pf-inner [style^='color: rgba(167, 139, 250'],
+[data-theme='light'] .pf-inner [style*='; color: rgba(167, 139, 250'] {
+  color: #6d28d9 !important;
+}
+[data-theme='light'] .pf-inner [style^='color: rgb(245, 158, 11)'],
+[data-theme='light'] .pf-inner [style*='; color: rgb(245, 158, 11)'],
+[data-theme='light'] .pf-inner [style^='color: rgba(245, 158, 11'],
+[data-theme='light'] .pf-inner [style*='; color: rgba(245, 158, 11'] {
+  color: #8a5a00 !important;
+}
+[data-theme='light'] .pf-inner [style^='color: rgb(236, 72, 153)'],
+[data-theme='light'] .pf-inner [style*='; color: rgb(236, 72, 153)'],
+[data-theme='light'] .pf-inner [style^='color: rgba(236, 72, 153'],
+[data-theme='light'] .pf-inner [style*='; color: rgba(236, 72, 153'] {
+  color: #be185d !important;
+}
+[data-theme='light'] .pf-inner [style^='color: rgb(59, 130, 246)'],
+[data-theme='light'] .pf-inner [style*='; color: rgb(59, 130, 246)'],
+[data-theme='light'] .pf-inner [style^='color: rgba(59, 130, 246'],
+[data-theme='light'] .pf-inner [style*='; color: rgba(59, 130, 246'] {
+  color: #1d4ed8 !important;
+}
+[data-theme='light'] .pf-inner [style^='color: rgb(52, 211, 153)'],
+[data-theme='light'] .pf-inner [style*='; color: rgb(52, 211, 153)'],
+[data-theme='light'] .pf-inner [style^='color: rgb(34, 197, 94)'],
+[data-theme='light'] .pf-inner [style*='; color: rgb(34, 197, 94)'] {
+  color: #137a38 !important;
+}
+/* Pseudo-accent с альфой (PopupValueEditor label) → сплошной токен. */
+[data-theme='light'] .pf-inner [style^='color: rgba(var(--profile-accent-rgb'],
+[data-theme='light'] .pf-inner [style*='; color: rgba(var(--profile-accent-rgb'] {
+  color: var(--profile-accent, #006b45) !important;
+}
+/* Отчёты: кнопки экспорта — контрастные фоны с белым текстом (обе темы; light — AA). */
+.pf-inner .rep-screen [style*='background: rgb(139, 92, 246)'] {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+}
+[data-theme='light'] .pf-inner .rep-screen [style*='background: rgb(139, 92, 246)'] {
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+}
+.pf-inner .rep-screen [style*='background: rgb(59, 130, 246)'] {
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+[data-theme='light'] .pf-inner .rep-screen [style*='background: rgb(59, 130, 246)'] {
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+/* Красный акцент на тёмной теме (4.19 → 6.25 у кнопки «+ Добавить первую запись»). */
+html:not([data-theme='light']) .pf-inner .diary-card-add[style*='color: rgb(239, 68, 68)'] {
+  color: #ff7a7a !important;
+}
+/* Розовый акцент на тёмной теме (4.4 → 6.8 у той же кнопки в «Здоровье»/«Симптомах»/«Акне»). */
+html:not([data-theme='light']) .pf-inner .diary-card-add[style*='color: rgb(236, 72, 153)'],
+html.app-native:not([data-apk-theme='light']) .pf-inner .diary-card-add[style*='color: rgb(236, 72, 153)'] {
+  color: #ff85b3 !important;
+}
+
+/* 127.16.6. Волна 18 / UI-W2b (продолжение) (APK, светлая тема): перенесено из styles-native.css —
+ * селекторы-атрибуты с запятыми (rgb(255, 255, 255) и т.п.) ломают построчный guard
+ * apk-top-pack (split по запятой), поэтому слой живёт в styles.css с префиксом html.app-native. */
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgb(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgb(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgba(255, 255, 255'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgba(255, 255, 255'] {
+  color: var(--pf-text, #0b1526) !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgb(239, 68, 68'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgb(239, 68, 68'],
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgba(239, 68, 68'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgba(239, 68, 68'] {
+  color: var(--danger, #b42318) !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgb(58, 115, 0'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgb(58, 115, 0'],
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgba(58, 115, 0'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgba(58, 115, 0'] {
+  color: #2f5a00 !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgba(var(--profile-accent-rgb'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgba(var(--profile-accent-rgb'] {
+  color: #2f5a00 !important;
+}
+/* Акцентный текст var(--profile-accent, …) на подкрашенных плашках APK light: #3a7300 давал 4.41,
+ * #2f5a00 — 6.19 на плашке и 7.79 на светлой поверхности (тот же оттенок). */
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: var(--profile-accent'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: var(--profile-accent'] {
+  color: #2f5a00 !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgb(167, 139, 250)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgb(167, 139, 250)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgba(167, 139, 250'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgba(167, 139, 250'] {
+  color: #6d28d9 !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgba(245, 158, 11'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgba(245, 158, 11'] {
+  color: #8a5a00 !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgb(236, 72, 153)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgb(236, 72, 153)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgba(236, 72, 153'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgba(236, 72, 153'] {
+  color: #be185d !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgba(59, 130, 246'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgba(59, 130, 246'] {
+  color: #1d4ed8 !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgb(52, 211, 153)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgb(52, 211, 153)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style^='color: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .pf-inner [style*='; color: rgb(34, 197, 94)'] {
+  color: #137a38 !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner .rep-screen [style*='background: rgb(139, 92, 246)'] {
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner .rep-screen [style*='background: rgb(59, 130, 246)'] {
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+html.app-native:not([data-apk-theme='light']) .pf-inner .diary-card-add[style*='color: rgb(239, 68, 68)'] {
+  color: #ff7a7a !important;
+}

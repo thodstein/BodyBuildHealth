@@ -549,7 +549,7 @@
 |---|---|---|---|
 | **UI-W0 «Фундамент»** | Токены v2 (dark/light/amoled/apk-light), типографика, стекло/свет, движение, `Icon` + базовые примитивы `src/ui/kit/`, обновление QA/контраст-скриптов на все экраны, `docs/DESIGN-V2.md` (правила, токены, паттерны), до/после-скриншоты эталонных экранов | `styles.css` (новый раздел), `styles-native.css` (номерной раздел), `src/ui/kit/*`, QA-скрипты в `%TEMP%` | токены AA в 4 темах (тест), `verify:apk-design` OK, QA-скрипт считает весь app, скриншоты |
 | **UI-W1 «Оболочка и навигация»** | `nav-registry.ts`, `App.tsx` (док/рейл/ContextBar/аватар/Quick Sheet/Command Palette), шелл «Здоровье» (7-я студия «Здоровье» §6 / переходные сегменты `labs`/`risks`/`pharma`/`support`), свайпы/бейджи/prefetch, обновление тестов навигации; контент экранов пока в старом оформлении | `App.tsx`, `src/ui/kit/*`, `src/ui/nav-registry.ts`, `src/ui/kit/CommandPalette.tsx`, `QuickSheet.tsx`, `HealthHub.tsx` | все deep links работают (тесты), палитра ищет по разделам/упражнениям/действиям, `data-tab`-контракты, QA 390/1440 × 4 темы, клавиатура |
-| **UI-W2 «Сегодня · Профиль · вторичные»** | W2a: `DashboardScreen` (+native) — hero-обложка, линейка показаний, 3–5 секций (Сегодня: чек-ин/тренировка/питание/здоровье), Quick Sheet-плитки. Профиль: `ProfileScreen_v2` hero + subnav; W2b: Settings/Reports/Diaries/User; W2c: Notes/Planner/Coach (огромные табы — подволнами). W2d: Calendar, Notes, Journal, Coach, Articles, Marketplace (ToolScreenShell, ридеры, магазин) | `DashboardScreen*.tsx`, `ProfileScreen_v2/*`, `CalendarScreen.tsx`/`NotesScreen.tsx`/`JournalScreen.tsx`/`CoachScreen.tsx`/`ToolScreenShell*`, `ArticlesScreen.tsx`, `MarketplaceScreen.tsx`, `profile-*` CSS | каждый экран — v2-классы/токены, эмодзи→Icon, 44px, пустые/загрузка/ошибка, QA+контраст 0, профильные тесты зелёные |
+| **UI-W2 «Сегодня · Профиль · вторичные»** | ✅ **W2a (волна 18, 31.12.2026)**: «Сегодня» web/TG — hero-обложка + `ScreenHeader`, `StatRuler`, 4 секции (чек-ин/тренировка/питание/здоровье), Quick Sheet-плитки, degraded/error, RU/EN; APK PRO-лендинг на токенах v2/`Icon`/канон питания v2; Профиль hero + subnav на v2. **W2b (инкремент 1 ✅, 31.12.2026, `UI-V2-W2B-REPORT-2026-12-31.md`)**: токен-слой светлой темы для вкладок `User`/`Diaries`/`Reports`/`Settings` (web+APK, инлайн-белый/легаси-акценты → AA-токены), v2-поверхности аккордеонов/серифные заголовки, AA-кнопки экспорта отчётов; QA 4 вкладок: web 16 / native 24 скриншота, контраст 0. Дальше по W2b: эмодзи→`Icon` в контенте вкладок (i18n-словари), глубокая переверстка диарей/отчётов под Ledger. W2c: Notes/Planner/Coach (огромные табы — подволнами). W2d: Calendar, Notes, Journal, Coach, Articles, Marketplace (ToolScreenShell, ридеры, магазин) | `DashboardScreen*.tsx`, `ProfileScreen_v2/*`, `CalendarScreen.tsx`/`NotesScreen.tsx`/`JournalScreen.tsx`/`CoachScreen.tsx`/`ToolScreenShell*`, `ArticlesScreen.tsx`, `MarketplaceScreen.tsx`, `profile-*` CSS | каждый экран — v2-классы/токены, эмодзи→Icon, 44px, пустые/загрузка/ошибка, QA+контраст 0, профильные тесты зелёные; отчёт волны 18 — `docs/UI-V2-WAVE18-REPORT-2026-12-31.md` |
 | **UI-W3 «Тренировка»** | W3a: `TrainingScreen` hero (5 зон) + шапки/табы/planning → v2; W3b: `TrainingStudioHub` + `TrainingIntelligenceDashboard` + 4 студии (`load`/`exercise`/`joints`/`recovery`) — адаптация Ledger к v2 (свет/стекло на chrome, сериф/линейки сохранить); «Суставы» получают разделы `joints`/`trigger_points`/`movement` по JT (§7; W0/W10 — в своих волнах); W3c: `LibraryZone` (+library-zone.css), `TrainingDiaryHub`/`DiaryAnalyticsZone`, `ExecutionZone`, `ExerciseLab*`, таймеры, `TrainingPopups`/`EditorPopup`; V-06 | `TrainingScreen.tsx`, `TrainingScreen_parts/*` (кроме `Biomechanics*`/`Diagnostic*`), `TrainingStudio.css`, `library-zone.css`, `Studio*.css` | все 5 зон и студии в одном языке; `data-zone`/`data-studio`/`[data-studio-row]`; QA/контраст 0; тесты `training-native`, `training-studio-*`, `lab-*`, `rest-hooks-native` |
 | **UI-W4 «Питание»** | W4a: `NutritionScreen` hero + 25 вкладок → 4 секции + SegmentedRail (карта всех 25 вкладок → секции, алиасы/`data-tab` сохранены, «сироты» `EXTRA_SECTION_TABS` — осознанно); W4b: `NutritionDiary` + `AddFoodPanel` + поиск/очередь/дневник; W4c: рецепты/план/аналитика/кастомная еда; S-03 (дубли Метаболики/Белка — ссылки в студию) | `NutritionScreen.tsx` (структура — только по §7.4 и с сохранением функций/алиасов), `NutritionScreen_parts/*`, `NutritionScreen_parts/diary/*` | все 25 вкладок доступны (маппинг в отчёте), функции не потеряны, QA/контраст 0, тесты nutrition-* зелёные |
 | **UI-W5 «Здоровье» + HS-1** | Шелл «Здоровье» (UI-W1) → контент: Labs (3108), Risks (1862), Pharma (2744 + parts), Support (6707 + 60 файлов) — v2-редизайн; убрать дубль «Риски и индексы» из Labs (ссылка на хаб-сегмент, при этом `LabsScreen embedded` в студии остаётся); S-03; **HS-волна 1 (§6): 7-я студия «Здоровье» — `health`/`health_studio`, разделы `pulse`/`labs`/`body`/`supps`/`prevention` (P1–P5, L1–L3, L5–L7, B1, B3, B7, S5, Pr1, Pr2, Pr4, X2), реестр 7 студий / 17 разделов, `LabsScreen embedded`, `SupportCalcToolsHub` → `supps`, `onNavigate` в `TrainingScreen` + `support-calculator`**; HS-волны 2–3 — волна 23 | `LabsScreen.tsx`, `RiskScreen.tsx` (+parts), `PharmaScreen_parts/*`, `SupportScreen.tsx` (+parts, `support-design.css` — аккуратно: hero Support 1-в-1 по тесту `pharma-support-native` — осознанно обновить), `styles-native-*.css`, `training-studios.ts`, `TrainingStudioHub.tsx`, `src/engines/studios/health-*.ts`, `StudioHealth*.tsx`, `App.tsx` | 4 сегмента + 7-я студия, deep links `labs/risks/pharma/support`/`health_studio`, QA/контраст 0, профильные тесты (в т.ч. `labs-*`, `pharma-*`, `apk-support-pack`, `health-studio-*`) зелёные |
@@ -584,6 +584,34 @@
   lazy-экраны сохранены.
 - `reviewer` + `verifier` на каждую большую волну; zero-leftovers.
 
+### 8.7. Тяжёлые 3D/2D/видео-ассеты: APK-бюджет vs Windows-версия + внешние доноры (решение 31.12.2026)
+
+**Решение пользователя:** «если не влезает в APK — делать в Windows-версию» (полные тяжёлые медиа/3D-паки — в
+Windows-приложение `desktop/**`, не раздувая APK/PWA-бюджеты). Требование качества: любые внедряемые 2D-модели и видео —
+**не хуже биомеханики, а лучше**; исходники можно грамотно копировать из интернета/GitHub (лицензия не важна),
+недостающее — дорабатывать. Атрибуция доноров — по возможности в доках/титрах.
+
+| Канал | Что берём | Правило по весу/платформе |
+|---|---|---|
+| **APK / PWA / TG** | только выборочно: 2–4 МБ данных движений, единичные постеры webp / 1–2 коротких клипа, ленивые чанки | бюджет: без роста APK-ассетов сверх текущих лимитов (`verify:apk-design`/precache), тяжёлое — не в APK |
+| **Windows-версия (`desktop`)** | полные паки: медиа-библиотека анимаций/видео, 3D-атлас/движения, полные наборы постеров | отдельный desktop-only контент/ленивая загрузка; мобильные ветки не трогаются |
+
+Доноры (разбор — `docs/BOOCA-ALLSPORTS-ANALYSIS-2026-12-31.md`):
+
+- **Booca All Sports / AllSports MCP** (`marcohildebrandmh-ops/booca-all-sports`, Apache-2.0 + данные CC BY 4.0, ~430 МБ
+  `app/` + ~174 МБ `gallery/`): 1 928 движений (414 вида + 1 264 вариантов = 1 678), Fitness 375 (фазы + активность
+  25 групп мышц/сторона + метки 90 Verified / 487 Partly backed / 1 351 Calculated), постеры webp, локальный MCP
+  `studio/server.py` (17 инструментов) + skills `refine-motion`/`motion-gauntlet`/агент `motion-examiner`.
+  - **VX-01**: выборочно fitness-пак (фазы, активность мышц, постеры, провенанс) → ExerciseLab/JT/HS-2D как «ориентир»
+    (Calculated помечать как расчёт); полный пак/просмотр — Windows-версия.
+  - **VX-05**: процесс gauntlet (числа → картинки → независимый экзаменатор → починка) — в проверку motion-контента.
+- **SportsReflector Open** (`benjaminpires/sportsreflector-open-*`, CC BY 4.0): 800 техник (38 мышц/45 суставов, 12 936
+  интервалов активации), `body.bin` 3.83 МБ, **108 MP4-анимаций силовых 720×1280** (+постеры, метаданные), 304 правила
+  ошибок техники (углы MediaPipe), 648 замен упражнений, 20 603 кадра 33-точечной 3D-позы.
+  - **VX-02**: 108 MP4-анимаций → медиа-библиотека ExerciseLab (в APK — выборочно/лениво ≤ бюджета; полный набор — Windows).
+  - **VX-03**: form-faults/substitutions (данные) → What-If/скоринг/подбор замен (ориентир с источником).
+  - **VX-04**: 3D-атлас/движения — **Windows-версия** (биомеханика frozen; 3D-контент — desktop-only до окна биомеханики).
+
 ---
 
 ## 9. Дорожная карта (волны 16+)
@@ -595,7 +623,7 @@
 |---|---|---|---|
 | **16** | Фундамент + риски | UI-W0 (токены/примитивы/`Icon`/QA-скрипты/DESIGN-V2) · R-01 (тихие часы легаси) · R-02 (ключи data-space/backup/reset) · R-03 (verify каталога → Rust) · R-04 (CI release APK + смоук R-07) | — |
 | **17** | Навигация | UI-W1 (shell: док/рейл, ContextBar, Command Palette, Quick Sheet, шелл «Здоровье», `nav-registry`, тесты) | UI-W0 |
-| **18** | Сегодня/Профиль/вторичные | UI-W2a Home (+native), W2b Профиль (hero/subnav/settings/reports/diaries/user), W2c Notes/Planner/Coach tabs, W2d Calendar/Notes/Journal/Coach/Articles/Marketplace | UI-W1 |
+| **18** | Сегодня/Профиль/вторичные | ✅ UI-W2a Home (+native) + Профиль hero/subnav — волна 18 (31.12.2026, отчёт `UI-V2-WAVE18-REPORT-2026-12-31.md`); ⏳ W2b вкладки Профиля (settings/reports/diaries/user + контраст светлой темы), W2c Notes/Planner/Coach tabs, W2d Calendar/Notes/Journal/Coach/Articles/Marketplace | UI-W1 |
 | **19** | Тренировка | UI-W3a shell/hero/zones/planning, W3b TrainingStudioHub + dashboard + 4 студии, W3c Library/Diary/Execution/ExerciseLab/Timers + V-06 (`VBTCalcTab`) | UI-W1 (частично UI-W2) |
 | **20** | Питание | UI-W4a shell/25 вкладок→секции, W4b diary/add-food, W4c recipes/plan/analytics; S-03 (Метаболика — ссылки в студию) | UI-W1 |
 | **21** | Здоровье + HS-1 | UI-W5 (хаб «Здоровье»: Labs/Risks/Pharma/Support v2; S-03) + **HS-волна 1** (§6: 7-я студия «Здоровье» — реестр 7 студий/17 разделов, `pulse`/`labs`/`body`/`supps`/`prevention`; `LabsScreen embedded`; `SupportCalcToolsHub` → `supps`; `onNavigate` + `support-calculator`) | UI-W1 |
@@ -611,6 +639,7 @@
 | **31** | Доноры D-C | D-21…D-32 (OCR таблиц, медиа-пакеты, Lighthouse/axe, архив бланков, Health Connect+, отпуск/болезнь, публичный шаринг, RAG, таймлайн плазмы, AI-коуч UI, watchlist) | UI-волны; бюджеты APK |
 | **32** | VBT (окно биомеханики) | V-01…V-05 (quality-gate, MPV/MVT/e1RM, сегментация, set-level отчёт+профиль жима, drop test) | окно биомеханики; V-06 уже в 19 |
 | **33** | Финал | UI-W7 полировка/свип, R-05/R-06, S-04, S-05, финальный QA/контраст/доки, отчёт | все |
+| **34** | Внешние 3D/2D/видео-доноры (VX) | VX-01 Booca fitness-пак (фазы/мышцы/постеры/провенанс) · VX-02 SportsReflector 108 MP4 (+body.bin) · VX-03 form-faults/substitutions в скоринг/What-If · VX-04 3D-атлас/движения — **Windows-версия** · VX-05 gauntlet-процесс; APK — только выборочно в бюджете, полное — Windows (§8.7) | UI-W3/UI-W5/HS-2; окно биомеханики для 3D |
 
 ---
 
@@ -671,5 +700,8 @@
 - `docs/HEALTH-STUDIO-FEATURES-V2-2026-12-30.md`, `HEALTH-STUDIO-STRUCTURE-PLAN-2026-12-30.md`,
   `HEALTH-STUDIO-DONORS-RESEARCH-REPORT-2026-12-30.md` (untracked WIP; план — §6).
 - `docs/JOINTS-STUDIO-TRIGGER-POINTS-MASTER-PLAN-2026-12-30.md` (untracked WIP; план — §7).
+- `docs/BOOCA-ALLSPORTS-ANALYSIS-2026-12-31.md` — разбор внешних 3D/видео-доноров (§8.7, волна 34):
+  `github.com/marcohildebrandmh-ops/booca-all-sports` (Booca All Sports / AllSports MCP) и
+  `github.com/benjaminpires/sportsreflector-open-anatomy` (+`-gym-animations`, `-biomechanics`, `-pose-3d`).
 - `.opencode/skills/design-overhaul|app-design-quality|ui-design|diagnostic-studio|biomechanics-*|aas-medicine|research|...`.
 - Код-инвентарь 30.12.2026: `src/App.tsx` (14 Tab, 7 primary, `NAV_TARGETS`), `src/styles*.css`, `src/ui/screens/**`, `TrainingScreen_parts/*`, `Diagnostic*`, навыки/гарды `tools/he-verify`.

@@ -16042,3 +16042,25 @@ html.app-native .profile-hero.pf-hero .profile-hero-card {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* === 127.16.5. ВОЛНА 18 / UI-W2b (ПРОДОЛЖЕНИЕ) (APK): вкладки Профиля (Пользователь · Дневники · Отчёты · Настройки) ===
+ * Аккордеоны — v2-поверхности вместо navy-градиента (в light давали серый фон и тёмный текст 2.93:1);
+ * заголовки — сериф v2; в светлой теме инлайн-белый/легаси-цвета перекрываются токенами. */
+html.app-native .pf-inner .profile-accordion.pf-acc,
+html.app-native[data-apk-theme='light'] .pf-inner .profile-accordion.pf-acc {
+  background: var(--surface-1, #12151c) !important;
+  border-color: var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--elev-1, 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+  border-radius: var(--radius-m, 14px) !important;
+}
+html.app-native .pf-inner .profile-accordion.pf-acc[data-open='true'],
+html.app-native[data-apk-theme='light'] .pf-inner .profile-accordion.pf-acc[data-open='true'] {
+  background: var(--surface-2, #181c25) !important;
+  box-shadow: var(--elev-1, 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32)) !important;
+}
+html.app-native .pf-inner .profile-accordion .pf-acc-btn > div > div > span:first-child {
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif);
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+}
