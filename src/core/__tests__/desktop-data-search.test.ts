@@ -12,6 +12,11 @@ const dataMocks = vi.hoisted(() => ({
   muscleLabelRu: vi.fn(),
   equipmentLabelRu: vi.fn(),
   getExerciseByIdFull: vi.fn(),
+  loadSessions: vi.fn(),
+  collectAgenda: vi.fn(),
+  readAgendaSources: vi.fn(),
+  agendaSourceMeta: vi.fn(),
+  getBiomechCatalog: vi.fn(),
   foods: [
     { id: 'oats', name: 'Овсяные хлопья', category: 'grain', kcal: 352.4 },
     { id: 'no_name', name: '', category: 'other', kcal: 100 },
@@ -45,7 +50,22 @@ vi.mock('../nutrition-database', () => ({
   FOOD_DB: dataMocks.foods,
 }));
 
+vi.mock('../../engines/workout-logger.engine', () => ({
+  loadSessions: dataMocks.loadSessions,
+}));
+
+vi.mock('../../engines/coach/coach-agenda.engine', () => ({
+  collectAgenda: dataMocks.collectAgenda,
+  readAgendaSources: dataMocks.readAgendaSources,
+  agendaSourceMeta: dataMocks.agendaSourceMeta,
+}));
+
+vi.mock('../../engines/biomechanics/exercises', () => ({
+  getExerciseCatalog: dataMocks.getBiomechCatalog,
+}));
+
 import { DESKTOP_DATA_KIND_LABELS, normalizeDesktopDataQuery, searchDesktopData } from '../desktop-data-search';
+import { localIsoDate, shiftIsoDate } from '../local-date';
 
 const MUSCLE_LABELS: Record<string, string> = {
   chest: 'Грудь',
@@ -120,6 +140,66 @@ const LEGACY_EXERCISES: Record<string, { id: string; name: string }> = {
       { id: `test_ex_legacy_${i + 1}`, name: `Тест упражнение ${i + 1}` },
     ]),
   ),
+};
+
+const BIOMECH_FIXTURES = [
+  {
+    id: 'ex_barbell_back_squat_high_bar_001',
+    slug: 'barbell_back_squat_high_bar',
+    name_ru: 'Приседания со штангой на спине (High-Bar)',
+    name_en: 'Barbell Back Squat (High-Bar)',
+    category: 'barbell',
+    planes: ['SAGITTAL', 'FRONTAL'],
+    supported_disciplines: ['BODYBUILDING', 'POWERLIFTING'],
+  },
+  {
+    id: 'ex_conventional_deadlift_001',
+    slug: 'conventional_deadlift',
+    name_ru: 'Становая тяга (классика)',
+    name_en: 'Conventional Deadlift',
+    category: 'barbell',
+    planes: ['SAGITTAL'],
+    supported_disciplines: ['POWERLIFTING'],
+  },
+  ...Array.from({ length: 5 }, (_, i) => ({
+    id: `ex_squat_var_${i + 1}`,
+    slug: `squat_var_${i + 1}`,
+    name_ru: `Приседания (вариант ${i + 1})`,
+    name_en: `Squat Variant ${i + 1}`,
+    category: 'barbell',
+    planes: ['SAGITTAL'],
+    supported_disciplines: ['BODYBUILDING'],
+  })),
+];
+
+const AGENDA_SOURCES_MOCK = [
+  'training',
+  'cardio',
+  'injections',
+  'supplements',
+  'lifestyle',
+  'meals',
+  'food_shop',
+  'supp_shop',
+  'pharma_shop',
+  'labs',
+  'weigh',
+  'habits',
+];
+
+const AGENDA_SOURCE_LABELS: Record<string, string> = {
+  training: 'Тренировки',
+  cardio: 'Кардио',
+  injections: 'Инъекции',
+  supplements: 'Приём БАДов',
+  lifestyle: 'Образ жизни',
+  meals: 'Приёмы пищи',
+  food_shop: 'Закупка продуктов',
+  supp_shop: 'Закупка БАДов',
+  pharma_shop: 'Фарма / закупка',
+  labs: 'Анализы',
+  weigh: 'Взвешивание',
+  habits: 'Привычки',
 };
 
 function seedBaseStorage(): void {
@@ -267,6 +347,14 @@ beforeEach(() => {
   dataMocks.getExerciseByIdFull.mockReset().mockImplementation((id: string) => LEGACY_EXERCISES[id]);
   dataMocks.muscleLabelRu.mockReset().mockImplementation((m: string) => MUSCLE_LABELS[m] ?? m);
   dataMocks.equipmentLabelRu.mockReset().mockImplementation((e: string) => EQUIPMENT_LABELS[e] ?? e);
+  dataMocks.loadSessions.mockReset().mockReturnValue([]);
+  dataMocks.collectAgenda.mockReset().mockReturnValue([]);
+  dataMocks.readAgendaSources.mockReset().mockReturnValue(AGENDA_SOURCES_MOCK);
+  dataMocks.agendaSourceMeta.mockReset().mockImplementation((id: string) => ({
+    id,
+    label: AGENDA_SOURCE_LABELS[id] ?? id,
+  }));
+  dataMocks.getBiomechCatalog.mockReset().mockReturnValue(BIOMECH_FIXTURES);
   seedBaseStorage();
 });
 
@@ -293,6 +381,9 @@ describe('desktop-data-search', () => {
 
     expect(dataMocks.loadExerciseCatalogV2.mock.calls.length).toBe(catalogCallsBefore);
     expect(dataMocks.getExerciseByIdFull).not.toHaveBeenCalled();
+    expect(dataMocks.loadSessions).not.toHaveBeenCalled();
+    expect(dataMocks.collectAgenda).not.toHaveBeenCalled();
+    expect(dataMocks.getBiomechCatalog).not.toHaveBeenCalled();
     expect(getItemSpy).not.toHaveBeenCalled();
   });
 
@@ -407,6 +498,10 @@ describe('desktop-data-search', () => {
       note: 'Заметка',
       task: 'Задача',
       article: 'Статья',
+      workout: 'Тренировка',
+      supplement: 'Добавка',
+      calendar: 'Событие',
+      biomech: 'Биомеханика',
     });
   });
 
@@ -460,5 +555,257 @@ describe('desktop-data-search', () => {
     });
     const hits = await searchDesktopData('овсян');
     expect(hits.some((hit) => hit.id === 'food:oats')).toBe(true);
+  });
+
+  it('13. тренировки: сессии журнала, фокус/упражнения/дата/подходы, лимит вида', async () => {
+    dataMocks.loadSessions.mockReturnValue([
+      {
+        sessionId: 's1',
+        date: '2026-12-30',
+        startTime: '18:00',
+        focus: 'Ноги',
+        exercises: [{ exerciseName: 'Приседания со штангой' }, { exerciseName: 'Жим ногами' }],
+        totalSets: 12,
+        notes: 'тяжёлая сессия',
+      },
+      {
+        sessionId: 's2',
+        date: '2026-12-27',
+        startTime: '10:00',
+        focus: 'Верх тела',
+        exercises: [{ exerciseName: 'Жим лёжа' }],
+        totalSets: 9,
+        notes: '',
+      },
+      {
+        sessionId: 's3',
+        date: '2026-12-26',
+        startTime: '09:00',
+        focus: '',
+        exercises: [{ exerciseName: 'Планка' }],
+        totalSets: 4,
+        notes: '',
+      },
+      ...Array.from({ length: 7 }, (_, i) => ({
+        sessionId: `sw${i + 1}`,
+        date: '2026-12-20',
+        startTime: '12:00',
+        focus: `Силовая ${i + 1}`,
+        exercises: [{ exerciseName: 'Тяга' }],
+        totalSets: 5,
+        notes: '',
+      })),
+    ]);
+
+    const byExercise = await searchDesktopData('присед');
+    const squat = byExercise.find((hit) => hit.id === 'workout:s1');
+    expect(squat).toMatchObject({
+      id: 'workout:s1',
+      kind: 'workout',
+      title: 'Ноги',
+      subtitle: 'Тренировка · 2026-12-30 · Приседания со штангой, Жим ногами · подходов: 12',
+      route: { tab: 'training', subTab: 'diary' },
+    });
+    expect(squat?.keywords).toContain('приседания со штангой');
+    expect(squat?.keywords).toContain('тяжелая сессия');
+
+    const byFocus = await searchDesktopData('верх');
+    expect(byFocus.some((hit) => hit.id === 'workout:s2' && hit.title === 'Верх тела')).toBe(true);
+
+    const byNote = await searchDesktopData('тяжел');
+    expect(byNote.some((hit) => hit.id === 'workout:s1')).toBe(true);
+
+    const fallbackTitle = await searchDesktopData('планка');
+    const plank = fallbackTitle.find((hit) => hit.id === 'workout:s3');
+    expect(plank).toMatchObject({ title: 'Планка', subtitle: 'Тренировка · 2026-12-26 · Планка · подходов: 4' });
+
+    const limited = await searchDesktopData('силовая');
+    const workoutHits = limited.filter((hit) => hit.kind === 'workout');
+    expect(workoutHits.length).toBe(5);
+    expect(workoutHits.map((hit) => hit.id)).toEqual([
+      'workout:sw1',
+      'workout:sw2',
+      'workout:sw3',
+      'workout:sw4',
+      'workout:sw5',
+    ]);
+  });
+
+  it('14. добавки: план поддержки и дневник приёма, имена каталога, маршруты и повреждённый JSON', async () => {
+    localStorage.setItem('he_support_plan_result', JSON.stringify(['creatine', 'magnesium']));
+    localStorage.setItem(
+      'he_support_diary',
+      JSON.stringify([
+        { date: '2026-12-30', substances: { magnesium: { taken: true }, omega3: { taken: true } } },
+        { date: '2026-12-29', substances: { creatine: { taken: true } } },
+      ]),
+    );
+
+    const creatine = await searchDesktopData('креат');
+    const creatineHit = creatine.find((hit) => hit.id === 'supplement:creatine');
+    expect(creatineHit).toMatchObject({
+      id: 'supplement:creatine',
+      kind: 'supplement',
+      title: 'Креатин',
+      subtitle: 'Добавка · в плане поддержки',
+      route: { tab: 'support', subTab: 'calculator' },
+    });
+    expect(creatineHit?.keywords).toContain('creatine');
+
+    const magnesium = await searchDesktopData('магн');
+    expect(
+      magnesium.some(
+        (hit) => hit.id === 'supplement:magnesium' && hit.title === 'Магний' && hit.route.subTab === 'calculator',
+      ),
+    ).toBe(true);
+
+    const omega = await searchDesktopData('омег');
+    const omegaHit = omega.find((hit) => hit.id === 'supplement:omega3');
+    expect(omegaHit).toMatchObject({
+      id: 'supplement:omega3',
+      kind: 'supplement',
+      subtitle: 'Добавка · в дневнике приёма',
+      route: { tab: 'support', subTab: 'diary' },
+    });
+    expect(omegaHit?.title.startsWith('Омега-3')).toBe(true);
+
+    // Фолбэк he_general_plan, когда he_support_plan_result отсутствует.
+    localStorage.removeItem('he_support_plan_result');
+    localStorage.removeItem('he_support_diary');
+    localStorage.setItem('he_general_plan', JSON.stringify(['creatine']));
+    const fallback = await searchDesktopData('креат');
+    expect(fallback.some((hit) => hit.id === 'supplement:creatine' && hit.route.subTab === 'calculator')).toBe(true);
+
+    // Битый JSON не бросает и не даёт выдуманных добавок.
+    localStorage.setItem('he_support_plan_result', '{broken');
+    localStorage.removeItem('he_support_diary');
+    localStorage.removeItem('he_general_plan');
+    const broken = await searchDesktopData('креат');
+    expect(broken.some((hit) => hit.kind === 'supplement')).toBe(false);
+  });
+
+  it('15. календарь: авто-события планёра, окно дат, источник, дедупликация и done-порядок', async () => {
+    dataMocks.collectAgenda.mockReturnValue([
+      {
+        id: 'agenda:labs:2026-12-31',
+        source: 'labs',
+        date: '2026-12-31',
+        time: '09:00',
+        title: 'Анализы · контроль',
+        detail: 'Ферритин, АЛТ',
+        done: false,
+      },
+      {
+        id: 'agenda:labs:2026-12-31',
+        source: 'labs',
+        date: '2026-12-31',
+        time: '09:00',
+        title: 'Анализы · контроль',
+        detail: 'Ферритин, АЛТ',
+        done: false,
+      },
+      {
+        id: 'agenda:labs:2027-01-01',
+        source: 'labs',
+        date: '2027-01-01',
+        time: '',
+        title: 'Анализы · контроль',
+        detail: 'Повтор',
+        done: true,
+      },
+      {
+        id: 'agenda:supplements:2026-12-31:morning',
+        source: 'supplements',
+        date: '2026-12-31',
+        time: '08:30',
+        title: 'БАДы · утро',
+        detail: 'Креатин, Магний',
+        done: true,
+      },
+      ...Array.from({ length: 7 }, (_, i) => ({
+        id: `agenda:weigh:${i}`,
+        source: 'weigh',
+        date: '2027-01-02',
+        time: '07:00',
+        title: `Взвешивание ${i + 1}`,
+        detail: '',
+        done: false,
+      })),
+    ]);
+
+    const control = await searchDesktopData('контроль');
+    const calendarHits = control.filter((hit) => hit.kind === 'calendar');
+    expect(calendarHits.map((hit) => hit.id)).toEqual([
+      'calendar:agenda:labs:2026-12-31',
+      'calendar:agenda:labs:2027-01-01',
+    ]);
+    expect(calendarHits[0]).toMatchObject({
+      id: 'calendar:agenda:labs:2026-12-31',
+      kind: 'calendar',
+      title: 'Анализы · контроль',
+      subtitle: 'Событие · 2026-12-31 09:00 · Ферритин, АЛТ',
+      route: { tab: 'calendar', subTab: null },
+    });
+    expect(calendarHits[0].keywords).toContain('анализы');
+    expect(calendarHits[0].keywords).toContain('ферритин, алт');
+
+    const byDetail = await searchDesktopData('ферритин');
+    expect(byDetail.some((hit) => hit.id === 'calendar:agenda:labs:2026-12-31')).toBe(true);
+
+    const today = localIsoDate();
+    expect(dataMocks.collectAgenda).toHaveBeenCalledWith(expect.anything(), {
+      from: shiftIsoDate(today, -7),
+      to: shiftIsoDate(today, 21),
+      today,
+      sources: AGENDA_SOURCES_MOCK,
+      locale: 'ru',
+    });
+
+    const weighed = await searchDesktopData('взвешивание');
+    expect(weighed.filter((hit) => hit.kind === 'calendar').length).toBe(5);
+  });
+
+  it('16. биомеханика: каталог упражнений, RU/EN имена, категория, маршрут и пустой каталог', async () => {
+    const squat = await searchDesktopData('присед');
+    const biomechHits = squat.filter((hit) => hit.kind === 'biomech');
+    expect(biomechHits.length).toBe(5);
+    expect(biomechHits[0]).toMatchObject({
+      id: 'biomech:ex_barbell_back_squat_high_bar_001',
+      kind: 'biomech',
+      title: 'Приседания со штангой на спине (High-Bar)',
+      subtitle: 'Биомеханика · barbell',
+      route: { tab: 'training', subTab: 'intelligence' },
+    });
+    expect(biomechHits[0].keywords).toContain('barbell_back_squat_high_bar');
+    expect(biomechHits[0].keywords).toContain('barbell back squat (high-bar)');
+    expect(biomechHits[0].keywords).toContain('powerlifting');
+
+    const deadlift = await searchDesktopData('deadlift');
+    expect(deadlift.find((hit) => hit.kind === 'biomech')).toMatchObject({
+      id: 'biomech:ex_conventional_deadlift_001',
+      title: 'Становая тяга (классика)',
+    });
+
+    dataMocks.getBiomechCatalog.mockReturnValueOnce([]);
+    const empty = await searchDesktopData('присед');
+    expect(empty.some((hit) => hit.kind === 'biomech')).toBe(false);
+  });
+
+  it('17. ошибки провайдеров календаря и биомеханики изолированы', async () => {
+    dataMocks.collectAgenda.mockImplementationOnce(() => {
+      throw new Error('agenda boom');
+    });
+    dataMocks.getBiomechCatalog.mockImplementationOnce(() => {
+      throw new Error('biomech boom');
+    });
+    const hits = await searchDesktopData('овсян');
+    expect(hits.some((hit) => hit.id === 'food:oats')).toBe(true);
+
+    dataMocks.loadSessions.mockImplementationOnce(() => {
+      throw new Error('workout boom');
+    });
+    localStorage.setItem('he_support_plan_result', JSON.stringify(['creatine']));
+    const withSupplement = await searchDesktopData('креат');
+    expect(withSupplement.some((hit) => hit.id === 'supplement:creatine')).toBe(true);
   });
 });

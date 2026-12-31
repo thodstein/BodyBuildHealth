@@ -11,9 +11,10 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, setLocale } from '../../data/interactions-labels';
-import { desktopCheckUpdate, desktopInfoSync } from '../../core/desktop-bridge';
+import { desktopCheckUpdate, desktopInfoSync, type DesktopWindowRoute } from '../../core/desktop-bridge';
+import * as desktopBridge from '../../core/desktop-bridge';
+import { exportBackupJson, exportTrainingCsv, printWeeklyReport, type DesktopExportResult } from './desktop-export';
 import {
-  DESKTOP_COMMANDS,
   loadRecentDesktopCommands,
   rememberDesktopCommand,
   type DesktopCommandAction,
@@ -24,7 +25,9 @@ import { toastStore } from '../../core/toast';
 import {
   isFavorite,
   isWorkspaceSection,
+  normalizeRoute,
   routeTitle,
+  routesEqual,
   sectionLabel,
   type WorkspaceRoute,
   type WorkspaceTab,
@@ -35,7 +38,23 @@ import {
   useDesktopWorkspace,
   workspaceActions,
 } from '../../core/desktop-workspace-store';
-import { getDesktopPrefs, setDesktopPrefs } from '../../core/desktop-prefs';
+import { getDesktopPrefs, setDesktopPrefs, setDesktopUiScale } from '../../core/desktop-prefs';
+import {
+  captureWorkspacePreset,
+  loadWorkspacePresets,
+  makeWorkspacePresetId,
+  removeWorkspacePreset,
+  saveWorkspacePresets,
+  upsertWorkspacePreset,
+  type WorkspacePreset,
+} from '../../core/desktop-workspaces';
+import { isOnboardingDone, markOnboardingDone } from '../../core/desktop-onboarding';
+import {
+  WHATS_NEW_VERSION,
+  loadWhatsNewSeen,
+  markWhatsNewSeen,
+  shouldShowWhatsNew,
+} from '../../core/desktop-whats-new';
 import { DesktopTitleBar } from './DesktopTitleBar';
 import { DesktopSidebar, type DesktopNavGroup, type DesktopNavItem } from './DesktopSidebar';
 import { DesktopTabRail, routeSubLabel } from './DesktopTabRail';
@@ -46,6 +65,9 @@ import { DesktopSettingsSheet } from './DesktopSettingsSheet';
 import { DesktopFindBar } from './DesktopFindBar';
 import { DesktopAmbientArt } from './DesktopAmbientArt';
 import { DesktopIcon } from './DesktopIcons';
+import { DesktopQuickCapture } from './DesktopQuickCapture';
+import { DesktopOnboarding } from './DesktopOnboarding';
+import { DesktopWhatsNew } from './DesktopWhatsNew';
 
 export interface DesktopChromeProps {
   /** Текущая вкладка App (home | training | nutrition | labs | ...). */
@@ -122,6 +144,37 @@ function toggleDesktopTheme(): void {
   }
 }
 
+/** Цикл тем палитры: dark → light → amoled → dark. */
+function cycleDesktopTheme(): void {
+  try {
+    const current = getDesktopPrefs().theme;
+    const next = current === 'dark' ? 'light' : current === 'light' ? 'amoled' : 'dark';
+    setDesktopPrefs({ theme: next });
+  } catch {
+    /* тема — необязательный слой: без storage остаётся системная */
+  }
+}
+
+interface OptionalBridgeFn {
+  desktopOnDesktopCommand?: (callback: (id: string) => void) => () => void;
+  desktopOnUpdateStatus?: (callback: (status: { phase?: string }) => void) => () => void;
+  desktopGetUpdateState?: () => Promise<{ phase?: string } | null>;
+  desktopOpenNewWindow?: (route: DesktopWindowRoute) => Promise<{ ok: boolean; error?: string }>;
+}
+
+/**
+ * Опциональный вызов desktop-bridge: тесты/сборки без Electron-моста (и
+ * частичные моки модуля) не должны ронять оболочку из-за отсутствующего API.
+ */
+function readOptionalBridgeFn<K extends keyof OptionalBridgeFn>(name: K): OptionalBridgeFn[K] | undefined {
+  try {
+    const candidate = (desktopBridge as unknown as Record<string, unknown>)[name];
+    return typeof candidate === 'function' ? (candidate as OptionalBridgeFn[K]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function orderedTabs(ws: ReturnType<typeof getWorkspaceState>): WorkspaceTab[] {
   const out: WorkspaceTab[] = [];
   const seen = new Set<string>();
@@ -155,7 +208,7 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
   const ru = locale !== 'en';
   const loc: 'ru' | 'en' = ru ? 'ru' : 'en';
   const ws = useDesktopWorkspace();
-  const [paletteMode, setPaletteMode] = useState<'all' | 'quick' | null>(null);
+  const [paletteMode, setPaletteMode] = useState<'all' | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
@@ -165,6 +218,19 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
   const [confirmCloseId, setConfirmCloseId] = useState<string | null>(null);
   const [switcher, setSwitcher] = useState<{ open: boolean; index: number } | null>(null);
   const [recentIds, setRecentIds] = useState<string[]>(() => loadRecentDesktopCommands());
+  const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
+  const [quickCaptureText, setQuickCaptureText] = useState('');
+  const [workspaces, setWorkspaces] = useState<WorkspacePreset[]>(() => loadWorkspacePresets().items);
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [presetName, setPresetName] = useState('');
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [online, setOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+  );
+  const [updatePhase, setUpdatePhase] = useState<'ready' | 'error' | null>(null);
+  const historyWrapRef = useRef<HTMLSpanElement>(null);
 
   const activeTabRecord = getActiveTab(ws, ws.activePane);
   const activeId = activeTabRecord?.id ?? null;
@@ -209,6 +275,7 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
       return '';
     }
   }, []);
+  const whatsNewVersion = version || WHATS_NEW_VERSION;
 
   // Свежие значения для глобальных обработчиков клавиатуры.
   const liveRef = useRef({
@@ -223,6 +290,8 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     focusMode,
     confirmCloseId,
     switcher,
+    quickCaptureOpen,
+    saveDialogOpen,
     locale,
     onNavigate,
   });
@@ -238,6 +307,8 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     focusMode,
     confirmCloseId,
     switcher,
+    quickCaptureOpen,
+    saveDialogOpen,
     locale,
     onNavigate,
   };
@@ -262,16 +333,21 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     };
   }, [domainSection]);
 
+  const openPalette = useCallback(() => {
+    setShortcutsOpen(false);
+    setSettingsOpen(false);
+    setQuickCaptureOpen(false);
+    setSaveDialogOpen(false);
+    setHistoryOpen(false);
+    setPaletteMode('all');
+  }, []);
+
   // Экран «Старт» (вкладка Ctrl+T) просит открыть палитру событием.
   useEffect(() => {
-    const onOpenPalette = () => {
-      setShortcutsOpen(false);
-      setSettingsOpen(false);
-      setPaletteMode('all');
-    };
+    const onOpenPalette = () => openPalette();
     window.addEventListener('he:desktop-open-palette', onOpenPalette);
     return () => window.removeEventListener('he:desktop-open-palette', onOpenPalette);
-  }, []);
+  }, [openPalette]);
 
   // Esc в режиме фокуса (если не открыт верхний оверлей) — выйти из фокуса.
   useEffect(() => {
@@ -279,7 +355,15 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       const live = liveRef.current;
-      if (live.paletteMode || live.shortcutsOpen || live.settingsOpen || live.confirmCloseId || live.switcher?.open) {
+      if (
+        live.paletteMode ||
+        live.shortcutsOpen ||
+        live.settingsOpen ||
+        live.confirmCloseId ||
+        live.switcher?.open ||
+        live.quickCaptureOpen ||
+        live.saveDialogOpen
+      ) {
         return;
       }
       setFocusMode(false);
@@ -327,6 +411,241 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     return () => window.removeEventListener('keyup', onKeyUp, true);
   }, []);
 
+  const openQuickCapture = useCallback((text = '') => {
+    setQuickCaptureText(text);
+    setQuickCaptureOpen(true);
+    setPaletteMode(null);
+    setShortcutsOpen(false);
+    setSettingsOpen(false);
+    setSaveDialogOpen(false);
+    setHistoryOpen(false);
+  }, []);
+
+  const saveWorkspaces = useCallback((items: WorkspacePreset[]) => {
+    const next = saveWorkspacePresets({ version: 1, items });
+    setWorkspaces(next.items);
+  }, []);
+
+  const applyWorkspacePreset = useCallback(
+    (preset: WorkspacePreset) => {
+      workspaceActions.applyPreset(preset);
+      toastStore.success(ru ? `Раскладка «${preset.name}» открыта` : `Workspace “${preset.name}” opened`);
+    },
+    [ru],
+  );
+
+  const openSaveDialog = useCallback(() => {
+    const count = loadWorkspacePresets().items.length;
+    setPresetName(`${ru ? 'Раскладка' : 'Workspace'} ${count + 1}`);
+    setSaveDialogOpen(true);
+    setPaletteMode(null);
+    setQuickCaptureOpen(false);
+    setShortcutsOpen(false);
+    setSettingsOpen(false);
+  }, [ru]);
+
+  const submitSaveDialog = useCallback(() => {
+    const name = presetName.trim();
+    if (!name) return;
+    const preset = captureWorkspacePreset(getWorkspaceState(), name, makeWorkspacePresetId(workspaces));
+    if (!preset) return;
+    saveWorkspaces(upsertWorkspacePreset(workspaces, preset));
+    toastStore.success(ru ? `Раскладка «${preset.name}» сохранена` : `Workspace “${preset.name}” saved`);
+    setSaveDialogOpen(false);
+  }, [presetName, workspaces, saveWorkspaces, ru]);
+
+  const closeOnboarding = useCallback(
+    (reason: 'done' | 'skip') => {
+      setOnboardingOpen(false);
+      markOnboardingDone();
+      if (reason === 'done' && shouldShowWhatsNew(loadWhatsNewSeen(), whatsNewVersion)) {
+        setWhatsNewOpen(true);
+      }
+    },
+    [whatsNewVersion],
+  );
+
+  const closeWhatsNew = useCallback(() => {
+    setWhatsNewOpen(false);
+    markWhatsNewSeen(undefined, whatsNewVersion);
+  }, [whatsNewVersion]);
+
+  // Первый запуск: онбординг-тур один раз; после него — «Что нового» на версию.
+  useEffect(() => {
+    try {
+      if (!isOnboardingDone()) {
+        setOnboardingOpen(true);
+      } else if (shouldShowWhatsNew(loadWhatsNewSeen(), whatsNewVersion)) {
+        setWhatsNewOpen(true);
+      }
+    } catch {
+      /* онбординг — необязательный слой */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // События оболочки/деп-линков: быстрый ввод, онбординг, «Что нового»,
+  // открытие рабочего пространства по id и лист настроек.
+  useEffect(() => {
+    const onQuick = (event: Event) => {
+      const detail = (event as CustomEvent | undefined)?.detail as { text?: unknown } | undefined;
+      openQuickCapture(typeof detail?.text === 'string' ? detail.text : '');
+    };
+    const onOnboarding = () => setOnboardingOpen(true);
+    const onWhatsNew = () => setWhatsNewOpen(true);
+    const onWorkspace = (event: Event) => {
+      const detail = (event as CustomEvent | undefined)?.detail as { id?: unknown } | undefined;
+      const id = typeof detail?.id === 'string' ? detail.id : '';
+      if (!id) return;
+      const preset = loadWorkspacePresets().items.find((item) => item.id === id);
+      if (preset) applyWorkspacePreset(preset);
+    };
+    const onSettings = () => {
+      setPaletteMode(null);
+      setQuickCaptureOpen(false);
+      setSaveDialogOpen(false);
+      setSettingsOpen(true);
+    };
+    // Холодный старт: deep link на рабочее пространство мог прийти до
+    // монтирования оболочки — забираем отложенный id из window.
+    const pendingHost = window as unknown as { __hePendingWorkspaceId?: string };
+    const pendingWorkspaceId =
+      typeof pendingHost.__hePendingWorkspaceId === 'string' ? pendingHost.__hePendingWorkspaceId : '';
+    if (pendingWorkspaceId) {
+      pendingHost.__hePendingWorkspaceId = undefined;
+      const pendingPreset = loadWorkspacePresets().items.find((item) => item.id === pendingWorkspaceId);
+      if (pendingPreset) applyWorkspacePreset(pendingPreset);
+    }
+    window.addEventListener('he:desktop-quick-capture', onQuick);
+    window.addEventListener('he:desktop-onboarding', onOnboarding);
+    window.addEventListener('he:desktop-whats-new', onWhatsNew);
+    window.addEventListener('he:desktop-open-workspace', onWorkspace);
+    window.addEventListener('he:desktop-open-settings', onSettings);
+    return () => {
+      window.removeEventListener('he:desktop-quick-capture', onQuick);
+      window.removeEventListener('he:desktop-onboarding', onOnboarding);
+      window.removeEventListener('he:desktop-whats-new', onWhatsNew);
+      window.removeEventListener('he:desktop-open-workspace', onWorkspace);
+      window.removeEventListener('he:desktop-open-settings', onSettings);
+    };
+  }, [openQuickCapture, applyWorkspacePreset]);
+
+  // Индикатор сети в строке заголовка.
+  useEffect(() => {
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Статус обновления (Electron main → renderer): ready/error показывают
+  // кнопку-индикатор в строке заголовка.
+  useEffect(() => {
+    const applyStatus = (status: { phase?: unknown } | null | undefined) => {
+      const phase = status && typeof status.phase === 'string' ? status.phase : '';
+      setUpdatePhase(phase === 'ready' || phase === 'error' ? phase : null);
+    };
+    let off: (() => void) | undefined;
+    const onStatus = readOptionalBridgeFn('desktopOnUpdateStatus');
+    if (onStatus) {
+      try {
+        const unsubscribe = onStatus((status) => applyStatus(status));
+        if (typeof unsubscribe === 'function') off = unsubscribe;
+      } catch {
+        /* мост недоступен */
+      }
+    }
+    const getState = readOptionalBridgeFn('desktopGetUpdateState');
+    if (getState) {
+      try {
+        void Promise.resolve(getState())
+          .then(applyStatus)
+          .catch(() => {});
+      } catch {
+        /* мост недоступен */
+      }
+    }
+    return () => {
+      try {
+        off?.();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, []);
+
+  // Команды нативного меню/трея/глобального хоткея (`he:desktop-command`).
+  useEffect(() => {
+    const subscribe = readOptionalBridgeFn('desktopOnDesktopCommand');
+    if (!subscribe) return;
+    let off: (() => void) | undefined;
+    try {
+      off = subscribe((id) => {
+        const state = getWorkspaceState();
+        const active = getActiveTab(state, state.activePane);
+        const live = liveRef.current;
+        const currentLocale = live.locale === 'en' ? 'en' : 'ru';
+        switch (id) {
+          case 'quick-capture':
+            openQuickCapture('');
+            break;
+          case 'new-tab':
+            workspaceActions.newStartTab(state.activePane, currentLocale);
+            break;
+          case 'close-tab':
+            if (active) requestCloseTab(active.id);
+            break;
+          case 'reopen-tab':
+            workspaceActions.reopenClosedTab(state.activePane);
+            break;
+          case 'split-toggle':
+            workspaceActions.toggleSplit(currentLocale);
+            break;
+          case 'palette':
+            openPalette();
+            break;
+          default:
+            break;
+        }
+      });
+    } catch {
+      off = undefined;
+    }
+    return () => {
+      try {
+        off?.();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [openQuickCapture, openPalette, requestCloseTab]);
+
+  // История вкладки: закрытие меню по клику вне и Esc.
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (historyWrapRef.current && !historyWrapRef.current.contains(event.target as Node)) {
+        setHistoryOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setHistoryOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown, true);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown, true);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [historyOpen]);
+
   const groups = useMemo<DesktopNavGroup[]>(
     () => [
       {
@@ -342,6 +661,13 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
             icon: 'home',
             badge: badges.home,
             shortcut: 'Ctrl+1',
+          },
+          {
+            tab: 'start',
+            target: 'start',
+            label: 'Старт',
+            labelEn: 'Start',
+            icon: 'plus',
           },
         ],
       },
@@ -375,6 +701,14 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
         title: 'Здоровье',
         titleEn: 'Health',
         items: [
+          {
+            tab: 'health',
+            target: 'health',
+            label: 'Здоровье',
+            labelEn: 'Health',
+            icon: 'health',
+            badge: badges.health,
+          },
           {
             tab: 'labs',
             target: 'labs',
@@ -499,8 +833,6 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
   };
   const statusText = version ? `v${version} · ${ru ? 'локально' : 'local'}` : ru ? 'локально' : 'local';
 
-  const quickCommands = useMemo(() => DESKTOP_COMMANDS.filter((c) => c.id.startsWith('action:')), []);
-
   const runCheckUpdate = useCallback(async (isRu: boolean) => {
     try {
       const status = await desktopCheckUpdate();
@@ -522,6 +854,52 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     }
   }, []);
 
+  // Экспорт/печать из Command Center (W5-56): результат → тост; отмена
+  // диалога и отсутствие моста (web/тесты) молчат.
+  const reportExportResult = useCallback(
+    (kind: 'backup' | 'csv' | 'print', res: DesktopExportResult | null | undefined) => {
+      if (res?.ok) {
+        if (kind === 'backup') toastStore.success(ru ? 'Резервная копия сохранена' : 'Backup saved');
+        else if (kind === 'csv')
+          toastStore.success(ru ? 'Тренировки экспортированы в CSV' : 'Workouts exported to CSV');
+        else toastStore.success(ru ? 'Сводка недели отправлена на печать' : 'Weekly report sent to printer');
+        return;
+      }
+      if (res?.cancelled) return;
+      const error = typeof res?.error === 'string' ? res.error : '';
+      if (error === 'no-data') {
+        toastStore.warning(ru ? 'Нет данных для экспорта' : 'No data to export');
+        return;
+      }
+      if (error === 'desktop-bridge-unavailable' || error === 'forbidden') return;
+      if (kind === 'print') toastStore.error(ru ? 'Не удалось открыть печать' : 'Could not open the print dialog');
+      else toastStore.error(ru ? 'Не удалось сохранить файл' : 'Could not save the file');
+    },
+    [ru],
+  );
+
+  // Мультиокно (W5-52): открыть вкладку в отдельном окне через мост.
+  const openInNewWindow = useCallback(
+    (tab: Pick<WorkspaceTab, 'route' | 'title'> | null | undefined) => {
+      if (!tab) return;
+      const open = readOptionalBridgeFn('desktopOpenNewWindow');
+      if (!open) return;
+      void Promise.resolve(open({ tab: tab.route.tab, subTab: tab.route.subTab, title: tab.title }))
+        .then((res) => {
+          if (res?.ok) return;
+          if (res?.error === 'limit') {
+            toastStore.warning(ru ? 'Открыто слишком много окон' : 'Too many windows are open');
+          } else if (res?.error && res.error !== 'desktop-bridge-unavailable' && res.error !== 'forbidden') {
+            toastStore.error(ru ? 'Не удалось открыть окно' : 'Could not open the new window');
+          }
+        })
+        .catch(() => {
+          toastStore.error(ru ? 'Не удалось открыть окно' : 'Could not open the new window');
+        });
+    },
+    [ru],
+  );
+
   const handleAction = useCallback(
     (action: DesktopCommandAction) => {
       switch (action) {
@@ -531,6 +909,37 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
         case 'toggle-theme':
           toggleDesktopTheme();
           break;
+        case 'theme-cycle':
+          cycleDesktopTheme();
+          break;
+        case 'density-toggle': {
+          try {
+            const density = getDesktopPrefs().density === 'compact' ? 'comfortable' : 'compact';
+            setDesktopPrefs({ density });
+          } catch {
+            /* настройки — необязательный слой */
+          }
+          break;
+        }
+        case 'glass-cycle': {
+          try {
+            const current = getDesktopPrefs().glass;
+            const glass = current === 'on' ? 'off' : current === 'off' ? 'auto' : 'on';
+            setDesktopPrefs({ glass });
+          } catch {
+            /* настройки — необязательный слой */
+          }
+          break;
+        }
+        case 'motion-toggle': {
+          try {
+            const motion = getDesktopPrefs().motion === 'reduced' ? 'full' : 'reduced';
+            setDesktopPrefs({ motion });
+          } catch {
+            /* настройки — необязательный слой */
+          }
+          break;
+        }
         case 'toggle-locale':
           setLocale(ru ? 'en' : 'ru');
           break;
@@ -540,11 +949,73 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
         case 'check-update':
           void runCheckUpdate(ru);
           break;
+        case 'quick-capture':
+          openQuickCapture('');
+          break;
+        case 'focus-mode':
+          setFocusMode((prev) => !prev);
+          break;
+        case 'toggle-split':
+          workspaceActions.toggleSplit(loc);
+          break;
+        case 'close-split':
+          workspaceActions.closeSecondaryPane();
+          break;
+        case 'new-tab':
+          workspaceActions.newStartTab(getWorkspaceState().activePane, loc);
+          break;
+        case 'close-tab': {
+          const state = getWorkspaceState();
+          const active = getActiveTab(state, state.activePane);
+          if (active) requestCloseTab(active.id);
+          break;
+        }
+        case 'reopen-tab':
+          workspaceActions.reopenClosedTab(getWorkspaceState().activePane);
+          break;
+        case 'onboarding':
+          setOnboardingOpen(true);
+          break;
+        case 'whats-new':
+          setWhatsNewOpen(true);
+          break;
+        case 'workspace-save':
+          openSaveDialog();
+          break;
+        case 'ui-scale-reset':
+          try {
+            setDesktopUiScale(100);
+          } catch {
+            /* настройки — необязательный слой */
+          }
+          break;
+        case 'open-new-window':
+          openInNewWindow(activeTabRecord);
+          break;
+        case 'export-backup-json':
+          void exportBackupJson().then((res) => reportExportResult('backup', res));
+          break;
+        case 'export-training-csv':
+          void exportTrainingCsv().then((res) => reportExportResult('csv', res));
+          break;
+        case 'print-report':
+          void printWeeklyReport().then((res) => reportExportResult('print', res));
+          break;
         default:
           break;
       }
     },
-    [ru, runCheckUpdate],
+    [
+      activeTabRecord,
+      loc,
+      openInNewWindow,
+      openQuickCapture,
+      openSaveDialog,
+      reportExportResult,
+      requestCloseTab,
+      ru,
+      runCheckUpdate,
+    ],
   );
 
   const handleRemember = useCallback((id: string) => {
@@ -553,21 +1024,47 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
 
   // Открыть маршрут в активной вкладке (из палитры, листа настроек, избранного).
   const openRouteInActive = useCallback(
-    (route: { tab: string; subTab: string | null }, options?: { newTab?: boolean; title?: string }) => {
+    (
+      route: { tab: string; subTab: string | null },
+      options?: { newTab?: boolean; title?: string; split?: boolean },
+    ) => {
       setPaletteMode(null);
       setSettingsOpen(false);
       if (!isWorkspaceSection(route.tab)) {
         onNavigate(route.tab);
         return;
       }
-      const next: WorkspaceRoute = { tab: route.tab, subTab: route.subTab };
-      if (options?.newTab) {
-        workspaceActions.openRoute(next, { newTab: true, title: options.title, pane: ws.activePane });
+      const next: WorkspaceRoute = normalizeRoute({ tab: route.tab, subTab: route.subTab });
+      const state = getWorkspaceState();
+      if (options?.split) {
+        const existingId = state.panes.p2?.tabIds.find((id) => {
+          const tab = state.tabs[id];
+          return Boolean(tab && routesEqual(tab.route, next));
+        });
+        if (existingId) {
+          workspaceActions.activateTab(existingId);
+          return;
+        }
+        workspaceActions.openRoute(next, {
+          newTab: true,
+          pane: 'p2',
+          title: options.title,
+          locale: loc,
+        });
         return;
       }
-      workspaceActions.navigateActive(next, { title: options?.title });
+      if (options?.newTab) {
+        workspaceActions.openRoute(next, {
+          newTab: true,
+          title: options.title,
+          pane: state.activePane,
+          locale: loc,
+        });
+        return;
+      }
+      workspaceActions.navigateActive(next, { title: options?.title, locale: loc });
     },
-    [onNavigate, ws.activePane],
+    [loc, onNavigate],
   );
 
   const handleTabReorder = useCallback((tabId: string, targetTabId: string, position: 'before' | 'after') => {
@@ -632,7 +1129,14 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
       const id = matchDesktopShortcut(event);
       if (!id) return;
       const live = liveRef.current;
-      const modalOpen = Boolean(live.paletteMode || live.shortcutsOpen || live.settingsOpen || live.confirmCloseId);
+      const modalOpen = Boolean(
+        live.paletteMode ||
+        live.shortcutsOpen ||
+        live.settingsOpen ||
+        live.confirmCloseId ||
+        live.quickCaptureOpen ||
+        live.saveDialogOpen,
+      );
       // В полях ввода не перехватываем команды вкладок/разделов: остаются
       // только палитра, поиск по странице и справка.
       if (isEditableTarget(event.target) && id !== 'palette' && id !== 'shortcuts-help' && id !== 'find-in-page') {
@@ -648,21 +1152,22 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
         id !== 'find-in-page' &&
         id !== 'next-tab' &&
         id !== 'prev-tab' &&
+        id !== 'quick-add' &&
         !(id === 'settings' && live.settingsOpen)
       ) {
         return;
       }
       if (id === 'palette') {
         event.preventDefault();
+        setQuickCaptureOpen(false);
+        setSaveDialogOpen(false);
         setShortcutsOpen(false);
         setPaletteMode((prev) => (prev ? null : 'all'));
         return;
       }
       if (id === 'quick-add') {
         event.preventDefault();
-        setShortcutsOpen(false);
-        setSettingsOpen(false);
-        setPaletteMode((prev) => (prev === 'quick' ? null : 'quick'));
+        openQuickCapture('');
         return;
       }
       if (id === 'shortcuts-help') {
@@ -774,11 +1279,121 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onNavigate, onFocusPane, requestCloseTab, cycleTabs]);
+  }, [onNavigate, onFocusPane, requestCloseTab, cycleTabs, openQuickCapture]);
 
   const activeRoute = activeTabRecord?.route ?? null;
   const subLabel = activeRoute ? routeSubLabel(activeRoute, loc) || undefined : undefined;
   const paletteOpen = paletteMode !== null;
+  const favoriteActive = Boolean(activeTabRecord && isFavorite(ws, activeTabRecord.route));
+  const favoriteLabel = favoriteActive
+    ? ru
+      ? 'Убрать из избранного'
+      : 'Remove from favorites'
+    : ru
+      ? 'В избранное'
+      : 'Add to favorites';
+  const historyItems = activeTabRecord
+    ? activeTabRecord.history.map((route, index) => {
+        const active = index === activeTabRecord.historyIndex;
+        return {
+          label: routeTitle(route, loc),
+          active,
+          onClick: () => {
+            if (active) return;
+            workspaceActions.navigateActive(route, { locale: loc });
+          },
+        };
+      })
+    : [];
+  const crumbRoot =
+    activeRoute && activeRoute.subTab
+      ? () => {
+          workspaceActions.navigateActive({ tab: activeRoute.tab, subTab: null }, { locale: loc });
+        }
+      : undefined;
+  const updateReady = updatePhase === 'ready';
+  const updateError = updatePhase === 'error';
+  const historyLabel = ru ? 'История вкладки' : 'Tab history';
+  const updateLabel = updateError
+    ? ru
+      ? 'Ошибка обновления — открыть настройки'
+      : 'Update error — open settings'
+    : ru
+      ? 'Обновление готово к установке'
+      : 'Update ready to install';
+
+  const rightControls = (
+    <>
+      {activeTabRecord ? (
+        <button
+          type="button"
+          className={'d-titlebar-btn d-titlebar-fav' + (favoriteActive ? ' is-active' : '')}
+          aria-pressed={favoriteActive}
+          aria-label={favoriteLabel}
+          title={favoriteLabel}
+          onClick={() => workspaceActions.toggleFavorite(activeTabRecord.route)}
+        >
+          <span aria-hidden="true">{favoriteActive ? '★' : '☆'}</span>
+        </button>
+      ) : null}
+      {activeTabRecord ? (
+        <span className="d-titlebar-history-wrap" ref={historyWrapRef}>
+          <button
+            type="button"
+            className="d-titlebar-btn d-titlebar-history"
+            aria-haspopup="menu"
+            aria-expanded={historyOpen}
+            aria-label={historyLabel}
+            title={historyLabel}
+            onClick={() => setHistoryOpen((prev) => !prev)}
+          >
+            <DesktopIcon name="journal" size={15} />
+          </button>
+          {historyOpen ? (
+            <div className="d-context-menu d-titlebar-history-menu" role="menu" aria-label={historyLabel}>
+              {historyItems.map((item, index) => (
+                <button
+                  key={`${index}:${item.label}`}
+                  type="button"
+                  role="menuitem"
+                  className={'d-context-item' + (item.active ? ' is-active' : '')}
+                  data-history-index={index}
+                  aria-current={item.active ? 'true' : undefined}
+                  onClick={() => {
+                    setHistoryOpen(false);
+                    item.onClick();
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </span>
+      ) : null}
+      <span className="d-status-cluster">
+        <span
+          className="d-status-dot"
+          data-state={online ? 'ok' : 'off'}
+          role="img"
+          aria-label={online ? (ru ? 'Онлайн' : 'Online') : ru ? 'Офлайн' : 'Offline'}
+          title={online ? (ru ? 'Онлайн' : 'Online') : ru ? 'Офлайн' : 'Offline'}
+        />
+        {updateReady || updateError ? (
+          <button
+            type="button"
+            className={'d-titlebar-btn d-status-btn' + (updateError ? ' is-error' : '')}
+            aria-label={updateLabel}
+            title={updateLabel}
+            onClick={() => setSettingsOpen(true)}
+          >
+            <DesktopIcon name="refresh" size={15} />
+          </button>
+        ) : null}
+      </span>
+      {rightSlot}
+    </>
+  );
 
   return (
     <>
@@ -789,21 +1404,14 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
         activeLabel={activeInfo.ru}
         activeLabelEn={activeInfo.en}
         subLabel={subLabel}
-        onOpenPalette={() => {
-          setShortcutsOpen(false);
-          setSettingsOpen(false);
-          setPaletteMode('all');
-        }}
-        onBack={() => workspaceActions.backActive()}
-        onForward={() => workspaceActions.forwardActive()}
+        onCrumbSection={crumbRoot}
+        onOpenPalette={openPalette}
+        onBack={() => workspaceActions.backActive(loc)}
+        onForward={() => workspaceActions.forwardActive(loc)}
         canBack={canBack}
         canForward={canForward}
-        onQuickAdd={() => {
-          setShortcutsOpen(false);
-          setSettingsOpen(false);
-          setPaletteMode('quick');
-        }}
-        rightSlot={rightSlot}
+        onQuickAdd={() => openQuickCapture('')}
+        rightSlot={rightControls}
       />
       <DesktopTabRail
         tabs={allTabs}
@@ -833,12 +1441,21 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
           const tab = getWorkspaceState().tabs[tabId];
           if (tab) workspaceActions.toggleFavorite(tab.route);
         }}
+        onOpenNewWindow={(tabId) => {
+          const tab = getWorkspaceState().tabs[tabId];
+          if (tab) openInNewWindow(tab);
+        }}
       />
       <DesktopSidebar
         groups={groups}
         footerItems={footerItems}
         activeTab={activeTab}
         onSelect={(target) => {
+          if (target === 'start') {
+            setPaletteMode(null);
+            workspaceActions.newStartTab(getWorkspaceState().activePane, loc);
+            return;
+          }
           if (target === 'profile-settings') {
             setPaletteMode(null);
             setSettingsOpen(true);
@@ -847,14 +1464,16 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
           onNavigate(target, { openSection: true });
         }}
         statusText={statusText}
-        onOpenPalette={() => {
-          setShortcutsOpen(false);
-          setSettingsOpen(false);
-          setPaletteMode('all');
-        }}
+        onOpenPalette={openPalette}
         favorites={favoritesLinks}
         recent={recentLinks}
         onSelectRoute={(route) => openRouteInActive(route)}
+        workspaces={workspaces.map((preset) => ({
+          id: preset.id,
+          name: preset.name,
+          onOpen: () => applyWorkspacePreset(preset),
+          onDelete: () => saveWorkspaces(removeWorkspacePreset(workspaces, preset.id)),
+        }))}
         profile={{
           name: profileName,
           caption: ru ? 'Профиль' : 'Profile',
@@ -866,20 +1485,23 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
         onClose={() => setPaletteMode(null)}
         onNavigate={(target) => {
           setPaletteMode(null);
+          if (target === 'start') {
+            workspaceActions.newStartTab(getWorkspaceState().activePane, loc);
+            return;
+          }
           onNavigate(target, { openSection: isSectionTarget(target) });
         }}
         onAction={handleAction}
         recentIds={recentIds}
         onRemember={handleRemember}
-        commands={paletteMode === 'quick' ? quickCommands : undefined}
-        title={paletteMode === 'quick' ? (ru ? 'Быстрое действие' : 'Quick action') : undefined}
-        placeholder={paletteMode === 'quick' ? (ru ? 'Что записать?' : 'What do you want to log?') : undefined}
-        enableDataSearch={paletteMode === 'all'}
-        openTabs={paletteMode === 'all' ? openTabsForPalette : undefined}
+        enableDataSearch={paletteOpen}
+        openTabs={paletteOpen ? openTabsForPalette : undefined}
         onSelectTab={(tabId) => {
           workspaceActions.activateTab(tabId);
           setPaletteMode(null);
         }}
+        onCloseTab={(tabId) => requestCloseTab(tabId)}
+        onSplitTab={(tabId) => workspaceActions.moveTabToPane(tabId, 'p2')}
         onOpenRoute={(route, options) => openRouteInActive(route, options)}
       />
       <DesktopSettingsSheet
@@ -968,6 +1590,81 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
           </div>
         </div>
       ) : null}
+      {saveDialogOpen ? (
+        <div
+          className="d-dialog-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSaveDialogOpen(false);
+          }}
+        >
+          <div
+            className="d-dialog d-workspace-save-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="d-workspace-save-title"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                setSaveDialogOpen(false);
+              }
+            }}
+          >
+            <div className="d-dialog-head">
+              <h2 id="d-workspace-save-title" className="d-dialog-title">
+                {ru ? 'Сохранить раскладку' : 'Save workspace'}
+              </h2>
+              <button
+                type="button"
+                className="d-dialog-close"
+                aria-label={ru ? 'Закрыть' : 'Close'}
+                onClick={() => setSaveDialogOpen(false)}
+              >
+                <DesktopIcon name="close" size={18} />
+              </button>
+            </div>
+            <input
+              type="text"
+              className="d-dialog-input"
+              value={presetName}
+              onChange={(event) => setPresetName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  submitSaveDialog();
+                } else if (event.key === 'Escape') {
+                  event.stopPropagation();
+                  setSaveDialogOpen(false);
+                }
+              }}
+              aria-label={ru ? 'Имя раскладки' : 'Workspace name'}
+              placeholder={ru ? 'Например, «Разбор крови»' : 'e.g. “Lab review”'}
+              maxLength={48}
+              autoFocus
+            />
+            <div className="d-confirm-actions">
+              <button type="button" className="d-btn d-btn-ghost" onClick={() => setSaveDialogOpen(false)}>
+                {ru ? 'Отмена' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                className="d-btn d-btn-primary"
+                disabled={presetName.trim().length === 0}
+                onClick={submitSaveDialog}
+              >
+                {ru ? 'Сохранить' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <DesktopQuickCapture
+        open={quickCaptureOpen}
+        onClose={() => setQuickCaptureOpen(false)}
+        initialText={quickCaptureText}
+      />
+      <DesktopOnboarding open={onboardingOpen} onClose={closeOnboarding} />
+      <DesktopWhatsNew open={whatsNewOpen} version={whatsNewVersion} onClose={closeWhatsNew} />
     </>
   );
 };

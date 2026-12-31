@@ -7,7 +7,7 @@
  * <span> в .nav-btn — всегда .d-nav-label (его скрывает CSS в свёрнутом виде).
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { pick, useLocale } from '../../data/interactions-labels';
 import type { WorkspaceRoute } from '../../core/desktop-workspace';
 import { DesktopIcon, type DesktopIconName } from './DesktopIcons';
@@ -34,6 +34,42 @@ export interface DesktopSidebarRouteLink {
   label: string;
 }
 
+export interface DesktopSidebarWorkspace {
+  id: string;
+  name: string;
+  onOpen: () => void;
+  onDelete: () => void;
+}
+
+/** Состояние свёрнутых групп навигации (persist в localStorage). */
+const SIDEBAR_GROUPS_KEY = 'he_desktop_sidebar_groups_v1';
+
+function readCollapsedGroups(): Record<string, boolean> {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(SIDEBAR_GROUPS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, boolean> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'boolean') out[key] = value;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeCollapsedGroups(value: Record<string, boolean>): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(SIDEBAR_GROUPS_KEY, JSON.stringify(value));
+  } catch {
+    /* приватный режим/квота: состояние свёрнутых групп живёт до перезапуска */
+  }
+}
+
 export interface DesktopSidebarProps {
   groups: DesktopNavGroup[];
   footerItems?: DesktopNavItem[];
@@ -50,6 +86,8 @@ export interface DesktopSidebarProps {
   onSelectRoute?: (route: WorkspaceRoute) => void;
   /** Мини-профиль в футере над статусом. */
   profile?: { name: string; caption?: string; onOpen: () => void };
+  /** Сохранённые рабочие пространства (пресеты раскладки). */
+  workspaces?: DesktopSidebarWorkspace[];
 }
 
 function localizedText(locale: 'ru' | 'en', ru: string, en?: string): string {
@@ -75,12 +113,23 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   recent,
   onSelectRoute,
   profile,
+  workspaces,
 }) => {
   const locale = useLocale();
   const secondaryItems = footerItems ?? [];
   const favoriteItems = favorites ?? [];
   const recentItems = recent ?? [];
+  const workspaceItems = workspaces ?? [];
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => readCollapsedGroups());
+
+  const toggleGroup = useCallback((groupId: string) => {
+    setCollapsed((prev) => {
+      const next = { ...prev, [groupId]: !prev[groupId] };
+      writeCollapsedGroups(next);
+      return next;
+    });
+  }, []);
 
   // Активный пункт всегда в зоне видимости списка (при длинном «Личном» и
   // высокой шапке футера).
@@ -169,12 +218,60 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             <kbd className="d-side-palette-kbd">Ctrl K</kbd>
           </button>
         ) : null}
-        {groups.map((group) => (
-          <div className="d-nav-group" key={group.id}>
-            <div className="d-nav-group-title">{localizedText(locale, group.title, group.titleEn)}</div>
-            {group.items.map((item) => renderItem(item, false))}
+        {groups.map((group) => {
+          const isCollapsed = collapsed[group.id] === true;
+          const heading = localizedText(locale, group.title, group.titleEn);
+          const itemsId = `d-nav-group-${group.id}`;
+          return (
+            <div className={`d-nav-group${isCollapsed ? ' is-collapsed' : ''}`} key={group.id} data-group={group.id}>
+              <button
+                type="button"
+                className="d-nav-group-toggle"
+                aria-expanded={!isCollapsed}
+                aria-controls={itemsId}
+                onClick={() => toggleGroup(group.id)}
+              >
+                <span className="d-nav-group-title">{heading}</span>
+                <span className="d-nav-group-chev" aria-hidden="true" />
+              </button>
+              <div className="d-nav-group-items" id={itemsId} hidden={isCollapsed}>
+                {group.items.map((item) => renderItem(item, false))}
+              </div>
+            </div>
+          );
+        })}
+        {workspaceItems.length > 0 ? (
+          <div className="d-nav-group d-side-section" data-side-section="workspaces">
+            <div className="d-nav-group-title">{pick(locale, 'Рабочие пространства', 'Workspaces')}</div>
+            {workspaceItems.map((workspace) => {
+              const deleteLabel = pick(locale, 'Удалить раскладку', 'Delete workspace');
+              return (
+                <div className="d-workspace-item" key={workspace.id} data-workspace-id={workspace.id}>
+                  <button
+                    type="button"
+                    className="d-side-link"
+                    data-workspace-open={workspace.id}
+                    title={workspace.name}
+                    onClick={workspace.onOpen}
+                  >
+                    <span className="d-side-link-dot" aria-hidden="true" />
+                    <span className="d-side-link-label">{workspace.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="d-side-link-star"
+                    data-workspace-delete={workspace.id}
+                    aria-label={deleteLabel}
+                    title={deleteLabel}
+                    onClick={workspace.onDelete}
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
           </div>
-        ))}
+        ) : null}
         {favoriteItems.length > 0 ? (
           <div className="d-nav-group d-side-section" data-side-section="favorites">
             <div className="d-nav-group-title">{pick(locale, 'Избранное', 'Favorites')}</div>

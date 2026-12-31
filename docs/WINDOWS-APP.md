@@ -576,6 +576,47 @@ Windows — отдельная платформа `desktop`.
   `docs/WINDOWS-APP-V3-MASTER-PLAN-2026-12-31.md` (инвентарь L01–L38, волны
   W5-xx, внешние блокеры).
 
+### 2.5. Bioforge Atlas 3.0 (волны 1–5, 01.01.2027)
+
+- **Визуал:** доменный тинт фона по `html[data-desktop-section]` (`@property
+  --g-domain`, 400 мс), зерно/параллакс/доменные группы SVG-арта, три
+  гарнитуры (Display/Body/Mono, системные), кит v3 (`DesktopToolbar/Card/
+  DataTable/Inspector/Banner/ErrorState/Sparkline/useCountUp`), «Пульт 3.0»
+  (Today Dial, редактируемая раскладка `he_desktop_home_layout_v1`, «Итоги
+  недели», «Инсайты»), FLIP вкладок, crossfade крошек, skip-link.
+- **Навигация:** Command Center v3 (режимы `> @ # / ?`, превью, live-region,
+  help, реестр команд), Quick Capture (`Ctrl+Shift+N`, грамматика «вес 82,5»,
+  «давление 120/80 пульс 64», «сон 7.5», «вода 300», «еда 450 ккал 40 б 20 ж
+  55 у», «заметка: …», «напомнить …»; запись в существующие хранилища + undo),
+  рабочие пространства (`he_desktop_workspaces_v1`), онбординг
+  (`he_desktop_onboarding_v1`) и «Что нового» (`he_desktop_whats_new_seen_v1`),
+  переназначение клавиш (`he_desktop_keybindings_v1`), deep links 3.0
+  (все хабы + `note&id`, `quick&text`, `workspace&id`, `start`), превью
+  вкладок, drag-to-split, сворачиваемые группы сайдбара
+  (`he_desktop_sidebar_groups_v1`), кликабельные крошки, история/избранное/
+  статус в title bar, нативное меню «Вкладки» (`he:desktop-command`).
+- **Настройки:** 8 разделов (+ «Клавиши», «Диагностика»), тема «Системная»
+  (`he_desktop_theme_mode_v1`), масштаб UI 100–150% (`he_desktop_ui_scale_v1`,
+  IPC `he:set-ui-zoom`), язык, бета-канал (`betaChannel`), глобальный хоткей
+  Quick Capture (`Ctrl+Shift+Space`, opt-in), панели «Хранилище» (localStorage,
+  видео подходов, удаление/prune) и «Диагностика» (JSONL, экспорт).
+- **Windows-интеграции:** thumbar (4 кнопки) и overlay icon (update ready/
+  error), нативный Windows Hello (`desktop/hello-consent.cjs`, PowerShell/WinRT
+  `UserConsentVerifier`, IPC `he:hello-availability`/`he:hello-verify`,
+  запасной PIN/WebAuthn), мультиокно (`he:open-new-window`, ≤ 5 окон,
+  `he:window-route`), локальный диагностический журнал
+  `userData/diagnostics/app-*.jsonl` (ротация 2 МБ × 5, `he:diag-bundle`/
+  `he:diag-open-folder`), экспорт из Command Center (бэкап JSON, тренировки
+  CSV, печать сводки недели).
+- **Частично / не сделано (честно):** внутренние экраны получили desktop-
+  оболочку (`DesktopScreenShell` + 14 пресетов, панель «← К обзору» + название),
+  но их 3-pane/2-колоночные раскладки не перестраивались; `workout` в Quick
+  Capture — unsupported (нужен переход в логгер); вертикальные вкладки,
+  восстановление сессии после сбоя, `preview()`-действие, медиапак и
+  уменьшение установщика — не делались; релиз/пуш не выкатывались.
+- **Проверки:** `docs/WINDOWS-APP-V3-QA-REPORT.md` (QA-прогон, e2e PASS,
+  1273 desktop-теста, guard 71 тест, 0 ошибок консоли).
+
 ## 3. Паритет с Android/iOS и честные ограничения
 
 Работает на Windows так же, как в web/APK (тот же `dist/`):

@@ -11,6 +11,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { isDesktopApp } from '../../core/app-platform';
+import { desktopHelloAvailability } from '../../core/desktop-bridge';
 import { isBiometricAvailable } from '../../core/native-bridge';
 import {
   DESKTOP_AUTO_LOCK_OPTIONS,
@@ -33,6 +34,7 @@ import {
 import { pick, useLocale, type Locale } from '../../data/interactions-labels';
 
 type PinMode = 'idle' | 'enable' | 'change' | 'disable';
+type NativeHelloStatus = 'checking' | 'available' | 'unavailable' | 'unknown';
 
 const ACCENT_FOCUS = 'var(--accent, #00e68a)';
 
@@ -219,6 +221,7 @@ export function DesktopSecurityCard() {
   const [helloBusy, setHelloBusy] = useState(false);
   const [helloError, setHelloError] = useState<string | null>(null);
   const [helloNotice, setHelloNotice] = useState<string | null>(null);
+  const [nativeHello, setNativeHello] = useState<NativeHelloStatus>('checking');
   const [autoLockBusy, setAutoLockBusy] = useState(false);
   const [autoLockError, setAutoLockError] = useState<string | null>(null);
   const [autoLockNotice, setAutoLockNotice] = useState<string | null>(null);
@@ -232,6 +235,22 @@ export function DesktopSecurityCard() {
       })
       .catch(() => {
         if (alive) setHelloAvailable(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [desktop]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    let alive = true;
+    Promise.resolve(desktopHelloAvailability())
+      .then((res) => {
+        if (!alive) return;
+        setNativeHello(res.status === 'available' || res.status === 'unavailable' ? res.status : 'unknown');
+      })
+      .catch(() => {
+        if (alive) setNativeHello('unknown');
       });
     return () => {
       alive = false;
@@ -486,6 +505,15 @@ export function DesktopSecurityCard() {
             );
 
   const helloConnectDisabled = helloBusy || helloAvailable !== true || !settings.enabled;
+
+  const nativeHelloStatus =
+    nativeHello === 'checking'
+      ? pick(locale, 'проверяем…', 'checking…')
+      : nativeHello === 'available'
+        ? pick(locale, 'доступен', 'available')
+        : nativeHello === 'unavailable'
+          ? pick(locale, 'недоступен', 'unavailable')
+          : pick(locale, 'неизвестно', 'unknown');
 
   return (
     <div data-desktop="security-card" aria-label={pick(locale, 'Блокировка приложения', 'App lock')} style={cardStyle}>
@@ -766,6 +794,19 @@ export function DesktopSecurityCard() {
             {helloNotice}
           </div>
         )}
+        <div data-desktop="native-hello" style={{ marginTop: 10 }}>
+          <div data-desktop="native-hello-status" style={subStyle}>
+            {pick(locale, 'Windows Hello (системный): ', 'Windows Hello (system): ')}
+            {nativeHelloStatus}
+          </div>
+          <div data-desktop="native-hello-hint" style={{ ...subStyle, marginTop: 2 }}>
+            {pick(
+              locale,
+              'Используется как дополнительный способ подтверждения; PIN остаётся запасным.',
+              'Used as an additional confirmation method; PIN remains the fallback.',
+            )}
+          </div>
+        </div>
       </div>
 
       <div

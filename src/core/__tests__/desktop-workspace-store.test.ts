@@ -135,4 +135,40 @@ describe('desktop-workspace-store', () => {
     expect(saved.version).toBe(1);
     expect(saved.panes.p1.tabIds).toEqual(['tab-1']);
   });
+
+  it('7. applyPreset применяет раскладку из пресета, уведомляет подписчиков и пишет storage', () => {
+    const listener = vi.fn();
+    const off = subscribeWorkspace(listener);
+    try {
+      const preset = {
+        id: 'ws-a',
+        name: 'Анализы',
+        p1: {
+          routes: [
+            { tab: 'home' as const, subTab: null },
+            { tab: 'labs' as const, subTab: 'trends' },
+          ],
+          activeIndex: 1,
+        },
+        p2: { routes: [{ tab: 'notes' as const, subTab: null }], activeIndex: 0 },
+        ratio: 0.64,
+      };
+      const next = workspaceActions.applyPreset(preset);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(next.panes.p1.tabIds).toHaveLength(2);
+      expect(next.tabs[next.panes.p1.activeTabId!].route).toEqual({ tab: 'labs', subTab: 'trends' });
+      expect(next.panes.p2?.tabIds).toHaveLength(1);
+      expect(next.tabs[next.panes.p2!.activeTabId!].route).toEqual({ tab: 'notes', subTab: null });
+      expect(next.splitRatio).toBe(0.64);
+      expect(next.activePane).toBe('p1');
+      expect(getWorkspaceState()).toBe(next);
+      const saved = JSON.parse(localStorage.getItem(WORKSPACE_STORAGE_KEY) || '{}');
+      expect(saved.version).toBe(1);
+      expect(saved.panes.p1.tabIds).toHaveLength(2);
+      expect(saved.tabs[saved.panes.p1.activeTabId].route).toEqual({ tab: 'labs', subTab: 'trends' });
+      expect(saved.splitRatio).toBe(0.64);
+    } finally {
+      off();
+    }
+  });
 });

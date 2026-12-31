@@ -68,6 +68,11 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   setLocale('ru');
+  try {
+    localStorage.removeItem('he_desktop_sidebar_groups_v1');
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('DesktopSidebar', () => {
@@ -270,5 +275,87 @@ describe('DesktopSidebar', () => {
     } finally {
       Element.prototype.scrollIntoView = original;
     }
+  });
+
+  it('13. сворачиваемые группы: кнопка-заголовок, aria-expanded/aria-controls, скрытие пунктов и persist', () => {
+    const { container, unmount } = renderSidebar();
+    const groups = Array.from(container.querySelectorAll('.d-nav-group[data-group]')) as HTMLElement[];
+    expect(groups).toHaveLength(2);
+    const toggle = groups[0].querySelector('.d-nav-group-toggle') as HTMLButtonElement;
+    expect(toggle).not.toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-controls')).toBe('d-nav-group-main');
+    // Заголовок — отдельный span без шеврона: e2e читает ровно текст группы.
+    const titleSpan = toggle.querySelector('.d-nav-group-title') as HTMLElement;
+    expect(titleSpan.textContent).toBe('Основное');
+    expect(toggle.querySelector('.d-nav-group-chev')?.textContent).toBe('');
+    const items = container.querySelector('#d-nav-group-main') as HTMLElement;
+    expect(items.classList.contains('d-nav-group-items')).toBe(true);
+    expect(items.hasAttribute('hidden')).toBe(false);
+    expect(items.querySelectorAll('.nav-btn')).toHaveLength(3);
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(groups[0].classList.contains('is-collapsed')).toBe(true);
+    expect(items.hasAttribute('hidden')).toBe(true);
+    expect(JSON.parse(localStorage.getItem('he_desktop_sidebar_groups_v1') || '{}')).toEqual({ main: true });
+
+    // Повторное монтирование читает сохранённое состояние.
+    unmount();
+    const second = renderSidebar();
+    const secondGroup = second.container.querySelector('.d-nav-group[data-group="main"]') as HTMLElement;
+    expect(secondGroup.classList.contains('is-collapsed')).toBe(true);
+    const secondToggle = secondGroup.querySelector('.d-nav-group-toggle') as HTMLButtonElement;
+    expect(secondToggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(secondToggle);
+    expect(secondGroup.classList.contains('is-collapsed')).toBe(false);
+    expect(JSON.parse(localStorage.getItem('he_desktop_sidebar_groups_v1') || '{}')).toEqual({ main: false });
+  });
+
+  it('14. битый JSON в he_desktop_sidebar_groups_v1 игнорируется (группы развёрнуты)', () => {
+    localStorage.setItem('he_desktop_sidebar_groups_v1', '{broken');
+    const { container } = renderSidebar();
+    const toggle = container.querySelector('.d-nav-group[data-group="main"] .d-nav-group-toggle') as HTMLElement;
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('.d-nav-group.is-collapsed')).toBeNull();
+  });
+
+  it('15. секция «Рабочие пространства»: список, открытие и удаление раскладки', () => {
+    const onOpen = vi.fn();
+    const onDelete = vi.fn();
+    const { container } = renderSidebar({
+      workspaces: [
+        { id: 'ws-1', name: 'Разбор крови', onOpen, onDelete },
+        { id: 'ws-2', name: 'Силовая неделя', onOpen: vi.fn(), onDelete: vi.fn() },
+      ],
+    });
+    const section = container.querySelector('[data-side-section="workspaces"]') as HTMLElement;
+    expect(section).not.toBeNull();
+    expect(section.querySelector('.d-nav-group-title')?.textContent).toBe('Рабочие пространства');
+    const items = Array.from(section.querySelectorAll('.d-workspace-item')) as HTMLElement[];
+    expect(items).toHaveLength(2);
+    expect(items[0].getAttribute('data-workspace-id')).toBe('ws-1');
+    const openBtn = items[0].querySelector('.d-side-link') as HTMLElement;
+    expect(openBtn.textContent).toContain('Разбор крови');
+    fireEvent.click(openBtn);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    const deleteBtn = items[0].querySelector('.d-side-link-star') as HTMLElement;
+    expect(deleteBtn.getAttribute('aria-label')).toBe('Удалить раскладку');
+    fireEvent.click(deleteBtn);
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('16. секция «Рабочие пространства» скрыта без пресетов и переводится в EN', () => {
+    const first = renderSidebar();
+    expect(first.container.querySelector('[data-side-section="workspaces"]')).toBeNull();
+    first.unmount();
+    setLocale('en');
+    const { container } = renderSidebar({
+      workspaces: [{ id: 'ws-1', name: 'Work', onOpen: vi.fn(), onDelete: vi.fn() }],
+    });
+    const section = container.querySelector('[data-side-section="workspaces"]') as HTMLElement;
+    expect(section.querySelector('.d-nav-group-title')?.textContent).toBe('Workspaces');
+    expect(section.querySelector('.d-side-link-star')?.getAttribute('aria-label')).toBe('Delete workspace');
   });
 });

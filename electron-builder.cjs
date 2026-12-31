@@ -39,6 +39,8 @@ module.exports = {
     'desktop/speech-caps.cjs',
     'desktop/deep-links.cjs',
     'desktop/windows-shell.cjs',
+    'desktop/diagnostics-log.cjs',
+    'desktop/hello-consent.cjs',
     'desktop/notification-actions.cjs',
     'desktop/build/icon.png',
     'package.json',

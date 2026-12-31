@@ -22,6 +22,7 @@ import {
   moveTabToPane,
   navigateInTab,
   newStartTab,
+  openPresetWorkspace,
   openRoute,
   reopenClosedTab,
   reorderTab,
@@ -46,6 +47,7 @@ import {
   WORKSPACE_VERSION,
   type WorkspaceState,
 } from '../desktop-workspace';
+import type { WorkspacePreset } from '../desktop-workspaces';
 
 function makeState(): WorkspaceState {
   return createInitialWorkspace(1000);
@@ -663,5 +665,132 @@ describe('desktop-workspace — инварианты корневых вклад
     const restored = restoreWorkspace(serializeWorkspace(compact));
     expect(Object.values(restored.tabs).some((tab) => tab.route.tab === 'home')).toBe(true);
     expect(restored.tabs[id].route).toEqual({ tab: 'labs', subTab: 'h39' });
+  });
+});
+
+describe('desktop-workspace — открытие пресета раскладки (рабочие пространства)', () => {
+  it('39. openPresetWorkspace собирает p1/p2, активные вкладки, ratio и сохраняет favorites/recent', () => {
+    let seed = openRoute(makeState(), { tab: 'labs', subTab: 'trends' });
+    seed = openRoute(seed, { tab: 'notes', subTab: null }, { newTab: true });
+    seed = closeTab(seed, seed.panes.p1.activeTabId!);
+    seed = toggleFavorite(seed, { tab: 'training', subTab: null });
+    expect(seed.closed.length).toBeGreaterThan(0);
+
+    const preset: WorkspacePreset = {
+      id: 'ws-1',
+      name: 'Работа',
+      p1: {
+        routes: [
+          { tab: 'home', subTab: null },
+          { tab: 'training', subTab: 'diary' },
+          { tab: 'nutrition', subTab: null },
+        ],
+        activeIndex: 1,
+      },
+      p2: {
+        routes: [
+          { tab: 'labs', subTab: 'trends' },
+          { tab: 'notes', subTab: 'note:1' },
+        ],
+        activeIndex: 1,
+      },
+      ratio: 0.62,
+    };
+    const next = openPresetWorkspace(seed, preset);
+    expect(next.version).toBe(WORKSPACE_VERSION);
+    expect(next.panes.p1.tabIds).toEqual(['tab-1', 'tab-2', 'tab-3']);
+    expect(next.panes.p1.activeTabId).toBe('tab-2');
+    expect(next.panes.p2?.tabIds).toEqual(['tab-4', 'tab-5']);
+    expect(next.panes.p2?.activeTabId).toBe('tab-5');
+    expect(next.panes.p1.tabIds.map((id) => next.tabs[id].route)).toEqual(preset.p1.routes);
+    expect(next.tabs['tab-1']).toMatchObject({ pinned: true, closable: false, title: 'Главная' });
+    expect(next.tabs['tab-2'].title).toBe('Тренинг');
+    expect(next.tabs['tab-4'].title).toBe('Анализы');
+    expect(next.splitRatio).toBe(0.62);
+    expect(next.activePane).toBe('p1');
+    expect(next.closed).toEqual([]);
+    expect(next.favorites).toEqual(seed.favorites);
+    expect(next.recent).toEqual(seed.recent);
+    expect(next.updatedAt).toBeGreaterThanOrEqual(seed.updatedAt);
+  });
+
+  it('40. openPresetWorkspace добавляет закреплённую Главную, если её нет в p1, и не дублирует существующую', () => {
+    const withoutHome: WorkspacePreset = {
+      id: 'ws-2',
+      name: 'Без главной',
+      p1: {
+        routes: [
+          { tab: 'labs', subTab: null },
+          { tab: 'training', subTab: 'diary' },
+        ],
+        activeIndex: 1,
+      },
+      p2: null,
+      ratio: 0.5,
+    };
+    const added = openPresetWorkspace(makeState(), withoutHome);
+    expect(added.panes.p1.tabIds).toHaveLength(3);
+    const tabs = added.panes.p1.tabIds.map((id) => added.tabs[id]);
+    expect(tabs[0].route).toEqual({ tab: 'home', subTab: null });
+    expect(tabs[0].pinned).toBe(true);
+    expect(tabs[0].closable).toBe(false);
+    // Активная — training/diary (activeIndex пресета сдвинут на добавленную Главную).
+    expect(added.tabs[added.panes.p1.activeTabId!].route).toEqual({ tab: 'training', subTab: 'diary' });
+    expect(added.panes.p2).toBeNull();
+
+    const withHome: WorkspacePreset = {
+      ...withoutHome,
+      p1: {
+        routes: [
+          { tab: 'labs', subTab: null },
+          { tab: 'home', subTab: null },
+        ],
+        activeIndex: 0,
+      },
+    };
+    const kept = openPresetWorkspace(makeState(), withHome);
+    expect(kept.panes.p1.tabIds).toHaveLength(2);
+    expect(kept.panes.p1.tabIds.map((id) => kept.tabs[id].route.tab)).toEqual(['labs', 'home']);
+    expect(kept.tabs[kept.panes.p1.tabIds[1]]).toMatchObject({ pinned: true, closable: false });
+    expect(kept.tabs[kept.panes.p1.activeTabId!].route).toEqual({ tab: 'labs', subTab: null });
+  });
+
+  it('41. openPresetWorkspace соблюдает лимит 20 вкладок, уникальность id и клэмпит activeIndex/ratio', () => {
+    const p1Routes = Array.from({ length: 12 }, (_, index) => ({ tab: 'labs' as const, subTab: `t${index}` }));
+    const p2Routes = Array.from({ length: 12 }, (_, index) => ({ tab: 'notes' as const, subTab: `n${index}` }));
+    const preset: WorkspacePreset = {
+      id: 'ws-3',
+      name: 'Лимит',
+      p1: { routes: p1Routes, activeIndex: 99 },
+      p2: { routes: p2Routes, activeIndex: 5 },
+      ratio: 2,
+    };
+    const next = openPresetWorkspace(makeState(), preset);
+    expect(Object.keys(next.tabs)).toHaveLength(WORKSPACE_MAX_TABS);
+    const allIds = [...next.panes.p1.tabIds, ...(next.panes.p2?.tabIds ?? [])];
+    expect(allIds).toHaveLength(WORKSPACE_MAX_TABS);
+    expect(new Set(allIds).size).toBe(allIds.length);
+    // p1: Главная + 12 маршрутов, p2: остаток бюджета — 7.
+    expect(next.panes.p1.tabIds).toHaveLength(13);
+    expect(next.panes.p2?.tabIds).toHaveLength(7);
+    expect(next.tabs[next.panes.p1.activeTabId!].route).toEqual({ tab: 'labs', subTab: 't11' });
+    expect(next.tabs[next.panes.p2!.activeTabId!].route).toEqual({ tab: 'notes', subTab: 'n5' });
+    expect(next.splitRatio).toBe(0.8);
+  });
+
+  it('42. openPresetWorkspace с пустым p1 оставляет закреплённую Главную и применяет p2 в пределах бюджета', () => {
+    const preset = {
+      id: 'ws-4',
+      name: 'Пусто',
+      p1: { routes: [], activeIndex: 0 },
+      p2: { routes: [{ tab: 'labs', subTab: null }], activeIndex: 0 },
+      ratio: Number.NaN,
+    } as WorkspacePreset;
+    const next = openPresetWorkspace(makeState(), preset);
+    expect(next.panes.p1.tabIds).toHaveLength(1);
+    expect(next.tabs[next.panes.p1.activeTabId!].route).toEqual({ tab: 'home', subTab: null });
+    expect(next.panes.p2?.tabIds).toHaveLength(1);
+    expect(next.tabs[next.panes.p2!.activeTabId!].route).toEqual({ tab: 'labs', subTab: null });
+    expect(next.splitRatio).toBe(0.5);
   });
 });

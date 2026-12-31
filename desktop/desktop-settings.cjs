@@ -2,11 +2,12 @@
 
 /**
  * desktop-settings.cjs — настройки Windows-версии (desktop/main.cjs):
- * сворачивание в трей при закрытии и автозапуск при входе в Windows.
+ * сворачивание в трей при закрытии, автозапуск при входе в Windows и
+ * глобальный хоткей Quick Capture (Ctrl+Shift+Space).
  *
  * Чистый CommonJS без внешних зависимостей. Файл настроек:
- * `{ version: 1, closeToTray: boolean, startAtLogin: boolean }`, запись
- * атомарная (временный файл + rename). Ошибки не выбрасываются: чтение
+ * `{ version: 1, closeToTray: boolean, startAtLogin: boolean, quickCaptureHotkey: boolean, betaChannel: boolean }`,
+ * запись атомарная (временный файл + rename). Ошибки не выбрасываются: чтение
  * отдаёт дефолты, запись возвращает нормализованный результат слияния.
  */
 
@@ -15,7 +16,12 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const VERSION = 1;
-const DEFAULT_SETTINGS = { closeToTray: true, startAtLogin: false };
+const DEFAULT_SETTINGS = {
+  closeToTray: true,
+  startAtLogin: false,
+  quickCaptureHotkey: false,
+  betaChannel: false,
+};
 const AUTOSTART_FLAG = '--autostart';
 const MAX_SETTINGS_BYTES = 64 * 1024;
 
@@ -30,6 +36,8 @@ function normalizeSettings(raw) {
   return {
     closeToTray: coerceBoolean(source.closeToTray, DEFAULT_SETTINGS.closeToTray),
     startAtLogin: coerceBoolean(source.startAtLogin, DEFAULT_SETTINGS.startAtLogin),
+    quickCaptureHotkey: coerceBoolean(source.quickCaptureHotkey, DEFAULT_SETTINGS.quickCaptureHotkey),
+    betaChannel: coerceBoolean(source.betaChannel, DEFAULT_SETTINGS.betaChannel),
   };
 }
 
@@ -75,13 +83,21 @@ function saveSettings(filePath, patch) {
     if (patch && typeof patch === 'object' && !Array.isArray(patch)) {
       if (typeof patch.closeToTray !== 'undefined') merged.closeToTray = patch.closeToTray;
       if (typeof patch.startAtLogin !== 'undefined') merged.startAtLogin = patch.startAtLogin;
+      if (typeof patch.quickCaptureHotkey !== 'undefined') merged.quickCaptureHotkey = patch.quickCaptureHotkey;
+      if (typeof patch.betaChannel === 'boolean') merged.betaChannel = patch.betaChannel;
     }
     const next = normalizeSettings(merged);
     if (typeof filePath === 'string' && filePath.length > 0) {
       try {
         writeFileAtomic(
           filePath,
-          JSON.stringify({ version: VERSION, closeToTray: next.closeToTray, startAtLogin: next.startAtLogin }),
+          JSON.stringify({
+            version: VERSION,
+            closeToTray: next.closeToTray,
+            startAtLogin: next.startAtLogin,
+            quickCaptureHotkey: next.quickCaptureHotkey,
+            betaChannel: next.betaChannel,
+          }),
         );
       } catch {
         /* ошибка записи не должна ронять сохранение настроек в UI */

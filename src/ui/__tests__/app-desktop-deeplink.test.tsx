@@ -17,6 +17,9 @@ const h = vi.hoisted(() => {
     exercise: string;
     summaryPeriod: string;
     reminderId?: number | null;
+    noteId?: number | string | null;
+    quickText?: string;
+    workspaceId?: string | null;
   };
   const listeners = new Set<(launch: Launch) => void>();
   return {
@@ -121,13 +124,38 @@ vi.mock('../screens/TrainingScreen', () => ({ TrainingScreen: () => null }));
 vi.mock('../screens/NutritionScreen', () => ({ NutritionScreen: () => null }));
 vi.mock('../screens/SupportScreen', () => ({ SupportScreen: () => null }));
 vi.mock('../screens/NotesScreen', () => ({
-  NotesScreen: () => React.createElement('div', { 'data-testid': 'screen-notes' }),
+  NotesScreen: ({ initialSubTab }: { initialSubTab?: string }) =>
+    React.createElement('div', { 'data-testid': 'screen-notes', 'data-subtab': initialSubTab ?? '' }),
 }));
 vi.mock('../screens/CalendarScreen', () => ({ CalendarScreen: () => null }));
+vi.mock('../screens/RiskScreen', () => ({
+  RiskScreen: () => React.createElement('div', { 'data-testid': 'screen-risks' }),
+}));
+vi.mock('../screens/PharmaScreen', () => ({
+  PharmaScreen: () => React.createElement('div', { 'data-testid': 'screen-pharma' }),
+}));
 vi.mock('../screens/ProfileScreen_v2/ProfileScreen_v2', () => ({
   ProfileScreen_v2: ({ initialSubTab }: { initialSubTab?: string }) =>
     React.createElement('div', { 'data-testid': 'screen-profile', 'data-subtab': initialSubTab ?? '' }),
 }));
+vi.mock('../screens/JournalScreen', () => ({
+  JournalScreen: () => React.createElement('div', { 'data-testid': 'screen-journal' }),
+}));
+vi.mock('../screens/CoachScreen', () => ({
+  CoachScreen: () => React.createElement('div', { 'data-testid': 'screen-coach' }),
+}));
+vi.mock('../screens/ArticlesScreen', () => ({
+  ArticlesScreen: () => React.createElement('div', { 'data-testid': 'screen-articles' }),
+}));
+vi.mock('../screens/MarketplaceScreen', () => ({
+  MarketplaceScreen: () => React.createElement('div', { 'data-testid': 'screen-marketplace' }),
+}));
+vi.mock('../HealthHub', () => ({
+  HealthHub: () => React.createElement('div', { 'data-testid': 'screen-health' }),
+}));
+const LandingStub = ({ tab }: { tab: string }) =>
+  React.createElement('div', { 'data-testid': 'hub-landing', 'data-tab': tab });
+vi.mock('../desktop/DesktopHubLanding', () => ({ default: LandingStub, DesktopHubLanding: LandingStub }));
 
 import App from '../../App';
 import {
@@ -137,6 +165,8 @@ import {
 } from '../../core/desktop-deep-link-target';
 import { PLAN_DAY_SELECTION_KEY } from '../../core/plan-day-selection';
 import { SUMMARY_PERIOD_KEY } from '../../core/widget-deep-link';
+import { createInitialWorkspace } from '../../core/desktop-workspace';
+import { getActiveTab, getWorkspaceState, resetDesktopWorkspace } from '../../core/desktop-workspace-store';
 
 function activeTab(): string | null {
   return document.querySelector('nav.tabs [data-tab][aria-current="page"]')?.getAttribute('data-tab') ?? null;
@@ -162,6 +192,7 @@ beforeEach(() => {
   } catch {
     /* ignore */
   }
+  resetDesktopWorkspace(createInitialWorkspace(1000), { persist: false });
 });
 
 afterEach(() => {
@@ -179,15 +210,17 @@ afterEach(() => {
   }
 });
 
+const EMPTY_LAUNCH = { reminderId: null, noteId: null, quickText: '', workspaceId: null };
+
 describe('desktop-deep-link-target: нормализация', () => {
-  it('принимает все цели виджетов Android и сохраняет нормализованные поля', () => {
+  it('принимает все цели виджетов Android/desktop и сохраняет нормализованные поля', () => {
     for (const target of DESKTOP_DEEP_LINK_TARGETS) {
       expect(normalizeDesktopDeepLink({ target, dayIndex: -1, exercise: '', summaryPeriod: '' })).toEqual({
         target,
         dayIndex: -1,
         exercise: '',
         summaryPeriod: '',
-        reminderId: null,
+        ...EMPTY_LAUNCH,
       });
     }
     expect(
@@ -202,7 +235,7 @@ describe('desktop-deep-link-target: нормализация', () => {
       dayIndex: 3,
       exercise: 'Жим лёжа',
       summaryPeriod: 'month',
-      reminderId: null,
+      ...EMPTY_LAUNCH,
     });
   });
 
@@ -213,7 +246,7 @@ describe('desktop-deep-link-target: нормализация', () => {
       dayIndex: -1,
       exercise: '',
       summaryPeriod: '',
-      reminderId: null,
+      ...EMPTY_LAUNCH,
     });
     expect(
       normalizeDesktopDeepLink({
@@ -223,7 +256,7 @@ describe('desktop-deep-link-target: нормализация', () => {
         summaryPeriod: '',
         reminderId: 42,
       }),
-    ).toEqual({ target: 'reminder', dayIndex: -1, exercise: '', summaryPeriod: '', reminderId: 42 });
+    ).toEqual({ target: 'reminder', dayIndex: -1, exercise: '', summaryPeriod: '', ...EMPTY_LAUNCH, reminderId: 42 });
     expect(
       normalizeDesktopDeepLink({ target: 'reminder', dayIndex: -1, exercise: '', summaryPeriod: '', reminderId: '7' })
         ?.reminderId,
@@ -239,6 +272,112 @@ describe('desktop-deep-link-target: нормализация', () => {
       expect(normalized?.target).toBe('reminder');
       expect(normalized?.reminderId).toBeNull();
     }
+  });
+
+  it('Deep links 3.0: цели всех хабов/экранов + workspace/note/quick в белом списке', () => {
+    expect(DESKTOP_DEEP_LINK_TARGETS).toEqual(
+      expect.arrayContaining([
+        'risks',
+        'pharma',
+        'profile',
+        'journal',
+        'coach',
+        'articles',
+        'marketplace',
+        'health',
+        'start',
+        'workspace',
+        'note',
+        'quick',
+      ]),
+    );
+  });
+
+  it('noteId: строка заметки и число ≤ 1e9 сохраняются, мусор → null', () => {
+    expect(
+      normalizeDesktopDeepLink({
+        target: 'note',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+        noteId: 'n_20261231123045_1',
+      })?.noteId,
+    ).toBe('n_20261231123045_1');
+    expect(
+      normalizeDesktopDeepLink({ target: 'note', dayIndex: -1, exercise: '', summaryPeriod: '', noteId: '42' })?.noteId,
+    ).toBe(42);
+    expect(
+      normalizeDesktopDeepLink({ target: 'note', dayIndex: -1, exercise: '', summaryPeriod: '', noteId: 0 })?.noteId,
+    ).toBe(0);
+    expect(
+      normalizeDesktopDeepLink({
+        target: 'note',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+        noteId: 'n'.repeat(120),
+      })?.noteId,
+    ).toHaveLength(80);
+    for (const bad of [-1, 1.5, 1000000001, '1000000001', 'a b', '../etc', '', null, undefined, NaN, true]) {
+      expect(
+        normalizeDesktopDeepLink({ target: 'note', dayIndex: -1, exercise: '', summaryPeriod: '', noteId: bad })
+          ?.noteId,
+      ).toBeNull();
+    }
+  });
+
+  it('workspaceId и quickText: допустимые символы, trim, управляющие и лимиты', () => {
+    expect(
+      normalizeDesktopDeepLink({
+        target: 'workspace',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+        workspaceId: '  ws-abc123  ',
+      })?.workspaceId,
+    ).toBe('ws-abc123');
+    expect(
+      normalizeDesktopDeepLink({
+        target: 'workspace',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+        workspaceId: 'x'.repeat(100),
+      })?.workspaceId,
+    ).toHaveLength(64);
+    for (const bad of ['ws abc', '../ws', '', null, undefined, 42]) {
+      expect(
+        normalizeDesktopDeepLink({
+          target: 'workspace',
+          dayIndex: -1,
+          exercise: '',
+          summaryPeriod: '',
+          workspaceId: bad,
+        })?.workspaceId,
+      ).toBeNull();
+    }
+    expect(
+      normalizeDesktopDeepLink({
+        target: 'quick',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+        quickText: '  вес\t82 \n',
+      })?.quickText,
+    ).toBe('вес 82');
+    expect(
+      normalizeDesktopDeepLink({
+        target: 'quick',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+        quickText: 'a'.repeat(700),
+      })?.quickText,
+    ).toHaveLength(500);
+    expect(
+      normalizeDesktopDeepLink({ target: 'quick', dayIndex: -1, exercise: '', summaryPeriod: '', quickText: 42 })
+        ?.quickText,
+    ).toBe('');
   });
 
   it('неизвестная/пустая цель и не-объект → null', () => {
@@ -261,7 +400,7 @@ describe('desktop-deep-link-target: нормализация', () => {
     expect(normalized?.summaryPeriod).toBe('');
     expect(
       normalizeDesktopDeepLink({ target: 'training', dayIndex: 'abc', exercise: 7, summaryPeriod: 'all' }),
-    ).toEqual({ target: 'training', dayIndex: -1, exercise: '', summaryPeriod: 'all', reminderId: null });
+    ).toEqual({ target: 'training', dayIndex: -1, exercise: '', summaryPeriod: 'all', ...EMPTY_LAUNCH });
   });
 });
 
@@ -273,6 +412,9 @@ describe('desktop-deep-link-target: дедупликация', () => {
       exercise: string;
       summaryPeriod: string;
       reminderId: number | null;
+      noteId: number | string | null;
+      workspaceId: string | null;
+      quickText: string;
     }> = {},
   ) =>
     normalizeDesktopDeepLink({
@@ -310,6 +452,19 @@ describe('desktop-deep-link-target: дедупликация', () => {
     expect(dedupe(first, 1001)).toBe(false);
     expect(dedupe(second, 1002)).toBe(true);
     expect(dedupe(second, 1003)).toBe(false);
+  });
+
+  it('noteId/workspaceId/quickText входят в ключ дедупликации', () => {
+    const dedupe = createDesktopDeepLinkDeduper();
+    expect(dedupe(launch({ target: 'note', noteId: 'n_1' }), 1000)).toBe(true);
+    expect(dedupe(launch({ target: 'note', noteId: 'n_1' }), 1001)).toBe(false);
+    expect(dedupe(launch({ target: 'note', noteId: 'n_2' }), 1002)).toBe(true);
+    expect(dedupe(launch({ target: 'workspace', workspaceId: 'ws-a' }), 1003)).toBe(true);
+    expect(dedupe(launch({ target: 'workspace', workspaceId: 'ws-a' }), 1004)).toBe(false);
+    expect(dedupe(launch({ target: 'workspace', workspaceId: 'ws-b' }), 1005)).toBe(true);
+    expect(dedupe(launch({ target: 'quick', quickText: 'вес 82' }), 1006)).toBe(true);
+    expect(dedupe(launch({ target: 'quick', quickText: 'вес 82' }), 1007)).toBe(false);
+    expect(dedupe(launch({ target: 'quick', quickText: 'вода 300' }), 1008)).toBe(true);
   });
 });
 
@@ -452,6 +607,136 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
 
     await waitFor(() => expect(document.querySelector('[data-testid="screen-notes"]')).not.toBeNull());
     expect(document.querySelector('[data-testid="screen-profile"]')).toBeNull();
+  });
+
+  it('live-события risks/pharma/health открывают хабы (лендинг и HealthHub)', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      h.emit({ target: 'risks', dayIndex: -1, exercise: '', summaryPeriod: '' });
+    });
+    await waitFor(() => expect(document.querySelector('[data-testid="hub-landing"][data-tab="risks"]')).not.toBeNull());
+    expect(getActiveTab(getWorkspaceState())?.route.tab).toBe('risks');
+
+    await act(async () => {
+      h.emit({ target: 'pharma', dayIndex: -1, exercise: '', summaryPeriod: '' });
+    });
+    await waitFor(() =>
+      expect(document.querySelector('[data-testid="hub-landing"][data-tab="pharma"]')).not.toBeNull(),
+    );
+    expect(getActiveTab(getWorkspaceState())?.route.tab).toBe('pharma');
+
+    await act(async () => {
+      h.emit({ target: 'health', dayIndex: -1, exercise: '', summaryPeriod: '' });
+    });
+    await waitFor(() => expect(document.querySelector('[data-testid="screen-health"]')).not.toBeNull());
+    expect(getActiveTab(getWorkspaceState())?.route.tab).toBe('health');
+    expect(h.syncAllWidgets).not.toHaveBeenCalled();
+  });
+
+  it('live-события profile/journal/coach/articles/marketplace открывают свои экраны', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+
+    const cases: Array<[string, string]> = [
+      ['profile', 'screen-profile'],
+      ['journal', 'screen-journal'],
+      ['coach', 'screen-coach'],
+      ['articles', 'screen-articles'],
+      ['marketplace', 'screen-marketplace'],
+    ];
+    for (const [target, testId] of cases) {
+      await act(async () => {
+        h.emit({ target, dayIndex: -1, exercise: '', summaryPeriod: '' });
+      });
+      await waitFor(() => expect(document.querySelector(`[data-testid="${testId}"]`)).not.toBeNull());
+      expect(getActiveTab(getWorkspaceState())?.route.tab).toBe(target);
+    }
+    expect(h.syncAllWidgets).not.toHaveBeenCalled();
+  });
+
+  it('live-событие note&id открывает «Заметки» с фокусом заметки (subTab note:<id>)', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      h.emit({
+        target: 'note',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+        noteId: 'n_20261231123045_1',
+      });
+    });
+    await waitFor(() => expect(document.querySelector('[data-testid="screen-notes"]')).not.toBeNull());
+    expect(document.querySelector('[data-testid="screen-notes"]')?.getAttribute('data-subtab')).toBe(
+      'note:n_20261231123045_1',
+    );
+    expect(getActiveTab(getWorkspaceState())?.route.subTab).toBe('note:n_20261231123045_1');
+  });
+
+  it('live-событие quick&text шлёт he:desktop-quick-capture с текстом и не навигирует', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+
+    const events: Array<{ text?: string }> = [];
+    const onQuick = (ev: Event) => events.push(((ev as CustomEvent).detail as { text?: string }) || {});
+    window.addEventListener('he:desktop-quick-capture', onQuick);
+    try {
+      await act(async () => {
+        h.emit({ target: 'quick', dayIndex: -1, exercise: '', summaryPeriod: '', quickText: '  вес\t82 \n' });
+      });
+      await waitFor(() => expect(events).toEqual([{ text: 'вес 82' }]));
+      expect(getActiveTab(getWorkspaceState())?.route.tab).toBe('home');
+    } finally {
+      window.removeEventListener('he:desktop-quick-capture', onQuick);
+    }
+  });
+
+  it('live-событие workspace&id шлёт he:desktop-open-workspace с id пресета и не навигирует', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+
+    const events: Array<{ id?: string }> = [];
+    const onWorkspace = (ev: Event) => events.push(((ev as CustomEvent).detail as { id?: string }) || {});
+    window.addEventListener('he:desktop-open-workspace', onWorkspace);
+    try {
+      await act(async () => {
+        h.emit({ target: 'workspace', dayIndex: -1, exercise: '', summaryPeriod: '', workspaceId: 'ws-abc123' });
+      });
+      await waitFor(() => expect(events).toEqual([{ id: 'ws-abc123' }]));
+      expect(getActiveTab(getWorkspaceState())?.route.tab).toBe('home');
+
+      // workspace без id — событие не отправляется (нечего открывать).
+      await act(async () => {
+        h.emit({ target: 'workspace', dayIndex: 0, exercise: '', summaryPeriod: '' });
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(events).toEqual([{ id: 'ws-abc123' }]);
+    } finally {
+      window.removeEventListener('he:desktop-open-workspace', onWorkspace);
+    }
+  });
+
+  it('live-событие start открывает новую вкладку «Старт» в рабочем пространстве', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+    const before = Object.keys(getWorkspaceState().tabs).length;
+
+    await act(async () => {
+      h.emit({ target: 'start', dayIndex: -1, exercise: '', summaryPeriod: '' });
+    });
+    await waitFor(() => expect(getActiveTab(getWorkspaceState())?.route.tab).toBe('start'));
+    expect(Object.keys(getWorkspaceState().tabs).length).toBe(before + 1);
   });
 
   it('размонтирование снимает подписку onDeepLink', async () => {

@@ -11,7 +11,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useDesktopWorkspace, workspaceActions } from '../../core/desktop-workspace-store';
 import type { WorkspacePaneId, WorkspacePaneState, WorkspaceRoute, WorkspaceTab } from '../../core/desktop-workspace';
-import { useLocale } from '../../data/interactions-labels';
+import { pick, useLocale } from '../../data/interactions-labels';
 import { DesktopSplitPane } from './DesktopSplitPane';
 import { DesktopStart } from './DesktopStart';
 import { tabRailSubtitle } from './DesktopTabRail';
@@ -21,6 +21,10 @@ export interface DesktopWorkspaceRenderContext {
   paneId: WorkspacePaneId;
   /** Переход внутри этой вкладки (пишет в её историю). */
   open: (route: WorkspaceRoute, options?: { title?: string; newTab?: boolean }) => void;
+  /** Пометить вкладку как имеющую несохранённые изменения (подтверждение закрытия). */
+  setDirty: (dirty: boolean) => void;
+  /** Задать заголовок вкладки (отображается в ленте/крошках). */
+  setTitle: (title: string) => void;
 }
 
 export interface DesktopWorkspaceRootProps {
@@ -41,6 +45,30 @@ interface PaneRender {
   node: React.ReactNode;
 }
 
+const TAB_DRAG_MIME = 'application/x-he-tab';
+
+/** Несёт ли drag вкладку рабочего пространства (свой MIME из DesktopTabRail). */
+function isTabDragEvent(event: React.DragEvent<HTMLElement>): boolean {
+  const dataTransfer = event.dataTransfer;
+  if (!dataTransfer) return false;
+  const types = dataTransfer.types as unknown;
+  if (!types) return false;
+  if (Array.isArray(types)) return types.includes(TAB_DRAG_MIME);
+  if (typeof types === 'string') return types.includes(TAB_DRAG_MIME);
+  if (typeof (types as DOMStringList).contains === 'function') {
+    try {
+      return (types as DOMStringList).contains(TAB_DRAG_MIME);
+    } catch {
+      return false;
+    }
+  }
+  try {
+    return Array.from(types as ArrayLike<string>).includes(TAB_DRAG_MIME);
+  } catch {
+    return false;
+  }
+}
+
 export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ renderScreen, splitMinWidth = 1000 }) => {
   const state = useDesktopWorkspace();
   const locale = useLocale();
@@ -48,6 +76,53 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
   const { panes, activePane, splitRatio } = state;
   const [narrow, setNarrow] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < splitMinWidth : false,
+  );
+  const [dropSide, setDropSide] = useState<'left' | 'right' | null>(null);
+
+  const sideForEvent = useCallback((event: React.DragEvent<HTMLElement>): 'left' | 'right' => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientX < rect.left + rect.width / 2 ? 'left' : 'right';
+  }, []);
+
+  const handleDragOver = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      if (!isTabDragEvent(event)) return;
+      event.preventDefault();
+      try {
+        event.dataTransfer.dropEffect = 'move';
+      } catch {
+        /* dataTransfer может быть только для чтения */
+      }
+      const side = sideForEvent(event);
+      setDropSide((prev) => (prev === side ? prev : side));
+    },
+    [sideForEvent],
+  );
+
+  const handleDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    const related = event.relatedTarget as Node | null;
+    if (related && typeof event.currentTarget.contains === 'function' && event.currentTarget.contains(related)) {
+      return;
+    }
+    setDropSide(null);
+  }, []);
+
+  const handleDrop = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      if (!isTabDragEvent(event)) return;
+      event.preventDefault();
+      let tabId = '';
+      try {
+        tabId = event.dataTransfer.getData(TAB_DRAG_MIME);
+      } catch {
+        tabId = '';
+      }
+      const side = sideForEvent(event);
+      setDropSide(null);
+      if (!tabId) return;
+      workspaceActions.moveTabToPane(tabId, side === 'right' ? 'p2' : 'p1');
+    },
+    [sideForEvent],
   );
 
   // Сплит недоступен на узком окне: следим за ресайзом (расширение окна
@@ -75,6 +150,12 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
             return;
           }
           workspaceActions.navigateInTab(tab.id, route, { title: options?.title });
+        },
+        setDirty: (dirty) => {
+          workspaceActions.setTabDirty(tab.id, dirty === true);
+        },
+        setTitle: (title) => {
+          workspaceActions.setTabTitle(tab.id, title);
         },
       };
       let screen: React.ReactNode;
@@ -124,6 +205,17 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
   const hasSplit = Boolean(panes.p2 && panes.p2.activeTabId && state.tabs[panes.p2.activeTabId]);
   const secondary = hasSplit ? renderPane('p2', panes.p2) : { tab: null, node: null };
 
+  const dropHandlers = {
+    onDragOver: handleDragOver,
+    onDragLeave: handleDragLeave,
+    onDrop: handleDrop,
+  };
+  const dropOverlay = dropSide ? (
+    <div className={`d-split-drop d-split-drop--${dropSide}`} aria-hidden="true">
+      {pick(loc, 'Открыть в сплите', 'Open in split')}
+    </div>
+  ) : null;
+
   // Сплит недоступен на узком окне: вторая панель скрыта, вкладки остаются в
   // общем пуле и доступны из ленты.
   if (hasSplit && !narrow) {
@@ -135,6 +227,7 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
         data-desktop="workspace"
         data-panes="2"
         data-active-pane={activePane}
+        {...dropHandlers}
       >
         <DesktopSplitPane
           ratio={splitRatio}
@@ -145,6 +238,7 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
           primary={primary.node}
           secondary={secondary.node}
         />
+        {dropOverlay}
       </div>
     );
   }
@@ -163,6 +257,7 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
       data-panes="1"
       data-active-pane={singlePaneId}
       data-split-pending={hasSplit ? '1' : undefined}
+      {...dropHandlers}
     >
       <section
         className="d-pane is-active"
@@ -175,6 +270,7 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
           {single.node}
         </div>
       </section>
+      {dropOverlay}
     </div>
   );
 };

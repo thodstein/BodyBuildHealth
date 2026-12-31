@@ -125,6 +125,25 @@ describe('DesktopTitleBar', () => {
     expect(container.querySelectorAll('.d-titlebar-left .d-titlebar-btn').length).toBe(2);
   });
 
+  it('8b. кликабельная крошка раздела: кнопка .d-titlebar-crumb-btn вместо span, не меняя счёт .d-titlebar-btn', () => {
+    const onCrumbSection = vi.fn();
+    const { container } = renderTitleBar({ subLabel: 'Дневник', onCrumbSection });
+    const crumb = container.querySelector('.d-titlebar-context') as HTMLElement;
+    expect(crumb.tagName).toBe('BUTTON');
+    expect(crumb.classList.contains('d-titlebar-crumb-btn')).toBe(true);
+    expect(crumb.getAttribute('type')).toBe('button');
+    expect(crumb.textContent).toBe('Главная');
+    expect(container.querySelectorAll('.d-titlebar-left .d-titlebar-btn').length).toBe(2);
+    fireEvent.click(crumb);
+    expect(onCrumbSection).toHaveBeenCalledTimes(1);
+
+    // Без onCrumbSection — прежний span без кнопки.
+    const plain = renderTitleBar();
+    const span = plain.container.querySelector('.d-titlebar-context') as HTMLElement;
+    expect(span.tagName).toBe('SPAN');
+    expect(plain.container.querySelector('.d-titlebar-crumb-btn')).toBeNull();
+  });
+
   it('9. крошки: EN-локаль переводит подраздел; без подраздела крошек нет', () => {
     setLocale('en');
     const { container, rerender } = render(

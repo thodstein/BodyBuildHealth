@@ -14,7 +14,7 @@ import { DataSpaceBanner } from './ui/DataSpaceBanner';
 import { CoachCornerButton } from './ui/CoachCornerButton';
 import { rememberScreen, restoreScreen } from './core/space-return';
 import { KvSyncButton } from './ui/KvSyncButton';
-import { setLocale, useLocale } from './data/interactions-labels';
+import { getLocale, setLocale, useLocale } from './data/interactions-labels';
 import { isNativeApp, isDesktopApp } from './core/app-platform';
 import {
   desktopConsumeDeepLink,
@@ -22,6 +22,7 @@ import {
   desktopOnDeepLink,
   desktopOnLockNow,
   desktopOnSystemLock,
+  desktopOnWindowRoute,
   desktopOnWindowVisibility,
 } from './core/desktop-bridge';
 import {
@@ -151,6 +152,50 @@ const DesktopChrome = React.lazy(() => import('./ui/desktop/DesktopChrome'));
 const DesktopWorkspaceRoot = React.lazy(() => import('./ui/desktop/DesktopWorkspaceRoot'));
 /** Desktop-лендинги шести хабов (Precision Glass Workspace) — отдельный desktop-only чанк. */
 const DesktopHubLanding = React.lazy(() => import('./ui/desktop/DesktopHubLanding'));
+
+/**
+ * Desktop-оболочки внутренних экранов (Bioforge Atlas 3.0, W5-31…W5-46):
+ * тонкий desktop-хром (панель «К обзору» + название раздела) поверх
+ * существующих легаси-экранов. Отдельные lazy-чанки — web/APK их не грузят.
+ */
+const DesktopTrainingWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopTrainingWorkspace'));
+const DesktopNutritionWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopNutritionWorkspace'));
+const DesktopLabsWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopLabsWorkspace'));
+const DesktopRisksWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopRisksWorkspace'));
+const DesktopPharmaWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopPharmaWorkspace'));
+const DesktopSupportWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopSupportWorkspace'));
+const DesktopNotesWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopNotesWorkspace'));
+const DesktopCalendarWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopCalendarWorkspace'));
+const DesktopJournalWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopJournalWorkspace'));
+const DesktopCoachWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopCoachWorkspace'));
+const DesktopArticlesWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopArticlesWorkspace'));
+const DesktopMarketplaceWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopMarketplaceWorkspace'));
+const DesktopProfileWorkspace = React.lazy(() => import('./ui/desktop/screens/DesktopProfileWorkspace'));
+const DesktopHealthHub = React.lazy(() => import('./ui/desktop/screens/DesktopHealthHub'));
+
+type DesktopScreenShellComponent = React.ComponentType<{
+  children: React.ReactNode;
+  onBackHub?: () => void;
+}>;
+
+const DESKTOP_SCREEN_SHELLS: Record<string, React.LazyExoticComponent<DesktopScreenShellComponent>> = {
+  training: DesktopTrainingWorkspace,
+  nutrition: DesktopNutritionWorkspace,
+  labs: DesktopLabsWorkspace,
+  risks: DesktopRisksWorkspace,
+  pharma: DesktopPharmaWorkspace,
+  support: DesktopSupportWorkspace,
+  notes: DesktopNotesWorkspace,
+  calendar: DesktopCalendarWorkspace,
+  journal: DesktopJournalWorkspace,
+  coach: DesktopCoachWorkspace,
+  articles: DesktopArticlesWorkspace,
+  marketplace: DesktopMarketplaceWorkspace,
+  profile: DesktopProfileWorkspace,
+  health: DesktopHealthHub,
+};
+/** Разделы с хабом-лендингом: у их внутренних экранов есть «К обзору». */
+const DESKTOP_HUB_SECTIONS = new Set(['training', 'nutrition', 'labs', 'risks', 'pharma', 'support']);
 
 const prefetchScreen = (tab: string) => {
   const loader = (SCREEN_LOADERS as Record<string, (() => Promise<any>) | undefined>)[tab];
@@ -1396,6 +1441,50 @@ export default function App() {
           openSectionRef.current('labs');
           return;
         }
+        // Deep links 3.0 (W5-27): цели всех хабов/экранов открывают/фокусируют
+        // их вкладку рабочего пространства (openSection).
+        if (
+          launch.target === 'risks' ||
+          launch.target === 'pharma' ||
+          launch.target === 'profile' ||
+          launch.target === 'journal' ||
+          launch.target === 'coach' ||
+          launch.target === 'articles' ||
+          launch.target === 'marketplace' ||
+          launch.target === 'health'
+        ) {
+          openSectionRef.current(launch.target);
+          return;
+        }
+        if (launch.target === 'start') {
+          // «Старт» открывается новой вкладкой рабочего пространства (как Ctrl+T).
+          workspaceActions.newStartTab(getWorkspaceState().activePane, getLocale() === 'en' ? 'en' : 'ru');
+          return;
+        }
+        if (launch.target === 'workspace') {
+          const workspaceId = launch.workspaceId;
+          if (!workspaceId) return;
+          // Пресет рабочего пространства открывает оболочка (DesktopChrome) по
+          // событию; id дублируем в window на случай холодного старта, когда
+          // Chrome ещё не смонтирован и событие может не иметь слушателя.
+          (window as unknown as { __hePendingWorkspaceId?: string }).__hePendingWorkspaceId = workspaceId;
+          window.dispatchEvent(new CustomEvent('he:desktop-open-workspace', { detail: { id: workspaceId } }));
+          return;
+        }
+        if (launch.target === 'note') {
+          // Фокус заметки: NotesScreen разбирает `note:<encodeURIComponent(id)>`.
+          const noteId = launch.noteId;
+          const sub = noteId === null || noteId === undefined ? null : `note:${encodeURIComponent(String(noteId))}`;
+          openSectionRef.current('notes', sub);
+          return;
+        }
+        if (launch.target === 'quick') {
+          // Quick Capture: оверлей слушает событие (DesktopChrome), навигации нет.
+          window.dispatchEvent(
+            new CustomEvent('he:desktop-quick-capture', { detail: { text: launch.quickText || '' } }),
+          );
+          return;
+        }
         if (launch.target === 'reminder' && typeof launch.reminderId === 'number') {
           try {
             sessionStorage.setItem('he:reminder-focus', String(launch.reminderId));
@@ -1424,6 +1513,35 @@ export default function App() {
     }
     return () => {
       alive = false;
+      try {
+        off?.();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [initialized]);
+
+  // Мультиокно Windows (W5-52): вторичное окно получает маршрут вкладки от
+  // main (`he:window-route`) и открывает его в активной вкладке.
+  useEffect(() => {
+    if (!isDesktopApp() || !initialized) return;
+    let off: (() => void) | undefined;
+    try {
+      const subscribe = desktopOnWindowRoute;
+      if (typeof subscribe === 'function') {
+        off = subscribe((route) => {
+          if (!route || typeof route.tab !== 'string') return;
+          if (!isWorkspaceSection(route.tab)) return;
+          workspaceActions.navigateActive(
+            { tab: route.tab, subTab: typeof route.subTab === 'string' ? route.subTab : null },
+            { title: typeof route.title === 'string' && route.title ? route.title : undefined },
+          );
+        });
+      }
+    } catch {
+      /* маршрут окна — необязательный слой (частичный мост/старый preload) */
+    }
+    return () => {
       try {
         off?.();
       } catch {
@@ -1628,7 +1746,21 @@ export default function App() {
     })();
     // Ленивый экран может отдать чанк не сразу — показываем тот же скелет,
     // что и на старте, а не пустоту.
-    return <Suspense fallback={<ScreenLoading />}>{content}</Suspense>;
+    const legacyScreen = <Suspense fallback={<ScreenLoading />}>{content}</Suspense>;
+    const Shell = desktopOpen ? DESKTOP_SCREEN_SHELLS[screenTab] : undefined;
+    if (!Shell) return legacyScreen;
+    // Оболочка добавляет desktop-хром (панель «К обзору» + название) поверх
+    // легаси-экрана; к хабу возвращаем только у разделов с лендингом.
+    const openDesktop = desktopOpen;
+    const onBackHub =
+      openDesktop && DESKTOP_HUB_SECTIONS.has(screenTab)
+        ? () => openDesktop({ tab: screenTab as WorkspaceRoute['tab'], subTab: null })
+        : undefined;
+    return (
+      <Suspense fallback={<ScreenLoading />}>
+        <Shell onBackHub={onBackHub}>{legacyScreen}</Shell>
+      </Suspense>
+    );
   };
 
   const renderContent = () => {

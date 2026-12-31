@@ -2,7 +2,14 @@
  * desktop-shortcuts.ts — описание и сопоставление горячих клавиш
  * Windows-версии: палитра команд, разделы, вкладки, сплит, история и
  * системные действия (Precision Glass Workspace §11.4.5).
+ *
+ * Переназначаемые команды (`SHORTCUT_TO_BINDING`) матчатся по действующей
+ * комбинации из `he_desktop_keybindings_v1` (override или дефолт), поэтому
+ * смена клавиши в настройках действует сразу, без перезагрузки. Остальные
+ * сочетания (`Alt+←/→`, `Ctrl+B`) остаются фиксированными.
  */
+
+import { effectiveKey, loadKeybindings, normalizeCombo, type KeybindingGroup } from './desktop-keybindings';
 
 export interface DesktopShortcutDef {
   id: string;
@@ -94,6 +101,44 @@ export const DESKTOP_SHORTCUTS: DesktopShortcutDef[] = [
   { id: 'shortcuts-help', keys: 'F1', labelRu: 'Горячие клавиши', labelEn: 'Keyboard shortcuts', group: 'system' },
 ];
 
+/**
+ * Соответствие id горячей клавиши id переназначаемой команды
+ * (`REBINDABLE_KEYBINDINGS`). Неперечисленные id (`back`, `forward`,
+ * `toggle-sidebar`) не переназначаются и матчатся по дефолту.
+ */
+export const SHORTCUT_TO_BINDING: Record<string, string> = {
+  palette: 'palette',
+  'hub-1': 'hub-1',
+  'hub-2': 'hub-2',
+  'hub-3': 'hub-3',
+  'hub-4': 'hub-4',
+  'hub-5': 'hub-5',
+  'hub-6': 'hub-6',
+  'hub-7': 'hub-7',
+  'new-tab': 'new-tab',
+  'close-tab': 'close-tab',
+  'reopen-tab': 'reopen-tab',
+  'next-tab': 'next-tab',
+  'prev-tab': 'prev-tab',
+  'last-tab': 'last-tab',
+  split: 'split',
+  'close-split': 'close-split',
+  'focus-pane': 'focus-pane',
+  'focus-mode': 'focus-mode',
+  'find-in-page': 'find-in-page',
+  'quick-add': 'quick-add',
+  settings: 'settings',
+  'shortcuts-help': 'shortcuts-help',
+};
+
+/** Локализованные названия групп переназначаемых клавиш (RU/EN). */
+export const KEYBINDING_GROUP_LABELS: Record<KeybindingGroup, { ru: string; en: string }> = {
+  navigation: { ru: 'Навигация', en: 'Navigation' },
+  tabs: { ru: 'Вкладки', en: 'Tabs' },
+  view: { ru: 'Вид', en: 'View' },
+  system: { ru: 'Система', en: 'System' },
+};
+
 export interface ShortcutEventLike {
   key: string;
   code?: string;
@@ -129,56 +174,112 @@ function normalizeEventKey(value: unknown): string {
   return typeof value === 'string' ? value.toLowerCase() : '';
 }
 
-function matchesKeyOrCode(key: string, code: string, keys: string[], codes: string[]): boolean {
-  return keys.includes(key) || codes.includes(code);
+const CODE_KEY_MAP: Record<string, string> = {
+  arrowleft: '←',
+  arrowright: '→',
+  arrowup: '↑',
+  arrowdown: '↓',
+  comma: ',',
+  period: '.',
+  slash: '/',
+  backslash: '\\',
+  intlbackslash: '\\',
+  minus: '-',
+  equal: '=',
+  bracketleft: '[',
+  bracketright: ']',
+  tab: 'Tab',
+  space: 'Space',
+  enter: 'Enter',
+  escape: 'Escape',
+  backspace: 'Backspace',
+  delete: 'Delete',
+};
+
+/**
+ * Клавиша события в каноническом виде для `normalizeCombo`: буквы — верхний
+ * регистр, цифры/F1–F12, стрелки, знаки пунктуации; для нелатинских раскладок
+ * используется `code` (`KeyK` → `K`, `Comma` → `,`).
+ */
+function eventKeyToken(event: ShortcutEventLike): string | null {
+  const rawKey = typeof event.key === 'string' ? event.key : '';
+  const rawCode = typeof event.code === 'string' ? event.code : '';
+  if (rawKey === ' ') return 'Space';
+  if (/^[a-z]$/i.test(rawKey)) return rawKey.toUpperCase();
+  if (/^[0-9]$/.test(rawKey)) return rawKey;
+  if (/^f([1-9]|1[0-2])$/i.test(rawKey)) return rawKey.toUpperCase();
+  if (rawKey) {
+    const single = normalizeCombo(rawKey);
+    if (single && !single.includes('+')) return single;
+  }
+  if (/^key[a-z]$/i.test(rawCode)) return rawCode.slice(3).toUpperCase();
+  if (/^digit[0-9]$/i.test(rawCode)) return rawCode.slice(5);
+  if (/^numpad[0-9]$/i.test(rawCode)) return rawCode.slice(6);
+  if (/^f([1-9]|1[0-2])$/i.test(rawCode)) return rawCode.toUpperCase();
+  return CODE_KEY_MAP[rawCode.toLowerCase()] ?? null;
+}
+
+/**
+ * Собирает комбинацию из события клавиатуры (для записи в редакторе клавиш
+ * и для сопоставления). `Win`/`Meta` по умолчанию остаётся `Win+…` — тогда
+ * `setKeybinding` вернёт `reserved`; для матчинга передайте `metaAsCtrl: true`
+ * (историческая совместимость: Meta работает как Ctrl).
+ */
+export function comboFromShortcutEvent(event: ShortcutEventLike, options?: { metaAsCtrl?: boolean }): string {
+  if (!event) return '';
+  const key = eventKeyToken(event);
+  if (!key) return '';
+  const metaAsCtrl = options?.metaAsCtrl === true;
+  const parts: string[] = [];
+  if (event.ctrlKey || (event.metaKey && metaAsCtrl)) parts.push('Ctrl');
+  if (event.altKey) parts.push('Alt');
+  if (event.shiftKey) parts.push('Shift');
+  if (event.metaKey && !metaAsCtrl) parts.push('Win');
+  parts.push(key);
+  return parts.join('+');
+}
+
+function canonicalEventCombo(event: ShortcutEventLike): string | null {
+  const raw = comboFromShortcutEvent(event, { metaAsCtrl: true });
+  return raw ? normalizeCombo(raw) : null;
 }
 
 export function matchDesktopShortcut(event: ShortcutEventLike): string | null {
   if (!event) return null;
+  const overrides = loadKeybindings().overrides;
+  const combo = canonicalEventCombo(event);
+  if (combo) {
+    for (const shortcut of DESKTOP_SHORTCUTS) {
+      const bindingId = SHORTCUT_TO_BINDING[shortcut.id];
+      if (!bindingId) continue;
+      if (effectiveKey(bindingId, overrides) === combo) return shortcut.id;
+    }
+  }
+
   const key = normalizeEventKey(event.key);
   const code = normalizeEventKey(event.code);
   const ctrl = Boolean(event.ctrlKey || event.metaKey);
   const alt = Boolean(event.altKey);
   const shift = Boolean(event.shiftKey);
 
-  if (ctrl && !alt && !shift) {
-    if (matchesKeyOrCode(key, code, ['k', 'p'], ['keyk', 'keyp'])) return 'palette';
-    for (let index = 1; index <= 7; index += 1) {
-      const digit = String(index);
-      if (key === digit || code === `digit${digit}` || code === `numpad${digit}`) return `hub-${digit}`;
-    }
-    if (key === '9' || code === 'digit9' || code === 'numpad9') return 'last-tab';
-    if (key === 't' || code === 'keyt') return 'new-tab';
-    if (key === 'w' || code === 'keyw') return 'close-tab';
-    if (key === 'tab' || code === 'tab') return 'next-tab';
-    if (key === '\\' || code === 'backslash' || code === 'intlbackslash') return 'split';
-    if (key === 'f' || code === 'keyf') return 'find-in-page';
-    if (key === 'b' || code === 'keyb') return 'toggle-sidebar';
-    if (key === ',' || code === 'comma') return 'settings';
-    if (key === '/' || key === '?' || code === 'slash') return 'shortcuts-help';
-    return null;
-  }
-
-  if (ctrl && !alt && shift) {
-    if (key === 't' || code === 'keyt') return 'reopen-tab';
-    if (key === 'w' || code === 'keyw') return 'close-split';
-    if (key === 'n' || code === 'keyn') return 'quick-add';
-    if (key === 'f' || code === 'keyf') return 'focus-mode';
-    if (key === 'tab' || code === 'tab') return 'prev-tab';
-    // Ctrl+? на большинстве раскладок приходит с shiftKey=true.
-    if (key === '?') return 'shortcuts-help';
-    return null;
-  }
-
+  // Непереназначаемые сочетания: остаются по умолчанию.
   if (alt && !ctrl && !shift) {
     if (key === 'arrowleft' || code === 'arrowleft') return 'back';
     if (key === 'arrowright' || code === 'arrowright') return 'forward';
-    return null;
+  }
+  if (ctrl && !alt && !shift) {
+    if (key === 'b' || code === 'keyb') return 'toggle-sidebar';
   }
 
-  if (!ctrl && !alt && !shift) {
-    if (key === 'f1' || code === 'f1') return 'shortcuts-help';
-    if (key === 'f6' || code === 'f6') return 'focus-pane';
+  // Алиасы по умолчанию действуют, только пока у команды нет override:
+  // переназначение полностью заменяет старые комбинации команды.
+  if (ctrl && !alt && !shift && !overrides.palette) {
+    if (key === 'p' || code === 'keyp') return 'palette';
+  }
+  if (ctrl && !alt && !overrides['shortcuts-help']) {
+    if (!shift && (key === '/' || code === 'slash')) return 'shortcuts-help';
+    // Ctrl+? на большинстве раскладок приходит с shiftKey=true.
+    if (shift && key === '?') return 'shortcuts-help';
   }
 
   return null;

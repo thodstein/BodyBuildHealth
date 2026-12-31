@@ -14,6 +14,9 @@ interface DeepLinkLaunch {
   exercise: string;
   summaryPeriod: string;
   reminderId?: number;
+  noteId?: number | string;
+  quickText?: string;
+  workspaceId?: string;
 }
 
 interface DeepLinksModule {
@@ -160,7 +163,7 @@ describe('desktop/deep-links.cjs — разбор URL', () => {
     expect(links.parseDeepLinkUrl(42)).toBeNull();
   });
 
-  it('список целей: виджеты Android + desktop-цели settings/reminder', () => {
+  it('список целей: виджеты Android + desktop-цели settings/reminder + Deep links 3.0', () => {
     expect(links.ALLOWED_TARGETS).toEqual(
       expect.arrayContaining([
         'training',
@@ -177,10 +180,122 @@ describe('desktop/deep-links.cjs — разбор URL', () => {
         'calendar',
         'notes',
         'home',
+        'labs',
         'settings',
         'reminder',
+        'risks',
+        'pharma',
+        'profile',
+        'journal',
+        'coach',
+        'articles',
+        'marketplace',
+        'health',
+        'start',
+        'workspace',
+        'note',
+        'quick',
       ]),
     );
     expect(links.DEEP_LINK_SCHEME).toBe('healthengine');
+  });
+
+  it('Deep links 3.0: новые цели хабов/экранов открываются в короткой форме и open?target=', () => {
+    for (const target of [
+      'risks',
+      'pharma',
+      'profile',
+      'journal',
+      'coach',
+      'articles',
+      'marketplace',
+      'health',
+      'start',
+    ]) {
+      expect(links.parseDeepLinkUrl(`healthengine://${target}`)).toEqual({
+        target,
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+      });
+      expect(links.parseDeepLinkUrl(`healthengine://open?target=${target}`)).toEqual({
+        target,
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+      });
+    }
+  });
+
+  it('note&id: строковый id заметки (n_…) и числовой ≤ 1e9 → noteId, битый игнорируется', () => {
+    expect(links.parseDeepLinkUrl('healthengine://note?id=n_20261231123045_1')).toEqual({
+      target: 'note',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+      noteId: 'n_20261231123045_1',
+    });
+    expect(links.parseDeepLinkUrl('healthengine://open?target=note&id=42')).toEqual({
+      target: 'note',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+      noteId: 42,
+    });
+    expect(links.parseDeepLinkUrl('healthengine://note')?.noteId).toBeUndefined();
+    for (const bad of ['-1', '1000000001', '12345678901', 'a b', '../etc', '<script>', '']) {
+      const parsed = links.parseDeepLinkUrl(`healthengine://note?id=${encodeURIComponent(bad)}`);
+      expect(parsed?.target).toBe('note');
+      expect(parsed).not.toHaveProperty('noteId');
+    }
+    // слишком длинный строковый id обрезается до 80 символов
+    expect(links.parseDeepLinkUrl(`healthengine://note?id=${'n'.repeat(100)}`)?.noteId).toHaveLength(80);
+  });
+
+  it('workspace&id: id пресета (ws-…) → workspaceId, недопустимые символы отклоняются', () => {
+    expect(links.parseDeepLinkUrl('healthengine://workspace?id=ws-abc123')).toEqual({
+      target: 'workspace',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+      workspaceId: 'ws-abc123',
+    });
+    expect(links.parseDeepLinkUrl('healthengine://open?target=workspace&id=ws-abc-2')).toEqual({
+      target: 'workspace',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+      workspaceId: 'ws-abc-2',
+    });
+    expect(links.parseDeepLinkUrl('healthengine://workspace')).toEqual({
+      target: 'workspace',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+    });
+    for (const bad of ['ws abc', '../ws', '', 'x'.repeat(100)]) {
+      const parsed = links.parseDeepLinkUrl(`healthengine://workspace?id=${encodeURIComponent(bad)}`);
+      expect(parsed?.target).toBe('workspace');
+      // слишком длинный id обрезается до 64, пробелы/слеши отклоняются
+      if (bad === 'x'.repeat(100)) expect(parsed?.workspaceId).toHaveLength(64);
+      else expect(parsed).not.toHaveProperty('workspaceId');
+    }
+  });
+
+  it('quick&text: URL-декодирование, trim, управляющие символы и лимит 500', () => {
+    expect(links.parseDeepLinkUrl('healthengine://quick?text=%D0%B2%D0%B5%D1%81%2082%2C5')).toEqual({
+      target: 'quick',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+      quickText: 'вес 82,5',
+    });
+    expect(links.parseDeepLinkUrl(`healthengine://quick?text=${encodeURIComponent('  вес\t82 \n')}`)?.quickText).toBe(
+      'вес 82',
+    );
+    expect(links.parseDeepLinkUrl('healthengine://quick')?.quickText).toBeUndefined();
+    expect(links.parseDeepLinkUrl('healthengine://quick?text=%20%20')?.quickText).toBeUndefined();
+    const long = links.parseDeepLinkUrl(`healthengine://quick?text=${encodeURIComponent('a'.repeat(700))}`);
+    expect(long?.quickText).toHaveLength(500);
   });
 });

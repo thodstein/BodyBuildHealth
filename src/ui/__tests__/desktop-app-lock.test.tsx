@@ -4,7 +4,7 @@
  * (только при сохранённом hello + доступности; ошибка Hello не блокирует PIN).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 
 const bridgeMocks = vi.hoisted(() => ({
@@ -13,7 +13,22 @@ const bridgeMocks = vi.hoisted(() => ({
   disableBiometrics: vi.fn(),
 }));
 
+const helloBridgeMocks = vi.hoisted(() => ({
+  desktopHelloAvailability: vi.fn(async (): Promise<{ status: string; ok: boolean }> => ({
+    status: 'unavailable',
+    ok: false,
+  })),
+  desktopHelloVerify: vi.fn(async (): Promise<{ status: string; ok: boolean }> => ({
+    status: 'unknown',
+    ok: false,
+  })),
+}));
+
 vi.mock('../../core/native-bridge', () => bridgeMocks);
+vi.mock('../../core/desktop-bridge', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, ...helloBridgeMocks };
+});
 
 import { DesktopAppLock } from '../desktop/DesktopAppLock';
 import { setLocale } from '../../data/interactions-labels';
@@ -36,6 +51,8 @@ beforeEach(() => {
   bridgeMocks.isBiometricAvailable.mockReset().mockResolvedValue(false);
   bridgeMocks.authenticateWithBiometrics.mockReset().mockResolvedValue(false);
   bridgeMocks.disableBiometrics.mockReset();
+  helloBridgeMocks.desktopHelloAvailability.mockReset().mockResolvedValue({ status: 'unavailable', ok: false });
+  helloBridgeMocks.desktopHelloVerify.mockReset().mockResolvedValue({ status: 'unknown', ok: false });
 });
 
 afterEach(() => {
@@ -49,9 +66,16 @@ afterEach(() => {
   }
 });
 
+/** Дожидается фоновой проверки системного Windows Hello и гасит её setState в act(). */
+async function settleNativeHelloCheck() {
+  await waitFor(() => expect(helloBridgeMocks.desktopHelloAvailability).toHaveBeenCalled());
+  await act(async () => {});
+}
+
 describe('DesktopAppLock: структура и доступность', () => {
-  it('полноэкранный alertdialog с numeric PIN-полем (autoComplete off)', () => {
+  it('полноэкранный alertdialog с numeric PIN-полем (autoComplete off)', async () => {
     render(<DesktopAppLock onUnlocked={() => {}} />);
+    await settleNativeHelloCheck();
     const dialog = screen.getByRole('alertdialog', { name: 'Приложение заблокировано' });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.parentElement).toBe(document.body);
@@ -125,7 +149,7 @@ describe('DesktopAppLock: Windows Hello', () => {
     await setDesktopPin('2468');
     bridgeMocks.isBiometricAvailable.mockResolvedValue(true);
     render(<DesktopAppLock onUnlocked={() => {}} />);
-    await new Promise((r) => setTimeout(r, 20));
+    await settleNativeHelloCheck();
     expect(screen.queryByRole('button', { name: /Windows Hello/ })).toBeNull();
   });
 
@@ -173,12 +197,126 @@ describe('DesktopAppLock: Windows Hello', () => {
 
     const onUnlocked = vi.fn();
     render(<DesktopAppLock onUnlocked={onUnlocked} />);
-    await new Promise((r) => setTimeout(r, 20));
+    await settleNativeHelloCheck();
     expect(screen.queryByRole('button', { name: /Windows Hello/ })).toBeNull();
     const input = screen.getByLabelText('PIN');
     fireEvent.change(input, { target: { value: '2468' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(onUnlocked).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('DesktopAppLock: нативный Windows Hello (UserConsentVerifier)', () => {
+  it('available → кнопка с локализованным aria-label, клик verified разблокирует', async () => {
+    helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    helloBridgeMocks.desktopHelloVerify.mockResolvedValue({ status: 'verified', ok: true });
+    await setDesktopPin('2468');
+    const onUnlocked = vi.fn();
+    render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    const nativeBtn = await screen.findByRole('button', { name: 'Windows Hello (системный)' });
+    expect(helloBridgeMocks.desktopHelloAvailability).toHaveBeenCalledTimes(1);
+    expect(nativeBtn.textContent).toContain('Windows Hello');
+    expect(nativeBtn.className).toContain('d-btn-primary');
+    fireEvent.click(nativeBtn);
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalledTimes(1));
+    expect(helloBridgeMocks.desktopHelloVerify).toHaveBeenCalledWith('Разблокировка Health Engine');
+  });
+
+  it('во время проверки кнопка disabled; not-verified → сообщение, onUnlocked не вызван, PIN работает', async () => {
+    helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    let resolveVerify: (value: { status: string; ok: boolean }) => void = () => {};
+    helloBridgeMocks.desktopHelloVerify.mockImplementation(
+      () =>
+        new Promise<{ status: string; ok: boolean }>((resolve) => {
+          resolveVerify = resolve;
+        }),
+    );
+    await setDesktopPin('2468');
+    const onUnlocked = vi.fn();
+    render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    const nativeBtn = (await screen.findByRole('button', {
+      name: 'Windows Hello (системный)',
+    })) as HTMLButtonElement;
+    fireEvent.click(nativeBtn);
+    await waitFor(() => expect(nativeBtn.disabled).toBe(true));
+    await act(async () => {
+      resolveVerify({ status: 'not-verified', ok: false });
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Windows Hello не подтверждён — введите PIN.');
+    expect(onUnlocked).not.toHaveBeenCalled();
+    await waitFor(() => expect(nativeBtn.disabled).toBe(false));
+
+    const input = screen.getByLabelText('PIN');
+    fireEvent.change(input, { target: { value: '2468' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalledTimes(1));
+  });
+
+  it('unavailable → кнопки нет, PIN разблокирует', async () => {
+    helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'unavailable', ok: false });
+    await setDesktopPin('2468');
+    const onUnlocked = vi.fn();
+    render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    await waitFor(() => expect(helloBridgeMocks.desktopHelloAvailability).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: 'Windows Hello (системный)' })).toBeNull();
+    const input = screen.getByLabelText('PIN');
+    fireEvent.change(input, { target: { value: '2468' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalledTimes(1));
+  });
+
+  it('verify вернул unavailable → сообщение, кнопка скрывается', async () => {
+    helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    helloBridgeMocks.desktopHelloVerify.mockResolvedValue({ status: 'unavailable', ok: false });
+    const onUnlocked = vi.fn();
+    render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    const nativeBtn = await screen.findByRole('button', { name: 'Windows Hello (системный)' });
+    fireEvent.click(nativeBtn);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Системный Windows Hello недоступен — введите PIN.');
+    expect(screen.queryByRole('button', { name: 'Windows Hello (системный)' })).toBeNull();
+    expect(onUnlocked).not.toHaveBeenCalled();
+  });
+
+  it('verify вернул unknown / throw → сообщение, кнопка скрывается', async () => {
+    helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    helloBridgeMocks.desktopHelloVerify.mockResolvedValue({ status: 'unknown', ok: false });
+    const onUnlocked = vi.fn();
+    const { unmount } = render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Windows Hello (системный)' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Не удалось проверить Windows Hello — введите PIN.');
+    expect(screen.queryByRole('button', { name: 'Windows Hello (системный)' })).toBeNull();
+    expect(onUnlocked).not.toHaveBeenCalled();
+    unmount();
+
+    helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    helloBridgeMocks.desktopHelloVerify.mockRejectedValue(new Error('ipc'));
+    render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Windows Hello (системный)' }));
+    const alert2 = await screen.findByRole('alert');
+    expect(alert2.textContent).toBe('Не удалось проверить Windows Hello — введите PIN.');
+    expect(screen.queryByRole('button', { name: 'Windows Hello (системный)' })).toBeNull();
+    expect(onUnlocked).not.toHaveBeenCalled();
+  });
+
+  it('EN: системная кнопка, reason и сообщение без кириллицы', async () => {
+    setLocale('en');
+    helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    helloBridgeMocks.desktopHelloVerify.mockResolvedValue({ status: 'not-verified', ok: false });
+    const onUnlocked = vi.fn();
+    render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    const nativeBtn = await screen.findByRole('button', { name: 'Windows Hello (system)' });
+    expect(nativeBtn.textContent).toBe('Windows Hello');
+    fireEvent.click(nativeBtn);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Windows Hello was not confirmed — enter your PIN.');
+    expect(helloBridgeMocks.desktopHelloVerify).toHaveBeenCalledWith('Unlock Health Engine');
+    expect(onUnlocked).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('alertdialog', { name: 'App locked' });
+    expect(dialog.textContent).not.toMatch(/[А-Яа-яЁё]/);
   });
 });
 

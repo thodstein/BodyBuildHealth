@@ -5,14 +5,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   DESKTOP_COMMANDS,
+  DESKTOP_COMMAND_GROUPS,
   DESKTOP_COMMAND_GROUP_TITLES,
+  DESKTOP_COMMAND_REGISTRY,
   DESKTOP_RECENT_COMMANDS_KEY,
   DESKTOP_RECENT_COMMANDS_LIMIT,
+  commandsByGroup,
   groupDesktopCommandHits,
   loadRecentDesktopCommands,
   rememberDesktopCommand,
   searchDesktopCommands,
   type DesktopCommand,
+  type DesktopCommandAction,
 } from '../desktop-command-palette';
 
 function makeCommand(overrides: Partial<DesktopCommand> & Pick<DesktopCommand, 'id' | 'title'>): DesktopCommand {
@@ -297,7 +301,7 @@ describe('desktop-command-palette — группировка', () => {
   });
 });
 
-describe('desktop-command-palette — недавние команды', () => {
+describe('desktop-command-palette — чтение недавних команд', () => {
   it('12. loadRecentDesktopCommands чистит, дедуплицирует, ограничивает и переживает ошибки', () => {
     expect(loadRecentDesktopCommands()).toEqual([]);
     expect(loadRecentDesktopCommands(null)).toEqual([]);
@@ -318,7 +322,151 @@ describe('desktop-command-palette — недавние команды', () => {
     const { storage: manyStorage } = memoryStorage(JSON.stringify(many));
     expect(loadRecentDesktopCommands(manyStorage)).toEqual(many.slice(0, DESKTOP_RECENT_COMMANDS_LIMIT));
   });
+});
 
+describe('desktop-command-palette — новые команды v3 и реестр', () => {
+  it('13b. новые команды v3: runtime-действия и навигация health/start', () => {
+    const expectedNav: Record<string, string> = {
+      'nav:health': 'health',
+      'nav:start': 'start',
+    };
+    for (const [id, target] of Object.entries(expectedNav)) {
+      const command = DESKTOP_COMMANDS.find((item) => item.id === id);
+      expect(command, id).toBeDefined();
+      expect(command?.target).toBe(target);
+      expect(command?.group).toBe('navigation');
+      expect(command?.action).toBeUndefined();
+    }
+
+    const expectedActions: Array<[string, DesktopCommandAction]> = [
+      ['action:quick-capture', 'quick-capture'],
+      ['action:theme-cycle', 'theme-cycle'],
+      ['action:density-toggle', 'density-toggle'],
+      ['action:glass-cycle', 'glass-cycle'],
+      ['action:motion-toggle', 'motion-toggle'],
+      ['action:focus-mode', 'focus-mode'],
+      ['action:split-toggle', 'toggle-split'],
+      ['action:close-split', 'close-split'],
+      ['action:new-tab', 'new-tab'],
+      ['action:close-tab', 'close-tab'],
+      ['action:reopen-tab', 'reopen-tab'],
+      ['action:onboarding', 'onboarding'],
+      ['action:whats-new', 'whats-new'],
+      ['action:workspace-save', 'workspace-save'],
+      ['action:ui-scale-reset', 'ui-scale-reset'],
+    ];
+    for (const [id, action] of expectedActions) {
+      const command = DESKTOP_COMMANDS.find((item) => item.id === id);
+      expect(command, id).toBeDefined();
+      expect(command?.action).toBe(action);
+      expect(command?.target).toBeUndefined();
+    }
+    expect(DESKTOP_COMMANDS.find((item) => item.id === 'action:quick-capture')?.shortcut).toBe('Ctrl+Shift+N');
+    expect(DESKTOP_COMMANDS.find((item) => item.id === 'action:new-tab')?.shortcut).toBe('Ctrl+T');
+    expect(DESKTOP_COMMANDS.find((item) => item.id === 'action:close-tab')?.shortcut).toBe('Ctrl+W');
+    expect(DESKTOP_COMMANDS.find((item) => item.id === 'action:reopen-tab')?.shortcut).toBe('Ctrl+Shift+T');
+    expect(DESKTOP_COMMANDS.find((item) => item.id === 'action:focus-mode')?.shortcut).toBe('Ctrl+Shift+F');
+    expect(DESKTOP_COMMANDS.find((item) => item.id === 'action:split-toggle')?.shortcut).toBe('Ctrl+\\');
+    expect(DESKTOP_COMMANDS.find((item) => item.id === 'action:close-split')?.shortcut).toBe('Ctrl+Shift+W');
+  });
+
+  it('13f. команды W5-52/W5-56: новое окно, экспорт бэкапа/тренировок и печать сводки', () => {
+    const expected: Array<[string, DesktopCommandAction]> = [
+      ['action:open-new-window', 'open-new-window'],
+      ['action:export-backup-json', 'export-backup-json'],
+      ['action:export-training-csv', 'export-training-csv'],
+      ['action:print-report', 'print-report'],
+    ];
+    for (const [id, action] of expected) {
+      const command = DESKTOP_COMMANDS.find((item) => item.id === id);
+      expect(command, id).toBeDefined();
+      expect(command?.action).toBe(action);
+      expect(command?.group).toBe('actions');
+      expect(command?.target).toBeUndefined();
+    }
+    const search: Array<[string, string]> = [
+      ['новом окне', 'action:open-new-window'],
+      ['резервной копии', 'action:export-backup-json'],
+      ['тренировок csv', 'action:export-training-csv'],
+      ['сводки недели', 'action:print-report'],
+    ];
+    for (const [query, id] of search) {
+      expect(
+        searchDesktopCommands(query).some((hit) => hit.command.id === id),
+        `${query} → ${id}`,
+      ).toBe(true);
+    }
+  });
+
+  it('13c. «Быстрый ввод» — первый результат для «быстр» и «quick»', () => {
+    for (const query of ['быстр', 'БЫСТРЫЙ', 'quick', 'Quick Capture']) {
+      const hits = searchDesktopCommands(query);
+      expect(hits.length, query).toBeGreaterThan(0);
+      expect(hits[0].command.id, query).toBe('action:quick-capture');
+    }
+  });
+
+  it('13d. новые команды находятся по названиям и ключевым словам, health/start — навигация', () => {
+    const expectations: Array<[string, string]> = [
+      ['здоровье', 'nav:health'],
+      ['старт', 'nav:start'],
+      ['плотность', 'action:density-toggle'],
+      ['стекла', 'action:glass-cycle'],
+      ['анимации', 'action:motion-toggle'],
+      ['фокус', 'action:focus-mode'],
+      ['сплит', 'action:split-toggle'],
+      ['вкладк', 'action:new-tab'],
+      ['обучение', 'action:onboarding'],
+      ['что нового', 'action:whats-new'],
+      ['раскладк', 'action:workspace-save'],
+      ['масштаб', 'action:ui-scale-reset'],
+    ];
+    for (const [query, id] of expectations) {
+      const hits = searchDesktopCommands(query);
+      expect(
+        hits.some((hit) => hit.command.id === id),
+        `${query} → ${id}`,
+      ).toBe(true);
+    }
+    expect(searchDesktopCommands('здоровье')[0].command.id).toBe('nav:health');
+    expect(searchDesktopCommands('старт')[0].command.id).toBe('nav:start');
+  });
+
+  it('13e. реестр групп: DESKTOP_COMMAND_GROUPS, commandsByGroup и DESKTOP_COMMAND_REGISTRY согласованы', () => {
+    expect(DESKTOP_COMMAND_GROUPS.map((group) => group.id)).toEqual([
+      'navigation',
+      'training',
+      'health',
+      'personal',
+      'actions',
+      'system',
+    ]);
+    expect(new Set(DESKTOP_COMMAND_GROUPS.map((group) => group.titleRu)).size).toBe(DESKTOP_COMMAND_GROUPS.length);
+    expect(new Set(DESKTOP_COMMAND_GROUPS.map((group) => group.titleEn)).size).toBe(DESKTOP_COMMAND_GROUPS.length);
+    for (const group of DESKTOP_COMMAND_GROUPS) {
+      expect(group.titleRu).toBe(DESKTOP_COMMAND_GROUP_TITLES[group.id]);
+      expect(group.titleEn.trim().length).toBeGreaterThan(0);
+    }
+
+    const byGroup = commandsByGroup();
+    expect(Object.keys(byGroup)).toEqual(DESKTOP_COMMAND_GROUPS.map((group) => group.id));
+    const groupedIds = Object.values(byGroup).flatMap((list) => list.map((command) => command.id));
+    expect(groupedIds).toHaveLength(DESKTOP_COMMANDS.length);
+    expect([...groupedIds].sort()).toEqual(DESKTOP_COMMANDS.map((command) => command.id).sort());
+    for (const [groupId, list] of Object.entries(byGroup)) {
+      expect(list.every((command) => command.group === groupId)).toBe(true);
+    }
+
+    expect(DESKTOP_COMMAND_REGISTRY.map((group) => group.id)).toEqual(DESKTOP_COMMAND_GROUPS.map((group) => group.id));
+    for (const group of DESKTOP_COMMAND_REGISTRY) {
+      expect(group.titleRu).toBe(DESKTOP_COMMAND_GROUP_TITLES[group.id]);
+      expect(group.commands).toEqual(byGroup[group.id]);
+    }
+    expect(DESKTOP_COMMAND_REGISTRY.flatMap((group) => group.commands)).toHaveLength(DESKTOP_COMMANDS.length);
+  });
+});
+
+describe('desktop-command-palette — запись недавних команд', () => {
   it('13. rememberDesktopCommand перемещает в начало, ограничивает 8, пишет JSON и не падает без storage', () => {
     const { data, storage } = memoryStorage();
     expect(rememberDesktopCommand('nav:home', storage)).toEqual(['nav:home']);

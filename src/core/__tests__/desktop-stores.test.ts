@@ -40,6 +40,8 @@ type ReminderEntry = OnceEntry | RecurringEntry;
 interface SettingsValues {
   closeToTray: boolean;
   startAtLogin: boolean;
+  quickCaptureHotkey: boolean;
+  betaChannel: boolean;
 }
 
 const reminderStore = require('../../../desktop/reminder-store.cjs') as {
@@ -380,24 +382,69 @@ describe('desktop reminder-store', () => {
 
 describe('desktop desktop-settings', () => {
   it('12. DEFAULT_SETTINGS, AUTOSTART_FLAG и normalizeSettings', () => {
-    expect(DEFAULT_SETTINGS).toEqual({ closeToTray: true, startAtLogin: false });
+    expect(DEFAULT_SETTINGS).toEqual({
+      closeToTray: true,
+      startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
     expect(AUTOSTART_FLAG).toBe('--autostart');
     expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(normalizeSettings(undefined)).toEqual(DEFAULT_SETTINGS);
     expect(normalizeSettings('bad')).toEqual(DEFAULT_SETTINGS);
-    expect(normalizeSettings({ closeToTray: false })).toEqual({ closeToTray: false, startAtLogin: false });
-    expect(normalizeSettings({ startAtLogin: true })).toEqual({ closeToTray: true, startAtLogin: true });
+    expect(normalizeSettings({ closeToTray: false })).toEqual({
+      closeToTray: false,
+      startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
+    expect(normalizeSettings({ startAtLogin: true })).toEqual({
+      closeToTray: true,
+      startAtLogin: true,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
     expect(normalizeSettings({ closeToTray: 'no', startAtLogin: 1 })).toEqual({
       closeToTray: true,
       startAtLogin: true,
+      quickCaptureHotkey: false,
+      betaChannel: false,
     });
     expect(normalizeSettings({ closeToTray: 0, startAtLogin: 'yes' })).toEqual({
       closeToTray: false,
       startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: false,
     });
-    const copy = normalizeSettings({ closeToTray: false, startAtLogin: true });
+    expect(normalizeSettings({ quickCaptureHotkey: true })).toEqual({
+      closeToTray: true,
+      startAtLogin: false,
+      quickCaptureHotkey: true,
+      betaChannel: false,
+    });
+    expect(normalizeSettings({ betaChannel: true })).toEqual({
+      closeToTray: true,
+      startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: true,
+    });
+    expect(normalizeSettings({ quickCaptureHotkey: 1 }).quickCaptureHotkey).toBe(true);
+    expect(normalizeSettings({ quickCaptureHotkey: 'yes' }).quickCaptureHotkey).toBe(false);
+    // betaChannel: boolean или 1/0; остальное — дефолт false
+    expect(normalizeSettings({ betaChannel: 1 }).betaChannel).toBe(true);
+    expect(normalizeSettings({ betaChannel: 0 }).betaChannel).toBe(false);
+    expect(normalizeSettings({ betaChannel: 'yes' }).betaChannel).toBe(false);
+    expect(normalizeSettings({ betaChannel: null }).betaChannel).toBe(false);
+    const copy = normalizeSettings({
+      closeToTray: false,
+      startAtLogin: true,
+      quickCaptureHotkey: true,
+      betaChannel: true,
+    });
     copy.closeToTray = true;
     expect(DEFAULT_SETTINGS.closeToTray).toBe(true);
+    expect(DEFAULT_SETTINGS.quickCaptureHotkey).toBe(false);
+    expect(DEFAULT_SETTINGS.betaChannel).toBe(false);
   });
 
   it('13. loadSettings: дефолты для отсутствующего/битого/не-объекта, нормализация валидного', () => {
@@ -408,45 +455,163 @@ describe('desktop desktop-settings', () => {
     fs.writeFileSync(file, '[]', 'utf8');
     expect(loadSettings(file)).toEqual(DEFAULT_SETTINGS);
     fs.writeFileSync(file, JSON.stringify({ version: 1, startAtLogin: true }), 'utf8');
-    expect(loadSettings(file)).toEqual({ closeToTray: true, startAtLogin: true });
+    expect(loadSettings(file)).toEqual({
+      closeToTray: true,
+      startAtLogin: true,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
     fs.writeFileSync(file, JSON.stringify({ closeToTray: false, startAtLogin: true }), 'utf8');
-    expect(loadSettings(file)).toEqual({ closeToTray: false, startAtLogin: true });
+    expect(loadSettings(file)).toEqual({
+      closeToTray: false,
+      startAtLogin: true,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
+    fs.writeFileSync(file, JSON.stringify({ version: 1, quickCaptureHotkey: 1 }), 'utf8');
+    expect(loadSettings(file)).toEqual({
+      closeToTray: true,
+      startAtLogin: false,
+      quickCaptureHotkey: true,
+      betaChannel: false,
+    });
+    fs.writeFileSync(file, JSON.stringify({ version: 1, betaChannel: true }), 'utf8');
+    expect(loadSettings(file)).toEqual({
+      closeToTray: true,
+      startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: true,
+    });
+    fs.writeFileSync(file, JSON.stringify({ version: 1, betaChannel: 1 }), 'utf8');
+    expect(loadSettings(file).betaChannel).toBe(true);
+    fs.writeFileSync(file, JSON.stringify({ version: 1, betaChannel: 'yes' }), 'utf8');
+    expect(loadSettings(file).betaChannel).toBe(false);
     expect(loadSettings(tmpDir)).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings('')).toEqual(DEFAULT_SETTINGS);
   });
 
   it('14. saveSettings: слияние патча с текущим, формат {version:1,...}, атомарность и отсутствие tmp', () => {
     const file = path.join(tmpDir, 'nested', 'settings.json');
-    expect(saveSettings(file, { closeToTray: false })).toEqual({ closeToTray: false, startAtLogin: false });
+    expect(saveSettings(file, { closeToTray: false })).toEqual({
+      closeToTray: false,
+      startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({
       version: 1,
       closeToTray: false,
       startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: false,
     });
-    expect(saveSettings(file, { startAtLogin: true })).toEqual({ closeToTray: false, startAtLogin: true });
+    expect(saveSettings(file, { startAtLogin: true })).toEqual({
+      closeToTray: false,
+      startAtLogin: true,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({
       version: 1,
       closeToTray: false,
       startAtLogin: true,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
+    expect(saveSettings(file, { quickCaptureHotkey: true })).toEqual({
+      closeToTray: false,
+      startAtLogin: true,
+      quickCaptureHotkey: true,
+      betaChannel: false,
+    });
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({
+      version: 1,
+      closeToTray: false,
+      startAtLogin: true,
+      quickCaptureHotkey: true,
+      betaChannel: false,
+    });
+    expect(saveSettings(file, { betaChannel: true })).toEqual({
+      closeToTray: false,
+      startAtLogin: true,
+      quickCaptureHotkey: true,
+      betaChannel: true,
+    });
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({
+      version: 1,
+      closeToTray: false,
+      startAtLogin: true,
+      quickCaptureHotkey: true,
+      betaChannel: true,
+    });
+    // betaChannel в патче принимается только булевым; иначе значение не меняется
+    expect(saveSettings(file, { betaChannel: 'yes' }).betaChannel).toBe(true);
+    expect(saveSettings(file, { betaChannel: 0 }).betaChannel).toBe(true);
+    expect(saveSettings(file, { betaChannel: undefined }).betaChannel).toBe(true);
+    expect(saveSettings(file, { betaChannel: false })).toEqual({
+      closeToTray: false,
+      startAtLogin: true,
+      quickCaptureHotkey: true,
+      betaChannel: false,
     });
     // undefined в патче не сбрасывает текущее значение
-    expect(saveSettings(file, { closeToTray: undefined })).toEqual({ closeToTray: false, startAtLogin: true });
+    expect(saveSettings(file, { closeToTray: undefined })).toEqual({
+      closeToTray: false,
+      startAtLogin: true,
+      quickCaptureHotkey: true,
+      betaChannel: false,
+    });
     expect(fs.readdirSync(path.dirname(file))).toEqual(['settings.json']);
 
     // битый файл → дефолты, поверх них применяется патч
     fs.writeFileSync(file, '{bad', 'utf8');
-    expect(saveSettings(file, { closeToTray: false })).toEqual({ closeToTray: false, startAtLogin: false });
+    expect(saveSettings(file, { closeToTray: false })).toEqual({
+      closeToTray: false,
+      startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
   });
 
   it('15. saveSettings никогда не бросает: ошибка записи возвращает merged, tmp не остаётся', () => {
     const dirTarget = path.join(tmpDir, 'dir-target');
     fs.mkdirSync(dirTarget);
-    expect(saveSettings(dirTarget, { startAtLogin: true })).toEqual({ closeToTray: true, startAtLogin: true });
+    expect(saveSettings(dirTarget, { startAtLogin: true })).toEqual({
+      closeToTray: true,
+      startAtLogin: true,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
     expect(fs.readdirSync(tmpDir).some((name) => name.includes('.tmp'))).toBe(false);
-    expect(saveSettings('', { closeToTray: false })).toEqual({ closeToTray: false, startAtLogin: false });
+    expect(saveSettings('', { closeToTray: false })).toEqual({
+      closeToTray: false,
+      startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: false,
+    });
     expect(saveSettings(null as unknown as string, { closeToTray: false })).toEqual({
       closeToTray: false,
       startAtLogin: false,
+      quickCaptureHotkey: false,
+      betaChannel: false,
     });
+  });
+
+  it('16. betaChannel: дефолт false, save/load и приведение типов файла', () => {
+    const file = path.join(tmpDir, 'beta-settings.json');
+    expect(loadSettings(file).betaChannel).toBe(false);
+    expect(saveSettings(file, { betaChannel: true }).betaChannel).toBe(true);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toMatchObject({ version: 1, betaChannel: true });
+    expect(loadSettings(file)).toMatchObject({ betaChannel: true, closeToTray: true, startAtLogin: false });
+    expect(saveSettings(file, { closeToTray: false }).betaChannel).toBe(true);
+    expect(loadSettings(file)).toMatchObject({ betaChannel: true, closeToTray: false });
+    expect(saveSettings(file, { betaChannel: false }).betaChannel).toBe(false);
+    expect(loadSettings(file).betaChannel).toBe(false);
+
+    // ручная запись в файл с приведением 1/0 и мусором
+    fs.writeFileSync(file, JSON.stringify({ version: 1, betaChannel: 1 }), 'utf8');
+    expect(loadSettings(file).betaChannel).toBe(true);
+    fs.writeFileSync(file, JSON.stringify({ version: 1, betaChannel: 'true' }), 'utf8');
+    expect(loadSettings(file).betaChannel).toBe(false);
   });
 });

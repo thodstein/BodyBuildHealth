@@ -8,6 +8,7 @@ import {
   desktopCancelNotifications,
   desktopCheckUpdate,
   desktopConsumeDeepLink,
+  desktopGetDiagnosticsBundle,
   desktopGetIdleSeconds,
   desktopGetInfo,
   desktopGetReminderTaskStatus,
@@ -16,23 +17,31 @@ import {
   desktopGetUpdateHistory,
   desktopGetUpdateRollback,
   desktopGetUpdateState,
+  desktopHelloAvailability,
+  desktopHelloVerify,
   desktopInfoSync,
   desktopInstallRollback,
   desktopInstallUpdate,
   desktopNotify,
   desktopOnDeepLink,
+  desktopOnDesktopCommand,
   desktopOnLockNow,
   desktopOnSystemLock,
   desktopOnToggleNav,
   desktopOnUpdateStatus,
+  desktopOnWindowRoute,
   desktopOnWindowVisibility,
+  desktopOpenDiagnosticsFolder,
+  desktopOpenNewWindow,
   desktopPrintHtml,
   desktopRecognizeSpeech,
   desktopSaveBinaryFile,
   desktopSaveTextFile,
   desktopScheduleNotification,
   desktopScheduleRecurringNotification,
+  desktopSetGlobalShortcut,
   desktopSetSettings,
+  desktopSetUiZoom,
   desktopSetWakeLock,
   desktopSyncReminderTasks,
   getDesktopApi,
@@ -96,6 +105,14 @@ function installDesktopApi(overrides: Record<string, unknown> = {}) {
     printHtml: vi.fn(async () => ({ printed: true })),
     openExternal: vi.fn(async () => true),
     openDataFolder: vi.fn(async () => true),
+    getDiagnosticsBundle: vi.fn(async () => ({
+      ok: true,
+      text: '# Health Engine diagnostics\n{}',
+      dir: 'C:/data/diagnostics',
+    })),
+    openDiagnosticsFolder: vi.fn(async () => ({ ok: true, error: '' })),
+    helloAvailability: vi.fn(async () => ({ status: 'available', ok: true })),
+    helloVerify: vi.fn(async () => ({ status: 'verified', ok: true })),
     getUpdateState: vi.fn(async () => updateStatus()),
     checkUpdate: vi.fn(async () => updateStatus()),
     installUpdate: vi.fn(async () => ({ ok: true })),
@@ -103,6 +120,10 @@ function installDesktopApi(overrides: Record<string, unknown> = {}) {
     installRollback: vi.fn(async () => ({ ok: true })),
     onUpdateStatus: vi.fn(() => vi.fn()),
     onToggleNav: vi.fn(() => vi.fn()),
+    onDesktopCommand: vi.fn(() => vi.fn()),
+    openNewWindow: vi.fn(async () => ({ ok: true })),
+    onWindowRoute: vi.fn(() => vi.fn()),
+    setGlobalShortcut: vi.fn(async (enabled: boolean) => ({ ok: true, enabled: enabled === true })),
     getDesktopSettings: vi.fn(async () => ({ closeToTray: true, startAtLogin: false })),
     setDesktopSettings: vi.fn(async (patch: Record<string, unknown>) => ({
       closeToTray: true,
@@ -110,6 +131,7 @@ function installDesktopApi(overrides: Record<string, unknown> = {}) {
       ...patch,
     })),
     setWakeLock: vi.fn(async (active: boolean) => active === true),
+    setUiZoom: vi.fn(async (percent: number) => ({ ok: true, percent })),
     onWindowVisibility: vi.fn(() => vi.fn()),
     getIdleSeconds: vi.fn(async () => 42),
     onSystemLock: vi.fn(() => vi.fn()),
@@ -147,18 +169,31 @@ describe('desktop-bridge без моста (web/APK/iOS)', () => {
     expect(await desktopSaveTextFile('a.txt', 'x')).toEqual({ saved: false, error: 'desktop-bridge-unavailable' });
     expect(await desktopSaveBinaryFile('a.png', 'AA==')).toEqual({ saved: false, error: 'desktop-bridge-unavailable' });
     expect(await desktopPrintHtml('<p>x</p>')).toEqual({ printed: false, error: 'desktop-bridge-unavailable' });
+    expect(await desktopGetDiagnosticsBundle()).toEqual({ ok: false, error: 'desktop-bridge-unavailable' });
+    expect(await desktopOpenDiagnosticsFolder()).toEqual({ ok: false, error: 'desktop-bridge-unavailable' });
     expect(await desktopGetUpdateState()).toBeNull();
     expect(await desktopCheckUpdate()).toBeNull();
     expect(await desktopInstallUpdate()).toEqual({ ok: false, error: 'desktop-bridge-unavailable' });
     expect(desktopOnUpdateStatus(() => {})()).toBeUndefined();
     expect(desktopOnToggleNav(() => {})()).toBeUndefined();
+    expect(desktopOnDesktopCommand(() => {})()).toBeUndefined();
+    expect(await desktopOpenNewWindow({ tab: 'notes', subTab: null })).toEqual({
+      ok: false,
+      error: 'desktop-bridge-unavailable',
+    });
+    expect(desktopOnWindowRoute(() => {})()).toBeUndefined();
+    expect(await desktopSetGlobalShortcut(true)).toEqual({ ok: false, enabled: false });
+    expect(await desktopSetGlobalShortcut(false)).toEqual({ ok: false, enabled: false });
     expect(desktopOnWindowVisibility(() => {})()).toBeUndefined();
     expect(await desktopGetSettings()).toBeNull();
     expect(await desktopSetSettings({ closeToTray: false })).toBeNull();
     expect(await desktopSetWakeLock(true)).toBe(false);
+    expect(await desktopSetUiZoom(125)).toEqual({ ok: false });
     expect(await desktopGetIdleSeconds()).toBeNull();
     expect(desktopOnSystemLock(() => {})()).toBeUndefined();
     expect(desktopOnLockNow(() => {})()).toBeUndefined();
+    expect(await desktopHelloAvailability()).toEqual({ status: 'unknown', ok: false });
+    expect(await desktopHelloVerify('Разблокировка')).toEqual({ status: 'unknown', ok: false });
   });
 });
 
@@ -311,6 +346,24 @@ describe('desktop-bridge с мостом', () => {
     installDesktopApi({ getIdleSeconds: vi.fn(async () => Number.NaN) });
     expect(await desktopGetIdleSeconds()).toBeNull();
   });
+
+  it('8a. масштаб интерфейса: setUiZoom прокидывает процент и нормализует ответ', async () => {
+    const api = installDesktopApi();
+    await expect(desktopSetUiZoom(125)).resolves.toEqual({ ok: true, percent: 125 });
+    expect(api.setUiZoom).toHaveBeenCalledWith(125);
+
+    api.setUiZoom.mockResolvedValueOnce({ ok: false });
+    await expect(desktopSetUiZoom(150)).resolves.toEqual({ ok: false });
+
+    api.setUiZoom.mockResolvedValueOnce({ ok: true });
+    await expect(desktopSetUiZoom(110)).resolves.toEqual({ ok: true });
+
+    api.setUiZoom.mockResolvedValueOnce({ ok: true, percent: 100 });
+    await expect(desktopSetUiZoom(100)).resolves.toEqual({ ok: true, percent: 100 });
+
+    api.setUiZoom.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopSetUiZoom(125)).resolves.toEqual({ ok: false });
+  });
 });
 
 describe('desktop-bridge: deep links, история обновлений, диктовка Windows', () => {
@@ -341,7 +394,44 @@ describe('desktop-bridge: deep links, история обновлений, ди�
       exercise: 'Жим',
       summaryPeriod: 'week',
       reminderId: 42,
+      noteId: null,
+      quickText: '',
+      workspaceId: null,
     });
+    // Deep links 3.0: noteId/workspaceId/quickText нормализуются и доходят до renderer'а.
+    api.consumeDeepLink.mockResolvedValueOnce({
+      target: 'note',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+      noteId: 'n_20261231123045_1',
+    });
+    await expect(desktopConsumeDeepLink()).resolves.toMatchObject({
+      target: 'note',
+      noteId: 'n_20261231123045_1',
+      quickText: '',
+      workspaceId: null,
+    });
+    api.consumeDeepLink.mockResolvedValueOnce({ target: 'note', noteId: '42' });
+    await expect(desktopConsumeDeepLink()).resolves.toMatchObject({ target: 'note', noteId: 42 });
+    api.consumeDeepLink.mockResolvedValueOnce({
+      target: 'workspace',
+      workspaceId: 'ws-abc123',
+      quickText: '  вес\t82 \n',
+    });
+    await expect(desktopConsumeDeepLink()).resolves.toMatchObject({
+      target: 'workspace',
+      workspaceId: 'ws-abc123',
+      quickText: 'вес 82',
+    });
+    api.consumeDeepLink.mockResolvedValueOnce({ target: 'quick', quickText: 'a'.repeat(700) });
+    const longQuick = await desktopConsumeDeepLink();
+    expect(longQuick?.quickText).toHaveLength(500);
+    api.consumeDeepLink.mockResolvedValueOnce({ target: 'workspace', workspaceId: 'ws ../bad' });
+    await expect(desktopConsumeDeepLink()).resolves.toMatchObject({ target: 'workspace', workspaceId: null });
+    api.consumeDeepLink.mockResolvedValueOnce({ target: 'note', noteId: 'a b' });
+    await expect(desktopConsumeDeepLink()).resolves.toMatchObject({ target: 'note', noteId: null });
+
     api.consumeDeepLink.mockResolvedValueOnce({ target: '', dayIndex: 1 });
     await expect(desktopConsumeDeepLink()).resolves.toBeNull();
     api.consumeDeepLink.mockResolvedValueOnce({ target: 'training', dayIndex: -5, summaryPeriod: 'decade' });
@@ -351,6 +441,9 @@ describe('desktop-bridge: deep links, история обновлений, ди�
       exercise: '',
       summaryPeriod: '',
       reminderId: null,
+      noteId: null,
+      quickText: '',
+      workspaceId: null,
     });
     api.consumeDeepLink.mockResolvedValueOnce({ target: 'reminder', reminderId: 'не число' });
     await expect(desktopConsumeDeepLink()).resolves.toMatchObject({ target: 'reminder', reminderId: null });
@@ -370,10 +463,59 @@ describe('desktop-bridge: deep links, история обновлений, ди�
     handler(null);
     handler({ target: '' });
     expect(received).toEqual([
-      { target: 'nutrition_scan', dayIndex: 0, exercise: '', summaryPeriod: 'all', reminderId: null },
+      {
+        target: 'nutrition_scan',
+        dayIndex: 0,
+        exercise: '',
+        summaryPeriod: 'all',
+        reminderId: null,
+        noteId: null,
+        quickText: '',
+        workspaceId: null,
+      },
     ]);
     unsubscribe();
     expect(off).toHaveBeenCalledTimes(1);
+  });
+
+  it('11a. команды меню/трея и глобальный хоткей Quick Capture: проброс и безопасные ошибки', async () => {
+    const offCommand = vi.fn();
+    const api = installDesktopApi({ onDesktopCommand: vi.fn(() => offCommand) });
+    const commands: string[] = [];
+    const off = desktopOnDesktopCommand((id) => commands.push(id));
+    const handler = (api.onDesktopCommand as unknown as { mock: { calls: [(id: unknown) => void][] } }).mock
+      .calls[0][0];
+    handler('new-tab');
+    handler(' quick-capture ');
+    handler('');
+    handler(null);
+    expect(commands).toEqual(['new-tab', 'quick-capture']);
+    off();
+    expect(offCommand).toHaveBeenCalledTimes(1);
+
+    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: true, enabled: true });
+    expect(api.setGlobalShortcut).toHaveBeenCalledWith(true);
+    await expect(desktopSetGlobalShortcut(false)).resolves.toEqual({ ok: true, enabled: false });
+    expect(api.setGlobalShortcut).toHaveBeenCalledWith(false);
+
+    api.setGlobalShortcut.mockResolvedValueOnce({ ok: false, enabled: false });
+    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: false, enabled: false });
+    api.setGlobalShortcut.mockResolvedValueOnce(null);
+    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: false, enabled: false });
+    api.setGlobalShortcut.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: false, enabled: false });
+
+    installDesktopApi({
+      onDesktopCommand: vi.fn(() => {
+        throw new Error('bridge');
+      }),
+      setGlobalShortcut: vi.fn(async () => {
+        throw new Error('bridge');
+      }),
+    });
+    const offBroken = desktopOnDesktopCommand(() => {});
+    expect(offBroken()).toBeUndefined();
+    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: false, enabled: false });
   });
 
   it('12. история обновлений: нормализация событий и лимит', async () => {
@@ -484,6 +626,39 @@ describe('desktop-bridge: deep links, история обновлений, ди�
     await expect(desktopSyncReminderTasks()).resolves.toBeNull();
   });
 
+  it('13d. диагностика: бандл журналов и открытие папки, ошибки IPC безопасны', async () => {
+    const api = installDesktopApi();
+    await expect(desktopGetDiagnosticsBundle()).resolves.toEqual({
+      ok: true,
+      text: '# Health Engine diagnostics\n{}',
+      dir: 'C:/data/diagnostics',
+    });
+    expect(api.getDiagnosticsBundle).toHaveBeenCalledTimes(1);
+    await expect(desktopOpenDiagnosticsFolder()).resolves.toEqual({ ok: true });
+    expect(api.openDiagnosticsFolder).toHaveBeenCalledTimes(1);
+
+    api.getDiagnosticsBundle.mockResolvedValueOnce({ ok: false, error: 'disk' });
+    await expect(desktopGetDiagnosticsBundle()).resolves.toEqual({ ok: false, error: 'disk' });
+    api.getDiagnosticsBundle.mockResolvedValueOnce({ ok: true, text: '# bundle', dir: 'D:/diag' });
+    await expect(desktopGetDiagnosticsBundle()).resolves.toEqual({ ok: true, text: '# bundle', dir: 'D:/diag' });
+    api.getDiagnosticsBundle.mockResolvedValueOnce(null);
+    await expect(desktopGetDiagnosticsBundle()).resolves.toEqual({ ok: false });
+    api.getDiagnosticsBundle.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopGetDiagnosticsBundle()).resolves.toEqual({ ok: false, error: 'ipc' });
+
+    api.openDiagnosticsFolder.mockResolvedValueOnce({ ok: false, error: 'denied' });
+    await expect(desktopOpenDiagnosticsFolder()).resolves.toEqual({ ok: false, error: 'denied' });
+    api.openDiagnosticsFolder.mockResolvedValueOnce(null);
+    await expect(desktopOpenDiagnosticsFolder()).resolves.toEqual({ ok: false });
+    api.openDiagnosticsFolder.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopOpenDiagnosticsFolder()).resolves.toEqual({ ok: false, error: 'ipc' });
+
+    // Старый preload без методов диагностики — безопасный отказ.
+    installDesktopApi({ getDiagnosticsBundle: undefined, openDiagnosticsFolder: undefined });
+    await expect(desktopGetDiagnosticsBundle()).resolves.toEqual({ ok: false, error: 'desktop-bridge-unavailable' });
+    await expect(desktopOpenDiagnosticsFolder()).resolves.toEqual({ ok: false, error: 'desktop-bridge-unavailable' });
+  });
+
   it('13. диктовка: capabilities и recognize передают данные как есть', async () => {
     const api = installDesktopApi({
       getSpeechCapabilities: vi.fn(async () => ({
@@ -512,5 +687,86 @@ describe('desktop-bridge: deep links, история обновлений, ди�
     await expect(desktopGetSpeechCapabilities()).resolves.toEqual({ ok: false, recognizers: [], error: 'x' });
     api.recognizeSpeech.mockRejectedValueOnce(new Error('ipc'));
     await expect(desktopRecognizeSpeech('AAAA')).resolves.toBeNull();
+  });
+
+  it('13e. нативный Windows Hello: доступность/подтверждение, ошибки IPC и старый preload', async () => {
+    const api = installDesktopApi();
+    await expect(desktopHelloAvailability()).resolves.toEqual({ status: 'available', ok: true });
+    expect(api.helloAvailability).toHaveBeenCalledTimes(1);
+    await expect(desktopHelloVerify('Unlock Health Engine')).resolves.toEqual({ status: 'verified', ok: true });
+    expect(api.helloVerify).toHaveBeenCalledWith('Unlock Health Engine');
+    await expect(desktopHelloVerify()).resolves.toEqual({ status: 'verified', ok: true });
+    expect(api.helloVerify).toHaveBeenLastCalledWith('');
+
+    api.helloAvailability.mockResolvedValueOnce({ status: 'unavailable', ok: false });
+    await expect(desktopHelloAvailability()).resolves.toEqual({ status: 'unavailable', ok: false });
+    api.helloAvailability.mockResolvedValueOnce({ status: 'garbage', ok: true });
+    await expect(desktopHelloAvailability()).resolves.toEqual({ status: 'unknown', ok: false });
+    api.helloAvailability.mockResolvedValueOnce(null);
+    await expect(desktopHelloAvailability()).resolves.toEqual({ status: 'unknown', ok: false });
+    api.helloAvailability.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopHelloAvailability()).resolves.toEqual({ status: 'unknown', ok: false });
+
+    for (const status of ['not-verified', 'unavailable'] as const) {
+      api.helloVerify.mockResolvedValueOnce({ status, ok: false });
+      await expect(desktopHelloVerify('x')).resolves.toEqual({ status, ok: false });
+    }
+    api.helloVerify.mockResolvedValueOnce({ status: 'unknown', ok: false });
+    await expect(desktopHelloVerify('x')).resolves.toEqual({ status: 'unknown', ok: false });
+    api.helloVerify.mockResolvedValueOnce({ status: 'verified', ok: false });
+    await expect(desktopHelloVerify('x')).resolves.toEqual({ status: 'verified', ok: false });
+    api.helloVerify.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopHelloVerify('x')).resolves.toEqual({ status: 'unknown', ok: false });
+
+    // Старый preload без методов Hello — безопасный отказ.
+    installDesktopApi({ helloAvailability: undefined, helloVerify: undefined });
+    await expect(desktopHelloAvailability()).resolves.toEqual({ status: 'unknown', ok: false });
+    await expect(desktopHelloVerify('x')).resolves.toEqual({ status: 'unknown', ok: false });
+  });
+
+  it('14. мультиокно: openNewWindow прокидывает маршрут, onWindowRoute нормализует и отписывает', async () => {
+    const off = vi.fn();
+    const api = installDesktopApi({ onWindowRoute: vi.fn(() => off) });
+    await expect(desktopOpenNewWindow({ tab: 'notes', subTab: 'note:1', title: 'Заметка' })).resolves.toEqual({
+      ok: true,
+    });
+    expect(api.openNewWindow).toHaveBeenCalledWith({ tab: 'notes', subTab: 'note:1', title: 'Заметка' });
+    await expect(desktopOpenNewWindow({ tab: 'labs', subTab: null })).resolves.toEqual({ ok: true });
+    expect(api.openNewWindow).toHaveBeenLastCalledWith({ tab: 'labs', subTab: null });
+
+    api.openNewWindow.mockResolvedValueOnce({ ok: false, error: 'limit' });
+    await expect(desktopOpenNewWindow({ tab: 'home', subTab: null })).resolves.toEqual({ ok: false, error: 'limit' });
+    api.openNewWindow.mockResolvedValueOnce({ ok: false, error: 'invalid-route' });
+    await expect(desktopOpenNewWindow({ tab: 'nope', subTab: null })).resolves.toEqual({
+      ok: false,
+      error: 'invalid-route',
+    });
+    api.openNewWindow.mockResolvedValueOnce(null);
+    await expect(desktopOpenNewWindow({ tab: 'home', subTab: null })).resolves.toEqual({ ok: false });
+    api.openNewWindow.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopOpenNewWindow({ tab: 'home', subTab: null })).resolves.toEqual({ ok: false, error: 'ipc' });
+
+    const received: unknown[] = [];
+    const unsubscribe = desktopOnWindowRoute((route) => received.push(route));
+    const handler = (api.onWindowRoute as unknown as { mock: { calls: [(r: unknown) => void][] } }).mock.calls[0][0];
+    handler({ tab: ' notes ', subTab: 'note:abc', title: ' Заметка ' });
+    handler({ tab: 'training', subTab: null });
+    handler(null);
+    handler({ tab: '' });
+    handler({ tab: 42 });
+    expect(received).toEqual([
+      { tab: 'notes', subTab: 'note:abc', title: 'Заметка' },
+      { tab: 'training', subTab: null },
+    ]);
+    unsubscribe();
+    expect(off).toHaveBeenCalledTimes(1);
+
+    // Старый preload без методов мультиокна — безопасный отказ.
+    installDesktopApi({ openNewWindow: undefined, onWindowRoute: undefined });
+    await expect(desktopOpenNewWindow({ tab: 'home', subTab: null })).resolves.toEqual({
+      ok: false,
+      error: 'desktop-bridge-unavailable',
+    });
+    expect(desktopOnWindowRoute(() => {})()).toBeUndefined();
   });
 });

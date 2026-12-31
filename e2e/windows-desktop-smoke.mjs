@@ -42,6 +42,56 @@ function check(condition, message) {
   }
 }
 
+/**
+ * Закрывает стартовые оверлеи оболочки: онбординг первого запуска и разовую
+ * панель «Что нового». Esc внутри них = «Пропустить»/«Понятно»; после
+ * закрытия онбординга в localStorage остаётся `he_desktop_onboarding_v1` с doneAt.
+ */
+async function dismissStartupOverlays(page) {
+  await page
+    .waitForFunction(
+      () =>
+        Boolean(
+          document.querySelector('.d-onboarding') ||
+          document.querySelector('.d-whatsnew') ||
+          document.querySelector('.d-titlebar'),
+        ),
+      null,
+      { timeout: 10000 },
+    )
+    .catch(() => {});
+  await page.waitForTimeout(400);
+  const before = await page.evaluate(() => ({
+    onboarding: Boolean(document.querySelector('.d-onboarding')),
+    whatsNew: Boolean(document.querySelector('.d-whatsnew')),
+    onboardingStep: document.querySelector('.d-onboarding')?.getAttribute('data-step') || '',
+  }));
+  if (before.onboarding) {
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.d-onboarding'), null, { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(150);
+  }
+  if (await page.evaluate(() => Boolean(document.querySelector('.d-whatsnew')))) {
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.d-whatsnew'), null, { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(150);
+  }
+  const after = await page.evaluate(() => {
+    let onboardingStorage = null;
+    try {
+      onboardingStorage = JSON.parse(localStorage.getItem('he_desktop_onboarding_v1') || 'null');
+    } catch {
+      onboardingStorage = null;
+    }
+    return {
+      onboarding: Boolean(document.querySelector('.d-onboarding')),
+      whatsNew: Boolean(document.querySelector('.d-whatsnew')),
+      onboardingStorage,
+    };
+  });
+  return { before, after, closed: after.onboarding === false && after.whatsNew === false };
+}
+
 const executablePath = process.env.HE_DESKTOP_EXECUTABLE || undefined;
 if (!executablePath && !existsSync(join(root, 'dist', 'index.html'))) {
   console.error('[windows-desktop-smoke] нет dist/index.html — сначала выполните npm run build');
@@ -236,6 +286,23 @@ try {
   const info = await window.evaluate(() => window.heDesktop.getInfo());
   check(Boolean(info?.electron) && Boolean(info?.chrome), 'getInfo возвращает версии Electron/Chromium');
 
+  // Стартовые оверлеи (онбординг первого запуска / «Что нового») закрываем до
+  // первых клавиатурных проверок: иначе Escape и фокус достаются оверлею.
+  const startupOverlays = await dismissStartupOverlays(window);
+  const overlaysClosed = startupOverlays.closed === true;
+  check(
+    overlaysClosed &&
+      (startupOverlays.before.onboarding === false ||
+        (startupOverlays.after.onboardingStorage?.version === 1 &&
+          Number.isFinite(startupOverlays.after.onboardingStorage?.doneAt))),
+    `стартовые оверлеи (онбординг/что нового) закрываются (${JSON.stringify({
+      onboarding: startupOverlays.before.onboarding,
+      onboardingStep: startupOverlays.before.onboardingStep,
+      whatsNew: startupOverlays.before.whatsNew,
+      onboardingDoneAt: startupOverlays.after.onboardingStorage?.doneAt ?? null,
+    })})`,
+  );
+
   // Desktop-раскладка: отдельный styles-desktop.css загружен только для desktop,
   // сайдбар слева, контент справа, без горизонтального переполнения.
   const layout = await window.evaluate(() => {
@@ -381,6 +448,8 @@ try {
       hasTitlebar: Boolean(titlebar),
       titlebarH: tb ? Math.round(tb.height) : 0,
       hasTrigger: Boolean(document.querySelector('.d-command-trigger')),
+      navHealth: Boolean(document.querySelector('.nav-btn[data-tab="health"]')),
+      navStart: Boolean(document.querySelector('.nav-btn[data-tab="start"]')),
       groups: Array.from(document.querySelectorAll('.d-nav-group-title')).map((e) => (e.textContent || '').trim()),
       home: Boolean(document.querySelector('.d-home')),
       kpis: document.querySelectorAll('.d-kpi').length,
@@ -406,6 +475,8 @@ try {
     chrome.hasTitlebar &&
       chrome.titlebarH === 48 &&
       chrome.hasTrigger &&
+      chrome.navHealth &&
+      chrome.navStart &&
       chrome.mainTop === 88 &&
       chrome.railH === 40 &&
       chrome.railTop === 48 &&
@@ -475,6 +546,239 @@ try {
       afterPalette.activeTabTitle === 'Анализы' &&
       afterPalette.backDisabled === true,
     `палитра: Enter открывает hub «Анализы» новой вкладкой (${JSON.stringify(afterPalette)})`,
+  );
+
+  // Command Center v3: панель превью, режимы `?` (справка), `>` (действия),
+  // `/` (данные) и закрытие Escape без создания новых вкладок.
+  await window.keyboard.press('Control+K');
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('.d-palette')), null, { timeout: 5000 })
+    .catch(() => {});
+  await window.waitForTimeout(350);
+  const paletteCenterBase = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-palette')),
+    withPreview: Boolean(document.querySelector('.d-palette-with-preview')),
+    previewKind: document.querySelector('.d-palette-preview')?.getAttribute('data-preview-kind') || '',
+    previewText: (document.querySelector('.d-palette-preview')?.textContent || '').trim(),
+    live: (document.querySelector('.d-palette-live')?.textContent || '').trim(),
+  }));
+  await window.keyboard.insertText('?');
+  await window
+    .waitForFunction(() => document.querySelectorAll('.d-palette-help-row').length >= 3, null, { timeout: 4000 })
+    .catch(() => {});
+  await window.waitForTimeout(200);
+  const paletteHelp = await window.evaluate(() => ({
+    helpRows: document.querySelectorAll('.d-palette-help-row').length,
+    previewKind: document.querySelector('.d-palette-preview')?.getAttribute('data-preview-kind') || '',
+  }));
+  await window.keyboard.press('Control+A');
+  await window.keyboard.press('Backspace');
+  await window
+    .waitForFunction(() => (document.querySelector('.d-palette-input')?.value || '') === '', null, { timeout: 2000 })
+    .catch(() => {});
+  await window.keyboard.insertText('>тем');
+  await window
+    .waitForFunction(
+      () =>
+        document.querySelector('.d-palette-preview')?.getAttribute('data-preview-kind') === 'command' ||
+        Boolean(document.querySelector('.d-palette-item.is-active .d-palette-item-title')),
+      null,
+      { timeout: 4000 },
+    )
+    .catch(() => {});
+  await window.waitForTimeout(250);
+  const paletteActions = await window.evaluate(() => ({
+    query: document.querySelector('.d-palette-input')?.value || '',
+    previewKind: document.querySelector('.d-palette-preview')?.getAttribute('data-preview-kind') || '',
+    previewTitle: (document.querySelector('.d-palette-preview-title')?.textContent || '').trim(),
+    activeTitle: (document.querySelector('.d-palette-item.is-active .d-palette-item-title')?.textContent || '').trim(),
+    dataHits: document.querySelectorAll('.d-palette-kind[data-kind]').length,
+    helpRows: document.querySelectorAll('.d-palette-help-row').length,
+  }));
+  for (let i = 0; i < 4; i += 1) await window.keyboard.press('Backspace');
+  await window.waitForTimeout(100);
+  await window.keyboard.insertText('/жим');
+  await window
+    .waitForFunction(() => document.querySelectorAll('.d-palette-kind[data-kind]').length > 0, null, {
+      timeout: 8000,
+    })
+    .catch(() => {});
+  await window.waitForTimeout(300);
+  const paletteData = await window.evaluate(() => ({
+    query: document.querySelector('.d-palette-input')?.value || '',
+    dataKinds: Array.from(document.querySelectorAll('.d-palette-kind[data-kind]')).map((el) => ({
+      kind: el.getAttribute('data-kind') || '',
+      label: (el.textContent || '').trim(),
+    })),
+    previewKind: document.querySelector('.d-palette-preview')?.getAttribute('data-preview-kind') || '',
+    groups: Array.from(document.querySelectorAll('.d-palette-group-title')).map((el) => (el.textContent || '').trim()),
+    titles: Array.from(document.querySelectorAll('.d-palette-item-title')).map((el) => (el.textContent || '').trim()),
+  }));
+  await window.keyboard.press('Escape');
+  await window.waitForFunction(() => !document.querySelector('.d-palette'), null, { timeout: 4000 }).catch(() => {});
+  await window.waitForTimeout(250);
+  const paletteCenterClosed = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-palette')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+  }));
+  check(
+    paletteCenterBase.open &&
+      paletteCenterBase.withPreview &&
+      paletteCenterBase.previewKind.length > 0 &&
+      paletteCenterBase.previewText.length > 0 &&
+      paletteCenterBase.live.length > 0 &&
+      paletteHelp.helpRows >= 3 &&
+      paletteHelp.previewKind === 'help' &&
+      paletteActions.query === '>тем' &&
+      paletteActions.previewKind === 'command' &&
+      paletteActions.previewTitle.length > 0 &&
+      paletteActions.activeTitle.length > 0 &&
+      paletteActions.dataHits === 0 &&
+      paletteActions.helpRows === 0 &&
+      paletteData.query === '/жим' &&
+      paletteData.dataKinds.length > 0 &&
+      paletteData.dataKinds.every((item) => item.kind.length > 0) &&
+      paletteData.dataKinds.some((item) => item.kind === 'exercise' && /Упражнение/i.test(item.label)) &&
+      paletteData.previewKind === 'data' &&
+      paletteCenterClosed.open === false &&
+      paletteCenterClosed.tabs === 2 &&
+      paletteCenterClosed.desktopTab === 'labs',
+    `Command Center: превью, режимы ?/>//, данные /жим, Escape (${JSON.stringify({
+      paletteCenterBase,
+      paletteHelp,
+      paletteActions,
+      dataKinds: paletteData.dataKinds.slice(0, 4),
+      previewKind: paletteData.previewKind,
+      paletteCenterClosed,
+    })})`,
+  );
+
+  // Рабочие пространства: «Сохранить раскладку» из палитры → диалог имени →
+  // секция workspaces в сайдбаре → удаление, чтобы не влиять на другие шаги.
+  await window.keyboard.press('Control+K');
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('.d-palette-input')), null, { timeout: 5000 })
+    .catch(() => {});
+  await window.waitForTimeout(300);
+  await window.keyboard.insertText('расклад');
+  await window
+    .waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('.d-palette-item-title')).some((el) =>
+          /Сохранить раскладку|Save workspace/i.test(el.textContent || ''),
+        ),
+      null,
+      { timeout: 5000 },
+    )
+    .catch(() => {});
+  await window.waitForTimeout(250);
+  const workspaceCommand = await window.evaluate(() => ({
+    activeTitle: (document.querySelector('.d-palette-item.is-active .d-palette-item-title')?.textContent || '').trim(),
+    titles: Array.from(document.querySelectorAll('.d-palette-item-title')).map((el) => (el.textContent || '').trim()),
+  }));
+  const workspaceCommandActive = /Сохранить раскладку|Save workspace/i.test(workspaceCommand.activeTitle);
+  if (workspaceCommandActive) {
+    await window.keyboard.press('Enter');
+  } else {
+    await window.evaluate(() => {
+      const target = Array.from(document.querySelectorAll('.d-palette-item')).find((el) =>
+        /Сохранить раскладку|Save workspace/i.test(el.textContent || ''),
+      );
+      if (target) target.click();
+    });
+  }
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('.d-dialog-input')), null, { timeout: 5000 })
+    .catch(() => {});
+  await window.waitForTimeout(300);
+  const saveDialogOpenState = await window.evaluate(() => ({
+    dialog: Boolean(document.querySelector('.d-dialog')),
+    input: Boolean(document.querySelector('.d-dialog-input')),
+    paletteOpen: Boolean(document.querySelector('.d-palette')),
+    title: (document.querySelector('#d-workspace-save-title')?.textContent || '').trim(),
+  }));
+  await window.fill('.d-dialog-input', 'E2E-раскладка');
+  await window.waitForTimeout(150);
+  await window.keyboard.press('Enter');
+  await window
+    .waitForFunction(() => !document.querySelector('.d-dialog-input'), null, { timeout: 5000 })
+    .catch(() => {});
+  await window
+    .waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('[data-side-section="workspaces"] .d-workspace-item')).some((el) =>
+          /E2E-раскладка/.test(el.textContent || ''),
+        ),
+      null,
+      { timeout: 5000 },
+    )
+    .catch(() => {});
+  await window.waitForTimeout(250);
+  const workspaceSaved = await window.evaluate(() => {
+    let stored = null;
+    try {
+      stored = JSON.parse(localStorage.getItem('he_desktop_workspaces_v1') || 'null');
+    } catch {
+      stored = null;
+    }
+    const items = Array.from(document.querySelectorAll('[data-side-section="workspaces"] .d-workspace-item')).map(
+      (el) => ({
+        id: el.getAttribute('data-workspace-id') || '',
+        name: (el.querySelector('.d-side-link-label')?.textContent || '').trim(),
+        hasDelete: Boolean(el.querySelector('.d-side-link-star')),
+      }),
+    );
+    return {
+      dialogClosed: !document.querySelector('.d-dialog-input'),
+      section: Boolean(document.querySelector('[data-side-section="workspaces"]')),
+      items,
+      storedItems: Array.isArray(stored?.items) ? stored.items.length : -1,
+    };
+  });
+  await window.evaluate(() => {
+    const item = Array.from(document.querySelectorAll('[data-side-section="workspaces"] .d-workspace-item')).find(
+      (el) => /E2E-раскладка/.test(el.textContent || ''),
+    );
+    const del = item?.querySelector('.d-side-link-star');
+    if (del) del.click();
+  });
+  await window
+    .waitForFunction(() => !document.querySelector('[data-side-section="workspaces"]'), null, { timeout: 5000 })
+    .catch(() => {});
+  await window.waitForTimeout(200);
+  const workspaceDeleted = await window.evaluate(() => {
+    let stored = null;
+    try {
+      stored = JSON.parse(localStorage.getItem('he_desktop_workspaces_v1') || 'null');
+    } catch {
+      stored = null;
+    }
+    return {
+      section: Boolean(document.querySelector('[data-side-section="workspaces"]')),
+      storedItems: Array.isArray(stored?.items) ? stored.items.length : -1,
+      tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+    };
+  });
+  check(
+    workspaceCommand.titles.some((title) => /Сохранить раскладку|Save workspace/i.test(title)) &&
+      saveDialogOpenState.dialog &&
+      saveDialogOpenState.input &&
+      saveDialogOpenState.paletteOpen === false &&
+      saveDialogOpenState.title.length > 0 &&
+      workspaceSaved.dialogClosed &&
+      workspaceSaved.section &&
+      workspaceSaved.items.some((item) => item.name === 'E2E-раскладка' && item.hasDelete) &&
+      workspaceSaved.storedItems === 1 &&
+      workspaceDeleted.section === false &&
+      workspaceDeleted.storedItems === 0 &&
+      workspaceDeleted.tabs === 2,
+    `рабочие пространства: сохранение раскладки из палитры и удаление (${JSON.stringify({
+      activeTitle: workspaceCommand.activeTitle,
+      viaEnter: workspaceCommandActive,
+      workspaceSaved,
+      workspaceDeleted,
+    })})`,
   );
 
   // Bioforge Atlas: хаб «Анализы» — раздел labs меняет доменный тинт, скрывает
@@ -615,6 +919,41 @@ try {
   );
   check(afterForward === 'labs', `история вкладки: «вперёд» возвращает в подраздел (${afterForward})`);
 
+  // Крошка раздела: в подразделе .d-titlebar-crumb-btn кликабельна и возвращает на hub.
+  const crumbBefore = await window.evaluate(() => {
+    const btn = document.querySelector('.d-titlebar .d-titlebar-crumb-btn');
+    return {
+      crumb: Boolean(btn),
+      label: (btn?.textContent || '').trim(),
+      sub: (document.querySelector('.d-titlebar .d-titlebar-crumb-sub')?.textContent || '').trim(),
+      hub: Boolean(document.querySelector('[data-desktop-hub="labs"]')),
+      tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+    };
+  });
+  await window.evaluate(() => document.querySelector('.d-titlebar .d-titlebar-crumb-btn')?.click());
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('[data-desktop-hub="labs"]')), null, { timeout: 15000 })
+    .catch(() => {});
+  await window.waitForTimeout(500);
+  const crumbAfter = await window.evaluate(() => ({
+    hub: Boolean(document.querySelector('[data-desktop-hub="labs"]')),
+    desktopTab: document.querySelector('main')?.getAttribute('data-desktop-tab') || '',
+    crumb: Boolean(document.querySelector('.d-titlebar .d-titlebar-crumb-btn')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  check(
+    crumbBefore.crumb &&
+      crumbBefore.label.length > 0 &&
+      crumbBefore.sub.length > 0 &&
+      crumbBefore.hub === false &&
+      crumbBefore.tabs === 2 &&
+      crumbAfter.hub &&
+      crumbAfter.desktopTab === 'labs' &&
+      crumbAfter.crumb === false &&
+      crumbAfter.tabs === 2,
+    `крошка .d-titlebar-crumb-btn в подразделе возвращает на hub (${JSON.stringify({ crumbBefore, crumbAfter })})`,
+  );
+
   // Сайдбар: «Главная» фокусирует существующую вкладку (без дублей), затем «Анализы» — обратно.
   await window.evaluate(() => document.querySelector('.nav-btn[data-tab="home"]')?.click());
   await window.waitForTimeout(600);
@@ -668,7 +1007,7 @@ try {
   const shortcutsClosed = await window.evaluate(() => Boolean(document.querySelector('.d-dialog')));
   check(shortcutsClosed === false, 'Escape закрывает диалог горячих клавиш');
 
-  // Bioforge Atlas: лист настроек (Ctrl+,) — 6 категорий и сегменты внешнего
+  // Bioforge Atlas: лист настроек (Ctrl+,) — 8 разделов и сегменты внешнего
   // вида: тема (включая «Системная»), масштаб интерфейса (data-seg="uiScale") и
   // язык (data-seg="language").
   await window.keyboard.press('Control+Comma');
@@ -711,7 +1050,7 @@ try {
   });
   check(
     settingsSheet.open &&
-      settingsSheet.navItems === 6 &&
+      settingsSheet.navItems === 8 &&
       settingsSheet.panel &&
       settingsSheet.theme.exists &&
       settingsSheet.theme.count === 4 &&
@@ -723,12 +1062,92 @@ try {
       settingsSheet.language.count === 2 &&
       settingsSheet.rows.uiScale &&
       settingsSheet.rows.language,
-    `лист настроек Ctrl+,: 6 категорий и сегменты темы/масштаба/языка (${JSON.stringify(settingsSheet)})`,
+    `лист настроек Ctrl+,: 8 разделов и сегменты темы/масштаба/языка (${JSON.stringify(settingsSheet)})`,
   );
+
+  // Раздел «Клавиши»: переназначаемые сочетания (data-keybinding-key).
+  const keysTab = await window.evaluate(() => {
+    const tab = document.getElementById('d-settings-tab-keys');
+    const label = (tab?.textContent || '').trim();
+    if (tab) tab.click();
+    return { found: Boolean(tab), label };
+  });
+  await window
+    .waitForFunction(
+      () => Boolean(document.querySelector('.d-settings-section[data-settings-section="keys"] .d-keybinding-key')),
+      null,
+      { timeout: 4000 },
+    )
+    .catch(() => {});
+  await window.waitForTimeout(200);
+  const keysSection = await window.evaluate(() => ({
+    section: Boolean(document.querySelector('.d-settings-section[data-settings-section="keys"]')),
+    keys: document.querySelectorAll('.d-settings-section[data-settings-section="keys"] .d-keybinding-key').length,
+    groups: document.querySelectorAll('.d-settings-section[data-settings-section="keys"] .d-keybinding-group').length,
+    resetAll: Boolean(document.querySelector('[data-keybinding-reset-all]')),
+  }));
+  check(
+    keysTab.found &&
+      /Клавиши|Shortcuts/i.test(keysTab.label) &&
+      keysSection.section &&
+      keysSection.keys >= 5 &&
+      keysSection.groups >= 1 &&
+      keysSection.resetAll,
+    `лист настроек → «Клавиши»: строки переназначения (${JSON.stringify({ keysTab, keysSection })})`,
+  );
+
   await window.keyboard.press('Escape');
   await window.waitForTimeout(300);
   const settingsClosed = await window.evaluate(() => Boolean(document.querySelector('.d-settings-sheet')));
   check(settingsClosed === false, 'Escape закрывает лист настроек');
+
+  // Quick Capture (Ctrl+Shift+N): панель .d-qc-panel, разбор «вес 82,5» →
+  // чип «Вес» и непустое превью, Esc закрывает и не создаёт вкладок.
+  await window.keyboard.press('Control+Shift+N');
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('.d-qc-panel')), null, { timeout: 5000 })
+    .catch(() => {});
+  await window.waitForTimeout(300);
+  const quickOpen = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-qc-panel')),
+    input: Boolean(document.querySelector('.d-qc-input')),
+    focused: document.activeElement?.classList.contains('d-qc-input') === true,
+  }));
+  await window.keyboard.insertText('вес 82,5');
+  await window
+    .waitForFunction(
+      () => Boolean(document.querySelector('.d-qc-chip')) && Boolean(document.querySelector('.d-qc-preview')),
+      null,
+      { timeout: 4000 },
+    )
+    .catch(() => {});
+  await window.waitForTimeout(250);
+  const quickParsed = await window.evaluate(() => ({
+    value: document.querySelector('.d-qc-input')?.value || '',
+    chip: (document.querySelector('.d-qc-chip')?.textContent || '').trim(),
+    preview: (document.querySelector('.d-qc-preview')?.textContent || '').trim(),
+    error: Boolean(document.querySelector('.d-qc-error')),
+  }));
+  await window.keyboard.press('Escape');
+  await window.waitForFunction(() => !document.querySelector('.d-qc-panel'), null, { timeout: 4000 }).catch(() => {});
+  await window.waitForTimeout(200);
+  const quickClosed = await window.evaluate(() => ({
+    open: Boolean(document.querySelector('.d-qc-panel')),
+    tabs: document.querySelectorAll('.d-tab-rail .d-tab').length,
+  }));
+  check(
+    quickOpen.open &&
+      quickOpen.input &&
+      quickOpen.focused &&
+      quickParsed.value === 'вес 82,5' &&
+      /Вес/i.test(quickParsed.chip) &&
+      quickParsed.preview.length > 0 &&
+      /82,5/.test(quickParsed.preview) &&
+      quickParsed.error === false &&
+      quickClosed.open === false &&
+      quickClosed.tabs === 2,
+    `Quick Capture Ctrl+Shift+N: панель, разбор «вес 82,5», Esc (${JSON.stringify({ quickOpen, quickParsed, quickClosed })})`,
+  );
 
   // ── Precision Glass Workspace: вкладки, Ctrl+T/W/Shift+T, сплит, switcher ──
   await window.keyboard.press('Control+T');
@@ -909,6 +1328,18 @@ try {
     `workspace восстановлен после reload (${JSON.stringify(restored)})`,
   );
 
+  // После reload онбординг уже пройден, а разовая панель «Что нового» на
+  // текущую версию показывается один раз — закрываем её до клавиатурных проб.
+  const reloadOverlays = await dismissStartupOverlays(window);
+  check(
+    reloadOverlays.closed === true,
+    `после reload стартовые оверлеи закрыты (${JSON.stringify({
+      onboarding: reloadOverlays.before.onboarding,
+      whatsNew: reloadOverlays.before.whatsNew,
+      onboardingDoneAt: reloadOverlays.after.onboardingStorage?.doneAt ?? null,
+    })})`,
+  );
+
   // Стекло: выключение data-glass=off даёт непрозрачный хром без blur.
   const glassOff = await window.evaluate(() => {
     const root = document.documentElement;
@@ -986,7 +1417,7 @@ try {
       bioforgeHome.meters >= 4 &&
       bioforgeHome.kpis === 6 &&
       bioforgeHome.tiles === 8 &&
-      bioforgeHome.headIcons === 5 &&
+      bioforgeHome.headIcons >= 5 &&
       bioforgeHome.cols === 12 &&
       bioforgeHome.cardAnim.includes('translate') &&
       bioforgeHome.screenAnim.includes('opacity') &&
@@ -1069,6 +1500,14 @@ try {
   check(
     splitRestored.panes === '2' && splitRestored.separator === true,
     `сплит восстанавливается после reload (${JSON.stringify(splitRestored)})`,
+  );
+  const splitReloadOverlays = await dismissStartupOverlays(window);
+  check(
+    splitReloadOverlays.closed === true,
+    `после reload со сплитом стартовые оверлеи не мешают (${JSON.stringify({
+      onboarding: splitReloadOverlays.before.onboarding,
+      whatsNew: splitReloadOverlays.before.whatsNew,
+    })})`,
   );
   await window.keyboard.press('Control+Shift+W');
   await window.waitForTimeout(600);

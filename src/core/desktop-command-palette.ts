@@ -8,7 +8,30 @@
 export type DesktopCommandGroup = 'navigation' | 'training' | 'health' | 'personal' | 'actions' | 'system';
 
 export type DesktopCommandAction =
-  'toggle-sidebar' | 'toggle-theme' | 'toggle-locale' | 'open-shortcuts' | 'check-update';
+  | 'toggle-sidebar'
+  | 'toggle-theme'
+  | 'toggle-locale'
+  | 'open-shortcuts'
+  | 'check-update'
+  | 'quick-capture'
+  | 'theme-cycle'
+  | 'density-toggle'
+  | 'glass-cycle'
+  | 'motion-toggle'
+  | 'focus-mode'
+  | 'toggle-split'
+  | 'close-split'
+  | 'new-tab'
+  | 'close-tab'
+  | 'reopen-tab'
+  | 'onboarding'
+  | 'whats-new'
+  | 'workspace-save'
+  | 'ui-scale-reset'
+  | 'open-new-window'
+  | 'export-backup-json'
+  | 'export-training-csv'
+  | 'print-report';
 
 export type DesktopCommandIcon =
   | 'home'
@@ -42,6 +65,7 @@ export type DesktopCommandIcon =
   | 'theme'
   | 'language'
   | 'keyboard'
+  | 'external'
   | 'refresh';
 
 export interface DesktopCommand {
@@ -70,11 +94,32 @@ export const DESKTOP_COMMAND_GROUP_TITLES: Record<DesktopCommandGroup, string> =
   system: 'Приложение',
 };
 
+export interface DesktopCommandGroupDef {
+  id: DesktopCommandGroup;
+  titleRu: string;
+  titleEn: string;
+}
+
+export interface DesktopCommandRegistryGroup extends DesktopCommandGroupDef {
+  commands: DesktopCommand[];
+}
+
+export const DESKTOP_COMMAND_GROUPS: DesktopCommandGroupDef[] = [
+  { id: 'navigation', titleRu: 'Разделы', titleEn: 'Sections' },
+  { id: 'training', titleRu: 'Тренировки', titleEn: 'Training' },
+  { id: 'health', titleRu: 'Здоровье', titleEn: 'Health' },
+  { id: 'personal', titleRu: 'Личное', titleEn: 'Personal' },
+  { id: 'actions', titleRu: 'Быстрые действия', titleEn: 'Quick actions' },
+  { id: 'system', titleRu: 'Приложение', titleEn: 'App' },
+];
+
 export const DESKTOP_RECENT_COMMANDS_KEY = 'he_desktop_recent_commands_v1';
 export const DESKTOP_RECENT_COMMANDS_LIMIT = 8;
 
 const GROUP_ORDER: DesktopCommandGroup[] = ['navigation', 'training', 'health', 'personal', 'actions', 'system'];
-const DEFAULT_SEARCH_LIMIT = 50;
+// Каталог v3 (37 базовых + 17 новых команд) должен целиком помещаться в выдачу
+// пустого запроса — иначе хвост реестра теряется из палитры и F1-диалога.
+const DEFAULT_SEARCH_LIMIT = 100;
 
 const SCORE_FULL_QUERY_TITLE = 1000;
 const SCORE_TITLE_WORD_START = 200;
@@ -611,7 +656,298 @@ export const DESKTOP_COMMANDS: DesktopCommand[] = [
     action: 'check-update',
     icon: 'refresh',
   },
+  {
+    id: 'nav:health',
+    title: 'Здоровье',
+    subtitle: 'Самочувствие, показатели и здоровье в одном месте',
+    group: 'navigation',
+    keywords: ['health', 'здоровье', 'самочувствие', 'показатели', 'health hub', 'здоровье хаб', 'wellness'],
+    target: 'health',
+    icon: 'health',
+  },
+  {
+    id: 'nav:start',
+    title: 'Старт',
+    subtitle: 'Продолжить работу, избранное и быстрые действия',
+    group: 'navigation',
+    keywords: ['start', 'старт', 'запуск', 'начало', 'продолжить', 'недавние', 'быстрый старт', 'start page'],
+    target: 'start',
+    icon: 'home',
+  },
+  {
+    id: 'action:quick-capture',
+    title: 'Быстрый ввод',
+    subtitle: 'Записать вес, воду, еду или заметку с клавиатуры',
+    group: 'actions',
+    keywords: [
+      'быстрый ввод',
+      'быстрый',
+      'быстро',
+      'quick',
+      'quick capture',
+      'quick add',
+      'ввод',
+      'записать',
+      'добавить',
+      'заметка',
+      'вес',
+      'вода',
+      'еда',
+    ],
+    shortcut: 'Ctrl+Shift+N',
+    action: 'quick-capture',
+    icon: 'notes',
+  },
+  {
+    id: 'action:theme-cycle',
+    title: 'Сменить тему',
+    subtitle: 'Цикл тем: светлая → тёмная → AMOLED',
+    group: 'system',
+    keywords: [
+      'theme',
+      'тема',
+      'темы',
+      'светлая',
+      'темная',
+      'тёмная',
+      'amoled',
+      'оформление',
+      'сменить тему',
+      'цикл тем',
+      'theme cycle',
+    ],
+    action: 'theme-cycle',
+    icon: 'theme',
+  },
+  {
+    id: 'action:density-toggle',
+    title: 'Плотность интерфейса',
+    subtitle: 'Компактная или просторная раскладка',
+    group: 'system',
+    keywords: [
+      'density',
+      'плотность',
+      'компактный',
+      'компактно',
+      'просторный',
+      'плотность интерфейса',
+      'density toggle',
+      'масштаб списков',
+    ],
+    action: 'density-toggle',
+    icon: 'sidebar',
+  },
+  {
+    id: 'action:glass-cycle',
+    title: 'Эффекты стекла',
+    subtitle: 'Прозрачность и размытие панелей: вкл/выкл',
+    group: 'system',
+    keywords: [
+      'glass',
+      'стекло',
+      'эффекты',
+      'прозрачность',
+      'размытие',
+      'blur',
+      'acrylic',
+      'mica',
+      'glass cycle',
+      'стеклянные панели',
+    ],
+    action: 'glass-cycle',
+    icon: 'settings',
+  },
+  {
+    id: 'action:motion-toggle',
+    title: 'Анимации движения',
+    subtitle: 'Включить или уменьшить анимации интерфейса',
+    group: 'system',
+    keywords: [
+      'motion',
+      'анимации',
+      'анимация',
+      'движение',
+      'уменьшить движение',
+      'reduced motion',
+      'motion toggle',
+      'плавность',
+    ],
+    action: 'motion-toggle',
+    icon: 'refresh',
+  },
+  {
+    id: 'action:focus-mode',
+    title: 'Режим фокуса',
+    subtitle: 'Скрыть лишние панели и оставить рабочую область',
+    group: 'system',
+    keywords: ['focus', 'фокус', 'режим фокуса', 'сосредоточиться', 'focus mode', 'скрыть панели', 'фокус режим'],
+    shortcut: 'Ctrl+Shift+F',
+    action: 'focus-mode',
+    icon: 'journal',
+  },
+  {
+    id: 'action:split-toggle',
+    title: 'Разделить или объединить панели',
+    subtitle: 'Две панели рядом или одна на весь экран',
+    group: 'actions',
+    keywords: [
+      'split',
+      'сплит',
+      'разделить',
+      'панели',
+      'две панели',
+      'split view',
+      'разделить экран',
+      'объединить панели',
+    ],
+    shortcut: 'Ctrl+\\',
+    action: 'toggle-split',
+    icon: 'sidebar',
+  },
+  {
+    id: 'action:close-split',
+    title: 'Закрыть вторую панель',
+    subtitle: 'Вернуть одну панель на весь экран',
+    group: 'actions',
+    keywords: ['close split', 'закрыть вторую панель', 'вторая панель', 'сплит', 'панели', 'split close'],
+    shortcut: 'Ctrl+Shift+W',
+    action: 'close-split',
+    icon: 'sidebar',
+  },
+  {
+    id: 'action:new-tab',
+    title: 'Новая вкладка',
+    subtitle: 'Открыть пустую или стартовую вкладку',
+    group: 'actions',
+    keywords: ['new tab', 'новая вкладка', 'вкладка', 'tab', 'открыть вкладку'],
+    shortcut: 'Ctrl+T',
+    action: 'new-tab',
+    icon: 'plan',
+  },
+  {
+    id: 'action:close-tab',
+    title: 'Закрыть вкладку',
+    subtitle: 'Закрыть текущую вкладку рабочего пространства',
+    group: 'actions',
+    keywords: ['close tab', 'закрыть вкладку', 'вкладка', 'tab', 'закрыть'],
+    shortcut: 'Ctrl+W',
+    action: 'close-tab',
+    icon: 'notes',
+  },
+  {
+    id: 'action:reopen-tab',
+    title: 'Вернуть закрытую вкладку',
+    subtitle: 'Восстановить последнюю закрытую вкладку',
+    group: 'actions',
+    keywords: ['reopen tab', 'вернуть вкладку', 'закрытая вкладка', 'вкладка', 'tab', 'восстановить вкладку'],
+    shortcut: 'Ctrl+Shift+T',
+    action: 'reopen-tab',
+    icon: 'refresh',
+  },
+  {
+    id: 'action:open-new-window',
+    title: 'Открыть в новом окне',
+    subtitle: 'Открыть активную вкладку в отдельном окне',
+    group: 'actions',
+    keywords: [
+      'open in new window',
+      'новое окно',
+      'открыть в новом окне',
+      'окно',
+      'window',
+      'new window',
+      'мультиокно',
+      'multi-window',
+    ],
+    action: 'open-new-window',
+    icon: 'external',
+  },
+  {
+    id: 'action:export-backup-json',
+    title: 'Экспорт резервной копии JSON',
+    subtitle: 'Сохранить полную копию данных приложения в файл',
+    group: 'actions',
+    keywords: ['экспорт', 'резервная копия', 'бэкап', 'backup', 'json', 'export backup', 'копия данных'],
+    action: 'export-backup-json',
+    icon: 'reports',
+  },
+  {
+    id: 'action:export-training-csv',
+    title: 'Экспорт тренировок CSV',
+    subtitle: 'Сохранить журнал тренировок в таблицу CSV',
+    group: 'actions',
+    keywords: ['экспорт тренировок', 'тренировки csv', 'export workouts', 'csv', 'экспорт', 'журнал тренировок'],
+    action: 'export-training-csv',
+    icon: 'training',
+  },
+  {
+    id: 'action:print-report',
+    title: 'Печать сводки недели',
+    subtitle: 'Итоги недели: калории, белок, тренировки и объём',
+    group: 'actions',
+    keywords: ['печать', 'сводка недели', 'отчёт недели', 'print', 'weekly report', 'итоги недели', 'отчет'],
+    action: 'print-report',
+    icon: 'reports',
+  },
+  {
+    id: 'action:onboarding',
+    title: 'Обучение',
+    subtitle: 'Повторить знакомство с приложением',
+    group: 'system',
+    keywords: ['onboarding', 'обучение', 'тур', 'знакомство', 'подсказки', 'гайд', 'guide', 'tour', 'обучение заново'],
+    action: 'onboarding',
+    icon: 'coach',
+  },
+  {
+    id: 'action:whats-new',
+    title: 'Что нового',
+    subtitle: 'Изменения и новые возможности версии',
+    group: 'system',
+    keywords: ['whats new', 'что нового', 'новости', 'обновления', 'изменения', 'changelog', 'версия'],
+    action: 'whats-new',
+    icon: 'articles',
+  },
+  {
+    id: 'action:workspace-save',
+    title: 'Сохранить раскладку',
+    subtitle: 'Сохранить вкладки и панели как рабочее пространство',
+    group: 'actions',
+    keywords: [
+      'workspace',
+      'раскладка',
+      'рабочее пространство',
+      'сохранить раскладку',
+      'save workspace',
+      'workspaces',
+      'пресет',
+      'раскладка вкладок',
+    ],
+    action: 'workspace-save',
+    icon: 'plan',
+  },
+  {
+    id: 'action:ui-scale-reset',
+    title: 'Сбросить масштаб',
+    subtitle: 'Вернуть стандартный масштаб интерфейса (100%)',
+    group: 'system',
+    keywords: ['zoom', 'масштаб', 'зум', 'сбросить масштаб', 'ui scale', 'reset zoom', 'вернуть масштаб'],
+    action: 'ui-scale-reset',
+    icon: 'settings',
+  },
 ];
+
+export function commandsByGroup(): Record<string, DesktopCommand[]> {
+  const result: Record<string, DesktopCommand[]> = {};
+  for (const group of DESKTOP_COMMAND_GROUPS) {
+    result[group.id] = DESKTOP_COMMANDS.filter((command) => command.group === group.id);
+  }
+  return result;
+}
+
+export const DESKTOP_COMMAND_REGISTRY: DesktopCommandRegistryGroup[] = DESKTOP_COMMAND_GROUPS.map((group) => ({
+  ...group,
+  commands: DESKTOP_COMMANDS.filter((command) => command.group === group.id),
+}));
 
 function normalizeText(value: string): string {
   return value.toLowerCase().replace(/ё/g, 'е').trim();

@@ -25,6 +25,7 @@ import {
   moveTabToPane,
   navigateInTab,
   newStartTab,
+  openPresetWorkspace,
   openRoute,
   reopenClosedTab,
   reorderTab,
@@ -46,6 +47,7 @@ import {
   type WorkspaceSection,
   type WorkspaceState,
 } from './desktop-workspace';
+import type { WorkspacePreset } from './desktop-workspaces';
 
 /** Реэкспорт для потребителей store (App/оболочка). */
 export { getActiveTab } from './desktop-workspace';
@@ -229,6 +231,10 @@ export const workspaceActions = {
   },
   toggleFavorite(route: WorkspaceRoute): WorkspaceState {
     return updateWorkspace((state) => toggleFavorite(state, route));
+  },
+  /** Применить рабочее пространство (пресет раскладки) к текущему состоянию. */
+  applyPreset(preset: WorkspacePreset): WorkspaceState {
+    return updateWorkspace((state) => openPresetWorkspace(state, preset));
   },
 };
 

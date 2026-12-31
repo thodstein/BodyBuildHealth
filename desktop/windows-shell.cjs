@@ -5,14 +5,21 @@
  *
  * Чистый CommonJS без внешних зависимостей: цветовая палитра кнопок окна
  * (`titleBarOverlay` Electron), список задач Jump List (панель задач Windows,
- * `app.setUserTasks`) и прогресс обновления на кнопке панели задач
- * (`win.setProgressBar`). Ошибки оболочки не выбрасываются наружу: функции
- * применения возвращают boolean и молча деградируют на других платформах.
+ * `app.setUserTasks`), кнопки панели задач Windows (thumbar, ≤ 4 кнопки,
+ * `win.setThumbarButtons`), overlay-значок на кнопке панели задач
+ * (`win.setOverlayIcon`: «обновление готово» / «ошибка обновления») и прогресс
+ * обновления на кнопке панели задач (`win.setProgressBar`). Ошибки оболочки не
+ * выбрасываются наружу: функции применения возвращают boolean и молча
+ * деградируют на других платформах.
  *
  * Цели Jump List сверены с `desktop/deep-links.cjs` (ALLOWED_TARGETS) и
  * `src/core/desktop-deep-link-target.ts`: формат `healthengine://open?target=…`
  * поддерживают `training`, `nutrition_add` (открывает «Питание» → «Добавить
  * еду»), `labs` (дневник анализов) и `notes`.
+ *
+ * Цели thumbar-кнопок (`training_run`, `nutrition_add`, `quick`, `notes`) —
+ * тоже из `ALLOWED_TARGETS` `desktop/deep-links.cjs`: main-процесс передаёт их
+ * в `onClick(target)` и навигирует renderer по маршруту (как deep link).
  */
 
 const TITLEBAR_HEIGHT = 48;
@@ -46,6 +53,48 @@ const JUMP_LIST_ENTRIES = Object.freeze([
     arguments: 'healthengine://open?target=notes',
   }),
 ]);
+
+// Кнопки панели задач Windows (thumbar, `win.setThumbarButtons`): не больше 4.
+// `target` — цель навигации renderer'а (`ALLOWED_TARGETS` в deep-links.cjs);
+// иконку и обработчик клика задаёт вызывающая сторона (`buildThumbarButtons`).
+const THUMBAR_ENTRIES = Object.freeze([
+  Object.freeze({
+    id: 'workout',
+    target: 'training_run',
+    tooltipRu: 'Новая тренировка',
+    tooltipEn: 'New workout',
+  }),
+  Object.freeze({
+    id: 'meal',
+    target: 'nutrition_add',
+    tooltipRu: 'Записать приём пищи',
+    tooltipEn: 'Log a meal',
+  }),
+  Object.freeze({
+    id: 'quick',
+    target: 'quick',
+    tooltipRu: 'Быстрый ввод',
+    tooltipEn: 'Quick capture',
+  }),
+  Object.freeze({
+    id: 'notes',
+    target: 'notes',
+    tooltipRu: 'Заметки',
+    tooltipEn: 'Notes',
+  }),
+]);
+
+// Подписи overlay-значка на кнопке панели задач (`win.setOverlayIcon`).
+// Используются только «обновление готово» и «ошибка обновления»; блокировка
+// (lock) имеет собственный экран блокировки и overlay не показывает.
+const OVERLAY_DESCRIPTIONS = Object.freeze({
+  'update-error': Object.freeze({ ru: 'Ошибка обновления', en: 'Update error' }),
+  'update-ready': Object.freeze({ ru: 'Обновление готово', en: 'Update ready' }),
+});
+
+function normalizeLocale(locale) {
+  return typeof locale === 'string' && locale.toLowerCase().startsWith('en') ? 'en' : 'ru';
+}
 
 /**
  * Палитра `titleBarOverlay` для темы окна. Светлая — только при `theme === 'light'`;
@@ -83,6 +132,100 @@ function applyJumpList(app, options = {}) {
     if (process.platform !== 'win32') return false;
     if (!app || typeof app.setUserTasks !== 'function') return false;
     return Boolean(app.setUserTasks(buildJumpListTasks(options)));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 4 записи thumbar-кнопок с подсказками по локали (`'ru'` по умолчанию,
+ * `'en'` — английские; `'en-US'` и т.п. тоже дают английский). Возвращает
+ * новые объекты `{ id, target, tooltip }`.
+ */
+function buildThumbarEntries(locale) {
+  const lang = normalizeLocale(locale);
+  return THUMBAR_ENTRIES.map((entry) => ({
+    id: entry.id,
+    target: entry.target,
+    tooltip: lang === 'en' ? entry.tooltipEn : entry.tooltipRu,
+  }));
+}
+
+/**
+ * Массив ThumbarButton для `win.setThumbarButtons` (≤ 4 кнопки). Windows
+ * требует иконку у каждой кнопки, поэтому без `options.icon` возвращается
+ * пустой массив. `onClick(target)` вызывается с целью записи; исключение
+ * обработчика не должно ронять main-процесс.
+ */
+function buildThumbarButtons(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  if (!opts.icon) return [];
+  return buildThumbarEntries(opts.locale).map((entry) => ({
+    tooltip: entry.tooltip,
+    icon: opts.icon,
+    click: () => {
+      try {
+        if (typeof opts.onClick === 'function') opts.onClick(entry.target);
+      } catch {
+        // клик с панели задач не должен выбрасывать исключение в main-процесс
+      }
+    },
+  }));
+}
+
+/**
+ * Применяет thumbar-кнопки к окну (`win.setThumbarButtons`). Только Windows:
+ * платформа берётся из `options.platform` (для тестов) или `process.platform`.
+ * true — кнопки приняты окном; не-win32, нет API, разрушенное окно или
+ * исключение → false.
+ */
+function applyThumbarButtons(win, options = {}) {
+  try {
+    const opts = options && typeof options === 'object' ? options : {};
+    const platform = typeof opts.platform === 'string' && opts.platform ? opts.platform : process.platform;
+    if (platform !== 'win32') return false;
+    if (!win || typeof win.setThumbarButtons !== 'function') return false;
+    if (typeof win.isDestroyed === 'function' && win.isDestroyed()) return false;
+    return Boolean(win.setThumbarButtons(buildThumbarButtons(opts)));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Описание overlay-значка по состоянию приложения. Приоритет:
+ * `updateError` > `updateReady`; `lock` игнорируется (у блокировки свой экран).
+ * Локаль — второй аргумент или `state.locale` (`'ru'` по умолчанию, `'en'` —
+ * английский). Нет активного состояния → `{ key: null, description: '' }`.
+ */
+function overlayDescriptorForState(state, locale) {
+  const s = state && typeof state === 'object' ? state : {};
+  const lang = normalizeLocale(locale !== undefined ? locale : s.locale);
+  if (s.updateError) return { key: 'update-error', description: OVERLAY_DESCRIPTIONS['update-error'][lang] };
+  if (s.updateReady) return { key: 'update-ready', description: OVERLAY_DESCRIPTIONS['update-ready'][lang] };
+  return { key: null, description: '' };
+}
+
+/**
+ * Применяет overlay-значок к кнопке панели задач (`win.setOverlayIcon`).
+ * Нет активного состояния → снимает значок (`setOverlayIcon(null, '')`).
+ * `icons` — карта `{ 'update-ready'?: NativeImage, 'update-error'?: NativeImage }`;
+ * отсутствующая иконка передаётся как null, описание остаётся. Разрушенное
+ * окно, отсутствие API или исключение → false.
+ */
+function applyOverlayIcon(win, state, icons = {}) {
+  if (!win) return false;
+  try {
+    if (typeof win.isDestroyed === 'function' && win.isDestroyed()) return false;
+    if (typeof win.setOverlayIcon !== 'function') return false;
+    const descriptor = overlayDescriptorForState(state);
+    if (descriptor.key === null) {
+      win.setOverlayIcon(null, '');
+      return true;
+    }
+    const map = icons && typeof icons === 'object' ? icons : {};
+    win.setOverlayIcon(map[descriptor.key] || null, descriptor.description);
+    return true;
   } catch {
     return false;
   }
@@ -145,6 +288,11 @@ module.exports = {
   titleBarOverlayForTheme,
   buildJumpListTasks,
   applyJumpList,
+  buildThumbarEntries,
+  buildThumbarButtons,
+  applyThumbarButtons,
+  overlayDescriptorForState,
+  applyOverlayIcon,
   taskbarProgressForUpdate,
   applyTaskbarProgress,
 };

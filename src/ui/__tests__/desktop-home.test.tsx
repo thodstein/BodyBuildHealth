@@ -14,6 +14,7 @@ vi.mock('../../core/desktop-home-data', () => ({
 
 import { setLocale } from '../../data/interactions-labels';
 import { loadDesktopHomeData, type DesktopHomeData } from '../../core/desktop-home-data';
+import { DEFAULT_HOME_LAYOUT, HOME_LAYOUT_STORAGE_KEY } from '../../core/desktop-home-layout';
 import { DesktopHome } from '../desktop/DesktopHome';
 
 const mockedLoad = vi.mocked(loadDesktopHomeData);
@@ -100,6 +101,7 @@ function controlValue(card: HTMLElement, label: string): string {
 beforeEach(() => {
   mockedLoad.mockReset();
   mockedLoad.mockReturnValue(makeRichData());
+  localStorage.removeItem(HOME_LAYOUT_STORAGE_KEY);
   // Детерминированные синхронные проверки: reduced-motion отключает count-up
   // (useCountUp сразу возвращает целевое значение). Анимацию проверяет тест 30.
   document.documentElement.setAttribute('data-motion', 'reduced');
@@ -108,6 +110,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem(HOME_LAYOUT_STORAGE_KEY);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.documentElement.removeAttribute('data-motion');
@@ -961,5 +964,431 @@ describe('DesktopHome: count-up и EN-локаль', () => {
     expect(container.querySelector('.d-error-state')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good morning, Alex');
     expectNoCyrillic(container);
+  });
+});
+
+describe('DesktopHome: Today Dial в hero (Пульт 3.0)', () => {
+  it('34. рисует Today Dial справа от текста шапки: 4 сегмента, честные нули без целей, числа из данных', () => {
+    const { container } = setup();
+    const head = container.querySelector('.d-home-head') as HTMLElement;
+    const text = head.querySelector('.d-home-head-text') as HTMLElement;
+    const hero = head.querySelector('.d-home-hero') as HTMLElement;
+    const actions = head.querySelector('.d-home-head-actions') as HTMLElement;
+    expect(hero).not.toBeNull();
+    expect(text.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hero.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const dial = hero.querySelector('.d-home-dial') as HTMLElement;
+    expect(dial).not.toBeNull();
+    const svg = within(dial).getByRole('img');
+    expect(svg.classList.contains('d-home-dial-ring')).toBe(true);
+    expect(svg.getAttribute('aria-label')).toBe(
+      'Итоги дня: 1840 ккал · белок 133 г · вода 1200 мл · тренировки 3 · приверженность 75%',
+    );
+    expect(dial.querySelector('.d-dial-value')?.textContent).toBe('1840');
+    expect(dial.querySelector('.d-dial-caption')?.textContent).toBe('ккал');
+    expect(dial.querySelector('.d-dial-sub')?.textContent).toBe('75%');
+    const segs = Array.from(dial.querySelectorAll('.d-dial-seg'));
+    expect(segs).toHaveLength(4);
+    expect(segs.map((el) => el.getAttribute('data-seg'))).toEqual(['kcal', 'protein', 'water', 'workouts']);
+    // Целей в снимке нет — все сегменты пустые (0), ничего не выдумано.
+    expect(segs.map((el) => el.getAttribute('stroke-dasharray'))).toEqual(['0 100', '0 100', '0 100', '0 100']);
+    expect(container.querySelectorAll('.d-kpi')).toHaveLength(6);
+  });
+
+  it('35. при целях в данных сегменты заполняются долей от цели; пустой снимок — честные нули', () => {
+    const withGoals = {
+      ...makeRichData(),
+      goals: { kcal: 2300, protein: 160, water: 2000, workouts: 6 },
+    } as DesktopHomeData;
+    const { container } = setup(withGoals);
+    const dial = container.querySelector('.d-home-hero .d-home-dial') as HTMLElement;
+    const expected: Record<string, string> = {
+      kcal: `${Math.round((1840.4 / 2300) * 22 * 100) / 100} 100`,
+      protein: `${Math.round((132.6 / 160) * 22 * 100) / 100} 100`,
+      water: `${Math.round((1200 / 2000) * 22 * 100) / 100} 100`,
+      workouts: `${Math.round((3 / 6) * 22 * 100) / 100} 100`,
+    };
+    for (const [key, dash] of Object.entries(expected)) {
+      const el = dial.querySelector(`.d-dial-seg[data-seg="${key}"]`) as HTMLElement;
+      expect(el.getAttribute('stroke-dasharray')).toBe(dash);
+      expect(Number(el.getAttribute('stroke-dashoffset'))).toBeLessThan(100);
+    }
+    expect(dial.querySelector('.d-dial-value')?.textContent).toBe('1840');
+    cleanup();
+
+    const empty = setup(makeEmptyData()).container;
+    const emptyDial = empty.querySelector('.d-home-hero .d-home-dial') as HTMLElement;
+    expect(within(emptyDial).getByRole('img').getAttribute('aria-label')).toBe(
+      'Итоги дня: 0 ккал · белок 0 г · вода 0 мл · тренировки 0 · приверженность 0%',
+    );
+    expect(emptyDial.querySelector('.d-dial-value')?.textContent).toBe('0');
+    expect(
+      Array.from(emptyDial.querySelectorAll('.d-dial-seg')).map((el) => el.getAttribute('stroke-dasharray')),
+    ).toEqual(['0 100', '0 100', '0 100', '0 100']);
+  });
+});
+
+describe('DesktopHome: карточки «Итоги недели» и «Инсайты»', () => {
+  it('36. «Итоги недели»: 4 факта из реальных данных, иконка и заголовок', () => {
+    const { container } = setup();
+    const card = container.querySelector('.d-home-weeklyReview') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.classList.contains('d-card')).toBe(true);
+    expect(card.classList.contains('d-card--summary')).toBe(true);
+    const head = card.querySelector('.d-card-head') as HTMLElement;
+    const icon = head.querySelector(':scope > .d-card-icon');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.querySelector('svg')).not.toBeNull();
+    expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Итоги недели');
+    const rows = Array.from(card.querySelectorAll('.d-weekly-row'));
+    expect(rows).toHaveLength(4);
+    expect(rows.map((row) => row.querySelector('.d-weekly-label')?.textContent)).toEqual([
+      'Тренировок за неделю',
+      'Объём за неделю',
+      'Среднее ккал в день',
+      'Приверженность за 7 дней',
+    ]);
+    expect(rows.map((row) => norm(row.querySelector('.d-weekly-value')?.textContent))).toEqual([
+      '3',
+      '12 450 кг',
+      '1 699 ккал',
+      '75%',
+    ]);
+    expect(card.querySelector('.d-empty')).toBeNull();
+  });
+
+  it('37. «Итоги недели» в пустом снимке: empty-state «Пока нет данных за неделю»', () => {
+    const { container } = setup(makeEmptyData());
+    const card = container.querySelector('.d-home-weeklyReview') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.querySelectorAll('.d-weekly-row')).toHaveLength(0);
+    expect(card.querySelector('.d-weekly-list')).toBeNull();
+    expect(card.querySelector('.d-empty .d-empty-text')?.textContent).toBe('Пока нет данных за неделю');
+    expect(card.querySelector('.d-empty .d-empty-icon svg')).not.toBeNull();
+  });
+
+  it('38. «Инсайты»: 2–4 нейтральных факта только из чисел снимка; пустой снимок скрывает карточку', () => {
+    const { container } = setup();
+    const card = container.querySelector('.d-home-insights') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Инсайты');
+    expect(card.querySelector('.d-card-head > .d-card-icon svg')).not.toBeNull();
+    expect(card.querySelector('.d-insight-list')).not.toBeNull();
+    expect(Array.from(card.querySelectorAll('.d-insight')).map((el) => norm(el.textContent))).toEqual([
+      'Тренировок на неделе: 3',
+      'Калории сегодня: 1 840 ккал',
+      'Белок сегодня: 133 г',
+      'Приверженность за 7 дней: 75%',
+    ]);
+    cleanup();
+
+    const empty = setup(makeEmptyData()).container;
+    expect(empty.querySelector('.d-home-insights')).toBeNull();
+  });
+
+  it('39. «Инсайты»: честный ноль белка при наличии еды и факт симптомов без других данных', () => {
+    const noProtein = setup(
+      makeRichData({
+        macros: { date: TODAY, kcal: 500, protein: 0, fat: 20, carbs: 60, waterMl: 0, entries: 1 },
+        workout: { weekSessions: 0, weekVolumeKg: 0, trainedToday: false, lastSession: null },
+        alerts: { activeSymptoms: 0, adherence7d: 0, drugWarnings: 0, drugHigh: 0 },
+        reminders: [],
+        streakDays: 0,
+        weekKcal: [0, 0, 0, 0, 0, 0, 500],
+        weekProtein: [0, 0, 0, 0, 0, 0, 0],
+      }),
+    );
+    const facts = Array.from(noProtein.container.querySelectorAll('.d-home-insights .d-insight')).map((el) =>
+      norm(el.textContent),
+    );
+    expect(facts).toEqual(['Калории сегодня: 500 ккал', 'Белок сегодня: 0 г']);
+    cleanup();
+
+    const symptomsOnly = setup(
+      makeRichData({
+        macros: { date: TODAY, kcal: 0, protein: 0, fat: 0, carbs: 0, waterMl: 0, entries: 0 },
+        workout: { weekSessions: 0, weekVolumeKg: 0, trainedToday: false, lastSession: null },
+        alerts: { activeSymptoms: 2, adherence7d: 0, drugWarnings: 0, drugHigh: 0 },
+        reminders: [],
+        streakDays: 0,
+        weekKcal: [0, 0, 0, 0, 0, 0, 0],
+        weekProtein: [0, 0, 0, 0, 0, 0, 0],
+      }),
+    );
+    const symptomFacts = Array.from(symptomsOnly.container.querySelectorAll('.d-home-insights .d-insight')).map((el) =>
+      norm(el.textContent),
+    );
+    expect(symptomFacts).toEqual(['Симптомов сейчас: 2']);
+  });
+});
+
+describe('DesktopHome: редактируемая раскладка «Пульта»', () => {
+  const orderOf = (container: HTMLElement, selector: string): string =>
+    (container.querySelector(selector) as HTMLElement).style.order;
+  const gridCards = (container: HTMLElement): HTMLElement[] =>
+    Array.from(container.querySelectorAll('.d-home-grid > .d-card')) as HTMLElement[];
+  const savedLayout = (): { version: number; order: string[]; hidden: string[] } =>
+    JSON.parse(localStorage.getItem(HOME_LAYOUT_STORAGE_KEY) as string);
+
+  it('40. кнопка «Настроить»/«Готово» (aria-pressed) включает .d-widget-tools на всех видимых карточках', () => {
+    const { container } = setup();
+    const toggle = container.querySelector('.d-home-edit-toggle') as HTMLButtonElement;
+    expect(toggle).not.toBeNull();
+    expect(toggle.getAttribute('type')).toBe('button');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.textContent).toBe('Настроить');
+    expect(container.querySelectorAll('.d-widget-tools')).toHaveLength(0);
+    expect(container.querySelector('.d-home-hidden-row')).toBeNull();
+    expect(gridCards(container)).toHaveLength(7);
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.textContent).toBe('Готово');
+    expect(container.querySelectorAll('.d-widget-tools')).toHaveLength(7);
+    for (const card of gridCards(container)) {
+      const tools = card.querySelector('.d-widget-tools') as HTMLElement;
+      expect(tools.getAttribute('role')).toBe('group');
+      const buttons = Array.from(tools.querySelectorAll('button.d-widget-tool')) as HTMLButtonElement[];
+      expect(buttons).toHaveLength(3);
+      expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Переместить вперёд',
+        'Переместить назад',
+        'Скрыть',
+      ]);
+      for (const button of buttons) expect(button.getAttribute('type')).toBe('button');
+    }
+    const remindersButtons = Array.from(
+      container.querySelectorAll('.d-home-reminders .d-widget-tools button'),
+    ) as HTMLButtonElement[];
+    expect(remindersButtons[0].disabled).toBe(true);
+    expect(remindersButtons[1].disabled).toBe(false);
+    expect(remindersButtons[2].disabled).toBe(false);
+    const insightsButtons = Array.from(
+      container.querySelectorAll('.d-home-insights .d-widget-tools button'),
+    ) as HTMLButtonElement[];
+    expect(insightsButtons[1].disabled).toBe(true);
+    expect(container.querySelector('.d-home-hidden-row')).not.toBeNull();
+  });
+
+  it('41. скрытие убирает виджет из сетки и показывает в hidden-row; показ возвращает; storage обновляется', () => {
+    const { container } = setup();
+    fireEvent.click(container.querySelector('.d-home-edit-toggle') as HTMLButtonElement);
+    const quick = container.querySelector('.d-home-quick') as HTMLElement;
+    fireEvent.click(quick.querySelector('button[aria-label="Скрыть"]') as HTMLButtonElement);
+
+    expect(container.querySelector('.d-home-quick')).toBeNull();
+    expect(gridCards(container)).toHaveLength(6);
+    const hiddenRow = container.querySelector('.d-home-hidden-row') as HTMLElement;
+    const chip = hiddenRow.querySelector('.d-home-hidden-chip') as HTMLButtonElement;
+    expect(chip).not.toBeNull();
+    expect(chip.textContent).toBe('Показать: Быстрые действия');
+    expect(chip.getAttribute('type')).toBe('button');
+    expect(savedLayout()).toEqual({
+      version: 1,
+      order: [...DEFAULT_HOME_LAYOUT.order],
+      hidden: ['quick'],
+    });
+
+    fireEvent.click(chip);
+    expect(container.querySelector('.d-home-quick')).not.toBeNull();
+    expect(container.querySelectorAll('.d-home-hidden-chip')).toHaveLength(0);
+    expect(savedLayout().hidden).toEqual([]);
+    expect(savedLayout().order).toEqual(DEFAULT_HOME_LAYOUT.order);
+  });
+
+  it('42. «Переместить вперёд/назад» меняет style.order карточек и порядок в storage', () => {
+    const { container } = setup();
+    fireEvent.click(container.querySelector('.d-home-edit-toggle') as HTMLButtonElement);
+    expect([
+      orderOf(container, '.d-home-reminders'),
+      orderOf(container, '.d-home-week'),
+      orderOf(container, '.d-home-quick'),
+      orderOf(container, '.d-home-last'),
+      orderOf(container, '.d-home-control'),
+      orderOf(container, '.d-home-weeklyReview'),
+      orderOf(container, '.d-home-insights'),
+    ]).toEqual(['0', '1', '2', '3', '4', '5', '6']);
+
+    fireEvent.click(
+      container.querySelector('.d-home-quick button[aria-label="Переместить вперёд"]') as HTMLButtonElement,
+    );
+    expect(orderOf(container, '.d-home-quick')).toBe('1');
+    expect(orderOf(container, '.d-home-week')).toBe('2');
+    expect(orderOf(container, '.d-home-reminders')).toBe('0');
+    expect(savedLayout()).toEqual({
+      version: 1,
+      order: ['reminders', 'quick', 'week', 'last', 'control', 'weeklyReview', 'insights'],
+      hidden: [],
+    });
+    fireEvent.click(
+      container.querySelector('.d-home-quick button[aria-label="Переместить назад"]') as HTMLButtonElement,
+    );
+    expect(orderOf(container, '.d-home-quick')).toBe('2');
+    expect(orderOf(container, '.d-home-week')).toBe('1');
+    expect(savedLayout().order).toEqual(DEFAULT_HOME_LAYOUT.order);
+  });
+
+  it('43. нельзя скрыть последний видимый виджет; «Сбросить раскладку» возвращает дефолт', () => {
+    const { container } = setup();
+    fireEvent.click(container.querySelector('.d-home-edit-toggle') as HTMLButtonElement);
+    let guard = 0;
+    while (gridCards(container).length > 1 && guard < 10) {
+      const first = gridCards(container).find((card) => card.style.order === '0') as HTMLElement;
+      const hideButton = first.querySelector('button[aria-label="Скрыть"]') as HTMLButtonElement;
+      if (hideButton.disabled) break;
+      fireEvent.click(hideButton);
+      guard++;
+    }
+    expect(guard).toBe(6);
+    expect(gridCards(container)).toHaveLength(1);
+    const remaining = gridCards(container)[0];
+    expect(remaining.classList.contains('d-home-insights')).toBe(true);
+    const remainingHide = remaining.querySelector('button[aria-label="Скрыть"]') as HTMLButtonElement;
+    expect(remainingHide.disabled).toBe(true);
+    fireEvent.click(remainingHide);
+    expect(gridCards(container)).toHaveLength(1);
+    expect(container.querySelectorAll('.d-home-hidden-chip')).toHaveLength(6);
+    expect(savedLayout().hidden).toHaveLength(6);
+
+    const reset = Array.from(container.querySelectorAll('.d-home-hidden-row button')).find(
+      (button) => button.textContent === 'Сбросить раскладку',
+    ) as HTMLButtonElement;
+    expect(reset).not.toBeNull();
+    fireEvent.click(reset);
+    expect(gridCards(container)).toHaveLength(7);
+    expect(container.querySelectorAll('.d-home-hidden-chip')).toHaveLength(0);
+    expect(orderOf(container, '.d-home-reminders')).toBe('0');
+    expect(orderOf(container, '.d-home-week')).toBe('1');
+    expect(orderOf(container, '.d-home-quick')).toBe('2');
+    expect(orderOf(container, '.d-home-insights')).toBe('6');
+    expect(savedLayout()).toEqual({
+      version: 1,
+      order: [...DEFAULT_HOME_LAYOUT.order],
+      hidden: [],
+    });
+  });
+
+  it('44. сохранённая раскладка применяется при монтировании и переживает перемонтирование; битый JSON → дефолт', () => {
+    localStorage.setItem(
+      HOME_LAYOUT_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        order: ['quick', 'reminders', 'week', 'last', 'control', 'weeklyReview', 'insights'],
+        hidden: ['control'],
+      }),
+    );
+    const first = setup();
+    expect(first.container.querySelector('.d-home-control')).toBeNull();
+    expect(orderOf(first.container, '.d-home-quick')).toBe('0');
+    expect(orderOf(first.container, '.d-home-reminders')).toBe('1');
+    expect(orderOf(first.container, '.d-home-week')).toBe('2');
+    expect(orderOf(first.container, '.d-home-last')).toBe('3');
+    expect(orderOf(first.container, '.d-home-weeklyReview')).toBe('4');
+    expect(orderOf(first.container, '.d-home-insights')).toBe('5');
+    expect(gridCards(first.container)).toHaveLength(6);
+    const hiddenRow = first.container.querySelector('.d-home-hidden-row') as HTMLElement;
+    expect(hiddenRow.querySelector('.d-home-hidden-chip')?.textContent).toBe('Показать: Контроль');
+    first.unmount();
+
+    const second = setup();
+    expect(second.container.querySelector('.d-home-control')).toBeNull();
+    expect(orderOf(second.container, '.d-home-quick')).toBe('0');
+    second.unmount();
+
+    localStorage.setItem(HOME_LAYOUT_STORAGE_KEY, '{broken json');
+    const broken = setup();
+    expect(orderOf(broken.container, '.d-home-reminders')).toBe('0');
+    expect(orderOf(broken.container, '.d-home-insights')).toBe('6');
+    expect(gridCards(broken.container)).toHaveLength(7);
+  });
+});
+
+describe('DesktopHome: Пульт 3.0 — EN-локаль новых элементов', () => {
+  const CYRILLIC = /[А-Яа-яЁё]/;
+
+  function expectNoCyrillic(root: HTMLElement) {
+    expect(root.textContent ?? '').not.toMatch(CYRILLIC);
+    for (const el of Array.from(root.querySelectorAll('[aria-label], [title]'))) {
+      expect(el.getAttribute('aria-label') ?? '', `aria-label у ${el.tagName}`).not.toMatch(CYRILLIC);
+      expect(el.getAttribute('title') ?? '', `title у ${el.tagName}`).not.toMatch(CYRILLIC);
+    }
+  }
+
+  it('45. EN: диал, Weekly review, Insights и режим правки без кириллицы', () => {
+    setLocale('en');
+    const data = makeRichData({
+      name: 'Alex',
+      workout: {
+        weekSessions: 3,
+        weekVolumeKg: 12450,
+        trainedToday: true,
+        lastSession: { date: TODAY, focus: 'Chest & triceps', totalVolume: 5200.6, durationMin: 62 },
+      },
+      reminders: [{ time: '07:30', title: 'Weigh-in', kind: 'weigh' }],
+    });
+    const { container } = setup(data);
+    expectNoCyrillic(container);
+
+    const dial = container.querySelector('.d-home-hero .d-home-dial') as HTMLElement;
+    expect(dial.querySelector('.d-dial-caption')?.textContent).toBe('kcal');
+    expect(dial.querySelector('.d-dial-value')?.textContent).toBe('1840');
+    expect(within(dial).getByRole('img').getAttribute('aria-label')).toBe(
+      'Today: 1840 kcal · protein 133 g · water 1200 mL · workouts 3 · adherence 75%',
+    );
+
+    const weekly = container.querySelector('.d-home-weeklyReview') as HTMLElement;
+    expect(within(weekly).getByRole('heading', { level: 2 }).textContent).toBe('Weekly review');
+    expect(
+      Array.from(weekly.querySelectorAll('.d-weekly-row')).map((row) => [
+        row.querySelector('.d-weekly-label')?.textContent,
+        norm(row.querySelector('.d-weekly-value')?.textContent),
+      ]),
+    ).toEqual([
+      ['Workouts this week', '3'],
+      ['Weekly volume', '12,450 kg'],
+      ['Average kcal per day', '1,699 kcal'],
+      ['7-day adherence', '75%'],
+    ]);
+
+    const insights = container.querySelector('.d-home-insights') as HTMLElement;
+    expect(within(insights).getByRole('heading', { level: 2 }).textContent).toBe('Insights');
+    expect(Array.from(insights.querySelectorAll('.d-insight')).map((el) => norm(el.textContent))).toEqual([
+      'Workouts this week: 3',
+      'Calories today: 1,840 kcal',
+      'Protein today: 133 g',
+      '7-day adherence: 75%',
+    ]);
+
+    const toggle = container.querySelector('.d-home-edit-toggle') as HTMLButtonElement;
+    expect(toggle.textContent).toBe('Customize');
+    fireEvent.click(toggle);
+    expect(toggle.textContent).toBe('Done');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expectNoCyrillic(container);
+
+    fireEvent.click(container.querySelector('.d-home-quick button[aria-label="Hide"]') as HTMLButtonElement);
+    const chip = container.querySelector('.d-home-hidden-chip') as HTMLButtonElement;
+    expect(chip.textContent).toBe('Show: Quick actions');
+    expectNoCyrillic(container);
+    const reset = Array.from(container.querySelectorAll('.d-home-hidden-row button')).find(
+      (button) => button.textContent === 'Reset layout',
+    ) as HTMLButtonElement;
+    fireEvent.click(reset);
+    expect(container.querySelector('.d-home-quick')).not.toBeNull();
+    expectNoCyrillic(container);
+  });
+
+  it('46. EN: пустой снимок — диал с нулями и «No weekly data yet», без кириллицы', () => {
+    setLocale('en');
+    const { container } = setup(makeEmptyData());
+    expectNoCyrillic(container);
+    expect(container.querySelector('.d-home-weeklyReview .d-empty-text')?.textContent).toBe('No weekly data yet');
+    expect(container.querySelector('.d-home-insights')).toBeNull();
+    const dial = container.querySelector('.d-home-hero .d-home-dial') as HTMLElement;
+    expect(within(dial).getByRole('img').getAttribute('aria-label')).toBe(
+      'Today: 0 kcal · protein 0 g · water 0 mL · workouts 0 · adherence 0%',
+    );
+    expect(dial.querySelector('.d-dial-caption')?.textContent).toBe('kcal');
   });
 });

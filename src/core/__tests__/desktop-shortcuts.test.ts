@@ -2,8 +2,15 @@
  * desktop-shortcuts.test.ts — список горячих клавиш Windows-версии,
  * сопоставление событий клавиатуры и определение редактируемых целей.
  */
-import { describe, expect, it } from 'vitest';
-import { DESKTOP_SHORTCUTS, isEditableTarget, matchDesktopShortcut } from '../desktop-shortcuts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  DESKTOP_SHORTCUTS,
+  SHORTCUT_TO_BINDING,
+  comboFromShortcutEvent,
+  isEditableTarget,
+  matchDesktopShortcut,
+} from '../desktop-shortcuts';
+import { KEYBINDINGS_STORAGE_KEY, REBINDABLE_KEYBINDINGS, saveKeybindings } from '../desktop-keybindings';
 
 describe('desktop-shortcuts — список горячих клавиш', () => {
   it('1. содержит все ожидаемые id, клавиши, подписи и группы', () => {
@@ -71,6 +78,21 @@ describe('desktop-shortcuts — список горячих клавиш', () =>
       expect(item.labelRu).toMatch(/[А-Яа-яЁё]/);
       expect(['navigation', 'system']).toContain(item.group);
     }
+  });
+
+  it('1b. карта SHORTCUT_TO_BINDING покрывает все переназначаемые id; фиксированные — без override', () => {
+    const rebindableIds = new Set(REBINDABLE_KEYBINDINGS.map((def) => def.id));
+    const shortcutIds = new Set(DESKTOP_SHORTCUTS.map((item) => item.id));
+    for (const [shortcutId, bindingId] of Object.entries(SHORTCUT_TO_BINDING)) {
+      expect(bindingId).toBe(shortcutId);
+      expect(rebindableIds.has(bindingId)).toBe(true);
+      expect(shortcutIds.has(shortcutId)).toBe(true);
+    }
+    for (const def of REBINDABLE_KEYBINDINGS) {
+      expect(SHORTCUT_TO_BINDING[def.id]).toBe(def.id);
+    }
+    const fixedIds = DESKTOP_SHORTCUTS.map((item) => item.id).filter((id) => !(id in SHORTCUT_TO_BINDING));
+    expect(fixedIds).toEqual(['back', 'forward', 'toggle-sidebar']);
   });
 });
 
@@ -182,5 +204,77 @@ describe('desktop-shortcuts — редактируемые цели', () => {
     expect(isEditableTarget(undefined)).toBe(false);
     expect(isEditableTarget('INPUT')).toBe(false);
     expect(isEditableTarget(123)).toBe(false);
+  });
+});
+
+describe('desktop-shortcuts — переназначение клавиш (he_desktop_keybindings_v1)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it('9. override Ctrl+K → Alt+K: Alt+K матчит палитру, Ctrl+K и алиас Ctrl+P — нет', () => {
+    saveKeybindings({ palette: 'Alt+K' });
+    expect(matchDesktopShortcut({ key: 'k', code: 'KeyK', altKey: true })).toBe('palette');
+    expect(matchDesktopShortcut({ key: 'K', altKey: true })).toBe('palette');
+    expect(matchDesktopShortcut({ key: 'k', code: 'KeyK', ctrlKey: true })).toBeNull();
+    expect(matchDesktopShortcut({ key: 'p', ctrlKey: true })).toBeNull();
+    expect(matchDesktopShortcut({ key: 't', ctrlKey: true })).toBe('new-tab');
+    expect(matchDesktopShortcut({ key: 'F1' })).toBe('shortcuts-help');
+  });
+
+  it('10. сброс возвращает дефолт Ctrl+K и алиас Ctrl+P', () => {
+    saveKeybindings({ palette: 'Alt+K' });
+    expect(matchDesktopShortcut({ key: 'k', ctrlKey: true })).toBeNull();
+    saveKeybindings({});
+    expect(matchDesktopShortcut({ key: 'k', ctrlKey: true })).toBe('palette');
+    expect(matchDesktopShortcut({ key: 'p', ctrlKey: true })).toBe('palette');
+    expect(matchDesktopShortcut({ key: 'k', altKey: true })).toBeNull();
+  });
+
+  it('11. невалидный/зарезервированный/неизвестный override игнорируется', () => {
+    localStorage.setItem(
+      KEYBINDINGS_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        overrides: { palette: 'Win+Q', 'hub-1': 'nope', 'new-tab': 'Alt+F4', unknown: 'Ctrl+Q' },
+      }),
+    );
+    expect(matchDesktopShortcut({ key: 'k', ctrlKey: true })).toBe('palette');
+    expect(matchDesktopShortcut({ key: '1', ctrlKey: true })).toBe('hub-1');
+    expect(matchDesktopShortcut({ key: 't', ctrlKey: true })).toBe('new-tab');
+    expect(matchDesktopShortcut({ key: 'q', metaKey: true })).toBeNull();
+
+    localStorage.setItem(KEYBINDINGS_STORAGE_KEY, '{"version":1,"overrides":');
+    expect(matchDesktopShortcut({ key: 'k', ctrlKey: true })).toBe('palette');
+  });
+
+  it('12. override действует сразу после повторного сохранения без reload, остальные команды не задеты', () => {
+    saveKeybindings({ 'hub-2': 'Ctrl+Shift+2' });
+    expect(matchDesktopShortcut({ key: '2', ctrlKey: true })).toBeNull();
+    expect(matchDesktopShortcut({ key: '2', ctrlKey: true, shiftKey: true })).toBe('hub-2');
+    expect(matchDesktopShortcut({ key: '3', ctrlKey: true })).toBe('hub-3');
+    saveKeybindings({ 'hub-2': 'Alt+2' });
+    expect(matchDesktopShortcut({ key: '2', ctrlKey: true, shiftKey: true })).toBeNull();
+    expect(matchDesktopShortcut({ key: '2', code: 'Digit2', altKey: true })).toBe('hub-2');
+
+    // Переназначение непереназначаемой команды не принимается, дефолт остаётся.
+    saveKeybindings({ 'toggle-sidebar': 'Alt+B' });
+    expect(matchDesktopShortcut({ key: 'b', ctrlKey: true })).toBe('toggle-sidebar');
+    expect(matchDesktopShortcut({ key: 'b', altKey: true })).toBeNull();
+  });
+
+  it('13. comboFromShortcutEvent: буквы/цифры/F-клавиши/стрелки/пунктуация, раскладка и Win/Meta', () => {
+    expect(comboFromShortcutEvent({ key: 'k', code: 'KeyK', ctrlKey: true })).toBe('Ctrl+K');
+    expect(comboFromShortcutEvent({ key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true })).toBe('Ctrl+Shift+K');
+    expect(comboFromShortcutEvent({ key: '2', code: 'Digit2', altKey: true })).toBe('Alt+2');
+    expect(comboFromShortcutEvent({ key: 'F6' })).toBe('F6');
+    expect(comboFromShortcutEvent({ key: 'f12', code: 'F12' })).toBe('F12');
+    expect(comboFromShortcutEvent({ key: 'ArrowLeft', code: 'ArrowLeft', altKey: true })).toBe('Alt+←');
+    expect(comboFromShortcutEvent({ key: '\\', code: 'Backslash', ctrlKey: true })).toBe('Ctrl+\\');
+    expect(comboFromShortcutEvent({ key: ',', code: 'Comma', ctrlKey: true })).toBe('Ctrl+,');
+    expect(comboFromShortcutEvent({ key: 'л', code: 'KeyK', ctrlKey: true })).toBe('Ctrl+K');
+    expect(comboFromShortcutEvent({ key: 'k', metaKey: true })).toBe('Win+K');
+    expect(comboFromShortcutEvent({ key: 'k', metaKey: true }, { metaAsCtrl: true })).toBe('Ctrl+K');
+    expect(comboFromShortcutEvent({ key: 'Control', code: 'ControlLeft', ctrlKey: true })).toBe('');
+    expect(comboFromShortcutEvent({ key: '?' })).toBe('');
   });
 });

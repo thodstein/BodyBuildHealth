@@ -22,6 +22,10 @@ vi.mock('../../core/desktop-data-search', () => ({
     note: 'Заметка',
     task: 'Задача',
     article: 'Статья',
+    workout: 'Тренировка',
+    supplement: 'Добавка',
+    calendar: 'Событие',
+    biomech: 'Биомеханика',
   },
 }));
 
@@ -506,7 +510,7 @@ describe('DesktopCommandPalette', () => {
     await act(async () => {
       resolveSecond([{ ...DATA_HITS[0], id: 'exercise:fresh', title: 'Свежий присед' }]);
     });
-    await waitFor(() => expect(screen.getByText('Свежий присед')).not.toBeNull());
+    await waitFor(() => expect(within(screen.getByRole('listbox')).getByText('Свежий присед')).not.toBeNull());
     expect(screen.queryByText('Устаревший жим')).toBeNull();
     expect(screen.queryByText('Ищем по данным…')).toBeNull();
   });
@@ -533,5 +537,302 @@ describe('DesktopCommandPalette', () => {
     await waitFor(() => expect(screen.queryByText('Ищем по данным…')).toBeNull());
     expect(screen.queryByRole('group', { name: 'Данные' })).toBeNull();
     expect(screen.getByText('Ничего не найдено')).not.toBeNull();
+  });
+
+  it('22. режимы: префиксы задают placeholder, пустые состояния и фильтруют выдачу', () => {
+    renderPalette({
+      commands: CUSTOM_COMMANDS,
+      enableDataSearch: true,
+      openTabs: [{ id: 'tab-1', title: 'Анализы', subtitle: 'Дневник анализов' }],
+      onSelectTab: vi.fn(),
+      onOpenRoute: vi.fn(),
+    });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '> тр' } });
+    expect(input.getAttribute('placeholder')).toBe('Команда…');
+    expect(optionTitles()).toEqual(['Тренинг']);
+    expect(screen.queryByRole('group', { name: 'Открытые вкладки' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Данные' })).toBeNull();
+
+    fireEvent.change(input, { target: { value: '@ тр' } });
+    expect(input.getAttribute('placeholder')).toBe('Раздел…');
+    expect(optionTitles()).toEqual(['Тренинг']);
+
+    fireEvent.change(input, { target: { value: '#' } });
+    expect(input.getAttribute('placeholder')).toBe('Вкладка…');
+    expect(optionTitles()).toEqual(['Анализы']);
+
+    fireEvent.change(input, { target: { value: '# анал' } });
+    expect(optionTitles()).toEqual(['Анализы']);
+
+    fireEvent.change(input, { target: { value: '#щщщ' } });
+    expect(screen.getByText('Нет подходящих вкладок')).not.toBeNull();
+
+    fireEvent.change(input, { target: { value: '/' } });
+    expect(input.getAttribute('placeholder')).toBe('Поиск по данным…');
+    expect(screen.getByText('Ничего не найдено в данных')).not.toBeNull();
+
+    fireEvent.change(input, { target: { value: '? щщщщ' } });
+    expect(input.getAttribute('placeholder')).toBe('Справка…');
+    expect(screen.getByText('Справка не найдена')).not.toBeNull();
+
+    expect(dataSearchMock).not.toHaveBeenCalled();
+  });
+
+  it('23. режим > не запускает поиск по данным и не показывает вкладки', async () => {
+    renderPalette({
+      commands: CUSTOM_COMMANDS,
+      enableDataSearch: true,
+      openTabs: [{ id: 'tab-1', title: 'Тренинг' }],
+    });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '>жим' } });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(dataSearchMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('group', { name: 'Данные' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Открытые вкладки' })).toBeNull();
+    expect(screen.getByText('Нет подходящих действий')).not.toBeNull();
+  });
+
+  it('24. режим /: поиск по данным без префикса, только группа «Данные», превью data', async () => {
+    dataSearchMock.mockResolvedValue(DATA_HITS);
+    const onOpenRoute = vi.fn();
+    renderPalette({ commands: CUSTOM_COMMANDS, enableDataSearch: true, onOpenRoute });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '/жим' } });
+    expect(screen.getByText('Ищем по данным…')).not.toBeNull();
+    await waitFor(() => expect(dataSearchMock).toHaveBeenCalledTimes(1), { timeout: 1500 });
+    expect(dataSearchMock).toHaveBeenCalledWith('жим', { limitPerKind: 4 });
+    const dataGroup = await screen.findByRole('group', { name: 'Данные' });
+    expect(screen.getAllByRole('group')).toHaveLength(1);
+    const dataOptions = within(dataGroup).getAllByRole('option');
+    expect(dataOptions.map((option) => option.querySelector('.d-palette-item-title')?.textContent)).toEqual([
+      'Жим штанги лёжа',
+      'Овсяные хлопья',
+    ]);
+    expect(screen.queryByRole('group', { name: 'Разделы' })).toBeNull();
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.classList.contains('d-palette-with-preview')).toBe(true);
+    const preview = dialog.querySelector('.d-palette-preview') as HTMLElement;
+    expect(preview.getAttribute('data-preview-kind')).toBe('data');
+    expect(preview.querySelector('.d-palette-preview-title')?.textContent).toBe('Жим штанги лёжа');
+    expect(preview.querySelector('.d-palette-preview-sub')?.textContent).toBe('Упражнение · Грудь');
+    expect(preview.querySelector('.d-palette-preview-meta')?.textContent).toBe('Упражнение');
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onOpenRoute).toHaveBeenCalledWith(DATA_HITS[0].route, { newTab: false });
+  });
+
+  it('25. режим @: только nav-команды; > показывает и action-команды', () => {
+    const mixed: DesktopCommand[] = [
+      ...CUSTOM_COMMANDS,
+      {
+        id: 'action:home-extra',
+        title: 'Главная команда',
+        subtitle: 'Быстрое действие',
+        group: 'actions',
+        keywords: ['главная'],
+        action: 'workspace-save',
+        icon: 'plan',
+      },
+    ];
+    renderPalette({ commands: mixed });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '@ главн' } });
+    expect(optionTitles()).toEqual(['Главная']);
+
+    fireEvent.change(input, { target: { value: '> главн' } });
+    const titles = optionTitles();
+    expect(titles).toContain('Главная');
+    expect(titles).toContain('Главная команда');
+    expect(titles).toHaveLength(2);
+
+    fireEvent.change(input, { target: { value: '@щщщ' } });
+    expect(screen.getByText('Нет подходящих разделов')).not.toBeNull();
+  });
+
+  it('26. режим ?: справка со списком клавиш и режимов, без опций, preview help, Enter ничего не делает', () => {
+    const { props } = renderPalette({ commands: CUSTOM_COMMANDS });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '?' } });
+    expect(input.getAttribute('placeholder')).toBe('Справка…');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
+
+    const shortcutsGroup = screen.getByRole('group', { name: 'Горячие клавиши' });
+    expect(screen.getByRole('group', { name: 'Режимы поиска' })).not.toBeNull();
+    expect(within(shortcutsGroup).getByText('Палитра команд')).not.toBeNull();
+    expect(within(shortcutsGroup).getByText('Быстрый ввод')).not.toBeNull();
+    expect(within(shortcutsGroup).getByText('Ctrl+Shift+N')).not.toBeNull();
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.classList.contains('d-palette-with-preview')).toBe(true);
+    const preview = dialog.querySelector('.d-palette-preview') as HTMLElement;
+    expect(preview.getAttribute('data-preview-kind')).toBe('help');
+    expect(preview.querySelector('.d-palette-preview-title')?.textContent).toBe('Палитра команд');
+    expect(preview.querySelector('.d-palette-preview-kbd')?.textContent).toBe('Ctrl+K');
+
+    const quickRow = within(shortcutsGroup).getByText('Быстрый ввод').closest('.d-palette-help-row') as HTMLElement;
+    fireEvent.mouseEnter(quickRow);
+    expect(preview.querySelector('.d-palette-preview-title')?.textContent).toBe('Быстрый ввод');
+    expect(preview.querySelector('.d-palette-preview-kbd')?.textContent).toBe('Ctrl+Shift+N');
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(props.onNavigate).not.toHaveBeenCalled();
+    expect(props.onAction).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('27. превью меняется с активным пунктом: вкладка → команда → пусто', () => {
+    const { props } = renderPalette({
+      commands: CUSTOM_COMMANDS,
+      openTabs: [{ id: 'tab-1', title: 'Анализы', subtitle: 'Дневник анализов', active: true }],
+      onSelectTab: vi.fn(),
+    });
+    const dialog = screen.getByRole('dialog');
+    const readPreview = () => dialog.querySelector('.d-palette-preview') as HTMLElement | null;
+    expect(dialog.classList.contains('d-palette-with-preview')).toBe(true);
+    let preview = readPreview() as HTMLElement;
+    expect(preview.getAttribute('data-preview-kind')).toBe('tab');
+    expect(preview.querySelector('.d-palette-preview-title')?.textContent).toBe('Анализы');
+    expect(preview.querySelector('.d-palette-preview-sub')?.textContent).toBe('Дневник анализов');
+    expect(preview.querySelector('.d-palette-preview-meta')?.textContent).toBe('Активна');
+
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    preview = readPreview() as HTMLElement;
+    expect(preview.getAttribute('data-preview-kind')).toBe('command');
+    expect(preview.querySelector('.d-palette-preview-title')?.textContent).toBe('Главная');
+    expect(preview.querySelector('.d-palette-preview-sub')?.textContent).toBe('Обзор');
+    expect(preview.querySelector('.d-palette-preview-meta')?.textContent).toBe('nav:home · Разделы');
+    expect(preview.querySelector('.d-palette-preview-kbd')?.textContent).toBe('Ctrl+1');
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    preview = readPreview() as HTMLElement;
+    expect(preview.querySelector('.d-palette-preview-title')?.textContent).toBe('Тренинг');
+    expect(preview.querySelector('.d-palette-preview-meta')?.textContent).toBe('nav:training · Разделы');
+    expect(preview.querySelector('.d-palette-preview-kbd')?.textContent).toBe('Ctrl+2');
+
+    fireEvent.change(input, { target: { value: 'щщщщ' } });
+    expect(readPreview()).toBeNull();
+    expect(dialog.classList.contains('d-palette-with-preview')).toBe(false);
+    expect(props.onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('28. Home/End/PageUp/PageDown прыгают по списку с ограничением диапазона', () => {
+    renderPalette();
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    const last = DESKTOP_COMMANDS.length - 1;
+    expect(input.getAttribute('aria-activedescendant')).toBe('d-palette-opt-0');
+
+    fireEvent.keyDown(input, { key: 'End' });
+    expect(input.getAttribute('aria-activedescendant')).toBe(`d-palette-opt-${last}`);
+    fireEvent.keyDown(input, { key: 'Home' });
+    expect(input.getAttribute('aria-activedescendant')).toBe('d-palette-opt-0');
+    fireEvent.keyDown(input, { key: 'PageDown' });
+    expect(input.getAttribute('aria-activedescendant')).toBe('d-palette-opt-5');
+    fireEvent.keyDown(input, { key: 'PageDown' });
+    expect(input.getAttribute('aria-activedescendant')).toBe('d-palette-opt-10');
+    fireEvent.keyDown(input, { key: 'PageUp' });
+    expect(input.getAttribute('aria-activedescendant')).toBe('d-palette-opt-5');
+    fireEvent.keyDown(input, { key: 'Home' });
+    fireEvent.keyDown(input, { key: 'PageUp' });
+    expect(input.getAttribute('aria-activedescendant')).toBe('d-palette-opt-0');
+    fireEvent.keyDown(input, { key: 'End' });
+    fireEvent.keyDown(input, { key: 'PageDown' });
+    expect(input.getAttribute('aria-activedescendant')).toBe(`d-palette-opt-${last}`);
+  });
+
+  it('29. live-region: «Найдено N» меняется с числом результатов', () => {
+    renderPalette({ commands: CUSTOM_COMMANDS });
+    const live = document.querySelector('.d-palette-live') as HTMLElement;
+    expect(live).not.toBeNull();
+    expect(live.classList.contains('d-sr-only')).toBe(true);
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent).toBe('Найдено 2');
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'тренинг' } });
+    expect(live.textContent).toBe('Найдено 1');
+    fireEvent.change(input, { target: { value: 'щщщщ' } });
+    expect(live.textContent).toBe('Найдено 0');
+  });
+
+  it('30. EN-локаль: live-region «N results» и плейсхолдер данных', () => {
+    setLocale('en');
+    renderPalette({ commands: CUSTOM_COMMANDS });
+    expect(document.querySelector('.d-palette-live')?.textContent).toBe('2 results');
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '/ ' } });
+    expect(input.getAttribute('placeholder')).toBe('Search data…');
+    expect(screen.getByText('No data found')).not.toBeNull();
+  });
+
+  it('31. Alt+Enter: данные → onOpenRoute со split, вкладка → onSplitTab', async () => {
+    dataSearchMock.mockResolvedValue(DATA_HITS);
+    const onOpenRoute = vi.fn();
+    const onSelectTab = vi.fn();
+    const onSplitTab = vi.fn();
+    const first = renderPalette({
+      commands: CUSTOM_COMMANDS,
+      enableDataSearch: true,
+      onOpenRoute,
+      onSelectTab,
+      onSplitTab,
+      openTabs: [{ id: 'tab-1', title: 'Анализы' }],
+    });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '/жим' } });
+    await waitFor(() => expect(dataSearchMock).toHaveBeenCalledTimes(1), { timeout: 1500 });
+    const dataGroup = await screen.findByRole('group', { name: 'Данные' });
+    const dataOption = within(dataGroup).getAllByRole('option')[0];
+    const dataIndex = Number(dataOption.id.replace('d-palette-opt-', ''));
+    for (let i = 0; i < dataIndex; i += 1) {
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+    }
+    fireEvent.keyDown(input, { key: 'Enter', altKey: true });
+    expect(onOpenRoute).toHaveBeenCalledWith(DATA_HITS[0].route, { newTab: false, split: true });
+    expect(onSplitTab).not.toHaveBeenCalled();
+    first.unmount();
+
+    const second = renderPalette({
+      commands: CUSTOM_COMMANDS,
+      onSelectTab: vi.fn(),
+      onSplitTab,
+      openTabs: [{ id: 'tab-1', title: 'Анализы', active: true }],
+    });
+    const input2 = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input2, { target: { value: '#анал' } });
+    expect(optionTitles()).toEqual(['Анализы']);
+    fireEvent.keyDown(input2, { key: 'Enter', altKey: true });
+    expect(onSplitTab).toHaveBeenCalledWith('tab-1');
+    expect(second.props.onSelectTab).not.toHaveBeenCalled();
+    expect(second.props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('32. nav:health находится и открывается через onNavigate("health")', () => {
+    const { props } = renderPalette();
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'здоровье' } });
+    const options = screen.getAllByRole('option');
+    expect(options[0].textContent).toContain('Здоровье');
+    expect(options[0].id).toBe('d-palette-opt-0');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(props.onNavigate).toHaveBeenCalledWith('health');
+    expect(props.onRemember).toHaveBeenCalledWith('nav:health');
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('33. props placeholder/title перекрывают режимные плейсхолдеры', () => {
+    renderPalette({ commands: CUSTOM_COMMANDS, title: 'Commands', placeholder: 'Find…' });
+    expect(screen.getByRole('dialog', { name: 'Commands' })).not.toBeNull();
+    const input = screen.getByRole('combobox', { name: 'Commands' }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '/жим' } });
+    expect(input.getAttribute('placeholder')).toBe('Find…');
   });
 });

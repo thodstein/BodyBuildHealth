@@ -8,9 +8,14 @@
  * что у виджетов Android (WidgetTarget), поэтому один и тот же обработчик в
  * renderer'е открывает нужный экран. Дополнительно есть desktop-цели: `settings`
  * (настройки профиля) и `reminder` (заметки/напоминания, алиас `notes`; можно
- * передать `id=<n>` — id напоминания). Всё остальное (чужие схемы, пути, учетные
- * данные, неизвестные цели) отклоняется: наружу отдаётся только нормализованный
- * объект запуска.
+ * передать `id=<n>` — id напоминания).
+ *
+ * Deep links 3.0 (W5-27): цели всех хабов/экранов (`risks`, `pharma`, `profile`,
+ * `journal`, `coach`, `articles`, `marketplace`, `health`, `start`), `workspace`
+ * (`id=<id пресета>`), `note` (`id=<id заметки>` → `noteId`) и `quick`
+ * (`text=<строка>` → Quick Capture, `quickText`). Всё остальное (чужие схемы,
+ * пути, учетные данные, неизвестные цели, битые/слишком длинные значения)
+ * отклоняется: наружу отдаётся только нормализованный объект запуска.
  *
  * Чистый CommonJS без внешних зависимостей.
  */
@@ -19,6 +24,9 @@ const DEEP_LINK_SCHEME = 'healthengine';
 const MAX_URL_LENGTH = 2048;
 const MAX_EXERCISE_LENGTH = 120;
 const MAX_REMINDER_ID = 1000000000;
+const MAX_NOTE_ID_LENGTH = 80;
+const MAX_WORKSPACE_ID_LENGTH = 64;
+const MAX_QUICK_TEXT_LENGTH = 500;
 
 const ALLOWED_TARGETS = [
   'training',
@@ -39,6 +47,19 @@ const ALLOWED_TARGETS = [
   // Desktop-цели (уведомления/системные ссылки Windows):
   'settings',
   'reminder',
+  // Deep links 3.0 (W5-27): все хабы/экраны, рабочее пространство, заметка, Quick Capture.
+  'risks',
+  'pharma',
+  'profile',
+  'journal',
+  'coach',
+  'articles',
+  'marketplace',
+  'health',
+  'start',
+  'workspace',
+  'note',
+  'quick',
 ];
 
 const ALLOWED_TARGET_SET = new Set(ALLOWED_TARGETS);
@@ -69,12 +90,60 @@ function parseDeepLinkArg(argv) {
   return null;
 }
 
+/** Управляющие символы из URL → пробел (переводы строк/табы не ломают поля). */
+function stripControlChars(value) {
+  return String(value).replace(/[\u0000-\u001f\u007f]+/g, ' ');
+}
+
+/** Числовой id напоминания (0…1e9, до 10 цифр); иначе undefined. */
+function parseReminderId(rawId) {
+  if (rawId === null) return undefined;
+  const idText = rawId.trim();
+  if (!/^\d{1,10}$/.test(idText)) return undefined;
+  const n = Number(idText);
+  return Number.isSafeInteger(n) && n >= 0 && n <= MAX_REMINDER_ID ? n : undefined;
+}
+
+/**
+ * Id заметки: id коучинговых заметок — строки (`n_<stamp>_<n>`, до 80 символов),
+ * но числовой id ≤ 1e9 тоже принимаем числом (совместимость с `id=<N>`).
+ */
+function parseNoteId(rawId) {
+  if (rawId === null) return undefined;
+  const cleaned = stripControlChars(rawId).trim();
+  if (!cleaned) return undefined;
+  if (/^\d+$/.test(cleaned)) {
+    if (!/^\d{1,10}$/.test(cleaned)) return undefined;
+    const n = Number(cleaned);
+    return Number.isSafeInteger(n) && n >= 0 && n <= MAX_REMINDER_ID ? n : undefined;
+  }
+  const safe = cleaned.slice(0, MAX_NOTE_ID_LENGTH).trim();
+  return /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(safe) ? safe : undefined;
+}
+
+/** Id сохранённого рабочего пространства: `ws-…` (буквы/цифры/._:-, до 64). */
+function parseWorkspaceId(rawId) {
+  if (rawId === null) return undefined;
+  const cleaned = stripControlChars(rawId).trim().slice(0, MAX_WORKSPACE_ID_LENGTH).trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(cleaned)) return undefined;
+  return cleaned;
+}
+
+/** Текст Quick Capture: URL-декодирован (URLSearchParams), без управляющих, ≤ 500. */
+function parseQuickText(rawText) {
+  if (rawText === null) return '';
+  const cleaned = stripControlChars(rawText).replace(/\s+/g, ' ').trim();
+  return cleaned.slice(0, MAX_QUICK_TEXT_LENGTH).trim();
+}
+
 /**
  * Разбирает URL протокола в объект запуска (формат WidgetLaunch renderer'а):
- * `{ target, dayIndex, exercise, summaryPeriod, reminderId? }`. `reminderId`
- * добавляется только при валидном `id` (неотрицательное целое ≤ 1e9, до 10
- * цифр); иначе поля в объекте нет. null — не наш URL или неизвестная цель/
- * битый формат.
+ * `{ target, dayIndex, exercise, summaryPeriod }` + необязательные поля по цели:
+ * `reminderId` (валидный `id` напоминания), `noteId` (`note&id=`), `workspaceId`
+ * (`workspace&id=`), `quickText` (`quick&text=`). `reminderId`/`noteId` —
+ * неотрицательное целое ≤ 1e9 (до 10 цифр) либо (для `note`) безопасная строка
+ * ≤ 80; иначе поля в объекте нет. null — не наш URL или неизвестная цель/битый
+ * формат.
  */
 function parseDeepLinkUrl(rawUrl) {
   if (typeof rawUrl !== 'string') return null;
@@ -118,17 +187,22 @@ function parseDeepLinkUrl(rawUrl) {
   const summaryPeriod = rawPeriod ? PERIOD_ALIASES.get(rawPeriod.trim().toLowerCase()) || '' : '';
 
   const rawId = parsed.searchParams.get('id');
-  let reminderId;
-  if (rawId !== null) {
-    const idText = rawId.trim();
-    if (/^\d{1,10}$/.test(idText)) {
-      const n = Number(idText);
-      if (Number.isSafeInteger(n) && n >= 0 && n <= MAX_REMINDER_ID) reminderId = n;
-    }
-  }
 
   const launch = { target, dayIndex, exercise, summaryPeriod };
-  if (reminderId !== undefined) launch.reminderId = reminderId;
+  if (target === 'note') {
+    const noteId = parseNoteId(rawId);
+    if (noteId !== undefined) launch.noteId = noteId;
+  } else if (target === 'workspace') {
+    const workspaceId = parseWorkspaceId(rawId);
+    if (workspaceId !== undefined) launch.workspaceId = workspaceId;
+  } else {
+    const reminderId = parseReminderId(rawId);
+    if (reminderId !== undefined) launch.reminderId = reminderId;
+  }
+  if (target === 'quick') {
+    const quickText = parseQuickText(parsed.searchParams.get('text'));
+    if (quickText) launch.quickText = quickText;
+  }
   return launch;
 }
 
@@ -137,6 +211,9 @@ module.exports = {
   ALLOWED_TARGETS,
   MAX_URL_LENGTH,
   MAX_EXERCISE_LENGTH,
+  MAX_NOTE_ID_LENGTH,
+  MAX_WORKSPACE_ID_LENGTH,
+  MAX_QUICK_TEXT_LENGTH,
   isAllowedTarget,
   parseDeepLinkArg,
   parseDeepLinkUrl,

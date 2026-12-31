@@ -6251,3 +6251,465 @@ html.app-desktop .d-workspace-item:hover {
     box-shadow: none !important;
   }
 }
+
+/* ==========================================================================
+ * 14. Экраны (оболочки) — desktop-хром внутренних экранов (W5-31…W5-34,
+ *     W5-40…W5-46): панель раздела (назад/заголовок/действия) и тело, в
+ *     котором живут существующие экраны без переписывания разметки.
+ *     Без blur; каждая ветка селектора начинается с html.app-desktop.
+ * ========================================================================== */
+
+/* --- 14.1 Панель раздела и тело оболочки --- */
+html.app-desktop .d-screen-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+html.app-desktop .d-screen-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--d-bg) 88%, transparent);
+}
+
+html.app-desktop .d-screen-bar-title {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--d-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-screen-bar-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--d-text-faint);
+  white-space: nowrap;
+  margin-right: 6px;
+}
+
+html.app-desktop .d-screen-bar-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html.app-desktop .d-screen-back {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+html.app-desktop .d-screen-shell-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+html.app-desktop .d-screen-shell-body > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ==========================================================================
+ * 19. «Пульт 3.0» — Today Dial, редактируемая раскладка, итоги недели,
+ *     инсайты (план 3.0 W5-30)
+ * ========================================================================== */
+html.app-desktop .d-home-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+html.app-desktop .d-home-dial {
+  flex: 0 0 auto;
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--g-domain) 14%, transparent), transparent 70%);
+}
+
+html.app-desktop .d-home-dial-ring {
+  width: 112px;
+  height: 112px;
+  display: block;
+}
+
+html.app-desktop .d-dial-track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--g-border-strong) 80%, transparent);
+  stroke-width: 6;
+}
+
+html.app-desktop .d-dial-seg {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  /* stroke-dasharray задаётся атрибутом сегмента (дуга + зазор):
+     CSS-свойство перебивало бы presentation attribute и рисовало полное кольцо. */
+  transition:
+    stroke-dashoffset 520ms var(--ease-out),
+    stroke 300ms var(--ease-out);
+}
+
+html.app-desktop .d-dial-seg[data-seg='kcal'] {
+  stroke: var(--g-domain);
+}
+
+html.app-desktop .d-dial-seg[data-seg='protein'] {
+  stroke: var(--d-info);
+}
+
+html.app-desktop .d-dial-seg[data-seg='water'] {
+  stroke: #6cb6ff;
+}
+
+html.app-desktop .d-dial-seg[data-seg='workouts'] {
+  stroke: var(--d-success);
+}
+
+html.app-desktop .d-home-dial-value,
+html.app-desktop .d-dial-value {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 22px;
+  fill: var(--d-text);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-home-dial-caption,
+html.app-desktop .d-dial-caption {
+  font-family: var(--font-body);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--d-text-faint);
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-home-edit-toggle[aria-pressed='true'] {
+  border-color: var(--g-domain);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-domain) 26%, transparent);
+}
+
+html.app-desktop .d-widget-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+html.app-desktop .d-widget-tool {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 7px;
+  font-size: 11px;
+  border-radius: 8px;
+  border: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--d-surface-2) 60%, transparent);
+  color: var(--d-text-dim);
+  cursor: pointer;
+}
+
+html.app-desktop .d-widget-tool:hover {
+  color: var(--d-text);
+  border-color: var(--g-border-strong);
+}
+
+html.app-desktop .d-widget-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+html.app-desktop .d-home-hidden-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--g-border);
+  border-radius: 12px;
+  font-size: 11.5px;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-home-hidden-chip {
+  font: inherit;
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--g-border);
+  background: transparent;
+  color: var(--d-text-dim);
+  cursor: pointer;
+}
+
+html.app-desktop .d-home-hidden-chip:hover {
+  color: var(--d-text);
+  border-color: var(--g-domain);
+}
+
+html.app-desktop .d-insight-list,
+html.app-desktop .d-weekly-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html.app-desktop .d-insight {
+  position: relative;
+  padding-left: 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-insight::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--g-domain);
+}
+
+html.app-desktop .d-weekly-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  padding: 4px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-border) 55%, transparent);
+}
+
+html.app-desktop .d-weekly-row:last-child {
+  border-bottom: none;
+}
+
+html.app-desktop .d-weekly-label {
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-weekly-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--d-text);
+}
+
+/* ==========================================================================
+ * 20. Навигация 3.0 — сворачиваемые группы, крошки-кнопки, статус-кластер,
+ *     стрелки ленты, drag-to-split, ввод имени раскладки (волна 2)
+ * ========================================================================== */
+html.app-desktop .d-workspace {
+  position: relative;
+}
+
+html.app-desktop .d-nav-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+html.app-desktop .d-nav-group-toggle:hover .d-nav-group-title {
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-nav-group-chev {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border: 3.5px solid transparent;
+  border-left-color: currentColor;
+  color: var(--d-text-faint);
+  transition: transform 150ms var(--ease-out);
+}
+
+html.app-desktop .d-nav-group-toggle[aria-expanded='true'] .d-nav-group-chev {
+  transform: rotate(90deg);
+}
+
+html.app-desktop .d-nav-group.is-collapsed .d-nav-group-items {
+  display: none;
+}
+
+html.app-desktop .d-titlebar-crumb-btn {
+  margin: 0;
+  padding: 0 2px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+html.app-desktop .d-titlebar-crumb-btn:hover {
+  color: var(--d-text);
+  background: color-mix(in srgb, var(--g-domain) 12%, transparent);
+}
+
+html.app-desktop .d-titlebar-crumb-btn:focus-visible {
+  outline: 2px solid var(--g-domain);
+  outline-offset: 1px;
+}
+
+html.app-desktop .d-status-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 4px;
+}
+
+html.app-desktop .d-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--d-text-faint);
+}
+
+html.app-desktop .d-status-dot[data-state='ok'] {
+  background: var(--d-success);
+}
+
+html.app-desktop .d-status-dot[data-state='off'] {
+  background: var(--d-warning);
+}
+
+html.app-desktop .d-titlebar-history-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+html.app-desktop .d-titlebar-history-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: var(--z-overlay);
+  min-width: 200px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+}
+
+html.app-desktop .d-tab-scroll-btn {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 24px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--g-border);
+  background: transparent;
+  color: var(--d-text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+html.app-desktop .d-tab-scroll-btn:hover {
+  color: var(--d-text);
+  border-color: var(--g-border-strong);
+}
+
+html.app-desktop .d-tab-scroll-btn[hidden] {
+  display: none;
+}
+
+html.app-desktop .d-split-drop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--g-domain);
+  background: color-mix(in srgb, var(--g-domain) 12%, transparent);
+  color: var(--d-text);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+html.app-desktop .d-split-drop--left {
+  left: 0;
+  border-radius: 12px 0 0 12px;
+}
+
+html.app-desktop .d-split-drop--right {
+  right: 0;
+  border-radius: 0 12px 12px 0;
+}
+
+html.app-desktop .d-dialog-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--g-border-strong);
+  background: color-mix(in srgb, var(--d-surface-2) 70%, transparent);
+  color: var(--d-text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+html.app-desktop .d-dialog-input:focus-visible {
+  border-color: var(--g-domain);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-domain) 26%, transparent);
+}
+
+html.app-desktop .d-nav-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html.app-desktop.app-desktop-nav-collapsed .d-nav-group-toggle {
+  display: none;
+}
+
+html.app-desktop .d-status-btn.is-error {
+  color: var(--d-danger);
+}

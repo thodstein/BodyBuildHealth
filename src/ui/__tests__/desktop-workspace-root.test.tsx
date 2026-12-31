@@ -11,11 +11,27 @@ import { createInitialWorkspace, openRoute, toggleSplit, type WorkspaceRoute } f
 import { getWorkspaceState, resetDesktopWorkspace, workspaceActions } from '../../core/desktop-workspace-store';
 import { DesktopWorkspaceRoot } from '../desktop/DesktopWorkspaceRoot';
 
-let captured: { route: WorkspaceRoute; key: string; open: any; tabId: string; paneId: string }[] = [];
+let captured: {
+  route: WorkspaceRoute;
+  key: string;
+  open: any;
+  setDirty: any;
+  setTitle: any;
+  tabId: string;
+  paneId: string;
+}[] = [];
 
 function renderRoot() {
   const renderScreen = vi.fn((route: WorkspaceRoute, key: string, ctx: any) => {
-    captured.push({ route, key, open: ctx.open, tabId: ctx.tabId, paneId: ctx.paneId });
+    captured.push({
+      route,
+      key,
+      open: ctx.open,
+      setDirty: ctx.setDirty,
+      setTitle: ctx.setTitle,
+      tabId: ctx.tabId,
+      paneId: ctx.paneId,
+    });
     return (
       <div data-testid={`screen-${route.tab}-${route.subTab ?? 'main'}`}>
         <span>{key}</span>
@@ -24,6 +40,21 @@ function renderRoot() {
   });
   const view = render(<DesktopWorkspaceRoot renderScreen={renderScreen} />);
   return { ...view, renderScreen };
+}
+
+function fireTabDrag(el: HTMLElement, type: string, clientX: number, tabId: string | null) {
+  const dataTransfer = {
+    types: tabId === null ? ['text/plain'] : ['application/x-he-tab', 'text/plain'],
+    dropEffect: '',
+    getData: vi.fn((mime: string) => (mime === 'application/x-he-tab' ? (tabId ?? '') : '')),
+    setData: vi.fn(),
+  };
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY: 40 });
+  Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+  act(() => {
+    el.dispatchEvent(event);
+  });
+  return { dataTransfer, event };
 }
 
 beforeEach(() => {
@@ -188,6 +219,104 @@ describe('DesktopWorkspaceRoot', () => {
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: original });
     }
+  });
+
+  it('10. ctx.setDirty/ctx.setTitle пишут в store (dirty вкладки и её заголовок)', () => {
+    renderRoot();
+    act(() => {
+      workspaceActions.openRoute({ tab: 'labs', subTab: 'trends' });
+    });
+    const tabId = getWorkspaceState().panes.p1.activeTabId!;
+    const last = captured[captured.length - 1];
+    expect(last.tabId).toBe(tabId);
+    expect(typeof last.setDirty).toBe('function');
+    expect(typeof last.setTitle).toBe('function');
+
+    act(() => {
+      last.setDirty(true);
+    });
+    expect(getWorkspaceState().tabs[tabId].dirty).toBe(true);
+    act(() => {
+      last.setDirty(false);
+    });
+    expect(getWorkspaceState().tabs[tabId].dirty).toBe(false);
+
+    act(() => {
+      last.setTitle('Тренды анализов');
+    });
+    expect(getWorkspaceState().tabs[tabId].title).toBe('Тренды анализов');
+  });
+
+  it('11. drag-to-split: перетаскивание вкладки в правую половину переносит её в p2 и показывает оверлей', () => {
+    const { container } = renderRoot();
+    act(() => {
+      workspaceActions.openRoute({ tab: 'labs', subTab: null });
+    });
+    const tabId = getWorkspaceState().panes.p1.activeTabId!;
+    const workspace = document.getElementById('d-workspace') as HTMLElement;
+    Object.defineProperty(workspace, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, right: 1000, top: 0, bottom: 600, width: 1000, height: 600 }),
+    });
+
+    fireTabDrag(workspace, 'dragover', 800, tabId);
+    const overlay = container.querySelector('.d-split-drop') as HTMLElement;
+    expect(overlay).not.toBeNull();
+    expect(overlay.classList.contains('d-split-drop--right')).toBe(true);
+    expect(overlay.getAttribute('aria-hidden')).toBe('true');
+    expect(overlay.textContent).toBe('Открыть в сплите');
+
+    // dragLeave за пределы root убирает оверлей.
+    const leave = new MouseEvent('dragleave', { bubbles: true, cancelable: true, relatedTarget: document.body });
+    Object.defineProperty(leave, 'dataTransfer', { value: { types: ['application/x-he-tab'] } });
+    act(() => {
+      workspace.dispatchEvent(leave);
+    });
+    expect(container.querySelector('.d-split-drop')).toBeNull();
+
+    fireTabDrag(workspace, 'dragover', 800, tabId);
+    expect(container.querySelector('.d-split-drop--right')).not.toBeNull();
+    fireTabDrag(workspace, 'drop', 800, tabId);
+    const state = getWorkspaceState();
+    expect(state.panes.p1.tabIds).not.toContain(tabId);
+    expect(state.panes.p2?.tabIds).toContain(tabId);
+    expect(state.activePane).toBe('p2');
+    expect(container.querySelector('.d-split-drop')).toBeNull();
+    expect(container.querySelector('.d-workspace')?.getAttribute('data-panes')).toBe('2');
+  });
+
+  it('12. drag-to-split: левая половина возвращает вкладку из p2 в p1; чужой drag игнорируется', () => {
+    const { container } = renderRoot();
+    act(() => {
+      workspaceActions.openRoute({ tab: 'labs', subTab: null });
+    });
+    const tabId = getWorkspaceState().panes.p1.activeTabId!;
+    const workspace = document.getElementById('d-workspace') as HTMLElement;
+    Object.defineProperty(workspace, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, right: 1000, top: 0, bottom: 600, width: 1000, height: 600 }),
+    });
+
+    // Чужой drag (без application/x-he-tab) не показывает оверлей и не меняет состояние.
+    fireTabDrag(workspace, 'dragover', 800, null);
+    expect(container.querySelector('.d-split-drop')).toBeNull();
+    expect(getWorkspaceState().panes.p2).toBeNull();
+
+    act(() => {
+      workspaceActions.moveTabToPane(tabId, 'p2');
+    });
+    expect(getWorkspaceState().panes.p2?.tabIds).toContain(tabId);
+    const workspace2 = document.getElementById('d-workspace') as HTMLElement;
+    Object.defineProperty(workspace2, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, right: 1000, top: 0, bottom: 600, width: 1000, height: 600 }),
+    });
+    fireTabDrag(workspace2, 'dragover', 100, tabId);
+    const overlay = container.querySelector('.d-split-drop') as HTMLElement;
+    expect(overlay.classList.contains('d-split-drop--left')).toBe(true);
+    fireTabDrag(workspace2, 'drop', 100, tabId);
+    expect(getWorkspaceState().panes.p1.tabIds).toContain(tabId);
+    expect(getWorkspaceState().panes.p2).toBeNull();
   });
 
   it('9. EN: d-workspace (id, tabIndex=-1) и aria-label панелей локализованы в single и split', () => {

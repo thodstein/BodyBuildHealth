@@ -21,6 +21,7 @@ const {
   Notification,
   Tray,
   dialog,
+  globalShortcut,
   ipcMain,
   nativeImage,
   net,
@@ -54,6 +55,7 @@ const {
 const reminderSyncLog = require('./reminder-sync-log.cjs');
 const notificationActions = require('./notification-actions.cjs');
 const windowsShell = require('./windows-shell.cjs');
+const { createDiagnosticsLog, buildDiagnosticsBundle } = require('./diagnostics-log.cjs');
 const updater = require('./updater.cjs');
 const updateHistory = require('./update-history.cjs');
 const speechCaps = require('./speech-caps.cjs');
@@ -63,6 +65,7 @@ const {
   loadSettings: loadDesktopSettingsFile,
   saveSettings: saveDesktopSettingsFile,
 } = require('./desktop-settings.cjs');
+const helloConsent = require('./hello-consent.cjs');
 
 const APP_ID = 'com.healthengine.app';
 const APP_NAME = 'Health Engine';
@@ -79,6 +82,33 @@ const REMINDER_SYNC_DEBOUNCE_MS = 250;
 const ROLLBACK_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const ROLLBACK_HOLD_FILE = 'update-rollback-hold.json';
 const REMINDER_FAILURE_NOTIFY_THRESHOLD = 3;
+// Глобальный хоткей Quick Capture (W5-22): регистрируется main-процессом
+// только при включённой настройке quickCaptureHotkey (desktop-settings.json).
+const QUICK_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+Space';
+// Allowlist команд нативного меню/трея → renderer (`he:desktop-command`, W5-25).
+const DESKTOP_COMMAND_IDS = new Set(['new-tab', 'close-tab', 'reopen-tab', 'split-toggle', 'quick-capture', 'palette']);
+// Мультиокно (W5-52): вторичные окна открывают разрешённый маршрут вкладки.
+const MAX_CONTENT_WINDOWS = 5;
+const WINDOW_ROUTE_TABS = new Set([
+  'home',
+  'training',
+  'nutrition',
+  'labs',
+  'risks',
+  'pharma',
+  'support',
+  'profile',
+  'notes',
+  'calendar',
+  'journal',
+  'coach',
+  'articles',
+  'marketplace',
+  'health',
+  'start',
+]);
+const WINDOW_ROUTE_SUBTAB_MAX = 120;
+const WINDOW_ROUTE_TITLE_MAX = 80;
 // Синтетические id для «Отложить 10 мин»: 2e9..2^31-1 (не пересекаются с id
 // напоминаний приложения 4xxx/6xxxxx/7xxxxx).
 const SNOOZE_ID_BASE = 2000000000;
@@ -177,6 +207,8 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 let mainWindow = null;
+// Открытые вторичные окна-контент (W5-52); закрываются при реальном выходе.
+const contentWindows = new Set();
 let tray = null;
 let desktopSettings = null;
 let isQuitting = false;
@@ -206,6 +238,7 @@ let lastReminderSyncOk = null;
 let remindersRestored = false;
 let speechCapsPromise = null;
 let pendingDeepLink = null;
+let quickCaptureShortcutRegistered = false;
 // Готовность renderer к приёму he:deep-link. webContents.isLoading() после
 // перезагрузки страницы (reload) может остаться true — поэтому ведём
 // собственный флаг по did-start-loading / did-finish-load.
@@ -533,10 +566,174 @@ function createTray() {
 }
 
 function updateDesktopSettings(patch) {
-  desktopSettings = saveDesktopSettingsFile(desktopSettingsPath(), patch && typeof patch === 'object' ? patch : {});
+  const safePatch = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
+  desktopSettings = saveDesktopSettingsFile(desktopSettingsPath(), safePatch);
+  if (typeof safePatch.quickCaptureHotkey === 'boolean') {
+    const want = safePatch.quickCaptureHotkey === true;
+    if (!applyQuickCaptureShortcut(want) && want) {
+      // Сочетание занято/недоступно в ОС — не сохраняем настройку включённой.
+      desktopSettings = saveDesktopSettingsFile(desktopSettingsPath(), { quickCaptureHotkey: false });
+    }
+  }
   applyLoginItemSettings(desktopSettings);
   rebuildTrayMenu();
   return desktopSettings;
+}
+
+/** Включить/выключить глобальный хоткей Quick Capture; true — целевое состояние достигнуто. */
+function applyQuickCaptureShortcut(enabled) {
+  const want = enabled === true;
+  if (!want) {
+    try {
+      if (globalShortcut.isRegistered(QUICK_CAPTURE_SHORTCUT)) globalShortcut.unregister(QUICK_CAPTURE_SHORTCUT);
+    } catch {
+      /* ignore */
+    }
+    quickCaptureShortcutRegistered = false;
+    return true;
+  }
+  if (quickCaptureShortcutRegistered) return true;
+  try {
+    const registered = globalShortcut.register(QUICK_CAPTURE_SHORTCUT, () => {
+      focusMainWindow();
+      sendDesktopCommand('quick-capture');
+    });
+    quickCaptureShortcutRegistered = registered === true;
+    return quickCaptureShortcutRegistered;
+  } catch {
+    quickCaptureShortcutRegistered = false;
+    return false;
+  }
+}
+
+/** IPC `he:set-global-shortcut`: регистрирует хоткей и возвращает фактическое состояние. */
+function setQuickCaptureHotkey(enabled) {
+  const want = enabled === true;
+  const next = updateDesktopSettings({ quickCaptureHotkey: want });
+  const actual = next && next.quickCaptureHotkey === true && quickCaptureShortcutRegistered === true;
+  return { ok: want ? actual : actual === false, enabled: actual };
+}
+
+/* ------------------------------------------------------------------ */
+/* Панель задач Windows: thumbar-кнопки и overlay-значок (W5-50)       */
+/* ------------------------------------------------------------------ */
+
+const TASKBAR_ICON_SIZE = 16;
+const TASKBAR_DEEP_LINK_TARGETS = new Set(['training_run', 'nutrition_add', 'notes']);
+let lastTaskbarIntegrationKey = '';
+
+/** Текущий язык оболочки (ru/en) для подписей Windows-элементов. */
+function currentUiLocale() {
+  const locale = String(app.getLocale() || '').toLowerCase();
+  if (!locale) return 'ru';
+  return locale.startsWith('ru') ? 'ru' : 'en';
+}
+
+/** Иконка 16×16 из иконки приложения для thumbar/overlay; null — иконки нет. */
+function taskbarIcon() {
+  try {
+    const source = iconPath();
+    if (!source) return null;
+    const image = nativeImage.createFromPath(source);
+    if (image.isEmpty()) return null;
+    const resized = image.resize({ width: TASKBAR_ICON_SIZE, height: TASKBAR_ICON_SIZE });
+    return resized.isEmpty() ? image : resized;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Клик по кнопке панели задач: «Быстрый ввод» — команда renderer'а
+ * (`he:desktop-command`), остальные цели — обычный deep link `healthengine://`
+ * через существующий разбор/доставку. Свёрнутое/скрытое окно восстанавливает
+ * focusMainWindow / handleDeepLinkUrl.
+ */
+function onTaskbarAction(target) {
+  const action = typeof target === 'string' ? target.trim() : '';
+  if (action === 'quick') {
+    focusMainWindow();
+    sendDesktopCommand('quick-capture');
+    return;
+  }
+  if (TASKBAR_DEEP_LINK_TARGETS.has(action)) {
+    handleDeepLinkUrl(`healthengine://open?target=${action}`, 'taskbar');
+  }
+}
+
+/**
+ * Применяет интеграцию с панелью задач Windows: ≤ 4 кнопки thumbar и
+ * overlay-значок «обновление готово»/«ошибка обновления» (в остальных фазах
+ * значок снимается). Повторный вызов с тем же окном/локалью/фазой — no-op.
+ */
+function updateTaskbarIntegration(win, status) {
+  const targetWindow = win;
+  if (!targetWindow || (typeof targetWindow.isDestroyed === 'function' && targetWindow.isDestroyed())) return false;
+  const locale = currentUiLocale();
+  const updateReady = Boolean(status && status.phase === 'ready');
+  const updateError = Boolean(status && status.phase === 'error');
+  const winId = typeof targetWindow.id === 'number' ? targetWindow.id : 0;
+  const key = `${winId}:${locale}:${updateReady ? 'ready' : updateError ? 'error' : 'none'}`;
+  if (key === lastTaskbarIntegrationKey) return true;
+
+  const icon = taskbarIcon();
+  const thumbarOk = windowsShell.applyThumbarButtons(targetWindow, {
+    icon,
+    locale,
+    onClick: (target) => onTaskbarAction(target),
+  });
+  const overlayState = { updateReady, updateError, locale };
+  const descriptor = windowsShell.overlayDescriptorForState(overlayState);
+  const overlayIcons = {};
+  if (descriptor.key) overlayIcons[descriptor.key] = icon;
+  const overlayOk = windowsShell.applyOverlayIcon(targetWindow, overlayState, overlayIcons);
+  // На win32 не кэшируем неудачное применение thumbar (окно могло быть ещё не
+  // готово): следующий вызов (did-finish-load/смена статуса) повторит попытку.
+  if (process.platform !== 'win32' || thumbarOk) lastTaskbarIntegrationKey = key;
+  return thumbarOk || overlayOk;
+}
+
+/* ------------------------------------------------------------------ */
+/* Локальная диагностика Windows: JSONL-журнал и экспорт (W5-53)       */
+/* ------------------------------------------------------------------ */
+
+let diagnosticsLog = null;
+
+function diagnosticsDir() {
+  try {
+    return path.join(app.getPath('userData'), 'diagnostics');
+  } catch {
+    return '';
+  }
+}
+
+/** URL webContents без исключений (уничтоженный renderer/окно). */
+function safeWebContentsUrl(wc) {
+  try {
+    if (!wc || (typeof wc.isDestroyed === 'function' && wc.isDestroyed())) return '';
+    return typeof wc.getURL === 'function' ? String(wc.getURL() || '') : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Ленивая запись события в userData/diagnostics/app-YYYYMMDD.jsonl (после
+ * app.ready). Ошибки ФС/инициализации не влияют на приложение; санитизация
+ * секретов и лимиты — внутри diagnostics-log.cjs.
+ */
+function diagLog(event, data) {
+  try {
+    if (!app.isReady()) return false;
+    if (!diagnosticsLog) {
+      const dir = diagnosticsDir();
+      if (!dir) return false;
+      diagnosticsLog = createDiagnosticsLog({ dir, now: () => Date.now() });
+    }
+    return diagnosticsLog.log(event, data) === true;
+  } catch {
+    return false;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -832,6 +1029,7 @@ function setUpdateStatus(patch) {
     windowsShell.applyTaskbarProgress(mainWindow, updateStatus);
   }
   sendUpdateStatus();
+  updateTaskbarIntegration(mainWindow, updateStatus);
   return updateStatus;
 }
 
@@ -876,6 +1074,11 @@ function emitUpdateStatus(patch) {
 
 function updateErrorStatus(errorCode, error, latestVersion) {
   updateInstaller = null;
+  diagLog('update-error', {
+    errorCode: errorCode || 'unknown',
+    error: cleanText(error, 400),
+    latestVersion: latestVersion !== undefined ? String(latestVersion) : '',
+  });
   const next = emitUpdateStatus({
     phase: 'error',
     errorCode: errorCode || 'unknown',
@@ -1118,6 +1321,7 @@ async function runUpdateCheck(options = {}) {
       currentVersion: app.getVersion(),
       fetchImpl: updateFetchImpl,
       allowLoopback: allowLoopbackUpdates(),
+      includePrerelease: getDesktopSettings().betaChannel === true,
     });
     if (!feed.ok) {
       if (manual) {
@@ -1815,6 +2019,15 @@ function recordReminderSyncResult(result) {
     if (!status.ok || lastReminderSyncOk === false) {
       reminderSyncLog.appendSyncLog(dir, status);
     }
+    if (!status.ok) {
+      diagLog('reminder-sync-error', {
+        error: cleanText(status.error, 400),
+        expected: status.expected,
+        registered: status.registered,
+        missing: status.missing,
+        skipped: status.skipped === true,
+      });
+    }
     lastReminderSyncOk = status.ok;
     return status;
   } catch {
@@ -2213,6 +2426,25 @@ async function recognizeSpeechWav(payload) {
 /* Deep links: healthengine://open?target=…                            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Команда оболочке из нативного меню/трея/глобального хоткея (W5-25):
+ * только id из allowlist `DESKTOP_COMMAND_IDS`; renderer выполняет действие
+ * (вкладки/сплит/Quick Capture/палитра). Без фокуса и без дублей клавиш —
+ * акселераторы остаются за renderer'ом.
+ */
+function sendDesktopCommand(id) {
+  if (typeof id !== 'string' || !DESKTOP_COMMAND_IDS.has(id)) return false;
+  try {
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('he:desktop-command', id);
+      return true;
+    }
+  } catch {
+    /* окно закрывается */
+  }
+  return false;
+}
+
 function sendDeepLink(launch) {
   try {
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed() && desktopRendererReady) {
@@ -2235,8 +2467,13 @@ function dispatchDeepLink(launch) {
   return true;
 }
 
-function handleDeepLinkUrl(rawUrl) {
+function handleDeepLinkUrl(rawUrl, source = 'url') {
   const launch = parseDeepLinkUrl(rawUrl);
+  diagLog('deep-link', {
+    ok: Boolean(launch),
+    target: launch ? launch.target : '',
+    source,
+  });
   if (!launch) return false;
   dispatchDeepLink(launch);
   focusMainWindow();
@@ -2274,6 +2511,7 @@ function appInfo() {
 
 const TITLEBAR_THEMES = new Set(['dark', 'light', 'amoled']);
 let currentTitleBarTheme = 'dark';
+const UI_ZOOM_PERCENTS = new Set([100, 110, 125, 150]);
 
 const FIND_IN_PAGE_ACTIONS = new Set(['clearSelection', 'keepSelection', 'activateSelection']);
 const FIND_IN_PAGE_TEXT_MAX = 200;
@@ -2307,12 +2545,31 @@ function applyTitleBarTheme(rawTheme) {
   try {
     if (mainWindow && !mainWindow.isDestroyed() && typeof mainWindow.setTitleBarOverlay === 'function') {
       mainWindow.setTitleBarOverlay(windowsShell.titleBarOverlayForTheme(theme));
+      updateTaskbarIntegration(mainWindow, updateStatus);
       return true;
     }
   } catch {
     /* старые версии Electron/не-Windows — просто нет overlay */
   }
   return false;
+}
+
+/** IPC диагностики принимаем только из окна приложения (app://healthengine.local). */
+function isTrustedIpcSender(event) {
+  try {
+    const sender = event && event.sender;
+    if (!sender || (typeof sender.isDestroyed === 'function' && sender.isDestroyed())) return false;
+    let url = '';
+    try {
+      if (event.senderFrame && typeof event.senderFrame.url === 'string') url = event.senderFrame.url;
+    } catch {
+      /* frame мог быть уже уничтожен */
+    }
+    if (!url && typeof sender.getURL === 'function') url = sender.getURL();
+    return isAppOriginUrl(url);
+  } catch {
+    return false;
+  }
 }
 
 function registerIpc() {
@@ -2403,10 +2660,43 @@ function registerIpc() {
 
   ipcMain.handle('he:get-desktop-settings', () => getDesktopSettings());
   ipcMain.handle('he:set-desktop-settings', (_event, patch) => updateDesktopSettings(patch));
+  // Глобальный хоткей Quick Capture: регистрация в ОС + персистентность
+  // quickCaptureHotkey в desktop-settings.json; ответ — фактическое состояние.
+  ipcMain.handle('he:set-global-shortcut', (_event, enabled) => setQuickCaptureHotkey(enabled === true));
   ipcMain.handle('he:set-wake-lock', (_event, payload) => setWakeLock(payload?.active === true));
   ipcMain.handle('he:set-titlebar-theme', (_event, payload) => {
     const theme = payload && typeof payload === 'object' ? String(payload.theme || '') : '';
     return applyTitleBarTheme(theme);
+  });
+  // Масштаб интерфейса окна: только 100/110/125/150%, остальное — отказ.
+  ipcMain.handle('he:set-ui-zoom', (event, percent) => {
+    if (typeof percent !== 'number' || !UI_ZOOM_PERCENTS.has(percent)) return { ok: false };
+    try {
+      const sender = event && event.sender;
+      if (!sender || (typeof sender.isDestroyed === 'function' && sender.isDestroyed())) return { ok: false };
+      sender.setZoomFactor(percent / 100);
+      return { ok: true, percent };
+    } catch {
+      return { ok: false };
+    }
+  });
+
+  // Мультиокно (W5-52): открыть маршрут вкладки в отдельном окне. Только
+  // доверенный renderer (app://), строгий белый список и лимит окон.
+  ipcMain.handle('he:open-new-window', (event, route) => {
+    if (!isTrustedIpcSender(event)) return { ok: false, error: 'forbidden' };
+    const normalized = normalizeContentWindowRoute(route);
+    if (!normalized) return { ok: false, error: 'invalid-route' };
+    for (const win of Array.from(contentWindows)) {
+      if (!win || (typeof win.isDestroyed === 'function' && win.isDestroyed())) contentWindows.delete(win);
+    }
+    if (contentWindows.size >= MAX_CONTENT_WINDOWS) return { ok: false, error: 'limit' };
+    try {
+      const win = openContentWindow(normalized);
+      return win ? { ok: true } : { ok: false, error: 'open-failed' };
+    } catch (error) {
+      return { ok: false, error: String(error?.message || error) };
+    }
   });
 
   ipcMain.handle('he:print-html', async (_event, payload) => {
@@ -2487,6 +2777,47 @@ function registerIpc() {
     } catch {
       return false;
     }
+  });
+
+  // Локальная диагностика (W5-53): текст бандла JSONL-журналов и открытие
+  // папки userData/diagnostics в проводнике. Сети нет; только origin приложения.
+  ipcMain.handle('he:diag-bundle', (event) => {
+    if (!isTrustedIpcSender(event)) return { ok: false, error: 'forbidden' };
+    try {
+      const dir = diagnosticsDir();
+      return {
+        ok: true,
+        text: buildDiagnosticsBundle(dir, { appVersion: app.getVersion(), platform: process.platform }),
+        dir,
+      };
+    } catch (error) {
+      return { ok: false, error: String(error?.message || error) };
+    }
+  });
+  ipcMain.handle('he:diag-open-folder', async (event) => {
+    if (!isTrustedIpcSender(event)) return { ok: false, error: 'forbidden' };
+    try {
+      const dir = diagnosticsDir();
+      fs.mkdirSync(dir, { recursive: true });
+      const err = await shell.openPath(dir);
+      return { ok: !err, error: err || '' };
+    } catch (error) {
+      return { ok: false, error: String(error?.message || error) };
+    }
+  });
+
+  // Нативный Windows Hello (WinRT UserConsentVerifier, W5-51): доступность и
+  // подтверждение личности. Только из окна приложения (app://); PIN и WebAuthn
+  // остаются, Hello — дополнительный фактор и не шифрует IndexedDB.
+  ipcMain.handle('he:hello-availability', async (event) => {
+    if (!isTrustedIpcSender(event)) return { status: 'unknown', ok: false };
+    const r = await helloConsent.runHelloAvailability();
+    return { status: r.status, ok: r.ok };
+  });
+  ipcMain.handle('he:hello-verify', async (event, reason) => {
+    if (!isTrustedIpcSender(event)) return { status: 'unknown', ok: false };
+    const r = await helloConsent.runHelloVerify(typeof reason === 'string' ? reason : '');
+    return { status: r.status, ok: r.ok };
   });
 
   ipcMain.handle('he:get-update-state', () => publicUpdateStatus());
@@ -2666,6 +2997,37 @@ function buildMenu() {
       ],
     },
     {
+      label: t('Вкладки', 'Tabs'),
+      submenu: [
+        {
+          label: t('Новая вкладка', 'New tab'),
+          click: () => sendDesktopCommand('new-tab'),
+        },
+        {
+          label: t('Закрыть вкладку', 'Close tab'),
+          click: () => sendDesktopCommand('close-tab'),
+        },
+        {
+          label: t('Вернуть закрытую вкладку', 'Reopen closed tab'),
+          click: () => sendDesktopCommand('reopen-tab'),
+        },
+        { type: 'separator' },
+        {
+          label: t('Разделить / закрыть сплит', 'Toggle split'),
+          click: () => sendDesktopCommand('split-toggle'),
+        },
+        { type: 'separator' },
+        {
+          label: t('Быстрый ввод', 'Quick capture'),
+          click: () => sendDesktopCommand('quick-capture'),
+        },
+        {
+          label: t('Поиск и команды', 'Search and commands'),
+          click: () => sendDesktopCommand('palette'),
+        },
+      ],
+    },
+    {
       label: t('Справка', 'Help'),
       submenu: [
         {
@@ -2794,6 +3156,111 @@ function configureSession() {
   });
 }
 
+/**
+ * Валидация маршрута вкладки для вторичного окна (W5-52): tab — только из
+ * белого списка разделов рабочего пространства, subTab ≤ 120, title ≤ 80.
+ * Любое нарушение → null (`invalid-route`).
+ */
+function normalizeContentWindowRoute(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const tab = typeof raw.tab === 'string' ? raw.tab : '';
+  if (!WINDOW_ROUTE_TABS.has(tab)) return null;
+  let subTab = null;
+  if (raw.subTab !== undefined && raw.subTab !== null) {
+    if (typeof raw.subTab !== 'string' || raw.subTab.length > WINDOW_ROUTE_SUBTAB_MAX) return null;
+    subTab = raw.subTab;
+  }
+  let title = '';
+  if (raw.title !== undefined && raw.title !== null) {
+    if (typeof raw.title !== 'string' || raw.title.length > WINDOW_ROUTE_TITLE_MAX) return null;
+    title = raw.title;
+  }
+  return { tab, subTab, title };
+}
+
+/**
+ * Вторичное окно с тем же web-билдом и preload (W5-52). Маршрут отдаётся
+ * renderer'у событием `he:window-route` после загрузки; окно учитывается в
+ * реестре `contentWindows`, чтобы лимит и закрытие при выходе работали.
+ */
+function openContentWindow(route) {
+  const win = new BrowserWindow({
+    width: 1100,
+    height: 760,
+    minWidth: 720,
+    minHeight: 540,
+    show: false,
+    backgroundColor: '#080d16',
+    icon: iconPath(),
+    title: (route && route.title) || APP_NAME,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: false,
+      backgroundThrottling: false,
+    },
+  });
+  contentWindows.add(win);
+  const payload = {
+    tab: route.tab,
+    subTab: route.subTab === undefined ? null : route.subTab,
+    ...(route.title ? { title: route.title } : {}),
+  };
+  win.once('ready-to-show', () => {
+    if (!win.isDestroyed()) win.show();
+  });
+  win.webContents.on('did-finish-load', () => {
+    try {
+      if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+        win.webContents.send('he:window-route', payload);
+      }
+    } catch {
+      /* окно закрывается */
+    }
+  });
+  win.on('closed', () => {
+    contentWindows.delete(win);
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    const target = String(url || '');
+    if (target === '' || target === 'about:blank' || isAppOriginUrl(target)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 900,
+          height: 800,
+          backgroundColor: '#0a1628',
+          autoHideMenuBar: true,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            webSecurity: true,
+          },
+        },
+      };
+    }
+    openExternalSafe(target);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    if (typeof url !== 'string' || !isAppOriginUrl(url)) {
+      event.preventDefault();
+      openExternalSafe(url);
+    }
+  });
+  win.webContents.on('will-attach-webview', (event) => event.preventDefault());
+  win.loadURL(`${APP_ORIGIN}/index.html`).catch((error) => {
+    console.error('[desktop] failed to load content window:', error);
+    diagLog('app-load-error', { error: String(error?.message || error) });
+  });
+  return win;
+}
+
 function createWindow() {
   const state = loadWindowState();
   mainWindow = new BrowserWindow({
@@ -2856,6 +3323,9 @@ function createWindow() {
   wc.on('destroyed', () => {
     resetWakeLockState();
   });
+  mainWindow.on('unresponsive', () => {
+    diagLog('unresponsive', { url: safeWebContentsUrl(wc) });
+  });
   const notifyWindowVisibility = (state) => {
     try {
       if (!wc.isDestroyed()) wc.send('he:window-visibility', state);
@@ -2913,6 +3383,9 @@ function createWindow() {
   const markRendererReady = () => {
     desktopRendererReady = true;
     if (pendingDeepLink) sendDeepLink(pendingDeepLink);
+    // Thumbar/overlay могли не примениться до готовности окна — повторяем
+    // (идемпотентно: updateTaskbarIntegration кэширует ключ состояния).
+    updateTaskbarIntegration(mainWindow, updateStatus);
   };
   wc.on('did-start-loading', () => {
     desktopRendererReady = false;
@@ -2921,8 +3394,10 @@ function createWindow() {
   wc.on('did-finish-load', markRendererReady);
   wc.on('did-stop-loading', markRendererReady);
 
+  updateTaskbarIntegration(mainWindow, updateStatus);
   mainWindow.loadURL(`${APP_ORIGIN}/index.html`).catch((error) => {
     console.error('[desktop] failed to load app:', error);
+    diagLog('app-load-error', { error: String(error?.message || error) });
   });
 }
 
@@ -2940,11 +3415,48 @@ if (!gotLock) {
       return;
     }
     const deepLink = parseDeepLinkArg(commandLine);
-    if (deepLink && handleDeepLinkUrl(deepLink)) return;
+    if (deepLink && handleDeepLinkUrl(deepLink, 'second-instance')) return;
     focusMainWindow();
+  });
+  // Диагностика падений процессов Electron/WinRT (W5-53): пишем только
+  // причину/код/URL без пользовательских данных; см. diagnostics-log.cjs.
+  app.on('render-process-gone', (_event, webContents, details) => {
+    const exitCode = Number(details?.exitCode);
+    diagLog('render-process-gone', {
+      reason: details?.reason || '',
+      exitCode: Number.isFinite(exitCode) ? exitCode : 0,
+      url: safeWebContentsUrl(webContents),
+    });
+  });
+  app.on('child-process-gone', (_event, details) => {
+    const exitCode = Number(details?.exitCode);
+    diagLog('child-process-gone', {
+      type: details?.type || '',
+      reason: details?.reason || '',
+      exitCode: Number.isFinite(exitCode) ? exitCode : 0,
+      serviceName: details?.serviceName || '',
+      name: details?.name || '',
+    });
+  });
+  app.on('will-quit', () => {
+    try {
+      globalShortcut.unregisterAll();
+    } catch {
+      /* ignore */
+    }
+    quickCaptureShortcutRegistered = false;
   });
   app.on('before-quit', () => {
     isQuitting = true;
+    // Мультиокно (W5-52): при реальном выходе закрываем и вторичные окна
+    // (свёрнутое в трей главное окно выход не инициирует — isQuitting=false).
+    for (const win of Array.from(contentWindows)) {
+      try {
+        if (win && !win.isDestroyed()) win.close();
+      } catch {
+        /* окно уже закрывается */
+      }
+    }
     if (updateSpawned) return;
     if (updateInstaller && updateStatus && updateStatus.phase === 'ready' && !updateDryRun()) {
       try {
@@ -3004,9 +3516,15 @@ if (!gotLock) {
     buildMenu();
     desktopSettings = loadDesktopSettingsFile(desktopSettingsPath());
     applyLoginItemSettings(desktopSettings);
+    if (desktopSettings.quickCaptureHotkey === true) applyQuickCaptureShortcut(true);
     registerDeepLinkProtocol();
     if (deepLinkArg) {
       const launch = parseDeepLinkUrl(deepLinkArg);
+      diagLog('deep-link', {
+        ok: Boolean(launch),
+        target: launch ? launch.target : '',
+        source: 'startup',
+      });
       if (launch) pendingDeepLink = launch;
     }
     createTray();
@@ -3044,6 +3562,7 @@ if (!gotLock) {
       .then(() => {
         sendUpdateStatus();
         rebuildTrayMenu();
+        updateTaskbarIntegration(mainWindow, updateStatus);
       })
       .catch(() => {
         /* состояние обновления останется idle — следующая проверка повторит */

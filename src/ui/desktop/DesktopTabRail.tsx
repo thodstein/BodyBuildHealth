@@ -14,6 +14,11 @@ import { pick, useLocale } from '../../data/interactions-labels';
 import type { WorkspacePaneId, WorkspaceRoute, WorkspaceSection, WorkspaceTab } from '../../core/desktop-workspace';
 import { sectionLabel } from '../../core/desktop-workspace';
 import { DesktopIcon, type DesktopIconName } from './DesktopIcons';
+import { DesktopTabPreview } from './DesktopTabPreview';
+
+const TAB_DRAG_MIME = 'application/x-he-tab';
+const PREVIEW_DELAY_MS = 300;
+const SCROLL_STEP_PX = 200;
 
 export type DesktopTabReorderPosition = 'before' | 'after';
 
@@ -54,6 +59,8 @@ export interface DesktopTabRailProps {
   /** Добавить/убрать маршрут вкладки в избранное (★). */
   isFavorite?: (tab: WorkspaceTab) => boolean;
   onToggleFavorite?: (tabId: string) => void;
+  /** Открыть вкладку в отдельном окне (мультиокно Windows, W5-52). */
+  onOpenNewWindow?: (tabId: string) => void;
 }
 
 const SECTION_ICON: Record<WorkspaceSection, DesktopIconName> = {
@@ -193,6 +200,7 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
   onReopenClosed,
   isFavorite,
   onToggleFavorite,
+  onOpenNewWindow,
 }) => {
   const locale = useLocale();
   const ru = locale !== 'en';
@@ -202,6 +210,53 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ tabId: string; position: DesktopTabReorderPosition } | null>(null);
+  const [preview, setPreview] = useState<{ tabId: string; x: number; y: number } | null>(null);
+  const [scrollState, setScrollState] = useState<{ left: boolean; right: boolean }>({ left: false, right: false });
+  const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearPreviewTimer = useCallback(() => {
+    if (previewTimerRef.current !== null) {
+      clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+  }, []);
+
+  const hidePreview = useCallback(() => {
+    clearPreviewTimer();
+    setPreview((prev) => (prev ? null : prev));
+  }, [clearPreviewTimer]);
+
+  const schedulePreview = useCallback(
+    (tabId: string, element: HTMLElement | null) => {
+      clearPreviewTimer();
+      previewTimerRef.current = setTimeout(() => {
+        previewTimerRef.current = null;
+        if (!element) return;
+        let rect = { left: 8, top: 8, bottom: 40 } as Pick<DOMRect, 'left' | 'top' | 'bottom'>;
+        try {
+          rect = element.getBoundingClientRect();
+        } catch {
+          /* геометрия недоступна — остаётся позиция по умолчанию */
+        }
+        const viewportW = typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280;
+        const viewportH = typeof window !== 'undefined' ? window.innerHeight || 800 : 800;
+        const x = Math.max(8, Math.min(rect.left, Math.max(8, viewportW - 276)));
+        const y = rect.bottom + 6 > viewportH - 120 ? Math.max(8, rect.top - 96) : rect.bottom + 6;
+        setPreview({ tabId, x, y });
+      }, PREVIEW_DELAY_MS);
+    },
+    [clearPreviewTimer],
+  );
+
+  useEffect(
+    () => () => {
+      if (previewTimerRef.current !== null) {
+        clearTimeout(previewTimerRef.current);
+        previewTimerRef.current = null;
+      }
+    },
+    [],
+  );
 
   const railLabel = pick(locale, 'Вкладки', 'Tabs');
   const newTabLabel = pick(locale, 'Новая вкладка', 'New tab');
@@ -209,6 +264,17 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
   const splitOffLabel = pick(locale, 'Разделить панели', 'Split panes');
   const overflowLabel = pick(locale, 'Все вкладки и действия', 'All tabs and actions');
   const closeLabelBase = pick(locale, 'Закрыть вкладку', 'Close tab');
+
+  const updateScrollState = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      setScrollState((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      return;
+    }
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setScrollState((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }, []);
 
   // Активная вкладка всегда в зоне видимости ленты.
   useEffect(() => {
@@ -257,6 +323,53 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
     });
     prevRectsRef.current = next;
   }, [flipKey]);
+
+  // Стрелки прокрутки ленты: видны только при переполнении в эту сторону.
+  useEffect(() => {
+    updateScrollState();
+    const el = scrollRef.current;
+    let observer: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      try {
+        observer = new ResizeObserver(() => updateScrollState());
+        observer.observe(el);
+      } catch {
+        observer = null;
+      }
+    }
+    window.addEventListener('resize', updateScrollState);
+    return () => {
+      window.removeEventListener('resize', updateScrollState);
+      try {
+        observer?.disconnect();
+      } catch {
+        /* observer уже недоступен */
+      }
+    };
+  }, [updateScrollState, tabs.length, flipKey]);
+
+  const scrollRailBy = useCallback(
+    (delta: number) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      hidePreview();
+      try {
+        if (typeof el.scrollBy === 'function') {
+          el.scrollBy({ left: delta, behavior: shouldReduceMotion() ? 'auto' : 'smooth' });
+        } else {
+          el.scrollLeft += delta;
+        }
+      } catch {
+        try {
+          el.scrollLeft += delta;
+        } catch {
+          /* прокрутка недоступна */
+        }
+      }
+      updateScrollState();
+    },
+    [hidePreview, updateScrollState],
+  );
 
   // Закрытие меню по клику вне и по Esc.
   useEffect(() => {
@@ -372,6 +485,13 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
         onSelect: () => onDuplicateTab(tab.id),
       });
     }
+    if (onOpenNewWindow) {
+      items.push({
+        id: 'open-new-window',
+        label: pick(locale, 'Открыть в новом окне', 'Open in new window'),
+        onSelect: () => onOpenNewWindow(tab.id),
+      });
+    }
     items.push({
       id: 'close',
       label: pick(locale, 'Закрыть', 'Close'),
@@ -427,6 +547,7 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
     tabPane,
     isFavorite,
     onToggleFavorite,
+    onOpenNewWindow,
   ]);
 
   const runMenuItem = (item: MenuItem) => {
@@ -485,10 +606,13 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
   };
 
   const handleDragStart = (event: React.DragEvent<HTMLDivElement>, tabId: string) => {
+    hidePreview();
+    setMenu(null);
     setDragId(tabId);
     try {
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('text/plain', tabId);
+      event.dataTransfer.setData(TAB_DRAG_MIME, tabId);
     } catch {
       /* drag-data недоступен — перестановка всё равно сработает по state */
     }
@@ -520,14 +644,39 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
     setDropTarget(null);
   };
 
+  const previewTab = preview ? (tabs.find((tab) => tab.id === preview.tabId) ?? null) : null;
+  const previewSubtitle = previewTab
+    ? (() => {
+        const sectionText = sectionLabel(previewTab.route.tab, locale === 'en' ? 'en' : 'ru');
+        const sub = routeSubLabel(previewTab.route, locale === 'en' ? 'en' : 'ru');
+        if (sub) return sub;
+        return previewTab.title && previewTab.title !== sectionText ? previewTab.title : undefined;
+      })()
+    : undefined;
+
   return (
     <div className={'d-tab-rail' + (splitEnabled ? ' is-split' : '')} data-desktop="tab-rail" data-pane={pane}>
+      <button
+        type="button"
+        className="d-tab-scroll-btn d-tab-scroll-left"
+        data-act="scroll-left"
+        hidden={!scrollState.left}
+        aria-label={pick(locale, 'Прокрутить вкладки влево', 'Scroll tabs left')}
+        title={pick(locale, 'Прокрутить вкладки влево', 'Scroll tabs left')}
+        onClick={() => scrollRailBy(-SCROLL_STEP_PX)}
+      >
+        <DesktopIcon name="back" size={14} />
+      </button>
       <div
         className="d-tab-rail-scroll"
         ref={scrollRef}
         role="tablist"
         aria-label={railLabel}
         aria-orientation="horizontal"
+        onScroll={() => {
+          updateScrollState();
+          hidePreview();
+        }}
         onDoubleClick={(event) => {
           if (event.target === event.currentTarget || event.target === scrollRef.current) onNewTab();
         }}
@@ -578,7 +727,14 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
               tabIndex={active ? 0 : -1}
               title={subtitle}
               draggable
-              onClick={() => onActivate(tab.id)}
+              onClick={() => {
+                hidePreview();
+                onActivate(tab.id);
+              }}
+              onMouseEnter={(event) => schedulePreview(tab.id, event.currentTarget)}
+              onMouseLeave={hidePreview}
+              onFocus={(event) => schedulePreview(tab.id, event.currentTarget)}
+              onBlur={hidePreview}
               onAuxClick={(event) => {
                 if (event.button === 1 && tab.closable && !isHome) {
                   event.preventDefault();
@@ -588,6 +744,7 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
               onKeyDown={(event) => handleTabKeyDown(event, tab, index)}
               onContextMenu={(event) => {
                 event.preventDefault();
+                hidePreview();
                 openMenuAt(event.clientX, event.clientY, tab.id, 'tab');
               }}
               onDragStart={(event) => handleDragStart(event, tab.id)}
@@ -617,6 +774,17 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
           );
         })}
       </div>
+      <button
+        type="button"
+        className="d-tab-scroll-btn d-tab-scroll-right"
+        data-act="scroll-right"
+        hidden={!scrollState.right}
+        aria-label={pick(locale, 'Прокрутить вкладки вправо', 'Scroll tabs right')}
+        title={pick(locale, 'Прокрутить вкладки вправо', 'Scroll tabs right')}
+        onClick={() => scrollRailBy(SCROLL_STEP_PX)}
+      >
+        <DesktopIcon name="forward" size={14} />
+      </button>
 
       <div className="d-tab-rail-actions">
         <button
@@ -649,6 +817,7 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
           aria-expanded={menu?.mode === 'overflow'}
           title={overflowLabel}
           onClick={(event) => {
+            hidePreview();
             const rect = event.currentTarget.getBoundingClientRect();
             openMenuAt(rect.right - 224, rect.bottom + 4, activeTabId, 'overflow');
           }}
@@ -656,6 +825,21 @@ export const DesktopTabRail: React.FC<DesktopTabRailProps> = ({
           <DesktopIcon name="chevronDown" size={15} />
         </button>
       </div>
+
+      {preview && previewTab ? (
+        <DesktopTabPreview
+          tab={{
+            id: previewTab.id,
+            title: previewTab.title,
+            subtitle: previewSubtitle,
+            section: previewTab.route.tab,
+            pinned: previewTab.pinned,
+            preview: previewTab.preview,
+            dirty: previewTab.dirty,
+          }}
+          style={{ left: preview.x, top: preview.y }}
+        />
+      ) : null}
 
       {menu ? (
         <div

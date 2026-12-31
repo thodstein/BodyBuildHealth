@@ -5,6 +5,12 @@
  * `window.heDesktop`; здесь — единая безопасная обёртка. На web/Telegram/APK
  * моста нет: функции возвращают null/false, ничего не бросают наружу.
  */
+import {
+  normalizeDesktopNoteId,
+  normalizeDesktopReminderId,
+  normalizeDesktopWorkspaceId,
+  sanitizeDesktopQuickText,
+} from './desktop-deep-link-target';
 
 export interface DesktopInfo {
   version: string;
@@ -28,6 +34,27 @@ export interface DesktopFileResult {
 export interface DesktopPrintResult {
   printed: boolean;
   canceled?: boolean;
+  error?: string;
+}
+
+/** Маршрут вкладки для вторичного окна Windows-версии (мультиокно, W5-52). */
+export interface DesktopWindowRoute {
+  tab: string;
+  subTab: string | null;
+  title?: string;
+}
+
+/** Диагностический бандл локальных журналов Windows (userData/diagnostics). */
+export interface DesktopDiagnosticsBundle {
+  ok: boolean;
+  text?: string;
+  dir?: string;
+  error?: string;
+}
+
+/** Результат открытия папки диагностики в проводнике Windows. */
+export interface DesktopDiagnosticsFolderResult {
+  ok: boolean;
   error?: string;
 }
 
@@ -90,6 +117,10 @@ export interface DesktopUpdateHistoryEvent {
 export interface DesktopSettings {
   closeToTray: boolean;
   startAtLogin: boolean;
+  /** Глобальный хоткей Quick Capture (Ctrl+Shift+Space), main-процесс. */
+  quickCaptureHotkey?: boolean;
+  /** Бета-канал обновлений (prerelease-релизы GitHub), main-процесс. */
+  betaChannel?: boolean;
 }
 
 export interface DesktopRecurringSpec {
@@ -111,6 +142,12 @@ export interface DesktopDeepLink {
   summaryPeriod: 'week' | 'month' | 'year' | 'all' | '';
   /** Необязательный id напоминания из `?id=<n>` (иначе null). */
   reminderId: number | null;
+  /** id заметки из `healthengine://note?id=<id>`: строка `n_…` или число ≤ 1e9. */
+  noteId: string | number | null;
+  /** Текст Quick Capture из `healthengine://quick?text=…` (пусто — не передан). */
+  quickText: string;
+  /** id сохранённого рабочего пространства из `healthengine://workspace?id=…`. */
+  workspaceId: string | null;
 }
 
 /** Установленный системный распознаватель речи Windows (System.Speech). */
@@ -153,6 +190,12 @@ export interface DesktopReminderTaskInfo {
   status: DesktopReminderTaskStatus;
 }
 
+/** Доступность системного Windows Hello (WinRT UserConsentVerifier). */
+export type NativeHelloAvailability = 'available' | 'unavailable' | 'unknown';
+
+/** Результат нативного подтверждения личности Windows Hello. */
+export type NativeHelloResult = 'verified' | 'not-verified' | 'unavailable' | 'unknown';
+
 export interface DesktopApi {
   isDesktop: boolean;
   platform: string;
@@ -171,6 +214,8 @@ export interface DesktopApi {
   printHtml(html: string): Promise<DesktopPrintResult>;
   openExternal(url: string): Promise<boolean>;
   openDataFolder(): Promise<boolean>;
+  getDiagnosticsBundle?(): Promise<DesktopDiagnosticsBundle>;
+  openDiagnosticsFolder?(): Promise<DesktopDiagnosticsFolderResult>;
   getUpdateState(): Promise<DesktopUpdateStatus | null>;
   getUpdateHistory?(): Promise<DesktopUpdateHistoryEvent[]>;
   checkUpdate(): Promise<DesktopUpdateStatus | null>;
@@ -179,10 +224,19 @@ export interface DesktopApi {
   installRollback?(): Promise<DesktopInstallResult | null>;
   onUpdateStatus(callback: (status: DesktopUpdateStatus) => void): () => void;
   onToggleNav?(callback: () => void): () => void;
+  /** Команды нативного меню/трея/глобального хоткея (`he:desktop-command`). */
+  onDesktopCommand?(callback: (id: string) => void): () => void;
+  /** Открыть маршрут вкладки в отдельном окне (`he:open-new-window`, W5-52). */
+  openNewWindow?(route: DesktopWindowRoute): Promise<{ ok: boolean; error?: string }>;
+  /** Маршрут, переданный main вторичному окну (`he:window-route`, W5-52). */
+  onWindowRoute?(callback: (route: DesktopWindowRoute) => void): () => void;
+  /** Включить/выключить глобальный хоткей Quick Capture (Electron globalShortcut). */
+  setGlobalShortcut?(enabled: boolean): Promise<{ ok: boolean; enabled: boolean }>;
   getDesktopSettings?(): Promise<DesktopSettings | null>;
   setDesktopSettings?(patch: Partial<DesktopSettings>): Promise<DesktopSettings | null>;
   setWakeLock?(active: boolean): Promise<boolean>;
   setTitleBarTheme?(theme: string): Promise<boolean>;
+  setUiZoom?(percent: number): Promise<{ ok: boolean; percent?: number }>;
   onWindowVisibility?(callback: (state: 'visible' | 'hidden') => void): () => void;
   getIdleSeconds?(): Promise<number>;
   onSystemLock?(callback: () => void): () => void;
@@ -193,6 +247,10 @@ export interface DesktopApi {
   onDeepLink?(callback: (launch: DesktopDeepLink) => void): () => void;
   getSpeechCapabilities?(): Promise<DesktopSpeechCaps | null>;
   recognizeSpeech?(wavBase64: string, lang?: string): Promise<DesktopSpeechResult | null>;
+  /** Системная доступность Windows Hello (WinRT UserConsentVerifier). */
+  helloAvailability?(): Promise<{ status: NativeHelloAvailability; ok: boolean }>;
+  /** Нативное подтверждение личности Windows Hello (отмена/отказ → not-verified). */
+  helloVerify?(reason?: string): Promise<{ status: NativeHelloResult; ok: boolean }>;
   findInPage?(
     text: string,
     options?: { forward?: boolean; findNext?: boolean },
@@ -371,6 +429,40 @@ export async function desktopOpenDataFolder(): Promise<boolean> {
   }
 }
 
+/** Диагностический бандл локальных журналов Windows (JSONL, без сети). */
+export async function desktopGetDiagnosticsBundle(): Promise<DesktopDiagnosticsBundle> {
+  const api = readApi();
+  if (!api?.getDiagnosticsBundle) return { ok: false, error: 'desktop-bridge-unavailable' };
+  try {
+    const res = await api.getDiagnosticsBundle();
+    if (!res || typeof res !== 'object') return { ok: false };
+    if (res.ok !== true) {
+      return { ok: false, ...(typeof res.error === 'string' && res.error ? { error: res.error } : {}) };
+    }
+    return {
+      ok: true,
+      ...(typeof res.text === 'string' ? { text: res.text } : {}),
+      ...(typeof res.dir === 'string' ? { dir: res.dir } : {}),
+    };
+  } catch (error) {
+    return { ok: false, error: String((error as { message?: unknown })?.message ?? error) };
+  }
+}
+
+/** Открыть папку журналов диагностики (userData/diagnostics) в проводнике. */
+export async function desktopOpenDiagnosticsFolder(): Promise<DesktopDiagnosticsFolderResult> {
+  const api = readApi();
+  if (!api?.openDiagnosticsFolder) return { ok: false, error: 'desktop-bridge-unavailable' };
+  try {
+    const res = await api.openDiagnosticsFolder();
+    if (!res || typeof res !== 'object') return { ok: false };
+    const error = typeof res.error === 'string' && res.error ? res.error : undefined;
+    return error ? { ok: res.ok === true, error } : { ok: res.ok === true };
+  } catch (error) {
+    return { ok: false, error: String((error as { message?: unknown })?.message ?? error) };
+  }
+}
+
 /** Состояние автоматического обновления Windows-версии (main-процесс). */
 export async function desktopGetUpdateState(): Promise<DesktopUpdateStatus | null> {
   const api = readApi();
@@ -516,6 +608,101 @@ export function desktopOnToggleNav(callback: () => void): () => void {
   }
 }
 
+/**
+ * Команды нативного меню/трея/глобального хоткея Windows (`he:desktop-command`):
+ * main присылает id команды (`new-tab`, `close-tab`, `reopen-tab`, `split-toggle`,
+ * `quick-capture`, `palette`), оболочка выполняет действие. Возвращает
+ * unsubscribe; без моста — no-op.
+ */
+export function desktopOnDesktopCommand(callback: (id: string) => void): () => void {
+  const api = readApi();
+  if (!api?.onDesktopCommand) return () => {};
+  try {
+    const off = api.onDesktopCommand((id) => {
+      const command = typeof id === 'string' ? id.trim() : '';
+      if (command) callback(command);
+    });
+    return typeof off === 'function' ? off : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
+function normalizeWindowRoute(raw: unknown): DesktopWindowRoute | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const source = raw as Record<string, unknown>;
+  const tab = typeof source.tab === 'string' ? source.tab.trim().slice(0, 64) : '';
+  if (!tab) return null;
+  const subTabRaw = typeof source.subTab === 'string' ? source.subTab : '';
+  const subTab = subTabRaw ? subTabRaw.slice(0, 200) : null;
+  const titleRaw = typeof source.title === 'string' ? source.title.trim().slice(0, 80) : '';
+  return {
+    tab,
+    subTab,
+    ...(titleRaw ? { title: titleRaw } : {}),
+  };
+}
+
+/**
+ * Открыть маршрут вкладки в отдельном окне Windows-версии (W5-52).
+ * Main проверяет доверенный renderer, белый список разделов и лимит окон;
+ * без моста/ошибка IPC → `{ ok: false, ... }` (не бросает).
+ */
+export async function desktopOpenNewWindow(route: DesktopWindowRoute): Promise<{ ok: boolean; error?: string }> {
+  const api = readApi();
+  if (!api?.openNewWindow) return { ok: false, error: 'desktop-bridge-unavailable' };
+  const payload: DesktopWindowRoute = {
+    tab: typeof route?.tab === 'string' ? route.tab : '',
+    subTab: typeof route?.subTab === 'string' ? route.subTab : null,
+    ...(typeof route?.title === 'string' ? { title: route.title } : {}),
+  };
+  try {
+    const res = await api.openNewWindow(payload);
+    if (!res || typeof res !== 'object') return { ok: false };
+    return {
+      ok: res.ok === true,
+      ...(typeof res.error === 'string' && res.error ? { error: res.error } : {}),
+    };
+  } catch (error) {
+    return { ok: false, error: String((error as { message?: unknown })?.message ?? error) };
+  }
+}
+
+/**
+ * Маршрут вкладки, переданный main вторичному окну (`he:window-route`, W5-52).
+ * Возвращает unsubscribe; без моста — no-op. Некорректные payload'ы отбрасываются.
+ */
+export function desktopOnWindowRoute(callback: (route: DesktopWindowRoute) => void): () => void {
+  const api = readApi();
+  if (!api?.onWindowRoute) return () => {};
+  try {
+    const off = api.onWindowRoute((raw) => {
+      const route = normalizeWindowRoute(raw);
+      if (route) callback(route);
+    });
+    return typeof off === 'function' ? off : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
+/**
+ * Включить/выключить глобальный хоткей Quick Capture (Ctrl+Shift+Space).
+ * Main проверяет регистрацию в ОС и возвращает фактическое состояние
+ * `{ ok, enabled }`; без моста — `{ ok: false, enabled: false }`.
+ */
+export async function desktopSetGlobalShortcut(enabled: boolean): Promise<{ ok: boolean; enabled: boolean }> {
+  const api = readApi();
+  if (!api?.setGlobalShortcut) return { ok: false, enabled: false };
+  try {
+    const res = await api.setGlobalShortcut(enabled === true);
+    if (!res || typeof res !== 'object') return { ok: false, enabled: false };
+    return { ok: res.ok === true, enabled: res.enabled === true };
+  } catch {
+    return { ok: false, enabled: false };
+  }
+}
+
 /** Настройки Windows-оболочки: трей и автозапуск. */
 export async function desktopGetSettings(): Promise<DesktopSettings | null> {
   const api = readApi();
@@ -563,6 +750,26 @@ export async function desktopSetTitleBarTheme(theme: 'dark' | 'light' | 'amoled'
     return false;
   }
 }
+
+/**
+ * Масштаб интерфейса Windows-версии (zoom окна 100/110/125/150%). Main
+ * проверяет допустимые значения и возвращает фактически применённый процент.
+ */
+export async function desktopSetUiZoom(percent: number): Promise<{ ok: boolean; percent?: number }> {
+  const api = readApi();
+  if (!api?.setUiZoom) return { ok: false };
+  try {
+    const res = await api.setUiZoom(percent);
+    if (!res || typeof res !== 'object' || res.ok !== true) return { ok: false };
+    const applied = typeof res.percent === 'number' && Number.isFinite(res.percent) ? res.percent : undefined;
+    return applied === undefined ? { ok: true } : { ok: true, percent: applied };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Короткий алиас имени канала для вызовов из UI. */
+export const setUiZoom = desktopSetUiZoom;
 
 /**
  * События скрытия/возврата окна из main-процесса (при backgroundThrottling:false
@@ -689,11 +896,16 @@ function normalizeDeepLink(raw: unknown): DesktopDeepLink | null {
   const exercise = typeof source.exercise === 'string' ? source.exercise.trim().slice(0, 120) : '';
   const period = source.summaryPeriod;
   const summaryPeriod = period === 'week' || period === 'month' || period === 'year' || period === 'all' ? period : '';
-  const rawReminderId =
-    source.reminderId === null || source.reminderId === undefined ? Number.NaN : Number(source.reminderId);
-  const reminderId =
-    Number.isSafeInteger(rawReminderId) && rawReminderId >= 0 && rawReminderId <= 1_000_000_000 ? rawReminderId : null;
-  return { target, dayIndex, exercise, summaryPeriod, reminderId };
+  return {
+    target,
+    dayIndex,
+    exercise,
+    summaryPeriod,
+    reminderId: normalizeDesktopReminderId(source.reminderId),
+    noteId: normalizeDesktopNoteId(source.noteId),
+    quickText: sanitizeDesktopQuickText(source.quickText),
+    workspaceId: normalizeDesktopWorkspaceId(source.workspaceId),
+  };
 }
 
 /** One-shot deep link `healthengine://` (холодный старт или второй экземпляр). */
@@ -754,6 +966,46 @@ export async function desktopRecognizeSpeech(wavBase64: string, lang?: string): 
     };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Системная доступность Windows Hello (WinRT UserConsentVerifier).
+ * Без моста/ошибка IPC → `{ status: 'unknown', ok: false }`; `ok: true` только
+ * при `status: 'available'`.
+ */
+export async function desktopHelloAvailability(): Promise<{ status: NativeHelloAvailability; ok: boolean }> {
+  const api = readApi();
+  if (!api?.helloAvailability) return { status: 'unknown', ok: false };
+  try {
+    const res = await api.helloAvailability();
+    if (!res || typeof res !== 'object') return { status: 'unknown', ok: false };
+    const status: NativeHelloAvailability =
+      res.status === 'available' || res.status === 'unavailable' ? res.status : 'unknown';
+    return { status, ok: res.ok === true && status === 'available' };
+  } catch {
+    return { status: 'unknown', ok: false };
+  }
+}
+
+/**
+ * Нативное подтверждение личности Windows Hello (`UserConsentVerifier`).
+ * Причина — короткая строка для системного диалога; без моста/ошибка IPC →
+ * `{ status: 'unknown', ok: false }`; `ok: true` только при `verified`.
+ */
+export async function desktopHelloVerify(reason = ''): Promise<{ status: NativeHelloResult; ok: boolean }> {
+  const api = readApi();
+  if (!api?.helloVerify) return { status: 'unknown', ok: false };
+  try {
+    const res = await api.helloVerify(typeof reason === 'string' ? reason : '');
+    if (!res || typeof res !== 'object') return { status: 'unknown', ok: false };
+    const status: NativeHelloResult =
+      res.status === 'verified' || res.status === 'not-verified' || res.status === 'unavailable'
+        ? res.status
+        : 'unknown';
+    return { status, ok: res.ok === true && status === 'verified' };
+  } catch {
+    return { status: 'unknown', ok: false };
   }
 }
 

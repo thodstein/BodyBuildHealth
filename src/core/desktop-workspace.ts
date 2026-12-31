@@ -13,6 +13,8 @@
  * Вкладки живут в pane.tabIds; одна и та же вкладка не может быть в двух панелях.
  */
 
+import type { WorkspacePreset } from './desktop-workspaces';
+
 export type WorkspaceSection =
   | 'home'
   | 'training'
@@ -886,6 +888,100 @@ export function compactWorkspace(state: WorkspaceState): WorkspaceState {
     closed: state.closed.slice(-10),
     recent: state.recent.slice(0, 6),
     favorites: state.favorites.slice(0, 8),
+  };
+}
+
+/**
+ * Открывает рабочее пространство (пресет раскладки, `desktop-workspaces.ts`)
+ * в состоянии workspace: вкладки p1/p2 собираются из маршрутов пресета,
+ * активная вкладка каждой панели — по `activeIndex`, доля сплита — `ratio`.
+ *
+ * Инварианты модели сохраняются: закреплённая «Главная» в p1 добавляется
+ * первой, если её нет среди маршрутов (и не дублируется, если есть), id
+ * вкладок уникальны (`tab-N`), общий лимит WORKSPACE_MAX_TABS, favorites и
+ * recent остаются из текущего состояния, closed сбрасывается.
+ */
+export function openPresetWorkspace(state: WorkspaceState, preset: WorkspacePreset): WorkspaceState {
+  const cleanRoute = (value: unknown): WorkspaceRoute | null => {
+    if (!value || typeof value !== 'object') return null;
+    const raw = value as { tab?: unknown; subTab?: unknown };
+    if (!isWorkspaceSection(raw.tab)) return null;
+    return normalizeRoute({ tab: raw.tab, subTab: raw.subTab });
+  };
+  const rawP1 = Array.isArray(preset?.p1?.routes) ? preset.p1.routes : [];
+  let p1Routes: WorkspaceRoute[] = rawP1.map(cleanRoute).filter((route): route is WorkspaceRoute => route !== null);
+  const rawP1Index = Number(preset?.p1?.activeIndex);
+  let p1ActiveIndex = Number.isInteger(rawP1Index) ? rawP1Index : 0;
+  p1ActiveIndex = Math.min(Math.max(p1ActiveIndex, 0), Math.max(0, p1Routes.length - 1));
+  let prependedHome = false;
+  if (!p1Routes.some((route) => route.tab === 'home')) {
+    p1Routes = [{ tab: 'home', subTab: null }, ...p1Routes];
+    prependedHome = true;
+  }
+  if (prependedHome && p1Routes.length > 0) p1ActiveIndex += 1;
+  p1ActiveIndex = Math.min(Math.max(p1ActiveIndex, 0), Math.max(0, p1Routes.length - 1));
+
+  const tabs: Record<string, WorkspaceTab> = {};
+  let budget = WORKSPACE_MAX_TABS;
+  const addTab = (route: WorkspaceRoute): string | null => {
+    if (budget <= 0) return null;
+    const id = nextTabId(tabs);
+    const isHome = route.tab === 'home';
+    tabs[id] = makeTab(id, route, { pinned: isHome, closable: !isHome });
+    budget -= 1;
+    return id;
+  };
+
+  const p1Ids: string[] = [];
+  let p1ActiveId: string | null = null;
+  for (let index = 0; index < p1Routes.length; index += 1) {
+    const id = addTab(p1Routes[index]);
+    if (!id) break;
+    p1Ids.push(id);
+    if (index === p1ActiveIndex) p1ActiveId = id;
+  }
+  if (p1Ids.length === 0) {
+    const homeId = addTab({ tab: 'home', subTab: null });
+    if (homeId) p1Ids.push(homeId);
+    p1ActiveId = p1Ids[0] ?? null;
+  }
+  if (!p1ActiveId) p1ActiveId = p1Ids[p1Ids.length - 1] ?? null;
+
+  let p2: WorkspacePaneState | null = null;
+  const rawP2 = Array.isArray(preset?.p2?.routes) ? preset.p2.routes : [];
+  const p2Routes = rawP2.map(cleanRoute).filter((route): route is WorkspaceRoute => route !== null);
+  if (p2Routes.length > 0 && budget > 0) {
+    const rawP2Index = Number(preset?.p2?.activeIndex);
+    let p2ActiveIndex = Number.isInteger(rawP2Index) ? rawP2Index : 0;
+    p2ActiveIndex = Math.min(Math.max(p2ActiveIndex, 0), p2Routes.length - 1);
+    const p2Ids: string[] = [];
+    let p2ActiveId: string | null = null;
+    for (let index = 0; index < p2Routes.length; index += 1) {
+      const id = addTab(p2Routes[index]);
+      if (!id) break;
+      p2Ids.push(id);
+      if (index === p2ActiveIndex) p2ActiveId = id;
+    }
+    if (p2Ids.length > 0) {
+      p2 = {
+        id: 'p2',
+        tabIds: p2Ids,
+        activeTabId: p2ActiveId ?? p2Ids[p2Ids.length - 1],
+      };
+    }
+  }
+
+  const p1: WorkspacePaneState = { id: 'p1', tabIds: p1Ids, activeTabId: p1ActiveId };
+  return {
+    version: WORKSPACE_VERSION,
+    tabs,
+    panes: { p1, p2 },
+    activePane: 'p1',
+    splitRatio: clampSplitRatio(preset?.ratio),
+    recent: [...state.recent],
+    favorites: [...state.favorites],
+    closed: [],
+    updatedAt: Date.now(),
   };
 }
 

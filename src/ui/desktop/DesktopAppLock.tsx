@@ -13,6 +13,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { desktopHelloAvailability, desktopHelloVerify, type NativeHelloAvailability } from '../../core/desktop-bridge';
 import { DESKTOP_PIN_MAX, DESKTOP_PIN_MIN, loadDesktopLock, verifyDesktopPin } from '../../core/desktop-lock';
 import { authenticateWithBiometrics, isBiometricAvailable } from '../../core/native-bridge';
 import { pick, useLocale } from '../../data/interactions-labels';
@@ -122,6 +123,8 @@ const messageStyle: React.CSSProperties = {
   color: 'var(--danger, #f87171)',
 };
 
+type NativeHelloState = 'checking' | NativeHelloAvailability;
+
 function readHelloSaved(): boolean {
   try {
     return loadDesktopLock().hello === true;
@@ -140,6 +143,8 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
   const [helloSaved] = useState(readHelloSaved);
   const [helloAvailable, setHelloAvailable] = useState(false);
   const [helloBusy, setHelloBusy] = useState(false);
+  const [nativeHello, setNativeHello] = useState<NativeHelloState>('checking');
+  const [nativeHelloBusy, setNativeHelloBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
 
@@ -149,6 +154,21 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
     } catch {
       /* фокус — удобство, не критично */
     }
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.resolve(desktopHelloAvailability())
+      .then((res) => {
+        if (!alive) return;
+        setNativeHello(res.status === 'available' || res.status === 'unavailable' ? res.status : 'unknown');
+      })
+      .catch(() => {
+        if (alive) setNativeHello('unknown');
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -271,6 +291,59 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
     }
   };
 
+  const unlockWithNativeHello = async () => {
+    if (nativeHelloBusy || helloBusy || busy) return;
+    setNativeHelloBusy(true);
+    setError(null);
+    try {
+      const res = await desktopHelloVerify(pick(locale, 'Разблокировка Health Engine', 'Unlock Health Engine'));
+      if (res.status === 'verified') {
+        onUnlocked();
+        return;
+      }
+      if (res.status === 'unavailable') {
+        setNativeHello('unavailable');
+        setError(
+          pick(
+            locale,
+            'Системный Windows Hello недоступен — введите PIN.',
+            'System Windows Hello is unavailable — enter your PIN.',
+          ),
+        );
+        return;
+      }
+      if (res.status === 'unknown') {
+        setNativeHello('unknown');
+        setError(
+          pick(
+            locale,
+            'Не удалось проверить Windows Hello — введите PIN.',
+            'Could not verify Windows Hello — enter your PIN.',
+          ),
+        );
+        return;
+      }
+      setError(
+        pick(
+          locale,
+          'Windows Hello не подтверждён — введите PIN.',
+          'Windows Hello was not confirmed — enter your PIN.',
+        ),
+      );
+    } catch {
+      setNativeHello('unknown');
+      setError(
+        pick(
+          locale,
+          'Не удалось проверить Windows Hello — введите PIN.',
+          'Could not verify Windows Hello — enter your PIN.',
+        ),
+      );
+    } finally {
+      setNativeHelloBusy(false);
+    }
+  };
+
   if (typeof document === 'undefined' || !document.body) return null;
   return createPortal(
     <div
@@ -292,6 +365,30 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
           'Enter your PIN to open Health Engine on this computer',
         )}
       </div>
+
+      {nativeHello === 'available' && (
+        <button
+          type="button"
+          className="d-btn d-btn-primary"
+          data-desktop="lock-hello-native"
+          aria-label={pick(locale, 'Windows Hello (системный)', 'Windows Hello (system)')}
+          onClick={() => void unlockWithNativeHello()}
+          disabled={nativeHelloBusy || busy || helloBusy}
+          style={{
+            ...helloButtonStyle,
+            marginTop: 0,
+            marginBottom: 12,
+            border: 'none',
+            background: 'var(--accent-gradient)',
+            color: 'var(--accent-contrast, #0a1a08)',
+            fontWeight: 800,
+            opacity: nativeHelloBusy || busy || helloBusy ? 0.6 : 1,
+            cursor: nativeHelloBusy || busy || helloBusy ? 'default' : 'pointer',
+          }}
+        >
+          {nativeHelloBusy ? pick(locale, 'Ждите…', 'Please wait…') : 'Windows Hello'}
+        </button>
+      )}
 
       <form
         onSubmit={(e) => {

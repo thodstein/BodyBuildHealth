@@ -12,8 +12,11 @@ import { ARTICLES_MANIFEST } from '../data/articles-manifest';
 import { searchLocalFoods } from '../engines/food-search.engine';
 import type { CoachNote } from '../engines/coach/coach-notes.engine';
 import type { CoachTask } from '../engines/coach/coach-planner.engine';
+import type { AgendaSourceId } from '../engines/coach/coach-agenda.engine';
+import { localIsoDate, shiftIsoDate } from './local-date';
 
-export type DesktopDataKind = 'exercise' | 'food' | 'lab' | 'note' | 'task' | 'article';
+export type DesktopDataKind =
+  'exercise' | 'food' | 'lab' | 'note' | 'task' | 'article' | 'workout' | 'supplement' | 'calendar' | 'biomech';
 
 export interface DesktopDataHit {
   /** Уникальный id: kind + ':' + id источника. */
@@ -36,6 +39,10 @@ export const DESKTOP_DATA_KIND_LABELS: Record<DesktopDataKind, string> = {
   note: 'Заметка',
   task: 'Задача',
   article: 'Статья',
+  workout: 'Тренировка',
+  supplement: 'Добавка',
+  calendar: 'Событие',
+  biomech: 'Биомеханика',
 };
 
 const MIN_QUERY_LENGTH = 2;
@@ -43,6 +50,10 @@ const DEFAULT_LIMIT_PER_KIND = 5;
 const MAX_LIMIT_PER_KIND = 5;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 20;
+/** Окно авто-событий планёра для поиска «Календарь»: 7 дней назад … 21 вперёд. */
+const CALENDAR_PAST_DAYS = 7;
+const CALENDAR_FUTURE_DAYS = 21;
+const CALENDAR_DETAIL_MAX = 80;
 
 /** Подписи категорий статей — как в ArticlesScreen. */
 const ARTICLE_CATEGORY_RU: Record<string, string> = {
@@ -463,6 +474,271 @@ function searchArticleHits(query: string, tokens: readonly string[], limit: numb
   return sortRanked(ranked, limit);
 }
 
+/* ── Провайдеры v2: тренировки, добавки, календарь, биомеханика ─────────── */
+
+function readStoredJson(storage: Storage, key: string): unknown {
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+async function searchWorkoutHits(query: string, tokens: readonly string[], limit: number): Promise<DesktopDataHit[]> {
+  if (limit <= 0) return [];
+  const mod = await import('../engines/workout-logger.engine');
+  const sessions = typeof mod.loadSessions === 'function' ? mod.loadSessions() : [];
+  if (!Array.isArray(sessions) || sessions.length === 0) return [];
+
+  const ranked: RankedHit[] = [];
+  sessions.forEach((session, order) => {
+    if (!session || typeof session !== 'object') return;
+    const focus = typeof session.focus === 'string' ? session.focus.trim() : '';
+    const date = typeof session.date === 'string' ? session.date.trim() : '';
+    const startTime = typeof session.startTime === 'string' ? session.startTime.trim() : '';
+    const notes = typeof session.notes === 'string' ? session.notes : '';
+    const exercises = Array.isArray(session.exercises) ? session.exercises : [];
+    const exerciseNames: string[] = [];
+    for (const exercise of exercises) {
+      const name = exercise && typeof exercise.exerciseName === 'string' ? exercise.exerciseName.trim() : '';
+      if (name && !exerciseNames.includes(name)) exerciseNames.push(name);
+    }
+
+    const title = focus || exerciseNames[0] || (date ? `Тренировка ${date}` : 'Тренировка');
+    const totalSetsRaw = Number(session.totalSets);
+    const totalSets = Number.isFinite(totalSetsRaw) && totalSetsRaw > 0 ? Math.round(totalSetsRaw) : 0;
+    const keywords = dedupeStrings(
+      [date, focus, ...exerciseNames, notes, startTime].map(normalizeForMatch).filter(Boolean),
+    );
+    const score = scoreHit(query, tokens, title, keywords);
+    if (score === null) return;
+
+    const subtitleParts = ['Тренировка'];
+    if (date) subtitleParts.push(date);
+    if (exerciseNames.length > 0) {
+      const exerciseLabel = exerciseNames.slice(0, 2).join(', ');
+      subtitleParts.push(exerciseLabel.length > 60 ? `${exerciseLabel.slice(0, 59).trimEnd()}…` : exerciseLabel);
+    }
+    if (totalSets > 0) subtitleParts.push(`подходов: ${totalSets}`);
+
+    const sessionId = typeof session.sessionId === 'string' ? session.sessionId.trim() : '';
+    const idPart = sessionId || (date ? `${date}|${startTime}` : `#${order}`);
+    ranked.push({
+      score,
+      order,
+      hit: {
+        id: `workout:${idPart}`,
+        kind: 'workout',
+        title,
+        subtitle: subtitleParts.join(' · '),
+        route: { tab: 'training', subTab: 'diary' },
+        keywords: keywords.slice(0, 10).map((keyword) => keyword.slice(0, 160)),
+      },
+    });
+  });
+  return sortRanked(ranked, limit);
+}
+
+function readSupportPlanIds(storage: Storage): string[] {
+  for (const key of ['he_support_plan_result', 'he_general_plan']) {
+    const parsed = readStoredJson(storage, key);
+    if (!Array.isArray(parsed)) continue;
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    for (const row of parsed) {
+      if (typeof row !== 'string') continue;
+      const id = row.trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+    if (ids.length > 0) return ids;
+  }
+  return [];
+}
+
+function readSupportDiaryIds(storage: Storage): string[] {
+  const parsed = readStoredJson(storage, 'he_support_diary');
+  if (!Array.isArray(parsed)) return [];
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const day of parsed) {
+    if (!day || typeof day !== 'object' || Array.isArray(day)) continue;
+    const substances = (day as { substances?: unknown }).substances;
+    if (!substances || typeof substances !== 'object' || Array.isArray(substances)) continue;
+    for (const rawId of Object.keys(substances as Record<string, unknown>)) {
+      const id = rawId.trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
+async function searchSupplementHits(
+  query: string,
+  tokens: readonly string[],
+  limit: number,
+): Promise<DesktopDataHit[]> {
+  if (limit <= 0) return [];
+  const storage = safeLocalStorage();
+  if (!storage) return [];
+  const planIds = readSupportPlanIds(storage);
+  const diaryIds = readSupportDiaryIds(storage);
+  if (planIds.length === 0 && diaryIds.length === 0) return [];
+
+  const namesMod = await import('../data/support-names');
+  const resolveName = (id: string): string => {
+    try {
+      if (typeof namesMod.supportNameRu === 'function') {
+        const name = namesMod.supportNameRu(id);
+        if (typeof name === 'string' && name.trim() && name.trim() !== '—') return name.trim();
+      }
+    } catch {
+      /* резолвер недоступен — честно показываем id */
+    }
+    return id;
+  };
+
+  const planSet = new Set(planIds);
+  const orderedIds = dedupeStrings([...planIds, ...diaryIds]);
+  const ranked: RankedHit[] = [];
+  orderedIds.forEach((id, order) => {
+    const name = resolveName(id) || id;
+    const inPlan = planSet.has(id);
+    const keywords = dedupeStrings([normalizeForMatch(id), normalizeForMatch(name)]);
+    const score = scoreHit(query, tokens, name, keywords);
+    if (score === null) return;
+    ranked.push({
+      score,
+      order,
+      hit: {
+        id: `supplement:${id}`,
+        kind: 'supplement',
+        title: name,
+        subtitle: inPlan ? 'Добавка · в плане поддержки' : 'Добавка · в дневнике приёма',
+        route: inPlan ? { tab: 'support', subTab: 'calculator' } : { tab: 'support', subTab: 'diary' },
+        keywords: keywords.slice(0, 8).map((keyword) => keyword.slice(0, 160)),
+      },
+    });
+  });
+  return sortRanked(ranked, limit);
+}
+
+async function searchCalendarHits(query: string, tokens: readonly string[], limit: number): Promise<DesktopDataHit[]> {
+  if (limit <= 0) return [];
+  const mod = await import('../engines/coach/coach-agenda.engine');
+  if (typeof mod.collectAgenda !== 'function') return [];
+  const storage = safeLocalStorage();
+  const today = localIsoDate();
+  const from = shiftIsoDate(today, -CALENDAR_PAST_DAYS);
+  const to = shiftIsoDate(today, CALENDAR_FUTURE_DAYS);
+  let sources: AgendaSourceId[] | undefined;
+  if (typeof mod.readAgendaSources === 'function') {
+    try {
+      sources = mod.readAgendaSources(storage);
+    } catch {
+      sources = undefined;
+    }
+  }
+  const events = mod.collectAgenda(storage, { from, to, today, sources, locale: 'ru' });
+  if (!Array.isArray(events) || events.length === 0) return [];
+
+  const ranked: RankedHit[] = [];
+  const seen = new Set<string>();
+  events.forEach((event, order) => {
+    if (!event || typeof event !== 'object') return;
+    const id = typeof event.id === 'string' ? event.id.trim() : '';
+    const title = typeof event.title === 'string' ? event.title.trim() : '';
+    if (!id || !title || seen.has(id)) return;
+    seen.add(id);
+    const date = typeof event.date === 'string' ? event.date.trim() : '';
+    const time = typeof event.time === 'string' ? event.time.trim() : '';
+    const detail = typeof event.detail === 'string' ? event.detail.trim() : '';
+    const source = typeof event.source === 'string' ? event.source : '';
+    let sourceLabel = source;
+    if (typeof mod.agendaSourceMeta === 'function' && source) {
+      try {
+        sourceLabel = mod.agendaSourceMeta(source as AgendaSourceId, 'ru')?.label ?? source;
+      } catch {
+        sourceLabel = source;
+      }
+    }
+    const keywords = dedupeStrings([date, time, detail, source, sourceLabel].map(normalizeForMatch).filter(Boolean));
+    const score = scoreHit(query, tokens, title, keywords);
+    if (score === null) return;
+
+    const subtitleParts = ['Событие'];
+    const dateTime = date ? (time ? `${date} ${time}` : date) : time;
+    if (dateTime) subtitleParts.push(dateTime);
+    if (detail) {
+      subtitleParts.push(
+        detail.length > CALENDAR_DETAIL_MAX ? `${detail.slice(0, CALENDAR_DETAIL_MAX - 1).trimEnd()}…` : detail,
+      );
+    }
+    ranked.push({
+      score,
+      order,
+      done: event.done === true,
+      hit: {
+        id: `calendar:${id}`,
+        kind: 'calendar',
+        title,
+        subtitle: subtitleParts.join(' · '),
+        route: { tab: 'calendar', subTab: null },
+        keywords: keywords.slice(0, 10).map((keyword) => keyword.slice(0, 160)),
+      },
+    });
+  });
+  return sortRanked(ranked, limit);
+}
+
+async function searchBiomechHits(query: string, tokens: readonly string[], limit: number): Promise<DesktopDataHit[]> {
+  if (limit <= 0) return [];
+  const mod = await import('../engines/biomechanics/exercises');
+  const catalog = typeof mod.getExerciseCatalog === 'function' ? mod.getExerciseCatalog() : [];
+  if (!Array.isArray(catalog) || catalog.length === 0) return [];
+
+  const ranked: RankedHit[] = [];
+  catalog.forEach((exercise, order) => {
+    if (!exercise || typeof exercise !== 'object') return;
+    const id = typeof exercise.id === 'string' ? exercise.id.trim() : '';
+    const slug = typeof exercise.slug === 'string' ? exercise.slug.trim() : '';
+    const nameRu = typeof exercise.name_ru === 'string' ? exercise.name_ru.trim() : '';
+    const nameEn = typeof exercise.name_en === 'string' ? exercise.name_en.trim() : '';
+    const title = nameRu || nameEn || slug || id;
+    if (!id || !title) return;
+    const category = typeof exercise.category === 'string' ? exercise.category.trim() : '';
+    const planes: string[] = Array.isArray(exercise.planes)
+      ? exercise.planes.filter((plane) => typeof plane === 'string')
+      : [];
+    const disciplines: string[] = Array.isArray(exercise.supported_disciplines)
+      ? exercise.supported_disciplines.filter((discipline) => typeof discipline === 'string')
+      : [];
+    const keywords = dedupeStrings(
+      [nameRu, nameEn, slug, id, category, ...planes, ...disciplines].map(normalizeForMatch).filter(Boolean),
+    );
+    const score = scoreHit(query, tokens, title, keywords);
+    if (score === null) return;
+    ranked.push({
+      score,
+      order,
+      hit: {
+        id: `biomech:${id}`,
+        kind: 'biomech',
+        title,
+        subtitle: category ? `Биомеханика · ${category}` : 'Биомеханика',
+        route: { tab: 'training', subTab: 'intelligence' },
+        keywords: keywords.slice(0, 12).map((keyword) => keyword.slice(0, 160)),
+      },
+    });
+  });
+  return sortRanked(ranked, limit);
+}
+
 async function safeProvider(fn: () => DesktopDataHit[] | Promise<DesktopDataHit[]>): Promise<DesktopDataHit[]> {
   try {
     const result = await fn();
@@ -494,6 +770,10 @@ export async function searchDesktopData(
     safeProvider(() => searchNoteHits(normalized, tokens, perKind)),
     safeProvider(() => searchTaskHits(normalized, tokens, perKind)),
     safeProvider(() => searchArticleHits(normalized, tokens, perKind)),
+    safeProvider(() => searchWorkoutHits(normalized, tokens, perKind)),
+    safeProvider(() => searchSupplementHits(normalized, tokens, perKind)),
+    safeProvider(() => searchCalendarHits(normalized, tokens, perKind)),
+    safeProvider(() => searchBiomechHits(normalized, tokens, perKind)),
   ]);
 
   const seen = new Set<string>();

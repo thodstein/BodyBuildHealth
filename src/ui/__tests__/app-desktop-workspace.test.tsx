@@ -388,7 +388,7 @@ describe('App + Precision Glass Workspace (desktop)', () => {
     fireEvent.keyDown(window, { key: ',', code: 'Comma', ctrlKey: true });
     await waitFor(() => expect(document.querySelector('.d-settings-sheet')).not.toBeNull(), { timeout: 8000 });
     expect(document.querySelector('.d-settings-sheet')?.getAttribute('role')).toBe('dialog');
-    expect(document.querySelectorAll('.d-sheet-nav-item').length).toBe(6);
+    expect(document.querySelectorAll('.d-sheet-nav-item').length).toBe(8);
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(document.querySelector('.d-settings-sheet')).toBeNull());
 

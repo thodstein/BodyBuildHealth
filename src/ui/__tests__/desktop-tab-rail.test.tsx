@@ -355,6 +355,152 @@ describe('DesktopTabRail — контекстное меню, overflow и drag',
     expect(item2.textContent).toBe('В избранное');
   });
 
+  it('15b. пункт «Открыть в новом окне» вызывает onOpenNewWindow(tabId); без колбэка пункта нет', () => {
+    const onOpenNewWindow = vi.fn();
+    const { container, tabs } = renderRail({ onOpenNewWindow });
+    const node = container.querySelector(`[data-tab-id="${tabs[1].id}"]`) as HTMLElement;
+    fireEvent.contextMenu(node, { clientX: 60, clientY: 80 });
+    const item = screen.getByRole('menu').querySelector('[data-act="open-new-window"]') as HTMLElement;
+    expect(item.textContent).toBe('Открыть в новом окне');
+    fireEvent.click(item);
+    expect(onOpenNewWindow).toHaveBeenCalledWith(tabs[1].id);
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    cleanup();
+    setLocale('en');
+    const en = renderRail({ onOpenNewWindow });
+    const enNode = en.container.querySelector(`[data-tab-id="${en.tabs[1].id}"]`) as HTMLElement;
+    fireEvent.contextMenu(enNode, { clientX: 60, clientY: 80 });
+    expect(screen.getByRole('menu').querySelector('[data-act="open-new-window"]')?.textContent).toBe(
+      'Open in new window',
+    );
+
+    cleanup();
+    setLocale('ru');
+    const plain = renderRail();
+    const plainNode = plain.container.querySelector(`[data-tab-id="${plain.tabs[1].id}"]`) as HTMLElement;
+    fireEvent.contextMenu(plainNode, { clientX: 60, clientY: 80 });
+    expect(screen.getByRole('menu').querySelector('[data-act="open-new-window"]')).toBeNull();
+  });
+
+  it('13b. dragstart кладёт id вкладки в свой MIME application/x-he-tab', () => {
+    const { container, tabs } = renderRail();
+    const source = container.querySelector(`[data-tab-id="${tabs[1].id}"]`) as HTMLElement;
+    const dataTransfer = { effectAllowed: '', setData: vi.fn(), getData: vi.fn() };
+    const event = new MouseEvent('dragstart', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+    act(() => {
+      source.dispatchEvent(event);
+    });
+    expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', tabs[1].id);
+    expect(dataTransfer.setData).toHaveBeenCalledWith('application/x-he-tab', tabs[1].id);
+  });
+
+  it('17. превью вкладки: появляется через 300 мс после наведения и скрывается при уходе', () => {
+    vi.useFakeTimers();
+    try {
+      const { container, tabs } = renderRail();
+      const node = container.querySelector(`[data-tab-id="${tabs[2].id}"]`) as HTMLElement;
+      fireEvent.mouseEnter(node);
+      expect(container.querySelector('.d-tab-preview')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(299);
+      });
+      expect(container.querySelector('.d-tab-preview')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      const preview = container.querySelector('.d-tab-preview') as HTMLElement;
+      expect(preview).not.toBeNull();
+      expect(preview.getAttribute('data-tab-id')).toBe(tabs[2].id);
+      expect(preview.querySelector('.d-tab-preview-title')?.textContent).toBe('Заметка');
+      expect(preview.style.left).toBeTruthy();
+      expect(preview.style.top).toBeTruthy();
+
+      fireEvent.mouseLeave(node);
+      expect(container.querySelector('.d-tab-preview')).toBeNull();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
+  it('18. превью вкладки: показывается по focus, скрывается при blur и dragstart', () => {
+    vi.useFakeTimers();
+    try {
+      const { container, tabs } = renderRail();
+      const node = container.querySelector(`[data-tab-id="${tabs[1].id}"]`) as HTMLElement;
+      fireEvent.focus(node);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(container.querySelector('.d-tab-preview')?.getAttribute('data-tab-id')).toBe(tabs[1].id);
+      fireEvent.blur(node);
+      expect(container.querySelector('.d-tab-preview')).toBeNull();
+
+      fireEvent.focus(node);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(container.querySelector('.d-tab-preview')).not.toBeNull();
+      const dataTransfer = { effectAllowed: '', setData: vi.fn(), getData: vi.fn() };
+      const event = new MouseEvent('dragstart', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      act(() => {
+        node.dispatchEvent(event);
+      });
+      expect(container.querySelector('.d-tab-preview')).toBeNull();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
+  it('19. стрелки прокрутки ленты: видны по переполнению, скрыты без него, скроллят на ±200', () => {
+    const { container } = renderRail();
+    const scroll = container.querySelector('.d-tab-rail-scroll') as HTMLElement;
+    const leftBtn = container.querySelector('[data-act="scroll-left"]') as HTMLButtonElement;
+    const rightBtn = container.querySelector('[data-act="scroll-right"]') as HTMLButtonElement;
+    expect(leftBtn.hidden).toBe(true);
+    expect(rightBtn.hidden).toBe(true);
+    expect(leftBtn.getAttribute('aria-label')).toBe('Прокрутить вкладки влево');
+    expect(rightBtn.getAttribute('aria-label')).toBe('Прокрутить вкладки вправо');
+
+    let scrollLeft = 0;
+    Object.defineProperty(scroll, 'scrollWidth', { configurable: true, value: 600 });
+    Object.defineProperty(scroll, 'clientWidth', { configurable: true, value: 200 });
+    Object.defineProperty(scroll, 'scrollLeft', {
+      configurable: true,
+      get: () => scrollLeft,
+      set: (value: number) => {
+        scrollLeft = value;
+      },
+    });
+    const scrollBySpy = vi.fn((options: { left?: number }) => {
+      scrollLeft += options.left ?? 0;
+    });
+    (scroll as unknown as { scrollBy: typeof scrollBySpy }).scrollBy = scrollBySpy;
+
+    fireEvent.scroll(scroll);
+    expect(rightBtn.hidden).toBe(false);
+    expect(leftBtn.hidden).toBe(true);
+
+    fireEvent.click(rightBtn);
+    expect(scrollBySpy).toHaveBeenCalledWith(expect.objectContaining({ left: 200 }));
+    expect(scrollLeft).toBe(200);
+    expect(leftBtn.hidden).toBe(false);
+    expect(rightBtn.hidden).toBe(false);
+
+    scrollLeft = 400;
+    fireEvent.scroll(scroll);
+    expect(leftBtn.hidden).toBe(false);
+    expect(rightBtn.hidden).toBe(true);
+
+    fireEvent.click(leftBtn);
+    expect(scrollBySpy).toHaveBeenLastCalledWith(expect.objectContaining({ left: -200 }));
+    expect(scrollLeft).toBe(200);
+  });
+
   it('16. границы «переместить вправо» считаются внутри панели (p1 не видит вкладки p2)', () => {
     const { tabs } = buildTabs();
     const paneMap: Record<string, 'p1' | 'p2'> = {

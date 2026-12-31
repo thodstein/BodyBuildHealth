@@ -17,6 +17,8 @@ export interface DesktopTitleBarProps {
   /** Подраздел крошек (например, «Дневник») — необязателен. */
   subLabel?: string;
   subLabelEn?: string;
+  /** Клик по крошке раздела — возврат к корню раздела (кнопка вместо span). */
+  onCrumbSection?: () => void;
   onOpenPalette: () => void;
   onBack: () => void;
   onForward: () => void;
@@ -31,6 +33,7 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
   activeLabelEn,
   subLabel,
   subLabelEn,
+  onCrumbSection,
   onOpenPalette,
   onBack,
   onForward,
@@ -81,9 +84,21 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
           <DesktopIcon name="forward" size={16} />
         </button>
         <span className="d-titlebar-crumbs">
-          <span className="d-titlebar-context" key={contextLabel} title={contextLabel}>
-            {contextLabel}
-          </span>
+          {onCrumbSection ? (
+            <button
+              type="button"
+              className="d-titlebar-crumb-btn d-titlebar-context"
+              key={contextLabel}
+              title={`${contextLabel} — ${pick(locale, 'к корню раздела', 'section root')}`}
+              onClick={onCrumbSection}
+            >
+              {contextLabel}
+            </button>
+          ) : (
+            <span className="d-titlebar-context" key={contextLabel} title={contextLabel}>
+              {contextLabel}
+            </span>
+          )}
           {subContext ? (
             <>
               <span className="d-titlebar-crumb-sep" aria-hidden="true">

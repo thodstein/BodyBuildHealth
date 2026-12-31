@@ -16,8 +16,19 @@ const bridgeMocks = vi.hoisted(() => ({
   disableBiometrics: vi.fn(),
 }));
 
+const nativeHelloMocks = vi.hoisted(() => ({
+  desktopHelloAvailability: vi.fn(async (): Promise<{ status: string; ok: boolean }> => ({
+    status: 'unknown',
+    ok: false,
+  })),
+}));
+
 vi.mock('../../core/app-platform', () => platformMocks);
 vi.mock('../../core/native-bridge', () => bridgeMocks);
+vi.mock('../../core/desktop-bridge', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, ...nativeHelloMocks };
+});
 
 import { DesktopSecurityCard } from '../desktop/DesktopSecurityCard';
 import { setLocale } from '../../data/interactions-labels';
@@ -43,6 +54,7 @@ beforeEach(() => {
   bridgeMocks.isBiometricAvailable.mockReset().mockResolvedValue(true);
   bridgeMocks.authenticateWithBiometrics.mockReset().mockResolvedValue(true);
   bridgeMocks.disableBiometrics.mockReset();
+  nativeHelloMocks.desktopHelloAvailability.mockReset().mockResolvedValue({ status: 'unknown', ok: false });
 });
 
 afterEach(() => {
@@ -58,6 +70,10 @@ afterEach(() => {
 
 function statusText(container: HTMLElement): string {
   return container.querySelector('[data-desktop="lock-status"]')?.textContent || '';
+}
+
+function nativeHelloText(container: HTMLElement): string {
+  return container.querySelector('[data-desktop="native-hello-status"]')?.textContent || '';
 }
 
 describe('DesktopSecurityCard: платформа и статус', () => {
@@ -306,6 +322,48 @@ describe('DesktopSecurityCard: Windows Hello', () => {
     expect(loadDesktopLock().hello).toBe(false);
     expect(isDesktopLockEnabled()).toBe(true);
     expect((await verifyDesktopPin('1234')).ok).toBe(true);
+  });
+});
+
+describe('DesktopSecurityCard: нативный Windows Hello (системный)', () => {
+  it('available → статус «доступен» и пояснение про запасной PIN', async () => {
+    nativeHelloMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (системный): доступен'));
+    expect(container.querySelector('[data-desktop="native-hello-hint"]')?.textContent).toBe(
+      'Используется как дополнительный способ подтверждения; PIN остаётся запасным.',
+    );
+  });
+
+  it('unavailable → статус «недоступен», PIN остаётся доступным', async () => {
+    nativeHelloMocks.desktopHelloAvailability.mockResolvedValue({ status: 'unavailable', ok: false });
+    await setDesktopPin('1234');
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (системный): недоступен'));
+    expect(statusText(container)).toContain('Windows Hello: не подключён');
+    expect((await verifyDesktopPin('1234')).ok).toBe(true);
+  });
+
+  it('unknown / ошибка моста → статус «неизвестно»', async () => {
+    nativeHelloMocks.desktopHelloAvailability.mockResolvedValue({ status: 'unknown', ok: false });
+    const { container, unmount } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (системный): неизвестно'));
+    unmount();
+
+    nativeHelloMocks.desktopHelloAvailability.mockRejectedValue(new Error('ipc'));
+    const second = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(nativeHelloText(second.container)).toBe('Windows Hello (системный): неизвестно'));
+  });
+
+  it('EN: системный статус и пояснение без кириллицы', async () => {
+    setLocale('en');
+    nativeHelloMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (system): available'));
+    expect(container.querySelector('[data-desktop="native-hello-hint"]')?.textContent).toBe(
+      'Used as an additional confirmation method; PIN remains the fallback.',
+    );
+    expect(container.textContent).not.toMatch(/[А-Яа-яЁё]/);
   });
 });
 

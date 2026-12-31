@@ -349,6 +349,24 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                 ".d-ambient-capsules",
                 ".d-card--hero",
                 ".d-toolbar",
+                // Bioforge Atlas 3.0 (волны 2–5): оболочки экранов, Quick Capture,
+                // превью вкладок, онбординг, «Что нового», keybindings и состояния.
+                ".d-screen-shell",
+                ".d-qc-panel",
+                ".d-tab-preview",
+                ".d-palette-preview",
+                ".d-onboarding-card",
+                ".d-whatsnew-card",
+                ".d-keybinding-key",
+                ".d-home-dial",
+                ".d-widget-tools",
+                ".d-nav-group-toggle",
+                ".d-titlebar-crumb-btn",
+                ".d-status-cluster",
+                ".d-split-drop",
+                ".d-dialog-input",
+                ".d-weekly-row",
+                ".d-insight",
                 ".d-table-wrap",
                 ".d-inspector",
                 ".d-banner",
@@ -614,6 +632,8 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "тексты автообновлений Windows",
         ),
         ("desktop/desktop-settings.cjs", "настройки Windows-оболочки"),
+        ("desktop/diagnostics-log.cjs", "журнал диагностики Windows"),
+        ("desktop/hello-consent.cjs", "согласие Windows Hello"),
         (
             "desktop/windows-shell.cjs",
             "интеграция с оболочкой Windows (title bar overlay, Jump List, прогресс)",
@@ -746,6 +766,62 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "хаб БАДы Windows",
         ),
         (
+            "src/ui/desktop/screens/DesktopTrainingWorkspace.tsx",
+            "рабочее пространство Тренинг Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopNutritionWorkspace.tsx",
+            "рабочее пространство Питание Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopLabsWorkspace.tsx",
+            "рабочее пространство Анализы Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopRisksWorkspace.tsx",
+            "рабочее пространство Риски Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopPharmaWorkspace.tsx",
+            "рабочее пространство Фарма Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopSupportWorkspace.tsx",
+            "рабочее пространство БАДы Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopNotesWorkspace.tsx",
+            "рабочее пространство Заметки Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopCalendarWorkspace.tsx",
+            "рабочее пространство Календарь Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopJournalWorkspace.tsx",
+            "рабочее пространство Журнал Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopCoachWorkspace.tsx",
+            "рабочее пространство Коуч Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopArticlesWorkspace.tsx",
+            "рабочее пространство Статьи Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopMarketplaceWorkspace.tsx",
+            "рабочее пространство Маркетплейс Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopProfileWorkspace.tsx",
+            "рабочее пространство Профиль Windows",
+        ),
+        (
+            "src/ui/desktop/screens/DesktopHealthHub.tsx",
+            "хаб Здоровье Windows",
+        ),
+        (
             "src/core/desktop-quick-capture.ts",
             "парсер Quick Capture Windows",
         ),
@@ -753,6 +829,31 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "src/core/desktop-workspaces.ts",
             "рабочие пространства (пресеты раскладки) Windows",
         ),
+        (
+            "src/core/desktop-search-modes.ts",
+            "режимы поиска Windows-палитры",
+        ),
+        (
+            "src/core/desktop-keybindings.ts",
+            "переназначаемые горячие клавиши Windows",
+        ),
+        (
+            "src/core/desktop-onboarding.ts",
+            "онбординг Windows-оболочки",
+        ),
+        (
+            "src/core/desktop-whats-new.ts",
+            "«Что нового» Windows-оболочки",
+        ),
+        (
+            "src/core/desktop-quick-capture-apply.ts",
+            "применение Quick Capture Windows",
+        ),
+        (
+            "src/core/desktop-home-layout.ts",
+            "раскладка «Пульта» Windows",
+        ),
+        ("src/core/desktop-storage.ts", "хранилище Windows-данных"),
         ("src/ui/desktop/DesktopToolbar.tsx", "Toolbar Windows"),
         ("src/ui/desktop/DesktopCard.tsx", "Card tiers Windows"),
         ("src/ui/desktop/DesktopDataTable.tsx", "DataTable Windows"),
@@ -761,6 +862,33 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         ("src/ui/desktop/DesktopErrorState.tsx", "ErrorState Windows"),
         ("src/ui/desktop/DesktopSparkline.tsx", "Sparkline Windows"),
         ("src/ui/desktop/useCountUp.ts", "count-up чисел Windows"),
+        (
+            "src/ui/desktop/DesktopQuickCapture.tsx",
+            "Quick Capture Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopTabPreview.tsx",
+            "превью вкладки Windows",
+        ),
+        ("src/ui/desktop/DesktopOnboarding.tsx", "онбординг Windows"),
+        ("src/ui/desktop/DesktopWhatsNew.tsx", "«Что нового» Windows"),
+        (
+            "src/ui/desktop/DesktopTodayDial.tsx",
+            "циферблат «Сегодня» Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopScreenShell.tsx",
+            "оболочка экрана Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopStoragePanel.tsx",
+            "панель хранилища Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopDiagnosticsPanel.tsx",
+            "панель диагностики Windows",
+        ),
+        ("src/ui/desktop/desktop-export.ts", "экспорт Windows-данных"),
         ("src/styles-desktop.css", "desktop-стили экранов"),
         ("desktop/main.cjs", "main-процесс Electron"),
         ("desktop/preload.cjs", "preload с мостом window.heDesktop"),
@@ -814,6 +942,121 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             for needle in needles {
                 if !text.contains(needle) {
                     ctx.fail(format!("{rel}: нет «{needle}» (Bioforge Atlas)"));
+                }
+            }
+        }
+    }
+
+    // Waves 2–5 «Bioforge Atlas 3.0»: диагностика, Hello, мультиокно, команды,
+    // Quick Capture, онбординг, «Что нового», keybindings, хранилище и экспорт.
+    for (rel, needles) in [
+        (
+            "desktop/main.cjs",
+            &[
+                "he:diag-bundle",
+                "he:diag-open-folder",
+                "he:hello-availability",
+                "he:hello-verify",
+                "he:open-new-window",
+                "he:window-route",
+                "he:desktop-command",
+                "he:set-global-shortcut",
+                "he:set-ui-zoom",
+                "applyThumbarButtons",
+                "applyOverlayIcon",
+                "includePrerelease",
+            ][..],
+        ),
+        (
+            "desktop/preload.cjs",
+            &[
+                "getDiagnosticsBundle",
+                "openDiagnosticsFolder",
+                "helloAvailability",
+                "helloVerify",
+                "openNewWindow",
+                "onWindowRoute",
+                "onDesktopCommand",
+                "setGlobalShortcut",
+                "setUiZoom",
+                "betaChannel",
+            ][..],
+        ),
+        (
+            "electron-builder.cjs",
+            &["desktop/diagnostics-log.cjs", "desktop/hello-consent.cjs"][..],
+        ),
+        (
+            "src/ui/desktop/DesktopChrome.tsx",
+            &[
+                "DesktopQuickCapture",
+                "DesktopOnboarding",
+                "DesktopWhatsNew",
+                "he:desktop-quick-capture",
+                "he:desktop-open-workspace",
+                "applyPreset",
+                "data-desktop-section",
+                "desktopOnDesktopCommand",
+            ][..],
+        ),
+        (
+            "src/ui/desktop/DesktopTabRail.tsx",
+            &["DesktopTabPreview", "application/x-he-tab"][..],
+        ),
+        (
+            "src/ui/desktop/DesktopHome.tsx",
+            &[
+                "DesktopTodayDial",
+                "loadHomeLayout",
+                "saveHomeLayout",
+                "d-home-edit-toggle",
+            ][..],
+        ),
+        (
+            "src/ui/desktop/DesktopSidebar.tsx",
+            &[
+                "he_desktop_sidebar_groups_v1",
+                "data-side-section=\"workspaces\"",
+            ][..],
+        ),
+        (
+            "src/ui/desktop/DesktopSettingsSheet.tsx",
+            &[
+                "DesktopStoragePanel",
+                "DesktopDiagnosticsPanel",
+                "keys",
+                "betaChannel",
+                "he:desktop-whats-new",
+                "resetOnboarding",
+            ][..],
+        ),
+        (
+            "src/core/desktop-shortcuts.ts",
+            &["loadKeybindings", "SHORTCUT_TO_BINDING"][..],
+        ),
+        (
+            "src/App.tsx",
+            &[
+                "DesktopScreenShell",
+                "DesktopTrainingWorkspace",
+                "desktopOnWindowRoute",
+                "he:desktop-open-workspace",
+            ][..],
+        ),
+        (
+            "desktop/windows-shell.cjs",
+            &["applyThumbarButtons", "applyOverlayIcon"][..],
+        ),
+        (
+            "desktop/deep-links.cjs",
+            &["'quick'", "'workspace'", "'note'"][..],
+        ),
+        ("desktop/updater.cjs", &["includePrerelease"][..]),
+    ] {
+        if let Some(text) = ctx.read(rel) {
+            for needle in needles {
+                if !text.contains(needle) {
+                    ctx.fail(format!("{rel}: нет «{needle}» (Bioforge Atlas 3.0)"));
                 }
             }
         }
@@ -1225,6 +1468,13 @@ mod tests {
             "src/core/desktop-data-search.ts",
             "src/core/desktop-quick-capture.ts",
             "src/core/desktop-workspaces.ts",
+            "src/core/desktop-search-modes.ts",
+            "src/core/desktop-keybindings.ts",
+            "src/core/desktop-onboarding.ts",
+            "src/core/desktop-whats-new.ts",
+            "src/core/desktop-quick-capture-apply.ts",
+            "src/core/desktop-home-layout.ts",
+            "src/core/desktop-storage.ts",
             "src/ui/desktop/DesktopToolbar.tsx",
             "src/ui/desktop/DesktopCard.tsx",
             "src/ui/desktop/DesktopDataTable.tsx",
@@ -1233,6 +1483,15 @@ mod tests {
             "src/ui/desktop/DesktopErrorState.tsx",
             "src/ui/desktop/DesktopSparkline.tsx",
             "src/ui/desktop/useCountUp.ts",
+            "src/ui/desktop/DesktopQuickCapture.tsx",
+            "src/ui/desktop/DesktopTabPreview.tsx",
+            "src/ui/desktop/DesktopOnboarding.tsx",
+            "src/ui/desktop/DesktopWhatsNew.tsx",
+            "src/ui/desktop/DesktopTodayDial.tsx",
+            "src/ui/desktop/DesktopScreenShell.tsx",
+            "src/ui/desktop/DesktopStoragePanel.tsx",
+            "src/ui/desktop/DesktopDiagnosticsPanel.tsx",
+            "src/ui/desktop/desktop-export.ts",
             "src/ui/desktop/DesktopWindowsCard.tsx",
             "src/ui/desktop/DesktopSecurityCard.tsx",
             "src/ui/desktop/DesktopUpdateCard.tsx",
@@ -1266,6 +1525,20 @@ mod tests {
             "src/ui/desktop/screens/DesktopHubRisks.tsx",
             "src/ui/desktop/screens/DesktopHubPharma.tsx",
             "src/ui/desktop/screens/DesktopHubSupport.tsx",
+            "src/ui/desktop/screens/DesktopTrainingWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopNutritionWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopLabsWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopRisksWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopPharmaWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopSupportWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopNotesWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopCalendarWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopJournalWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopCoachWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopArticlesWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopMarketplaceWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopProfileWorkspace.tsx",
+            "src/ui/desktop/screens/DesktopHealthHub.tsx",
             "desktop/main.cjs",
             "desktop/preload.cjs",
             "desktop/windows-shell.cjs",
@@ -1282,6 +1555,8 @@ mod tests {
             "desktop/speech-caps.cjs",
             "desktop/deep-links.cjs",
             "desktop/desktop-settings.cjs",
+            "desktop/diagnostics-log.cjs",
+            "desktop/hello-consent.cjs",
             "scripts/diagnose-windows.mjs",
             "scripts/sign-windows-local.ps1",
             "src/core/pl-set-video-store.ts",
@@ -1671,6 +1946,24 @@ html.app-desktop .d-card { transition: opacity 180ms; @starting-style { opacity:
                 .iter()
                 .any(|f| f.contains("Bioforge Atlas") && f.contains("useCountUp")),
             "expected Bioforge Atlas failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn wave2_bioforge_atlas_30_needle_missing_fails() {
+        let dir = windows_fixture();
+        let main = dir.join("desktop/main.cjs");
+        let text = fs::read_to_string(&main).expect("read");
+        let patched = text.replace("he:diag-bundle", "he:diag-disabled");
+        assert!(patched != text, "fixture must contain he:diag-bundle");
+        fs::write(&main, patched).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("Bioforge Atlas 3.0") && f.contains("he:diag-bundle")),
+            "expected Bioforge Atlas 3.0 failure, got {fails:#?}"
         );
     }
 

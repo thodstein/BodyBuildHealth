@@ -1,10 +1,11 @@
 /**
  * desktop-windows-shell.test.ts — интеграция Windows-версии с оболочкой ОС
  * (desktop/windows-shell.cjs): палитра titleBarOverlay, Jump List задачи
- * (`app.setUserTasks`) и прогресс обновления на кнопке панели задач
- * (`win.setProgressBar`). Аргументы Jump List проверяются реальным парсером
- * `desktop/deep-links.cjs`, а проценты — в фактической шкале статуса updater
- * (доля 0..1, а не 0..100).
+ * (`app.setUserTasks`), thumbar-кнопки панели задач (`win.setThumbarButtons`),
+ * overlay-значок (`win.setOverlayIcon`) и прогресс обновления на кнопке панели
+ * задач (`win.setProgressBar`). Аргументы Jump List и цели thumbar проверяются
+ * реальным парсером/allowlist `desktop/deep-links.cjs`, а проценты — в
+ * фактической шкале статуса updater (доля 0..1, а не 0..100).
  */
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,11 +32,40 @@ interface TaskbarProgress {
   mode?: 'normal' | 'indeterminate' | 'error' | 'paused';
 }
 
+interface ThumbarEntry {
+  id: string;
+  target: string;
+  tooltip: string;
+}
+
+interface ThumbarButton {
+  tooltip: string;
+  icon: unknown;
+  click: () => void;
+}
+
+interface ThumbarOptions {
+  locale?: unknown;
+  icon?: unknown;
+  onClick?: (target: string) => void;
+  platform?: string;
+}
+
+interface OverlayDescriptor {
+  key: 'update-error' | 'update-ready' | null;
+  description: string;
+}
+
 interface WindowsShellModule {
   TITLEBAR_HEIGHT: number;
   titleBarOverlayForTheme: (theme?: unknown) => TitleBarOverlay;
   buildJumpListTasks: (options?: { execPath?: string; iconPath?: string }) => JumpListTask[];
   applyJumpList: (app: unknown, options?: { execPath?: string; iconPath?: string }) => boolean;
+  buildThumbarEntries: (locale?: unknown) => ThumbarEntry[];
+  buildThumbarButtons: (options?: ThumbarOptions) => ThumbarButton[];
+  applyThumbarButtons: (win: unknown, options?: ThumbarOptions) => boolean;
+  overlayDescriptorForState: (state?: unknown, locale?: unknown) => OverlayDescriptor;
+  applyOverlayIcon: (win: unknown, state?: unknown, icons?: Record<string, unknown>) => boolean;
   taskbarProgressForUpdate: (status?: unknown) => TaskbarProgress | null;
   applyTaskbarProgress: (win: unknown, status?: unknown) => boolean;
 }
@@ -53,9 +83,16 @@ const {
   titleBarOverlayForTheme,
   buildJumpListTasks,
   applyJumpList,
+  buildThumbarEntries,
+  buildThumbarButtons,
+  applyThumbarButtons,
+  overlayDescriptorForState,
+  applyOverlayIcon,
   taskbarProgressForUpdate,
   applyTaskbarProgress,
 } = shell;
+
+const THUMBAR_TARGETS = ['training_run', 'nutrition_add', 'quick', 'notes'];
 
 const DARK_OVERLAY: TitleBarOverlay = { color: '#080d16', symbolColor: '#e8eff8', height: 48 };
 const LIGHT_OVERLAY: TitleBarOverlay = { color: '#f3f5f8', symbolColor: '#1b2430', height: 48 };
@@ -379,5 +416,367 @@ describe('desktop windows-shell: applyTaskbarProgress', () => {
     };
     expect(applyTaskbarProgress(destroyedThrow, { phase: 'ready' })).toBe(false);
     expect(destroyedThrow.setProgressBar).not.toHaveBeenCalled();
+  });
+});
+
+describe('desktop windows-shell: buildThumbarEntries', () => {
+  it('ru по умолчанию (без локали, ru, ru-RU, пустая/неизвестная): 4 записи с русскими подсказками', () => {
+    const ids = ['workout', 'meal', 'quick', 'notes'];
+    const tooltips = ['Новая тренировка', 'Записать приём пищи', 'Быстрый ввод', 'Заметки'];
+    for (const locale of [undefined, null, '', 'ru', 'ru-RU', 'RU', 'unknown', 42]) {
+      const entries = buildThumbarEntries(locale);
+      expect(entries, String(locale)).toHaveLength(4);
+      expect(
+        entries.map((entry) => entry.id),
+        String(locale),
+      ).toEqual(ids);
+      expect(
+        entries.map((entry) => entry.target),
+        String(locale),
+      ).toEqual(THUMBAR_TARGETS);
+      expect(
+        entries.map((entry) => entry.tooltip),
+        String(locale),
+      ).toEqual(tooltips);
+    }
+  });
+
+  it('en / en-US → английские подсказки, цели и порядок те же', () => {
+    for (const locale of ['en', 'en-US', 'EN']) {
+      expect(buildThumbarEntries(locale), locale).toEqual([
+        { id: 'workout', target: 'training_run', tooltip: 'New workout' },
+        { id: 'meal', target: 'nutrition_add', tooltip: 'Log a meal' },
+        { id: 'quick', target: 'quick', tooltip: 'Quick capture' },
+        { id: 'notes', target: 'notes', tooltip: 'Notes' },
+      ]);
+    }
+  });
+
+  it('ровно 4 кнопки (лимит Windows Thumbar ≤ 4) и все target разрешены deep-links allowlist', () => {
+    const entries = buildThumbarEntries('ru');
+    expect(entries.length).toBeLessThanOrEqual(4);
+    expect(entries).toHaveLength(4);
+    for (const entry of entries) {
+      expect(deepLinks.ALLOWED_TARGETS, entry.target).toContain(entry.target);
+    }
+  });
+
+  it('возвращает новые объекты — мутация результата не влияет на следующие вызовы', () => {
+    const first = buildThumbarEntries('ru');
+    first[0].tooltip = 'изменено';
+    first[0].target = 'hacked';
+    first.pop();
+    expect(buildThumbarEntries('ru')).toEqual([
+      { id: 'workout', target: 'training_run', tooltip: 'Новая тренировка' },
+      { id: 'meal', target: 'nutrition_add', tooltip: 'Записать приём пищи' },
+      { id: 'quick', target: 'quick', tooltip: 'Быстрый ввод' },
+      { id: 'notes', target: 'notes', tooltip: 'Заметки' },
+    ]);
+  });
+});
+
+describe('desktop windows-shell: buildThumbarButtons', () => {
+  const ICON = { symbol: 'icon' };
+
+  it('без icon (falsy) → пустой массив: Windows требует иконку у каждой кнопки', () => {
+    for (const icon of [undefined, null, '', false, 0]) {
+      expect(buildThumbarButtons({ icon }), String(icon)).toEqual([]);
+    }
+    expect(buildThumbarButtons()).toEqual([]);
+    expect(buildThumbarButtons(null as never)).toEqual([]);
+    expect(buildThumbarButtons({ icon: null, locale: 'en' })).toEqual([]);
+  });
+
+  it('с icon → Electron-совместимые кнопки: tooltip, icon, click; не больше 4', () => {
+    const buttons = buildThumbarButtons({ icon: ICON });
+    expect(buttons.length).toBeLessThanOrEqual(4);
+    expect(buttons).toHaveLength(4);
+    expect(buttons.map((button) => button.tooltip)).toEqual([
+      'Новая тренировка',
+      'Записать приём пищи',
+      'Быстрый ввод',
+      'Заметки',
+    ]);
+    for (const button of buttons) {
+      expect(button.icon).toBe(ICON);
+      expect(typeof button.click).toBe('function');
+      expect(Object.keys(button).sort()).toEqual(['click', 'icon', 'tooltip']);
+    }
+  });
+
+  it('locale "en" → английские tooltip', () => {
+    const buttons = buildThumbarButtons({ icon: ICON, locale: 'en' });
+    expect(buttons.map((button) => button.tooltip)).toEqual(['New workout', 'Log a meal', 'Quick capture', 'Notes']);
+  });
+
+  it('click вызывает onClick(target) с целью соответствующей кнопки', () => {
+    const onClick = vi.fn();
+    const buttons = buildThumbarButtons({ icon: ICON, onClick });
+    buttons.forEach((button) => button.click());
+    expect(onClick.mock.calls.map((call) => call[0])).toEqual(THUMBAR_TARGETS);
+  });
+
+  it('click без onClick и с бросающим onClick не выбрасывает исключение', () => {
+    const silent = buildThumbarButtons({ icon: ICON });
+    for (const button of silent) {
+      expect(() => button.click()).not.toThrow();
+    }
+    const onClick = vi.fn(() => {
+      throw new Error('click failed');
+    });
+    const throwing = buildThumbarButtons({ icon: ICON, onClick });
+    expect(() => throwing[0].click()).not.toThrow();
+    expect(onClick).toHaveBeenCalledWith('training_run');
+  });
+});
+
+describe('desktop windows-shell: applyThumbarButtons', () => {
+  const ICON = { symbol: 'icon' };
+
+  it('win32 (platform override) + рабочий setThumbarButtons → true и кнопки переданы', () => {
+    const setThumbarButtons = vi.fn(() => true);
+    const onClick = vi.fn();
+    const options: ThumbarOptions = { icon: ICON, onClick, platform: 'win32' };
+    expect(applyThumbarButtons({ setThumbarButtons }, options)).toBe(true);
+    expect(setThumbarButtons).toHaveBeenCalledTimes(1);
+    const buttons = setThumbarButtons.mock.calls[0][0] as ThumbarButton[];
+    expect(buttons.map((button) => button.tooltip)).toEqual(buildThumbarButtons(options).map((b) => b.tooltip));
+    expect(buttons[1].icon).toBe(ICON);
+    buttons[1].click();
+    expect(onClick).toHaveBeenCalledWith('nutrition_add');
+  });
+
+  it('без platform override: win32 из process.platform → вызывает setThumbarButtons', () => {
+    setPlatform('win32');
+    const setThumbarButtons = vi.fn(() => true);
+    expect(applyThumbarButtons({ setThumbarButtons }, { icon: ICON })).toBe(true);
+    expect(setThumbarButtons).toHaveBeenCalledTimes(1);
+  });
+
+  it('не-win32 (platform override linux/darwin/aix) → false и setThumbarButtons не вызывается', () => {
+    for (const platform of ['linux', 'darwin', 'aix']) {
+      const setThumbarButtons = vi.fn(() => true);
+      expect(applyThumbarButtons({ setThumbarButtons }, { icon: ICON, platform }), platform).toBe(false);
+      expect(setThumbarButtons).not.toHaveBeenCalled();
+    }
+  });
+
+  it('не-win32 (process.platform) → false и setThumbarButtons не вызывается', () => {
+    setPlatform('linux');
+    const setThumbarButtons = vi.fn(() => true);
+    expect(applyThumbarButtons({ setThumbarButtons }, { icon: ICON })).toBe(false);
+    expect(setThumbarButtons).not.toHaveBeenCalled();
+  });
+
+  it('нет icon на win32 → передаётся пустой массив (снятие кнопок)', () => {
+    const setThumbarButtons = vi.fn(() => true);
+    expect(applyThumbarButtons({ setThumbarButtons }, { platform: 'win32' })).toBe(true);
+    expect(setThumbarButtons).toHaveBeenCalledWith([]);
+  });
+
+  it('setThumbarButtons вернул false → false; бросил исключение → false', () => {
+    expect(applyThumbarButtons({ setThumbarButtons: vi.fn(() => false) }, { icon: ICON, platform: 'win32' })).toBe(
+      false,
+    );
+    const throwing = vi.fn(() => {
+      throw new Error('thumbar failed');
+    });
+    expect(applyThumbarButtons({ setThumbarButtons: throwing }, { icon: ICON, platform: 'win32' })).toBe(false);
+  });
+
+  it('нет окна / нет setThumbarButtons / разрушенное окно / бросающий isDestroyed → false', () => {
+    for (const win of [undefined, null, {}, { setThumbarButtons: null }, { setThumbarButtons: 'yes' }]) {
+      expect(applyThumbarButtons(win, { icon: ICON, platform: 'win32' }), String(win)).toBe(false);
+    }
+
+    const destroyed = { isDestroyed: () => true, setThumbarButtons: vi.fn(() => true) };
+    expect(applyThumbarButtons(destroyed, { icon: ICON, platform: 'win32' })).toBe(false);
+    expect(destroyed.setThumbarButtons).not.toHaveBeenCalled();
+
+    const destroyedThrow = {
+      isDestroyed: () => {
+        throw new Error('destroyed check failed');
+      },
+      setThumbarButtons: vi.fn(() => true),
+    };
+    expect(applyThumbarButtons(destroyedThrow, { icon: ICON, platform: 'win32' })).toBe(false);
+    expect(destroyedThrow.setThumbarButtons).not.toHaveBeenCalled();
+  });
+});
+
+describe('desktop windows-shell: overlayDescriptorForState', () => {
+  it('updateReady → update-ready с русским описанием', () => {
+    expect(overlayDescriptorForState({ updateReady: true })).toEqual({
+      key: 'update-ready',
+      description: 'Обновление готово',
+    });
+  });
+
+  it('updateError → update-error с русским описанием', () => {
+    expect(overlayDescriptorForState({ updateError: true })).toEqual({
+      key: 'update-error',
+      description: 'Ошибка обновления',
+    });
+  });
+
+  it('приоритет updateError > updateReady', () => {
+    expect(overlayDescriptorForState({ updateReady: true, updateError: true })).toEqual({
+      key: 'update-error',
+      description: 'Ошибка обновления',
+    });
+  });
+
+  it('lock игнорируется (у блокировки свой экран): один lock → null, с ready/error побеждает обновление', () => {
+    expect(overlayDescriptorForState({ lock: true })).toEqual({ key: null, description: '' });
+    expect(overlayDescriptorForState({ lock: true, updateReady: true })).toEqual({
+      key: 'update-ready',
+      description: 'Обновление готово',
+    });
+    expect(overlayDescriptorForState({ lock: true, updateReady: true, updateError: true })).toEqual({
+      key: 'update-error',
+      description: 'Ошибка обновления',
+    });
+  });
+
+  it('нет активного состояния / не объект → { key: null, description: "" }', () => {
+    for (const state of [
+      undefined,
+      null,
+      {},
+      { updateReady: false, updateError: false, lock: false },
+      { updateReady: false, updateError: false },
+      0,
+      42,
+      'updateReady',
+      [],
+    ]) {
+      expect(overlayDescriptorForState(state), String(state)).toEqual({ key: null, description: '' });
+    }
+  });
+
+  it('английские описания: второй аргумент locale или state.locale = "en"', () => {
+    expect(overlayDescriptorForState({ updateReady: true }, 'en')).toEqual({
+      key: 'update-ready',
+      description: 'Update ready',
+    });
+    expect(overlayDescriptorForState({ updateError: true }, 'en-US')).toEqual({
+      key: 'update-error',
+      description: 'Update error',
+    });
+    expect(overlayDescriptorForState({ updateReady: true, locale: 'en' })).toEqual({
+      key: 'update-ready',
+      description: 'Update ready',
+    });
+    expect(overlayDescriptorForState({ updateError: true, locale: 'en' }, 'ru')).toEqual({
+      key: 'update-error',
+      description: 'Ошибка обновления',
+    });
+  });
+
+  it('возвращает новые объекты — мутация результата не влияет на следующие вызовы', () => {
+    const first = overlayDescriptorForState({ updateReady: true });
+    first.key = 'update-error';
+    first.description = 'изменено';
+    expect(overlayDescriptorForState({ updateReady: true })).toEqual({
+      key: 'update-ready',
+      description: 'Обновление готово',
+    });
+  });
+});
+
+describe('desktop windows-shell: applyOverlayIcon', () => {
+  const READY_ICON = { name: 'ready' };
+  const ERROR_ICON = { name: 'error' };
+
+  function makeWin(options: { destroyed?: boolean } = {}) {
+    const setOverlayIcon = vi.fn();
+    const win = {
+      isDestroyed: vi.fn(() => options.destroyed === true),
+      setOverlayIcon,
+    };
+    return { win, setOverlayIcon };
+  }
+
+  it('updateReady → setOverlayIcon(icon, "Обновление готово") и true', () => {
+    const { win, setOverlayIcon } = makeWin();
+    expect(applyOverlayIcon(win, { updateReady: true }, { 'update-ready': READY_ICON })).toBe(true);
+    expect(setOverlayIcon).toHaveBeenCalledTimes(1);
+    expect(setOverlayIcon).toHaveBeenCalledWith(READY_ICON, 'Обновление готово');
+  });
+
+  it('updateError важнее updateReady → значок и описание ошибки', () => {
+    const { win, setOverlayIcon } = makeWin();
+    expect(
+      applyOverlayIcon(
+        win,
+        { updateReady: true, updateError: true },
+        { 'update-ready': READY_ICON, 'update-error': ERROR_ICON },
+      ),
+    ).toBe(true);
+    expect(setOverlayIcon).toHaveBeenCalledWith(ERROR_ICON, 'Ошибка обновления');
+  });
+
+  it('нет активного состояния / только lock → снимает значок: setOverlayIcon(null, "")', () => {
+    for (const state of [undefined, null, {}, { lock: true }, { updateReady: false, updateError: false, lock: true }]) {
+      const { win, setOverlayIcon } = makeWin();
+      expect(applyOverlayIcon(win, state, { 'update-ready': READY_ICON }), String(state)).toBe(true);
+      expect(setOverlayIcon).toHaveBeenCalledTimes(1);
+      expect(setOverlayIcon).toHaveBeenCalledWith(null, '');
+    }
+  });
+
+  it('нет иконки для активного состояния → setOverlayIcon(null, description)', () => {
+    const { win, setOverlayIcon } = makeWin();
+    expect(applyOverlayIcon(win, { updateError: true }, { 'update-ready': READY_ICON })).toBe(true);
+    expect(setOverlayIcon).toHaveBeenCalledWith(null, 'Ошибка обновления');
+
+    const noIcons = makeWin();
+    expect(applyOverlayIcon(noIcons.win, { updateReady: true })).toBe(true);
+    expect(noIcons.setOverlayIcon).toHaveBeenCalledWith(null, 'Обновление готово');
+
+    const nullIcons = makeWin();
+    expect(applyOverlayIcon(nullIcons.win, { updateReady: true }, null as never)).toBe(true);
+    expect(nullIcons.setOverlayIcon).toHaveBeenCalledWith(null, 'Обновление готово');
+  });
+
+  it('английское описание через state.locale', () => {
+    const { win, setOverlayIcon } = makeWin();
+    expect(applyOverlayIcon(win, { updateReady: true, locale: 'en' }, { 'update-ready': READY_ICON })).toBe(true);
+    expect(setOverlayIcon).toHaveBeenCalledWith(READY_ICON, 'Update ready');
+  });
+
+  it('разрушенное окно → false и setOverlayIcon не вызывается', () => {
+    const { win, setOverlayIcon } = makeWin({ destroyed: true });
+    expect(applyOverlayIcon(win, { updateReady: true }, { 'update-ready': READY_ICON })).toBe(false);
+    expect(setOverlayIcon).not.toHaveBeenCalled();
+  });
+
+  it('окно без isDestroyed считается живым (необязательный метод)', () => {
+    const setOverlayIcon = vi.fn();
+    expect(applyOverlayIcon({ setOverlayIcon }, { updateError: true }, { 'update-error': ERROR_ICON })).toBe(true);
+    expect(setOverlayIcon).toHaveBeenCalledWith(ERROR_ICON, 'Ошибка обновления');
+  });
+
+  it('нет окна / нет setOverlayIcon → false', () => {
+    for (const win of [undefined, null, {}, { setOverlayIcon: null }, { setOverlayIcon: 'yes' }]) {
+      expect(applyOverlayIcon(win, { updateReady: true }), String(win)).toBe(false);
+    }
+  });
+
+  it('бросающий setOverlayIcon / бросающий isDestroyed → false', () => {
+    const throwing = makeWin();
+    throwing.setOverlayIcon.mockImplementation(() => {
+      throw new Error('overlay failed');
+    });
+    expect(applyOverlayIcon(throwing.win, { updateReady: true }, { 'update-ready': READY_ICON })).toBe(false);
+
+    const destroyedThrow = {
+      isDestroyed: () => {
+        throw new Error('destroyed check failed');
+      },
+      setOverlayIcon: vi.fn(),
+    };
+    expect(applyOverlayIcon(destroyedThrow, { updateReady: true }, { 'update-ready': READY_ICON })).toBe(false);
+    expect(destroyedThrow.setOverlayIcon).not.toHaveBeenCalled();
   });
 });

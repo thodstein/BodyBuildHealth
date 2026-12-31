@@ -690,6 +690,102 @@ describe('desktop/updater: разбор и выбор релиза', () => {
       url: repoBase('v3.0.66') + CHECKSUM_NAME,
     });
   });
+
+  it('бета-канал: stable пропускает prerelease, beta выбирает prerelease с установщиком', () => {
+    const list = [
+      makeGhRelease('3.0.54'),
+      makeGhRelease('3.0.55'),
+      makeGhRelease('3.0.56', { prerelease: true }),
+      makeGhRelease('3.0.57', { draft: true }),
+    ];
+    // Без параметра и с includePrerelease:false — поведение stable как раньше.
+    expect(updater.selectUpdateRelease(list, '3.0.54')).toMatchObject({ version: '3.0.55' });
+    expect(updater.selectUpdateRelease(list, '3.0.54', { includePrerelease: false })).toMatchObject({
+      version: '3.0.55',
+    });
+    // beta (includePrerelease:true): prerelease 3.0.56 новее stable и не draft.
+    const beta = updater.selectUpdateRelease(list, '3.0.54', { includePrerelease: true });
+    expect(beta).toMatchObject({
+      version: '3.0.56',
+      tag: 'v3.0.56',
+      installer: { name: installerName('3.0.56'), url: repoBase('v3.0.56') + installerName('3.0.56') },
+      checksums: { name: CHECKSUM_NAME, url: repoBase('v3.0.56') + CHECKSUM_NAME },
+    });
+    // draft 3.0.57 отбрасывается и в beta; уже установленный prerelease не предлагается.
+    expect(updater.selectUpdateRelease(list, '3.0.56', { includePrerelease: true })).toBeNull();
+    expect(updater.selectUpdateRelease(list, '3.0.57', { includePrerelease: true })).toBeNull();
+    // SHA-256/digest не ослабляются: выбранный prerelease сохраняет их как есть.
+    const withDigest = makeGhRelease('3.0.58', { prerelease: true, digest: `sha256:${SHA_A}` });
+    expect(
+      updater.selectUpdateRelease([makeGhRelease('3.0.55'), withDigest], '3.0.54', { includePrerelease: true }),
+    ).toMatchObject({
+      version: '3.0.58',
+      sha256: SHA_A,
+    });
+  });
+
+  it('бета-канал: beta без prerelease → stable, prerelease без ассетов пропускается', () => {
+    const stableOnly = [makeGhRelease('3.0.54'), makeGhRelease('3.0.55'), makeGhRelease('3.0.60', { draft: true })];
+    expect(updater.selectUpdateRelease(stableOnly, '3.0.54', { includePrerelease: true })).toMatchObject({
+      version: '3.0.55',
+    });
+
+    const exe58 = installerName('3.0.58');
+    const noAssetsPrerelease = makeGhRelease('3.0.59', { prerelease: true, assets: [] });
+    const checksumOnlyPrerelease = makeGhRelease('3.0.58', {
+      prerelease: true,
+      assets: [{ name: CHECKSUM_NAME, browser_download_url: repoBase('v3.0.58') + CHECKSUM_NAME }],
+    });
+    const badUrlPrerelease = makeGhRelease('3.0.58', {
+      prerelease: true,
+      assets: [{ name: exe58, browser_download_url: `https://evil.example/${exe58}` }],
+    });
+    const validPrerelease = makeGhRelease('3.0.56', { prerelease: true });
+    const stable = makeGhRelease('3.0.55');
+
+    // Нет валидного prerelease с установщиком → берётся stable (не 3.0.58/3.0.59).
+    expect(
+      updater.selectUpdateRelease([stable, noAssetsPrerelease, checksumOnlyPrerelease, badUrlPrerelease], '3.0.54', {
+        includePrerelease: true,
+      }),
+    ).toMatchObject({ version: '3.0.55' });
+    // Валидный prerelease 3.0.56 побеждает stable 3.0.55.
+    expect(
+      updater.selectUpdateRelease([stable, noAssetsPrerelease, validPrerelease], '3.0.54', {
+        includePrerelease: true,
+      }),
+    ).toMatchObject({ version: '3.0.56' });
+    // draft с флагом prerelease игнорируется всегда.
+    const draftPrerelease = makeGhRelease('3.0.61', { prerelease: true, draft: true });
+    expect(updater.selectUpdateRelease([stable, draftPrerelease], '3.0.54', { includePrerelease: true })).toMatchObject(
+      { version: '3.0.55' },
+    );
+    // Вложенный payload: prerelease допускается только в beta, draft — никогда.
+    const nestedPrerelease = {
+      release: {
+        tag: 'v3.0.57',
+        draft: false,
+        prerelease: true,
+        assets: [
+          { name: installerName('3.0.57'), browser_download_url: repoBase('v3.0.57') + installerName('3.0.57') },
+        ],
+      },
+    };
+    const nestedDraft = {
+      release: {
+        tag: 'v3.0.62',
+        draft: true,
+        prerelease: false,
+        assets: [
+          { name: installerName('3.0.62'), browser_download_url: repoBase('v3.0.62') + installerName('3.0.62') },
+        ],
+      },
+    };
+    expect(updater.selectUpdateRelease([stable, nestedPrerelease], '3.0.54')).toMatchObject({ version: '3.0.55' });
+    expect(
+      updater.selectUpdateRelease([stable, nestedPrerelease, nestedDraft], '3.0.54', { includePrerelease: true }),
+    ).toMatchObject({ version: '3.0.57' });
+  });
 });
 
 describe('desktop/updater: загрузка установщика (локальный HTTP)', () => {
@@ -1118,6 +1214,57 @@ describe('desktop/updater: загрузка установщика (локаль
           allowLoopback: true,
         });
         expect(httpError).toMatchObject({ ok: false, errorCode: 'network' });
+      },
+    );
+  });
+
+  it('fetchReleaseFeed пробрасывает includePrerelease (бета-канал)', async () => {
+    await withServer(
+      (req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        if (req.url === '/releases') {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify([
+              makeGhRelease('3.0.54'),
+              makeGhRelease('3.0.55'),
+              makeGhRelease('3.0.56', { prerelease: true }),
+              makeGhRelease('3.0.57', { draft: true }),
+            ]),
+          );
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+      },
+      async ({ base }) => {
+        const stable = await updater.fetchReleaseFeed({
+          feedUrl: `${base}/releases`,
+          currentVersion: '3.0.54',
+          allowLoopback: true,
+        });
+        expect(stable).toMatchObject({ ok: true, releasesSeen: 4 });
+        expect(stable.release).toMatchObject({ version: '3.0.55' });
+
+        const stableExplicit = await updater.fetchReleaseFeed({
+          feedUrl: `${base}/releases`,
+          currentVersion: '3.0.54',
+          allowLoopback: true,
+          includePrerelease: false,
+        });
+        expect(stableExplicit.release).toMatchObject({ version: '3.0.55' });
+
+        const beta = await updater.fetchReleaseFeed({
+          feedUrl: `${base}/releases`,
+          currentVersion: '3.0.54',
+          allowLoopback: true,
+          includePrerelease: true,
+        });
+        expect(beta).toMatchObject({ ok: true, releasesSeen: 4 });
+        expect(beta.release).toMatchObject({
+          version: '3.0.56',
+          checksums: { name: CHECKSUM_NAME, url: repoBase('v3.0.56') + CHECKSUM_NAME },
+        });
       },
     );
   });

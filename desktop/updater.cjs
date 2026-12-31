@@ -551,12 +551,17 @@ function parseReleasePayload(payload, options = {}) {
   }
 }
 
-function isPrereleaseOrDraft(raw) {
+function isDraftRelease(raw) {
   if (!raw || typeof raw !== 'object') return false;
-  if (raw.prerelease === true || raw.draft === true) return true;
-  if (raw.release && typeof raw.release === 'object') {
-    if (raw.release.prerelease === true || raw.release.draft === true) return true;
-  }
+  if (raw.draft === true) return true;
+  if (raw.release && typeof raw.release === 'object' && raw.release.draft === true) return true;
+  return false;
+}
+
+function isPrereleaseRelease(raw) {
+  if (!raw || typeof raw !== 'object') return false;
+  if (raw.prerelease === true) return true;
+  if (raw.release && typeof raw.release === 'object' && raw.release.prerelease === true) return true;
   return false;
 }
 
@@ -567,7 +572,11 @@ function releasePreference(info) {
   return score;
 }
 
-/** Выбирает самый новый валидный релиз новее currentVersion (список или один payload). */
+/**
+ * Выбирает самый новый валидный релиз новее currentVersion (список или один payload).
+ * options.includePrerelease=true (бета-канал) допускает GitHub prerelease-релизы;
+ * draft-релизы и релизы без валидного установщика отбрасываются всегда.
+ */
 function selectUpdateRelease(payloadOrList, currentVersion, options = {}) {
   try {
     let items;
@@ -578,9 +587,11 @@ function selectUpdateRelease(payloadOrList, currentVersion, options = {}) {
     else return null;
 
     const allowLoopback = Boolean(options && options.allowLoopback === true);
+    const includePrerelease = Boolean(options && options.includePrerelease === true);
     let best = null;
     for (const raw of items) {
-      if (isPrereleaseOrDraft(raw)) continue;
+      if (isDraftRelease(raw)) continue;
+      if (!includePrerelease && isPrereleaseRelease(raw)) continue;
       const info = parseReleasePayload(raw, { allowLoopback });
       if (!info) continue;
       if (!isNewerVersion(info.version, currentVersion)) continue;
@@ -690,6 +701,7 @@ async function fetchReleaseFeed({
   currentVersion = '',
   fetchImpl = globalThis.fetch,
   allowLoopback = false,
+  includePrerelease = false,
   timeoutMs = 12000,
   userAgent = 'HealthEngine-Desktop',
 } = {}) {
@@ -768,7 +780,7 @@ async function fetchReleaseFeed({
       return { ok: false, errorCode: 'feed', error: 'Некорректный ответ ленты обновлений' };
     }
 
-    const release = selectUpdateRelease(releases, currentVersion, { allowLoopback });
+    const release = selectUpdateRelease(releases, currentVersion, { allowLoopback, includePrerelease });
     return { ok: true, release, releasesSeen };
   } catch {
     if (timedOut || controller.signal.aborted) {
