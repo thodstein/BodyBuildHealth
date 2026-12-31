@@ -51,6 +51,7 @@ vi.mock('../../../../core/apk-share', () => ({
   printHtmlApk: printMock,
   saveTextFileApk: saveMock,
   saveBlobApk: saveBlobMock,
+  // Как реальный core/apk-share: RU-лейблы приходят с эмодзи-префиксами, ReportsScreen их снимает.
   shareOutcomeLabel: (o: string) =>
     o === 'shared'
       ? '📤 Отправлено'
@@ -401,8 +402,8 @@ describe('ReportsScreen — APK-safe выдача', () => {
     render(<ReportsScreen />);
     const tsvBtn = await screen.findByRole('button', { name: /Копировать TSV \(Excel\)/ });
     const printBtn = screen.getByRole('button', { name: /Печать \/ HTML \(PDF через печать\)/ });
-    expect(tsvBtn.textContent).toBe('📋 Копировать TSV (Excel)');
-    expect(printBtn.textContent).toBe('🖨 Печать / HTML (PDF через печать)');
+    expect(tsvBtn.textContent).toBe('Копировать TSV (Excel)');
+    expect(printBtn.textContent).toBe('Печать / HTML (PDF через печать)');
     expect(tsvBtn.style.minHeight).toBe('44px');
     expect(printBtn.style.minHeight).toBe('44px');
     expect(screen.getByRole('button', { name: '7д' }).style.minHeight).toBe('44px');
@@ -555,8 +556,8 @@ describe('ReportsScreen — шаблоны full/doctor/coach', () => {
       expect(arch[0].template).toBe('doctor');
       expect(arch[0].snapshot.template).toBe('doctor');
       expect(arch[0].snapshot.text).toContain('Шаблон: Для врача');
-      expect(arch[0].snapshot.text).toContain('⚠ Предупреждения по дефицитам');
-      expect(arch[0].snapshot.text).toContain('⚠ Конфликты поддержки');
+      expect(arch[0].snapshot.text).toContain('Предупреждения по дефицитам');
+      expect(arch[0].snapshot.text).toContain('Конфликты поддержки');
       expect(arch[0].snapshot.text).toContain('PED риск');
     });
     expect(doctorBtn.getAttribute('aria-pressed')).toBe('true');
@@ -572,8 +573,8 @@ describe('ReportsScreen — шаблоны full/doctor/coach', () => {
       expect(arch[0].snapshot.text).toContain('Рекомендации по безопасности');
       expect(arch[0].snapshot.text).toContain('Срочно снизить риск');
       expect(arch[0].snapshot.text).not.toContain('Инфо-совет для тренера');
-      expect(arch[0].snapshot.text).toContain('⚠ Предупреждения по дефицитам');
-      expect(arch[0].snapshot.text).toContain('⚠ Конфликты поддержки');
+      expect(arch[0].snapshot.text).toContain('Предупреждения по дефицитам');
+      expect(arch[0].snapshot.text).toContain('Конфликты поддержки');
       expect(arch[0].snapshot.text).toContain('PED риск');
     });
   });
@@ -636,8 +637,8 @@ describe('buildReportArchiveSnapshot — снимок по шаблонам', ()
     expect(snap.text.indexOf('Лаборатории')).toBeLessThan(snap.text.indexOf('Антропометрия'));
     expect(snap.text).toContain('Инфо-совет для тренера');
     expect(snap.text).toContain('Тренды по неделям');
-    expect(snap.text).toContain('⚠ Предупреждения по дефицитам');
-    expect(snap.text).toContain('⚠ Конфликты поддержки');
+    expect(snap.text).toContain('Предупреждения по дефицитам');
+    expect(snap.text).toContain('Конфликты поддержки');
     expect(snap.text).toContain('PED риск');
   });
 
@@ -650,8 +651,8 @@ describe('buildReportArchiveSnapshot — снимок по шаблонам', ()
     expect(snap.text.indexOf('Срочно снизить риск')).toBeLessThan(snap.text.indexOf('Контроль АЛТ'));
     expect(snap.text.indexOf('Контроль АЛТ')).toBeLessThan(snap.text.indexOf('Инфо-совет для тренера'));
     expect(snap.text).not.toContain('Тренды по неделям');
-    expect(snap.text).toContain('⚠ Предупреждения по дефицитам');
-    expect(snap.text).toContain('⚠ Конфликты поддержки');
+    expect(snap.text).toContain('Предупреждения по дефицитам');
+    expect(snap.text).toContain('Конфликты поддержки');
     expect(snap.text).toContain('PED риск');
   });
 
@@ -666,8 +667,8 @@ describe('buildReportArchiveSnapshot — снимок по шаблонам', ()
     expect(snap.text).toContain('Контроль АЛТ');
     expect(snap.text).not.toContain('Инфо-совет для тренера');
     expect(snap.text).toContain('Тренды по неделям');
-    expect(snap.text).toContain('⚠ Предупреждения по дефицитам');
-    expect(snap.text).toContain('⚠ Конфликты поддержки');
+    expect(snap.text).toContain('Предупреждения по дефицитам');
+    expect(snap.text).toContain('Конфликты поддержки');
     expect(snap.text).toContain('PED риск');
   });
 });
@@ -676,7 +677,7 @@ describe('ReportsScreen — экспорт CSV', () => {
   it('«Скачать CSV» сохраняет файл через saveTextFileApk с BOM, CRLF и честным статусом', async () => {
     render(<ReportsScreen />);
     const csvBtn = await screen.findByRole('button', { name: /Скачать CSV/ });
-    expect(csvBtn.textContent).toBe('💾 Скачать CSV (Excel)');
+    expect(csvBtn.textContent).toBe('Скачать CSV (Excel)');
     expect(csvBtn.style.minHeight).toBe('44px');
 
     fireEvent.click(csvBtn);
@@ -705,7 +706,12 @@ describe('ReportsScreen — экспорт CSV', () => {
     const csvBtn = await screen.findByRole('button', { name: /Скачать CSV/ });
     fireEvent.click(csvBtn);
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить CSV'));
-    expect(screen.getByRole('button', { name: /Не удалось/ })).toBeTruthy();
+    const failedBtn = screen.getByRole('button', { name: /Не удалось/ });
+    expect(failedBtn).toBeTruthy();
+    // ⚠ из общего apk-share не протекает в UI-статус (UI-W2b).
+    const emojiOnly = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+    expect((failedBtn.textContent || '').match(emojiOnly) || []).toEqual([]);
+    expect((screen.getByRole('status').textContent || '').match(emojiOnly) || []).toEqual([]);
   });
 
   it('исходник использует saveTextFileApk/saveBlobApk, а не a.download/navigator', () => {
@@ -895,7 +901,7 @@ describe('ReportsScreen — экспорт XLSX', () => {
   it('«Скачать XLSX» строит настоящий workbook и сохраняет через saveBlobApk', async () => {
     generateMock.mockImplementation(async (input: { type: 'weekly' | 'monthly' }) => makeRichReport(input.type));
     render(<ReportsScreen />);
-    const btn = await screen.findByRole('button', { name: '💾 Скачать XLSX' });
+    const btn = await screen.findByRole('button', { name: 'Скачать XLSX' });
     expect(btn.style.minHeight).toBe('44px');
     fireEvent.click(btn);
     await waitFor(() => expect(saveBlobMock).toHaveBeenCalledTimes(1));
@@ -1215,5 +1221,22 @@ describe('ReportsScreen — квота архива, фото и снимок', 
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('неподдерживаемый формат'));
     expect(savedPhotos()).toEqual([]);
     expect(screen.getByText(/Нет фото/)).toBeTruthy();
+  });
+});
+
+describe('ReportsScreen — без эмодзи (UI-W2b)', () => {
+  it('снимок без эмодзи-иконок секций, UI рисует NativeIcon вместо section.icon', async () => {
+    const allowed = new Set([...'↔↕↗↘→←↑↓↩↪⬆⬇♂♀✓★✗•·']);
+    const emoji = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+    const badEmoji = (s: string) => [...s.matchAll(emoji)].map((m) => m[0]).filter((ch) => !allowed.has(ch));
+    const snap = buildReportArchiveSnapshot(makeRichReport() as never, 'weekly', 'full');
+    expect(snap.text).toContain('Антропометрия');
+    expect(badEmoji(snap.text)).toEqual([]);
+
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: /PDF/ });
+    expect(badEmoji(document.body.textContent || '')).toEqual([]);
+    // Вместо section.icon отрисована SVG-иконка kit v2.
+    expect(document.querySelectorAll('svg').length).toBeGreaterThan(0);
   });
 });

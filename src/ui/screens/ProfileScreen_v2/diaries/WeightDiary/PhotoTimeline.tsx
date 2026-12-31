@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { WeightEntry } from '../../../../../engines/profile-store';
 import { ruCount, RU_ENTRIES } from '../../../../../engines/ru-plural';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
+import { NativeIcon } from '../../../../native/NativeIcons';
 import { c, glassCard, glassTile, metricLabel, metricValue, flexBetween, glowRing, FONT } from './design';
 import {
   heightInputUnitLabel,
@@ -71,7 +72,7 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'met
     return (
       <div style={glassCard}>
         <div style={{ ...metricLabel, fontSize: 13, marginBottom: 8 }}>
-          📸 {pick(locale, 'Лента прогресса (фото)', 'Progress timeline (photos)')}
+          {pick(locale, 'Лента прогресса (фото)', 'Progress timeline (photos)')}
         </div>
         <p style={{ color: c.text3, fontSize: 12 }}>
           {pick(
@@ -89,7 +90,7 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'met
       <section style={glassCard}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div style={{ ...metricLabel, fontSize: 13 }}>
-            📸 {pick(locale, 'Лента прогресса', 'Progress timeline')}{' '}
+            {pick(locale, 'Лента прогресса', 'Progress timeline')}{' '}
             <span style={{ color: c.text3, fontWeight: 400 }}>
               (
               {pick(locale, `${ruCount(photoEntries.length, RU_ENTRIES)} с фото`, `${photoEntries.length} with photos`)}
@@ -121,8 +122,8 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'met
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div style={glowRing(c.blue, 32)}>
-                        <span style={{ ...metricValue, fontSize: 14, fontWeight: 700, color: c.blue, marginTop: 2 }}>
-                          📸
+                        <span style={{ ...metricValue, display: 'inline-flex', color: c.blue, marginTop: 2 }}>
+                          <NativeIcon name="camera" size={14} />
                         </span>
                       </div>
                       <span

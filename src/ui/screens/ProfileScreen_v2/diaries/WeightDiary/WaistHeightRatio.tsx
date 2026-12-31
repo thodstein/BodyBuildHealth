@@ -15,6 +15,7 @@ import {
 } from './design';
 import { heightInputUnitLabel, lengthToDisplay, type ProfileUnits } from '../../diary-units';
 import { pick, type Locale } from '../../profile-i18n';
+import { NativeIcon, type NativeIconName } from '../../../../native/NativeIcons';
 import { lengthDisplayUnit } from './weight-i18n';
 
 interface WaistHeightRatioProps {
@@ -100,7 +101,7 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({
     return (
       <div style={glassCard}>
         <div style={{ ...metricLabel, fontSize: 13, marginBottom: 8 }}>
-          📏 {pick(locale, 'Соотношение талия/рост', 'Waist-to-height ratio')}
+          {pick(locale, 'Соотношение талия/рост', 'Waist-to-height ratio')}
         </div>
         <p style={{ color: c.text3, fontSize: 12 }}>
           {pick(locale, 'Укажите рост в профиле и измерьте талию', 'Set height in profile and measure your waist')}
@@ -113,7 +114,8 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({
   const sexLabel = sex === 'female' ? pick(locale, 'женщины', 'women') : pick(locale, 'мужчины', 'men');
 
   const waistStatusColor = waistStatus === 'normal' ? c.green : waistStatus === 'elevated' ? '#fbbf24' : c.red;
-  const waistStatusIcon = waistStatus === 'normal' ? '✅' : waistStatus === 'elevated' ? '⚠' : '🔴';
+  const waistStatusIcon: NativeIconName =
+    waistStatus === 'normal' ? 'checkCircle' : waistStatus === 'elevated' ? 'alertTriangle' : 'alertCircle';
   const waistStatusText =
     waistStatus === 'normal'
       ? pick(locale, 'В норме', 'Normal')
@@ -124,7 +126,7 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({
   return (
     <section style={glassCard}>
       <div style={{ ...metricLabel, fontSize: 13, marginBottom: 16 }}>
-        📏 {pick(locale, 'Талия / Рост (WHtR)', 'Waist / Height (WHtR)')}
+        {pick(locale, 'Талия / Рост (WHtR)', 'Waist / Height (WHtR)')}
       </div>
       <p style={{ fontSize: 11, color: c.text3, marginBottom: 16 }}>
         {pick(
@@ -182,7 +184,7 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({
             {pick(locale, 'Норма', 'Normal')}: ≤ {lengthToDisplay(waistThreshold, units)} {lUnit} ({sexLabel})
             <br />
             <span style={{ color: waistStatusColor, fontWeight: 700 }}>
-              {waistStatusIcon} {waistStatusText}
+              <NativeIcon name={waistStatusIcon} size={13} /> {waistStatusText}
             </span>
           </div>
         </div>
@@ -218,10 +220,10 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({
             color: c.text3,
           }}
         >
-          <span style={{ color: c.green }}>🟢 {'<'}0.4</span>
-          <span style={{ color: '#fbbf24' }}>🟡 0.4-0.5</span>
-          <span style={{ color: c.orange }}>🟠 0.5-0.6</span>
-          <span style={{ color: c.red }}>🔴 {'>'}0.6</span>
+          <span style={{ color: c.green }}>{'<'}0.4</span>
+          <span style={{ color: '#fbbf24' }}>0.4-0.5</span>
+          <span style={{ color: c.orange }}>0.5-0.6</span>
+          <span style={{ color: c.red }}>{'>'}0.6</span>
         </div>
       </div>
 
@@ -236,7 +238,7 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({
           }}
         >
           <span style={{ fontSize: 11, color: delta < 0 ? c.green : c.red, fontWeight: 600 }}>
-            {delta < 0 ? pick(locale, '📉 Улучшение', '📉 Improving') : pick(locale, '📈 Ухудшение', '📈 Worsening')}:{' '}
+            {delta < 0 ? pick(locale, 'Улучшение', 'Improving') : pick(locale, 'Ухудшение', 'Worsening')}:{' '}
             {delta > 0 ? '+' : ''}
             {delta.toFixed(3)} {pick(locale, 'за период', 'over period')}
           </span>

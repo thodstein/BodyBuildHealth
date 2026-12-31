@@ -58,10 +58,10 @@ const SYMPTOM_PRESETS = [
 ];
 
 const PAIN_TIMES = [
-  { id: 'morning', label: '🌅 Утро' },
-  { id: 'afternoon', label: '☀️ День' },
-  { id: 'evening', label: '🌆 Вечер' },
-  { id: 'night', label: '🌙 Ночь' },
+  { id: 'morning', label: 'Утро' },
+  { id: 'afternoon', label: 'День' },
+  { id: 'evening', label: 'Вечер' },
+  { id: 'night', label: 'Ночь' },
 ];
 
 export const PAIN_TRIGGERS = [
@@ -124,10 +124,10 @@ const HEMATO_SYMPTOM_EN: Record<string, string> = {
 };
 
 const PAIN_TIME_EN: Record<string, string> = {
-  morning: '🌅 Morning',
-  afternoon: '☀️ Afternoon',
-  evening: '🌆 Evening',
-  night: '🌙 Night',
+  morning: 'Morning',
+  afternoon: 'Afternoon',
+  evening: 'Evening',
+  night: 'Night',
 };
 
 const PAIN_TRIGGER_EN: Record<string, string> = {

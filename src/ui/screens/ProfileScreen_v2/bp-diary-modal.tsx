@@ -88,23 +88,6 @@ interface BPDraft {
   notes: string;
 }
 
-const SYMPTOM_ICONS: Record<string, string> = {
-  'Головная боль': '🤕',
-  Головокружение: '💫',
-  'Шум в ушах': '👂',
-  'Боль в груди': '🫀',
-  Одышка: '🫁',
-  Тошнота: '🤢',
-  'Мелькание мушек': '✨',
-  Слабость: '😴',
-  Отёки: '🦵',
-  Потливость: '💦',
-  'Учащённое сердцебиение': '💓',
-  'Нарушение зрения': '👁',
-  'Боль в спине': '🔙',
-  'Чувство тревоги': '😰',
-};
-
 const SYMPTOM_LABELS_EN: Record<string, string> = {
   'Головная боль': 'Headache',
   Головокружение: 'Dizziness',
@@ -125,27 +108,27 @@ const SYMPTOM_LABELS_EN: Record<string, string> = {
 const buildSymptomOptions = (locale: Locale): { id: string; label: string }[] =>
   BP_SYMPTOMS.map((s) => ({
     id: s,
-    label: `${SYMPTOM_ICONS[s] ?? '•'} ${locale === 'en' ? (SYMPTOM_LABELS_EN[s] ?? s) : s}`,
+    label: locale === 'en' ? (SYMPTOM_LABELS_EN[s] ?? s) : s,
   }));
 
 const ARM_OPTIONS: { id: 'left' | 'right'; label: string }[] = [
-  { id: 'left', label: '👈 Левая' },
-  { id: 'right', label: '👉 Правая' },
+  { id: 'left', label: 'Левая' },
+  { id: 'right', label: 'Правая' },
 ];
 const ARM_OPTIONS_EN: { id: 'left' | 'right'; label: string }[] = [
-  { id: 'left', label: '👈 Left' },
-  { id: 'right', label: '👉 Right' },
+  { id: 'left', label: 'Left' },
+  { id: 'right', label: 'Right' },
 ];
 
 const POSITION_OPTIONS: { id: 'sitting' | 'lying' | 'standing'; label: string }[] = [
-  { id: 'sitting', label: '🪑 Сидя' },
-  { id: 'lying', label: '🛌 Лежа' },
-  { id: 'standing', label: '🧍 Стоя' },
+  { id: 'sitting', label: 'Сидя' },
+  { id: 'lying', label: 'Лежа' },
+  { id: 'standing', label: 'Стоя' },
 ];
 const POSITION_OPTIONS_EN: { id: 'sitting' | 'lying' | 'standing'; label: string }[] = [
-  { id: 'sitting', label: '🪑 Sitting' },
-  { id: 'lying', label: '🛌 Lying' },
-  { id: 'standing', label: '🧍 Standing' },
+  { id: 'sitting', label: 'Sitting' },
+  { id: 'lying', label: 'Lying' },
+  { id: 'standing', label: 'Standing' },
 ];
 
 export const AddBPModal: React.FC<{
@@ -195,10 +178,10 @@ export const AddBPModal: React.FC<{
   const armOptions = pick(locale, ARM_OPTIONS, ARM_OPTIONS_EN);
   const positionOptions = pick(locale, POSITION_OPTIONS, POSITION_OPTIONS_EN);
   const timeOptions = [
-    ['morning', pick(locale, '🌅 Утро', '🌅 Morning')],
-    ['afternoon', pick(locale, '☀️ День', '☀️ Afternoon')],
-    ['evening', pick(locale, '🌆 Вечер', '🌆 Evening')],
-    ['night', pick(locale, '🌙 Ночь', '🌙 Night')],
+    ['morning', pick(locale, 'Утро', 'Morning')],
+    ['afternoon', pick(locale, 'День', 'Afternoon')],
+    ['evening', pick(locale, 'Вечер', 'Evening')],
+    ['night', pick(locale, 'Ночь', 'Night')],
   ] as const;
 
   /* ── Расчётные показатели ── */
@@ -513,8 +496,8 @@ export const AddBPModal: React.FC<{
             <div style={{ fontSize: 10.5, color: ppWarn ? '#fca5a5' : 'rgba(255,255,255,0.5)', marginTop: 3 }}>
               {ppWarn
                 ? pp! > 60
-                  ? pick(locale, '⚠ Расширено', '⚠ Widened')
-                  : pick(locale, '⚠ Сужено', '⚠ Narrowed')
+                  ? pick(locale, 'Расширено', 'Widened')
+                  : pick(locale, 'Сужено', 'Narrowed')
                 : pick(locale, 'Норма 30–60', 'Normal 30–60')}
             </div>
           </div>
@@ -547,8 +530,8 @@ export const AddBPModal: React.FC<{
             <div style={{ fontSize: 10.5, color: mapWarn ? '#c4b5fd' : 'rgba(255,255,255,0.5)', marginTop: 3 }}>
               {mapWarn
                 ? map! > 110
-                  ? pick(locale, '⚠ Высокое', '⚠ High')
-                  : pick(locale, '⚠ Низкое', '⚠ Low')
+                  ? pick(locale, 'Высокое', 'High')
+                  : pick(locale, 'Низкое', 'Low')
                 : pick(locale, 'Норма 70–110', 'Normal 70–110')}
             </div>
           </div>

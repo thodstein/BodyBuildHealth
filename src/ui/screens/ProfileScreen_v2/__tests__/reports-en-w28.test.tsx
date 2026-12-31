@@ -35,13 +35,7 @@ vi.mock('../../../../core/apk-share', () => ({
   saveTextFileApk: saveMock,
   saveBlobApk: saveBlobMock,
   shareOutcomeLabel: (o: string) =>
-    o === 'shared'
-      ? '📤 Отправлено'
-      : o === 'saved'
-        ? '💾 Сохранено'
-        : o === 'copied'
-          ? '📋 Скопировано'
-          : '⚠ Не удалось',
+    o === 'shared' ? 'Отправлено' : o === 'saved' ? 'Сохранено' : o === 'copied' ? 'Скопировано' : 'Не удалось',
 }));
 
 function seedProfile(preferredUnits: 'metric' | 'imperial') {
@@ -221,11 +215,11 @@ describe('buildReportTSV/CSV/снимок — RU-дефолт (волна 28)', 
     expect(tsv).toContain('Маркер\tКогда\tЦель');
     expect(tsv).toContain('Рекомендации');
     expect(tsv).toContain('Приоритет\tСекция\tТекст');
-    expect(tsv).toContain('⚠ Предупреждения по дефицитам');
+    expect(tsv).toContain('Предупреждения по дефицитам');
     expect(tsv).toContain('Дефицит\tРекомендация');
-    expect(tsv).toContain('⚠ Конфликты поддержки');
+    expect(tsv).toContain('Конфликты поддержки');
     expect(tsv).toContain('Конфликт\tЭффект\tТяжесть\tСовет');
-    expect(tsv).toContain('🛡 PED риск');
+    expect(tsv).toContain('PED риск');
     expect(tsv).toContain('Показатель\tЗначение');
     expect(tsv).toContain('Риск до поддержки\t900');
     expect(tsv).toContain('Дополнительные сведения');
@@ -235,9 +229,9 @@ describe('buildReportTSV/CSV/снимок — RU-дефолт (волна 28)', 
     expect(csv.slice(1).split('\r\n')[0]).toBe('Секция,Метрика,Ед.,Начало,Текущее,Δ,Δ%,Статус');
     expect(csv).toContain('Anthropometry,Weight,кг,80,79,-1,-1.3%,normal');
     expect(csv).toContain('Курс ААС');
-    expect(csv).toContain('⚠ Предупреждения по дефицитам');
-    expect(csv).toContain('⚠ Конфликты поддержки');
-    expect(csv).toContain('🛡 PED риск');
+    expect(csv).toContain('Предупреждения по дефицитам');
+    expect(csv).toContain('Конфликты поддержки');
+    expect(csv).toContain('PED риск');
 
     expect(snap.title).toBe('Комплексный отчёт');
     expect(snap.period).toBe('Неделя 7д · 2026-07-31 — 2026-08-07');
@@ -247,7 +241,7 @@ describe('buildReportTSV/CSV/снимок — RU-дефолт (волна 28)', 
       'Сформирован: 2026-08-07T08:00:00.000Z',
       '• Weight: 80 → 79 кг | Δ -1 кг (-1.3%) | НОРМА | примечание: morning',
       '• Waist: 82 → 81 см | Δ -1 см | НОРМА',
-      '💉 Курс ААС + Поддержка',
+      'Курс ААС + Поддержка',
       'Курс: старт 2026-07-01 | неделя 5 из 12 | фаза: build',
       'Вещества:',
       '• Testosterone | Androgen | 100 mg | Инъекция | E3D | нед. 1-12',
@@ -256,13 +250,13 @@ describe('buildReportTSV/CSV/снимок — RU-дефолт (волна 28)', 
       'Мониторинг анализов:',
       '• LDL — every 3 mo (цель: < 3.0)',
       'Нагрузка: 2 веществ, ~3 таб/день, переносимость: Low',
-      '⚠ Предупреждения по дефицитам',
-      '⚠ Конфликты поддержки',
-      '🛡 PED риск: до 900 → после 500 баллов; активные БАД: Magnesium',
-      '📈 Тренды по неделям',
+      'Предупреждения по дефицитам',
+      'Конфликты поддержки',
+      'PED риск: до 900 → после 500 баллов; активные БАД: Magnesium',
+      'Тренды по неделям',
       '• 2026-08-01: вес 79.5 кг | HRV 60 мс | объём 12.5 т | риск 500',
-      '📋 Рекомендации для врача (2)',
-      '📝 Дополнительные сведения',
+      'Рекомендации для врача (2)',
+      'Дополнительные сведения',
       'Control ferritin in 4 weeks',
     ]) {
       expect(snap.text, s).toContain(s);
@@ -302,13 +296,13 @@ describe('buildReportTSV/CSV/снимок — EN (волна 28)', () => {
       'Recommendations',
       'Priority\tSection\tText',
       'warning\tLiver\tMonitor ALT',
-      '⚠ Depletion warnings',
+      'Depletion warnings',
       'Depletion\tRecommendation',
       'Testosterone → Magnesium\tAdd magnesium',
-      '⚠ Support conflicts',
+      'Support conflicts',
       'Conflict\tEffect\tSeverity\tAdvice',
       'Zinc + Copper\tCompetition\tmoderate\tSeparate doses',
-      '🛡 PED risk',
+      'PED risk',
       'Metric\tValue',
       'Risk before support\t900',
       'Risk after support\t500',
@@ -343,13 +337,13 @@ describe('buildReportTSV/CSV/снимок — EN (волна 28)', () => {
       'Recommendations',
       'Priority,Section,Text',
       'warning,Liver,Monitor ALT',
-      '⚠ Depletion warnings',
+      'Depletion warnings',
       'Depletion,Recommendation',
       'Testosterone → Magnesium,Add magnesium',
-      '⚠ Support conflicts',
+      'Support conflicts',
       'Conflict,Effect,Severity,Advice',
       'Zinc + Copper,Competition,moderate,Separate doses',
-      '🛡 PED risk',
+      'PED risk',
       'Metric,Value',
       'Risk before support,900',
       'Risk after support,500',
@@ -378,7 +372,7 @@ describe('buildReportTSV/CSV/снимок — EN (волна 28)', () => {
       '• Weight: 80 → 79 kg | Δ -1 kg (-1.3%) | NORMAL | note: morning',
       '• Waist: 82 → 81 cm | Δ -1 cm | NORMAL',
       '• Volume: 10 → 12 t | Δ +2 t (+20.0%) | INFO',
-      '💉 AAS cycle + Support',
+      'AAS cycle + Support',
       'Cycle: start 2026-07-01 | week 5 of 12 | phase: build',
       'Substances:',
       '• Testosterone | Androgen | 100 mg | Injection | E3D | wk 1-12',
@@ -387,14 +381,14 @@ describe('buildReportTSV/CSV/снимок — EN (волна 28)', () => {
       'Lab monitoring:',
       '• LDL — every 3 mo (target: < 3.0)',
       'Pill burden: 2 substances, ~3 pills/day, tolerability: Low',
-      '⚠ Depletion warnings',
-      '⚠ Support conflicts',
-      '🛡 PED risk: up to 900 → after 500 points; active supplements: Magnesium',
-      '📈 Weekly trends',
+      'Depletion warnings',
+      'Support conflicts',
+      'PED risk: up to 900 → after 500 points; active supplements: Magnesium',
+      'Weekly trends',
       '• 2026-08-01: weight 79.5 kg | HRV 60 ms | volume 12.5 t | risk 500',
-      '📋 Recommendations for the doctor (2)',
+      'Recommendations for the doctor (2)',
       '[WARNING] (Liver) Monitor ALT',
-      '📝 Additional information',
+      'Additional information',
       'Control ferritin in 4 weeks',
     ]) {
       expect(snap.text, s).toContain(s);
@@ -410,7 +404,7 @@ describe('buildReportTSV/CSV/снимок — EN (волна 28)', () => {
     const snap = buildReportArchiveSnapshot(report as never, 'monthly', 'coach', 'custom', { locale: 'en' });
     expect(snap.period).toBe('Custom period · 06/01/2026 — 07/15/2026');
     expect(snap.text).toContain('Template: For coach');
-    expect(snap.text).toContain('📋 Safety recommendations (1)');
+    expect(snap.text).toContain('Safety recommendations (1)');
     expect(snap.text).toContain('Monitor ALT');
     expect(snap.text).not.toContain('Keep course');
   });
@@ -443,9 +437,9 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
   it('EN: заголовок, пресеты, шаблоны, кнопки, шапка, фото, поддержка, заметки и архив', async () => {
     setLocale('en');
     const { container } = render(<ReportsScreen />);
-    await screen.findByRole('button', { name: '📋 Copy TSV (Excel)' });
+    await screen.findByRole('button', { name: 'Copy TSV (Excel)' });
 
-    expect(screen.getByText('📊 Comprehensive report')).toBeTruthy();
+    expect(screen.getByText('Comprehensive report')).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Report period' })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Report template' })).toBeTruthy();
     for (const name of ['7d', '30d', '90d', 'Custom']) {
@@ -454,10 +448,10 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
     for (const name of ['Full', 'For doctor', 'For coach']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
-    const csvBtn = screen.getByRole('button', { name: '💾 Download CSV (Excel)' });
+    const csvBtn = screen.getByRole('button', { name: 'Download CSV (Excel)' });
     expect(csvBtn.style.minHeight).toBe('44px');
-    expect(screen.getByRole('button', { name: '💾 Download XLSX' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🖨 Print / HTML (PDF via print)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download XLSX' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Print / HTML (PDF via print)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Upload progress photos' })).toBeTruthy();
     expect(screen.getByPlaceholderText(/Write down anything important for the doctor/)).toBeTruthy();
 
@@ -468,11 +462,11 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
       '30 years',
       'Week 7d',
       '07/31/2026 — 08/07/2026',
-      '📸 Progress photos',
+      'Progress photos',
       'No photos. Upload up to 4 photos.',
-      '📷 Upload photo',
+      'Upload photo',
       'Up to 4 photos; compressed before saving',
-      '💉 AAS cycle + Support',
+      'AAS cycle + Support',
       'Start: 2026-07-01 | Week 5 of 12 | Phase: build',
       'Substance',
       'Class',
@@ -482,28 +476,28 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
       'Weeks',
       'Injection',
       'Testosterone',
-      '💊 Supplements (1)',
+      'Supplements (1)',
       'Magnesium',
-      '🔬 Lab monitoring',
+      'Lab monitoring',
       'LDL',
       'every 3 mo',
       'Pill burden:',
       'substances',
       'pills/day',
-      '⚠ Depletion warnings',
-      '⚠ Support conflicts',
-      '🛡 PED risk:',
+      'Depletion warnings',
+      'Support conflicts',
+      'PED risk:',
       'up to 900 → after 500 points',
-      '📋 Recommendations for the doctor (2)',
+      'Recommendations for the doctor (2)',
       'Keep course',
       'Monitor ALT',
-      '📝 Additional information',
+      'Additional information',
       'Generated automatically',
       'Template: Full',
     ]) {
       expect(text, s).toContain(s);
     }
-    expect(text).not.toContain('📊 Комплексный отчёт');
+    expect(text).not.toContain('Комплексный отчёт');
     expect(text).not.toContain('Шаблон:');
 
     await waitFor(() => expect(readArchive()).toHaveLength(1));
@@ -512,7 +506,7 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
     expect(entry.period).toBe('Week 7d · 07/31/2026 — 08/07/2026');
     expect(entry.snapshot.text).toContain('Comprehensive report');
     expect(entry.snapshot.text).toContain('Template: Full');
-    expect(entry.snapshot.text).toContain('📈 Weekly trends');
+    expect(entry.snapshot.text).toContain('Weekly trends');
     expect(screen.getByRole('status').textContent).toContain('Report saved to archive');
     expect(screen.getByRole('status').textContent).toContain('template: Full');
   });
@@ -520,7 +514,7 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
   it('живое переключение RU→EN→RU без перегенерации отчёта', async () => {
     const { container } = render(<ReportsScreen />);
     await screen.findByRole('button', { name: /Копировать TSV/ });
-    expect(container.textContent).toContain('📊 Комплексный отчёт');
+    expect(container.textContent).toContain('Комплексный отчёт');
     expect(container.textContent).toContain('Неделя 7д');
     expect(container.textContent).toContain('31.07.2026 — 07.08.2026');
     expect(container.textContent).toContain('30 лет');
@@ -528,16 +522,16 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
     expect(generateMock).toHaveBeenCalledTimes(1);
 
     act(() => setLocale('en'));
-    expect(container.textContent).toContain('📊 Comprehensive report');
+    expect(container.textContent).toContain('Comprehensive report');
     expect(container.textContent).toContain('Week 7d');
     expect(container.textContent).toContain('07/31/2026 — 08/07/2026');
     expect(container.textContent).toContain('30 years');
-    expect(container.textContent).toContain('📸 Progress photos');
+    expect(container.textContent).toContain('Progress photos');
     expect(screen.getByRole('status').textContent).toContain('Report saved to archive');
     expect(generateMock).toHaveBeenCalledTimes(1);
 
     act(() => setLocale('ru'));
-    expect(container.textContent).toContain('📊 Комплексный отчёт');
+    expect(container.textContent).toContain('Комплексный отчёт');
     expect(container.textContent).toContain('Неделя 7д');
     expect(container.textContent).toContain('31.07.2026 — 07.08.2026');
     expect(container.textContent).toContain('30 лет');
@@ -548,9 +542,9 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
   it('EN: статусы и подписи шаринга Copied/Sent/Failed/Saved, RU shareOutcomeLabel не используется', async () => {
     setLocale('en');
     const { container } = render(<ReportsScreen />);
-    await screen.findByRole('button', { name: '📋 Copy TSV (Excel)' });
+    await screen.findByRole('button', { name: 'Copy TSV (Excel)' });
 
-    fireEvent.click(screen.getByRole('button', { name: '📋 Copy TSV (Excel)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy TSV (Excel)' }));
     await waitFor(() => expect(copyMock).toHaveBeenCalledTimes(1));
     const [tsv, title] = copyMock.mock.calls[0];
     expect(String(tsv)).toContain('Section\tMetric\tUnit');
@@ -567,11 +561,11 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
     copyMock.mockResolvedValueOnce('failed');
     fireEvent.click(screen.getByRole('button', { name: /✓ Sent/ }));
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Could not copy TSV'));
-    expect(screen.getByRole('button', { name: /⚠ Failed/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Failed/ })).toBeTruthy();
     expect(container.textContent).not.toContain('Не удалось');
     expect(container.textContent).not.toContain('Отправлено');
 
-    fireEvent.click(screen.getByRole('button', { name: '💾 Download CSV (Excel)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download CSV (Excel)' }));
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
     const [csvName, csv, mime] = saveMock.mock.calls[0] as [string, string, string];
     expect(csvName).toBe(`health-report-weekly-full-${localIsoDate()}.csv`);
@@ -580,12 +574,12 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Saved: CSV for Excel'));
     expect(screen.getByRole('button', { name: /✓ CSV saved/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '💾 Download XLSX' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download XLSX' }));
     await waitFor(() => expect(saveBlobMock).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Saved: XLSX for Excel'));
     expect(screen.getByRole('button', { name: /✓ XLSX saved/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '🖨 Print / HTML (PDF via print)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Print / HTML (PDF via print)' }));
     await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
     const [html, filename, fallback] = printMock.mock.calls[0] as [string, string, string];
     expect(html).toContain('<!DOCTYPE html>');
@@ -598,15 +592,15 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
     setLocale('en');
     saveMock.mockResolvedValueOnce('failed');
     render(<ReportsScreen />);
-    await screen.findByRole('button', { name: '💾 Download CSV (Excel)' });
+    await screen.findByRole('button', { name: 'Download CSV (Excel)' });
 
-    fireEvent.click(screen.getByRole('button', { name: '💾 Download CSV (Excel)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download CSV (Excel)' }));
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Could not save CSV'));
     expect(screen.getByRole('status').textContent).toContain(`health-report-weekly-full-${localIsoDate()}.csv`);
-    expect(screen.getByRole('button', { name: /⚠ Failed/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Failed/ })).toBeTruthy();
 
     saveBlobMock.mockResolvedValueOnce('failed');
-    fireEvent.click(screen.getByRole('button', { name: '💾 Download XLSX' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download XLSX' }));
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Saved: XLS for Excel'));
     expect(screen.getByRole('status').textContent).toContain('fallback HTML table');
@@ -642,17 +636,17 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'For doctor' }));
     await waitFor(() => expect(readArchive()[0]?.template).toBe('doctor'));
-    expect(container.textContent).toContain('📸 Progress photos are not included in the “For doctor” template.');
+    expect(container.textContent).toContain('Progress photos are not included in the “For doctor” template.');
     expect(screen.queryByRole('button', { name: 'Upload progress photos' })).toBeNull();
-    expect(container.textContent).toContain('📋 Recommendations for the doctor (2)');
+    expect(container.textContent).toContain('Recommendations for the doctor (2)');
     expect(container.textContent).toContain('Keep course');
 
     fireEvent.click(screen.getByRole('button', { name: 'For coach' }));
     await waitFor(() => expect(readArchive()[0]?.template).toBe('coach'));
-    expect(container.textContent).toContain('📋 Safety recommendations (1)');
+    expect(container.textContent).toContain('Safety recommendations (1)');
     expect(container.textContent).not.toContain('Keep course');
     expect(container.textContent).toContain('Monitor ALT');
-    expect(readArchive()[0].snapshot.text).toContain('📋 Safety recommendations (1)');
+    expect(readArchive()[0].snapshot.text).toContain('Safety recommendations (1)');
     expect(readArchive()[0].snapshot.text).toContain('Template: For coach');
   });
 
@@ -671,7 +665,7 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
     await act(async () => {
       resolveGen?.(makeReport());
     });
-    await screen.findByRole('button', { name: '📋 Copy TSV (Excel)' });
+    await screen.findByRole('button', { name: 'Copy TSV (Excel)' });
     unmount();
     cleanup();
 
@@ -683,7 +677,7 @@ describe('ReportsScreen — живой EN/RU (волна 28)', () => {
     const retry = screen.getByRole('button', { name: 'Retry' });
     expect(retry.style.minHeight).toBe('44px');
     fireEvent.click(retry);
-    await screen.findByRole('button', { name: '📋 Copy TSV (Excel)' });
+    await screen.findByRole('button', { name: 'Copy TSV (Excel)' });
     expect(generateMock).toHaveBeenCalledTimes(3);
   });
 });

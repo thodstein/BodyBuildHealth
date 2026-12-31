@@ -117,7 +117,7 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex,
         boxShadow: '0 10px 28px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
       }}
     >
-      <b style={{ fontSize: 14 }}>📊 FFMI / BMI</b>
+      <b style={{ fontSize: 14 }}>FFMI / BMI</b>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10, alignItems: 'stretch' }}>
         <div
           style={{

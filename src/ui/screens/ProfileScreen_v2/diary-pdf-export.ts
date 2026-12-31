@@ -172,7 +172,7 @@ export function buildDiariesExportHtml(data: any, options?: { locale?: DiaryPdfL
     '</style></head><body>' +
     '<!-- COVER PAGE -->' +
     '<div class="cover">' +
-    `<h1>${t('📓 Все дневники — Экспорт', '📓 All diaries — Export')}</h1>` +
+    `<h1>${t('Все дневники — Экспорт', 'All diaries — Export')}</h1>` +
     `<div class="subtitle">${t('Полный отчёт по встроенным дневникам Профиля', 'Full report of the built-in Profile diaries')}</div>` +
     '<div class="stats">' +
     `<div class="stat"><div class="label">${t('Всего записей', 'Total entries')}</div><div class="value">` +
@@ -255,14 +255,14 @@ export function buildDiariesExportHtml(data: any, options?: { locale?: DiaryPdfL
     ' · BodyBuildHealth</div>' +
     '</div>' +
     // DATA TABLES
-    `<h1>${t('📓 Все дневники — Детали', '📓 All diaries — Details')}</h1>` +
+    `<h1>${t('Все дневники — Детали', 'All diaries — Details')}</h1>` +
     `<p class="meta">${t('Экспорт: ', 'Export: ')}` +
     new Date().toLocaleDateString(localeTag) +
     t(' · Записей: ', ' · Entries: ') +
     totalEntries +
     '</p>' +
     table(
-      t('💤 Сон', '💤 Sleep'),
+      t('Сон', 'Sleep'),
       [
         t('Дата', 'Date'),
         t('Часы', 'Hours'),
@@ -287,7 +287,7 @@ export function buildDiariesExportHtml(data: any, options?: { locale?: DiaryPdfL
       }),
     ) +
     table(
-      t('❤️ Давление (с ЧСС)', '❤️ Blood pressure (with HR)'),
+      t('Давление (с ЧСС)', 'Blood pressure (with HR)'),
       [
         t('Дата', 'Date'),
         t('Систола', 'Systolic'),
@@ -312,7 +312,7 @@ export function buildDiariesExportHtml(data: any, options?: { locale?: DiaryPdfL
       }),
     ) +
     table(
-      t('⚖️ Вес', '⚖️ Weight'),
+      t('Вес', 'Weight'),
       [
         t('Дата', 'Date'),
         units === 'imperial' ? `${t('Вес', 'Weight')} (${weightUnitLabel(units)})` : t('Вес', 'Weight'),
@@ -347,7 +347,7 @@ export function buildDiariesExportHtml(data: any, options?: { locale?: DiaryPdfL
       }),
     ) +
     table(
-      t('💉 Инъекции', '💉 Injections'),
+      t('Инъекции', 'Injections'),
       [
         t('Дата', 'Date'),
         t('Препарат', 'Substance'),
@@ -374,7 +374,7 @@ export function buildDiariesExportHtml(data: any, options?: { locale?: DiaryPdfL
       }),
     ) +
     table(
-      t('🩺 Здоровье', '🩺 Health'),
+      t('Здоровье', 'Health'),
       [
         t('Дата', 'Date'),
         t('Боль', 'Pain'),
@@ -399,7 +399,7 @@ export function buildDiariesExportHtml(data: any, options?: { locale?: DiaryPdfL
       }),
     ) +
     table(
-      t('🏃 Кардио', '🏃 Cardio'),
+      t('Кардио', 'Cardio'),
       [
         t('Дата', 'Date'),
         t('Тип', 'Type'),

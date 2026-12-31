@@ -102,7 +102,7 @@ describe('HealthDiary — quota-честность', () => {
     renderDiary();
     const spy = failSetItem(KEY);
 
-    fireEvent.click(screen.getByText('🗑'));
+    fireEvent.click(screen.getByRole('button', { name: /Удалить запись/ }));
     const dialog = await screen.findByRole('dialog', { name: /Удалить запись/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
 

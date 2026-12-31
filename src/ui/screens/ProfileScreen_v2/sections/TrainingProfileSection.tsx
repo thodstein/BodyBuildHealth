@@ -182,7 +182,7 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <PopupExerciseList
-          label={tr(locale, '⭐ Любимые упражнения')}
+          label={tr(locale, 'Любимые упражнения')}
           ids={training.favoriteExercises || []}
           onChange={(ids) => updateTraining({ favoriteExercises: ids })}
           accent="#34d399"

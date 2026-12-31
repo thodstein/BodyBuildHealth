@@ -178,7 +178,7 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
 
   return (
     <div style={{ padding: 12, background: '#18181b', borderRadius: 10 }}>
-      <b style={{ display: 'block', marginBottom: 8 }}>🧍 {pick(locale, 'Схема тела', 'Body diagram')}</b>
+      <b style={{ display: 'block', marginBottom: 8 }}>{pick(locale, 'Схема тела', 'Body diagram')}</b>
       <svg
         viewBox="0 0 600 360"
         width="100%"
@@ -235,7 +235,7 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
           <g>
             {asymmetryWarnings.map((aw, i) => (
               <text key={i} x="300" y={340 + i * 14} textAnchor="middle" fill="#fbbf24" fontSize="10">
-                ⚠ {pick(locale, aw.field, ASYM_FIELD_EN[aw.field] || aw.field)}: Δ{' '}
+                {pick(locale, aw.field, ASYM_FIELD_EN[aw.field] || aw.field)}: Δ{' '}
                 {lengthToDisplay(aw.diff, units).toFixed(1)} {lengthDisplayUnit(units, locale)} ({aw.side} dominant)
               </text>
             ))}
@@ -278,10 +278,10 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
           color: 'rgba(255,255,255,0.65)',
         }}
       >
-        <span>🔴 &lt;35%</span>
-        <span>🟠 35-65%</span>
-        <span>🟡 65-85%</span>
-        <span>🟢 &gt;85%</span>
+        <span>&lt;35%</span>
+        <span>35-65%</span>
+        <span>65-85%</span>
+        <span>&gt;85%</span>
         <span style={{ marginLeft: 'auto' }}>
           {pick(locale, 'Ширина = относительный размер', 'Width = relative size')}
         </span>

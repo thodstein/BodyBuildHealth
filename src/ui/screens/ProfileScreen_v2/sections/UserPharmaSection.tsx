@@ -6,7 +6,7 @@ import React from 'react';
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, colors, normalizeDateValue } from '../ui';
 import { pick, tr, useLocale } from '../profile-i18n';
-import { NativeIcon } from '../../../native/NativeIcons';
+import { NativeIcon, type NativeIconName } from '../../../native/NativeIcons';
 
 const PHASES = [
   { id: 'baseline', label: 'База (без курса)' },
@@ -36,13 +36,13 @@ const TIME_SINCE = [
   { id: '1y+', label: '>1 года' },
 ];
 
-const PHASE_META: Record<string, { icon: string; color: string; note: string }> = {
-  baseline: { icon: '🌱', color: colors.primary, note: 'Естественный уровень — бустеры поддержки не принуждаются' },
-  course: { icon: '⚡', color: colors.warning, note: 'Активен курс — PED-риски учтены в калькуляторе поддержки' },
-  bridge: { icon: '🔁', color: colors.blue, note: 'Бридж между курсами' },
-  pct: { icon: '🧪', color: colors.danger, note: 'ПКТ — восстановление оси тестостерона' },
-  post_pct: { icon: '🔄', color: colors.green, note: 'После ПКТ — контроль гормонов' },
-  fertility: { icon: '🤰', color: colors.pink, note: 'Фертильность — принудительные бустеры отключены' },
+const PHASE_META: Record<string, { icon: NativeIconName; color: string; note: string }> = {
+  baseline: { icon: 'leaf', color: colors.primary, note: 'Естественный уровень — бустеры поддержки не принуждаются' },
+  course: { icon: 'zap', color: colors.warning, note: 'Активен курс — PED-риски учтены в калькуляторе поддержки' },
+  bridge: { icon: 'refresh', color: colors.blue, note: 'Бридж между курсами' },
+  pct: { icon: 'flask', color: colors.danger, note: 'ПКТ — восстановление оси тестостерона' },
+  post_pct: { icon: 'refresh', color: colors.green, note: 'После ПКТ — контроль гормонов' },
+  fertility: { icon: 'heart', color: colors.pink, note: 'Фертильность — принудительные бустеры отключены' },
 };
 
 export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection() {
@@ -88,7 +88,7 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
               border: `1px solid ${PHASE_META[pharma.phase].color}55`,
             }}
           >
-            {PHASE_META[pharma.phase].icon}
+            <NativeIcon name={PHASE_META[pharma.phase].icon} size={20} />
           </span>
           <div style={{ minWidth: 0 }}>
             <div
@@ -232,18 +232,18 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           lineHeight: 1.5,
         }}
       >
-        <span aria-hidden="true" style={{ flexShrink: 0 }}>
-          💡
+        <span aria-hidden="true" style={{ flexShrink: 0, display: 'inline-flex' }}>
+          <NativeIcon name="info" size={14} />
         </span>
         <span>
           {locale === 'en' ? (
             <>
-              Specific substances with doses are managed on the <b>💊 My cycle</b> screen (PharmaScreen). The
+              Specific substances with doses are managed on the <b>My cycle</b> screen (PharmaScreen). The
               currentSubstances list in this profile is a mirror.
             </>
           ) : (
             <>
-              Конкретные препараты с дозами управляются на экране <b>💊 Мой курс</b> (PharmaScreen). Список
+              Конкретные препараты с дозами управляются на экране <b>Мой курс</b> (PharmaScreen). Список
               currentSubstances в этом профиле является зеркалом.
             </>
           )}

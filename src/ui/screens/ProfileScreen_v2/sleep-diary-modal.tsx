@@ -27,7 +27,6 @@ import {
   type DiarySaveResult,
 } from './diary-modals';
 
-const SLEEP_QUALITY_EMOJI = ['😖', '😞', '😐', '🙂', '😴'];
 const SLEEP_QUALITY_LABEL = ['Плохо', 'Тяжело', 'Средне', 'Хорошо', 'Отлично'];
 const SLEEP_QUALITY_LABEL_EN = ['Poor', 'Restless', 'Average', 'Good', 'Great'];
 
@@ -418,7 +417,6 @@ export const AddSleepModal: React.FC<{
           onChange={(v) => set('quality', String(v))}
           min={1}
           max={5}
-          labels={(v) => `${SLEEP_QUALITY_EMOJI[v - 1]}`}
           toneFn={(v) => (v >= 4 ? colors.primary : v === 3 ? '#f59e0b' : v === 2 ? '#f97316' : '#ef4444')}
         />
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>

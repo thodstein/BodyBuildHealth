@@ -40,7 +40,24 @@ describe('profile-i18n helpers', () => {
     expect(tr('ru', 'Отмена')).toBe('Отмена');
     expect(tr('en', 'Отмена')).toBe('Cancel');
     expect(tr('en', 'Совсем неизвестная строка')).toBe('Совсем неизвестная строка');
-    expect(PROFILE_EN_DICT['📥 CSV-файл']).toBe('📥 CSV file');
+    expect(PROFILE_EN_DICT['CSV-файл']).toBe('CSV file');
+  });
+
+  it('tr: находит EN-перевод по нормализованному ключу, если входная строка ещё с эмодзи-префиксом', () => {
+    expect(tr('en', '⚡ Сегодня')).toBe('Today');
+    expect(tr('en', '🔥 Привычки дня')).toBe('Daily habits');
+    expect(tr('en', '📐 Антропометрия для техники')).toBe('Anthropometry for technique');
+    // RU-путь не меняет исходную строку (совместимость с нерасчищенными вкладками).
+    expect(tr('ru', '⚡ Сегодня')).toBe('⚡ Сегодня');
+  });
+
+  it('PROFILE_EN_DICT: ключи и значения без эмодзи (UI-W2b)', () => {
+    const allowed = new Set([...'↔↕↗↘→←↑↓↩↪⬆⬇♂♀✓★✗•·']);
+    const emoji = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+    const bad = Object.entries(PROFILE_EN_DICT).filter(([k, v]) =>
+      [...(k + v).matchAll(emoji)].some((m) => !allowed.has(m[0])),
+    );
+    expect(bad).toEqual([]);
   });
 
   it('setLocale(en) уведомляет подписчиков и персистит (как в w25, проверяем ключ)', () => {
@@ -88,7 +105,7 @@ describe('DiaryHeader — дефолтные подписи и меню эксп
         onAdd={() => {}}
         addLabel="+ Добавить"
         onToday={() => {}}
-        exportActions={[{ label: '📥 CSV-файл', onClick: () => {} }]}
+        exportActions={[{ label: 'CSV-файл', onClick: () => {} }]}
       />,
     );
     expect(screen.getByRole('button', { name: 'Назад к дневникам' })).not.toBeNull();
@@ -101,10 +118,10 @@ describe('DiaryHeader — дефолтные подписи и меню эксп
     expect(screen.getByRole('button', { name: 'Back to diaries' })).not.toBeNull();
     expect(container.textContent).toContain('3 entries');
     expect(container.textContent).toContain('+ Add');
-    expect(container.textContent).toContain('⚡ Today');
+    expect(container.textContent).toContain('Today');
     expect(screen.getByRole('button', { name: '••• More' })).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '••• More' }));
-    expect(screen.getByRole('menuitem', { name: '📥 CSV file' })).not.toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'CSV file' })).not.toBeNull();
 
     act(() => {
       setLocale('ru');
@@ -119,13 +136,13 @@ describe('ProfileHabitsCard — живой EN/RU', () => {
   it('заголовок, сводка, кнопки и пустое состояние/форма переводятся и возвращаются', () => {
     localStorage.removeItem('he_habits_v1');
     const { container } = render(<ProfileHabitsCard />);
-    expect(container.textContent).toContain('🔥 Привычки дня');
+    expect(container.textContent).toContain('Привычки дня');
     expect(container.querySelector('[data-habits="add-toggle"]')?.textContent).toContain('+ Привычка');
 
     act(() => {
       setLocale('en');
     });
-    expect(container.textContent).toContain('🔥 Daily habits');
+    expect(container.textContent).toContain('Daily habits');
     expect(container.querySelector('[data-habits="summary"]')?.textContent).toContain('Today 0 of');
     expect(container.querySelector('[data-habits="add-toggle"]')?.textContent).toContain('+ Habit');
     expect(screen.getByRole('button', { name: 'Add custom habit' })).not.toBeNull();
@@ -140,7 +157,7 @@ describe('ProfileHabitsCard — живой EN/RU', () => {
     act(() => {
       setLocale('ru');
     });
-    expect(container.textContent).toContain('🔥 Привычки дня');
+    expect(container.textContent).toContain('Привычки дня');
     expect(container.querySelector('[data-habits="add-toggle"]')?.textContent).toContain('Скрыть');
     expect(container.querySelector('[data-habits="add-save"]')?.textContent).toContain('Добавить привычку');
   });

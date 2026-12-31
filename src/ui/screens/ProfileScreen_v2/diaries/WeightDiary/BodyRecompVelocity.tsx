@@ -80,7 +80,7 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({
     return (
       <div style={glassCard}>
         <div style={{ ...metricLabel, fontSize: 13, marginBottom: 8 }}>
-          ⚡ {pick(locale, 'Скорость рекомпозиции', 'Recomposition rate')}
+          {pick(locale, 'Скорость рекомпозиции', 'Recomposition rate')}
         </div>
         <p style={{ color: c.text3, fontSize: 12 }}>
           {pick(
@@ -102,12 +102,12 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({
   const isCutLean = avgWeightVel < -0.1 && Math.abs(avgFatVel) > Math.abs(avgLeanVel);
 
   const phase = isRecomp
-    ? pick(locale, '🔄 Рекомпозиция', '🔄 Recomposition')
+    ? pick(locale, 'Рекомпозиция', 'Recomposition')
     : isBulkLean
-      ? pick(locale, '📈 Чистый набор', '📈 Lean bulk')
+      ? pick(locale, 'Чистый набор', 'Lean bulk')
       : isCutLean
-        ? pick(locale, '🔥 Сушка', '🔥 Cut')
-        : pick(locale, '⚖️ Стабильность', '⚖️ Stable');
+        ? pick(locale, 'Сушка', 'Cut')
+        : pick(locale, 'Стабильность', 'Stable');
   const phaseColor = isRecomp ? c.purple : isBulkLean ? c.green : isCutLean ? c.orange : c.gray;
   const phaseGrad = isRecomp
     ? c.gradPurple
@@ -127,7 +127,7 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({
   return (
     <section style={glassCard}>
       <div style={{ ...metricLabel, fontSize: 13, marginBottom: 16 }}>
-        ⚡ {pick(locale, 'Скорость рекомпозиции', 'Recomposition rate')}{' '}
+        {pick(locale, 'Скорость рекомпозиции', 'Recomposition rate')}{' '}
         <span style={{ color: c.text3, fontWeight: 400 }}>{pick(locale, 'за 4 замера', 'last 4 measurements')}</span>
       </div>
 
@@ -178,10 +178,10 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({
           </div>
           <div style={{ ...metricDelta, color: fatColor, fontWeight: 600 }}>
             {avgFatVel < -0.05
-              ? pick(locale, '🔥 Уходит', '🔥 Losing')
+              ? pick(locale, 'Уходит', 'Losing')
               : avgFatVel > 0.05
-                ? pick(locale, '⬆ Набирается', '⬆ Gaining')
-                : pick(locale, '⚖ Стабилен', '⚖ Stable')}
+                ? pick(locale, 'Набирается', 'Gaining')
+                : pick(locale, 'Стабилен', 'Stable')}
           </div>
         </div>
 
@@ -201,10 +201,10 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({
           </div>
           <div style={{ ...metricDelta, color: leanColor, fontWeight: 600 }}>
             {avgLeanVel > 0.05
-              ? pick(locale, '💪 Растут', '💪 Growing')
+              ? pick(locale, 'Растут', 'Growing')
               : avgLeanVel < -0.05
-                ? pick(locale, '⚠ Уходят', '⚠ Losing')
-                : pick(locale, '⚖ Стабильны', '⚖ Stable')}
+                ? pick(locale, 'Уходят', 'Losing')
+                : pick(locale, 'Стабильны', 'Stable')}
           </div>
         </div>
 
@@ -224,10 +224,10 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({
           </div>
           <div style={{ ...metricDelta, color: weightColor, fontWeight: 600 }}>
             {avgWeightVel > 0.1
-              ? pick(locale, '📈 Набор', '📈 Gain')
+              ? pick(locale, 'Набор', 'Gain')
               : avgWeightVel < -0.1
-                ? pick(locale, '📉 Потеря', '📉 Loss')
-                : pick(locale, '⚖ Стабилен', '⚖ Stable')}
+                ? pick(locale, 'Потеря', 'Loss')
+                : pick(locale, 'Стабилен', 'Stable')}
           </div>
         </div>
       </div>

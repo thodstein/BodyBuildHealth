@@ -172,7 +172,7 @@ describe('BPDiary — свежий профиль в сердечно-сосуд
       ]),
     );
     renderDiary();
-    fireEvent.click(screen.getByRole('button', { name: '🔬 Анализ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Анализ' }));
     expect(screen.queryByText(/Возраст 30 лет/)).toBeNull();
 
     act(() => {

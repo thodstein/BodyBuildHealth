@@ -274,8 +274,8 @@ describe('WeightDiary — честный commit и реальное удален
 
     const dialog = await screen.findByRole('dialog', { name: /Удалить все фото/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
-    await waitFor(() => expect(toasts.some((t) => t.message === '🖼 Все фото удалены')).toBe(true));
-    expect(toasts.find((t) => t.message === '🖼 Все фото удалены')!.type).toBe('success');
+    await waitFor(() => expect(toasts.some((t) => t.message === 'Все фото удалены')).toBe(true));
+    expect(toasts.find((t) => t.message === 'Все фото удалены')!.type).toBe('success');
     expect(window.confirm).not.toHaveBeenCalled();
     expect(memoryStore.has(date)).toBe(false);
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
@@ -351,7 +351,7 @@ describe('WeightDiary — честный commit и реальное удален
     const dialog2 = await screen.findByRole('dialog', { name: /Очистить дневник/ });
     fireEvent.click(within(dialog2).getByRole('button', { name: 'Очистить' }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(0));
-    expect(toasts.some((t) => t.message === '🗑 Дневник очищен')).toBe(true);
+    expect(toasts.some((t) => t.message === 'Дневник очищен')).toBe(true);
     expect(window.confirm).not.toHaveBeenCalled();
   });
 });
@@ -615,8 +615,8 @@ describe('WeightDiary — честные подписи экспорта', () =>
     localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
     render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
-    expect(screen.getByRole('menuitem', { name: '🖨 Печать / HTML (PDF через печать)' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: '📄 HTML: все дневники (PDF через печать)' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Печать / HTML (PDF через печать)' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'HTML: все дневники (PDF через печать)' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: /Печать \/ PDF/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /PDF: все дневники/ })).toBeNull();
   });

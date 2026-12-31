@@ -1,5 +1,5 @@
 /**
- * CardioDiary.tsx — встроенный «🏃 Кардио-дневник» Профиля (вкладка Дневники).
+ * CardioDiary.tsx — встроенный «Кардио-дневник» Профиля (вкладка Дневники).
  * Журнал кардио-сессий (he_cardio_sessions) из cardio-diary.engine:
  * запись сессии (тип/минуты/ЧСС/RPE), статистика 7/28 дней, журнал с удалением,
  * план vs факт активного кардио-цикла (adherence текущей недели).
@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { colors, glassCard, inputStyle, labelStyle, selectStyle, withAlpha } from '../../ui';
 import { formatProfileDate, pick, shareOutcomeText, tr, useLocale } from '../../profile-i18n';
-import { NativeIcon } from '../../../../native/NativeIcons';
+import { NativeIcon, type NativeIconName } from '../../../../native/NativeIcons';
 import {
   btnBase,
   btnPrimary,
@@ -82,7 +82,12 @@ const HINT_COLOR: Record<string, string> = {
   taper: '#eab308',
   peak: '#f87171',
 };
-const HINT_ICON: Record<string, string> = { test: '🔬', deload: '🧘', taper: '📉', peak: '🎭' };
+const HINT_ICON: Record<string, NativeIconName> = {
+  test: 'flask',
+  deload: 'heart',
+  taper: 'trendingDown',
+  peak: 'award',
+};
 
 const TYPES: { id: CardioType; label: string; color: string }[] = [
   { id: 'zone2', label: 'Zone 2', color: colors.primary },
@@ -318,9 +323,10 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     prevArchiveOpenRef.current = showArchive;
   }, [showArchive, open]);
 
-  const flashMsg = (m: string) => {
-    if (m.startsWith('⚠')) toastStore.error(m);
-    else if (/^[✅💾✏️↩]/.test(m)) toastStore.success(m);
+  // Тип тоста задаётся явно: тексты тостов в v2 без эмодзи-префиксов (UI-W2b).
+  const flashMsg = (m: string, kind: 'error' | 'success' | 'info' = 'info') => {
+    if (kind === 'error') toastStore.error(m);
+    else if (kind === 'success') toastStore.success(m);
     else toastStore.info(m);
   };
   const scrollToTop = () => {
@@ -349,7 +355,7 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         parsed = parseCardioImport(file.name, text);
       }
       if (parsed.entries.length === 0) {
-        flashMsg(`⚠️ Импорт не удался: ${parsed.warnings[0] || 'нет записей'}`);
+        flashMsg(`Импорт не удался: ${parsed.warnings[0] || 'нет записей'}`, 'error');
         setImportPreview({ entries: [], warnings: parsed.warnings, format: parsed.format, fileName: file.name });
       } else {
         setImportPreview({
@@ -358,12 +364,10 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           format: parsed.format,
           fileName: file.name,
         });
-        flashMsg(
-          `📥 Распознано: ${ruCount(parsed.entries.length, RU_TRAININGS)} (${parsed.format}) — проверьте превью`,
-        );
+        flashMsg(`Распознано: ${ruCount(parsed.entries.length, RU_TRAININGS)} (${parsed.format}) — проверьте превью`);
       }
     } catch (e) {
-      flashMsg(`⚠️ Ошибка чтения файла: ${(e as Error).message}`);
+      flashMsg(`Ошибка чтения файла: ${(e as Error).message}`, 'error');
     } finally {
       setImportBusy(false);
       if (importInputRef.current) importInputRef.current.value = '';
@@ -378,7 +382,7 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     const incoming = importPreview.entries;
     const merged = importCardioEntriesChecked(incoming);
     if (!merged) {
-      flashMsg('⚠ Не удалось импортировать кардио: недостаточно места на устройстве');
+      flashMsg('Не удалось импортировать кардио: недостаточно места на устройстве', 'error');
       return;
     }
     setUndo(snapshot);
@@ -386,8 +390,9 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     reload();
     flashMsg(
       added > 0
-        ? `✅ Импортировано: ${ruCount(added, RU_TRAININGS)}`
-        : `ℹ️ Новых записей нет — дубликаты пропущены (${incoming.length})`,
+        ? `Импортировано: ${ruCount(added, RU_TRAININGS)}`
+        : `Новых записей нет — дубликаты пропущены (${incoming.length})`,
+      added > 0 ? 'success' : 'info',
     );
     setImportPreview(null);
   };
@@ -532,14 +537,14 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     const w = validateCardioLogFields({ rpe, hr, km, minutes });
     if (Object.keys(w).length) {
       const msg = Object.values(w).join(' · ');
-      flashMsg(`⚠ ${msg}`);
+      flashMsg(`${msg}`, 'error');
       // не блокируем — сохраняем клампнутые значения, но подсвечиваем проблему
     }
     // Унифицированный кламп 1–600 мин (как в validateCardioLogFields), было 5–180
     const rawDur = Number(String(minutes).replace(',', '.'));
     const dur = Number.isFinite(rawDur) ? Math.max(1, Math.min(600, Math.round(rawDur))) : 30;
     if (dur < 1 || dur > 600) {
-      flashMsg('⚠ Длительность 1–600 мин');
+      flashMsg('Длительность 1–600 мин', 'error');
       return;
     }
     let weight: number | null = null;
@@ -600,7 +605,7 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     const snapshot = snapshotCardioStorage();
     const saved = saveCardioLogEntryChecked(entry);
     if (!saved) {
-      flashMsg('⚠ Не удалось сохранить сессию: недостаточно места на устройстве');
+      flashMsg('Не удалось сохранить сессию: недостаточно места на устройстве', 'error');
       return;
     }
     setUndo(snapshot);
@@ -609,14 +614,14 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     setIntPlanned('');
     setIntDone('');
     reload();
-    flashMsg(editingId ? '✏️ Сессия обновлена' : '💾 Сессия записана');
+    flashMsg(editingId ? 'Сессия обновлена' : 'Сессия записана', 'success');
   };
 
   const remove = (id: string) => {
     const snapshot = snapshotCardioStorage();
     const next = removeCardioLogEntryChecked(id);
     if (!next) {
-      flashMsg('⚠ Не удалось удалить сессию: недостаточно места на устройстве');
+      flashMsg('Не удалось удалить сессию: недостаточно места на устройстве', 'error');
       return;
     }
     setUndo(snapshot);
@@ -628,12 +633,12 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const restoreUndo = () => {
     if (!undo) return;
     if (!restoreCardioSnapshot(undo)) {
-      flashMsg('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+      flashMsg('Не удалось отменить изменение: недостаточно места на устройстве', 'error');
       return;
     }
     setUndo(null);
     reload();
-    flashMsg('↩ Изменение отменено');
+    flashMsg('↩ Изменение отменено', 'info');
   };
 
   const exportCsv = () => {
@@ -675,10 +680,12 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     void saveCsvApk(`cardio-${todayIso()}.csv`, csv)
       .then((r) =>
         flashMsg(
-          r === 'failed' ? pick(locale, '⚠ CSV не сохранён', '⚠ CSV not saved') : `${shareOutcomeText(r, locale)} CSV`,
+          r === 'failed' ? pick(locale, 'CSV не сохранён', 'CSV not saved') : `${shareOutcomeText(r, locale)} CSV`,
+          // Как в исходной маршрутизации по префиксам: saved → success, shared/copied → info, failed → error.
+          r === 'failed' ? 'error' : r === 'saved' ? 'success' : 'info',
         ),
       )
-      .catch(() => flashMsg(pick(locale, '⚠ CSV не сохранён', '⚠ CSV not saved')));
+      .catch(() => flashMsg(pick(locale, 'CSV не сохранён', 'CSV not saved'), 'error'));
   };
 
   const printPdf = () => {
@@ -691,7 +698,7 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           `<td>${escapeHtml(CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)])}</td><td>${escapeHtml(e.durationMin)}</td>` +
           `<td>${escapeHtml(e.distanceKm ?? '')}</td><td>${escapeHtml(pace ?? '')}</td>` +
           `<td>${escapeHtml(e.calories ?? '')}</td><td>${escapeHtml(e.avgHr ?? '')}</td>` +
-          `<td>${escapeHtml(e.rpe ?? '')}</td><td>${legDayDates.has(e.date) ? '🦵' : ''}</td>` +
+          `<td>${escapeHtml(e.rpe ?? '')}</td><td>${legDayDates.has(e.date) ? 'да' : ''}</td>` +
           `<td>${escapeHtml(e.notes ?? '')}</td><td>${archived ? 'да' : 'нет'}</td></tr>`
         );
       })
@@ -714,7 +721,7 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   td { padding: 6px; border-bottom: 1px solid #e5e7eb; }
   @media print { body { margin: 0; } }
 </style>
-<h1>🏃 Кардио-дневник</h1>
+<h1>Кардио-дневник</h1>
 <div class="summary">
   <div class="card"><b>7 дней</b><br>${stats7.sessions} сесс · ${stats7.minutes} мин${stats7.km > 0 ? ` · ${stats7.km} км` : ''}${stats7.avgPace ? ` · ${escapeHtml(stats7.avgPace)}` : ''}${stats7.kcal > 0 ? ` · ${stats7.kcal} ккал` : ''}</div>
   <div class="card"><b>28 дней</b><br>${stats28.sessions} сесс · ${stats28.minutes} мин${stats28.km > 0 ? ` · ${stats28.km} км` : ''}${stats28.avgPace ? ` · ${escapeHtml(stats28.avgPace)}` : ''}${stats28.kcal > 0 ? ` · ${stats28.kcal} ккал` : ''}</div>
@@ -728,11 +735,11 @@ ${archiveNote}
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `cardio-${todayIso()}.html`)
       .then((r) => {
-        if (r === 'failed') flashMsg('⚠ Печать недоступна');
-        else if (isNativeApp()) toastStore.success('💾 HTML-отчёт сохранён');
-        else toastStore.success('🖨 Отчёт открыт для печати');
+        if (r === 'failed') flashMsg('Печать недоступна', 'error');
+        else if (isNativeApp()) toastStore.success('HTML-отчёт сохранён');
+        else toastStore.success('Отчёт открыт для печати');
       })
-      .catch(() => flashMsg('⚠ Печать недоступна'));
+      .catch(() => flashMsg('Печать недоступна', 'error'));
   };
 
   const totalMinutes = log.reduce((s, e) => s + e.durationMin, 0);
@@ -779,18 +786,18 @@ ${archiveNote}
           setEditingId(null);
           scrollToTop();
         }}
-        todayLabel="⚡ Сегодня"
+        todayLabel="Сегодня"
         exportActions={[
-          { label: '📥 CSV-файл', onClick: exportCsv },
-          { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: printPdf },
-          { label: '🗄 Архив', onClick: () => setShowArchive((v: boolean) => !v), expanded: showArchive },
+          { label: 'CSV-файл', onClick: exportCsv },
+          { label: isNativeApp() ? 'Печать / HTML' : 'Печать / PDF', onClick: printPdf },
+          { label: 'Архив', onClick: () => setShowArchive((v: boolean) => !v), expanded: showArchive },
           {
-            label: '🗑 Очистить дневник',
+            label: 'Очистить дневник',
             danger: true,
             onClick: () => {
               const totalToClear = log.length + archiveEntries.length;
               if (!totalToClear) {
-                flashMsg('⚠️ Дневник уже пуст');
+                flashMsg('Дневник уже пуст', 'error');
                 return;
               }
               // АПК: app-style диалог. Действие транзакционное (live + архив)
@@ -806,12 +813,12 @@ ${archiveNote}
                 // Одна транзакция: live и архив чистятся атомарно (replaceCardioLog([])).
                 const cleared = replaceCardioLog([]);
                 if (!cleared) {
-                  flashMsg('⚠ Не удалось очистить дневник: недостаточно места на устройстве');
+                  flashMsg('Не удалось очистить дневник: недостаточно места на устройстве', 'error');
                   return;
                 }
                 setUndo(snapshot);
                 reload();
-                flashMsg('🗑 Дневник очищен (можно отменить)');
+                flashMsg('Дневник очищен (можно отменить)', 'success');
               });
             },
           },
@@ -850,7 +857,7 @@ ${archiveNote}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
               <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
-                {pick(locale, '🗄 Архив кардио', '🗄 Cardio archive')}
+                {pick(locale, 'Архив кардио', 'Cardio archive')}
               </h3>
               <span style={{ fontSize: 12, color: colors.textMuted }}>
                 {pick(
@@ -947,8 +954,8 @@ ${archiveNote}
               marginBottom: 12,
             }}
           >
-            {HINT_ICON[weekHint.kind] ?? '💡'} {pick(locale, `Нед ${weekHint.week}:`, `Wk ${weekHint.week}:`)}{' '}
-            {weekHint.text}
+            <NativeIcon name={HINT_ICON[weekHint.kind] ?? 'info'} size={15} />{' '}
+            {pick(locale, `Нед ${weekHint.week}:`, `Wk ${weekHint.week}:`)} {weekHint.text}
           </div>
         )}
 
@@ -966,8 +973,8 @@ ${archiveNote}
             >
               {pick(
                 locale,
-                `📈 Активный цикл — план vs факт · нед ${adherence.week}`,
-                `📈 Active cycle — plan vs actual · wk ${adherence.week}`,
+                `Активный цикл — план vs факт · нед ${adherence.week}`,
+                `Active cycle — plan vs actual · wk ${adherence.week}`,
               )}
             </div>
             <div
@@ -1028,7 +1035,7 @@ ${archiveNote}
             }}
           >
             <div style={{ ...labelStyle, marginBottom: 7, fontSize: 12 }}>
-              🎯 Пульс по факту (28д, n={hrCompliance.checks.length}, в зоне {hrCompliance.inZonePct}%)
+              Пульс по факту (28д, n={hrCompliance.checks.length}, в зоне {hrCompliance.inZonePct}%)
             </div>
             <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.8)', lineHeight: 1.55 }}>
               {hrCompliance.advice}
@@ -1126,7 +1133,7 @@ ${archiveNote}
             const maxMean = Math.max(...weeklyHistogram.map((x) => x.mean), 1);
             return (
               <div style={{ ...glassCard, padding: 15, marginBottom: 12 }}>
-                <div style={{ ...labelStyle, marginBottom: 9, fontSize: 12 }}>📊 Недельная гистограмма (мин/нед)</div>
+                <div style={{ ...labelStyle, marginBottom: 9, fontSize: 12 }}>Недельная гистограмма (мин/нед)</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                   {weeklyHistogram.slice(-8).map((w) => (
                     <div
@@ -1221,7 +1228,7 @@ ${archiveNote}
             background: `linear-gradient(135deg, ${withAlpha(ACCENT, '0f')}, transparent 68%), rgba(28,28,32,0.74)`,
           }}
         >
-          <div style={{ ...sectionTitle, color: ACCENT, marginBottom: 10 }}>{L('✍️ Записать сессию')}</div>
+          <div style={{ ...sectionTitle, color: ACCENT, marginBottom: 10 }}>{L('Записать сессию')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
             <label style={{ display: 'block' }}>
               <span style={labelStyle}>{L('Дата')}</span>
@@ -1378,7 +1385,7 @@ ${archiveNote}
               }}
             >
               {Object.entries(warnings).map(([k, v]) => (
-                <div key={k}>⚠ {v}</div>
+                <div key={k}>{v}</div>
               ))}
             </div>
           )}
@@ -1397,7 +1404,7 @@ ${archiveNote}
                 boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
               }}
             >
-              🦵 Сегодня день тяжёлых ног — интенсивное кардио лучше перенести (recovery — можно)
+              Сегодня день тяжёлых ног — интенсивное кардио лучше перенести (recovery — можно)
             </div>
           )}
         </div>
@@ -1414,7 +1421,7 @@ ${archiveNote}
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-            <div style={{ ...sectionTitle, color: '#fff', marginBottom: 0 }}>{L('⌚ Импорт с часов')}</div>
+            <div style={{ ...sectionTitle, color: '#fff', marginBottom: 0 }}>{L('Импорт с часов')}</div>
             <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>
               Apple Watch · Huawei · Samsung · Garmin · Polar · Suunto · Fitbit · Xiaomi
             </span>
@@ -1441,17 +1448,17 @@ ${archiveNote}
               }}
             />
             <button style={btnPrimary(ACCENT)} disabled={importBusy} onClick={() => importInputRef.current?.click()}>
-              {importBusy ? '⏳ Чтение…' : '📥 Выбрать файл'}
+              {importBusy ? 'Чтение…' : 'Выбрать файл'}
             </button>
             <button style={btnBase(ACCENT)} onClick={() => setShowImportHelp((v) => !v)}>
-              {showImportHelp ? L('Скрыть справку') : `ℹ️ ${L('Как экспортировать')}`}
+              {showImportHelp ? L('Скрыть справку') : `${L('Как экспортировать')}`}
             </button>
             {importPreview && importPreview.entries.length > 0 && (
               <button
                 style={{ ...btnBase(ACCENT), background: ACCENT, color: '#07130e', fontWeight: 800 }}
                 onClick={confirmImport}
               >
-                ✅ Импортировать: {ruCount(importPreview.entries.length, RU_TRAININGS)}
+                Импортировать: {ruCount(importPreview.entries.length, RU_TRAININGS)}
               </button>
             )}
             {importPreview && (
@@ -1485,7 +1492,7 @@ ${archiveNote}
               {importPreview.warnings.length > 0 && (
                 <div style={{ fontSize: 11.5, color: '#fbbf24', marginBottom: 7, lineHeight: 1.5 }}>
                   {importPreview.warnings.slice(0, 4).map((w, i) => (
-                    <div key={i}>⚠ {w}</div>
+                    <div key={i}>{w}</div>
                   ))}
                   {importPreview.warnings.length > 4 && <div>… и ещё {importPreview.warnings.length - 4}</div>}
                 </div>
@@ -1579,8 +1586,8 @@ ${archiveNote}
                   lineHeight: 1.55,
                 }}
               >
-                💡 CSV — самый надёжный: экспортируйте таблицу из приложения часов (Huawei Health / Samsung Health /
-                Fitbit / Zepp) и загрузите её. TCX/GPX — для треков с GPS, Apple export.xml — весь архив Здоровья.
+                CSV — самый надёжный: экспортируйте таблицу из приложения часов (Huawei Health / Samsung Health / Fitbit
+                / Zepp) и загрузите её. TCX/GPX — для треков с GPS, Apple export.xml — весь архив Здоровья.
               </div>
             </div>
           )}
@@ -1604,7 +1611,7 @@ ${archiveNote}
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
               style={{ ...inputStyle, width: 180, fontSize: 16, minHeight: 44, paddingRight: query ? 48 : undefined }}
-              placeholder={L('🔍 Поиск')}
+              placeholder={L('Поиск')}
               aria-label={L('Поиск по кардио-журналу')}
               value={query}
               onChange={(e) => {
@@ -1646,7 +1653,7 @@ ${archiveNote}
         </div>
         <div className="diary-card" style={{ ...glassCard, padding: 16 }}>
           <div style={{ ...sectionTitle, marginBottom: 12, fontSize: 12 }}>
-            {pick(locale, '📓 Журнал', '📓 Journal')}{' '}
+            {pick(locale, 'Журнал', 'Journal')}{' '}
             <span style={{ color: ACCENT, fontWeight: 800 }}>{filteredLog.length}</span>
             <span style={{ color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>/{log.length}</span>
           </div>
@@ -1752,7 +1759,7 @@ ${archiveNote}
                       borderColor: 'rgba(245,158,11,0.4)',
                     }}
                   >
-                    ✎
+                    <NativeIcon name="edit" size={15} />
                   </button>
                   <button
                     onClick={() => {

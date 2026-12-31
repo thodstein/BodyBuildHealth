@@ -28,6 +28,7 @@ import { generateLinkCode, normalizeLinkCode, isValidLinkCodeFormat, LINK_CODE_T
 import { toastStore } from '../../../core/toast';
 import { getLocale } from '../../../data/interactions-labels';
 import { colors, withAlpha } from './ui';
+import { NativeIcon } from '../../native/NativeIcons';
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -177,7 +178,7 @@ export const SyncLinkSection: React.FC = () => {
   if (!cloudConfigured) {
     return (
       <div style={box} aria-label="Синхронизация ТГ и АПК">
-        <div style={title}>🔗 Синхронизация ТГ ↔ АПК</div>
+        <div style={title}>Синхронизация ТГ ↔ АПК</div>
         <div style={sub}>Облако не настроено в ЭТОЙ сборке (нет Supabase-ключей) — поле ввода кода скрыто.</div>
         <div style={hint}>
           Что делать: соберите АПК из того же окружения, что и ТГ-билд — в корне проекта должен быть .env с
@@ -274,7 +275,7 @@ export const SyncLinkSection: React.FC = () => {
       await initKvSync(ident.id, { token: tgToken });
       setLinked(true);
       setInput('');
-      notice('✅ Привязано — данные ТГ подтягиваются в АПК.');
+      notice('Привязано — данные ТГ подтягиваются в АПК.');
     } catch (e) {
       notice('Не получилось: ' + (e as Error).message, true);
     } finally {
@@ -325,7 +326,7 @@ export const SyncLinkSection: React.FC = () => {
     notice(null);
     try {
       const applied = await syncKvNow();
-      notice(applied > 0 ? '🔄 Новые данные с другого устройства получены' : '✅ Данные синхронизированы с облаком');
+      notice(applied > 0 ? 'Новые данные с другого устройства получены' : 'Данные синхронизированы с облаком');
     } catch (e) {
       notice('Не удалось синхронизировать: ' + (e as Error).message, true);
     } finally {
@@ -346,7 +347,7 @@ export const SyncLinkSection: React.FC = () => {
       const n = await forcePushAllKv();
       notice(
         n > 0
-          ? `⬆️ Выгружено ключей: ${n}. Облако перезаписано данными этого телефона.`
+          ? `Выгружено ключей: ${n}. Облако перезаписано данными этого телефона.`
           : 'Ничего не выгружено: локальных данных нет или облако недоступно — проверьте сеть и повторите.',
       );
     } catch (e) {
@@ -360,7 +361,7 @@ export const SyncLinkSection: React.FC = () => {
 
   return (
     <div style={box} aria-label="Синхронизация ТГ и АПК">
-      <div style={title}>🔗 Синхронизация ТГ ↔ АПК</div>
+      <div style={title}>Синхронизация ТГ ↔ АПК</div>
       <div style={sub}>
         {mode === 'telegram' && 'Создайте код — введите его в АПК один раз. Логин и пароль не нужны.'}
         {mode !== 'telegram' &&
@@ -379,7 +380,7 @@ export const SyncLinkSection: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {!code ? (
             <button onClick={createCode} disabled={busy} style={btn}>
-              {busy ? '…' : '🔗 Создать код для АПК'}
+              {busy ? '…' : 'Создать код для АПК'}
             </button>
           ) : (
             <>
@@ -387,11 +388,11 @@ export const SyncLinkSection: React.FC = () => {
                 {code}
               </div>
               <div style={hint}>
-                ⏳ Осталось {Math.floor(remainSec / 60)}:{String(remainSec % 60).padStart(2, '0')} · одноразовый
+                Осталось {Math.floor(remainSec / 60)}:{String(remainSec % 60).padStart(2, '0')} · одноразовый
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={createCode} disabled={busy} style={btnGhost}>
-                  🔄 Новый код
+                  Новый код
                 </button>
                 <button onClick={revokeCode} style={btnGhost}>
                   ✕ Отозвать
@@ -406,8 +407,8 @@ export const SyncLinkSection: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {!cloudActive && (
             <div style={warnBox}>
-              ⚠️ Пока не привязано, данные живут только в этом телефоне. Удаление приложения или сброс хранилища сотрёт
-              их без возможности восстановить.
+              Пока не привязано, данные живут только в этом телефоне. Удаление приложения или сброс хранилища сотрёт их
+              без возможности восстановить.
             </div>
           )}
           <input
@@ -420,7 +421,7 @@ export const SyncLinkSection: React.FC = () => {
             style={codeInput}
           />
           <button onClick={consumeCode} disabled={busy || !isValidLinkCodeFormat(normalizeLinkCode(input))} style={btn}>
-            {busy ? '…' : '🔗 Привязать к Telegram'}
+            {busy ? '…' : 'Привязать к Telegram'}
           </button>
           <div style={hint}>
             После привязки: общий профиль, дневники и планы. Переустановка лечится повторным кодом.
@@ -430,7 +431,7 @@ export const SyncLinkSection: React.FC = () => {
 
       {mode !== 'telegram' && linkedNow && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={hint}>✅ Привязано к ТГ-аккаунту · облако: {syncStatusText(syncState)}</div>
+          <div style={hint}>Привязано к ТГ-аккаунту · облако: {syncStatusText(syncState)}</div>
           {confirmUnlink ? (
             <div role="group" aria-label="Подтверждение отвязки" style={confirmBox}>
               <div style={confirmText}>
@@ -464,7 +465,12 @@ export const SyncLinkSection: React.FC = () => {
 
       {cloudConfigured && (
         <div style={statusRow} role="status" aria-live="polite" aria-label="Состояние облака">
-          <span aria-hidden="true">{syncStatus === 'error' ? '⚠️' : syncStatus === 'syncing' ? '⟳' : '☁️'}</span>
+          <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+            <NativeIcon
+              name={syncStatus === 'error' ? 'alertTriangle' : syncStatus === 'syncing' ? 'refresh' : 'cloud'}
+              size={16}
+            />
+          </span>
           <span>{syncStatusText(syncState)}</span>
         </div>
       )}
@@ -477,7 +483,7 @@ export const SyncLinkSection: React.FC = () => {
             style={{ ...btnGhost, opacity: busySync || syncStatus === 'off' ? 0.6 : 1 }}
             aria-label="Синхронизировать с облаком сейчас"
           >
-            {busySync ? '⟳ Синхронизирую…' : '🔄 Синхронизировать сейчас'}
+            {busySync ? '⟳ Синхронизирую…' : 'Синхронизировать сейчас'}
           </button>
           <button
             onClick={forcePush}
@@ -486,7 +492,7 @@ export const SyncLinkSection: React.FC = () => {
             aria-label="Выгрузить все данные в облако заново"
             title="Перезаписать облако данными этого телефона (лечит рассинхрон между устройствами)"
           >
-            {pushing ? '⬆️ Выгружаю…' : '⬆️ Выгрузить всё заново'}
+            {pushing ? 'Выгружаю…' : 'Выгрузить всё заново'}
           </button>
         </div>
       )}

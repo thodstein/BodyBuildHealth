@@ -68,8 +68,8 @@ describe('AddWeightModal — RU default → EN live switch → RU', () => {
     expect(screen.getByText('Только вес, дата, время, заметка')).toBeTruthy();
     expect(screen.getByText('Дата')).toBeTruthy();
     expect(screen.getByText('Время')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🌅 Утро' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🌙 Вечер' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Утро' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Вечер' })).toBeTruthy();
     const input = screen.getByLabelText('Вес (кг)') as HTMLInputElement;
     expect(input.value).toBe('80');
     expect((screen.getByLabelText('Заметка') as HTMLInputElement).placeholder).toBe('Комментарий...');
@@ -88,8 +88,8 @@ describe('AddWeightModal — RU default → EN live switch → RU', () => {
     expect(screen.getByText('Weight, date, time and note only')).toBeTruthy();
     expect(screen.getByText('Date')).toBeTruthy();
     expect(screen.getByText('Time')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🌅 Morning' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🌙 Evening' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Morning' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Evening' })).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('Weight is required — enter a number greater than 0');
 
     fireEvent.change(screen.getByLabelText(/Weight \(kg\)/), { target: { value: '82.5' } });
@@ -145,8 +145,8 @@ describe('AddBodyMeasurementsModal — RU default → EN live switch → RU', ()
     expect(screen.getByText('Заметка и фото')).toBeTruthy();
     expect(screen.getByText('Дата')).toBeTruthy();
     expect(screen.getByText('Время')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🌅 Утро' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🌙 Вечер' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Утро' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Вечер' })).toBeTruthy();
     expect((screen.getByLabelText('Вес, кг') as HTMLInputElement).value).toBe('80');
     for (const ruLabel of [
       'Талия',
@@ -179,7 +179,7 @@ describe('AddBodyMeasurementsModal — RU default → EN live switch → RU', ()
       'Запись за 2026-12-20 уже есть: 82.5 кг — при сохранении будет заменена',
     );
     expect(screen.getByRole('button', { name: /Повторить прошлые замеры \(2026-12-20\)/ })).toBeTruthy();
-    expect(screen.getByText('📷 Фото (1/5, до 2Мб каждое)')).toBeTruthy();
+    expect(screen.getByText('Фото (1/5, до 2Мб каждое)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Удалить фото' })).toBeTruthy();
     expect(screen.getByPlaceholderText('Заметка')).toBeTruthy();
 
@@ -202,8 +202,8 @@ describe('AddBodyMeasurementsModal — RU default → EN live switch → RU', ()
     expect(screen.getByText('Note and photos')).toBeTruthy();
     expect(screen.getByText('Date')).toBeTruthy();
     expect(screen.getByText('Time')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🌅 Morning' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🌙 Evening' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Morning' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Evening' })).toBeTruthy();
     expect(screen.getByLabelText('Weight, kg')).toBeTruthy();
     for (const enLabel of [
       'Waist',
@@ -236,7 +236,7 @@ describe('AddBodyMeasurementsModal — RU default → EN live switch → RU', ()
       'An entry for 12/20/2026 already exists: 82.5 kg — it will be replaced on save',
     );
     expect(screen.getByRole('button', { name: /Repeat previous measurements \(12\/20\/2026\)/ })).toBeTruthy();
-    expect(screen.getByText('📷 Photos (1/5, up to 2 MB each)')).toBeTruthy();
+    expect(screen.getByText('Photos (1/5, up to 2 MB each)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove photo' })).toBeTruthy();
     expect(screen.getByPlaceholderText('Note')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('Weight is required — enter a number greater than 0');
@@ -256,7 +256,7 @@ describe('AddBodyMeasurementsModal — RU default → EN live switch → RU', ()
     expect(container.textContent).toContain('было 82');
     expect(container.textContent).toContain('Прошлый вес: 82.5 кг · 2026-12-20');
     expect(screen.getByRole('status').textContent).toContain('Запись за 2026-12-20 уже есть: 82.5 кг');
-    expect(screen.getByText('📷 Фото (1/5, до 2Мб каждое)')).toBeTruthy();
+    expect(screen.getByText('Фото (1/5, до 2Мб каждое)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Удалить фото' })).toBeTruthy();
     expect(screen.getByPlaceholderText('Заметка')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('Вес обязателен — введите число больше 0');

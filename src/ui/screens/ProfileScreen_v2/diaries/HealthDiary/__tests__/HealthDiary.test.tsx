@@ -60,7 +60,7 @@ describe('HealthDiary UI', () => {
   it('показывает индекс здоровья в шапке', () => {
     seedTwoDays();
     renderDiary();
-    expect(screen.getByText(/💚 \d+/)).toBeTruthy();
+    expect(screen.getByTitle(/Дневник \d+\/100/)).toBeTruthy();
   });
 
   it('переключатель плана (role=switch) сохраняет выполнение в localStorage', () => {
@@ -92,7 +92,7 @@ describe('HealthDiary UI', () => {
         onNavigate={spy}
       />,
     );
-    const btn = screen.getAllByText('🛡 Протокол поддержки');
+    const btn = screen.getAllByText('Протокол поддержки');
     expect(btn.length).toBeGreaterThan(0);
     fireEvent.click(btn[0]);
     expect(spy).toHaveBeenCalledWith('support');

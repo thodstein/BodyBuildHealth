@@ -96,7 +96,7 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   // ── DiaryHeader (дефолтные подписи) ──
   записей: 'entries',
   '+ Записать': '+ Log',
-  '⚡ Сегодня': '⚡ Today',
+  Сегодня: 'Today',
   '••• Ещё': '••• More',
   Экспорт: 'Export',
 
@@ -149,7 +149,6 @@ export const PROFILE_EN_DICT: Record<string, string> = {
 
   // ── Привычки дня ──
   'Привычки дня': 'Daily habits',
-  '🔥 Привычки дня': '🔥 Daily habits',
   Питание: 'Nutrition',
   Тренировки: 'Training',
   Восстановление: 'Recovery',
@@ -224,7 +223,7 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'III (резус −)': 'III (Rh −)',
   'IV (резус +)': 'IV (Rh +)',
   'IV (резус −)': 'IV (Rh −)',
-  '📐 Антропометрия для техники': '📐 Anthropometry for technique',
+  'Антропометрия для техники': 'Anthropometry for technique',
   'Размах рук и ширина плеч → подсказка по хвату в мастере «Жим — единый инструмент»; длина бедра и торса → ортопедический калькулятор JSI.':
     'Arm span and shoulder width → grip hints in the “Bench — unified tool” wizard; femur and torso length → JSI orthopedic calculator.',
   'Размах рук': 'Arm span',
@@ -247,12 +246,12 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'Высокая арка': 'High arch',
   'Хват, локти и мост — заметки о технике жима; в расчётах пока не используются.':
     'Grip, elbows and arch are bench technique notes; not used in calculations yet.',
-  '📇 Контакты': '📇 Contacts',
+  Контакты: 'Contacts',
   Имя: 'Name',
   'Электронная почта': 'Email',
   'Экстренный контакт (имя)': 'Emergency contact (name)',
   'Экстренный контакт (телефон)': 'Emergency contact (phone)',
-  '📊 Композиция тела': '📊 Body composition',
+  'Композиция тела': 'Body composition',
   ИМТ: 'BMI',
   'ТОЩАЯ МАССА': 'LEAN MASS',
 
@@ -486,7 +485,7 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'максимальный энтузиазм, хочется в зал': 'maximum enthusiasm, eager to hit the gym',
   'нет мышечной боли': 'no muscle soreness',
   'сильная крепатура, тяжело двигаться': 'severe soreness, hard to move',
-  '⭐ Любимые упражнения': '⭐ Favorite exercises',
+  'Любимые упражнения': 'Favorite exercises',
   '✕ Не любимые упражнения': '✕ Excluded exercises',
   'Любимые получают приоритет при отборе упражнений в ББ-авто. Не любимые полностью исключаются из генерации плана.':
     'Favorites get priority in BB auto exercise selection. Excluded exercises are removed from plan generation.',
@@ -561,7 +560,7 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'Сбросить фильтр': 'Reset filter',
   'Подтверждение удаления отчёта': 'Confirm report deletion',
   'Архивный отчёт': 'Archived report',
-  ' · 📄 снимок': ' · 📄 snapshot',
+  ' · снимок': ' · snapshot',
   'Снимок сокращён для экономии памяти устройства.': 'The snapshot was shortened to save device memory.',
   'Удалить отчёт из архива?': 'Delete report from archive?',
   'Удалить навсегда': 'Delete permanently',
@@ -783,14 +782,12 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'Подтвердить удаление шаблона': 'Confirm deleting template',
 
   // ── Дневники: общие строки шапки/меню ──
-  '📥 CSV-файл': '📥 CSV file',
-  '🖨 Печать / PDF': '🖨 Print / PDF',
-  '🖨 Печать / HTML': '🖨 Print / HTML',
-  '📈 График SVG': '📈 Chart SVG',
-  '🖼 График PNG': '🖼 Chart PNG',
-  '🗄 Архив': '🗄 Archive',
-  '🗑 Очистить дневник': '🗑 Clear diary',
-  '📄 Отчёт TXT': '📄 Report TXT',
+  'CSV-файл': 'CSV file',
+  'График SVG': 'Chart SVG',
+  'График PNG': 'Chart PNG',
+  Архив: 'Archive',
+  'Очистить дневник': 'Clear diary',
+  'Отчёт TXT': 'Report TXT',
   '+ Добавить': '+ Add',
   '＋ Добавить': '+ Add',
   '↩ Отменить запись': '↩ Undo entry',
@@ -808,20 +805,17 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   '✕ Закрыть': '✕ Close',
   Заметки: 'Notes',
   Всё: 'All',
-  '🔍 Поиск': '🔍 Search',
+  Поиск: 'Search',
   'Сортировать по дате': 'Sort by date',
   'Последние записи': 'Recent entries',
   'Редактирование АД': 'Edit BP',
   'Добавить запись АД': 'Add BP entry',
-  '✏️ Редактирование АД': '✏️ Edit BP',
-  '➕ Добавить запись АД': '➕ Add BP entry',
   'Записи архива АД': 'BP archive records',
   Время: 'Time',
   АД: 'BP',
   Пульс: 'Pulse',
   'Дневник сна': 'Sleep diary',
-  '✏️ Запись сна': '✏️ Sleep entry',
-  '➕ Новая запись': '➕ New entry',
+  'Запись сна': 'Sleep entry',
   Основное: 'Basics',
   Режим: 'Schedule',
   Факторы: 'Factors',
@@ -845,7 +839,7 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   Тренды: 'Trends',
   Инсайты: 'Insights',
   Таблица: 'Table',
-  '✏️ Изменить': '✏️ Edit',
+  Изменить: 'Edit',
   '+ Записать сегодня': '+ Log today',
   'Архив сна': 'Sleep archive',
   'Записи архива сна': 'Sleep archive records',
@@ -861,7 +855,7 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   Тип: 'Type',
   Минуты: 'Minutes',
   Км: 'Km',
-  '✍️ Записать сессию': '✍️ Log session',
+  'Записать сессию': 'Log session',
   'Дисциплина:': 'Discipline:',
   'ЧСС ср.': 'Avg HR',
   км: 'km',
@@ -888,7 +882,7 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   пропущена: 'skipped',
   '28 дней': '28 days',
   Всего: 'Total',
-  '⌚ Импорт с часов': '⌚ Import from watch',
+  'Импорт с часов': 'Import from watch',
   'Скрыть справку': 'Hide help',
   'Как экспортировать': 'How to export',
 
@@ -903,14 +897,14 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'PIP после инъекции, 0–10': 'Post-injection PIP, 0–10',
   'Отёк, 0–10': 'Swelling, 0–10',
   'Реакции после инъекции': 'Post-injection reactions',
-  '🔴 Покраснение': '🔴 Redness',
-  '🟤 Уплотнение': '🟤 Lump',
-  '🟣 Гематома': '🟣 Bruise',
-  '🌡 Температура': '🌡 Fever',
+  Покраснение: 'Redness',
+  Уплотнение: 'Lump',
+  Гематома: 'Bruise',
+  Температура: 'Fever',
   'Реакция, техника, самочувствие, ротация...': 'Reaction, technique, how you felt, rotation...',
-  '➕ Сохранить и ещё': '➕ Save and add more',
-  '✎ Редактировать пункт расписания': '✎ Edit schedule item',
-  '➕ Новый пункт расписания': '➕ New schedule item',
+  'Сохранить и ещё': 'Save and add more',
+  'Редактировать пункт расписания': 'Edit schedule item',
+  'Новый пункт расписания': 'New schedule item',
   'Закрыть редактор расписания': 'Close schedule editor',
   'Дни недели:': 'Days of week:',
   'Зона инъекции': 'Injection zone',
@@ -924,11 +918,11 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'Архив инъекций': 'Injection archive',
   'Закрыть архив инъекций': 'Close injection archive',
   'Записи архива инъекций': 'Injection archive records',
-  '📋 Журнал': '📋 Journal',
-  '📊 Статистика': '📊 Statistics',
-  '📈 График боли / PIP': '📈 Pain / PIP chart',
-  '📅 Расписание': '📅 Schedule',
-  '📊 Детали': '📊 Details',
+  Журнал: 'Journal',
+  Статистика: 'Statistics',
+  'График боли / PIP': 'Pain / PIP chart',
+  Расписание: 'Schedule',
+  Детали: 'Details',
   'Средняя боль': 'Average pain',
   'Средний PIP': 'Average PIP',
   Осложнения: 'Complications',
@@ -941,11 +935,11 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'Нет записей. Добавьте первую инъекцию, чтобы начать отслеживание.':
     'No entries. Add your first injection to start tracking.',
   'Нет данных': 'No data',
-  '📍 По зонам': '📍 By zone',
-  '🧪 По веществам': '🧪 By substance',
-  '📊 Последние 7 дней': '📊 Last 7 days',
-  '💊 Суммарные дозы': '💊 Total doses',
-  '📈 Тренд PIP': '📈 PIP trend',
+  'По зонам': 'By zone',
+  'По веществам': 'By substance',
+  'Последние 7 дней': 'Last 7 days',
+  'Суммарные дозы': 'Total doses',
+  'Тренд PIP': 'PIP trend',
   'Нет доз с распознаваемыми единицами (мг/мл/IU) за выбранный период':
     'No doses with recognizable units (mg/ml/IU) for the selected period',
   '↑ Ухудшение': '↑ Worsening',
@@ -961,20 +955,19 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'Гематологические симптомы': 'Hematologic symptoms',
   Симптомы: 'Symptoms',
   'Нажмите на часть тела — VAS 0–10': 'Tap a body part — VAS 0–10',
-  '✏️ Изменить запись здоровья': '✏️ Edit health entry',
-  '🩺 Запись здоровья': '🩺 Health entry',
+  'Изменить запись здоровья': 'Edit health entry',
+  'Запись здоровья': 'Health entry',
   'Триггеры, лечение, наблюдения': 'Triggers, treatment, observations',
   'Архив дневника здоровья': 'Health diary archive',
-  '🗄 Архив дневника здоровья': '🗄 Health diary archive',
   'Закрыть архив': 'Close archive',
   'Записи архива': 'Archive records',
-  '📊 Обзор': '📊 Overview',
-  '🗺 Карта зон боли': '🗺 Pain zone map',
-  '🧭 План улучшений': '🧭 Improvement plan',
-  '📄 Экспорт плана': '📄 Export plan',
-  '🔄 Перегенерировать': '🔄 Regenerate',
+  Обзор: 'Overview',
+  'Карта зон боли': 'Pain zone map',
+  'План улучшений': 'Improvement plan',
+  'Экспорт плана': 'Export plan',
+  Перегенерировать: 'Regenerate',
   'Данных недостаточно — добавьте записи в дневник.': 'Not enough data — add entries to the diary.',
-  '🛡 Протокол поддержки': '🛡 Support protocol',
+  'Протокол поддержки': 'Support protocol',
   'Показать архив': 'Show archive',
   'Поиск по дате/показателю': 'Search by date/metric',
   'Поиск по дневнику здоровья': 'Search health diary',
@@ -991,10 +984,38 @@ export const PROFILE_EN_DICT: Record<string, string> = {
   'Из последней записи': 'From last entry',
 };
 
-/** Перевод по словарю: RU — как есть, EN — из PROFILE_EN_DICT, неизвестное → fallback RU. */
+/** Эмодзи в текстах v2 не используются (UI-W2b): нормализация ключей/значений словаря без эмодзи. */
+const TR_EMOJI_RE = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+function stripTrEmoji(value: string): string {
+  return value
+    .replace(TR_EMOJI_RE, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+let trNormDict: Record<string, string> | null = null;
+function trNormalized(): Record<string, string> {
+  if (!trNormDict) {
+    trNormDict = {};
+    for (const [k, v] of Object.entries(PROFILE_EN_DICT)) {
+      const nk = stripTrEmoji(k);
+      if (!(nk in trNormDict)) trNormDict[nk] = stripTrEmoji(v);
+    }
+  }
+  return trNormDict;
+}
+
+/**
+ * Перевод по словарю: RU — как есть, EN — из PROFILE_EN_DICT, неизвестное → fallback RU.
+ * Точный ключ (включая эмодзи-ключи нерасчищенных вкладок) важнее нормализованного;
+ * если RU-строка уже без эмодзи (вкладки волны 18 / UI-W2b) — ищем по нормализованному
+ * ключу и возвращаем EN без эмодзи.
+ */
 export function tr(locale: Locale, ru: string): string {
   if (locale !== 'en') return ru;
-  return PROFILE_EN_DICT[ru] ?? ru;
+  const exact = PROFILE_EN_DICT[ru];
+  if (exact !== undefined) return exact;
+  const hit = trNormalized()[stripTrEmoji(ru)];
+  return hit ?? ru;
 }
 
 /** Итог шаринга/сохранения в локали интерфейса (RU-путь — общий apk-share). */

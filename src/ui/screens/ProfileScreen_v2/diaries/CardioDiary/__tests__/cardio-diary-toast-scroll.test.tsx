@@ -7,7 +7,8 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { CardioDiary } from '../CardioDiary';
-import { toastStore } from '../../../../../../core/toast';
+import { saveCardioLogEntry } from '../../../../../../engines/lms/cardio-diary.engine';
+import { toastStore, type Toast } from '../../../../../../core/toast';
 import type { DiaryGoals } from '../../../diary-helpers';
 
 const GOALS: DiaryGoals = { sleepHours: 0, weightKg: 0, systolicTarget: 0 };
@@ -29,6 +30,42 @@ describe('CardioDiary — toastStore и скролл', () => {
     fireEvent.click(screen.getByRole('button', { name: /Записать сессию/ }));
     await waitFor(() => expect(toasts.some((m) => m.includes('Сессия записана'))).toBe(true));
     unsub();
+  });
+
+  it('типы тостов после удаления эмодзи-префиксов: запись/очистка — success, отмена — info, пустая очистка — error', async () => {
+    const seen: Toast[] = [];
+    const unsub = toastStore.subscribe((t) => seen.push(t));
+    try {
+      saveCardioLogEntry({ id: 't1', date: '2026-08-17', type: 'zone2', durationMin: 30, completed: true });
+      render(<CardioDiary open onClose={() => {}} diaryKey="cardio" goals={GOALS} />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Записать сессию/ }));
+      await waitFor(() =>
+        expect(seen.some((t) => t.message.includes('Сессия записана') && t.type === 'success')).toBe(true),
+      );
+
+      // Сначала отмена записи (undo становится info, как в соседних дневниках).
+      fireEvent.click(screen.getByRole('button', { name: /Отменить запись/ }));
+      await waitFor(() =>
+        expect(seen.some((t) => t.message.includes('Изменение отменено') && t.type === 'info')).toBe(true),
+      );
+
+      // Очистка дневника — success; повторная очистка пустого — error.
+      fireEvent.click(screen.getByRole('button', { name: /••• Ещё/ }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Очистить' }));
+      await waitFor(() =>
+        expect(seen.some((t) => t.message.includes('Дневник очищен') && t.type === 'success')).toBe(true),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /••• Ещё/ }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
+      await waitFor(() =>
+        expect(seen.some((t) => t.message.includes('Дневник уже пуст') && t.type === 'error')).toBe(true),
+      );
+    } finally {
+      unsub();
+    }
   });
 
   it('«Сегодня» скроллит .cardio-window, а не window.scrollTo', () => {

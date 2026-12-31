@@ -428,11 +428,11 @@ export const FormBanner: React.FC<{ tone: 'error' | 'warning' | 'info'; children
   tone,
   children,
 }) => {
-  const map = {
-    error: { color: '#ef4444', bg: 'rgba(239,68,68,0.12)', icon: '⛔' },
-    warning: { color: '#f59e0b', bg: 'rgba(245,158,11,0.10)', icon: '⚠️' },
-    info: { color: '#60a5fa', bg: 'rgba(96,165,250,0.10)', icon: 'ℹ️' },
-  } as const;
+  const map: Record<'error' | 'warning' | 'info', { color: string; bg: string; icon: NativeIconName }> = {
+    error: { color: '#ef4444', bg: 'rgba(239,68,68,0.12)', icon: 'alertCircle' },
+    warning: { color: '#f59e0b', bg: 'rgba(245,158,11,0.10)', icon: 'alertTriangle' },
+    info: { color: '#60a5fa', bg: 'rgba(96,165,250,0.10)', icon: 'info' },
+  };
   const m = map[tone];
   return (
     <div
@@ -453,7 +453,7 @@ export const FormBanner: React.FC<{ tone: 'error' | 'warning' | 'info'; children
         animation: 'diary-badge-in 0.2s ease-out',
       }}
     >
-      <span>{m.icon}</span>
+      <NativeIcon name={m.icon} size={14} />
       <span style={{ lineHeight: 1.35 }}>{children}</span>
     </div>
   );
@@ -689,9 +689,11 @@ export const StepperInput: React.FC<{
               fontSize: 13,
               color: colors.textSubtle,
               pointerEvents: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
             }}
           >
-            {invalid ? '⚠' : unit}
+            {invalid ? <NativeIcon name="alertTriangle" size={12} /> : unit}
           </span>
         )}
       </div>
@@ -911,9 +913,11 @@ export const TextField: React.FC<{
               fontSize: 12,
               color: invalid ? '#ef4444' : colors.textSubtle,
               pointerEvents: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
             }}
           >
-            {invalid ? '⚠' : unit}
+            {invalid ? <NativeIcon name="alertTriangle" size={12} /> : unit}
           </span>
         )}
       </div>
@@ -1268,7 +1272,7 @@ export const DiaryModalShell: React.FC<{
                   {pick(locale, 'Отмена', 'Cancel')}
                 </button>
                 <button type="submit" className="dm-primary-btn" style={btnPrimary(color)}>
-                  {pick(locale, '💾 Сохранить', '💾 Save')}{' '}
+                  {pick(locale, 'Сохранить', 'Save')}{' '}
                   <span className="dm-save-arrow" style={{ display: 'inline-block', transition: 'transform 0.15s' }}>
                     →
                   </span>
@@ -1338,7 +1342,7 @@ export const TodayChip: React.FC<{ date: string; onToday: () => void }> = ({ dat
         transition: 'all 0.15s',
       }}
     >
-      {isToday ? pick(locale, '✓ Сегодня', '✓ Today') : pick(locale, '📅 Сегодня', '📅 Today')}
+      {isToday ? pick(locale, '✓ Сегодня', '✓ Today') : pick(locale, 'Сегодня', 'Today')}
     </button>
   );
 };

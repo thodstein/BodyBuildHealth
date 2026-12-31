@@ -43,7 +43,7 @@ export const DiaryHeader: React.FC<{
   onAdd,
   addLabel = '+ Записать',
   onToday,
-  todayLabel = '⚡ Сегодня',
+  todayLabel = 'Сегодня',
   undoActive,
   onUndo,
   undoLabel = '↩ Отменить',

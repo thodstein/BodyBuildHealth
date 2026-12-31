@@ -339,7 +339,7 @@ export const AddInjectionModal: React.FC<{
             disabled={substanceInvalid || doseInvalid || !draft.date}
             style={{ ...btnGhost, flex: 1.2, opacity: substanceInvalid || doseInvalid || !draft.date ? 0.5 : 1 }}
           >
-            {pick(locale, '💾 Сохранить и ещё', '💾 Save and add another')}
+            {pick(locale, 'Сохранить и ещё', 'Save and add another')}
           </button>
           <button type="submit" className="dm-primary-btn" style={btnPrimary('#f59e0b')}>
             {pick(locale, 'Сохранить →', 'Save →')}
@@ -423,7 +423,7 @@ export const AddInjectionModal: React.FC<{
             e.currentTarget.style.background = 'rgba(245,158,11,0.10)';
           }}
         >
-          <span>💡</span>
+          <NativeIcon name="info" size={14} />
           <span style={{ flex: 1 }}>
             {pick(locale, 'Следующий укол: ', 'Next injection: ')}
             {zoneLabel(rotation.zone)},{' '}

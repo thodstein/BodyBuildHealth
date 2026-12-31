@@ -703,7 +703,7 @@ const EntryEditor: React.FC<{
         onClick={(e) => e.stopPropagation()}
       >
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <b>{entry ? L('✏️ Изменить запись здоровья') : L('🩺 Запись здоровья')}</b>
+          <b>{entry ? L('Изменить запись здоровья') : L('Запись здоровья')}</b>
           <button style={button} onClick={onCancel} aria-label={L('Закрыть')} data-dialog-close>
             ✕
           </button>
@@ -1094,7 +1094,7 @@ const ArchiveModal: React.FC<{ entries: UnifiedHealthEntry[]; onClose: () => voi
         <header
           style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}
         >
-          <b>{L('🗄 Архив дневника здоровья')}</b>
+          <b>{L('Архив дневника здоровья')}</b>
           <button
             type="button"
             style={{ ...button, minWidth: 44, minHeight: 44 }}
@@ -1276,7 +1276,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     setMapZones((prev) => (Object.keys(prev).length ? prev : last));
   }, [open, rows]);
   const toastSaveFailed = () =>
-    toastStore.error('⚠ Не удалось сохранить запись здоровья: недостаточно места на устройстве');
+    toastStore.error('Не удалось сохранить запись здоровья: недостаточно места на устройстве');
   /** Обновляет state/undo только для уже подтверждённой записи в storage.
    *  snapshot — raw-снимок live+архива (и extras при очистке), снятый ДО мутации. */
   const applyPersisted = (next: UnifiedHealthEntry[], remember = true, snapshot?: HealthUndoSnapshot) => {
@@ -1294,7 +1294,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     }
     applyPersisted(next, true, snapshot);
     setAddOpen(false);
-    toastStore.success('✅ Запись здоровья добавлена');
+    toastStore.success('Запись здоровья добавлена');
     return true;
   };
   const saveEdit = (draft: EntryDraft) => {
@@ -1333,7 +1333,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     }
     applyPersisted(next, true, snapshot);
     setEdit(null);
-    toastStore.success('✅ Запись здоровья обновлена');
+    toastStore.success('Запись здоровья обновлена');
     return true;
   };
   const savePainZones = () => {
@@ -1342,7 +1342,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     const existing = rows.find((r) => r.date === today);
     // Не затираем реальную боль нулями, если пользователь не редактировал карту.
     if (existing?.pain && existing.pain.totalScore > 0 && totalScore === 0 && !mapDirty) {
-      toastStore.warning('⚠️ Нет отмеченных зон — существующая боль сохранена');
+      toastStore.warning('Нет отмеченных зон — существующая боль сохранена');
       return;
     }
     const draft: EntryDraft = {
@@ -1369,7 +1369,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       return;
     }
     applyPersisted(next, true, snapshot);
-    toastStore.success('🗺 Зоны боли сохранены в запись за сегодня');
+    toastStore.success('Зоны боли сохранены в запись за сегодня');
   };
   const fields = useMemo(() => rows.map(entryFields), [rows]);
   // Архив (записи сверх лимита 365) читаем безопасно; перечитываем при открытии панели и в экспортах.
@@ -1515,10 +1515,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     const text = insertArchiveBeforeDisclaimer(baseText, archiveExportSection(archive));
     const outcome = await downloadText(`health-plan-${todayIso()}.txt`, text, 'text/plain;charset=utf-8');
     if (outcome === 'failed') {
-      toastStore.error('⚠ Не удалось сохранить план улучшений');
+      toastStore.error('Не удалось сохранить план улучшений');
       return;
     }
-    toastStore.success('📄 План улучшений экспортирован');
+    toastStore.success('План улучшений экспортирован');
   };
   const exportReport = async () => {
     const archive = getUnifiedHealthArchived();
@@ -1526,10 +1526,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     const text = insertArchiveBeforeDisclaimer(baseText, archiveExportSection(archive));
     const outcome = await downloadText(`health-report-${todayIso()}.txt`, text, 'text/plain;charset=utf-8');
     if (outcome === 'failed') {
-      toastStore.error('⚠ Не удалось сохранить отчёт по здоровью');
+      toastStore.error('Не удалось сохранить отчёт по здоровью');
       return;
     }
-    toastStore.success('📄 Отчёт по здоровью сохранён');
+    toastStore.success('Отчёт по здоровью сохранён');
   };
   const doneCount = plan.recommendations.filter((r) => planDone.includes(r.id)).length;
   const planProgressPct = plan.recommendations.length ? Math.round((doneCount / plan.recommendations.length) * 100) : 0;
@@ -1577,10 +1577,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     const csv = buildCsv([header, ...body], { bom: true });
     const outcome = await downloadText(`health-${todayIso()}.csv`, csv, 'text/csv;charset=utf-8');
     if (outcome === 'failed') {
-      toastStore.error('⚠ Не удалось сохранить CSV');
+      toastStore.error('Не удалось сохранить CSV');
       return;
     }
-    toastStore.success('📥 CSV экспортирован');
+    toastStore.success('CSV экспортирован');
   };
   const printPdf = () => {
     const zoneCols = PAIN_ZONES.map((z) => `<th>${escapeHtml(z.label)}</th>`).join('');
@@ -1603,16 +1603,16 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     void import('../../../../../core/apk-share')
       .then(({ printHtmlApk }) => printHtmlApk(html, `health-${todayIso()}.html`))
       .then((r) => {
-        if (r === 'failed') toastStore.error('⚠ Печать недоступна');
-        else if (isNativeApp()) toastStore.success('💾 HTML-отчёт сохранён');
-        else toastStore.success('🖨 Отчёт открыт для печати');
+        if (r === 'failed') toastStore.error('Печать недоступна');
+        else if (isNativeApp()) toastStore.success('HTML-отчёт сохранён');
+        else toastStore.success('Отчёт открыт для печати');
       })
-      .catch(() => toastStore.error('⚠ Печать недоступна'));
+      .catch(() => toastStore.error('Печать недоступна'));
   };
   const handleUndo = () => {
     if (!undoSnapshot) return;
     if (!restoreHealthSnapshot(undoSnapshot)) {
-      toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+      toastStore.error('Не удалось отменить изменение: недостаточно места на устройстве');
       return;
     }
     setRows(parseHealthLiveRaw(undoSnapshot.liveRaw));
@@ -1627,7 +1627,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       collectHealthDraftKeys().length > 0 ||
       readSessionRaw(HEALTH_DRAFT_SESSION_KEY) !== null;
     if (rows.length === 0 && archiveCount === 0 && !hasLegacyOrDrafts) {
-      toastStore.info('ℹ️ Дневник уже пуст');
+      toastStore.info('Дневник уже пуст');
       return;
     }
     void confirm({
@@ -1667,11 +1667,11 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       if (failed) {
         restoreHealthSnapshot(snapshot);
         setRows(parseHealthLiveRaw(readRaw(UNIFIED_HEALTH_KEY)));
-        toastStore.error('⚠ Не удалось очистить дневник здоровья: недостаточно места на устройстве');
+        toastStore.error('Не удалось очистить дневник здоровья: недостаточно места на устройстве');
         return;
       }
       applyPersisted([], true, snapshot);
-      toastStore.success('🗑 Дневник очищен (можно отменить)');
+      toastStore.success('Дневник очищен (можно отменить)');
     });
   };
   const symptomSeries = useMemo(
@@ -1774,33 +1774,33 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
             }}
             title={`${healthScore.label}: ${healthScore.overallScore}/100 · Дневник ${diaryScore}/100${healthScore.topIssues.length ? ' · ' + healthScore.topIssues.join(', ') : ''}`}
           >
-            💚 {healthScore.overallScore}
+            {healthScore.overallScore}
           </div>
         }
         exportActions={[
           {
-            label: pick(locale, `🗄 Архив (${archivedCount})`, `🗄 Archive (${archivedCount})`),
+            label: pick(locale, `Архив (${archivedCount})`, `Archive (${archivedCount})`),
             onClick: () => setArchiveOpen(true),
           },
-          { label: '📥 CSV-файл', onClick: exportCsv },
-          { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: printPdf },
-          { label: '📄 Отчёт TXT', onClick: exportReport },
+          { label: 'CSV-файл', onClick: exportCsv },
+          { label: isNativeApp() ? 'Печать / HTML' : 'Печать / PDF', onClick: printPdf },
+          { label: 'Отчёт TXT', onClick: exportReport },
           {
-            label: '📈 График SVG',
+            label: 'График SVG',
             onClick: () => {
               if (svgRef.current) exportSvgAsFile(svgRef.current, `health-${todayIso()}.svg`);
-              toastStore.success('📈 График SVG сохранён');
+              toastStore.success('График SVG сохранён');
             },
           },
           {
-            label: '🖼 График PNG',
+            label: 'График PNG',
             onClick: () => {
               if (svgRef.current) exportSvgAsPng(svgRef.current, `health-${todayIso()}.png`);
-              toastStore.success('🖼 График PNG сохранён');
+              toastStore.success('График PNG сохранён');
             },
           },
           {
-            label: '🗑 Очистить дневник',
+            label: 'Очистить дневник',
             onClick: clearDiary,
             danger: true,
           },
@@ -1811,8 +1811,8 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         <div style={{ display: 'flex', gap: 5, marginBottom: 10, flexWrap: 'wrap' }}>
           {(
             [
-              ['overview', '📊 Обзор'],
-              ['painmap', '🗺 Карта зон боли'],
+              ['overview', 'Обзор'],
+              ['painmap', 'Карта зон боли'],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -1842,7 +1842,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               }}
             >
               <span style={{ flex: 1, minWidth: 200, fontSize: 12, color: colors.textMuted }}>
-                🗄 В архиве: {archivedCount} записей (старше лимита {UNIFIED_HEALTH_CAP}, сохранены в архиве)
+                В архиве: {archivedCount} записей (старше лимита {UNIFIED_HEALTH_CAP}, сохранены в архиве)
               </span>
               <button type="button" style={{ ...chip(ACCENT), minHeight: 44 }} onClick={() => setArchiveOpen(true)}>
                 Показать архив
@@ -1851,7 +1851,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           )}
           {status && (
             <div role="status" style={{ ...card, marginBottom: 10, color: status.color, borderColor: status.color }}>
-              ⚠ {status.message}
+              {status.message}
             </div>
           )}
           {rows.length > 0 && (
@@ -1867,8 +1867,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                 }}
               >
                 <b>
-                  {pick(locale, '🧭 План улучшений', '🧭 Improvement plan')} ·{' '}
-                  {formatProfileDate(plan.generatedAt, locale)}
+                  {pick(locale, 'План улучшений', 'Improvement plan')} · {formatProfileDate(plan.generatedAt, locale)}
                 </b>
                 <span style={{ color: colors.textMuted, fontSize: 11 }}>{plan.summary.verdict}</span>
               </div>
@@ -1887,8 +1886,8 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     <span>
                       {pick(
                         locale,
-                        `✅ Выполнено: ${doneCount} из ${plan.recommendations.length}`,
-                        `✅ Done: ${doneCount} of ${plan.recommendations.length}`,
+                        `Выполнено: ${doneCount} из ${plan.recommendations.length}`,
+                        `Done: ${doneCount} of ${plan.recommendations.length}`,
                       )}
                     </span>
                     <span>
@@ -1919,12 +1918,12 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, alignItems: 'center' }}>
                 {(
                   [
-                    ['critical', '🔴', '#ef4444'],
-                    ['high', '🟠', '#f97316'],
-                    ['medium', '🟡', '#f59e0b'],
-                    ['low', '🟢', colors.primary],
+                    ['critical', '#ef4444'],
+                    ['high', '#f97316'],
+                    ['medium', '#f59e0b'],
+                    ['low', colors.primary],
                   ] as const
-                ).map(([label, icon, c]) => (
+                ).map(([label, c]) => (
                   <span
                     key={label}
                     style={{
@@ -1938,14 +1937,26 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    {icon} {plan.summary[label]}
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        display: 'inline-block',
+                        width: 8,
+                        height: 8,
+                        borderRadius: 999,
+                        background: c,
+                        marginRight: 5,
+                        verticalAlign: '0',
+                      }}
+                    />
+                    {plan.summary[label]}
                   </span>
                 ))}
                 <button style={button} onClick={exportPlan}>
-                  {L('📄 Экспорт плана')}
+                  {L('Экспорт плана')}
                 </button>
                 <button style={button} onClick={regeneratePlan}>
-                  {L('🔄 Перегенерировать')}
+                  {L('Перегенерировать')}
                 </button>
               </div>
               {plan.recommendations.length === 0 ? (
@@ -2044,7 +2055,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                               }}
                               onClick={() => onNavigate('support')}
                             >
-                              🛡 Протокол поддержки
+                              Протокол поддержки
                             </button>
                           </div>
                         )}
@@ -2125,7 +2136,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           <section style={{ ...card, marginBottom: 12, padding: '12px 14px' }}>
             <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center', fontSize: 11 }}>
               <b style={{ color: 'rgba(255,255,255,0.7)', marginRight: 2 }}>
-                🧬 Индекс здоровья: {healthScore.overallScore}/100 · {healthScore.label}
+                Индекс здоровья: {healthScore.overallScore}/100 · {healthScore.label}
               </b>
               {(
                 [
@@ -2162,7 +2173,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           </section>
           <section style={{ ...card, marginBottom: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <b>📈 Боль по датам</b>
+              <b>Боль по датам</b>
               <span style={{ color: colors.textMuted, fontSize: 11 }}>
                 Норма ≤ {normal?.high}/${PAIN_MAX}
               </span>
@@ -2217,7 +2228,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
             </svg>
             {painForecast && (
               <div style={{ marginTop: 4, fontSize: 11, color: painForecast.rising ? colors.warning : colors.primary }}>
-                🔮 Прогноз боли через 7 дней: {painForecast.value}/${PAIN_MAX} (
+                Прогноз боли через 7 дней: {painForecast.value}/${PAIN_MAX} (
                 {painForecast.rising ? '↑ рост' : 'стабильно/↓ снижение'}, r²={painForecast.r2.toFixed(2)})
               </div>
             )}
@@ -2315,15 +2326,15 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               .map((e) => ({ date: e.date, value: e.hemato!.totalScore }));
             return (
               <>
-                {renderMiniChart('🧠 Нейросимптомы', '#ef4444', 10, neuroPoints, 4)}
-                {renderMiniChart('🔴 Акне', '#f97316', 12, acnePoints, 7)}
-                {renderMiniChart('🩸 Гематология', '#3b82f6', 8, hematoPoints, 2)}
+                {renderMiniChart('Нейросимптомы', '#ef4444', 10, neuroPoints, 4)}
+                {renderMiniChart('Акне', '#f97316', 12, acnePoints, 7)}
+                {renderMiniChart('Гематология', '#3b82f6', 8, hematoPoints, 2)}
               </>
             );
           })()}
           {(correlation || healthLagCorrelation) && (
             <section style={{ ...card, marginBottom: 12 }}>
-              <b>🔗 Связь боли и симптомов</b>
+              <b>Связь боли и симптомов</b>
               <div>
                 Тот же день: {correlation ? `r=${correlation.r.toFixed(2)} · n=${correlation.n}` : 'нет данных'} · Лаг 1
                 день:{' '}
@@ -2342,7 +2353,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
             }}
           >
             <div style={card}>
-              <b>📊 Распределение</b>
+              <b>Распределение</b>
               {distribution ? (
                 <div style={{ marginTop: 7, fontSize: 12 }}>
                   Среднее {distribution.mean.toFixed(1)} · медиана {distribution.median.toFixed(1)}
@@ -2366,7 +2377,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               )}
             </div>
             <div style={card}>
-              <b>📆 Сравнение недели</b>
+              <b>Сравнение недели</b>
               <div style={{ marginTop: 7, fontSize: 12 }}>
                 {compare.thisWeek && compare.lastWeek
                   ? `Эта ${compare.thisWeek.mean.toFixed(1)} · прошлая ${compare.lastWeek.mean.toFixed(1)} · Δ ${compare.delta?.toFixed(1)}`
@@ -2374,7 +2385,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               </div>
             </div>
             <div style={card}>
-              <b>🔗 Корреляция боли и симптомов</b>
+              <b>Корреляция боли и симптомов</b>
               <div style={{ marginTop: 7, fontSize: 12 }}>
                 {correlation
                   ? `r=${correlation.r.toFixed(2)} · n=${correlation.n} · ${correlation.strength}`
@@ -2384,7 +2395,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           </section>
           {weekly.length > 0 && (
             <section style={{ ...card, marginBottom: 12 }}>
-              <b>📅 Недели</b>
+              <b>Недели</b>
               <div style={{ display: 'flex', gap: 5, alignItems: 'end', height: 100, marginTop: 8 }}>
                 {weekly.map((w) => (
                   <div
@@ -2406,7 +2417,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
             </section>
           )}
           <section style={{ ...card, marginBottom: 12 }}>
-            <b>💡 Инсайты и аномалии</b>
+            <b>Инсайты и аномалии</b>
             {[
               ...painInsights.insights.map((x) => `${x.title}: ${x.description}`),
               ...symptomSummary.slice(0, 5).map((x) => `${x.symptomName}: ${x.currentSeverity}/5 (${x.trend})`),
@@ -2450,7 +2461,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     setQuery(e.target.value);
                     setPage(1);
                   }}
-                  placeholder={L('🔍 Поиск по дате/показателю')}
+                  placeholder={L('Поиск по дате/показателю')}
                   aria-label={L('Поиск по дневнику здоровья')}
                   style={{ ...input, flex: 1, paddingRight: query ? 48 : undefined }}
                 />
@@ -2551,7 +2562,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                           onClick={() => setEdit(row)}
                           aria-label={L('Редактировать запись')}
                         >
-                          ✏️
+                          <NativeIcon name="edit" size={14} />
                         </button>{' '}
                         <button
                           style={{
@@ -2562,6 +2573,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                             color: '#fca5a5',
                             borderColor: 'rgba(239,68,68,0.35)',
                           }}
+                          aria-label={pick(locale, 'Удалить запись', 'Delete entry')}
                           onClick={() => {
                             void confirm({
                               title: pick(locale, 'Удалить запись?', 'Delete entry?'),
@@ -2577,11 +2589,11 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                                 return;
                               }
                               applyPersisted(next, true, snapshot);
-                              toastStore.success('🗑 Запись удалена');
+                              toastStore.success('Запись удалена');
                             });
                           }}
                         >
-                          🗑
+                          <NativeIcon name="trash" size={14} />
                         </button>
                       </td>
                     </tr>
@@ -2620,7 +2632,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           </section>
           {rows.length > 0 && (
             <section style={{ ...card, marginTop: 12 }}>
-              <b>{pick(locale, '🕘 Последние записи', '🕘 Recent entries')}</b>
+              <b>{pick(locale, 'Последние записи', 'Recent entries')}</b>
               {rows.slice(0, 3).map((row) => (
                 <div key={`latest-${row.id}`} style={{ marginTop: 7, fontSize: 12, color: colors.textMuted }}>
                   {row.date}: боль {row.pain?.totalScore || 0}/${PAIN_MAX} · симптомов {row.symptoms.length} · нейро{' '}
@@ -2693,7 +2705,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                   setMapZones(rows[0]?.pain?.zones || {});
                 }}
               >
-                {pick(locale, '📋 Из последней записи', '📋 From last entry')}
+                {pick(locale, 'Из последней записи', 'From last entry')}
               </button>
             </div>
           </section>

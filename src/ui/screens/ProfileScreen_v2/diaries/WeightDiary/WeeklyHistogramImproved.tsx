@@ -93,7 +93,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows,
         boxShadow: '0 10px 28px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
       }}
     >
-      <b style={{ fontSize: 14 }}>📊 {pick(locale, 'Среднее по неделям', 'Weekly average')}</b>
+      <b style={{ fontSize: 14 }}>{pick(locale, 'Среднее по неделям', 'Weekly average')}</b>
       <div style={{ position: 'relative', height: chartH + 30, marginTop: 10 }}>
         {/* Y axis */}
         <div
@@ -197,7 +197,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows,
               {pick(locale, 'Записей', 'Entries')}: {hover.count}
             </div>
             {hover.anomaly && (
-              <div style={{ color: '#ef4444', marginTop: 2 }}>⚠ {pick(locale, 'Аномалия', 'Anomaly')}</div>
+              <div style={{ color: '#ef4444', marginTop: 2 }}>{pick(locale, 'Аномалия', 'Anomaly')}</div>
             )}
           </div>
         )}

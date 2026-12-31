@@ -1,5 +1,5 @@
 /**
- * cardio-diary.test.tsx — встроенный «🏃 Кардио-дневник» Профиля:
+ * cardio-diary.test.tsx — встроенный «Кардио-дневник» Профиля:
  * запись сессии, статистика 7/28д, журнал с удалением, план vs факт активного цикла.
  */
 import React from 'react';
@@ -22,7 +22,9 @@ beforeEach(() => {
     localStorage.removeItem(LOG_KEY);
     localStorage.removeItem(CYCLES_KEY);
     localStorage.removeItem(ACTIVE_KEY);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('CardioDiary — SSR', () => {
@@ -130,7 +132,13 @@ describe('CardioDiary — CSR', () => {
     const c = buildCardioCycle({ goal: 'health', totalWeeks: 4, id: 'cd-1' });
     saveCardioCycle(c);
     setActiveCardioCycle(c);
-    saveCardioLogEntry({ id: 'x3', date: new Date().toISOString().slice(0, 10), type: 'zone2', durationMin: 30, completed: true });
+    saveCardioLogEntry({
+      id: 'x3',
+      date: new Date().toISOString().slice(0, 10),
+      type: 'zone2',
+      durationMin: 30,
+      completed: true,
+    });
     render(<CardioDiary open onClose={() => {}} diaryKey="cardio" goals={GOALS} />);
     expect(screen.getByText(/план vs факт/)).toBeTruthy();
     expect(screen.getByText(/Активный цикл/)).toBeTruthy();
@@ -145,7 +153,13 @@ describe('CardioDiary — CSR', () => {
     const d = new Date();
     d.setDate(d.getDate() - 21);
     const start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const c = buildCardioCycle({ goal: 'cut', totalWeeks: 8, id: 'cd-h', startDate: start, competitions: [{ id: 'c', name: 'Шоу', week: 8 }] });
+    const c = buildCardioCycle({
+      goal: 'cut',
+      totalWeeks: 8,
+      id: 'cd-h',
+      startDate: start,
+      competitions: [{ id: 'c', name: 'Шоу', week: 8 }],
+    });
     saveCardioCycle(c);
     setActiveCardioCycle(c);
     render(<CardioDiary open onClose={() => {}} diaryKey="cardio" goals={GOALS} />);

@@ -5,7 +5,37 @@ import { loadReportPhotosWithMigration, saveReportPhotos } from '../../engines/r
 import { ReportSparkline } from '../../ui/components/ReportSparkline';
 import { MetricCard } from '../../ui/components/MetricCard';
 import type { ComprehensiveReport, ProgressPhoto, ReportMetric } from '../../engines/comprehensive-report.engine';
+import { NativeIcon, type NativeIconName } from '../native/NativeIcons';
 import { colors, inputStyle } from '../screens/ProfileScreen_v2/ui';
+
+/** Иконки секций комплексного отчёта (kit v2) по id секции из comprehensive-report.engine. */
+const REPORT_SECTION_ICONS: Record<string, NativeIconName> = {
+  anthropometry: 'ruler',
+  labs: 'flask',
+  risks: 'alertTriangle',
+  training: 'dumbbell',
+  nutrition: 'utensils',
+  recovery: 'moon',
+  blood_pressure: 'heart',
+  course: 'syringe',
+  symptoms: 'list',
+  ped_risk: 'shield',
+};
+const REPORT_EMOJI_RE = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+const REPORT_HEADING_EMOJI_RE = /(<h[1-3]\b[^>]*>)\s*(?:[\p{Extended_Pictographic}\uFE0F\u200D]+\s*)+/gu;
+
+/** Убирает эмодзи-префиксы заголовков печатного HTML-отчёта (контент пользователя не трогаем). */
+function stripReportHeadingEmoji(html: string): string {
+  return html.replace(REPORT_HEADING_EMOJI_RE, '$1');
+}
+
+/** Текст статуса без эмодзи (RU-лейблы apk-share приходят с эмодзи-префиксами). */
+function stripReportEmoji(text: string): string {
+  return text
+    .replace(REPORT_EMOJI_RE, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
 
 const ATH_CARD: React.CSSProperties = {
   background: 'var(--surface-1, #12161d)',
@@ -68,12 +98,12 @@ const PROGRESS_PHOTOS_TOTAL_DATA_URL_CHARS = 2_500_000;
 const PROGRESS_PHOTO_DATA_URL_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i;
 type LocalizedText = { ru: string; en: string };
 const PROGRESS_PHOTO_STORE_ERROR: LocalizedText = {
-  ru: '⚠ Не удалось сохранить фото: недостаточно места в хранилище',
-  en: '⚠ Could not save photos: not enough storage space',
+  ru: 'Не удалось сохранить фото: недостаточно места в хранилище',
+  en: 'Could not save photos: not enough storage space',
 };
 const PROGRESS_PHOTO_BUDGET_ERROR: LocalizedText = {
-  ru: '⚠ Фото не загружены: файлы слишком большие (превышен суммарный лимит размера фото)',
-  en: '⚠ Photos not uploaded: files are too large (total photo size limit exceeded)',
+  ru: 'Фото не загружены: файлы слишком большие (превышен суммарный лимит размера фото)',
+  en: 'Photos not uploaded: files are too large (total photo size limit exceeded)',
 };
 
 const REPORT_TEMPLATE_LABELS_EN: Record<ReportTemplate, string> = {
@@ -289,7 +319,7 @@ export function buildReportArchiveSnapshot(
 
   const sections = Array.isArray(templated.sections) ? templated.sections : [];
   for (const section of sections) {
-    lines.push('', `${section.icon || ''} ${section.title || ''}`.trim());
+    lines.push('', section.title || '');
     const metrics = Array.isArray(section.metrics) ? section.metrics : [];
     for (const rawMetric of metrics) {
       const m = displayReportMetric(rawMetric, units);
@@ -311,7 +341,7 @@ export function buildReportArchiveSnapshot(
   }
 
   const support = templated.support;
-  lines.push('', pick(locale, '💉 Курс ААС + Поддержка', '💉 AAS cycle + Support'));
+  lines.push('', pick(locale, 'Курс ААС + Поддержка', 'AAS cycle + Support'));
   const course = support?.course;
   if (course?.isActive) {
     lines.push(
@@ -361,14 +391,14 @@ export function buildReportArchiveSnapshot(
   // Блоки безопасности печатаются в снимке ВСЕХ шаблонов.
   const depletionWarnings = Array.isArray(support?.depletionWarnings) ? support.depletionWarnings : [];
   if (depletionWarnings.length) {
-    lines.push('', pick(locale, '⚠ Предупреждения по дефицитам', '⚠ Depletion warnings'));
+    lines.push('', pick(locale, 'Предупреждения по дефицитам', 'Depletion warnings'));
     for (const w of depletionWarnings) {
       lines.push(`• ${w.depleter} → ${w.depleted}: ${w.recommendation}`);
     }
   }
   const conflicts = Array.isArray(support?.conflicts) ? support.conflicts : [];
   if (conflicts.length) {
-    lines.push('', pick(locale, '⚠ Конфликты поддержки', '⚠ Support conflicts'));
+    lines.push('', pick(locale, 'Конфликты поддержки', 'Support conflicts'));
     for (const c of conflicts) {
       lines.push(
         `• ${c.a} + ${c.b}: ${c.effect}${c.severity ? ` [${c.severity}]` : ''}${c.advice ? ` — ${c.advice}` : ''}`,
@@ -385,15 +415,15 @@ export function buildReportArchiveSnapshot(
       '',
       pick(
         locale,
-        `🛡 PED риск: до ${formatVal(pr.riskBefore)} → после ${formatVal(pr.riskAfter)} баллов${subs}`,
-        `🛡 PED risk: up to ${formatVal(pr.riskBefore)} → after ${formatVal(pr.riskAfter)} points${subs}`,
+        `PED риск: до ${formatVal(pr.riskBefore)} → после ${formatVal(pr.riskAfter)} баллов${subs}`,
+        `PED risk: up to ${formatVal(pr.riskBefore)} → after ${formatVal(pr.riskAfter)} points${subs}`,
       ),
     );
   }
 
   const trends = templated.trends;
   if (trends && Array.isArray(trends.weightWeekly) && trends.weightWeekly.length) {
-    lines.push('', pick(locale, '📈 Тренды по неделям', '📈 Weekly trends'));
+    lines.push('', pick(locale, 'Тренды по неделям', 'Weekly trends'));
     trends.weightWeekly.forEach((w, i) => {
       const weightText =
         units === 'metric' ? `${formatVal(w.kg)} ${pick(locale, 'кг', 'kg')}` : formatWeight(w.kg, units);
@@ -418,13 +448,13 @@ export function buildReportArchiveSnapshot(
       t === 'coach'
         ? pick(
             locale,
-            `📋 Рекомендации по безопасности (${recommendations.length})`,
-            `📋 Safety recommendations (${recommendations.length})`,
+            `Рекомендации по безопасности (${recommendations.length})`,
+            `Safety recommendations (${recommendations.length})`,
           )
         : pick(
             locale,
-            `📋 Рекомендации для врача (${recommendations.length})`,
-            `📋 Recommendations for the doctor (${recommendations.length})`,
+            `Рекомендации для врача (${recommendations.length})`,
+            `Recommendations for the doctor (${recommendations.length})`,
           );
     lines.push('', heading);
     for (const r of recommendations) {
@@ -435,7 +465,7 @@ export function buildReportArchiveSnapshot(
 
   const notesRaw = typeof templated.userNotes === 'string' ? templated.userNotes.trim() : '';
   const notes = notesRaw ? convertKgText(notesRaw, units) : '';
-  lines.push('', pick(locale, '📝 Дополнительные сведения', '📝 Additional information'), notes || '—');
+  lines.push('', pick(locale, 'Дополнительные сведения', 'Additional information'), notes || '—');
 
   let text = lines.join('\n');
   let truncated = false;
@@ -455,15 +485,15 @@ function archiveSaveStatusLabel(outcome: ArchiveSaveOutcome, template: ReportTem
   const ruTpl = ` · шаблон: ${reportTemplateLabel(t)}`;
   const enTpl = ` · template: ${localizedTemplateLabel(t, 'en')}`;
   if (outcome === 'saved') {
-    return { ru: `💾 Отчёт сохранён в архив${ruTpl}`, en: `💾 Report saved to archive${enTpl}` };
+    return { ru: `Отчёт сохранён в архив${ruTpl}`, en: `Report saved to archive${enTpl}` };
   }
   if (outcome === 'saved_without_snapshot') {
     return {
-      ru: `💾 Отчёт сохранён в архив${ruTpl} (без снимка — не хватило места)`,
-      en: `💾 Report saved to archive${enTpl} (no snapshot — not enough space)`,
+      ru: `Отчёт сохранён в архив${ruTpl} (без снимка — не хватило места)`,
+      en: `Report saved to archive${enTpl} (no snapshot — not enough space)`,
     };
   }
-  return { ru: '⚠ Не удалось сохранить отчёт в архив', en: '⚠ Could not save report to archive' };
+  return { ru: 'Не удалось сохранить отчёт в архив', en: 'Could not save report to archive' };
 }
 
 function readProfileReportEntries(): Array<Record<string, unknown>> {
@@ -568,93 +598,93 @@ async function compressProgressPhoto(dataUrl: string): Promise<string> {
 
 function copyTsvStatusLabel(outcome: ApkShareOutcome, filename: string): LocalizedText {
   if (outcome === 'copied') {
-    return { ru: `📋 Скопировано: TSV для Excel (${filename})`, en: `📋 Copied: TSV for Excel (${filename})` };
+    return { ru: `Скопировано: TSV для Excel (${filename})`, en: `Copied: TSV for Excel (${filename})` };
   }
   if (outcome === 'shared') {
-    return { ru: `📤 Отправлено: TSV для Excel (${filename})`, en: `📤 Sent: TSV for Excel (${filename})` };
+    return { ru: `Отправлено: TSV для Excel (${filename})`, en: `Sent: TSV for Excel (${filename})` };
   }
   if (outcome === 'saved') {
-    return { ru: `💾 Сохранено: TSV для Excel (${filename})`, en: `💾 Saved: TSV for Excel (${filename})` };
+    return { ru: `Сохранено: TSV для Excel (${filename})`, en: `Saved: TSV for Excel (${filename})` };
   }
   return {
-    ru: '⚠ Не удалось скопировать TSV (буфер обмена недоступен)',
-    en: '⚠ Could not copy TSV (clipboard unavailable)',
+    ru: 'Не удалось скопировать TSV (буфер обмена недоступен)',
+    en: 'Could not copy TSV (clipboard unavailable)',
   };
 }
 
 function csvStatusLabel(outcome: ApkShareOutcome, filename: string): LocalizedText {
   if (outcome === 'saved') {
-    return { ru: `💾 Сохранено: CSV для Excel (${filename})`, en: `💾 Saved: CSV for Excel (${filename})` };
+    return { ru: `Сохранено: CSV для Excel (${filename})`, en: `Saved: CSV for Excel (${filename})` };
   }
   if (outcome === 'shared') {
-    return { ru: `📤 Отправлено: CSV для Excel (${filename})`, en: `📤 Sent: CSV for Excel (${filename})` };
+    return { ru: `Отправлено: CSV для Excel (${filename})`, en: `Sent: CSV for Excel (${filename})` };
   }
   if (outcome === 'copied') {
-    return { ru: `📋 Скопировано: CSV для Excel (${filename})`, en: `📋 Copied: CSV for Excel (${filename})` };
+    return { ru: `Скопировано: CSV для Excel (${filename})`, en: `Copied: CSV for Excel (${filename})` };
   }
-  return { ru: `⚠ Не удалось сохранить CSV (${filename})`, en: `⚠ Could not save CSV (${filename})` };
+  return { ru: `Не удалось сохранить CSV (${filename})`, en: `Could not save CSV (${filename})` };
 }
 
 function printStatusLabel(outcome: ApkShareOutcome): LocalizedText {
   if (outcome === 'saved') {
     return {
-      ru: '🖨 HTML готов к печати: PDF сохраните через диалог печати',
-      en: '🖨 HTML ready to print: save the PDF via the print dialog',
+      ru: 'HTML готов к печати: PDF сохраните через диалог печати',
+      en: 'HTML ready to print: save the PDF via the print dialog',
     };
   }
-  if (outcome === 'shared') return { ru: '📤 HTML отправлен', en: '📤 HTML sent' };
-  if (outcome === 'copied') return { ru: '📋 HTML/текст скопирован', en: '📋 HTML/text copied' };
+  if (outcome === 'shared') return { ru: 'HTML отправлен', en: 'HTML sent' };
+  if (outcome === 'copied') return { ru: 'HTML/текст скопирован', en: 'HTML/text copied' };
   return {
-    ru: '⚠ Не удалось открыть печать или сохранить HTML',
-    en: '⚠ Could not open print or save HTML',
+    ru: 'Не удалось открыть печать или сохранить HTML',
+    en: 'Could not open print or save HTML',
   };
 }
 
 function xlsxStatusLabel(outcome: ApkShareOutcome, filename: string): LocalizedText {
   if (outcome === 'saved') {
-    return { ru: `💾 Сохранено: XLSX для Excel (${filename})`, en: `💾 Saved: XLSX for Excel (${filename})` };
+    return { ru: `Сохранено: XLSX для Excel (${filename})`, en: `Saved: XLSX for Excel (${filename})` };
   }
   if (outcome === 'shared') {
-    return { ru: `📤 Отправлено: XLSX для Excel (${filename})`, en: `📤 Sent: XLSX for Excel (${filename})` };
+    return { ru: `Отправлено: XLSX для Excel (${filename})`, en: `Sent: XLSX for Excel (${filename})` };
   }
   if (outcome === 'copied') {
-    return { ru: `📋 Скопировано: XLSX для Excel (${filename})`, en: `📋 Copied: XLSX for Excel (${filename})` };
+    return { ru: `Скопировано: XLSX для Excel (${filename})`, en: `Copied: XLSX for Excel (${filename})` };
   }
-  return { ru: `⚠ Не удалось сохранить XLSX (${filename})`, en: `⚠ Could not save XLSX (${filename})` };
+  return { ru: `Не удалось сохранить XLSX (${filename})`, en: `Could not save XLSX (${filename})` };
 }
 
 function xlsxFallbackStatusLabel(outcome: ApkShareOutcome, filename: string): LocalizedText {
   if (outcome === 'saved') {
     return {
-      ru: `💾 Сохранено: XLS для Excel (${filename}) — резервная HTML-таблица`,
-      en: `💾 Saved: XLS for Excel (${filename}) — fallback HTML table`,
+      ru: `Сохранено: XLS для Excel (${filename}) — резервная HTML-таблица`,
+      en: `Saved: XLS for Excel (${filename}) — fallback HTML table`,
     };
   }
   if (outcome === 'shared') {
     return {
-      ru: `📤 Отправлено: XLS для Excel (${filename}) — резервная HTML-таблица`,
-      en: `📤 Sent: XLS for Excel (${filename}) — fallback HTML table`,
+      ru: `Отправлено: XLS для Excel (${filename}) — резервная HTML-таблица`,
+      en: `Sent: XLS for Excel (${filename}) — fallback HTML table`,
     };
   }
   if (outcome === 'copied') {
-    return { ru: `📋 Скопировано: XLS для Excel (${filename})`, en: `📋 Copied: XLS for Excel (${filename})` };
+    return { ru: `Скопировано: XLS для Excel (${filename})`, en: `Copied: XLS for Excel (${filename})` };
   }
   return {
-    ru: `⚠ Не удалось сохранить XLSX и резервный XLS (${filename})`,
-    en: `⚠ Could not save XLSX or fallback XLS (${filename})`,
+    ru: `Не удалось сохранить XLSX и резервный XLS (${filename})`,
+    en: `Could not save XLSX or fallback XLS (${filename})`,
   };
 }
 
 const SHARE_OUTCOME_LABELS_EN: Record<ApkShareOutcome, string> = {
-  saved: '💾 Saved',
-  shared: '📤 Sent',
-  copied: '📋 Copied',
-  failed: '⚠ Failed',
+  saved: 'Saved',
+  shared: 'Sent',
+  copied: 'Copied',
+  failed: 'Failed',
 };
 
 function shareOutcomeLabelLocalized(outcome: ApkShareOutcome, locale: Locale): string {
-  if (locale === 'en') return SHARE_OUTCOME_LABELS_EN[outcome] ?? '⚠ Failed';
-  return shareOutcomeLabel(outcome);
+  if (locale === 'en') return SHARE_OUTCOME_LABELS_EN[outcome] ?? 'Failed';
+  return stripReportEmoji(shareOutcomeLabel(outcome));
 }
 
 type PeriodPreset = ReportPeriodMode;
@@ -852,10 +882,12 @@ export const ReportsScreen: React.FC = () => {
     if (!templateReport) return;
     // Печатаем с актуальными заметками, загруженными фото и выбранным шаблоном.
     // Экспорт печати/HTML: язык интерфейса и единицы профиля (RU/metric — дефолт).
-    const html = generateComprehensiveReportHTML(templateReport, undefined, {
-      locale: getLocale(),
-      units: getProfileUnits(),
-    });
+    const html = stripReportHeadingEmoji(
+      generateComprehensiveReportHTML(templateReport, undefined, {
+        locale: getLocale(),
+        units: getProfileUnits(),
+      }),
+    );
     const filename = `health-report-${type}-${localIsoDate()}.html`;
     void printHtmlApk(html, filename, buildReportTSV(templateReport, { locale: getLocale() }))
       .then((outcome) => setIoStatus(printStatusLabel(outcome)))
@@ -1070,8 +1102,8 @@ export const ReportsScreen: React.FC = () => {
                       en: 'files are too large, unreadable, or in an unsupported format',
                     };
           setIoStatus({
-            ru: `⚠ Фото не загружены: ${reason.ru}`,
-            en: `⚠ Photos not uploaded: ${reason.en}`,
+            ru: `Фото не загружены: ${reason.ru}`,
+            en: `Photos not uploaded: ${reason.en}`,
           });
           return;
         }
@@ -1109,8 +1141,8 @@ export const ReportsScreen: React.FC = () => {
             notesEn.push(`unsupported format: ${invalidType}`);
           }
           setIoStatus({
-            ru: `📸 Фото сохранены: ${newPhotos.length}${notesRu.length ? ` (${notesRu.join('; ')})` : ''}`,
-            en: `📸 Photos saved: ${newPhotos.length}${notesEn.length ? ` (${notesEn.join('; ')})` : ''}`,
+            ru: `Фото сохранены: ${newPhotos.length}${notesRu.length ? ` (${notesRu.join('; ')})` : ''}`,
+            en: `Photos saved: ${newPhotos.length}${notesEn.length ? ` (${notesEn.join('; ')})` : ''}`,
           });
         }
       } finally {
@@ -1148,7 +1180,7 @@ export const ReportsScreen: React.FC = () => {
     return (
       <div className="rep-screen" style={{ padding: 20, textAlign: 'center', color: colors.textMuted }}>
         <div role="alert" style={{ fontSize: 13, color: colors.danger, marginBottom: 10, lineHeight: 1.5 }}>
-          ⚠{' '}
+          {' '}
           {generationError
             ? generationError[locale]
             : pick(locale, 'Не удалось сформировать отчёт', 'Could not generate the report')}
@@ -1204,7 +1236,7 @@ export const ReportsScreen: React.FC = () => {
   const periodHasCustomDates = resolvedPeriodMode === 'custom';
   const copyLabel =
     copyOutcome === null
-      ? pick(locale, '📋 Копировать TSV (Excel)', '📋 Copy TSV (Excel)')
+      ? pick(locale, 'Копировать TSV (Excel)', 'Copy TSV (Excel)')
       : copyOutcome === 'copied'
         ? pick(locale, '✓ Скопировано', '✓ Copied')
         : copyOutcome === 'shared'
@@ -1212,7 +1244,7 @@ export const ReportsScreen: React.FC = () => {
           : shareOutcomeLabelLocalized(copyOutcome, locale);
   const csvLabel =
     csvOutcome === null
-      ? pick(locale, '💾 Скачать CSV (Excel)', '💾 Download CSV (Excel)')
+      ? pick(locale, 'Скачать CSV (Excel)', 'Download CSV (Excel)')
       : csvOutcome === 'saved'
         ? pick(locale, '✓ CSV сохранён', '✓ CSV saved')
         : csvOutcome === 'shared'
@@ -1221,9 +1253,9 @@ export const ReportsScreen: React.FC = () => {
             ? pick(locale, '✓ CSV скопирован', '✓ CSV copied')
             : shareOutcomeLabelLocalized(csvOutcome, locale);
   const xlsxLabel = xlsxLoading
-    ? pick(locale, '⏳ Формирование XLSX…', '⏳ Building XLSX…')
+    ? pick(locale, 'Формирование XLSX…', 'Building XLSX…')
     : xlsxOutcome === null
-      ? pick(locale, '💾 Скачать XLSX', '💾 Download XLSX')
+      ? pick(locale, 'Скачать XLSX', 'Download XLSX')
       : xlsxFallback && xlsxOutcome === 'saved'
         ? pick(locale, '✓ XLS сохранён (резерв)', '✓ XLS saved (fallback)')
         : xlsxFallback && xlsxOutcome === 'shared'
@@ -1236,8 +1268,8 @@ export const ReportsScreen: React.FC = () => {
   const xlsxDisabled = xlsxLoading || typeof Blob === 'undefined';
   const recommendationsHeading =
     template === 'coach'
-      ? pick(locale, '📋 Рекомендации по безопасности', '📋 Safety recommendations')
-      : pick(locale, '📋 Рекомендации для врача', '📋 Recommendations for the doctor');
+      ? pick(locale, 'Рекомендации по безопасности', 'Safety recommendations')
+      : pick(locale, 'Рекомендации для врача', 'Recommendations for the doctor');
 
   return (
     <div className="rep-screen ath-scope" style={{ padding: '0 0 80px', maxWidth: 900, margin: '0 auto' }}>
@@ -1258,7 +1290,7 @@ export const ReportsScreen: React.FC = () => {
         }}
       >
         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-          {pick(locale, '📊 Комплексный отчёт', '📊 Comprehensive report')}
+          {pick(locale, 'Комплексный отчёт', 'Comprehensive report')}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <div
@@ -1399,7 +1431,7 @@ export const ReportsScreen: React.FC = () => {
               cursor: 'pointer',
             }}
           >
-            {pick(locale, '🖨 Печать / HTML (PDF через печать)', '🖨 Print / HTML (PDF via print)')}
+            {pick(locale, 'Печать / HTML (PDF через печать)', 'Print / HTML (PDF via print)')}
           </button>
         </div>
       </div>
@@ -1540,7 +1572,7 @@ export const ReportsScreen: React.FC = () => {
         {template !== 'doctor' ? (
           <div style={{ ...ATH_CARD, marginBottom: 12 }}>
             <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: colors.text }}>
-              {pick(locale, '📸 Фото прогресса', '📸 Progress photos')}
+              {pick(locale, 'Фото прогресса', 'Progress photos')}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
               {photos.map((p, i) => (
@@ -1613,7 +1645,7 @@ export const ReportsScreen: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              {pick(locale, '📷 Загрузить фото', '📷 Upload photo')}
+              {pick(locale, 'Загрузить фото', 'Upload photo')}
             </button>
             <div style={{ fontSize: 10, color: colors.textMuted, marginTop: 6 }}>
               {pick(
@@ -1627,16 +1659,27 @@ export const ReportsScreen: React.FC = () => {
           <div style={{ ...ATH_CARD, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
             {pick(
               locale,
-              '📸 Фото прогресса не включаются в шаблон «Для врача».',
-              '📸 Progress photos are not included in the “For doctor” template.',
+              'Фото прогресса не включаются в шаблон «Для врача».',
+              'Progress photos are not included in the “For doctor” template.',
             )}
           </div>
         )}
 
         {activeReport.sections.map((section) => (
           <div key={section.id} style={{ ...ATH_CARD, marginBottom: 12 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: colors.text }}>
-              {section.icon} {section.title}
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                marginBottom: 10,
+                color: colors.text,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <NativeIcon name={REPORT_SECTION_ICONS[section.id] ?? 'file'} size={16} />
+              {section.title}
             </div>
             <div style={{ display: 'grid', gap: 8 }}>
               {section.metrics.map((m, i) => (
@@ -1648,7 +1691,7 @@ export const ReportsScreen: React.FC = () => {
 
         <div style={{ ...ATH_CARD, marginBottom: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: colors.text }}>
-            {pick(locale, '💉 Курс ААС + Поддержка', '💉 AAS cycle + Support')}
+            {pick(locale, 'Курс ААС + Поддержка', 'AAS cycle + Support')}
           </div>
           {activeReport.support.course.isActive && (
             <div style={{ fontSize: 11, color: colors.textMuted, marginBottom: 8 }}>
@@ -1725,8 +1768,8 @@ export const ReportsScreen: React.FC = () => {
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.text }}>
                 {pick(
                   locale,
-                  `💊 БАДы (${activeReport.support.supplements.length})`,
-                  `💊 Supplements (${activeReport.support.supplements.length})`,
+                  `БАДы (${activeReport.support.supplements.length})`,
+                  `Supplements (${activeReport.support.supplements.length})`,
                 )}
               </div>
               <div style={{ display: 'grid', gap: 4 }}>
@@ -1752,7 +1795,7 @@ export const ReportsScreen: React.FC = () => {
 
           <div style={{ marginTop: 12 }}>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.text }}>
-              {pick(locale, '🔬 Мониторинг анализов', '🔬 Lab monitoring')}
+              {pick(locale, 'Мониторинг анализов', 'Lab monitoring')}
             </div>
             <div style={{ display: 'grid', gap: 4 }}>
               {activeReport.support.monitoring.map((m, i) => (
@@ -1790,7 +1833,7 @@ export const ReportsScreen: React.FC = () => {
           {activeReport.support.depletionWarnings.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.warning }}>
-                {pick(locale, '⚠ Дефициты на поддержке', '⚠ Depletion warnings')}
+                {pick(locale, 'Дефициты на поддержке', 'Depletion warnings')}
               </div>
               {activeReport.support.depletionWarnings.map((w, i) => (
                 <div
@@ -1814,7 +1857,7 @@ export const ReportsScreen: React.FC = () => {
           {activeReport.support.conflicts.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.danger }}>
-                {pick(locale, '⚠ Конфликты поддержки', '⚠ Support conflicts')}
+                {pick(locale, 'Конфликты поддержки', 'Support conflicts')}
               </div>
               {activeReport.support.conflicts.map((c, i) => (
                 <div
@@ -1842,7 +1885,7 @@ export const ReportsScreen: React.FC = () => {
 
           {activeReport.pedRisk && (
             <div style={{ marginTop: 10, fontSize: 11, color: colors.textMuted }}>
-              <b>{pick(locale, '🛡 PED риск:', '🛡 PED risk:')}</b> {pick(locale, 'до', 'up to')}{' '}
+              <b>{pick(locale, 'PED риск:', 'PED risk:')}</b> {pick(locale, 'до', 'up to')}{' '}
               {formatVal(activeReport.pedRisk.riskBefore)} → {pick(locale, 'после', 'after')}{' '}
               {formatVal(activeReport.pedRisk.riskAfter)} {pick(locale, 'баллов', 'points')}
             </div>
@@ -1875,7 +1918,7 @@ export const ReportsScreen: React.FC = () => {
 
         <div style={{ ...ATH_CARD, marginBottom: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8, color: colors.text }}>
-            {pick(locale, '📝 Дополнительные сведения', '📝 Additional information')}
+            {pick(locale, 'Дополнительные сведения', 'Additional information')}
           </div>
           <textarea
             value={userNotes}
@@ -1952,7 +1995,7 @@ function collectSafetyBlocks(report: ComprehensiveReport, locale: Locale = 'ru')
   const depletionWarnings = Array.isArray(support?.depletionWarnings) ? support.depletionWarnings : [];
   if (depletionWarnings.length > 0) {
     blocks.push({
-      title: pick(locale, '⚠ Предупреждения по дефицитам', '⚠ Depletion warnings'),
+      title: pick(locale, 'Предупреждения по дефицитам', 'Depletion warnings'),
       header: [pick(locale, 'Дефицит', 'Depletion'), pick(locale, 'Рекомендация', 'Recommendation')],
       rows: depletionWarnings.map((w) => [`${w.depleter} → ${w.depleted}`, w.recommendation || '']),
     });
@@ -1960,7 +2003,7 @@ function collectSafetyBlocks(report: ComprehensiveReport, locale: Locale = 'ru')
   const conflicts = Array.isArray(support?.conflicts) ? support.conflicts : [];
   if (conflicts.length > 0) {
     blocks.push({
-      title: pick(locale, '⚠ Конфликты поддержки', '⚠ Support conflicts'),
+      title: pick(locale, 'Конфликты поддержки', 'Support conflicts'),
       header: [
         pick(locale, 'Конфликт', 'Conflict'),
         pick(locale, 'Эффект', 'Effect'),
@@ -2001,7 +2044,7 @@ function collectSafetyBlocks(report: ComprehensiveReport, locale: Locale = 'ru')
       rows.push([pick(locale, 'Оценочное покрытие', 'Estimated coverage'), pr.supportDerived.join(', ')]);
     }
     blocks.push({
-      title: pick(locale, '🛡 PED риск', '🛡 PED risk'),
+      title: pick(locale, 'PED риск', 'PED risk'),
       header: [pick(locale, 'Показатель', 'Metric'), pick(locale, 'Значение', 'Value')],
       rows,
     });

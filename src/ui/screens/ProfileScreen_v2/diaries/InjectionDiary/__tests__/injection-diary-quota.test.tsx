@@ -126,7 +126,7 @@ describe('InjectionDiary — quota-честность', () => {
   it('расписание: save при quota не закрывает редактор и не пишет тост успеха', async () => {
     renderDiary();
     fireEvent.click(screen.getByRole('button', { name: /Расписание/ }));
-    fireEvent.click(screen.getByRole('button', { name: /➕ Добавить/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить' }));
     fireEvent.change(screen.getByPlaceholderText('Тестостерон энантат'), { target: { value: 'Тестостерон энантат' } });
     fireEvent.change(screen.getByPlaceholderText('250 мг'), { target: { value: '250 мг' } });
     fireEvent.click(screen.getByRole('button', { name: 'Пн' }));

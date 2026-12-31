@@ -482,7 +482,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   const commit = (next: BPEntry[], snapshot: BpUndoSnapshot | null = null): boolean => {
     const ordered = commitBpEntriesChecked(next);
     if (!ordered) {
-      toastStore.error('⚠ Не удалось сохранить запись АД: недостаточно места на устройстве');
+      toastStore.error('Не удалось сохранить запись АД: недостаточно места на устройстве');
       return false;
     }
     setRows(ordered);
@@ -633,7 +633,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
     const snapshot = snapshotBpStorage();
     // Сброс дневника чистит и live, и архив; при quota старые данные и архив целы.
     if (!clearBpDiaryChecked()) {
-      toastStore.error('⚠ Не удалось сохранить запись АД: недостаточно места на устройстве');
+      toastStore.error('Не удалось сохранить запись АД: недостаточно места на устройстве');
       return;
     }
     setRows([]);
@@ -647,7 +647,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   const restoreUndo = () => {
     if (!undo) return;
     if (!restoreBpSnapshot(undo)) {
-      toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+      toastStore.error('Не удалось отменить изменение: недостаточно места на устройстве');
       return;
     }
     setRows(sortEntriesByTimestamp(getBpEntries()));
@@ -862,10 +862,10 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
     void saveCsvApk(`bp-${todayIso()}.csv`, csv)
       .then((r) => {
-        if (r === 'failed') toastStore.error('⚠ CSV не сохранён');
-        else toastStore.success('📥 CSV сохранён');
+        if (r === 'failed') toastStore.error('CSV не сохранён');
+        else toastStore.success('CSV сохранён');
       })
-      .catch(() => toastStore.error('⚠ CSV не сохранён'));
+      .catch(() => toastStore.error('CSV не сохранён'));
   };
 
   const print = () => {
@@ -969,8 +969,8 @@ ${archiveNote}
   <h2>Анализ</h2>
   <p><b>Вариабельность (SD):</b> систола ${variability.sysSD.toFixed(1)}, диастола ${variability.diaSD.toFixed(1)}</p>
   <p><b>Достижение целей:</b> систола ≤${bpGoal} — ${goalAchievement.systolicAchieved}%, диастола ≤80 — ${goalAchievement.diastolicAchieved}%</p>
-  ${orthoLatest ? `<p><b>Ортостатический тест (${esc(orthoLatest.date)}):</b> сидя ${esc(orthoLatest.sitting.systolic)}/${esc(orthoLatest.sitting.diastolic)} → стоя ${esc(orthoLatest.standing.systolic)}/${esc(orthoLatest.standing.diastolic)} — ${orthoLatest.isOrthostatic ? '⚠ ортостатическая гипотензия' : 'норма'}</p>` : ''}
-  ${circadian.isNonDipper ? '<p><b>⚠ Non-dipper паттерн:</b> ночное АД не снижается</p>' : ''}
+  ${orthoLatest ? `<p><b>Ортостатический тест (${esc(orthoLatest.date)}):</b> сидя ${esc(orthoLatest.sitting.systolic)}/${esc(orthoLatest.sitting.diastolic)} → стоя ${esc(orthoLatest.standing.systolic)}/${esc(orthoLatest.standing.diastolic)} — ${orthoLatest.isOrthostatic ? 'ортостатическая гипотензия' : 'норма'}</p>` : ''}
+  ${circadian.isNonDipper ? '<p><b>Non-dipper паттерн:</b> ночное АД не снижается</p>' : ''}
 </div>
 
 <div class="section">
@@ -980,11 +980,11 @@ ${archiveNote}
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `bp-${todayIso()}.html`)
       .then((r) => {
-        if (r === 'failed') toastStore.error(pick(locale, '⚠ Печать недоступна', '⚠ Print unavailable'));
-        else if (isNativeApp()) toastStore.success(pick(locale, '💾 HTML-отчёт сохранён', '💾 HTML report saved'));
-        else toastStore.success(pick(locale, '🖨 Отчёт открыт для печати', '🖨 Report opened for printing'));
+        if (r === 'failed') toastStore.error(pick(locale, 'Печать недоступна', 'Print unavailable'));
+        else if (isNativeApp()) toastStore.success(pick(locale, 'HTML-отчёт сохранён', 'HTML report saved'));
+        else toastStore.success(pick(locale, 'Отчёт открыт для печати', 'Report opened for printing'));
       })
-      .catch(() => toastStore.error(pick(locale, '⚠ Печать недоступна', '⚠ Print unavailable')));
+      .catch(() => toastStore.error(pick(locale, 'Печать недоступна', 'Print unavailable')));
   };
 
   if (!open) return null;
@@ -1044,23 +1044,23 @@ ${archiveNote}
         undoActive={!!undo}
         onUndo={restoreUndo}
         exportActions={[
-          { label: '📥 CSV-файл', onClick: exportCsv },
-          { label: '🖨 Печать / PDF', onClick: print },
+          { label: 'CSV-файл', onClick: exportCsv },
+          { label: 'Печать / PDF', onClick: print },
           {
-            label: '📈 График SVG',
+            label: 'График SVG',
             onClick: () => {
               if (svg.current) exportSvgAsFile(svg.current, `bp-${todayIso()}.svg`);
             },
           },
           {
-            label: '🖼 График PNG',
+            label: 'График PNG',
             onClick: () => {
               if (svg.current) exportSvgAsPng(svg.current, `bp-${todayIso()}.png`);
             },
           },
-          { label: '🗄 Архив', onClick: () => setShowArchive((v) => !v), expanded: showArchive },
+          { label: 'Архив', onClick: () => setShowArchive((v) => !v), expanded: showArchive },
           {
-            label: '🗑 Очистить дневник',
+            label: 'Очистить дневник',
             onClick: () => {
               void clearDiary();
             },
@@ -1148,7 +1148,7 @@ ${archiveNote}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
               <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
-                {pick(locale, '🗄 Архив АД', '🗄 BP archive')}
+                {pick(locale, 'Архив АД', 'BP archive')}
               </h3>
               <span style={{ fontSize: 12, color: colors.textMuted }}>
                 {pick(
@@ -1249,7 +1249,7 @@ ${archiveNote}
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
               style={{ ...input, width: 180, paddingRight: query ? 48 : undefined }}
-              placeholder={L('🔍 Поиск')}
+              placeholder={L('Поиск')}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -1303,7 +1303,7 @@ ${archiveNote}
               aria-pressed={tab === t}
               onClick={() => setTab(t)}
             >
-              {t === 'journal' ? '📋 Журнал' : t === 'stats' ? '📊 Статистика' : '🔬 Анализ'}
+              {t === 'journal' ? 'Журнал' : t === 'stats' ? 'Статистика' : 'Анализ'}
             </button>
           ))}
         </div>
@@ -1401,7 +1401,7 @@ ${archiveNote}
             </b>
             {' · '}
             {bpLabel}
-            {latest.medicationTaken ? ' · 💊 Лекарство принято' : ''}
+            {latest.medicationTaken ? ' · Лекарство принято' : ''}
           </div>
         )}
 
@@ -1442,14 +1442,14 @@ ${archiveNote}
             {/* Anomalies */}
             {anomalies.slice(0, 8).map((x, i) => (
               <div key={i} style={{ color: x.severity === 'danger' ? '#ef4444' : '#f59e0b', margin: '4px 0' }}>
-                ⚠ {x.date}: {x.message}
+                {x.date}: {x.message}
               </div>
             ))}
 
             {/* Correlations */}
             {bpCorrelations.length > 0 && (
               <section style={{ ...card, margin: '12px 0' }}>
-                <h3>🔗 Корреляции и лаги</h3>
+                <h3>Корреляции и лаги</h3>
                 {bpCorrelations.map((item, index) => (
                   <div key={`${item.label}-${item.lag}-${index}`}>
                     {item.label}:{' '}
@@ -1514,7 +1514,7 @@ ${archiveNote}
                         </td>
                         <td style={tableTd}>
                           {bpPositionLabel(x.position)} · {bpTimeLabel(x.timeOfDay)}
-                          {x.medicationTaken ? ' · 💊' : ''}
+                          {x.medicationTaken ? ' ·' : ''}
                         </td>
                         <td style={tableTd}>
                           <button style={btn} onClick={() => editRow(x)}>
@@ -1548,11 +1548,11 @@ ${archiveNote}
           <>
             {rows.length < 3 && (
               <div style={{ ...infoCard, marginTop: 12 }}>
-                📊 Минимум 3 записи для полной статистики. Сейчас: {rows.length}.
+                Минимум 3 записи для полной статистики. Сейчас: {rows.length}.
               </div>
             )}
             <section style={{ ...card, marginTop: 12 }}>
-              <h3>📊 Распределение и экстремумы</h3>
+              <h3>Распределение и экстремумы</h3>
               <div>
                 Среднее: <b>{dist?.mean.toFixed(1) || '—'}</b> · медиана: <b>{dist?.median.toFixed(1) || '—'}</b> · SD:{' '}
                 <b>{dist?.stdDev.toFixed(1) || '—'}</b> · P25/P75:{' '}
@@ -1579,7 +1579,7 @@ ${archiveNote}
             </section>
 
             <section style={{ ...goodCard, marginTop: 12 }}>
-              <h3>💓 ЧСС (утро/вечер, поле «Пульс» в записях АД)</h3>
+              <h3>ЧСС (утро/вечер, поле «Пульс» в записях АД)</h3>
               <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
                 <div>
                   Утро (7д):{' '}
@@ -1628,7 +1628,7 @@ ${archiveNote}
             </section>
 
             <section style={{ ...warnCard, marginTop: 12 }}>
-              <h3>⚡ BP Load и вариабельность</h3>
+              <h3>BP Load и вариабельность</h3>
               <div>
                 BP Load: <b>{bpLoad}%</b> измерений выше цели (130/80)
                 {bpLoad > 50 && <span style={{ color: '#ef4444' }}> — высокая нагрузка</span>}
@@ -1644,7 +1644,7 @@ ${archiveNote}
             </section>
 
             <section style={{ ...goodCard, marginTop: 12 }}>
-              <h3>🎯 Достижение целей</h3>
+              <h3>Достижение целей</h3>
               <div style={{ marginBottom: 8 }}>Цель: систола ≤{bpGoal}, диастола ≤80, пульс ≤72</div>
               {[
                 ['Систола', goalAchievement.systolicAchieved],
@@ -1670,7 +1670,7 @@ ${archiveNote}
             </section>
 
             <section style={{ ...infoCard, marginTop: 12 }}>
-              <h3>💊 Эффект лекарств</h3>
+              <h3>Эффект лекарств</h3>
               {medsCompare.onMeds.count > 0 || medsCompare.offMeds.count > 0 ? (
                 <>
                   <div>
@@ -1700,7 +1700,7 @@ ${archiveNote}
             </section>
 
             <section style={{ ...infoCard, marginTop: 12 }}>
-              <h3>🏠 Протокол домашнего измерения АД (7 дней)</h3>
+              <h3>Протокол домашнего измерения АД (7 дней)</h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
                 <div>
                   Полные дни (утро+вечер):{' '}
@@ -1790,7 +1790,15 @@ ${archiveNote}
                                 : colors.textMuted,
                         }}
                       >
-                        {day.morning && day.evening ? '✓✓' : day.morning ? '☀' : day.evening ? '🌆' : '·'}
+                        {day.morning && day.evening ? (
+                          '✓✓'
+                        ) : day.morning ? (
+                          <NativeIcon name="sun" size={11} />
+                        ) : day.evening ? (
+                          <NativeIcon name="moon" size={11} />
+                        ) : (
+                          '·'
+                        )}
                       </small>
                     </div>
                   ))}
@@ -1803,7 +1811,7 @@ ${archiveNote}
             </section>
 
             <section style={{ ...card, marginTop: 12 }}>
-              <h3>🏠 Домашние vs кабинетные пороги</h3>
+              <h3>Домашние vs кабинетные пороги</h3>
               <div style={{ fontSize: 13, marginTop: 6 }}>
                 Среднее дома за 7 дней:{' '}
                 <b style={{ color: homeClassColor }}>
@@ -1823,7 +1831,7 @@ ${archiveNote}
             </section>
 
             <section style={{ ...warnCard, marginTop: 12 }}>
-              <h3>🌅 Утро vs вечер (утренний подъём)</h3>
+              <h3>Утро vs вечер (утренний подъём)</h3>
               {morningEvening.pattern === 'insufficient' ? (
                 <div style={{ fontSize: 13 }}>Нужны и утренние, и вечерние замеры за 7 дней для сравнения.</div>
               ) : (
@@ -1855,7 +1863,7 @@ ${archiveNote}
                   </div>
                   {morningEvening.pattern === 'morning_surge' && (
                     <div style={{ color: '#f59e0b', marginTop: 6, fontSize: 13 }}>
-                      ⚠ Утренний подъём АД (morning surge) — повышенный риск; уточните у врача.
+                      Утренний подъём АД (morning surge) — повышенный риск; уточните у врача.
                     </div>
                   )}
                   {morningEvening.pattern === 'evening_higher' && (
@@ -1879,11 +1887,11 @@ ${archiveNote}
           <>
             {rows.length < 3 && (
               <div style={{ ...infoCard, marginTop: 12 }}>
-                🔬 Анализ требует минимум 3 записи (ортопроба — пару «сидя/стоя» за день). Сейчас: {rows.length}.
+                Анализ требует минимум 3 записи (ортопроба — пару «сидя/стоя» за день). Сейчас: {rows.length}.
               </div>
             )}
             <section style={{ ...card, marginTop: 12 }}>
-              <h3>🩺 Ортостатический тест (парные замеры одного дня)</h3>
+              <h3>Ортостатический тест (парные замеры одного дня)</h3>
               {orthoPairs.length > 0 ? (
                 <>
                   {orthoPairs.slice(0, 5).map((pair) => (
@@ -1923,7 +1931,7 @@ ${archiveNote}
             </section>
 
             <section style={{ ...card, marginTop: 12 }}>
-              <h3>❤️ Оценочный сердечно-сосудистый профиль</h3>
+              <h3>Оценочный сердечно-сосудистый профиль</h3>
               {cardioRisk ? (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
@@ -1970,7 +1978,9 @@ ${archiveNote}
                         }}
                       >
                         <span style={{ color: f.active ? '#fca5a5' : colors.textMuted }}>{f.label}</span>
-                        <span>{f.active ? '⚠' : '✓'}</span>
+                        <span style={{ display: 'inline-flex' }}>
+                          {f.active ? <NativeIcon name="alertTriangle" size={12} /> : '✓'}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -1995,13 +2005,13 @@ ${archiveNote}
             </section>
 
             <section style={{ ...card, marginTop: 12 }}>
-              <h3>🌙 Циркадный паттерн</h3>
+              <h3>Циркадный паттерн</h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 8 }}>
                 {[
-                  { key: 'morning' as const, label: '🌅 Утро' },
-                  { key: 'afternoon' as const, label: '☀️ День' },
-                  { key: 'evening' as const, label: '🌆 Вечер' },
-                  { key: 'night' as const, label: '🌙 Ночь' },
+                  { key: 'morning' as const, label: 'Утро' },
+                  { key: 'afternoon' as const, label: 'День' },
+                  { key: 'evening' as const, label: 'Вечер' },
+                  { key: 'night' as const, label: 'Ночь' },
                 ].map(({ key, label }) => {
                   const g = circadian[key];
                   if (g.count === 0)
@@ -2064,7 +2074,7 @@ ${archiveNote}
               </div>
               {circadian.isNonDipper && (
                 <div style={{ color: '#f59e0b', marginTop: 8, fontSize: 13 }}>
-                  ⚠ Non-dipper: ночное АД не снижается (риск поражения органов-мишеней)
+                  Non-dipper: ночное АД не снижается (риск поражения органов-мишеней)
                 </div>
               )}
               {!circadian.isNonDipper && circadian.morning.avgS > 0 && (
@@ -2075,15 +2085,15 @@ ${archiveNote}
             </section>
 
             <section style={{ ...card, marginTop: 12 }}>
-              <h3>📈 Тренд и прогноз</h3>
+              <h3>Тренд и прогноз</h3>
               <div>
                 Систола:{' '}
                 <b>
                   {trendSystolic.trend === 'rising'
-                    ? '📈 рост'
+                    ? 'рост'
                     : trendSystolic.trend === 'falling'
-                      ? '📉 снижение'
-                      : '➡️ стабильно'}
+                      ? 'снижение'
+                      : 'стабильно'}
                 </b>{' '}
                 ({trendSystolic.slope > 0 ? '+' : ''}
                 {trendSystolic.slope.toFixed(1)} в день)
@@ -2092,10 +2102,10 @@ ${archiveNote}
                 Диастола:{' '}
                 <b>
                   {trendDiastolic.trend === 'rising'
-                    ? '📈 рост'
+                    ? 'рост'
                     : trendDiastolic.trend === 'falling'
-                      ? '📉 снижение'
-                      : '➡️ стабильно'}
+                      ? 'снижение'
+                      : 'стабильно'}
                 </b>{' '}
                 ({trendDiastolic.slope > 0 ? '+' : ''}
                 {trendDiastolic.slope.toFixed(1)} в день)
@@ -2128,7 +2138,7 @@ ${archiveNote}
                   </div>
                   {(trendSystolic.prediction14d >= 140 || trendDiastolic.prediction14d >= 90) && (
                     <div style={{ color: '#ef4444', marginTop: 4 }}>
-                      ⚠ Прогноз: АД может достичь гипертензии через 2 недели
+                      Прогноз: АД может достичь гипертензии через 2 недели
                     </div>
                   )}
                 </div>
@@ -2136,7 +2146,7 @@ ${archiveNote}
             </section>
 
             <section style={{ ...card, marginTop: 12 }}>
-              <h3>📋 Рекомендации на основе классификации</h3>
+              <h3>Рекомендации на основе классификации</h3>
               <div>
                 Текущая классификация: <b style={{ color: bpColor }}>{bpLabel}</b>
               </div>
@@ -2144,16 +2154,16 @@ ${archiveNote}
                 Рекомендованная цель: ≤{defaultGoals.systolicTarget}/{defaultGoals.diastolicTarget} мм рт.ст.
               </div>
               {bpClass === 'crisis' && (
-                <div style={{ color: '#ef4444', marginTop: 6 }}>🚨 КРИЗИС: немедленно обратитесь к врачу!</div>
+                <div style={{ color: '#ef4444', marginTop: 6 }}>КРИЗИС: немедленно обратитесь к врачу!</div>
               )}
               {bpClass === 'stage2' && (
                 <div style={{ color: '#ef4444', marginTop: 6 }}>
-                  ⚠ Гипертензия 2 ст.: рекомендована консультация кардиолога и медикаментозная терапия.
+                  Гипертензия 2 ст.: рекомендована консультация кардиолога и медикаментозная терапия.
                 </div>
               )}
               {bpClass === 'stage1' && (
                 <div style={{ color: '#f59e0b', marginTop: 6 }}>
-                  ⚠ Гипертензия 1 ст.: рекомендованы изменения образа жизни + рассмотреть медикаменты.
+                  Гипертензия 1 ст.: рекомендованы изменения образа жизни + рассмотреть медикаменты.
                 </div>
               )}
               {bpClass === 'elevated' && (
@@ -2239,7 +2249,7 @@ ${archiveNote}
               boxShadow: '0 24px 70px rgba(0,0,0,0.6)',
             }}
           >
-            <h3>{editing ? L('✏️ Редактирование АД') : L('➕ Добавить запись АД')}</h3>
+            <h3>{editing ? L('Редактирование АД') : L('Добавить запись АД')}</h3>
             {validationErrors.length > 0 && (
               <div
                 style={{
@@ -2252,7 +2262,7 @@ ${archiveNote}
               >
                 {validationErrors.map((error) => (
                   <div key={`${error.field}-${error.message}`} style={{ color: '#ef4444', fontSize: 13 }}>
-                    ⚠ {error.message}
+                    {error.message}
                   </div>
                 ))}
               </div>

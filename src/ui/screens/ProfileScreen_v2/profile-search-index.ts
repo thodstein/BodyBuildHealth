@@ -322,7 +322,7 @@ function searchNotes(
       group: 'notes',
       title:
         note.locked === true
-          ? pick(locale, '🔒 Заблокировано', '🔒 Locked')
+          ? pick(locale, 'Заблокировано', 'Locked')
           : snippet(note.title, 120) || snippet(note.body, 70) || pick(locale, 'Без названия', 'Untitled'),
       subtitle: subtitle || pick(locale, 'Заметка', 'Note'),
       badge,

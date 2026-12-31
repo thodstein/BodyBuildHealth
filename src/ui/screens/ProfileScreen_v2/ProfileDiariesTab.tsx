@@ -161,28 +161,26 @@ const DIARIES_EN: Record<string, string> = {
   // ── Уведомления и ошибки ──
   '↩ Отменить': '↩ Undo',
   'Закрыть уведомление': 'Close notification',
-  '⚠ Не удалось сохранить запись: недостаточно места на устройстве':
-    '⚠ Could not save entry: not enough storage on device',
-  '⚠ Не удалось сохранить вес: недостаточно места на устройстве':
-    '⚠ Could not save weight: not enough storage on device',
-  '⚠ Не удалось отменить изменение: недостаточно места на устройстве':
-    '⚠ Could not undo the change: not enough storage on device',
-  '⚠ Не удалось восстановить архив здоровья': '⚠ Could not restore the health archive',
-  '⚠ Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты':
-    '⚠ Could not reset diaries: not enough storage on device — data untouched',
-  '⚠ Не удалось очистить фото веса — дневники не тронуты': '⚠ Could not clear weight photos — diaries untouched',
-  '⚠ Не удалось очистить фото отчётов — дневники не тронуты': '⚠ Could not clear report photos — diaries untouched',
-  '⚠ Не удалось восстановить дневники: недостаточно места на устройстве':
-    '⚠ Could not restore diaries: not enough storage on device',
-  '⚠ Не удалось восстановить фото веса': '⚠ Could not restore weight photos',
-  '⚠ Не удалось восстановить фото отчётов': '⚠ Could not restore report photos',
+  'Не удалось сохранить запись: недостаточно места на устройстве': 'Could not save entry: not enough storage on device',
+  'Не удалось сохранить вес: недостаточно места на устройстве': 'Could not save weight: not enough storage on device',
+  'Не удалось отменить изменение: недостаточно места на устройстве':
+    'Could not undo the change: not enough storage on device',
+  'Не удалось восстановить архив здоровья': 'Could not restore the health archive',
+  'Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты':
+    'Could not reset diaries: not enough storage on device — data untouched',
+  'Не удалось очистить фото веса — дневники не тронуты': 'Could not clear weight photos — diaries untouched',
+  'Не удалось очистить фото отчётов — дневники не тронуты': 'Could not clear report photos — diaries untouched',
+  'Не удалось восстановить дневники: недостаточно места на устройстве':
+    'Could not restore diaries: not enough storage on device',
+  'Не удалось восстановить фото веса': 'Could not restore weight photos',
+  'Не удалось восстановить фото отчётов': 'Could not restore report photos',
 
   // ── Виджет «Сегодня» и рутинг ──
-  '🎉 Все дневники заполнены на сегодня!': '🎉 All diaries filled for today!',
+  'Все дневники заполнены на сегодня!': 'All diaries filled for today!',
   'Темп:': 'Pace:',
 
   // ── Кросс-аналитика ──
-  '🔗 Кросс-аналитика + тренд (r≥0.4)': '🔗 Cross-analysis + trend (r≥0.4)',
+  'Кросс-аналитика + тренд (r≥0.4)': 'Cross-analysis + trend (r≥0.4)',
   'АД тренд:': 'BP trend:',
   'Вес Δ': 'Weight Δ',
   'r≥0.4 — порог умеренной связи': 'r≥0.4 — moderate correlation threshold',
@@ -204,10 +202,10 @@ const DIARIES_EN: Record<string, string> = {
   'Сбросить поиск': 'Reset search',
   Данные: 'Data',
   'Импорт, экспорт и сброс всех дневников': 'Import, export and reset of all diaries',
-  '📤 Экспорт всех дневников (JSON)': '📤 Export all diaries (JSON)',
+  'Экспорт всех дневников (JSON)': 'Export all diaries (JSON)',
   'Печать / HTML (PDF через печать)': 'Print / HTML (PDF via print)',
   'Импорт файла': 'Import file',
-  '📥 Импорт': '📥 Import',
+  Импорт: 'Import',
   'Подтвердить сброс': 'Confirm reset',
   'Сбросить всё': 'Reset all',
   'Отмена сброса': 'Cancel reset',
@@ -228,8 +226,8 @@ const DIARIES_EN: Record<string, string> = {
   'Отсутствует поле diaries': 'Missing diaries field',
   'Неверная структура': 'Invalid structure',
   'неверный формат': 'invalid format',
-  '❌ Ошибка импорта: не удалось прочитать файл': '❌ Import error: could not read the file',
-  '📥 Дневники импортированы': '📥 Diaries imported',
+  'Ошибка импорта: не удалось прочитать файл': 'Import error: could not read the file',
+  'Дневники импортированы': 'Diaries imported',
   'архив сна': 'sleep archive',
   сон: 'sleep',
   'архив АД': 'BP archive',
@@ -389,8 +387,8 @@ function toastSaveFailed(locale: Locale = 'ru'): void {
   toastStore.error(
     pick(
       locale,
-      '⚠ Не удалось сохранить запись: недостаточно места на устройстве',
-      '⚠ Could not save entry: not enough storage on device',
+      'Не удалось сохранить запись: недостаточно места на устройстве',
+      'Could not save entry: not enough storage on device',
     ),
   );
 }
@@ -413,8 +411,8 @@ function toastWeightSaveError(locale: Locale = 'ru'): void {
   toastStore.error(
     pick(
       locale,
-      '⚠ Не удалось сохранить вес: недостаточно места на устройстве',
-      '⚠ Could not save weight: not enough storage on device',
+      'Не удалось сохранить вес: недостаточно места на устройстве',
+      'Could not save weight: not enough storage on device',
     ),
   );
 }
@@ -680,7 +678,7 @@ export function daysSinceLast(arr: { date: string }[]): number | null {
 let undoTimer: ReturnType<typeof setTimeout> | null = null;
 
 interface QuickLink {
-  icon: string;
+  icon: NativeIconName;
   label: string;
   target: string;
   color: string;
@@ -792,35 +790,35 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
 // Экспортированы для теста диплинков: каждая цель обязана быть в NAV_TARGETS (App).
 export const QUICK_DIARY_LINKS: QuickLink[] = [
   {
-    icon: '🍽',
+    icon: 'utensils',
     label: 'Дневник питания',
     target: 'nutrition-diary',
     color: colors.green,
     desc: 'Питание: КБЖУ, приёмы, анализ рациона',
   },
   {
-    icon: '🏋️',
+    icon: 'dumbbell',
     label: 'Журнал тренировок',
     target: 'workout-log',
     color: colors.blue,
     desc: 'Тренировочный дневник со снарядами',
   },
   {
-    icon: '💊',
+    icon: 'pill',
     label: 'Мой курс',
     target: 'pharma-course',
     color: colors.warning,
     desc: 'Текущий курс, фазы, дозировки',
   },
   {
-    icon: '🛡',
+    icon: 'shield',
     label: 'Дневник поддержки',
     target: 'support-diary',
     color: colors.purple,
     desc: 'Приём БАДов, протоколы, побочки',
   },
   {
-    icon: '🧪',
+    icon: 'flask',
     label: 'Анализы',
     target: 'labs-diary',
     color: colors.teal,
@@ -831,43 +829,49 @@ export const QUICK_DIARY_LINKS: QuickLink[] = [
 // Экспортированы для теста диплинков: каждая цель обязана быть в NAV_TARGETS (App).
 export const QUICK_REPORT_LINKS: QuickLink[] = [
   {
-    icon: '🏋️',
+    icon: 'dumbbell',
     label: 'Тренер-отчёт',
     target: 'training-analytics',
     color: colors.blue,
     desc: 'Анализ тренировок, прогрессии',
   },
   {
-    icon: '💊',
+    icon: 'pill',
     label: 'Фарма-отчёт',
     target: 'pharma-reports',
     color: colors.warning,
     desc: 'Курс, фазы, перекрёстные риски',
   },
   {
-    icon: '🩺',
+    icon: 'cross',
     label: 'Врач-отчёт',
     target: 'labs-reports',
     color: colors.danger,
     desc: 'Анализы: отклонения, динамика',
   },
   {
-    icon: '🍽',
+    icon: 'utensils',
     label: 'Отчёт по питанию',
     target: 'nutrition-reports',
     color: colors.green,
     desc: 'КБЖУ за день/неделю/месяц',
   },
   {
-    icon: '🛡',
+    icon: 'shield',
     label: 'Отчёт поддержки',
     target: 'support-reports',
     color: colors.purple,
     desc: 'Совместимость, побочки',
   },
-  { icon: '⚠️', label: 'Отчёт по рискам', target: 'risk-reports', color: '#f97316', desc: 'Риск по системам органов' },
   {
-    icon: '📊',
+    icon: 'alertTriangle',
+    label: 'Отчёт по рискам',
+    target: 'risk-reports',
+    color: '#f97316',
+    desc: 'Риск по системам органов',
+  },
+  {
+    icon: 'chart',
     label: 'Кастомный отчёт',
     target: 'custom-report',
     color: colors.orange,
@@ -940,7 +944,7 @@ const QuickLinkRow: React.FC<{ links: QuickLink[]; ariaLabel: string; onNavigate
                 color: '#fff',
               }}
             >
-              {link.icon}
+              <NativeIcon name={link.icon} size={20} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>{label}</div>
@@ -1510,15 +1514,13 @@ export const ProfileDiariesTab: React.FC<{
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
     const outcome = await saveTextFileApk(`diaries-${localIsoDate()}.json`, json, 'application/json;charset=utf-8');
     if (outcome === 'failed')
-      toastStore.error(
-        pick(locale, '⚠ Не удалось экспортировать дневники в JSON', '⚠ Could not export diaries to JSON'),
-      );
+      toastStore.error(pick(locale, 'Не удалось экспортировать дневники в JSON', 'Could not export diaries to JSON'));
     else
       toastStore.success(
         pick(
           locale,
-          `${shareOutcomeText(outcome, locale)} · 📦 Все дневники экспортированы в JSON`,
-          `${shareOutcomeText(outcome, locale)} · 📦 All diaries exported to JSON`,
+          `${shareOutcomeText(outcome, locale)} · Все дневники экспортированы в JSON`,
+          `${shareOutcomeText(outcome, locale)} · All diaries exported to JSON`,
         ),
       );
   };
@@ -1547,20 +1549,20 @@ export const ProfileDiariesTab: React.FC<{
       .then((outcome) => {
         if (outcome === 'failed')
           toastStore.error(
-            pick(locale, '⚠ Не удалось открыть печать всех дневников', '⚠ Could not open print for all diaries'),
+            pick(locale, 'Не удалось открыть печать всех дневников', 'Could not open print for all diaries'),
           );
         else
           toastStore.success(
             pick(
               locale,
-              `${shareOutcomeText(outcome, locale)} · 🖨 Дневники: HTML готов`,
-              `${shareOutcomeText(outcome, locale)} · 🖨 Diaries: HTML ready`,
+              `${shareOutcomeText(outcome, locale)} · Дневники: HTML готов`,
+              `${shareOutcomeText(outcome, locale)} · Diaries: HTML ready`,
             ),
           );
       })
       .catch(() =>
         toastStore.error(
-          pick(locale, '⚠ Не удалось открыть печать всех дневников', '⚠ Could not open print for all diaries'),
+          pick(locale, 'Не удалось открыть печать всех дневников', 'Could not open print for all diaries'),
         ),
       );
   };
@@ -1660,14 +1662,14 @@ export const ProfileDiariesTab: React.FC<{
         });
       } catch (e) {
         const message =
-          L('❌ Ошибка импорта: ', '❌ Import error: ') + (e instanceof Error ? e.message : L('неверный формат'));
+          L('Ошибка импорта: ', 'Import error: ') + (e instanceof Error ? e.message : L('неверный формат'));
         setPendingImport(null);
         setImportError(message);
         toastStore.error(message);
       }
     };
     reader.onerror = () => {
-      const message = L('❌ Ошибка импорта: не удалось прочитать файл');
+      const message = L('Ошибка импорта: не удалось прочитать файл');
       setPendingImport(null);
       setImportError(message);
       toastStore.error(message);
@@ -1876,8 +1878,8 @@ export const ProfileDiariesTab: React.FC<{
       if (failures.includes('вес')) toastWeightSaveError(locale);
       const message = pick(
         locale,
-        `❌ Импорт не выполнен: не удалось сохранить — ${failures.join(', ')}. Данные не изменены.`,
-        `❌ Import failed: could not save — ${failures.map((f) => L(f)).join(', ')}. Data unchanged.`,
+        `Импорт не выполнен: не удалось сохранить — ${failures.join(', ')}. Данные не изменены.`,
+        `Import failed: could not save — ${failures.map((f) => L(f)).join(', ')}. Data unchanged.`,
       );
       setImportError(message);
       toastStore.error(message);
@@ -1900,7 +1902,7 @@ export const ProfileDiariesTab: React.FC<{
     if (newGoals) setGoals(newGoals);
     setPendingImport(null);
     setImportError(null);
-    toastStore.success(L('📥 Дневники импортированы'));
+    toastStore.success(L('Дневники импортированы'));
     setImportBusy(false);
   };
 
@@ -2024,7 +2026,7 @@ export const ProfileDiariesTab: React.FC<{
                         letterSpacing: 0.5,
                       }}
                     >
-                      {pick(locale, '📅 Сегодня ·', '📅 Today ·')} {todayStr}
+                      {pick(locale, 'Сегодня ·', 'Today ·')} {todayStr}
                     </div>
                     <div style={{ fontSize: 14, fontWeight: 700, color: colors.text, marginTop: 2 }}>
                       {pick(
@@ -2118,7 +2120,7 @@ export const ProfileDiariesTab: React.FC<{
                     )}
                     {completion.pct === 100 && (
                       <div style={{ fontSize: 12, color: colors.primary, fontWeight: 800, marginTop: 5 }}>
-                        {L('🎉 Все дневники заполнены на сегодня!')}
+                        {L('Все дневники заполнены на сегодня!')}
                       </div>
                     )}
                   </div>
@@ -2188,8 +2190,9 @@ export const ProfileDiariesTab: React.FC<{
                     }}
                   >
                     <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap' }}>
-                      {routine.kind === 'morning' ? '🌅' : '🌆'} {L(ROUTINE_KIND_LABELS[routine.kind])} ·{' '}
-                      {L(ROUTINE_STEP_LABELS[routine.step])} ({routineIdx + 1}/{routineTotal})
+                      <NativeIcon name={routine.kind === 'morning' ? 'sun' : 'moon'} size={13} />{' '}
+                      {L(ROUTINE_KIND_LABELS[routine.kind])} · {L(ROUTINE_STEP_LABELS[routine.step])} ({routineIdx + 1}/
+                      {routineTotal})
                     </span>
                     <div
                       style={{
@@ -2233,7 +2236,7 @@ export const ProfileDiariesTab: React.FC<{
                         boxShadow: '0 4px 14px rgba(245,158,11,0.22)',
                       }}
                     >
-                      {L('✍ Заполнить', '✍ Fill')}
+                      {L('Заполнить', 'Fill')}
                     </button>
                     <button
                       type="button"
@@ -2253,7 +2256,7 @@ export const ProfileDiariesTab: React.FC<{
                       }}
                       className="pf-routine-skip"
                     >
-                      {L('⏭ Пропустить', '⏭ Skip')}
+                      {L('Пропустить', 'Skip')}
                     </button>
                     <button
                       type="button"
@@ -2303,7 +2306,6 @@ export const ProfileDiariesTab: React.FC<{
                         transition: 'all 0.2s',
                       }}
                     >
-                      {'🌅 '}
                       {L('Утренний лог: сон → АД (с ЧСС) → вес → здоровье')}
                     </button>
                     <button
@@ -2330,7 +2332,6 @@ export const ProfileDiariesTab: React.FC<{
                         transition: 'all 0.2s',
                       }}
                     >
-                      {'🌆 '}
                       {L('Вечерний лог: АД (с ЧСС)')}
                     </button>
                   </div>
@@ -2409,7 +2410,7 @@ export const ProfileDiariesTab: React.FC<{
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            🔥 {it.streak} {daysWord(locale, it.streak)}
+                            {it.streak} {daysWord(locale, it.streak)}
                           </div>
                         )}
                         {it.pace && (
@@ -2457,7 +2458,7 @@ export const ProfileDiariesTab: React.FC<{
               </div>
             );
           })()}
-          {/* 📋 Чек-ин дня: сон/вес/вода/шаги/энергия/стресс, серия, статистика, достижения */}
+          {/* Чек-ин дня: сон/вес/вода/шаги/энергия/стресс, серия, статистика, достижения */}
           <div style={{ marginBottom: 10 }}>
             <TodayCheckinCard
               weights={weights}
@@ -2467,7 +2468,7 @@ export const ProfileDiariesTab: React.FC<{
               onDataChanged={refresh}
             />
           </div>
-          {/* 🔗 Кросс-дневниковая сводка — недельный объём + корреляции r≥0.4 + тренд-прогноз */}
+          {/* Кросс-дневниковая сводка — недельный объём + корреляции r≥0.4 + тренд-прогноз */}
           {(() => {
             const sleepPoints = sleepEntries
               .map((e) => ({ date: e.date, value: Number(e.hours) }))
@@ -2568,7 +2569,7 @@ export const ProfileDiariesTab: React.FC<{
                     marginBottom: 10,
                   }}
                 >
-                  {L('🔗 Кросс-аналитика + тренд (r≥0.4)')}
+                  {L('Кросс-аналитика + тренд (r≥0.4)')}
                 </div>
                 {hist.length > 0 &&
                   (() => {
@@ -2627,7 +2628,7 @@ export const ProfileDiariesTab: React.FC<{
                                   fontWeight: 800,
                                 }}
                               >
-                                🎯 {h.goal.target}
+                                {h.goal.target}
                                 {L('ч', 'h')}
                               </div>
                             )}
@@ -3080,7 +3081,7 @@ export const ProfileDiariesTab: React.FC<{
                   boxShadow: '0 4px 16px rgba(96,165,250,0.16)',
                 }}
               >
-                {L('📤 Экспорт всех дневников (JSON)')}
+                {L('Экспорт всех дневников (JSON)')}
               </button>
               <button
                 onClick={exportAllDiariesPdf}
@@ -3134,7 +3135,7 @@ export const ProfileDiariesTab: React.FC<{
                   boxShadow: `0 4px 16px ${withAlpha(colors.primary, '24')}`,
                 }}
               >
-                {L('📥 Импорт')}
+                {L('Импорт')}
               </button>
               <button
                 ref={resetTriggerRef}
@@ -3188,7 +3189,7 @@ export const ProfileDiariesTab: React.FC<{
                   };
                   const toastResetFailed = () => {
                     toastStore.error(
-                      L('⚠ Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты'),
+                      L('Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты'),
                     );
                   };
                   // Незавершённое восстановление undo должно завершиться/отмениться
@@ -3205,7 +3206,7 @@ export const ProfileDiariesTab: React.FC<{
                     if (snapshot === null) throw new Error('weight photos unavailable');
                     photosSnap = snapshot;
                   } catch {
-                    toastStore.error(L('⚠ Не удалось очистить фото веса — дневники не тронуты'));
+                    toastStore.error(L('Не удалось очистить фото веса — дневники не тронуты'));
                     return;
                   }
                   if (!loadedPhotoStore) return;
@@ -3221,7 +3222,7 @@ export const ProfileDiariesTab: React.FC<{
                     reportPhotoModule = mod;
                     reportPhotosSnap = snapshot;
                   } catch {
-                    toastStore.error(L('⚠ Не удалось очистить фото отчётов — дневники не тронуты'));
+                    toastStore.error(L('Не удалось очистить фото отчётов — дневники не тронуты'));
                     return;
                   }
                   if (!reportPhotoModule) return;
@@ -3286,7 +3287,7 @@ export const ProfileDiariesTab: React.FC<{
                         /* ignore */
                       }
                     }
-                    toastStore.error(L('⚠ Не удалось очистить фото веса — дневники не тронуты'));
+                    toastStore.error(L('Не удалось очистить фото веса — дневники не тронуты'));
                     return;
                   }
                   let reportPhotoClearFailed = false;
@@ -3304,7 +3305,7 @@ export const ProfileDiariesTab: React.FC<{
                         /* ignore */
                       }
                     }
-                    toastStore.error(L('⚠ Не удалось очистить фото отчётов — дневники не тронуты'));
+                    toastStore.error(L('Не удалось очистить фото отчётов — дневники не тронуты'));
                     return;
                   }
                   if (resetPhotoGeneration.current !== generation) return;
@@ -3324,8 +3325,8 @@ export const ProfileDiariesTab: React.FC<{
                   pushUndo(
                     pick(
                       locale,
-                      `🧹 Очищены все встроенные дневники (${total})`,
-                      `🧹 All built-in diaries cleared (${total})`,
+                      `Очищены все встроенные дневники (${total})`,
+                      `All built-in diaries cleared (${total})`,
                     ),
                     () => {
                       void (async () => {
@@ -3351,7 +3352,7 @@ export const ProfileDiariesTab: React.FC<{
                         }
                         if (undoFailed) {
                           restoreKeys(baseline);
-                          toastStore.error(L('⚠ Не удалось восстановить дневники: недостаточно места на устройстве'));
+                          toastStore.error(L('Не удалось восстановить дневники: недостаточно места на устройстве'));
                           return;
                         }
                         restoreSessionKeys(sessionSnap);
@@ -3375,14 +3376,14 @@ export const ProfileDiariesTab: React.FC<{
                           });
                         } catch {
                           if (resetPhotoGeneration.current === undoGeneration) {
-                            toastStore.error(L('⚠ Не удалось восстановить фото веса'));
+                            toastStore.error(L('Не удалось восстановить фото веса'));
                           }
                         }
                         try {
                           await reportPhotoStore.restoreReportPhotos(reportPhotosSnap);
                         } catch {
                           if (resetPhotoGeneration.current === undoGeneration) {
-                            toastStore.error(L('⚠ Не удалось восстановить фото отчётов'));
+                            toastStore.error(L('Не удалось восстановить фото отчётов'));
                           }
                         }
                       })();
@@ -3726,7 +3727,7 @@ export const ProfileDiariesTab: React.FC<{
                   if (restoreInjectionSnapshot(prevLiveRaw, prevArchiveRaw)) {
                     setInjectionEntries(loadDiary<InjectionEntry>(INJECTION_DIARY_KEY));
                   } else {
-                    toastStore.error(L('⚠ Не удалось отменить изменение: недостаточно места на устройстве'));
+                    toastStore.error(L('Не удалось отменить изменение: недостаточно места на устройстве'));
                   }
                 });
                 return true;
@@ -3811,7 +3812,7 @@ export const ProfileDiariesTab: React.FC<{
                   )
                     return;
                   if (!restoreHealthArchiveRaw(prevHealthArchiveRaw)) {
-                    toastStore.error(L('⚠ Не удалось восстановить архив здоровья'));
+                    toastStore.error(L('Не удалось восстановить архив здоровья'));
                   }
                   setHealthEntries(getUnifiedHealthEntries());
                   if (e.pain) setPainEntries(prevPain);

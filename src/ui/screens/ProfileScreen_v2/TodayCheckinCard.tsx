@@ -25,6 +25,7 @@ import { getWeightLog, type WeightEntry } from '../../../engines/profile-store';
 import { toastStore } from '../../../core/toast';
 import { useProfileRefresh } from '../../../core/profile-manager';
 import { colors, withAlpha, BoolChip } from './ui';
+import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { pick, useLocale, type Locale } from './profile-i18n';
 import { computeStreak } from './diary-helpers';
 import {
@@ -121,7 +122,7 @@ const TODAY_EN: Record<string, string> = {
     'Check-in will be saved only in daily metrics (not written to diaries).',
   'Цель по весу не задана — укажите её в разделе «Цели» или в дневнике веса.':
     'No weight goal set — add it in the “Goals” section or in the weight diary.',
-  '🎯 Цель достигнута': '🎯 Goal reached',
+  'Цель достигнута': 'Goal reached',
   'Достижения чек-ина': 'Check-in achievements',
   'Первый чек-ин': 'First check-in',
   'Запишите первый день чек-ина': 'Log your first check-in day',
@@ -136,7 +137,7 @@ const TODAY_EN: Record<string, string> = {
   'Шаги: укажите не больше 200 000': 'Steps: enter no more than 200,000',
   'Заполните хотя бы одно поле чек-ина': 'Fill in at least one check-in field',
   'Не удалось сохранить чек-ин': 'Could not save the check-in',
-  '✅ Чек-ин сохранён': '✅ Check-in saved',
+  'Чек-ин сохранён': 'Check-in saved',
   кг: 'kg',
   'Не удалось синхронизировать историю из дневников': 'Could not sync history from diaries',
   'недостаточно места на устройстве': 'not enough storage on device',
@@ -508,7 +509,9 @@ const ScaleRow: React.FC<{
                 fontVariantNumeric: 'tabular-nums',
                 color: active ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                 background: active ? withAlpha(colors.primary, '30') : 'var(--surface-2, #181d26)',
-                border: active ? `1px solid ${withAlpha(colors.primary, 'aa')}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                border: active
+                  ? `1px solid ${withAlpha(colors.primary, 'aa')}`
+                  : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
 
                 transition: 'background 0.15s, border-color 0.15s',
               }}
@@ -627,7 +630,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     const validationError = validateForm(parsed, units, locale);
     if (validationError) {
       setFormError(validationError);
-      toastStore.error(`⚠ ${validationError}`);
+      toastStore.error(`${validationError}`);
       return;
     }
     const weightKg = parsed.weight > 0 ? weightFromDisplay(parsed.weight, units) : 0;
@@ -647,7 +650,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     if (!wouldHaveData) {
       const msg = L('Заполните хотя бы одно поле чек-ина');
       setFormError(msg);
-      toastStore.error(`⚠ ${msg}`);
+      toastStore.error(`${msg}`);
       return;
     }
     const data: Partial<DailyMetrics> = {
@@ -672,7 +675,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     if (!result.ok) {
       const msg = result.error ? L(result.error) : L('Не удалось сохранить чек-ин');
       setFormError(msg);
-      toastStore.error(`⚠ ${msg}`);
+      toastStore.error(`${msg}`);
       return;
     }
     dirtyRef.current.clear();
@@ -686,10 +689,10 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
       synced.length > 0
         ? pick(
             locale,
-            `✅ Чек-ин сохранён · в дневники записано: ${synced.join(', ')}`,
-            `✅ Check-in saved · written to diaries: ${synced.join(', ')}`,
+            `Чек-ин сохранён · в дневники записано: ${synced.join(', ')}`,
+            `Check-in saved · written to diaries: ${synced.join(', ')}`,
           )
-        : L('✅ Чек-ин сохранён'),
+        : L('Чек-ин сохранён'),
     );
   };
 
@@ -698,7 +701,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     if (!res.ok) {
       const msg = L('Не удалось синхронизировать историю из дневников');
       setFormError(msg);
-      toastStore.error(`⚠ ${msg}: ${L('недостаточно места на устройстве')}`);
+      toastStore.error(`${msg}: ${L('недостаточно места на устройстве')}`);
       return;
     }
     setFormError(null);
@@ -801,31 +804,31 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     { label: 'HRV', value: rolling.hrv > 0 ? `${fmtNum(rolling.hrv, 0)} ${L('мс')}` : '—' },
   ];
 
-  const achievements: { id: string; icon: string; title: string; unlocked: boolean; hint: string }[] = [
+  const achievements: { id: string; icon: NativeIconName; title: string; unlocked: boolean; hint: string }[] = [
     {
       id: 'first',
-      icon: '🌱',
+      icon: 'leaf',
       title: L('Первый чек-ин'),
       unlocked: stats.totalDays >= 1,
       hint: L('Запишите первый день чек-ина'),
     },
     {
       id: 'streak7',
-      icon: '🔥',
+      icon: 'flame',
       title: L('7 дней подряд'),
       unlocked: bestStreak >= 7,
       hint: L('Серия чек-инов 7 дней'),
     },
     {
       id: 'streak30',
-      icon: '🏆',
+      icon: 'award',
       title: L('30 дней подряд'),
       unlocked: bestStreak >= 30,
       hint: L('Серия чек-инов 30 дней'),
     },
     {
       id: 'goalHalf',
-      icon: '🎯',
+      icon: 'target',
       title: L('Половина пути'),
       unlocked: pct !== null && pct >= 50,
       hint: L('Прогресс к цели по весу ≥ 50%'),
@@ -887,7 +890,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
             border: `1px solid ${withAlpha(colors.primary, '45')}`,
           }}
         >
-          📋
+          <NativeIcon name="list" size={17} />
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 14.5, fontWeight: 800, letterSpacing: -0.2 }}>
@@ -896,8 +899,8 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
           <span style={{ display: 'block', fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
             {pick(
               locale,
-              `${statusLabel} · 🔥 серия ${streak.current} дн.`,
-              `${statusLabel} · 🔥 streak ${streak.current} ${dayWord(streak.current)}`,
+              `${statusLabel} · серия ${streak.current} дн.`,
+              `${statusLabel} · streak ${streak.current} ${dayWord(streak.current)}`,
             )}
           </span>
         </span>
@@ -1119,15 +1122,29 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
             >
               <div style={statChipStyle} data-stat="streak">
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>{L('Серия')}</div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
-                  🔥 {streak.current} {dayWord(streak.current)}
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 800,
+                    color: 'var(--text, #f8fafc)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {streak.current} {dayWord(streak.current)}
                 </div>
               </div>
               <div style={statChipStyle} data-stat="best-streak">
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
                   {L('Рекорд серии')}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 800,
+                    color: 'var(--text, #f8fafc)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
                   {bestStreak} {dayWord(bestStreak)}
                 </div>
               </div>
@@ -1135,7 +1152,14 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
                   {L('Дней чек-ина')}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 800,
+                    color: 'var(--text, #f8fafc)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
                   {stats.totalDays}
                 </div>
               </div>
@@ -1143,7 +1167,14 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
                   {L('Лучший сон')}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 800,
+                    color: 'var(--text, #f8fafc)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
                   {stats.bestSleep > 0 ? `${fmtNum(stats.bestSleep)} ${L('ч')}` : '—'}
                 </div>
               </div>
@@ -1151,7 +1182,14 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
                   {L('Мин. вес')}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 800,
+                    color: 'var(--text, #f8fafc)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
                   {stats.lowestWeight > 0 ? formatWeightL(stats.lowestWeight) : '—'}
                 </div>
               </div>
@@ -1224,7 +1262,13 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
               <span style={{ fontSize: 11, fontWeight: 700, color: colors.textMuted, textTransform: 'uppercase' }}>
                 {L('Тренд веса (7)')}
               </span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: hasTrendData ? 'var(--text, #f8fafc)' : colors.textSubtle }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 800,
+                  color: hasTrendData ? 'var(--text, #f8fafc)' : colors.textSubtle,
+                }}
+              >
                 {trendText}
               </span>
             </div>
@@ -1253,7 +1297,12 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                     </span>
                     {pct !== null && (
                       <span
-                        style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: 'var(--text, #f8fafc)',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
                       >
                         {pct}%
                       </span>
@@ -1283,7 +1332,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                   {(goalReached || etaWeeks !== null) && (
                     <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 6 }}>
                       {goalReached
-                        ? L('🎯 Цель достигнута')
+                        ? L('Цель достигнута')
                         : pick(
                             locale,
                             `≈ ${etaWeeks} нед до цели по тренду (${trend > 0 ? '+' : ''}${trendRateDisplay.toFixed(2)} ${weightUnitLabel(units)}/нед)`,
@@ -1331,7 +1380,9 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                     opacity: a.unlocked ? 1 : 0.75,
                   }}
                 >
-                  <span aria-hidden="true">{a.unlocked ? a.icon : '🔒'}</span>
+                  <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                    <NativeIcon name={a.unlocked ? a.icon : 'shield'} size={13} />
+                  </span>
                   <span>{a.title}</span>
                 </div>
               ))}

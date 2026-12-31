@@ -1,5 +1,5 @@
 /**
- * cardio-diary-open.test.tsx — «🏃 Кардио-дневник» открывается из вкладки «Дневники»:
+ * cardio-diary-open.test.tsx — «Кардио-дневник» открывается из вкладки «Дневники»:
  * клик по карточке и по «+ Добавить» показывает дневник как главный контент,
  * даже при наличии активного кардио-цикла и записей журнала.
  */
@@ -33,7 +33,14 @@ describe('ProfileDiariesTab — Кардио-дневник открываетс
     const c = buildCardioCycle({ goal: 'cut', totalWeeks: 8, id: 'cd-x' });
     saveCardioCycle(c);
     setActiveCardioCycle(c);
-    saveCardioLogEntry({ id: 'l1', date: new Date().toISOString().slice(0, 10), type: 'zone2', durationMin: 40, rpe: 6, completed: true });
+    saveCardioLogEntry({
+      id: 'l1',
+      date: new Date().toISOString().slice(0, 10),
+      type: 'zone2',
+      durationMin: 40,
+      rpe: 6,
+      completed: true,
+    });
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getAllByRole('button', { name: /Открыть дневник Кардио/ })[0]);
     expect(screen.getByText(/Кардио-дневник/)).toBeTruthy();
@@ -44,6 +51,6 @@ describe('ProfileDiariesTab — Кардио-дневник открываетс
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getAllByRole('button', { name: /Открыть дневник Кардио/ })[0]);
     expect(screen.getByText(/Кардио-дневник/)).toBeTruthy();
-    expect(screen.queryByText('📓 Встроенные дневники')).toBeNull();
+    expect(screen.queryByText('Встроенные дневники')).toBeNull();
   });
 });

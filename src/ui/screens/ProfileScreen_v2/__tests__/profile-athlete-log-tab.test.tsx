@@ -37,13 +37,7 @@ vi.mock('../../../../core/apk-share', () => ({
     return share.outcome;
   }),
   shareOutcomeLabel: (o: string) =>
-    o === 'saved'
-      ? '💾 Сохранено'
-      : o === 'copied'
-        ? '📋 Скопировано'
-        : o === 'shared'
-          ? '📤 Отправлено'
-          : '⚠ Не удалось',
+    o === 'saved' ? 'Сохранено' : o === 'copied' ? 'Скопировано' : o === 'shared' ? 'Отправлено' : 'Не удалось',
 }));
 
 import { ProfileAthleteLogTab } from '../ProfileAthleteLogTab';
@@ -745,7 +739,7 @@ describe('CSV-экспорт журнала', () => {
       expect(lines[3]).toBe('2026-11-03,Иван,,,,,82,');
       expect(lines[4]).toBe('2026-11-08,Иван,Присед,110,5,8.5,,"тяжело, ""почти"" отказ"');
       await waitFor(() => expect(toasts.some((t) => t.type === 'success' && t.message.includes('CSV'))).toBe(true));
-      expect(toasts.some((t) => t.type === 'success' && t.message.includes('💾 Сохранено'))).toBe(true);
+      expect(toasts.some((t) => t.type === 'success' && t.message.includes('Сохранено'))).toBe(true);
     } finally {
       unsub();
     }

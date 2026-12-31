@@ -62,7 +62,7 @@ describe('InjectionDiary — расписание без дублей', () => {
 
     expect(screen.getAllByText(/Сегодня по плану/)).toHaveLength(1);
     expect(screen.getAllByText(/Соблюдение/)).toHaveLength(1);
-    expect(screen.getAllByText('📅 Расписание инъекций')).toHaveLength(1);
+    expect(screen.getAllByText('Расписание инъекций')).toHaveLength(1);
   });
 
   it('на вкладке «Журнал» нет дублирующего блока расписания', () => {
@@ -81,6 +81,6 @@ describe('InjectionDiary — расписание без дублей', () => {
       />,
     );
     expect(screen.queryByText(/Сегодня по плану/)).toBeNull();
-    expect(screen.queryByText('📅 Расписание инъекций')).toBeNull();
+    expect(screen.queryByText('Расписание инъекций')).toBeNull();
   });
 });

@@ -177,8 +177,8 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
                 toastStore.error(
                   pick(
                     locale,
-                    '⚠ Не удалось сохранить цель по весу: недостаточно места на устройстве',
-                    '⚠ Could not save weight goal: not enough storage on the device',
+                    'Не удалось сохранить цель по весу: недостаточно места на устройстве',
+                    'Could not save weight goal: not enough storage on the device',
                   ),
                 );
                 return;
@@ -186,8 +186,8 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
               toastStore.error(
                 pick(
                   locale,
-                  '⚠ Цель сохранена в дневник, но не синхронизирована с профилем: недостаточно места на устройстве',
-                  '⚠ Goal saved to the diary but not synced to the profile: not enough storage on the device',
+                  'Цель сохранена в дневник, но не синхронизирована с профилем: недостаточно места на устройстве',
+                  'Goal saved to the diary but not synced to the profile: not enough storage on the device',
                 ),
               );
             }

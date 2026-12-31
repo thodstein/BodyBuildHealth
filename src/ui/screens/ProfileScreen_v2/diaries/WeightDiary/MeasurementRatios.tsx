@@ -33,7 +33,7 @@ export const MeasurementRatios: React.FC<MeasurementRatiosProps> = ({ ratios, lo
   if (!ratios.length) return null;
   return (
     <section style={{ padding: 12, background: '#18181b', borderRadius: 10, marginBottom: 12 }}>
-      <b>📐 {pick(locale, 'Пропорции', 'Proportions')}</b>
+      <b>{pick(locale, 'Пропорции', 'Proportions')}</b>
       <div
         style={{
           display: 'grid',

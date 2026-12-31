@@ -219,8 +219,8 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           lineHeight: 1.5,
         }}
       >
-        <span aria-hidden="true" style={{ flexShrink: 0 }}>
-          💡
+        <span aria-hidden="true" style={{ flexShrink: 0, display: 'inline-flex' }}>
+          <NativeIcon name="info" size={14} />
         </span>
         <span>
           {locale === 'en' ? (

@@ -186,7 +186,7 @@ const safeSet = (key: string, value: unknown, fallbackMsg: string) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    toastStore.error(`⚠️ ${fallbackMsg}`);
+    toastStore.error(`${fallbackMsg}`);
   }
 };
 export const SLEEP_DIARY_CAP = 2000;
@@ -218,7 +218,7 @@ export const saveSleepEntries = (entries: RichSleepEntry[], opts?: { silent?: bo
     prevLiveRaw = localStorage.getItem(KEY);
     prevArchiveRaw = localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY);
   } catch {
-    if (!silent) toastStore.error('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
+    if (!silent) toastStore.error('Не удалось сохранить дневник (хранилище переполнено)');
     return false;
   }
   const restoreRaw = (key: string, raw: string | null) => {
@@ -246,7 +246,7 @@ export const saveSleepEntries = (entries: RichSleepEntry[], opts?: { silent?: bo
       localStorage.setItem(SLEEP_DIARY_ARCHIVE_KEY, nextArchiveRaw);
     } catch {
       rollback();
-      if (!silent) toastStore.error('⚠️ Не удалось сохранить архив сна (хранилище переполнено)');
+      if (!silent) toastStore.error('Не удалось сохранить архив сна (хранилище переполнено)');
       return false;
     }
   }
@@ -254,7 +254,7 @@ export const saveSleepEntries = (entries: RichSleepEntry[], opts?: { silent?: bo
   const ok = saveDiaryEntries<RichSleepEntry>(KEY, live, SLEEP_DIARY_CAP);
   if (!ok) {
     rollback();
-    if (!silent) toastStore.error('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
+    if (!silent) toastStore.error('Не удалось сохранить дневник (хранилище переполнено)');
     return false;
   }
   // Read-back: оба ключа реально легли как задумано (а не были молча проигнорированы).
@@ -270,12 +270,12 @@ export const saveSleepEntries = (entries: RichSleepEntry[], opts?: { silent?: bo
   }
   if (liveAfter !== liveRaw) {
     rollback();
-    if (!silent) toastStore.error('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
+    if (!silent) toastStore.error('Не удалось сохранить дневник (хранилище переполнено)');
     return false;
   }
   if (archiveAfter !== nextArchiveRaw) {
     rollback();
-    if (!silent) toastStore.error('⚠️ Не удалось сохранить архив сна (хранилище переполнено)');
+    if (!silent) toastStore.error('Не удалось сохранить архив сна (хранилище переполнено)');
     return false;
   }
   return true;
@@ -479,7 +479,7 @@ const SleepForm: React.FC<{
 
   return (
     <section style={{ ...glassCard, margin: '14px 0', border: `1px solid ${ACCENT_BORDER}` }}>
-      <SectionTitle>{value.date ? L('✏️ Запись сна') : L('➕ Новая запись')}</SectionTitle>
+      <SectionTitle>{value.date ? L('Запись сна') : L('Новая запись')}</SectionTitle>
       <div style={{ display: 'grid', gap: 16 }}>
         <div>
           <SectionTitle>{L('Основное')}</SectionTitle>
@@ -584,7 +584,7 @@ const SleepForm: React.FC<{
               lineHeight: 1.5,
             }}
           >
-            ⚠️ {error}
+            {error}
           </div>
         )}
 
@@ -604,9 +604,9 @@ const SleepForm: React.FC<{
         >
           <b style={{ color: ACCENT, fontWeight: 700 }}>{pick(locale, 'Итог:', 'Total:')}</b>
           <span style={{ fontWeight: 800, color: Number(draft.hours) >= targetHours ? colors.primary : '#fbbf24' }}>
-            💤 {Number(draft.hours) || '—'} ч
+            {Number(draft.hours) || '—'} ч
           </span>
-          <span>⭐ {Number(draft.quality) || '—'}/5</span>
+          <span>{Number(draft.quality) || '—'}/5</span>
           {draft.bedtime && draft.wakeTime && (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <NativeIcon name="moon" size={12} /> {draft.bedtime}–{draft.wakeTime}
@@ -617,8 +617,8 @@ const SleepForm: React.FC<{
               <NativeIcon name="clock" size={12} /> {Number(draft.latency)} мин
             </span>
           )}
-          {draft.alcohol && <span style={{ color: '#f87171' }}>🍷 алкоголь</span>}
-          {Number(draft.stressLevel) >= 7 && <span style={{ color: '#f87171' }}>😣 стресс {draft.stressLevel}/10</span>}
+          {draft.alcohol && <span style={{ color: '#f87171' }}>алкоголь</span>}
+          {Number(draft.stressLevel) >= 7 && <span style={{ color: '#f87171' }}>стресс {draft.stressLevel}/10</span>}
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -926,7 +926,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
     }
     if (!commit([entry, ...rows.filter((r) => r.date !== entry.date)])) return false;
     setForm(null);
-    toastStore.success('✅ Запись сна сохранена');
+    toastStore.success('Запись сна сохранена');
     return true;
   };
   const removeRow = (entry: RichSleepEntry) => {
@@ -937,7 +937,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
       danger: true,
     }).then((ok) => {
       if (!ok) return;
-      if (commit(rows.filter((x) => x.date !== entry.date))) toastStore.success('🗑 Запись удалена');
+      if (commit(rows.filter((x) => x.date !== entry.date))) toastStore.success('Запись удалена');
     });
   };
 
@@ -1082,10 +1082,10 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
     void saveCsvApk(`sleep-${todayIso()}.csv`, csv)
       .then((r) => {
-        if (r === 'failed') toastStore.error('⚠ CSV не сохранён');
-        else toastStore.success('📥 CSV сохранён');
+        if (r === 'failed') toastStore.error('CSV не сохранён');
+        else toastStore.success('CSV сохранён');
       })
-      .catch(() => toastStore.error('⚠ CSV не сохранён'));
+      .catch(() => toastStore.error('CSV не сохранён'));
   };
   const print = () => {
     const report = generateSleepReport(rows, { targetHours: goals.targetHours, targetQuality: goals.targetQuality });
@@ -1093,15 +1093,15 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
       archivedCount > 0
         ? `<p>В таблицу включены записи архива сна: ${archivedCount} (старше лимита ${SLEEP_DIARY_CAP}).</p>`
         : '';
-    const html = `<html><head><title>Дневник сна</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px;text-align:left}</style></head><body><h1>💤 Дневник сна</h1><pre>${escapeHtml(report)}</pre>${archiveNote}<table><tr><th>Дата</th><th>Часы</th><th>Качество</th><th>Проб.</th><th>Латентность</th><th>Стресс</th><th>Заметки</th><th>Архив</th></tr>${exportEntries.map(({ entry: r, archived }) => `<tr><td>${escapeHtml(r.date)}</td><td>${r.hours}</td><td>${r.quality}</td><td>${r.awakenings}</td><td>${r.latency ?? ''}</td><td>${r.stressLevel ?? ''}</td><td>${escapeHtml(r.notes)}</td><td>${archived ? 'да' : 'нет'}</td></tr>`).join('')}</table></body></html>`;
+    const html = `<html><head><title>Дневник сна</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px;text-align:left}</style></head><body><h1>Дневник сна</h1><pre>${escapeHtml(report)}</pre>${archiveNote}<table><tr><th>Дата</th><th>Часы</th><th>Качество</th><th>Проб.</th><th>Латентность</th><th>Стресс</th><th>Заметки</th><th>Архив</th></tr>${exportEntries.map(({ entry: r, archived }) => `<tr><td>${escapeHtml(r.date)}</td><td>${r.hours}</td><td>${r.quality}</td><td>${r.awakenings}</td><td>${r.latency ?? ''}</td><td>${r.stressLevel ?? ''}</td><td>${escapeHtml(r.notes)}</td><td>${archived ? 'да' : 'нет'}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `sleep-${todayIso()}.html`, report)
       .then((r) => {
-        if (r === 'failed') toastStore.error('⚠ Печать недоступна');
-        else if (isNativeApp()) toastStore.success('💾 HTML-отчёт сохранён');
-        else toastStore.success('🖨 Отчёт открыт для печати');
+        if (r === 'failed') toastStore.error('Печать недоступна');
+        else if (isNativeApp()) toastStore.success('HTML-отчёт сохранён');
+        else toastStore.success('Отчёт открыт для печати');
       })
-      .catch(() => toastStore.error('⚠ Печать недоступна'));
+      .catch(() => toastStore.error('Печать недоступна'));
   };
 
   if (!open) return null;
@@ -1233,7 +1233,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
               else localStorage.setItem(SLEEP_DIARY_ARCHIVE_KEY, undoArchiveRaw);
               if (localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY) !== undoArchiveRaw) throw new Error('archive');
             } catch {
-              toastStore.error('⚠️ Не удалось восстановить архив сна');
+              toastStore.error('Не удалось восстановить архив сна');
             }
           }
           setUndo(null);
@@ -1241,22 +1241,22 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
           toastStore.info('↩ Изменение отменено');
         }}
         exportActions={[
-          { label: '📥 CSV-файл', onClick: exportCsv },
-          { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: print },
+          { label: 'CSV-файл', onClick: exportCsv },
+          { label: isNativeApp() ? 'Печать / HTML' : 'Печать / PDF', onClick: print },
           {
-            label: '📈 График SVG',
+            label: 'График SVG',
             onClick: () => {
               if (svgRef.current) exportSvgAsFile(svgRef.current, `sleep-${todayIso()}.svg`);
             },
           },
           {
-            label: '🖼 График PNG',
+            label: 'График PNG',
             onClick: () => {
               if (svgRef.current) exportSvgAsPng(svgRef.current, `sleep-${todayIso()}.png`);
             },
           },
           {
-            label: '🗑 Очистить дневник',
+            label: 'Очистить дневник',
             onClick: () => {
               const archiveRaw = (() => {
                 try {
@@ -1267,7 +1267,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
               })();
               const archiveCount = readSleepArchive().length;
               if (!rows.length && archiveCount === 0) {
-                toastStore.info('ℹ️ Дневник уже пуст');
+                toastStore.info('Дневник уже пуст');
                 return;
               }
               void confirm({
@@ -1282,11 +1282,11 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                   localStorage.removeItem(SLEEP_DIARY_ARCHIVE_KEY);
                   if (localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY) !== null) throw new Error('archive');
                 } catch {
-                  toastStore.error('⚠️ Не удалось очистить архив сна');
+                  toastStore.error('Не удалось очистить архив сна');
                   return;
                 }
                 setUndoArchiveRaw(archiveRaw);
-                toastStore.success('🗑 Дневник очищен (можно отменить)');
+                toastStore.success('Дневник очищен (можно отменить)');
               });
             },
             danger: true,
@@ -1315,7 +1315,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
               style={{ ...inputStyle, width: 200, minHeight: 44, fontSize: 16, paddingRight: query ? 48 : undefined }}
-              placeholder={L('🔍 Поиск')}
+              placeholder={L('Поиск')}
               aria-label={L('Поиск по дневнику сна')}
               value={query}
               onChange={(e) => {
@@ -1360,13 +1360,15 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         {/* Навигация по блокам */}
         {rows.length > 0 && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-            {[
-              ['📈', 'График'],
-              ['🗓', 'Хитмап'],
-              ['📊', 'Тренды'],
-              ['🧠', 'Инсайты'],
-              ['📋', 'Таблица'],
-            ].map(([icon, label]) => (
+            {(
+              [
+                ['chart', 'График'],
+                ['calendar', 'Хитмап'],
+                ['activity', 'Тренды'],
+                ['cpu', 'Инсайты'],
+                ['list', 'Таблица'],
+              ] as const
+            ).map(([icon, label]) => (
               <button
                 key={label as string}
                 style={{ ...chip, fontSize: 12.5 }}
@@ -1388,7 +1390,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                   } catch {}
                 }}
               >
-                {icon} {L(label)}
+                <NativeIcon name={icon} size={13} /> {L(label)}
               </button>
             ))}
           </div>
@@ -1420,8 +1422,8 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 boxShadow: '0 12px 32px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.07)',
               }}
             >
-              <div style={{ fontSize: 38, lineHeight: 1, filter: 'drop-shadow(0 4px 12px rgba(167,139,250,0.4))' }}>
-                🌙
+              <div style={{ lineHeight: 1, filter: 'drop-shadow(0 4px 12px rgba(167,139,250,0.4))' }}>
+                <NativeIcon name="moon" size={38} />
               </div>
               <div style={{ flex: 1, minWidth: 180 }}>
                 <div
@@ -1443,10 +1445,10 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                       </b>
                       <Stars value={todays.quality} size={15} />
                       <span style={{ color: colors.textMuted, fontSize: 13 }}>
-                        🛌 {todays.bedtime}–{todays.wakeTime}
+                        {todays.bedtime}–{todays.wakeTime}
                       </span>
                       {todays.latency !== undefined && (
-                        <span style={{ color: colors.textMuted, fontSize: 13 }}>🕐 {todays.latency} мин</span>
+                        <span style={{ color: colors.textMuted, fontSize: 13 }}>{todays.latency} мин</span>
                       )}
                     </div>
                     <div style={{ fontSize: 12, color: colors.textSubtle, marginTop: 2 }}>
@@ -1468,8 +1470,8 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                       <div style={{ fontSize: 12, color: ACCENT, marginTop: 2, fontWeight: 700 }}>
                         {pick(
                           locale,
-                          `🌜 Чтобы встать в ${todays.wakeTime}, ложитесь в ${bedtimeRec}`,
-                          `🌜 To wake up at ${todays.wakeTime}, go to bed at ${bedtimeRec}`,
+                          `Чтобы встать в ${todays.wakeTime}, ложитесь в ${bedtimeRec}`,
+                          `To wake up at ${todays.wakeTime}, go to bed at ${bedtimeRec}`,
                         )}
                       </div>
                     )}
@@ -1486,8 +1488,8 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                       <div style={{ fontSize: 12, color: ACCENT, marginTop: 2, fontWeight: 700 }}>
                         {pick(
                           locale,
-                          `🌜 Чтобы встать в ${lastWake}, ложитесь в ${bedtimeRec}`,
-                          `🌜 To wake up at ${lastWake}, go to bed at ${bedtimeRec}`,
+                          `Чтобы встать в ${lastWake}, ложитесь в ${bedtimeRec}`,
+                          `To wake up at ${lastWake}, go to bed at ${bedtimeRec}`,
                         )}
                       </div>
                     )}
@@ -1498,7 +1500,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 style={todays ? btnBase : btnPrimary}
                 onClick={() => openSleepForm(todays ? { ...todays } : blankEntry(), !!todays)}
               >
-                {todays ? L('✏️ Изменить') : L('+ Записать сегодня')}
+                {todays ? L('Изменить') : L('+ Записать сегодня')}
               </button>
             </section>
           );
@@ -1523,8 +1525,8 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
               <span style={{ flex: 1, minWidth: 200 }}>
                 {pick(
                   locale,
-                  `🗄 В архиве сна: ${archivedCount} ${ruCount(archivedCount, RU_ENTRIES)} (старше лимита ${SLEEP_DIARY_CAP}, сохранены в ${SLEEP_DIARY_ARCHIVE_KEY})`,
-                  `🗄 In sleep archive: ${archivedCount} (older than limit ${SLEEP_DIARY_CAP}, stored in ${SLEEP_DIARY_ARCHIVE_KEY})`,
+                  `В архиве сна: ${archivedCount} ${ruCount(archivedCount, RU_ENTRIES)} (старше лимита ${SLEEP_DIARY_CAP}, сохранены в ${SLEEP_DIARY_ARCHIVE_KEY})`,
+                  `In sleep archive: ${archivedCount} (older than limit ${SLEEP_DIARY_CAP}, stored in ${SLEEP_DIARY_ARCHIVE_KEY})`,
                 )}
               </span>
               <button
@@ -1698,10 +1700,10 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                   <div style={{ fontSize: 12, color: colors.textMuted, fontWeight: 600 }}>Сводный балл сна</div>
                   <div style={{ fontSize: 13, marginTop: 2 }}>
                     {score.score >= 80
-                      ? '🟢 Отличное восстановление'
+                      ? 'Отличное восстановление'
                       : score.score >= 60
-                        ? '🟡 Можно лучше'
-                        : '🔴 Требует внимания'}
+                        ? 'Можно лучше'
+                        : 'Требует внимания'}
                   </div>
                   <div style={{ fontSize: 11, color: colors.textSubtle, marginTop: 2 }}>за выбранный период</div>
                 </div>
@@ -1738,7 +1740,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         {/* Цели */}
         <section style={{ ...glassCard, marginBottom: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <b>🎯 Цели сна</b>
+            <b>Цели сна</b>
             <button style={chip} onClick={() => setShowGoals(!showGoals)}>
               {showGoals ? 'Скрыть' : 'Настроить'}
             </button>
@@ -1797,7 +1799,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         {sortedPoints.length > 0 && (
           <section id="sleep-chart" style={{ ...glassCard, marginBottom: 12, background: 'rgba(20,20,26,0.9)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <b>📈 Часы и качество</b>
+              <b>Часы и качество</b>
               <small style={{ color: colors.textSubtle }}>{sortedPoints.length} дней</small>
             </div>
             <svg ref={svgRef} viewBox={`0 0 ${G.w} ${G.h}`} width="100%" aria-label="График часов сна и качества">
@@ -1937,7 +1939,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         {/* Недели */}
         {weeks.length > 0 && (
           <section style={{ ...glassCard, marginBottom: 12 }}>
-            <b style={{ display: 'block', marginBottom: 12, fontSize: 14 }}>📅 Средние по неделям</b>
+            <b style={{ display: 'block', marginBottom: 12, fontSize: 14 }}>Средние по неделям</b>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               {weeks.slice(-8).map((w) => {
                 const ok = w.mean >= goals.targetHours;
@@ -2000,7 +2002,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         {calendar.some((c) => c.hours !== null) && (
           <section id="sleep-calendar" style={{ ...glassCard, marginBottom: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <b style={{ fontSize: 14 }}>🗓 Календарь сна (60 дней)</b>
+              <b style={{ fontSize: 14 }}>Календарь сна (60 дней)</b>
               <div style={{ display: 'flex', gap: 6, fontSize: 11, color: colors.textSubtle, alignItems: 'center' }}>
                 <span>нет</span>
                 {(['bad', 'low', 'good', 'great', 'high'] as const).map((l) => (
@@ -2076,7 +2078,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         <section id="sleep-trends" style={{ ...glassCard, marginBottom: 12 }}>
           {trends.some((t) => t.thisWeek !== null && t.lastWeek !== null) ? (
             <>
-              <b style={{ display: 'block', marginBottom: 12, fontSize: 14 }}>📊 Эта неделя vs прошлая</b>
+              <b style={{ display: 'block', marginBottom: 12, fontSize: 14 }}>Эта неделя vs прошлая</b>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 10 }}>
                 {trends.map((t) => {
                   const changed = t.delta !== null && Math.abs(t.delta) >= 0.05;
@@ -2127,7 +2129,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
             </>
           ) : (
             <div style={{ color: colors.textMuted, fontSize: 12 }}>
-              📊 Тренды появятся при наличии записей за 2 недели: сравнение текущей и прошлой недели по часам, качеству,
+              Тренды появятся при наличии записей за 2 недели: сравнение текущей и прошлой недели по часам, качеству,
               латентности и пробуждениям.
             </div>
           )}
@@ -2136,7 +2138,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         {/* По дням недели */}
         {weekdayHasData && (
           <section style={{ ...glassCard, marginBottom: 12 }}>
-            <b style={{ display: 'block', marginBottom: 12, fontSize: 14 }}>🗓 По дням недели</b>
+            <b style={{ display: 'block', marginBottom: 12, fontSize: 14 }}>По дням недели</b>
             <div className="sl-weekdays" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 7 }}>
               {weekdayAvg.map((d) => (
                 <div
@@ -2237,7 +2239,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         {/* Сравнение недель */}
         {comparison.thisWeek && comparison.lastWeek && (
           <section style={{ ...glassCard, marginBottom: 12 }}>
-            📆 Неделя: <b style={{ color: '#a78bfa' }}>{comparison.thisWeek.mean.toFixed(1)} ч</b> vs{' '}
+            Неделя: <b style={{ color: '#a78bfa' }}>{comparison.thisWeek.mean.toFixed(1)} ч</b> vs{' '}
             {comparison.lastWeek.mean.toFixed(1)} ч ранее (
             {comparison.delta !== null && comparison.delta >= 0 ? '+' : ''}
             {comparison.delta?.toFixed(1)} ч)
@@ -2248,7 +2250,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         <section id="sleep-insights" style={{ ...glassCard, marginBottom: 12 }}>
           {(hygiene.length || recommendations.length || ped.length) > 0 ? (
             <>
-              <b style={{ display: 'block', marginBottom: 10, fontSize: 14 }}>🧠 Инсайты и рекомендации</b>
+              <b style={{ display: 'block', marginBottom: 10, fontSize: 14 }}>Инсайты и рекомендации</b>
               {hygiene.length > 0 && (
                 <>
                   <div
@@ -2268,7 +2270,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                       key={`h${i}`}
                       style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '4px 0', fontSize: 13 }}
                     >
-                      <span>💡</span>
+                      <NativeIcon name="info" size={14} />
                       <span style={{ color: colors.text }}>{x}</span>
                     </div>
                   ))}
@@ -2293,7 +2295,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                       key={`r${i}`}
                       style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '4px 0', fontSize: 13 }}
                     >
-                      <span>🔗</span>
+                      <NativeIcon name="share" size={14} />
                       <span style={{ color: colors.text }}>{x}</span>
                     </div>
                   ))}
@@ -2325,7 +2327,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                         color: '#fbbf24',
                       }}
                     >
-                      <span>💊</span>
+                      <NativeIcon name="pill" size={14} />
                       <span>
                         {x.substance}: качество {x.avgQualityChange >= 0 ? '+' : ''}
                         {x.avgQualityChange}, латентность {x.avgLatencyChange >= 0 ? '+' : ''}
@@ -2343,8 +2345,8 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
             </>
           ) : (
             <div style={{ color: colors.textMuted, fontSize: 12 }}>
-              🧠 Инсайты появятся с данными: заполняйте качество, засыпание, стресс и факторы (кофеин, алкоголь, экран)
-              — алгоритм найдёт корреляции с тренировками и добавками.
+              Инсайты появятся с данными: заполняйте качество, засыпание, стресс и факторы (кофеин, алкоголь, экран) —
+              алгоритм найдёт корреляции с тренировками и добавками.
             </div>
           )}
         </section>
@@ -2352,7 +2354,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         {/* Аномалии */}
         {anomalies.length > 0 && (
           <section style={{ ...glassCard, marginBottom: 12, borderColor: 'rgba(239,68,68,0.4)', color: '#fca5a5' }}>
-            <b>⚠️ Аномалии ({anomalies.length})</b>
+            <b>Аномалии ({anomalies.length})</b>
             {anomalies.slice(0, 5).map((a, i) => (
               <div key={i} style={{ marginTop: 4, fontSize: 13 }}>
                 {a.date}: {a.message}
@@ -2468,16 +2470,16 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                       <button
                         style={{ ...btnBase, minHeight: 44, minWidth: 44, padding: '10px 12px' }}
                         onClick={() => openSleepForm(r, true)}
-                        aria-label="Редактировать запись"
+                        aria-label={pick(locale, 'Редактировать запись', 'Edit entry')}
                       >
-                        ✏️
+                        <NativeIcon name="edit" size={14} />
                       </button>{' '}
                       <button
                         style={{ ...btnBase, minHeight: 44, minWidth: 44, padding: '10px 12px', color: '#f87171' }}
                         onClick={() => removeRow(r)}
-                        aria-label="Удалить запись"
+                        aria-label={pick(locale, 'Удалить запись', 'Delete entry')}
                       >
-                        🗑
+                        <NativeIcon name="trash" size={14} />
                       </button>
                     </td>
                   </tr>
@@ -2518,20 +2520,24 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 }}
               >
                 <span style={{ fontWeight: 700, color: ACCENT }}>{r.date}</span>
-                <span style={{ fontWeight: 800 }}>💤 {r.hours} ч</span>
+                <span style={{ fontWeight: 800 }}>{r.hours} ч</span>
                 <span
                   style={{
                     color: r.quality >= 4 ? colors.primary : r.quality >= 3 ? '#fbbf24' : '#f87171',
                     fontWeight: 700,
                   }}
                 >
-                  ⭐ {r.quality}/5
+                  {r.quality}/5
                 </span>
                 <span style={{ color: colors.textMuted }}>
-                  🛌 {r.bedtime}–{r.wakeTime}
+                  {r.bedtime}–{r.wakeTime}
                 </span>
-                {r.latency !== undefined && <span style={{ color: colors.textMuted }}>🕐 {r.latency} мин</span>}
-                {r.alcohol && <span style={{ color: '#f87171' }}>🍷</span>}
+                {r.latency !== undefined && <span style={{ color: colors.textMuted }}>{r.latency} мин</span>}
+                {r.alcohol && (
+                  <span style={{ color: '#f87171', display: 'inline-flex' }} aria-label={L('Алкоголь')}>
+                    <NativeIcon name="alertTriangle" size={12} />
+                  </span>
+                )}
                 {r.notes && <span style={{ color: colors.textSubtle, fontSize: 12 }}>{r.notes}</span>}
               </div>
             ))}
@@ -2540,7 +2546,9 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
 
         {!rows.length && (
           <div style={{ ...glassCard, textAlign: 'center', padding: '36px 16px', marginTop: 12 }}>
-            <div style={{ fontSize: 44 }}>🌙</div>
+            <div style={{ lineHeight: 1 }}>
+              <NativeIcon name="moon" size={44} />
+            </div>
             <div style={{ fontSize: 17, fontWeight: 800, marginTop: 8 }}>Дневник сна пуст</div>
             <div style={{ fontSize: 13, color: colors.textMuted, marginTop: 4, maxWidth: 380, margin: '6px auto' }}>
               Записывайте часы, качество и факторы сна — приложение покажет тренды, корреляции с тренировками и
@@ -2550,11 +2558,13 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
               + Добавить первую запись
             </button>
             <div style={{ display: 'grid', gap: 8, maxWidth: 420, margin: '18px auto 0', textAlign: 'left' }}>
-              {[
-                ['✏️', 'Запись за 30 секунд', 'часы, качество звёздами, режим, факторы, стресс'],
-                ['📈', 'Аналитика сна', 'сводный балл, хитмап, тренды, корреляции с тренировками'],
-                ['💊', 'Связь с курсом', 'влияние добавок на качество и засыпание'],
-              ].map(([icon, title, sub]) => (
+              {(
+                [
+                  ['edit', 'Запись за 30 секунд', 'часы, качество звёздами, режим, факторы, стресс'],
+                  ['chart', 'Аналитика сна', 'сводный балл, хитмап, тренды, корреляции с тренировками'],
+                  ['pill', 'Связь с курсом', 'влияние добавок на качество и засыпание'],
+                ] as const
+              ).map(([icon, title, sub]) => (
                 <div
                   key={title as string}
                   style={{
@@ -2567,7 +2577,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                     border: `1px solid ${colors.border}`,
                   }}
                 >
-                  <span style={{ fontSize: 20 }}>{icon}</span>
+                  <NativeIcon name={icon} size={20} />
                   <span>
                     <b style={{ fontSize: 13, display: 'block' }}>{title}</b>
                     <span style={{ fontSize: 12, color: colors.textSubtle }}>{sub}</span>

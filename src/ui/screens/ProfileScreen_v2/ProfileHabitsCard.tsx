@@ -173,7 +173,7 @@ export const ProfileHabitsCard: React.FC = () => {
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>{L('🔥 Привычки дня')}</div>
+          <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>{L('Привычки дня')}</div>
           <div data-habits="summary" style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 2 }}>
             {pick(
               locale,
@@ -371,14 +371,16 @@ export const ProfileHabitsCard: React.FC = () => {
                   {doneToday ? '✓' : '○'}
                 </button>
                 <div style={{ flex: '1 1 140px', minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)', overflowWrap: 'anywhere' }}>
+                  <div
+                    style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)', overflowWrap: 'anywhere' }}
+                  >
                     {h.name}
                   </div>
                   <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 1 }}>
                     {pick(
                       locale,
-                      `${CATEGORY_LABELS[h.category]}${h.target ? ` · ${h.target}` : ''} · 🔥 ${h.streak} · рек. ${h.bestStreak} · ${h.completionRate}% за 30д`,
-                      `${L(CATEGORY_LABELS[h.category])}${h.target ? ` · ${h.target}` : ''} · 🔥 ${h.streak} · best ${h.bestStreak} · ${h.completionRate}% in 30d`,
+                      `${CATEGORY_LABELS[h.category]}${h.target ? ` · ${h.target}` : ''} · ${h.streak} · рек. ${h.bestStreak} · ${h.completionRate}% за 30д`,
+                      `${L(CATEGORY_LABELS[h.category])}${h.target ? ` · ${h.target}` : ''} · ${h.streak} · best ${h.bestStreak} · ${h.completionRate}% in 30d`,
                     )}
                   </div>
                   <div
@@ -394,7 +396,9 @@ export const ProfileHabitsCard: React.FC = () => {
                           width: 7,
                           height: 7,
                           borderRadius: '50%',
-                          background: isDoneOn(h, iso) ? colors.primary : 'var(--border-strong, rgba(255,255,255,0.16))',
+                          background: isDoneOn(h, iso)
+                            ? colors.primary
+                            : 'var(--border-strong, rgba(255,255,255,0.16))',
                         }}
                       />
                     ))}

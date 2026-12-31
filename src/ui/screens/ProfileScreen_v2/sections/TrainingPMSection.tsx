@@ -236,7 +236,7 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
                       minHeight: 44,
                     }}
                   >
-                    {pick(locale, `🗑 Очистить группу «${cat.label}»`, `🗑 Clear group «${tr(locale, cat.label)}»`)}
+                    {pick(locale, `Очистить группу «${cat.label}»`, `Clear group «${tr(locale, cat.label)}»`)}
                   </button>
                 )}
               </div>

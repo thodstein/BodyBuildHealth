@@ -558,7 +558,7 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
               boxShadow: '0 4px 14px rgba(236,72,153,0.22)',
             }}
           >
-            🎯 Выбрать все
+            Выбрать все
           </button>
           <button
             onClick={clearAll}
@@ -574,7 +574,7 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
               fontWeight: 700,
             }}
           >
-            🧹 Сбросить
+            Сбросить
           </button>
           <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginLeft: 4 }}>
             Клик по телу — анализ зоны (одно нажатие)
@@ -674,7 +674,7 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
                       marginBottom: 5,
                     }}
                   >
-                    📊 Сводный анализ
+                    Сводный анализ
                   </div>
                   <div>
                     Последняя запись: {analysis.last ?? '—'}/10 · среднее за 30 дней: {analysis.avg30 ?? '—'}/10
@@ -682,7 +682,7 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
                   <div style={{ marginTop: 3 }}>
                     Записей с зоной: {analysis.count ?? 0}
                     {analysis.trend
-                      ? ` · динамика: ${analysis.trend === 'up' ? '📈 ухудшение' : analysis.trend === 'down' ? '📉 улучшение' : '➡️ стабильно'}`
+                      ? ` · динамика: ${analysis.trend === 'up' ? 'ухудшение' : analysis.trend === 'down' ? 'улучшение' : 'стабильно'}`
                       : ''}
                   </div>
                 </div>

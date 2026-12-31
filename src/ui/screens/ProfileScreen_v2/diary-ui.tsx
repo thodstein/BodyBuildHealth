@@ -197,9 +197,9 @@ export const formBanner = (tone: 'info' | 'warning' | 'error', children: React.R
       gap: 6,
     }}
   >
-    {tone === 'warning' && <span>⚠</span>}
-    {tone === 'error' && <span>✕</span>}
-    {tone === 'info' && <span>ℹ</span>}
+    {tone === 'warning' && <NativeIcon name="alertTriangle" size={12} />}
+    {tone === 'error' && <NativeIcon name="alertCircle" size={12} />}
+    {tone === 'info' && <NativeIcon name="info" size={12} />}
     {children}
   </div>
 );
@@ -523,7 +523,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             transition: 'all 0.15s',
           }}
         >
-          📋 {L('Открыть дневник', 'Open diary')}
+          {L('Открыть дневник', 'Open diary')}
         </button>
       </div>
     </div>
@@ -735,7 +735,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          📋 {L('Открыть', 'Open')}
+          {L('Открыть', 'Open')}
         </button>
       </div>
     </div>

@@ -130,7 +130,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
         }}
       >
         <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', marginBottom: 3, letterSpacing: '-0.1px' }}>
-          {tr(locale, '📐 Антропометрия для техники')}
+          {tr(locale, 'Антропометрия для техники')}
         </div>
         <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginBottom: 11, lineHeight: 1.45 }}>
           {tr(
@@ -264,20 +264,16 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
               return diffCm > limit
                 ? pick(
                     locale,
-                    `🦴 Длинные руки +${shown} ${lenUnit} → рекомендуем узкий хват (1.0×) + прижатые локти`,
-                    `🦴 Long arms +${shown} ${lenUnit} → narrow grip (1.0×) + tucked elbows recommended`,
+                    `Длинные руки +${shown} ${lenUnit} → рекомендуем узкий хват (1.0×) + прижатые локти`,
+                    `Long arms +${shown} ${lenUnit} → narrow grip (1.0×) + tucked elbows recommended`,
                   )
                 : diffCm < -limit
                   ? pick(
                       locale,
-                      `🦴 Короткие руки ${shown} ${lenUnit} → шире хват + разведённые локти`,
-                      `🦴 Short arms ${shown} ${lenUnit} → wider grip + flared elbows`,
+                      `Короткие руки ${shown} ${lenUnit} → шире хват + разведённые локти`,
+                      `Short arms ${shown} ${lenUnit} → wider grip + flared elbows`,
                     )
-                  : pick(
-                      locale,
-                      '🦴 Пропорциональное сложение — баланс 45–60°',
-                      '🦴 Proportional build — 45–60° balance',
-                    );
+                  : pick(locale, 'Пропорциональное сложение — баланс 45–60°', 'Proportional build — 45–60° balance');
             })()}
           </div>
         )}
@@ -286,7 +282,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
       <div style={{ height: 1, background: 'rgba(255,255,255,0.07)', margin: '14px 0' }} />
 
       <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', marginBottom: 10, letterSpacing: '-0.1px' }}>
-        {tr(locale, '📇 Контакты')}
+        {tr(locale, 'Контакты')}
       </div>
       <FieldRow cols={2}>
         <PopupValueEditor
@@ -339,7 +335,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
               letterSpacing: '-0.1px',
             }}
           >
-            {tr(locale, '📊 Композиция тела')}
+            {tr(locale, 'Композиция тела')}
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <span

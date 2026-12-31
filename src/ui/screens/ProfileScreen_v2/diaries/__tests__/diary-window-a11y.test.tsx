@@ -333,11 +333,11 @@ describe('Вложенные модалки дневников', () => {
     const onClose = vi.fn();
     render(<InjectionDiary open onClose={onClose} diaryKey="injection" goals={GOALS} onDataChange={noop} />);
     fireEvent.click(screen.getByRole('button', { name: /Расписание/ }));
-    fireEvent.click(screen.getByRole('button', { name: '➕ Добавить' }));
-    expect(screen.getByText('➕ Новый пункт расписания')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+    expect(screen.getByText('Новый пункт расписания')).toBeTruthy();
 
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(screen.queryByText('➕ Новый пункт расписания')).toBeNull();
+    expect(screen.queryByText('Новый пункт расписания')).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Дневник инъекций' })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
   });

@@ -1,6 +1,6 @@
 /**
  * en-w28-remaining.test.tsx — EN-локализация остатка волны 28:
- *  • общий shareOutcomeText (RU байт-в-байт как apk-share, EN — 💾 Saved/📤 Shared/📋 Copied/⚠ Failed);
+ *  • общий shareOutcomeText (RU байт-в-байт как apk-share, EN — Saved/Shared/Copied/Failed);
  *  • buildNotesMarkdown: RU-дефолт байт-в-байт, EN-заголовки/метаданные/вложения;
  *  • note-speech: webDictationError/nativeDictationError EN и RU-дефолт;
  *  • coach-agenda: AGENDA_SOURCES_EN / agendaSourceMeta(id, locale) и EN-подписи событий.

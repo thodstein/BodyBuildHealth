@@ -297,7 +297,7 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'met
 
   return (
     <section style={{ padding: 12, background: '#18181b', borderRadius: 10, marginBottom: 12 }}>
-      <b>📋 {pick(locale, 'По фазам', 'By phase')}</b>
+      <b>{pick(locale, 'По фазам', 'By phase')}</b>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
         {phases.map((p, i) => {
           const first = p.entries[0];
@@ -452,7 +452,7 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'met
                         border: '1px solid rgba(239,68,68,0.3)',
                       }}
                     >
-                      💉 {s}
+                      {s}
                     </span>
                   ))}
                   {p.substances.length > 5 && (

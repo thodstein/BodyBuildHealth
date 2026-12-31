@@ -477,7 +477,7 @@ export const AddBodyMeasurementsModal: React.FC<{
                   minHeight: 44,
                 }}
               >
-                {t === 'morning' ? pick(locale, '🌅 Утро', '🌅 Morning') : pick(locale, '🌙 Вечер', '🌙 Evening')}
+                {t === 'morning' ? pick(locale, 'Утро', 'Morning') : pick(locale, 'Вечер', 'Evening')}
               </button>
             ))}
           </div>
@@ -659,8 +659,8 @@ export const AddBodyMeasurementsModal: React.FC<{
           <label style={fieldLabel}>
             {pick(
               locale,
-              `📷 Фото (${draft.photos.length}/${MAX_PHOTOS}, до ${MAX_SIZE_MB}Мб каждое)`,
-              `📷 Photos (${draft.photos.length}/${MAX_PHOTOS}, up to ${MAX_SIZE_MB} MB each)`,
+              `Фото (${draft.photos.length}/${MAX_PHOTOS}, до ${MAX_SIZE_MB}Мб каждое)`,
+              `Photos (${draft.photos.length}/${MAX_PHOTOS}, up to ${MAX_SIZE_MB} MB each)`,
             )}
           </label>
           <input
@@ -870,7 +870,7 @@ export const AddWeightModal: React.FC<{
                   minHeight: 44,
                 }}
               >
-                {t === 'morning' ? pick(locale, '🌅 Утро', '🌅 Morning') : pick(locale, '🌙 Вечер', '🌙 Evening')}
+                {t === 'morning' ? pick(locale, 'Утро', 'Morning') : pick(locale, 'Вечер', 'Evening')}
               </button>
             ))}
           </div>

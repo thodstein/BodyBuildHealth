@@ -168,7 +168,7 @@ describe('WeightDiary — EN-локаль', () => {
     expect(text).toContain('Entries: 2');
     expect(text).toContain('Chart');
     expect(text).toContain('MA 7d');
-    expect(text).toContain('🌅 Morning vs 🌙 Evening');
+    expect(text).toContain('Morning vs Evening');
     expect(text).toContain('Body composition');
     expect(text).toMatch(/kg\/wk/);
 
@@ -181,8 +181,8 @@ describe('WeightDiary — EN-локаль', () => {
     const quick = screen.getByLabelText('Quick weight entry') as HTMLInputElement;
     expect(quick.placeholder).toBe('Weight, kg');
     expect(screen.getByRole('button', { name: '+ Log' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: '🌅 Morning' }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('radio', { name: '🌙 Evening' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Morning' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Evening' })).toBeTruthy();
 
     // Таблица: локализованные заголовки/подписи ячеек.
     const table = container.querySelector('.wd-table-wrap') as HTMLElement;
@@ -190,7 +190,7 @@ describe('WeightDiary — EN-локаль', () => {
     expect(table.querySelector('td[data-label="Weight"]')?.textContent).toContain('79.4');
     expect(table.querySelector('td[data-label="Waist"]')?.textContent).toContain('81');
     expect(table.querySelector('td[data-label="Note"]')?.textContent).toContain('after gym');
-    expect(table.querySelector('td[data-label="Time"]')?.textContent).toContain('🌙 Evening');
+    expect(table.querySelector('td[data-label="Time"]')?.textContent).toContain('Evening');
     expect(table.querySelector('td[data-label="Actions"]')?.textContent).toContain('Edit');
     expect(table.querySelector('td[data-label="Actions"]')?.textContent).toContain('Delete');
 
@@ -204,15 +204,15 @@ describe('WeightDiary — EN-локаль', () => {
 
     // Меню экспорта: EN-подписи (в т.ч. честные HTML/PDF-формулировки).
     fireEvent.click(screen.getByRole('button', { name: '••• More' }));
-    expect(screen.getByRole('menuitem', { name: '📤 Import CSV' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: '🖨 Print / HTML (PDF via print)' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: '📄 HTML: all diaries (PDF via print)' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: '🖼 Reset photos' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: '📋 From profile' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: '💾 To profile' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: '🗑 Clear diary' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Import CSV' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Print / HTML (PDF via print)' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'HTML: all diaries (PDF via print)' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Reset photos' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'From profile' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'To profile' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Clear diary' })).toBeTruthy();
     // Архив пуст — EN пустое состояние.
-    fireEvent.click(screen.getByRole('menuitem', { name: '🗄 Archive' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
     expect(screen.getByText('Archive is empty — entries older than 365 days appear here')).toBeTruthy();
 
     expect(text).not.toMatch(CYRILLIC);
@@ -234,12 +234,12 @@ describe('WeightDiary — EN-локаль', () => {
     renderDiary();
     await waitFor(() => expect(document.querySelector('td[data-label="Date"]')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: '••• More' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: '🗑 Clear diary' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Clear diary' }));
     const dialog = await screen.findByRole('dialog', { name: /Clear diary/ });
     expect(within(dialog).getByText(/All weight and measurement entries will be deleted/)).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
-    await waitFor(() => expect(toasts.some((t) => t.message === '🗑 Diary cleared')).toBe(true));
+    await waitFor(() => expect(toasts.some((t) => t.message === 'Diary cleared')).toBe(true));
   });
 
   it('imperial: lb/in, конвертация wave26 цела, канон кг/см при сохранении', async () => {
@@ -273,7 +273,7 @@ describe('WeightDiary — EN-локаль', () => {
       const log = JSON.parse(localStorage.getItem('he_weight_log') || '[]');
       expect(log.find((e: any) => e.date === todayIso()).weight).toBe(82);
     });
-    await waitFor(() => expect(toasts.some((t) => t.message === '✅ Weight logged (morning)')).toBe(true));
+    await waitFor(() => expect(toasts.some((t) => t.message === 'Weight logged (morning)')).toBe(true));
 
     // Цель в lb (154.3 lb → 70 кг) сохраняется в канон кг.
     fireEvent.focus(goalInput);

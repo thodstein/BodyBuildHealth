@@ -274,7 +274,7 @@ const ZoneMap: React.FC<{
 
   return (
     <div style={{ ...card, marginBottom: 12 }}>
-      <h3 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 800, letterSpacing: '-0.2px' }}>🗺 Карта зон</h3>
+      <h3 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 800, letterSpacing: '-0.2px' }}>Карта зон</h3>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {INJECTION_ZONES.map((zone) => {
           const days = zoneDays.get(zone.id) ?? 999;
@@ -304,14 +304,18 @@ const ZoneMap: React.FC<{
               }}
               title={
                 missed
-                  ? `⏭ Пропущена по расписанию (${zone.label}) — запланированная инъекция не внесена`
+                  ? `Пропущена по расписанию (${zone.label}) — запланированная инъекция не внесена`
                   : days >= 999
                     ? 'Не использовалась'
                     : `Последняя: ${days} дн. назад`
               }
             >
               {zone.label}
-              {missed && <span style={{ marginLeft: 5, opacity: 0.9 }}>⏭</span>}
+              {missed && (
+                <span style={{ marginLeft: 5, opacity: 0.9, display: 'inline-flex' }}>
+                  <NativeIcon name="alertTriangle" size={11} />
+                </span>
+              )}
               <span style={{ marginLeft: 5, opacity: 0.7 }}>{days >= 999 ? '—' : `${days}д`}</span>
             </button>
           );
@@ -377,7 +381,7 @@ const ZoneMap: React.FC<{
           ≥14д
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <span style={{ width: 12, height: 12, borderRadius: 4, border: '2px dashed #fca5a5' }} /> ⏭ пропущена по
+          <span style={{ width: 12, height: 12, borderRadius: 4, border: '2px dashed #fca5a5' }} /> пропущена по
           расписанию
         </span>
       </div>
@@ -519,7 +523,7 @@ const InjectionEditor: React.FC<{
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h2 style={{ margin: 0, fontSize: 19 }}>💉 {editing ? L('Редактировать инъекцию') : L('Новая инъекция')}</h2>
+          <h2 style={{ margin: 0, fontSize: 19 }}>{editing ? L('Редактировать инъекцию') : L('Новая инъекция')}</h2>
           <button style={button} onClick={onClose} aria-label={L('Закрыть')}>
             ✕
           </button>
@@ -563,7 +567,7 @@ const InjectionEditor: React.FC<{
               const over = draft.volumeMl > advice.maxVolumeMl;
               return (
                 <small style={{ display: 'block', marginTop: 3, color: over ? '#fca5a5' : colors.textMuted }}>
-                  💡 {over ? '⚠ ' : ''}
+                  <NativeIcon name={over ? 'alertTriangle' : 'info'} size={12} />{' '}
                   {pick(
                     locale,
                     `Макс. объём зоны: ${advice.maxVolumeMl} мл · игла ${advice.needleGauge} × ${advice.needleLength} · ${advice.angle}`,
@@ -651,10 +655,10 @@ const InjectionEditor: React.FC<{
         >
           {(
             [
-              ['redness', '🔴 Покраснение'],
-              ['lump', '🟤 Уплотнение'],
-              ['bruise', '🟣 Гематома'],
-              ['fever', '🌡 Температура'],
+              ['redness', 'Покраснение'],
+              ['lump', 'Уплотнение'],
+              ['bruise', 'Гематома'],
+              ['fever', 'Температура'],
             ] as const
           ).map(([key, text]) => (
             <BoolChip key={key} checked={!!draft[key]} onChange={(v) => set(key, v)} label={L(text)} color={ACCENT} />
@@ -676,7 +680,7 @@ const InjectionEditor: React.FC<{
             }}
           >
             {compatIssues.slice(0, 2).map((issue) => (
-              <div key={issue}>⚠ {issue}</div>
+              <div key={issue}>{issue}</div>
             ))}
           </div>
         )}
@@ -713,7 +717,7 @@ const InjectionEditor: React.FC<{
                   : undefined
               }
             >
-              {L('➕ Сохранить и ещё')}
+              {L('Сохранить и ещё')}
             </button>
           )}
           <button
@@ -786,7 +790,7 @@ const ScheduleItemEditor: React.FC<{
         style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 10 }}
       >
         <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
-          {initial ? L('✎ Редактировать пункт расписания') : L('➕ Новый пункт расписания')}
+          {initial ? L('Редактировать пункт расписания') : L('Новый пункт расписания')}
         </h3>
         <button
           style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px' }}
@@ -1159,7 +1163,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   }, [page, pages]);
 
   const toastSaveFailed = () =>
-    toastStore.error('⚠ Не удалось сохранить дневник инъекций: недостаточно места на устройстве');
+    toastStore.error('Не удалось сохранить дневник инъекций: недостаточно места на устройстве');
   /** Применяет только уже подтверждённую запись (state/undo не трогаем до неё).
    *  snapshot — raw-снимок live+архива, снятый ДО любой мутации (add/update/delete/clear). */
   const commit = (next: InjectionEntry[], snapshot: InjectionUndoSnapshot) => {
@@ -1175,7 +1179,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       return false;
     }
     commit(next, snapshot);
-    toastStore.success(id ? '✏️ Инъекция обновлена' : '💉 Инъекция записана');
+    toastStore.success(id ? 'Инъекция обновлена' : 'Инъекция записана');
     return true;
   };
   const remove = (entry: InjectionEntry) => {
@@ -1193,12 +1197,12 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         return;
       }
       commit(next, snapshot);
-      toastStore.success('🗑 Запись удалена');
+      toastStore.success('Запись удалена');
     });
   };
   const clear = () => {
     if (!entries.length && !getInjectionDiaryArchived().length) {
-      toastStore.info('ℹ️ Дневник уже пуст');
+      toastStore.info('Дневник уже пуст');
       return;
     }
     void confirm({
@@ -1215,13 +1219,13 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         return;
       }
       commit(next, snapshot);
-      toastStore.success('🗑 Журнал очищен (можно отменить)');
+      toastStore.success('Журнал очищен (можно отменить)');
     });
   };
   const restore = () => {
     if (!undoSnapshot) return;
     if (!restoreInjectionSnapshot(undoSnapshot)) {
-      toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+      toastStore.error('Не удалось отменить изменение: недостаточно места на устройстве');
       return;
     }
     setEntries(getInjectionDiary());
@@ -1277,10 +1281,10 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         saveTextFileApk(`injection-diary-${todayLocalStr()}.csv`, csv, 'text/csv;charset=utf-8'),
       )
       .then((r) => {
-        if (r === 'failed') toastStore.error('⚠ CSV не сохранён');
-        else toastStore.success('📥 CSV сохранён');
+        if (r === 'failed') toastStore.error('CSV не сохранён');
+        else toastStore.success('CSV сохранён');
       })
-      .catch(() => toastStore.error('⚠ CSV не сохранён'));
+      .catch(() => toastStore.error('CSV не сохранён'));
   };
   const print = () => {
     const liveCount = entries.length;
@@ -1295,11 +1299,11 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
     void import('../../../../../core/apk-share')
       .then(({ printHtmlApk }) => printHtmlApk(html, `injection-diary-${todayLocalStr()}.html`))
       .then((r) => {
-        if (r === 'failed') toastStore.error('⚠ Печать недоступна');
-        else if (isNativeApp()) toastStore.success('💾 HTML-отчёт сохранён');
-        else toastStore.success('🖨 Отчёт открыт для печати');
+        if (r === 'failed') toastStore.error('Печать недоступна');
+        else if (isNativeApp()) toastStore.success('HTML-отчёт сохранён');
+        else toastStore.success('Отчёт открыт для печати');
       })
-      .catch(() => toastStore.error('⚠ Печать недоступна'));
+      .catch(() => toastStore.error('Печать недоступна'));
   };
   const exportChart = (png = false) => {
     const svg = chartRef.current;
@@ -1312,10 +1316,10 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
           saveTextFileApk(`injection-pain-${todayLocalStr()}.svg`, data, 'image/svg+xml;charset=utf-8'),
         )
         .then((r) => {
-          if (r === 'failed') toastStore.error('⚠ График SVG не сохранён');
-          else toastStore.success('📈 График SVG сохранён');
+          if (r === 'failed') toastStore.error('График SVG не сохранён');
+          else toastStore.success('График SVG сохранён');
         })
-        .catch(() => toastStore.error('⚠ График SVG не сохранён'));
+        .catch(() => toastStore.error('График SVG не сохранён'));
       return;
     }
     const url = URL.createObjectURL(new Blob([data], { type: 'image/svg+xml' }));
@@ -1331,10 +1335,10 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         void import('../../../../../core/apk-share')
           .then(({ saveBlobApk }) => saveBlobApk(`injection-pain-${todayLocalStr()}.png`, pngBlob))
           .then((r) => {
-            if (r === 'failed') toastStore.error('⚠ График PNG не сохранён');
-            else toastStore.success('🖼 График PNG сохранён');
+            if (r === 'failed') toastStore.error('График PNG не сохранён');
+            else toastStore.success('График PNG сохранён');
           })
-          .catch(() => toastStore.error('⚠ График PNG не сохранён'));
+          .catch(() => toastStore.error('График PNG не сохранён'));
       }, 'image/png');
     };
     image.onerror = () => URL.revokeObjectURL(url);
@@ -1421,12 +1425,12 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         undoActive={!!undoSnapshot}
         onUndo={restore}
         exportActions={[
-          { label: '📥 CSV-файл', onClick: exportCsv },
-          { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: print },
-          { label: '📈 График SVG', onClick: exportChart },
-          { label: '🖼 График PNG', onClick: () => exportChart(true) },
-          { label: '🗄 Архив', onClick: () => setShowArchive((v) => !v), expanded: showArchive },
-          { label: '🗑 Очистить дневник', onClick: clear, danger: true },
+          { label: 'CSV-файл', onClick: exportCsv },
+          { label: isNativeApp() ? 'Печать / HTML' : 'Печать / PDF', onClick: print },
+          { label: 'График SVG', onClick: exportChart },
+          { label: 'График PNG', onClick: () => exportChart(true) },
+          { label: 'Архив', onClick: () => setShowArchive((v) => !v), expanded: showArchive },
+          { label: 'Очистить дневник', onClick: clear, danger: true },
         ]}
       />
       <main style={{ ...pageMain, maxWidth: 1180, paddingBottom: 72 }}>
@@ -1441,7 +1445,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
               <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
-                {pick(locale, '🗄 Архив инъекций', '🗄 Injection archive')}
+                {pick(locale, 'Архив инъекций', 'Injection archive')}
               </h3>
               <span style={{ fontSize: 12, color: colors.textMuted }}>
                 {pick(
@@ -1529,12 +1533,12 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
               onClick={() => setMode(value)}
             >
               {value === 'journal'
-                ? L('📋 Журнал')
+                ? L('Журнал')
                 : value === 'stats'
-                  ? L('📊 Статистика')
+                  ? L('Статистика')
                   : value === 'chart'
-                    ? L('📈 График боли / PIP')
-                    : L('📅 Расписание')}
+                    ? L('График боли / PIP')
+                    : L('Расписание')}
             </button>
           ))}
         </div>
@@ -1550,7 +1554,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 18 }}>⚠️</span>
+              <NativeIcon name="alertTriangle" size={18} />
               <div style={{ flex: 1, minWidth: 180 }}>
                 <strong style={{ color: anomalies.some((a) => a.severity === 'danger') ? '#fca5a5' : '#fcd34d' }}>
                   {anomalies.filter((a) => a.severity === 'danger').length > 0
@@ -1575,7 +1579,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                 style={{ ...button, fontSize: 12.5, padding: '10px 14px', minHeight: 44 }}
                 onClick={() => setMode('stats')}
               >
-                {L('📊 Детали')}
+                {L('Детали')}
               </button>
             </div>
           </div>
@@ -1789,7 +1793,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                             `Edit entry from ${entry.date}`,
                           )}
                         >
-                          ✎
+                          <NativeIcon name="edit" size={15} />
                         </button>{' '}
                         <button
                           style={{ ...dangerButton, minHeight: 44, minWidth: 44, padding: '8px 10px' }}
@@ -1800,7 +1804,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                             `Delete entry from ${entry.date}`,
                           )}
                         >
-                          🗑
+                          <NativeIcon name="trash" size={15} />
                         </button>
                       </td>
                     </tr>
@@ -1835,7 +1839,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
           <>
             <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 12 }}>
               <div style={card}>
-                <h3 style={{ margin: '0 0 8px' }}>{L('📍 По зонам')}</h3>
+                <h3 style={{ margin: '0 0 8px' }}>{L('По зонам')}</h3>
                 {stats.zoneStats.map((item) => (
                   <div
                     key={item.zone}
@@ -1864,7 +1868,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                 {!stats.zoneStats.length && <span style={{ color: colors.textMuted }}>{L('Нет данных')}</span>}
               </div>
               <div style={card}>
-                <h3 style={{ margin: '0 0 8px' }}>{L('🧪 По веществам')}</h3>
+                <h3 style={{ margin: '0 0 8px' }}>{L('По веществам')}</h3>
                 {stats.substanceStats.map((item) => (
                   <div
                     key={item.substance}
@@ -1889,7 +1893,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             </section>
             {stats.last7 && (
               <div style={{ ...card, marginTop: 12, background: 'rgba(59,130,246,.07)' }}>
-                <b style={{ color: colors.blue }}>{L('📊 Последние 7 дней')}</b>
+                <b style={{ color: colors.blue }}>{L('Последние 7 дней')}</b>
                 <div style={{ marginTop: 5, color: colors.textMuted }}>
                   {ruCount(stats.last7.count, RU_INJECTIONS)} · средняя боль {stats.last7.avgPain} · средний PIP{' '}
                   {stats.last7.avgPip}
@@ -1898,7 +1902,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             )}
             <div style={{ ...card, marginTop: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0 }}>{L('💊 Суммарные дозы')}</h3>
+                <h3 style={{ margin: 0 }}>{L('Суммарные дозы')}</h3>
                 <CardioSelectSheet
                   ariaLabel={pick(locale, 'Период суммарных доз', 'Total doses period')}
                   value={String(doseRangeDays)}
@@ -1944,7 +1948,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             {trend && (
               <div style={{ ...card, marginTop: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <h3 style={{ margin: 0 }}>{L('📈 Тренд PIP')}</h3>
+                  <h3 style={{ margin: 0 }}>{L('Тренд PIP')}</h3>
                   <CardioSelectSheet
                     ariaLabel={pick(locale, 'Период тренда PIP', 'PIP trend period')}
                     value={String(trendDays)}
@@ -1990,7 +1994,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             )}
             {zoneTechniqueMatrix.length > 0 && (
               <div style={{ ...card, marginTop: 12 }}>
-                <h3 style={{ margin: '0 0 8px' }}>🔬 PIP по зонам и техникам</h3>
+                <h3 style={{ margin: '0 0 8px' }}>PIP по зонам и техникам</h3>
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead>
@@ -2066,7 +2070,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             )}
             <section style={{ ...card, marginTop: 12 }}>
               <h3 style={{ margin: '0 0 10px', fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
-                🚨 Осложнения и аномалии ({anomalies.length})
+                Осложнения и аномалии ({anomalies.length})
               </h3>
               {anomalies.length ? (
                 anomalies.slice(0, 20).map((item, index) => (
@@ -2083,7 +2087,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                       color: item.severity === 'danger' ? '#fecaca' : '#fde68a',
                     }}
                   >
-                    ⚠ <b style={{ fontVariantNumeric: 'tabular-nums' }}>{item.date}</b> · {item.message}{' '}
+                    <b style={{ fontVariantNumeric: 'tabular-nums' }}>{item.date}</b> · {item.message}{' '}
                     <small style={{ color: 'rgba(255,255,255,0.5)' }}>({item.category})</small>
                   </div>
                 ))
@@ -2092,7 +2096,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
               )}
             </section>
             <section style={{ ...card, marginTop: 12 }}>
-              <h3 style={{ margin: '0 0 8px' }}>🔄 Предупреждения ротации</h3>
+              <h3 style={{ margin: '0 0 8px' }}>Предупреждения ротации</h3>
               {rotations.length ? (
                 rotations.map((item) => (
                   <div
@@ -2103,7 +2107,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                       margin: '6px 0',
                     }}
                   >
-                    ⚠ {zoneLabel(item.zone)} · {ruCount(item.daysSince, RU_DAYS)} · последняя {item.lastDate}
+                    {zoneLabel(item.zone)} · {ruCount(item.daysSince, RU_DAYS)} · последняя {item.lastDate}
                   </div>
                 ))
               ) : (
@@ -2116,7 +2120,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         {mode === 'chart' && (
           <section style={card}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <h3 style={{ margin: 0 }}>📈 Динамика боли и PIP</h3>
+              <h3 style={{ margin: 0 }}>Динамика боли и PIP</h3>
               <div>
                 <button
                   style={{
@@ -2232,17 +2236,17 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                 marginBottom: 10,
               }}
             >
-              <h3 style={{ margin: 0 }}>📅 Расписание инъекций</h3>
+              <h3 style={{ margin: 0 }}>Расписание инъекций</h3>
               <button
                 style={{ ...button, background: colors.primaryDim, color: colors.primary }}
                 onClick={() => setScheduleEditor({ open: true })}
               >
-                ➕ Добавить
+                Добавить
               </button>
             </div>
             {schedule.length === 0 && (
               <div style={{ textAlign: 'center', padding: 32, color: colors.textMuted }}>
-                Расписание пусто. Нажмите «➕ Добавить», чтобы создать план инъекций.
+                Расписание пусто. Нажмите «Добавить», чтобы создать план инъекций.
               </div>
             )}
             {dueToday.length > 0 && (
@@ -2259,7 +2263,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                   border: '1px solid rgba(245,158,11,0.3)',
                 }}
               >
-                <span style={{ fontSize: 15 }}>📌</span>
+                <NativeIcon name="pin" size={15} />
                 <div style={{ flex: 1, minWidth: 160, fontSize: 12.5 }}>
                   <b style={{ color: '#fbbf24' }}>Сегодня по плану:</b>{' '}
                   {dueToday.map((s) => `${s.substance} ${s.dose}`).join(' · ')}
@@ -2297,7 +2301,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                     setEditor({ open: true });
                   }}
                 >
-                  ✍ Записать
+                  Записать
                 </button>
               </div>
             )}
@@ -2313,7 +2317,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                   border: '1px solid rgba(239,68,68,0.25)',
                 }}
               >
-                ⏭ Пропущено за 7 дней: {missed.map((m) => `${m.item.substance} (${m.date})`).join(', ')}
+                Пропущено за 7 дней: {missed.map((m) => `${m.item.substance} (${m.date})`).join(', ')}
               </div>
             )}
             {adherence.length > 0 && (
@@ -2389,9 +2393,9 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                       <button
                         style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px' }}
                         onClick={() => setScheduleEditor({ open: true, item: row.item })}
-                        aria-label="Редактировать пункт расписания"
+                        aria-label={pick(locale, 'Редактировать пункт расписания', 'Edit schedule item')}
                       >
-                        ✎
+                        <NativeIcon name="edit" size={15} />
                       </button>
                       <button
                         style={{
@@ -2417,12 +2421,12 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                               return;
                             }
                             setSchedule(next);
-                            toastStore.success('🗑 Пункт расписания удалён');
+                            toastStore.success('Пункт расписания удалён');
                           });
                         }}
-                        aria-label="Удалить пункт расписания"
+                        aria-label={pick(locale, 'Удалить пункт расписания', 'Delete schedule item')}
                       >
-                        🗑
+                        <NativeIcon name="trash" size={15} />
                       </button>
                     </div>
                   </div>
@@ -2446,7 +2450,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                   }
                   setSchedule(next);
                   setScheduleEditor({ open: false });
-                  toastStore.success('✅ Пункт расписания сохранён');
+                  toastStore.success('Пункт расписания сохранён');
                 }}
               />
             )}
@@ -2457,7 +2461,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
           style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 12, marginTop: 12 }}
         >
           <div style={card}>
-            <h3 style={{ margin: '0 0 8px' }}>📊 Частота за 6 недель</h3>
+            <h3 style={{ margin: '0 0 8px' }}>Частота за 6 недель</h3>
             <svg viewBox="0 0 720 190" width="100%" height="170" aria-label="Частота инъекций">
               {frequency.map((item, index) => {
                 const max = Math.max(1, ...frequency.map((value) => value.count));
@@ -2489,18 +2493,18 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             </div>
           </div>
           <div style={card}>
-            <h3 style={{ margin: '0 0 8px' }}>🛡 Состояние и риск</h3>
+            <h3 style={{ margin: '0 0 8px' }}>Состояние и риск</h3>
             <p style={{ margin: '6px 0', color: risk.riskFactors.length ? '#fca5a5' : colors.primary }}>
               {risk.recommendation}
             </p>
             {risk.riskFactors.map((factor) => (
               <div key={factor} style={{ color: colors.danger, fontSize: 12, marginTop: 5 }}>
-                ⚠ {factor}
+                {factor}
               </div>
             ))}
           </div>
           <div style={card}>
-            <h3 style={{ margin: '0 0 8px' }}>💉 Техника инъекций</h3>
+            <h3 style={{ margin: '0 0 8px' }}>Техника инъекций</h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' }}>
               <span style={{ fontSize: 12, color: colors.textMuted }}>Зона:</span>
               <CardioSelectSheet
@@ -2580,7 +2584,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 10 }}>
                 {zoneAdvice.warnings.map((w, i) => (
                   <div key={i} style={{ fontSize: 12.5, color: '#fca5a5', lineHeight: 1.5 }}>
-                    ⚠ {w}
+                    {w}
                   </div>
                 ))}
                 {zoneAdvice.tips.map((t, i) => (
@@ -2627,7 +2631,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             )}
           </div>
           <div style={card}>
-            <h3 style={{ margin: '0 0 8px' }}>💡 Рекомендации</h3>
+            <h3 style={{ margin: '0 0 8px' }}>Рекомендации</h3>
             {summary.recommendations.length === 0 ? (
               <div style={{ color: colors.textMuted }}>Нет рекомендаций</div>
             ) : (

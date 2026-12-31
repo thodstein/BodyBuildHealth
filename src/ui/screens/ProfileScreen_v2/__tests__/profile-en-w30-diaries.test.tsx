@@ -110,7 +110,7 @@ describe('ProfileDiariesTab — живое переключение RU→EN→RU
     const ruDate = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' });
     expect(textRu()).toContain('Встроенные дневники');
     expect(textRu()).toContain('Быстро добавить');
-    expect(textRu()).toContain(`📅 Сегодня · ${ruDate}`);
+    expect(textRu()).toContain(`Сегодня · ${ruDate}`);
     expect(textRu()).toContain('Заполнено 2 из 6 дневников');
     expect(textRu()).toContain('80 кг · 15.5%');
     expect(textRu()).toContain('7.5ч · 4/5');
@@ -124,13 +124,13 @@ describe('ProfileDiariesTab — живое переключение RU→EN→RU
     const textEn = container.textContent || '';
     expect(textEn).toContain('Built-in diaries');
     expect(textEn).toContain('6 diaries: sleep, blood pressure, weight & measurements, injections, health, cardio');
-    expect(textEn).toContain(`📅 Today · ${enDate}`);
+    expect(textEn).toContain(`Today · ${enDate}`);
     expect(textEn).toContain('2 of 6 diaries filled');
     expect(textEn).toContain('80 kg · 15.5%');
     expect(textEn).toContain('7.5h · 4/5');
     expect(textEn).toContain('Missing: Blood pressure, Injections, Health, Cardio');
     expect(textEn).toContain('Daily check-in');
-    expect(textEn).toContain('From diaries · 2 of 6 filled · 🔥 streak 0 days');
+    expect(textEn).toContain('From diaries · 2 of 6 filled · streak 0 days');
     expect(textEn).not.toContain('Встроенные дневники');
     expect(textEn).not.toContain('80 кг');
     expect(textEn).not.toContain('Из дневников');
@@ -173,9 +173,9 @@ describe('ProfileDiariesTab — живое переключение RU→EN→RU
 
     // Секция «Данные»: кнопки/импорт/двухшаговый сброс.
     fireEvent.click(screen.getByText('Data'));
-    expect(screen.getByRole('button', { name: '📤 Export all diaries (JSON)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Export all diaries (JSON)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Print / HTML (PDF via print)' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '📥 Import' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy();
     expect(screen.getByLabelText('Import file')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reset all' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Confirm diary reset' });
@@ -253,18 +253,18 @@ describe('ProfileDiariesTab — кросс-аналитика EN/RU', () => {
     localStorage.setItem('he_weight_log', JSON.stringify(weights));
 
     const { container } = render(<ProfileDiariesTab />);
-    expect(container.textContent).toContain('🔗 Кросс-аналитика + тренд (r≥0.4)');
+    expect(container.textContent).toContain('Кросс-аналитика + тренд (r≥0.4)');
     expect(container.textContent).toMatch(/Сон ↔ Вес: r=-?\d+\.\d{2} · n=\d+ ↘ сильная/);
     expect(container.textContent).toContain('Вес Δ -7.00 кг/нед');
     expect(container.textContent).toContain('r≥0.4 — порог умеренной связи');
 
     act(() => setLocale('en'));
     const text = container.textContent || '';
-    expect(text).toContain('🔗 Cross-analysis + trend (r≥0.4)');
+    expect(text).toContain('Cross-analysis + trend (r≥0.4)');
     expect(text).toMatch(/Sleep ↔ Weight: r=-?\d+\.\d{2} · n=\d+ ↘ strong/);
     expect(text).toContain('Weight Δ -7.00 kg/wk');
     expect(text).toContain('r≥0.4 — moderate correlation threshold');
-    expect(text).toContain('🎯 8h');
+    expect(text).toContain('8h');
     expect(text).not.toContain('Кросс-аналитика');
     expect(text).not.toContain('кг/нед');
     const chip = screen.getByText(/Sleep ↔ Weight: r=/);
@@ -280,7 +280,7 @@ describe('TodayCheckinCard — EN/RU, ошибки, сохранение и це
     const card = container.querySelector('.pf-today-checkin') as HTMLElement;
     expect(card).toBeTruthy();
     expect(card.textContent).toContain('Daily check-in');
-    expect(card.textContent).toContain('No data for today yet · 🔥 streak 0 days');
+    expect(card.textContent).toContain('No data for today yet · streak 0 days');
     expect(card.textContent).toContain('Filled today: 0 of 6');
     expect(card.textContent).toContain('Today');
     expect(card.textContent).toContain('Quick entry');
@@ -441,7 +441,7 @@ describe('TodayCheckinCard — EN/RU, ошибки, сохранение и це
     const { container } = render(<TodayCheckinCard />);
     const card = container.querySelector('.pf-today-checkin') as HTMLElement;
     expect(card.textContent).toContain('Чек-ин дня');
-    expect(card.textContent).toContain('Пока нет данных за сегодня · 🔥 серия 0 дн.');
+    expect(card.textContent).toContain('Пока нет данных за сегодня · серия 0 дн.');
     expect(card.textContent).toContain('Заполнено сегодня: 0 из 6');
     expect(card.textContent).toContain('Цель по весу не задана — укажите её в разделе «Цели» или в дневнике веса.');
     expect(within(card).getByRole('button', { name: /Синхронизировать с дневниками/ })).toBeTruthy();
@@ -487,7 +487,7 @@ describe('DiaryCard (diary-ui) — EN/RU', () => {
     expect(screen.getByRole('button', { name: 'Add entry to Weight & measurements diary' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open Weight & measurements diary' })).toBeTruthy();
     expect(screen.getByText('+ Add first entry')).toBeTruthy();
-    expect(screen.getByText('📋 Open diary')).toBeTruthy();
+    expect(screen.getByText('Open diary')).toBeTruthy();
     const add = container.querySelector('.diary-card-add') as HTMLElement;
     const open = container.querySelector('.diary-card-open') as HTMLElement;
     expect(add.style.minHeight).toBe('44px');
@@ -517,7 +517,7 @@ describe('DiaryCard (diary-ui) — EN/RU', () => {
     expect(screen.getByText('ИСТОРИЯ · ПОСЛЕДНИЕ 5')).toBeTruthy();
     expect(screen.getByText('2026-09-02')).toBeTruthy();
     expect(screen.getByText('+ Добавить')).toBeTruthy();
-    expect(screen.getByText('📋 Открыть')).toBeTruthy();
+    expect(screen.getByText('Открыть')).toBeTruthy();
 
     act(() => setLocale('en'));
     expect(container.textContent).toContain('Sleep');
@@ -527,7 +527,7 @@ describe('DiaryCard (diary-ui) — EN/RU', () => {
     expect(screen.getByText('HISTORY · LAST 5')).toBeTruthy();
     expect(screen.getByText('09/02/2026')).toBeTruthy();
     expect(screen.getByText('+ Add')).toBeTruthy();
-    expect(screen.getByText('📋 Open')).toBeTruthy();
+    expect(screen.getByText('Open')).toBeTruthy();
     expect(screen.queryByText('3 дн. назад')).toBeNull();
     expect(container.querySelector('.diary-card-add')?.textContent).toContain('+ Add');
     expect((container.querySelector('.diary-card-add') as HTMLElement).style.minHeight).toBe('44px');

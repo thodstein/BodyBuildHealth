@@ -4,6 +4,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { makeAlpha } from '../../native/accent';
+import { NativeIcon } from '../../native/NativeIcons';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { pick, tr, useLocale } from './profile-i18n';
 
@@ -1349,15 +1350,17 @@ export const PopupValueEditor: React.FC<{
                     boxShadow: `0 4px 14px ${withAlpha(c, '30')}, inset 0 1px 0 rgba(255,255,255,0.15)`,
                   }}
                 >
-                  {type === 'select'
-                    ? '✓'
-                    : type === 'number'
-                      ? '#'
-                      : type === 'date'
-                        ? '📅'
-                        : type === 'time'
-                          ? '🕒'
-                          : '✎'}
+                  {type === 'select' ? (
+                    '✓'
+                  ) : type === 'number' ? (
+                    '#'
+                  ) : type === 'date' ? (
+                    <NativeIcon name="calendar" size={18} />
+                  ) : type === 'time' ? (
+                    <NativeIcon name="clock" size={18} />
+                  ) : (
+                    <NativeIcon name="edit" size={18} />
+                  )}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 16, fontWeight: 800, color: colors.text, letterSpacing: -0.2 }}>

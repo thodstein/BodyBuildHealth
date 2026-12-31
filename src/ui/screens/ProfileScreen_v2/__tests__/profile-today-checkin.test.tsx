@@ -79,7 +79,7 @@ describe('TodayCheckinCard — честное пустое состояние', 
     expect(within(card).getByText('Чек-ин дня')).toBeTruthy();
     expect(text).toContain('Пока нет данных за сегодня');
     expect(text).toContain('Заполнено сегодня: 0 из 6');
-    expect(text).toContain('🔥 серия 0 дн.');
+    expect(text).toContain('серия 0 дн.');
     expect(card.querySelector('[data-stat="streak"]')?.textContent).toContain('0 дн.');
     expect(card.querySelector('[data-stat="total-days"]')?.textContent).toContain('0');
     expect(card.querySelector('[data-stat="lowest-weight"]')?.textContent).toContain('—');

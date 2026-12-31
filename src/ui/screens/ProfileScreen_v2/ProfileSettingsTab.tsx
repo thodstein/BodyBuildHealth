@@ -891,10 +891,10 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
               }
               if (notifyFailed) {
                 toastStore.warning(
-                  '✅ Профиль импортирован, но старые напоминания отключить не удалось — приложение перезапустится.',
+                  'Профиль импортирован, но старые напоминания отключить не удалось — приложение перезапустится.',
                 );
               } else {
-                toastStore.success('✅ Профиль импортирован — приложение перезапустится.');
+                toastStore.success('Профиль импортирован — приложение перезапустится.');
               }
               try {
                 window.location.reload();
@@ -1098,10 +1098,10 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
               }
               if (notifyFailed) {
                 toastStore.warning(
-                  '✅ Данные восстановлены, но старые напоминания снять не удалось — приложение перезапустится.',
+                  'Данные восстановлены, но старые напоминания снять не удалось — приложение перезапустится.',
                 );
               } else {
-                toastStore.success('✅ Данные восстановлены — приложение перезапустится.');
+                toastStore.success('Данные восстановлены — приложение перезапустится.');
               }
               try {
                 window.location.reload();
@@ -1251,7 +1251,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       if (failures.length > 0) {
         toastStore.warning(`Дневники очищены не полностью: ${failures.join('; ')}`);
       } else {
-        toastStore.success('✅ Дневники, черновики и фото веса очищены, напоминания отключены');
+        toastStore.success('Дневники, черновики и фото веса очищены, напоминания отключены');
       }
     } catch (e) {
       toastStore.error('Ошибка: ' + (e as Error).message);
@@ -1606,7 +1606,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             onClick={() => {
               try {
                 clearSnapshots();
-                toastStore.success('✅ Снимки истории очищены');
+                toastStore.success('Снимки истории очищены');
               } catch (e) {
                 toastStore.error('Ошибка: ' + (e as Error).message);
               }

@@ -1,5 +1,5 @@
 /**
- * ProfileReportsTab — вкладка «📊 Отчёты» Профиля (открывается из hero-карточки «Отчёты»).
+ * ProfileReportsTab — вкладка «Отчёты» Профиля (открывается из hero-карточки «Отчёты»).
  * Подвкладки:
  *  - «Комплексный отчёт» — сводный отчёт для врача/тренера (ReportsScreen).
  *  - «Отчёты по блокам» — быстрые переходы к страницам отчётов модулей приложения
@@ -1012,7 +1012,7 @@ export const ProfileReportsTab: React.FC<{
                 border: '1px dashed rgba(255,255,255,0.14)',
               }}
             >
-              {L('📭 Архив отчётов пуст.')}
+              {L('Архив отчётов пуст.')}
             </div>
           ) : filteredArchiveEntries.length === 0 ? (
             <div
@@ -1026,7 +1026,7 @@ export const ProfileReportsTab: React.FC<{
                 border: '1px dashed rgba(255,255,255,0.14)',
               }}
             >
-              <div>{L('🔎 Ничего не найдено по фильтру.')}</div>
+              <div>{L('Ничего не найдено по фильтру.')}</div>
               <button
                 type="button"
                 onClick={() => {
@@ -1182,7 +1182,7 @@ export const ProfileReportsTab: React.FC<{
                             }}
                           >
                             {dateLabel || L('Архивный отчёт')}
-                            {hasSnapshot ? L(' · 📄 снимок') : ''}
+                            {hasSnapshot ? L(' · снимок') : ''}
                           </div>
                         </button>
                         <button
@@ -1213,7 +1213,7 @@ export const ProfileReportsTab: React.FC<{
                             justifyContent: 'center',
                           }}
                         >
-                          <span aria-hidden="true">🗑</span>
+                          <NativeIcon name="trash" size={16} />
                         </button>
                       </div>
                     )}

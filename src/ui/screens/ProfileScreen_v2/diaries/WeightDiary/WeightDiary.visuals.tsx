@@ -160,7 +160,7 @@ export const WeightDiaryVisuals: React.FC<WeightDiaryVisualsProps> = ({
         }}
       >
         <div style={{ padding: 12, background: '#18181b', borderRadius: 10 }}>
-          <b style={{ display: 'block', marginBottom: 8 }}>🧬 {pick(locale, 'Рекомпозиция', 'Recomposition')}</b>
+          <b style={{ display: 'block', marginBottom: 8 }}>{pick(locale, 'Рекомпозиция', 'Recomposition')}</b>
           <RecompScatter points={scatter} units={units} locale={locale} />
         </div>
         <BodyDiagram measurements={measurements} units={units} locale={locale} />

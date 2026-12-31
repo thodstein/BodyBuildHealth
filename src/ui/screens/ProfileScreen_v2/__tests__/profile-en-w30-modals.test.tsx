@@ -120,7 +120,7 @@ describe('diary-modals: RU default → EN live switch', () => {
     expect(screen.getByRole('dialog').getAttribute('aria-label')).toBe('Тест');
     expect(screen.getByLabelText('Закрыть')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Отмена' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Сохранить/ }).textContent).toContain('💾 Сохранить');
+    expect(screen.getByRole('button', { name: /Сохранить/ }).textContent).toContain('Сохранить');
     expect(screen.getByText('2 дн. назад')).toBeTruthy();
     expect(screen.getByTitle('Заполнено 1/2')).toBeTruthy();
     expect(screen.getByText('✓ Сегодня')).toBeTruthy();
@@ -137,7 +137,7 @@ describe('diary-modals: RU default → EN live switch', () => {
     expect(daysAgoLabel(2, 'en')).toBe('2 d ago');
     expect(screen.getByLabelText('Close')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Save/ }).textContent).toContain('💾 Save');
+    expect(screen.getByRole('button', { name: /Save/ }).textContent).toContain('Save');
     expect(screen.getByText('2 d ago')).toBeTruthy();
     expect(screen.getByTitle('Filled 1/2')).toBeTruthy();
     expect(screen.getByText('✓ Today')).toBeTruthy();
@@ -151,7 +151,7 @@ describe('diary-modals: RU default → EN live switch', () => {
 
     expect(screen.getByRole('dialog').getAttribute('aria-label')).toBe('Быстрый ввод веса');
     expect(screen.getByRole('button', { name: 'Отмена' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Сохранить/ }).textContent).toContain('💾 Сохранить');
+    expect(screen.getByRole('button', { name: /Сохранить/ }).textContent).toContain('Сохранить');
     expect(screen.getByLabelText('Закрыть')).toBeTruthy();
 
     act(() => {
@@ -159,7 +159,7 @@ describe('diary-modals: RU default → EN live switch', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Save/ }).textContent).toContain('💾 Save');
+    expect(screen.getByRole('button', { name: /Save/ }).textContent).toContain('Save');
     expect(screen.getByLabelText('Close')).toBeTruthy();
   });
 

@@ -70,7 +70,7 @@ describe('InjectionDiary — нативные контролы и 44px', () => {
   it('в редакторе расписания тоже нет нативных select', () => {
     renderDiary();
     fireEvent.click(screen.getByRole('button', { name: /Расписание/ }));
-    fireEvent.click(screen.getByRole('button', { name: '➕ Добавить' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить' }));
     expect(document.querySelectorAll('select')).toHaveLength(0);
     expect(document.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
   });
