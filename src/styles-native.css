@@ -16537,3 +16537,66 @@ html.app-native .hub-diary .td-seg button[data-active='false'] {
   color: var(--ink, #f2f4f8) !important;
   border-color: var(--rule, rgba(255, 255, 255, 0.08)) !important;
 }
+
+/* 127.21. Волна 20 / UI-W4a: APK — hero «Питание» и рельс разделов на v2-токенах.
+ * Перекрывает легаси-правила §13/73/114/116 (стекло, uppercase-заголовок, navy). */
+html.app-native .nutrition-hero {
+  position: fixed !important;
+  inset: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  background: #090b0f !important;
+  overflow: hidden !important;
+  padding-bottom: 0 !important;
+}
+html.app-native .nutrition-hero .nutrition-hero-body {
+  padding: 16px 16px calc(var(--tabbar-clear, 110px) + 12px) !important;
+}
+html.app-native .nutrition-hero .nutrition-hero-title {
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif) !important;
+  font-size: clamp(28px, 6vw, 40px) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  text-transform: none !important;
+  color: #f8fafc !important;
+}
+html.app-native .nutrition-hero .nutrition-hero-card {
+  background: rgba(18, 21, 28, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.app-native .nutrition-hero .nutrition-hero-card:active {
+  transform: scale(0.98);
+}
+html.app-native .nutrition-hero .nutrition-hero-quick-btn {
+  background: var(--accent) !important;
+  border: 1px solid var(--accent) !important;
+  color: var(--accent-contrast, #0a1a08) !important;
+}
+html.app-native .nutrition-tabs .nutrition-tabs-head {
+  background: var(--surface-1, #12151c) !important;
+  border-bottom: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+html.app-native .nutrition-tabs .nutrition-tabs-head .nutrition-section-rail {
+  position: static !important;
+  margin: 4px 0 0 !important;
+  background: var(--surface-2, #181c25) !important;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.app-native .nutrition-tabs .nutrition-tabs-head .nutrition-section-rail .lx-rail__item {
+  min-height: 44px !important;
+  color: var(--ink, #f2f4f8) !important;
+}
+html.app-native .nutrition-tabs .nutrition-tabs-head .nutrition-section-rail .lx-rail__item[aria-selected='true'] {
+  color: var(--accent) !important;
+}

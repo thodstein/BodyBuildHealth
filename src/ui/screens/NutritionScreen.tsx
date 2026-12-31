@@ -94,6 +94,7 @@ const RecipesTabModern = lazy(() =>
   import('./NutritionScreen_parts/RecipesTabModern').then((m) => ({ default: m.RecipesTabModern })),
 );
 import { ModernHero, ModernPill, ModernSearch, modernCardBg } from './NutritionScreen_parts/nutrition-modern-kit';
+import { SegmentedRail, type SegmentedRailItem } from '../kit';
 
 const NutritionCharts = lazy(() =>
   import('./NutritionScreen_parts/NutritionCharts').then((m) => ({ default: m.NutritionCharts })),
@@ -260,6 +261,20 @@ const TAB_LABELS: Record<string, string> = {
 // «Достижения», «Квесты» были недостижимы. Все шесть входят в SECTION_TABS.all,
 // поэтому клик ставит секцию 'all'.
 const EXTRA_SECTION_TABS: ActiveTab[] = ['overview', 'progress', 'nutria', 'visualize', 'achievements', 'quests'];
+/** Четыре раздела питания (Lumen Ledger): вкладки распределены по SECTION_TABS,
+ *  «сироты» EXTRA_SECTION_TABS остаются доступны через меню и не ломают рельс. */
+const SECTION_RAIL_ITEMS: readonly SegmentedRailItem<NutritionSection>[] = [
+  { id: 'diary', label: 'Дневник', icon: 'notebook' },
+  { id: 'ration', label: 'Рацион', icon: 'bowl' },
+  { id: 'kitchen', label: 'Кухня', icon: 'bag' },
+  { id: 'analysis', label: 'Анализ', icon: 'bookOpen' },
+];
+function railSectionForTab(tab: string): NutritionSection {
+  for (const item of SECTION_RAIL_ITEMS) {
+    if ((SECTION_TABS[item.id] || []).includes(tab)) return item.id;
+  }
+  return 'all';
+}
 
 const cardBg = {
   background: 'var(--surface-1, #12161d)',
@@ -8179,73 +8194,14 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
     const todayKcal = todayEntries.reduce((s, e) => s + (e.kcal || 0), 0);
     const todayProtein = todayEntries.reduce((s, e) => s + (e.p || 0), 0);
     return (
-      <div
-        className="nutrition-hero ath-scope"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          top: 0,
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: '100dvh',
-          maxHeight: '100dvh',
-          display: 'flex',
-          flexDirection: 'column',
-          background: '#000',
-          overflow: 'hidden',
-        }}
-      >
-        <HeroImg
-          webp="/nutrition-hero.webp"
-          src="/nutrition-hero.jpg"
-          alt=""
-          style={{
-            position: 'absolute',
-            inset: 0,
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: 'center',
-          }}
-        />
-        <div
-          style={{ position: 'absolute', inset: 0, background: 'linear-gradient(transparent 40%, rgba(0,0,0,0.88))' }}
-        />
-        <div
-          style={{
-            position: 'relative',
-            zIndex: 2,
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'flex-end',
-            padding: '16px 16px calc(var(--nav-height, 76px) + max(env(safe-area-inset-bottom, 0px), 28px) + 12px)',
-          }}
-        >
-          <h1
-            className="nutrition-hero-title"
-            style={{
-              fontSize: 22,
-              fontWeight: 800,
-              color: '#fff',
-              margin: '0 0 2px',
-              textShadow: '0 2px 14px rgba(0,0,0,0.9)',
-            }}
-          >
-            Питание
-          </h1>
-          <p
-            className="nutrition-hero-sub"
-            style={{ fontSize: 11, color: '#fff', margin: '0 0 10px', textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
-          >
-            Рекомендации и составление рациона под указанные параметры
-          </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+      <div className="nutrition-hero ath-scope">
+        <HeroImg webp="/nutrition-hero.webp" src="/nutrition-hero.jpg" alt="" className="nutrition-hero-img" />
+        <div className="nutrition-hero-scrim" aria-hidden="true" />
+        <div className="nutrition-hero-body">
+          <p className="nutrition-hero-kicker">Журнал мастера · питание</p>
+          <h1 className="nutrition-hero-title nutrition-hero-heading">Питание</h1>
+          <p className="nutrition-hero-sub">Рекомендации и составление рациона под указанные параметры</p>
+          <div className="nutrition-hero-actions">
             <button
               type="button"
               className="nutrition-hero-quick-btn"
@@ -8254,31 +8210,14 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 setNutritionSection('diary');
                 setTab('diary');
               }}
-              style={{
-                minHeight: 44,
-                padding: '8px 14px',
-                borderRadius: 12,
-                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
-                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
-                color: 'var(--accent, #00e68a)',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
             >
-              ＋ Записать приём
+              <NativeIcon name="plus" size={15} />
+              <span>Записать приём</span>
             </button>
             {!isNativeApp() && (
-              <span
-                style={{
-                  fontSize: 11,
-                  color: 'rgba(255,255,255,0.88)',
-                  textShadow: '0 1px 6px rgba(0,0,0,0.85)',
-                  fontWeight: 600,
-                }}
-              >
+              <span className="nutrition-hero-today">
                 Сегодня: {Math.round(todayKcal)}/{macroTargets.kcal} ккал | Б {Math.round(todayProtein)}/
-                {macroTargets.protein}г{todayWaterMl > 0 ? ` | 💧 ${todayWaterMl} мл` : ''}
+                {macroTargets.protein}г{todayWaterMl > 0 ? ` | вода ${todayWaterMl} мл` : ''}
               </span>
             )}
           </div>
@@ -8292,7 +8231,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
               waterMl={todayWaterMl}
             />
           )}
-          <div className="nutrition-hero-cards" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="nutrition-hero-cards">
             {[
               {
                 section: 'diary' as NutritionSection,
@@ -8300,7 +8239,6 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 icon: 'notebook' as const,
                 title: 'Дневник и аналитика',
                 desc: 'Дневник, графики, отчёты',
-                color: '#22c55e',
               },
               {
                 section: 'ration' as NutritionSection,
@@ -8308,7 +8246,6 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 icon: 'bowl' as const,
                 title: 'Мой рацион',
                 desc: 'План, избранное, корзина',
-                color: '#f97316',
               },
               {
                 section: 'kitchen' as NutritionSection,
@@ -8316,7 +8253,6 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 icon: 'bag' as const,
                 title: 'Кухня',
                 desc: 'Каталог, рецепты, рестораны',
-                color: '#eab308',
               },
               {
                 section: 'analysis' as NutritionSection,
@@ -8324,11 +8260,11 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 icon: 'bookOpen' as const,
                 title: 'Знания и анализ',
                 desc: 'Справочник, метаболика, белок/почки',
-                color: '#38bdf8',
               },
             ].map((card) => (
               <button
                 key={card.tab}
+                type="button"
                 onClick={() => {
                   setPage('tabs');
                   setNutritionSection(card.section);
@@ -8336,44 +8272,17 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 }}
                 className="nutrition-hero-card"
                 data-section={card.section}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  padding: '12px 14px',
-                  borderRadius: 14,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  width: '100%',
-                  background: 'rgba(24,24,27,0.15)',
-                  border: '1px solid rgba(255,255,255,0.04)',
-                  color: 'var(--text)',
-                }}
               >
-                <div
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    background: card.color + '20',
-                    color: card.color,
-                  }}
-                >
+                <span className="nutrition-hero-card-icon" aria-hidden="true">
                   <NativeIcon name={card.icon} size={20} />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div
-                    style={{ fontSize: 13, fontWeight: 700, marginBottom: 1, color: card.color, letterSpacing: -0.2 }}
-                  >
-                    {card.title}
-                  </div>
-                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)' }}>{card.desc}</div>
-                </div>
-                <span style={{ color: card.color, fontSize: 16, opacity: 0.5 }}>→</span>
+                </span>
+                <span className="nutrition-hero-card-body">
+                  <span className="nutrition-hero-card-title">{card.title}</span>
+                  <span className="nutrition-hero-card-desc">{card.desc}</span>
+                </span>
+                <span className="nutrition-hero-card-chev" aria-hidden="true">
+                  <NativeIcon name="chevronRight" size={16} />
+                </span>
               </button>
             ))}
           </div>
@@ -8533,61 +8442,21 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
             </button>
           )}
         </div>
-        <div
-          className="nutrition-quick-tabs"
-          role="tablist"
-          aria-label="Быстрое переключение вкладок питания"
-          style={{
-            display: 'flex',
-            gap: 6,
-            padding: '0 8px 8px',
-            overflowX: 'auto',
-            scrollbarWidth: 'none',
+        <SegmentedRail<NutritionSection>
+          className="nutrition-section-rail"
+          ariaLabel="Разделы питания"
+          idPrefix="nutrition-section"
+          sticky={false}
+          items={SECTION_RAIL_ITEMS}
+          value={railSectionForTab(tab)}
+          onChange={(sec) => {
+            setNutritionSection(sec);
+            if (!(SECTION_TABS[sec] || []).includes(tab)) {
+              const first = (SECTION_TABS[sec] || [])[0];
+              if (first) setTab(first as ActiveTab);
+            }
           }}
-        >
-          {(
-            [
-              { id: 'overview', label: '📊 Обзор', section: 'overview' },
-              { id: 'diary', label: '📝 Дневник', section: 'diary' },
-              { id: 'mealplan', label: '🥗 План', section: 'ration' },
-              { id: 'charts', label: '📈 Графики', section: 'analytics' },
-              { id: 'reports', label: '📋 Отчёты', section: 'analytics' },
-              { id: 'recipes', label: '🍳 Рецепты', section: 'kitchen' },
-            ] as const
-          ).map((q) => {
-            const active = tab === q.id;
-            return (
-              <button
-                key={q.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className="nutrition-quick-tab"
-                onClick={() => {
-                  setTab(q.id);
-                  setNutritionSection(q.section);
-                }}
-                style={{
-                  padding: '8px 12px',
-                  minHeight: 44,
-                  borderRadius: 'var(--ath-radius-sm, 10px)',
-                  border: active
-                    ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
-                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
-                  color: active ? 'var(--accent, #00e68a)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
-                  fontSize: 12,
-                  fontWeight: active ? 800 : 600,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}
-              >
-                {q.label}
-              </button>
-            );
-          })}
-        </div>
+        />
       </div>
       {/* Меню питания — ВНЕ .nutrition-tabs-head: backdrop-filter шапки
           превращал position:fixed в containing block, и выдвижная панель

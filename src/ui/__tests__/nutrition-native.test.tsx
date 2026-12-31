@@ -41,9 +41,7 @@ describe('NutritionScreen native hero', () => {
     setCapacitorNative();
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    const img = container.querySelector(
-      '.nutrition-hero img',
-    ) as HTMLImageElement | null;
+    const img = container.querySelector('.nutrition-hero img') as HTMLImageElement | null;
     expect(img?.getAttribute('src')).toContain('nutrition-hero.jpg');
     expect(container.querySelector('.nutrition-hero-stats')).not.toBeNull();
     expect(screen.getByText(/ккал ·/)).not.toBeNull();
@@ -67,18 +65,14 @@ describe('NutritionScreen native hero', () => {
     setCapacitorNative();
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    const diary = container.querySelector(
-      '.nutrition-hero-card[data-section="diary"]',
-    ) as HTMLElement;
+    const diary = container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement;
     expect(diary).not.toBeNull();
     fireEvent.click(diary);
     // Бургер-навигация: чипы живут в ☰-меню сбоку (одна строка вместо 3 рядов).
     expect(container.querySelector('.nutrition-nav-compact')).not.toBeNull();
     openNav(container);
     expect(container.querySelector('.nutrition-chips')).not.toBeNull();
-    const back = container.querySelector(
-      '.nutrition-tabs-head button',
-    ) as HTMLElement;
+    const back = container.querySelector('.nutrition-tabs-head button') as HTMLElement;
     fireEvent.click(back);
     expect(container.querySelector('.nutrition-hero')).not.toBeNull();
   });
@@ -86,9 +80,7 @@ describe('NutritionScreen native hero', () => {
   it('3b. меню питания — оверлей экрана, а не обрезок высоты шапки', async () => {
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    fireEvent.click(
-      container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement,
-    );
+    fireEvent.click(container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement);
     fireEvent.click(container.querySelector('.nutrition-burger') as HTMLElement);
 
     const drawer = container.querySelector('.nutrition-nav-drawer') as HTMLElement | null;
@@ -97,9 +89,7 @@ describe('NutritionScreen native hero', () => {
     expect(head).not.toBeNull();
     // drawer вне шапки: backdrop-filter шапки обрезал position:fixed до её высоты.
     expect(head!.contains(drawer!)).toBe(false);
-    expect(drawer!.parentElement?.parentElement).toBe(
-      container.querySelector('.nutrition-screen'),
-    );
+    expect(drawer!.parentElement?.parentElement).toBe(container.querySelector('.nutrition-screen'));
     // Все подразделы доступны внутри панели.
     expect(drawer!.querySelectorAll('.nutrition-chip').length).toBeGreaterThan(0);
   });
@@ -107,9 +97,7 @@ describe('NutritionScreen native hero', () => {
   it('4. навигация hero → вкладки работает в web', async () => {
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    const ration = container.querySelector(
-      '.nutrition-hero-card[data-section="ration"]',
-    ) as HTMLElement;
+    const ration = container.querySelector('.nutrition-hero-card[data-section="ration"]') as HTMLElement;
     fireEvent.click(ration);
     expect(container.querySelector('.nutrition-nav-compact')).not.toBeNull();
     openNav(container);
@@ -119,11 +107,7 @@ describe('NutritionScreen native hero', () => {
   it('5. графики показывают скелетон загрузки', async () => {
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    fireEvent.click(
-      container.querySelector(
-        '.nutrition-hero-card[data-section="diary"]',
-      ) as HTMLElement,
-    );
+    fireEvent.click(container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement);
     openNav(container);
     const chips = Array.from(container.querySelectorAll('.nutrition-chip'));
     const charts = chips.find((c) => c.textContent?.includes('Графики')) as HTMLElement;
@@ -138,10 +122,10 @@ describe('NutritionScreen native hero', () => {
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
     const cards = container.querySelectorAll('.nutrition-hero-card svg');
-    expect(cards.length).toBe(4);
-    fireEvent.click(
-      container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement,
-    );
+    // W4a: на карточке два SVG — иконка раздела и шеврон (NativeIcon).
+    expect(cards.length).toBe(8);
+    expect(container.querySelectorAll('.nutrition-hero-card').length).toBe(4);
+    fireEvent.click(container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement);
     expect(container.querySelector('.nutrition-scan-btn')).not.toBeNull();
     expect(container.querySelector('.nutrition-scan-btn svg')).not.toBeNull();
   });
@@ -149,18 +133,14 @@ describe('NutritionScreen native hero', () => {
   it('7. web → сканера в шапке нет (классика 1-в-1)', async () => {
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    fireEvent.click(
-      container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement,
-    );
+    fireEvent.click(container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement);
     expect(container.querySelector('.nutrition-scan-btn')).toBeNull();
   });
 
   it('8. ModernHero маппит эмодзи в SVG, неизвестное — как было', async () => {
     await resetPlatform();
     const { ModernHero } = await import('../screens/NutritionScreen_parts/nutrition-modern-kit');
-    const { container, rerender } = render(
-      <ModernHero icon="🛒" title="T" subtitle="S" />,
-    );
+    const { container, rerender } = render(<ModernHero icon="🛒" title="T" subtitle="S" />);
     expect(container.querySelector('svg')).not.toBeNull();
     rerender(<ModernHero icon="??" title="T" subtitle="S" />);
     expect(container.querySelector('svg')).toBeNull();
@@ -171,9 +151,7 @@ describe('NutritionScreen native hero', () => {
     setCapacitorNative();
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    fireEvent.click(
-      container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement,
-    );
+    fireEvent.click(container.querySelector('.nutrition-hero-card[data-section="diary"]') as HTMLElement);
     openNav(container);
     const sections = container.querySelectorAll('.nutrition-section');
     expect(sections.length).toBe(4);
@@ -189,9 +167,7 @@ describe('NutritionScreen native hero', () => {
   it('10. волна 22: переключатель есть и в web (общая навигация)', async () => {
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    fireEvent.click(
-      container.querySelector('.nutrition-hero-card[data-section="ration"]') as HTMLElement,
-    );
+    fireEvent.click(container.querySelector('.nutrition-hero-card[data-section="ration"]') as HTMLElement);
     openNav(container);
     expect(container.querySelectorAll('.nutrition-section').length).toBe(4);
   });
@@ -199,9 +175,7 @@ describe('NutritionScreen native hero', () => {
   it('11. распил-2: Анализ держит Отчёт и Нагрузку как топ-табы со скоупом плана', async () => {
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    fireEvent.click(
-      container.querySelector('.nutrition-hero-card[data-section="analysis"]') as HTMLElement,
-    );
+    fireEvent.click(container.querySelector('.nutrition-hero-card[data-section="analysis"]') as HTMLElement);
     openNav(container);
     const chips = Array.from(container.querySelectorAll('.nutrition-chip'));
     expect(chips.some((c) => c.textContent?.includes('Отчёт'))).toBe(true);
@@ -219,9 +193,7 @@ describe('NutritionScreen native hero', () => {
   it('12. распил-2: Тапер — топ-таб Рациона со скоупом плана', async () => {
     await resetPlatform();
     const { container } = render(<NutritionScreen />);
-    fireEvent.click(
-      container.querySelector('.nutrition-hero-card[data-section="ration"]') as HTMLElement,
-    );
+    fireEvent.click(container.querySelector('.nutrition-hero-card[data-section="ration"]') as HTMLElement);
     openNav(container);
     const chips = Array.from(container.querySelectorAll('.nutrition-chip'));
     const peak = chips.find((c) => c.textContent?.includes('Тапер')) as HTMLElement;
