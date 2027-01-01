@@ -1,0 +1,221 @@
+/* StudioHealthCorrelations.css — W2 «Корреляции» студии «Здоровье» (HS-3).
+ * Все селекторы scoped под `.health-corr`; только токены темы (цвета/линейки/
+ * поверхности из TrainingStudio.css и styles.css). Цели ≥ 44px — у SegTextTabs;
+ * строки таблицы фокусируемы и выбираются с клавиатуры.
+ */
+
+.health-corr {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.health-corr-head {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.health-corr-title {
+  margin: 0;
+  font-family: var(--ts-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ts-text);
+}
+
+.health-corr .tstudio-note {
+  margin: 0;
+}
+
+.health-corr .tstudio-seg {
+  margin: 0;
+}
+
+.health-corr-blocks {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.health-corr-block {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.health-corr-block-title {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: var(--ts-text);
+}
+
+.health-corr-block-title strong {
+  font-weight: 700;
+}
+
+.health-corr .tstudio-ledger td {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  vertical-align: middle;
+}
+
+.health-corr .tstudio-ledger tbody tr[data-clickable='true']:hover {
+  background: var(--ts-surface-2);
+}
+
+.health-corr .tstudio-ledger tbody tr[data-active='true'] {
+  background: var(--ts-signal-soft);
+}
+
+.health-corr-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.health-corr-pair-name {
+  color: var(--ts-text);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.health-corr-pair-note {
+  color: var(--ts-dim);
+  font-size: 11.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.health-corr-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.health-corr-caption {
+  margin: 0;
+  color: var(--ts-dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.health-corr-sub {
+  margin: 0;
+  color: var(--ts-dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.health-corr-chart {
+  padding-top: 4px;
+  border-top: 1px solid var(--ts-rule);
+}
+
+.health-corr-chart-caption {
+  margin: 0;
+  color: var(--ts-text);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-corr-svg {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  padding: 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+}
+
+.health-corr-axis {
+  stroke: var(--ts-rule-strong);
+  stroke-width: 1;
+}
+
+.health-corr-mean {
+  stroke: var(--ts-rule-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.health-corr-dot {
+  fill: var(--ts-signal);
+  stroke: var(--ts-canvas);
+  stroke-width: 1;
+}
+
+.health-corr-tick {
+  fill: var(--ts-dim);
+  font-family: var(--ts-sans);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-corr-axis-label {
+  fill: var(--ts-text);
+  font-family: var(--ts-sans);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.health-corr-chart-empty {
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px dashed var(--ts-rule-strong);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+  color: var(--ts-dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.health-corr :focus-visible {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+.health-corr .tstudio-ledger tr[data-clickable='true']:focus-visible {
+  outline-offset: -2px;
+  background: var(--ts-signal-soft);
+}
+
+@media (max-width: 720px) {
+  .health-corr .tstudio-ledger th,
+  .health-corr .tstudio-ledger td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .health-corr .tstudio-ledger th:first-child,
+  .health-corr .tstudio-ledger td:first-child {
+    padding-left: 0;
+  }
+
+  .health-corr .tstudio-ledger th:last-child,
+  .health-corr .tstudio-ledger td:last-child {
+    padding-right: 0;
+  }
+
+  .health-corr-svg {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-corr,
+  .health-corr * {
+    transition: none;
+    animation: none;
+    scroll-behavior: auto;
+  }
+}

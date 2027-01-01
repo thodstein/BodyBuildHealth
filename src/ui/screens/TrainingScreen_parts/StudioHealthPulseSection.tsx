@@ -46,6 +46,7 @@ import {
   StatusTag,
   Worksheet,
 } from './StudioKit';
+import { HealthDigestWorksheet, HealthStreaksWorksheet } from './StudioHealthPulseExtras';
 import type { HealthSectionId } from './training-studios';
 
 const HealthOrgan3DLazy = React.lazy(() => import('./HealthOrgan3D').then((m) => ({ default: m.HealthOrgan3D })));
@@ -442,6 +443,9 @@ export const StudioHealthPulseSection: React.FC<StudioHealthPulseSectionProps> =
           </Note>
         ) : null}
       </Worksheet>
+
+      <HealthDigestWorksheet labs={linked.labs} labAnalysis={linked.labAnalysis} />
+      <HealthStreaksWorksheet />
     </div>
   );
 };

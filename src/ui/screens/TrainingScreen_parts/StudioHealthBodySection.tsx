@@ -3,10 +3,14 @@
  *
  * B1 Полная карта боли 2D (спереди/сзади, 95 зон со сторонами, heat 0–10), слои
  *    «сейчас / 7 / 30 дней»; миграция старых 9 зон дневника без потерь (`health-body-map.engine`).
+ * B2 3D-боль: ленивый блок по кнопке «Показать 3D» (`StudioHealthPain3D`, 7 базовых зон).
  * B3 Динамика зон: средняя/пик/дни, тренд к прошлому окну, «боль переезжает».
+ * B4 Связь с тренировками (`pain-correlation.engine`: тренировки vs отдых vs следующий день).
+ * B6 Карта врачу (печать): автономный HTML по дневнику (`BodyMapPrintSheet`).
  * B7 Дневник здоровья: последние записи (общий журнал `he_health_diary`).
+ * B8 Нейро и психика: сводка нейро-раздела дневника (`health-neuro.engine`).
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   addUnifiedHealthEntryChecked,
   getTodayUnifiedEntry,
@@ -23,6 +27,8 @@ import {
   type BodyZoneStat,
 } from '../../../engines/studios/health-body-map.engine';
 import { StudioHealthBodyMap2D } from './StudioHealthBodyMap2D';
+import { HealthNeuroWorksheet, HealthPain3DWorksheet, HealthPainCorrelationWorksheet } from './StudioHealthBodyExtras';
+import { BodyMapPrintSheet } from './BodyMapPrintSheet';
 import {
   EmptyState,
   LedgerTable,
@@ -67,6 +73,19 @@ export const StudioHealthBodySection: React.FC = () => {
   const [qlTriggers, setQlTriggers] = useState<string[]>([]);
   const [qlNote, setQlNote] = useState('');
   const [qlSaved, setQlSaved] = useState<string>('');
+
+  // Внешние изменения дневника здоровья/журнала тренировок (событие storage в другой
+  // вкладке или сброс ключей) пересчитывают блоки раздела; свой лог бампает tick.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStorage = (event: StorageEvent) => {
+      if (!event || event.key == null || event.key === 'he_health_diary' || event.key === 'he_workout_log_v2') {
+        setEntriesTick((t) => t + 1);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const entries = useMemo<UnifiedHealthEntry[]>(() => {
@@ -208,6 +227,12 @@ export const StudioHealthBodySection: React.FC = () => {
 
   const selectedDef = selected ? BODY_ZONE_BY_ID[selected] : undefined;
 
+  const show2DMap = () => {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('health-body-map-2d');
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start' });
+  };
+
   return (
     <div className="health-body">
       <StageTitle
@@ -247,6 +272,7 @@ export const StudioHealthBodySection: React.FC = () => {
       <Worksheet
         label="Карта боли 2D"
         desc="Спереди и сзади: число в маркере — средняя оценка зоны; цвет — ступень силы боли"
+        id="health-body-map-2d"
       >
         {entries.length === 0 ? (
           <EmptyState
@@ -357,6 +383,8 @@ export const StudioHealthBodySection: React.FC = () => {
         ) : null}
       </Worksheet>
 
+      <HealthPain3DWorksheet heat={heat} onShow2D={show2DMap} />
+
       <Worksheet
         label="Динамика зон"
         desc="Средняя, пик, дни с болью и тренд к прошлому окну той же длины (только зоны с данными)"
@@ -370,6 +398,17 @@ export const StudioHealthBodySection: React.FC = () => {
           ariaLabel="Динамика зон боли"
           empty="Зон пока нет"
         />
+      </Worksheet>
+
+      <HealthPainCorrelationWorksheet entries={entries} />
+
+      <HealthNeuroWorksheet entries={entries} />
+
+      <Worksheet
+        label="Карта врачу"
+        desc="Печатный HTML-одностраничник для приёма: топ зон боли, эпизоды и нейро-сводка за 30 дней, дисклеймер «не диагноз»."
+      >
+        <BodyMapPrintSheet entries={entries} />
       </Worksheet>
 
       <Worksheet label="Дневник здоровья" desc="Последние записи (общий журнал he_health_diary с профилем)">

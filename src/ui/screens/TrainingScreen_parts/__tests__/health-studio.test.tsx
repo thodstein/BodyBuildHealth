@@ -1,6 +1,6 @@
 /**
- * health-studio.test.tsx — HS-волна 1: 7-я студия «Здоровье».
- * Реестр/алиасы, оболочка TrainingStudioHub (5 разделов), Пульт (индекс/статусы),
+ * health-studio.test.tsx — студия «Здоровье» (HS-волна 1–3).
+ * Реестр/алиасы, оболочка TrainingStudioHub (8 разделов), Пульт (индекс/статусы),
  * embedded-Анализы (LabsScreen-заглушка), карта боли 2D (тепло зон из дневника),
  * Профилактика (календарь + скоры), БАД и препараты (6 инструментов поддержки).
  */
@@ -59,6 +59,19 @@ describe('HS-1 — реестр и алиасы студии «Здоровье�
       ['health_prevention', 'prevention'],
       ['health_risk_scores', 'prevention'],
       ['health_calendar', 'prevention'],
+      ['summary', 'pulse'],
+      ['supplements', 'supps'],
+      ['health_dynamics', 'dynamics'],
+      ['health_timeline', 'dynamics'],
+      ['health_history', 'dynamics'],
+      ['health_report', 'dynamics'],
+      ['health_visit', 'visit'],
+      ['visits', 'visit'],
+      ['health_documents', 'visit'],
+      ['health_visit_prep', 'visit'],
+      ['health_devices', 'devices'],
+      ['health_wearables', 'devices'],
+      ['health_correlations', 'devices'],
     ];
     for (const [alias, section] of cases) {
       const r = resolveStudioTarget(alias);
@@ -72,10 +85,10 @@ describe('HS-1 — реестр и алиасы студии «Здоровье�
 });
 
 describe('HS-1 — оболочка студии и разделы', () => {
-  it('Пульт: h1 «Студия здоровья», 5 разделов в оглавлении, индекс/статусы/что делать', async () => {
+  it('Пульт: h1 «Студия здоровья», 8 разделов в оглавлении, индекс/статусы/что делать', async () => {
     const { container } = render(<TrainingStudioHub studioId="health" requestId={1} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Студия здоровья');
-    expect(container.querySelectorAll('.tstudio-toc-btn').length).toBe(5);
+    expect(container.querySelectorAll('.tstudio-toc-btn').length).toBe(8);
     await waitFor(() => expect(container.textContent).toContain('Пульт здоровья'), { timeout: 8000 });
     const text = container.textContent || '';
     expect(text).toContain('Линза ААС');

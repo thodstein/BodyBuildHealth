@@ -1,0 +1,409 @@
+/* StudioHealthVisit.css — раздел «Визит и документы» студии «Здоровье»
+ * (Training Ledger v2). Все селекторы scoped под `.health-visit`.
+ * Только семантические токены темы (без сырых hex, градиентов, приоритетных
+ * переопределений и инлайн-стилей), цели ≥44px, видимый фокус, адаптив 390/1440,
+ * reduced-motion.
+ */
+
+.health-visit {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  width: 100%;
+  color: var(--ts-text);
+}
+
+.health-visit *,
+.health-visit *::before,
+.health-visit *::after {
+  box-sizing: border-box;
+}
+
+.health-visit :is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+/* ── V1. Подготовка к визиту ─────────────────────────────────────────── */
+
+.health-visit .hv-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 10px;
+}
+
+.health-visit .hv-preview {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.health-visit .hv-preview-item {
+  border-left: 2px solid var(--ts-rule-strong);
+  padding: 2px 0 2px 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-preview-item b {
+  color: var(--ts-text);
+  font-weight: 700;
+}
+
+.health-visit .hv-muted {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ts-dim);
+}
+
+.health-visit .hv-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-status[data-ok='1'] {
+  color: var(--ok);
+}
+
+.health-visit .hv-status[data-ok='0'] {
+  color: var(--danger);
+}
+
+.health-visit .hv-lab-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+}
+
+.health-visit .hv-lab-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-lab-code {
+  font-size: 11px;
+  color: var(--ts-dim);
+}
+
+.health-visit .hv-lab-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.health-visit .hv-lab-date {
+  font-variant-numeric: tabular-nums;
+  color: var(--ts-dim);
+  white-space: nowrap;
+}
+
+/* ── V2. Вопросы и «открытое» ────────────────────────────────────────── */
+
+.health-visit .hv-q-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.health-visit .hv-q-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ts-rule-strong);
+  border-radius: var(--ts-radius);
+  padding: 10px 12px;
+}
+
+.health-visit .hv-q-item[data-priority='1'] {
+  border-left-color: var(--danger);
+}
+
+.health-visit .hv-q-item[data-priority='2'] {
+  border-left-color: var(--warn);
+}
+
+.health-visit .hv-q-item[data-source='user'] {
+  border-left-color: var(--ts-signal);
+}
+
+.health-visit .hv-q-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.health-visit .hv-q-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-q-reason {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-q-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.health-visit .hv-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.health-visit .hv-chip:hover {
+  background: var(--ts-surface-2);
+}
+
+.health-visit .hv-chip[aria-pressed='true'] {
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+  color: var(--ts-text);
+  font-weight: 700;
+}
+
+.health-visit .hv-q-form {
+  margin-top: 12px;
+}
+
+.health-visit .hv-q-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.health-visit .hv-q-input {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+}
+
+/* ── V3. Документы ───────────────────────────────────────────────────── */
+
+.health-visit .hv-doc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius);
+}
+
+.health-visit .hv-doc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.health-visit .hv-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.health-visit .hv-row-label {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  color: var(--ts-dim);
+}
+
+.health-visit .hv-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.health-visit .hv-file-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px dashed var(--ts-rule-strong);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.health-visit .hv-file-picked {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-doc-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 12px;
+}
+
+.health-visit .hv-doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.health-visit .hv-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ts-rule-strong);
+  border-radius: var(--ts-radius);
+  padding: 10px 12px;
+}
+
+.health-visit .hv-doc[data-status='ocr_ai'] {
+  border-left-color: var(--warn);
+}
+
+.health-visit .hv-doc[data-status='confirmed'] {
+  border-left-color: var(--ok);
+}
+
+.health-visit .hv-doc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.health-visit .hv-doc-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-doc-meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-doc-notes {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-doc-links {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-doc-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+.health-visit .hv-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ── Адаптив 390 / 1440 ──────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .health-visit .hv-doc-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .health-visit .hv-q-form-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .health-visit .hv-q-input {
+    flex: 1 1 auto;
+  }
+
+  .health-visit .hv-preview-item {
+    font-size: 12.5px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .health-visit .hv-preview {
+    gap: 8px;
+  }
+}
+
+/* ── Reduced motion ──────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .health-visit *,
+  .health-visit *::before,
+  .health-visit *::after {
+    transition: none;
+    animation: none;
+  }
+}

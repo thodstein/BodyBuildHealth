@@ -2,7 +2,7 @@
  *
  * Источник правды для:
  *  - 7 студий зоны (2 frozen: диагностика/биомеханика + 5 новых);
- *  - 17 разделов новых студий (5 + 2 + 1 + 4 + 5 «Здоровье»);
+ *  - 20 разделов новых студий (5 + 2 + 1 + 4 + 8 «Здоровье»);
  *  - всех легаси-вкладок/алиасов (TrainingTab, nav.ts, нутритивные алиасы «Питания»);
  *  - ключевых слов поиска, видов спорта и ключей живых бейджей.
  *
@@ -18,7 +18,7 @@ export type LoadSectionId = 'intelligence' | 'strength' | 'volume' | 'quality' |
 export type ExerciseSectionId = 'exercise' | 'tempo';
 export type JointsSectionId = 'joints';
 export type RecoverySectionId = 'metabolic' | 'protein_kidney' | 'peri' | 'mix';
-export type HealthSectionId = 'pulse' | 'labs' | 'body' | 'supps' | 'prevention';
+export type HealthSectionId = 'pulse' | 'labs' | 'body' | 'supps' | 'prevention' | 'dynamics' | 'visit' | 'devices';
 export type StudioSectionId = LoadSectionId | ExerciseSectionId | JointsSectionId | RecoverySectionId | HealthSectionId;
 
 export interface StudioSectionDef {
@@ -627,7 +627,7 @@ const RECOVERY_SECTIONS: StudioSectionDef[] = [
   },
 ];
 
-/** HS-волна 1: 7-я студия «Здоровье» — 5 разделов MVP (P1–P5, L1–L3/L5–L7, B1/B3/B7, S5, Pr1/Pr2/Pr4). */
+/** 7-я студия «Здоровье» — 5 разделов волны 1 (P1–P5, L1–L3/L5–L7, B1/B3/B7, S5, Pr1/Pr2/Pr4) + 3 раздела волны 2–3 (D1–D4, V1–V3, W1–W3). */
 const HEALTH_SECTIONS: StudioSectionDef[] = [
   {
     id: 'pulse',
@@ -654,7 +654,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     ],
     sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
     badgeKeys: ['health_hub'],
-    legacyModes: { health_hub: {}, health_pulse: {}, health_summary: {} },
+    legacyModes: { health_hub: {}, health_pulse: {}, health_summary: {}, summary: {} },
   },
   {
     id: 'labs',
@@ -741,7 +741,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     ],
     sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
     badgeKeys: ['health_supps'],
-    legacyModes: { health_supps: {}, health_supplements: {}, support_tools: {} },
+    legacyModes: { health_supps: {}, health_supplements: {}, support_tools: {}, supplements: {} },
   },
   {
     id: 'prevention',
@@ -771,6 +771,111 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
     badgeKeys: ['health_prevention'],
     legacyModes: { health_prevention: {}, health_risk_scores: {}, health_calendar: {} },
+  },
+  {
+    id: 'dynamics',
+    label: 'Динамика',
+    labelEn: 'Dynamics',
+    icon: 'chart',
+    desc: 'Единый таймлайн, сравнение периодов, отчёт за 30/90 дней и эпизоды',
+    keywords: [
+      'динамика',
+      'dynamics',
+      'таймлайн',
+      'timeline',
+      'хронология',
+      'история здоровья',
+      'сравнение периодов',
+      'до и после',
+      'отчёт за период',
+      'отчет',
+      'report',
+      'эпизоды',
+      'episodes',
+      'что изменилось за месяц',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['health_dynamics'],
+    legacyModes: {
+      health_dynamics: {},
+      health_timeline: {},
+      health_history: {},
+      health_episodes: {},
+      health_report: {},
+    },
+  },
+  {
+    id: 'visit',
+    label: 'Визит и документы',
+    labelEn: 'Visit & docs',
+    icon: 'notebook',
+    desc: 'Подготовка к визиту на одну страницу, вопросы врачу и реестр документов',
+    keywords: [
+      'визит',
+      'врач',
+      'документы',
+      'visit',
+      'doctor',
+      'documents',
+      'подготовка к визиту',
+      'вопросы врачу',
+      'выписка',
+      'заключение',
+      'справка',
+      'одностраничник',
+      'pdf',
+      'печать',
+      'visit prep',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['health_visit'],
+    legacyModes: {
+      health_visit: {},
+      health_visits: {},
+      health_documents: {},
+      health_visit_prep: {},
+      visits: {},
+    },
+  },
+  {
+    id: 'devices',
+    label: 'Устройства',
+    labelEn: 'Devices',
+    icon: 'cpu',
+    desc: 'Health Connect/Apple Health, синк и импорт файлов, метрики, сон и HRV-база, корреляции',
+    keywords: [
+      'устройства',
+      'devices',
+      'health connect',
+      'apple health',
+      'часы',
+      'wearable',
+      'носимые',
+      'синк',
+      'sync',
+      'импорт',
+      'fit',
+      'tcx',
+      'gpx',
+      'сон',
+      'hrv',
+      'пульс',
+      'шаги',
+      'давление',
+      'вес',
+      'корреляции',
+      'correlations',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['health_devices'],
+    legacyModes: {
+      health_devices: {},
+      health_device_center: {},
+      health_wearables: {},
+      health_sync: {},
+      health_correlations: {},
+      wearables: {},
+    },
   },
 ];
 

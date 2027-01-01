@@ -48,6 +48,10 @@ const StudioHealthLabsSection = React.lazy(() => import('./StudioHealthLabsSecti
 const StudioHealthBodySection = React.lazy(() => import('./StudioHealthBodySection'));
 const StudioHealthSuppsSection = React.lazy(() => import('./StudioHealthSuppsSection'));
 const StudioHealthPreventionSection = React.lazy(() => import('./StudioHealthPreventionSection'));
+// HS-волна 2–3: разделы «Динамика», «Визит и документы», «Устройства» (D1–D4, V1–V3, W1–W3)
+const StudioHealthDynamicsSection = React.lazy(() => import('./StudioHealthDynamicsSection'));
+const StudioHealthVisitSection = React.lazy(() => import('./StudioHealthVisitSection'));
+const StudioHealthDevicesSection = React.lazy(() => import('./StudioHealthDevicesSection'));
 
 type StudioSectionOrOverview = StudioSectionId | 'overview';
 
@@ -464,6 +468,13 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
         return <StudioHealthSuppsSection onNavigate={onNavigate} />;
       case 'prevention':
         return <StudioHealthPreventionSection />;
+      // HS-волна 2–3: «Динамика», «Визит и документы», «Устройства»
+      case 'dynamics':
+        return <StudioHealthDynamicsSection onOpenSection={(next) => selectSection(next as StudioSectionOrOverview)} />;
+      case 'visit':
+        return <StudioHealthVisitSection onOpenSection={(next) => selectSection(next as StudioSectionOrOverview)} />;
+      case 'devices':
+        return <StudioHealthDevicesSection onOpenSection={(next) => selectSection(next as StudioSectionOrOverview)} />;
       default:
         return null;
     }

@@ -1,0 +1,381 @@
+/* StudioHealthLabsExtras.css — L4 «Сравнение до/после», L8 «Спроси почему»
+ * (лист объяснения) и L9 «Отчёт по анализам» раздела «Анализы» студии
+ * «Здоровье» (Training Ledger v2, волна 23 / HS-2).
+ *
+ * Все селекторы scoped под `.health-labs` / `.health-explain*`. Только токены
+ * темы (var(--ts-*), var(--warn), var(--danger), var(--ok)): без сырых цветов,
+ * градиентов, размытия фона и приоритетных переопределений. Цели ≥44px, видимый
+ * фокус, адаптив 390/1440, reduced-motion.
+ */
+
+/* ── L4. Сравнение до/после ─────────────────────────────────────────────── */
+
+.health-labs .health-labs-compare-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-bottom: 10px;
+}
+
+.health-labs .health-labs-compare-controls .tstudio-field {
+  flex: 1 1 170px;
+  min-width: 0;
+  max-width: 240px;
+}
+
+.health-labs .health-labs-compare-date {
+  width: 100%;
+  min-height: 44px;
+}
+
+.health-labs .health-labs-compare-metrics,
+.health-labs .health-labs-report-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.health-labs .health-labs-compare-hint,
+.health-labs .health-labs-report-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ts-dim);
+}
+
+.health-labs .health-labs-compare-name {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.health-labs .health-labs-compare-name b {
+  font-weight: 650;
+}
+
+.health-labs .health-labs-compare-name small {
+  font-size: 11px;
+  color: var(--ts-dim);
+}
+
+.health-labs .health-labs-compare-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-labs .health-labs-compare-flag {
+  font-size: 11px;
+  color: var(--ts-dim);
+}
+
+.health-labs .health-labs-compare-flag[data-flag='low'],
+.health-labs .health-labs-compare-flag[data-flag='high'] {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.health-labs .health-labs-compare-flag[data-flag='unknown'] {
+  font-style: italic;
+}
+
+.health-labs .health-labs-compare-date {
+  font-size: 11px;
+  color: var(--ts-dim);
+  white-space: nowrap;
+}
+
+.health-labs .health-labs-compare-none {
+  color: var(--ts-dim);
+}
+
+.health-labs .health-labs-compare-delta {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.health-labs .health-labs-compare-delta small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ts-dim);
+}
+
+/* ── L8. Спроси почему: находки и лист объяснения ───────────────────────── */
+
+.health-labs .health-explain-findings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.health-labs .health-explain-finding {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ts-signal);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.health-labs .health-explain-finding:hover {
+  background: var(--ts-surface-2);
+}
+
+.health-labs .health-explain-finding:focus-visible {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+.health-labs .health-explain-finding-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  width: 100%;
+}
+
+.health-labs .health-explain-finding-label {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.health-labs .health-explain-finding-value {
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-labs .health-explain-finding-question {
+  font-size: 12.5px;
+  color: var(--ts-dim);
+}
+
+.health-labs .health-explain-finding-date {
+  font-size: 11px;
+  color: var(--ts-dim);
+}
+
+.health-explain-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.health-explain-sheet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+}
+
+.health-explain-sheet-label {
+  font-weight: 700;
+}
+
+.health-explain-sheet-value {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-explain-sheet-date {
+  font-size: 12px;
+  color: var(--ts-dim);
+}
+
+.health-explain-sheet-summary {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-explain-sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.health-explain-sheet-heading {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--ts-dim);
+}
+
+.health-explain-reasons,
+.health-explain-related,
+.health-explain-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ts-text);
+}
+
+.health-explain-reasons li,
+.health-explain-steps li {
+  overflow-wrap: anywhere;
+}
+
+.health-explain-source {
+  display: block;
+  font-size: 11px;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+.health-explain-related-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.health-explain-related-name {
+  font-weight: 600;
+}
+
+.health-explain-related-name small {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--ts-dim);
+}
+
+.health-explain-related-value {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-explain-related-note {
+  flex-basis: 100%;
+  font-size: 11px;
+  color: var(--ts-dim);
+}
+
+.health-explain-sources {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+.health-explain-sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.health-explain-sheet button:focus-visible {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+/* ── L9. Отчёт по анализам ──────────────────────────────────────────────── */
+
+.health-labs .health-labs-report-panels {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.health-labs .health-labs-report-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ts-rule);
+  font-size: 12.5px;
+}
+
+.health-labs .health-labs-report-panel-label {
+  font-weight: 650;
+}
+
+.health-labs .health-labs-report-panel-meta {
+  font-size: 11.5px;
+  color: var(--ts-dim);
+}
+
+.health-labs .health-labs-report-status {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-labs .health-labs-report-status[data-ok='1'] {
+  color: var(--ok);
+}
+
+.health-labs .health-labs-report-status[data-ok='0'] {
+  color: var(--danger);
+}
+
+.health-labs .health-labs-report-sources {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+/* ── Адаптив и reduced-motion ───────────────────────────────────────────── */
+
+@media (max-width: 480px) {
+  .health-labs .health-labs-compare-controls .tstudio-field {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .health-labs .health-labs-compare-metrics,
+  .health-labs .health-labs-report-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .health-explain-sheet-meta {
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-labs .health-explain-finding,
+  .health-explain-sheet,
+  .health-explain-sheet * {
+    transition: none;
+    animation: none;
+  }
+}

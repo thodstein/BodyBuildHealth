@@ -85,6 +85,9 @@ const SECTION_ALIAS: Record<StudioSectionId, string> = {
   body: 'health_body',
   supps: 'health_supps',
   prevention: 'health_prevention',
+  dynamics: 'health_dynamics',
+  visit: 'health_visit',
+  devices: 'health_devices',
 };
 
 interface Props {

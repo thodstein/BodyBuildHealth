@@ -144,7 +144,7 @@ describe('X-06 — дашборд «Интеллект тренировки» у
     expect(container.querySelector('[data-studio-row="biomechanics"]')).not.toBeNull();
     expect(container.querySelectorAll('[data-studio-row]').length).toBe(6);
     const text = (container.textContent || '').replace(/\s+/g, ' ');
-    expect(text).toContain('7 студий · 17 калькуляторов');
+    expect(text).toContain('7 студий · 20 калькуляторов');
     expect(text).toContain('Скрыто модулей: 1 · изменить в Профиль → Настройки → Модули');
   });
 
@@ -438,7 +438,7 @@ describe('X-06 — карточка «Модули» в настройках п�
     ]);
     expect(document.querySelector('[data-module-studio="diagnostic"]')).toBeNull();
     expect(document.querySelector('[data-module-studio="biomechanics"]')).toBeNull();
-    expect(document.querySelectorAll('[data-module-section]').length).toBe(17);
+    expect(document.querySelectorAll('[data-module-section]').length).toBe(20);
     const tempoBtn = document.querySelector('[data-module-section="tempo"]') as HTMLButtonElement;
     expect(tempoBtn.getAttribute('aria-pressed')).toBe('true');
     expect(tempoBtn.textContent).toBe('Вкл');

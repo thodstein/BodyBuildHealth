@@ -22,6 +22,11 @@ import { getUnifiedHealthEntries } from '../../../engines/health-diary.engine';
 import { ClinicalRiskScores } from '../RiskScreen_parts/ClinicalRiskScores';
 import { shareOrCopyText } from '../NutritionScreen_parts/IndividualPlan/planner-day-print';
 import { EmptyState, LedgerTable, MetricFigure, Note, StageTitle, StatusTag, Worksheet } from './StudioKit';
+import {
+  HealthRemindersWorksheet,
+  NaturalScreeningWorksheet,
+  RiskWhatIfWorksheet,
+} from './StudioHealthPreventionExtras';
 
 type Tone = 'neutral' | 'ok' | 'warn' | 'danger' | 'signal';
 
@@ -137,12 +142,18 @@ export const StudioHealthPreventionSection: React.FC = () => {
         ) : null}
       </Worksheet>
 
+      <NaturalScreeningWorksheet profile={linked.profile} />
+
       <Worksheet
         label="Клинические риск-скоры"
         desc="PREVENT / SCORE2 / FIB-4 / eGFR+UACR / HCT / HPG — модель, не прогноз; блок из «Рисков»"
       >
         <ClinicalRiskScores />
       </Worksheet>
+
+      <RiskWhatIfWorksheet profile={linked.profile} labs={linked.labs} />
+
+      <HealthRemindersWorksheet labs={linked.labs} phase={phase} />
 
       <Worksheet
         label="Экспорт health-среза"

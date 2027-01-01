@@ -1,0 +1,378 @@
+/* StudioHealthDevices.css — HS-волна 2: раздел «Устройства» студии «Здоровье» (W1 + W3).
+ * Все правила scoped под .health-devices; только токены темы (dark/light/amoled/apk-light).
+ */
+
+.health-devices {
+  min-width: 0;
+}
+
+.health-devices .health-devices-sync,
+.health-devices .health-devices-import {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.health-devices .health-devices-bridge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.health-devices .health-devices-bridge-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--ts-radius, 12px);
+  background: var(--surface-1);
+}
+
+.health-devices .health-devices-bridge-item[data-available='true'] {
+  border-color: var(--ok);
+}
+
+.health-devices .health-devices-bridge-name {
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.health-devices .health-devices-sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.health-devices .health-devices-sync-meta {
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.health-devices .health-devices-hint {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.health-devices .health-devices-status {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--rule-strong);
+  border-radius: var(--ts-radius-sm, 8px);
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.health-devices .health-devices-status[data-tone='ok'] {
+  border-left-color: var(--ok);
+}
+
+.health-devices .health-devices-status[data-tone='warn'] {
+  border-left-color: var(--warn);
+}
+
+.health-devices .health-devices-status[data-tone='error'] {
+  border-left-color: var(--danger);
+}
+
+/* Карточки-плитки метрик */
+.health-devices .health-devices-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.health-devices .health-devices-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule-strong);
+  border-radius: var(--ts-radius, 12px);
+  background: var(--surface-1);
+}
+
+.health-devices .health-devices-tile[data-status='ok'] {
+  border-left-color: var(--ok);
+}
+
+.health-devices .health-devices-tile[data-status='watch'] {
+  border-left-color: var(--warn);
+}
+
+.health-devices .health-devices-tile[data-status='nodata'] {
+  border-left-color: var(--rule);
+}
+
+.health-devices .health-devices-tile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.health-devices .health-devices-tile-label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.health-devices .health-devices-tile-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--ink);
+  font-family: var(--ts-display, serif);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.health-devices .health-devices-tile-value small {
+  color: var(--ink-dim);
+  font-family: var(--ts-sans, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.health-devices .health-devices-tile-sub {
+  color: var(--ink-dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.health-devices .health-devices-tile-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-top: auto;
+  color: var(--ink-dim);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.health-devices .health-devices-spark {
+  display: block;
+  width: 100%;
+  height: 34px;
+  overflow: visible;
+}
+
+.health-devices .health-devices-spark polyline {
+  fill: none;
+  stroke: var(--info);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* W3: карточки сна и HRV-базы */
+.health-devices .health-devices-baselines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.health-devices .health-devices-baseline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--ts-radius, 12px);
+  background: var(--surface-1);
+}
+
+.health-devices .health-devices-baseline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.health-devices .health-devices-baseline-title {
+  color: var(--ink);
+  font-family: var(--ts-display, serif);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.health-devices .health-devices-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.health-devices .health-devices-figures > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.health-devices .health-devices-figures dt {
+  color: var(--ink-dim);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.health-devices .health-devices-figures dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.health-devices .health-devices-baseline-note {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* Импорт файлов */
+.health-devices .health-devices-import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.health-devices .health-devices-file-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--ts-radius-sm, 8px);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.health-devices .health-devices-file-label:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.health-devices .health-devices-file-label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.health-devices .health-devices-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.health-devices .health-devices-import-preview {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--info);
+  border-radius: var(--ts-radius, 12px);
+  background: var(--surface-1);
+}
+
+.health-devices .health-devices-import-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.health-devices .health-devices-import-file {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.health-devices .health-devices-warnings {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.health-devices .health-devices-import .tstudio-note {
+  margin: 0;
+}
+
+.health-devices :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .health-devices .health-devices-baselines {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .health-devices .health-devices-bridge-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .health-devices .health-devices-tiles {
+    grid-template-columns: 1fr;
+  }
+
+  .health-devices .health-devices-figures {
+    grid-template-columns: 1fr;
+  }
+
+  .health-devices .health-devices-file-label {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-devices .health-devices-file-label {
+    transition: none;
+  }
+}

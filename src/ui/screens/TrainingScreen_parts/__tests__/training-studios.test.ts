@@ -23,7 +23,7 @@ import {
 
 const NEW_STUDIOS: StudioId[] = ['load', 'exercise', 'joints', 'recovery', 'health'];
 
-describe('training-studios — реестр 7 студий и 17 калькуляторов', () => {
+describe('training-studios — реестр 7 студий и 20 калькуляторов', () => {
   it('7 студий: 2 frozen + 5 новых в целевом порядке', () => {
     const cards = studioCardsModel();
     expect(cards.map((s) => s.id)).toEqual([
@@ -49,8 +49,8 @@ describe('training-studios — реестр 7 студий и 17 калькул�
     ]);
   });
 
-  it('суммарно 17 разделов: 5 + 2 + 1 + 4 + 5 «Здоровье»', () => {
-    expect(STUDIO_SECTION_COUNT).toBe(17);
+  it('суммарно 20 разделов: 5 + 2 + 1 + 4 + 8 «Здоровье»', () => {
+    expect(STUDIO_SECTION_COUNT).toBe(20);
     expect(sectionsOfStudio('load').map((s) => s.id)).toEqual([
       'intelligence',
       'strength',
@@ -61,8 +61,17 @@ describe('training-studios — реестр 7 студий и 17 калькул�
     expect(sectionsOfStudio('exercise').map((s) => s.id)).toEqual(['exercise', 'tempo']);
     expect(sectionsOfStudio('joints').map((s) => s.id)).toEqual(['joints']);
     expect(sectionsOfStudio('recovery').map((s) => s.id)).toEqual(['metabolic', 'protein_kidney', 'peri', 'mix']);
-    expect(sectionsOfStudio('health').map((s) => s.id)).toEqual(['pulse', 'labs', 'body', 'supps', 'prevention']);
-    expect(studioZoneSummary()).toBe('7 студий · 17 калькуляторов');
+    expect(sectionsOfStudio('health').map((s) => s.id)).toEqual([
+      'pulse',
+      'labs',
+      'body',
+      'supps',
+      'prevention',
+      'dynamics',
+      'visit',
+      'devices',
+    ]);
+    expect(studioZoneSummary()).toBe('7 студий · 20 калькуляторов');
   });
 
   it('у каждой студии есть tab/title/typeLine/tagline, у новых — непустые секции', () => {

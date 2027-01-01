@@ -1,0 +1,544 @@
+/* StudioHealthSuppsExtras.css — S1/S2/S3/S4/S6 раздела «БАД и препараты»
+ * студии «Здоровье» (R-SUPPS, HS-2). Scoped-корни: .health-supps-*,
+ * .health-stack-*, .supp-cov. Только токены темы; цели ≥ 44px, focus-visible,
+ * адаптив 390/1440, prefers-reduced-motion. */
+
+/* ── Общие группы чипов/форм (S1) ──────────────────────────────────────── */
+.health-supps-finder,
+.health-stack,
+.health-supps-int,
+.health-supps-tier {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.health-supps-finder-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.health-supps-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.health-supps-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.health-supps-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.health-supps-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font-size: 12.5px;
+  line-height: 1.25;
+  cursor: pointer;
+  text-align: center;
+}
+
+.health-supps-chip:hover {
+  background: var(--ts-surface-2);
+}
+
+.health-supps-chip[aria-pressed='true'] {
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+  color: var(--ts-text);
+  font-weight: 700;
+}
+
+.health-supps-chip:focus-visible,
+.health-stack-check:focus-visible,
+.health-supps-finder button:focus-visible,
+.health-supps-int button:focus-visible {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+.health-supps-finder-hint,
+.health-supps-finder-msg {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ts-dim);
+}
+
+.health-supps-finder-msg {
+  color: var(--ok);
+}
+
+/* ── Карточки подбора (S1) ──────────────────────────────────────────────── */
+.health-supps-finder-list,
+.health-supps-stack-list,
+.health-supps-opt-list,
+.health-supps-int-list,
+.health-int-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.health-supps-finder-card,
+.health-supps-stack-result,
+.health-supps-opt,
+.health-supps-opt-item,
+.health-supps-stack-item,
+.health-supps-int-item {
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ts-signal);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.health-supps-finder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.health-supps-finder-card-head,
+.health-supps-stack-head,
+.health-supps-stack-item-head,
+.health-stack-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.health-supps-finder-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.health-supps-finder-name,
+.health-supps-stack-item-head strong,
+.health-supps-opt-item strong,
+.health-stack-item-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.health-supps-finder-why {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ts-text);
+}
+
+.health-supps-finder-dose,
+.health-supps-finder-reasons,
+.health-supps-finder-notes {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ts-dim);
+}
+
+.health-supps-finder-dose strong {
+  color: var(--ts-text);
+}
+
+.health-supps-finder-warn {
+  margin: 0;
+  padding: 0 0 0 16px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--danger);
+}
+
+.health-supps-stack-result,
+.health-supps-opt,
+.health-supps-stack-item,
+.health-supps-opt-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.health-supps-stack-result,
+.health-supps-opt {
+  border-left-color: var(--ts-signal);
+}
+
+.health-supps-stack-item,
+.health-supps-opt-item {
+  border-left-color: var(--ts-rule-strong);
+  background: var(--ts-surface-2);
+}
+
+.health-supps-stack-metrics,
+.health-stack-metrics,
+.supp-cov-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.health-supps-opt-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.health-supps-opt-group-title {
+  font-size: 12.5px;
+  color: var(--ts-dim);
+}
+
+.health-supps-opt-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.health-supps-risk-levels {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ts-dim);
+}
+
+/* ── Мой стек (S2) ──────────────────────────────────────────────────────── */
+.health-stack-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.health-stack-item {
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.health-stack-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--ts-dim);
+}
+
+.health-stack-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.health-stack-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  border-radius: var(--ts-radius-sm);
+  border: 1px solid var(--ts-rule-strong);
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.health-stack-check:hover {
+  background: var(--ts-surface-2);
+}
+
+.health-stack-check[aria-checked='true'] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ts-text);
+}
+
+.health-stack-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.health-stack-slot {
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface-2);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.health-stack-slot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.health-stack-slot-head span {
+  color: var(--ts-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-stack-slot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.health-stack-slot-item strong {
+  font-weight: 650;
+}
+
+.health-stack-slot-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ts-dim);
+}
+
+.health-stack-add {
+  border: 1px dashed var(--ts-rule-strong);
+  border-radius: var(--ts-radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.health-stack-add-title {
+  font-size: 13px;
+}
+
+.health-stack-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.health-stack-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ts-dim);
+}
+
+.health-stack-alerts {
+  margin: 0;
+  padding: 0 0 0 16px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ts-dim);
+}
+
+/* ── Конфликты и синергии (S3) ─────────────────────────────────────────── */
+.health-supps-int-item[data-kind='conflict'] {
+  border-left-color: var(--danger);
+}
+
+.health-supps-int-item[data-kind='caution'] {
+  border-left-color: var(--warn);
+}
+
+.health-supps-int-item[data-kind='synergy'] {
+  border-left-color: var(--ok);
+}
+
+.health-supps-int-item[data-kind='unknown'] {
+  border-left-color: var(--ts-rule-strong);
+}
+
+.health-supps-int-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ts-text);
+}
+
+.health-supps-int-src {
+  font-size: 11.5px;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+.health-supps-int-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.health-supps-int-group {
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface-2);
+  padding: 8px 10px;
+}
+
+.health-supps-int-group-head {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.health-supps-int-group-note {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--ts-dim);
+  line-height: 1.4;
+}
+
+.health-supps-int-mx-cell {
+  display: inline-flex;
+  align-items: center;
+}
+
+.health-supps-int-mx-self {
+  font-weight: 650;
+}
+
+.health-supps-int-mx-col {
+  display: inline-block;
+  max-width: 140px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+/* ── Покрытие дефицитов (S4) ───────────────────────────────────────────── */
+.supp-cov {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.supp-cov-deficit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.supp-cov-title {
+  font-weight: 650;
+}
+
+.supp-cov-detail {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ts-dim);
+}
+
+.supp-cov-src {
+  font-size: 11px;
+  color: var(--ts-dim);
+}
+
+.supp-cov-targets,
+.supp-cov-stack {
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* ── Tier-рекомендации по анализам (S6) ────────────────────────────────── */
+.health-supps-tier-latest {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ts-dim);
+  line-height: 1.45;
+}
+
+.health-supps-tier-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.health-supps-tier-subtitle {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ts-dim);
+}
+
+/* ── Адаптив 390 и reduced-motion ──────────────────────────────────────── */
+@media (max-width: 640px) {
+  .health-supps-form-row,
+  .health-stack-form-grid,
+  .health-stack-slots {
+    grid-template-columns: 1fr;
+  }
+
+  .health-supps-finder-card,
+  .health-supps-stack-result,
+  .health-supps-opt,
+  .health-supps-stack-item,
+  .health-supps-opt-item,
+  .health-stack-item {
+    padding: 10px;
+  }
+
+  .health-supps-chip {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-supps-finder *,
+  .health-stack *,
+  .health-supps-int *,
+  .health-supps-tier *,
+  .supp-cov * {
+    transition: none;
+    animation: none;
+    scroll-behavior: auto;
+  }
+}

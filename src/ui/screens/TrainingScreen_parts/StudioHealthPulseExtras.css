@@ -1,0 +1,184 @@
+/* StudioHealthPulseExtras.css — блоки «Пульт» студии «Здоровье» (HS-волна 23):
+ * «Дайджест недели» (P6, .health-digest*) и «Стрики и бейджи» (X3, .health-streaks*).
+ * Только токены темы (--ts-* / семантические), без сырых hex, градиентов,
+ * размытия и важных переопределений; адаптив 390/1440; prefers-reduced-motion. */
+
+/* ── Дайджест недели ───────────────────────────────────────────────────── */
+.health-digest {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.health-digest-period {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ts-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-digest-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  min-width: 0;
+}
+
+.health-digest-list-block {
+  min-width: 0;
+}
+
+.health-digest-list-title {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ts-text);
+}
+
+.health-digest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.health-digest-list li {
+  position: relative;
+  padding-left: 15px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.health-digest-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ts-signal);
+}
+
+.health-digest-list--next li::before {
+  background: var(--warn);
+}
+
+.health-digest-none {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ts-dim);
+}
+
+/* ── Стрики и бейджи ───────────────────────────────────────────────────── */
+.health-streaks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.health-streaks-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  min-width: 0;
+}
+
+.health-streaks-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.health-streaks-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ts-rule-strong);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+}
+
+.health-streaks-badge[data-earned='true'] {
+  border-left-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.health-streaks-badge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.health-streaks-badge-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ts-text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.health-streaks-badge-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+.health-streaks-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ts-rule);
+  overflow: hidden;
+}
+
+.health-streaks-bar-fill {
+  display: block;
+  height: 100%;
+  width: var(--hs-pct, 0%);
+  border-radius: 999px;
+  background: var(--ts-signal);
+  transition: width 0.25s ease;
+}
+
+.health-streaks-bar-fill[data-earned='true'] {
+  background: var(--ok);
+}
+
+@media (max-width: 640px) {
+  .health-digest-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .health-streaks-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-streaks-bar-fill {
+    transition: none;
+  }
+}
