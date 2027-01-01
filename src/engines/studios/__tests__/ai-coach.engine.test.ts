@@ -12,9 +12,11 @@ import {
   AI_COACH_DEFAULT_MODEL,
   AI_COACH_KEY,
   AI_COACH_MAX_INPUT_CHARS,
+  AI_COACH_OFFLINE_LABEL,
   AI_COACH_TIMEOUT_MS,
   askAiCoach,
   buildAiCoachMessages,
+  buildOfflineAiCoachAnswer,
   defaultAiCoachConfig,
   isAiCoachConfigured,
   isValidAiCoachEndpoint,
@@ -289,6 +291,84 @@ describe('ai-coach: buildAiCoachMessages', () => {
     expect(msgs[1].content.length).toBeLessThanOrEqual(AI_COACH_MAX_INPUT_CHARS);
     expect(msgs[1].content.length).toBe(AI_COACH_MAX_INPUT_CHARS);
     expect(msgs[1].content.startsWith('Сводка:')).toBe(true);
+  });
+
+  it('вопрос пользователя входит в user-сообщение и не ломает лимит 6000', () => {
+    const msgs = buildAiCoachMessages({
+      question: 'Что скорректировать на этой неделе?',
+      summary: 'Сводка: готовность 72',
+      reportText: 'ACWR 1.12',
+    });
+    expect(msgs[1].content).toContain('Вопрос:\nЧто скорректировать на этой неделе?');
+    expect(msgs[1].content).toContain('Сводка: готовность 72');
+    expect(msgs[1].content).toContain('ACWR 1.12');
+    expect(buildAiCoachMessages({ question: ' ' }).at(1)?.content).toContain('Данных для анализа нет');
+
+    const huge = buildAiCoachMessages({ question: 'в'.repeat(10_000), reportText: 'отчёт' });
+    expect(huge[1].content.length).toBeLessThanOrEqual(AI_COACH_MAX_INPUT_CHARS);
+  });
+
+  it('без localRag user-сообщение байт-в-байт прежнее; whitespace-поле ничего не меняет', () => {
+    const ctx = { question: 'Что с объёмом?', summary: 'Готовность 72', reportText: 'ACWR 1.25' };
+    const expected = 'Вопрос:\nЧто с объёмом?\n\nСводка:\nГотовность 72\n\nДанные отчёта:\nACWR 1.25';
+    expect(buildAiCoachMessages(ctx)[1].content).toBe(expected);
+    expect(buildAiCoachMessages({ ...ctx, localRag: undefined })[1].content).toBe(expected);
+    expect(buildAiCoachMessages({ ...ctx, localRag: '   \n  ' })[1].content).toBe(expected);
+    expect(buildAiCoachMessages({ summary: 'Готовность 72', reportText: 'ACWR 1.25' })[1].content).toBe(
+      'Сводка:\nГотовность 72\n\nДанные отчёта:\nACWR 1.25',
+    );
+  });
+
+  it('localRag добавляется блоком «Локальные данные пользователя (офлайн):» и уважает общий лимит 6000', () => {
+    const rag = '[1] Тренировка: Жим лёжа (2026-01-10): Жим лёжа (80×5, 85×3)';
+    const msgs = buildAiCoachMessages({
+      question: 'Что с жимом?',
+      summary: 'Готовность 72',
+      reportText: 'ACWR 1.25',
+      localRag: `  ${rag}  `,
+    });
+    expect(msgs).toHaveLength(2);
+    const user = msgs[1].content;
+    expect(user).toContain(`Локальные данные пользователя (офлайн):\n${rag}`);
+    expect(user).toContain('Вопрос:\nЧто с жимом?');
+    expect(user).toContain('Сводка:\nГотовность 72');
+    expect(user).toContain('Данные отчёта:\nACWR 1.25');
+    expect(user.indexOf('Вопрос:')).toBeLessThan(user.indexOf('Сводка:'));
+    expect(user.indexOf('Сводка:')).toBeLessThan(user.indexOf('Данные отчёта:'));
+    expect(user.indexOf('Данные отчёта:')).toBeLessThan(user.indexOf('Локальные данные пользователя (офлайн):'));
+
+    // Только localRag (без отчёта/сводки) — не «Данных для анализа нет».
+    const onlyRag = buildAiCoachMessages({ localRag: rag })[1].content;
+    expect(onlyRag).toBe(`Локальные данные пользователя (офлайн):\n${rag}`);
+
+    // Общий лимит длины соблюдается и при длинном отчёте с localRag.
+    const huge = buildAiCoachMessages({ reportText: 'ж'.repeat(10_000), localRag: rag });
+    expect(huge[1].content.length).toBeLessThanOrEqual(AI_COACH_MAX_INPUT_CHARS);
+    expect(huge[1].content.length).toBe(AI_COACH_MAX_INPUT_CHARS);
+  });
+});
+
+describe('ai-coach: детерминированный офлайн-ответ', () => {
+  it('одинаковый вход → одинаковый текст; есть пометка, причина, вопрос, сводка, отчёт и дисклеймер', () => {
+    const ctx = { question: 'Что с объёмом?', summary: 'Готовность 72', reportText: 'ACWR 1.12, PRI 3' };
+    const a = buildOfflineAiCoachAnswer(ctx, { reason: 'HTTP 500' });
+    const b = buildOfflineAiCoachAnswer(ctx, { reason: 'HTTP 500' });
+    expect(a).toBe(b);
+    expect(a.startsWith(AI_COACH_OFFLINE_LABEL)).toBe(true);
+    expect(a).toMatch(/Офлайн-ответ/);
+    expect(a).toContain('HTTP 500');
+    expect(a).toContain('Что с объёмом?');
+    expect(a).toContain('Готовность 72');
+    expect(a).toContain('ACWR 1.12, PRI 3');
+    expect(a).toContain('не медицинская рекомендация');
+    expect(a).toContain('AI ничего не меняет в плане');
+  });
+
+  it('пустой контекст — честное «Данных для анализа нет», без выдуманных чисел', () => {
+    const out = buildOfflineAiCoachAnswer({});
+    expect(out).toContain('Данных для анализа нет');
+    expect(out).not.toContain('Причина:');
+    expect(out).not.toMatch(/\d/);
   });
 });
 

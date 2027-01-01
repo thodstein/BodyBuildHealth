@@ -14,6 +14,10 @@
  *      – иначе фиксированная шкала: 1000 AU → 100 (≈ два тяжёлых сеанса 8 RPE × 60 мин = 960 AU).
  *    Это эвристика шкалы для самонаблюдения, НЕ медицинская норма. Нет нагрузки за дату —
  *    `strain: null` и `missing: ['strain']`.
+ *    Фолбэк при отсутствии sRPE за дату (и без явного `strainLoadAU`): тренировки носимого
+ *    (`wearableHistory[].workouts` → `dailyTrimpSummary`) → Strain по Banister TRIMP
+ *    относительно личной средней за прошлые 7 дней (`strainScoreFromTrimp`: TRIMP / база × 50,
+ *    0–100; wellness-эвристика из `trimp.engine.ts`). sRPE-логика не меняется.
  *  • Sleep — длительность прошлой ночи: `sleepDurationScore` (существующая формула:
  *    100 − 20·|ч − цель|) + поправка качества ±5 за балл от 3 (как в `computeEnergy`).
  *    Источник: `he_sleep_diary`, фолбэк — `sleepHours` из `he_wearable_history_v1`.
@@ -38,6 +42,13 @@ import {
   sleepDurationScore,
   type SleepNight,
 } from './recovery-baseline.engine';
+import {
+  TRIMP_BASELINE_WINDOW_DAYS,
+  averageTrimpBaseline,
+  dailyTrimpSummary,
+  strainScoreFromTrimp,
+  type TrimpWorkoutInput,
+} from './trimp.engine';
 
 export type DailyScoreKey = 'recovery' | 'strain' | 'sleep';
 
@@ -60,6 +71,10 @@ export interface DailyWearablePoint {
   restingHR?: number | null;
   morningHRV?: number | null;
   sleepHours?: number | null;
+  /** Максимальный пульс за день (для TRIMP-фолбэка Strain). */
+  maxHR?: number | null;
+  /** Тренировки носимого (Health Connect / Apple Health; для TRIMP-фолбэка Strain). */
+  workouts?: readonly TrimpWorkoutInput[] | null;
 }
 
 export interface DailySleepEntry {
@@ -279,9 +294,32 @@ function normalizeDailyLoads(input: DailyScoresInput): Map<string, number> {
   return map;
 }
 
+/**
+ * Фолбэк Strain по тренировкам носимого, когда sRPE-источника за дату нет:
+ * Banister TRIMP дня относительно личной средней TRIMP за прошлые 7 дней
+ * (TRIMP / база × 50, 0–100; wellness-эвристика, не диагноз). Без базы → null.
+ */
+function resolveTrimpStrain(input: DailyScoresInput, date: string): RingScore | null {
+  const wearable = Array.isArray(input.wearableHistory) ? input.wearableHistory : [];
+  if (wearable.length === 0) return null;
+  const summaries = dailyTrimpSummary(wearable);
+  if (summaries.length === 0) return null;
+  const today = summaries.find((s) => s.date === date);
+  if (!today || !(today.trimp > 0)) return null;
+  const baseline = averageTrimpBaseline(summaries, date, { windowDays: TRIMP_BASELINE_WINDOW_DAYS });
+  if (baseline === null) return null;
+  const score = strainScoreFromTrimp(today.trimp, baseline);
+  if (score === null) return null;
+  return ring(score, strainLabel);
+}
+
 /** Strain 0–100: относительно 7-дневной базы активных дней или фиксированной шкалы AU. */
 function resolveStrain(input: DailyScoresInput, date: string, loads: Map<string, number>): RingScore | null {
   const explicit = finiteOrNull(input.strainLoadAU);
+  if (explicit === null && !((loads.get(date) ?? 0) > 0)) {
+    // sRPE за дату отсутствует — пробуем тренировки носимого (TRIMP), не ломая sRPE-ветку.
+    return resolveTrimpStrain(input, date);
+  }
   const dayLoad = explicit !== null ? (explicit > 0 ? explicit : 0) : (loads.get(date) ?? 0);
   if (!(dayLoad > 0)) return null;
   let priorSum = 0;

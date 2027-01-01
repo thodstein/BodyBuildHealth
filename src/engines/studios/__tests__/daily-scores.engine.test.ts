@@ -453,3 +453,87 @@ describe('daily-scores: loadDailyScores читает localStorage (guarded)', ()
     expect(loadDailyScores().date).toBe(localIsoDate());
   });
 });
+
+describe('daily-scores: TRIMP-фолбэк Strain при отсутствии sRPE', () => {
+  // Пульс покоя 60, макс 190, 60 мин при avgHr 150 → Banister TRIMP 100.4 (муж.).
+  const workoutDay = (
+    date: string,
+    sessions = 1,
+  ): {
+    date: string;
+    restingHR: number;
+    maxHR: number;
+    workouts: Array<{ type: string; start: string; end: string; durationMin: number; avgHr: number }>;
+  } => ({
+    date,
+    restingHR: 60,
+    maxHR: 190,
+    workouts: Array.from({ length: sessions }, (_, i) => ({
+      type: 'run',
+      start: `${date}T0${8 + i}:00:00Z`,
+      end: `${date}T0${9 + i}:00:00Z`,
+      durationMin: 60,
+      avgHr: 150,
+    })),
+  });
+
+  it('тренировки носимого без sRPE: TRIMP / личная средняя за 7 дней × 50 → 50', () => {
+    const res = computeDailyScores({
+      date: DATE,
+      wearableHistory: [workoutDay(shiftIsoDate(DATE, -2)), workoutDay(shiftIsoDate(DATE, -1)), workoutDay(DATE)],
+    });
+    expect(res.strain).toEqual({ score: 50, frac: 0.5, label: 'умеренная' });
+    expect(res.missing).toEqual(['recovery', 'sleep']);
+  });
+
+  it('две сессии за день дают ×2 к базе → 100 (кламп)', () => {
+    const res = computeDailyScores({
+      date: DATE,
+      wearableHistory: [workoutDay(shiftIsoDate(DATE, -2)), workoutDay(shiftIsoDate(DATE, -1)), workoutDay(DATE, 2)],
+    });
+    expect(res.strain?.score).toBe(100);
+    expect(res.strain?.label).toBe('высокая');
+  });
+
+  it('без личной базы TRIMP или без HR-данных → strain null (без выдуманной шкалы)', () => {
+    const noBase = computeDailyScores({ date: DATE, wearableHistory: [workoutDay(DATE)] });
+    expect(noBase.strain).toBeNull();
+    expect(noBase.missing).toContain('strain');
+
+    const noHr = computeDailyScores({
+      date: DATE,
+      wearableHistory: [
+        { date: shiftIsoDate(DATE, -1), restingHR: 60, maxHR: 190, workouts: [{ type: 'walk', durationMin: 30 }] },
+        { date: DATE, restingHR: 60, maxHR: 190, workouts: [{ type: 'walk', durationMin: 30 }] },
+      ],
+    });
+    expect(noHr.strain).toBeNull();
+  });
+
+  it('sRPE и явный strainLoadAU приоритетнее TRIMP-фолбэка (существующая логика не меняется)', () => {
+    const withSrpe = computeDailyScores({
+      date: DATE,
+      wearableHistory: [workoutDay(shiftIsoDate(DATE, -1)), workoutDay(DATE)],
+      srpeSessions: [{ date: DATE, sRPE: 8, durationMin: 60 }],
+    });
+    // sRPE: 480 AU по фиксированной шкале → 48 (не TRIMP-50)
+    expect(withSrpe.strain).toEqual({ score: 48, frac: 0.48, label: 'умеренная' });
+
+    const withExplicit = computeDailyScores({
+      date: DATE,
+      wearableHistory: [workoutDay(shiftIsoDate(DATE, -1)), workoutDay(DATE)],
+      strainLoadAU: 750,
+    });
+    expect(withExplicit.strain?.score).toBe(75);
+  });
+
+  it('loadDailyScores читает тренировки из he_wearable_history_v1 как фолбэк', () => {
+    localStorage.setItem(
+      'he_wearable_history_v1',
+      JSON.stringify([shiftIsoDate(DATE, -1), shiftIsoDate(DATE, -2), DATE].map((d) => workoutDay(d))),
+    );
+    const res = loadDailyScores(DATE, DATE);
+    expect(res.strain).toEqual({ score: 50, frac: 0.5, label: 'умеренная' });
+    expect(res.missing).toEqual(['recovery', 'sleep']);
+  });
+});

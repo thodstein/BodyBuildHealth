@@ -11,6 +11,7 @@ import {
   stripValueFlags,
 } from './lab-providers';
 import { parseContextualReference, type ReferenceContext } from './lab-reference-adapter';
+import { labTableLinesToTabText, wordsToLabLines, type OcrWord } from './ocr-table-layout';
 
 export interface ParsedLabResult {
   marker: string;
@@ -41,23 +42,30 @@ const LAB_REFERENCE_RANGES: Record<string, Partial<Record<string, { low: number;
   gemotest: {},
   helix: {},
   invitro: {},
-  kdl: {}
+  kdl: {},
 };
 
 const LINE_PATTERNS = [
-   /([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)[\s:]+([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})/i,
-   /([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})\s+([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)/i,
-   /([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)\s+([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})/i,
-   /([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)[\s:]+([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})\s*[\(\[\{]\s*([\d,.]+)\s*[-–]\s*([\d,.]+)\s*[\)\]\}]/i,
-   /([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)[\s:]+([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})\s*([\d,.]+)\s*[-–]\s*([\d,.]+)/i,
+  /([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)[\s:]+([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})/i,
+  /([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})\s+([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)/i,
+  /([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)\s+([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})/i,
+  /([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)[\s:]+([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})\s*[\(\[\{]\s*([\d,.]+)\s*[-–]\s*([\d,.]+)\s*[\)\]\}]/i,
+  /([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)[\s:]+([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})\s*([\d,.]+)\s*[-–]\s*([\d,.]+)/i,
 ];
 
-export function parseLabReference(text: string, commentLines?: string[], ctx?: ReferenceContext): { low?: number; high?: number; text?: string } {
+export function parseLabReference(
+  text: string,
+  commentLines?: string[],
+  ctx?: ReferenceContext,
+): { low?: number; high?: number; text?: string } {
   if (commentLines?.length || ctx) {
     const res = parseContextualReference(text, commentLines || [], ctx);
     if (res.low !== undefined || res.high !== undefined) return { low: res.low, high: res.high, text: res.text };
   }
-  const source = text.replace(/[‐‑‒–—]/g, '-').replace(/,/g, '.').replace(/\*/g, '');
+  const source = text
+    .replace(/[‐‑‒–—]/g, '-')
+    .replace(/,/g, '.')
+    .replace(/\*/g, '');
   const n = '(\\d+(?:\\.\\d+)?)';
   const lt = source.match(new RegExp(`(?:^|[\\s(\\[])(<|≤|<=)\\s*${n}`));
   if (lt) return { high: Number(lt[2]), text: `<${lt[2]}` };
@@ -65,18 +73,21 @@ export function parseLabReference(text: string, commentLines?: string[], ctx?: R
   if (gt) return { low: Number(gt[2]), text: `>${gt[2]}` };
   const fromTo = source.match(new RegExp(`(?:от|from)\\s*${n}\\s*(?:до|to)\\s*${n}`, 'i'));
   if (fromTo) return { low: Number(fromTo[1]), high: Number(fromTo[2]), text: `${fromTo[1]}-${fromTo[2]}` };
-  const range = source.match(new RegExp(`(?:^|[\\s(\\[])(\\d+(?:\\.\\d+)?)\\s*(?:-|\\.\\.)\\s*(\\d+(?:\\.\\d+)?)(?=$|[\\s)\\],;:])`));
+  const range = source.match(
+    new RegExp(`(?:^|[\\s(\\[])(\\d+(?:\\.\\d+)?)\\s*(?:-|\\.\\.)\\s*(\\d+(?:\\.\\d+)?)(?=$|[\\s)\\],;:])`),
+  );
   if (range) return { low: Number(range[1]), high: Number(range[2]), text: `${range[1]}-${range[2]}` };
   // Односторонние границы реальных бланков: «до 21», «не более 6.0» — верх;
   // «не менее 3.5», «от 0.15» — низ. Дата «от 15.03.2024» отсекается
   // lookahead'ом (число не кончается на точку перед цифрой).
   const startBoundary = "(?:^|[\\s(\\[«»\"''])";
-  const highOnly = source.match(new RegExp(`${startBoundary}(?:до|не\\s*более|(?<!не\\s?)менее|≤)\\s*${n}(?=$|[^0-9.,])`, 'i'));
+  const highOnly = source.match(
+    new RegExp(`${startBoundary}(?:до|не\\s*более|(?<!не\\s?)менее|≤)\\s*${n}(?=$|[^0-9.,])`, 'i'),
+  );
   const lowOnly = source.match(new RegExp(`${startBoundary}(?:не\\s*менее|от|≥)\\s*${n}(?=$|[^0-9.,])`, 'i'));
   const high = highOnly ? Number(highOnly[1]) : undefined;
   const low = lowOnly ? Number(lowOnly[1]) : undefined;
-  if (high !== undefined && Number.isFinite(high) && high >= 0 && high < 100000
-    && (low === undefined || low < high)) {
+  if (high !== undefined && Number.isFinite(high) && high >= 0 && high < 100000 && (low === undefined || low < high)) {
     return { ...(low !== undefined ? { low } : {}), high, text: low !== undefined ? `${low}-${high}` : `<${high}` };
   }
   if (low !== undefined && Number.isFinite(low) && low >= 0 && low < 100000) {
@@ -127,16 +138,17 @@ function stripMetaboliteNumbers(line: string): string {
   // «25-OH», «(25-ОН)», «1,25-(OH)2», «25(OH)D» — цифра в названии метаболита.
   // Хвост названия не должен съедать пробел после себя: иначе в табличной строке
   // «Витамин D 25-OH\t62» склейка съедала табуляцию, и колонки сдвигались.
-  const metabolite = '\\(?\\s*\\b1?[.,]?25'
-    + '(?:[-–]?\\s*\\(\\s*(?:OH|ОН)\\s*\\)\\d?|[-–]?\\s*(?:OH|ОН))'
-    + '\\)?(?:[DД]\\d?)?';
+  const metabolite =
+    '\\(?\\s*\\b1?[.,]?25' + '(?:[-–]?\\s*\\(\\s*(?:OH|ОН)\\s*\\)\\d?|[-–]?\\s*(?:OH|ОН))' + '\\)?(?:[DД]\\d?)?';
   return line.replace(new RegExp(metabolite, 'gi'), '');
 }
 
 function markerPart(raw: string): { name: string; value?: number; unit?: string } {
   // нмоль/пмоль — ДО «моль», иначе префикс теряется и коэффициент
   // пересчёта единиц не применяется.
-  const valueUnit = raw.match(/(\d+(?:[.,]\d+)?)\s*((?:мк|н|п)\s*моль|ммоль|мг|нг|пг|мкг|м\s*[ЕEеe]д|мМЕ|МЕ|Е|ед|г|%)(?:\s*\/\s*(л|мл|дл))?/i);
+  const valueUnit = raw.match(
+    /(\d+(?:[.,]\d+)?)\s*((?:мк|н|п)\s*моль|ммоль|мг|нг|пг|мкг|м\s*[ЕEеe]д|мМЕ|МЕ|Е|ед|г|%)(?:\s*\/\s*(л|мл|дл))?/i,
+  );
   const name = raw
     .replace(/\d+(?:[.,]\d+)?/g, ' ')
     .replace(/(?:мк|н|п)\s*моль|ммоль|мг|нг|пг|мкг|м\s*[ЕEеe]д|мМЕ|МЕ|Е|ед|г|%/gi, ' ')
@@ -171,7 +183,9 @@ function isPlausibleUnit(unit: string): boolean {
  * с единицей «7-40».
  */
 function findUnitToken(line: string): string | undefined {
-  const match = line.match(/(?:[xх×]?\s*10\s*(?:[\^*]\s*\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*\/\s*(?:л|L))|(?:мк\s*кат|м\s*кат|н\s*кат|кат)\s*\/\s*(?:л|мл)|(?:ukat|mkat|nkat|kat)\s*\/\s*(?:L|mL)|(?:мк\s*моль|н\s*моль|п\s*моль|ммоль|моль|мкг|мг|нг|пг|мк\s*МЕ|мк\s*[ЕEеe]\s*д|мкМЕ|мМЕ|м\s*[ЕEеe]\s*д|МЕ|ЕД|Ед|Е|ед|г|мл|л)\s*\/\s*(?:дл|мл|л|мкл)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|uIU|mIU|MIU|IU|U|g)\s*\/\s*(?:dL|mL|L|uL)|(?:мм\/час|мм\/ч|mm\/h(?:r)?)|(?:клеток|ед)\s*\/\s*пз|в\s*п\/з|%|сек|(?<![а-яёa-z])(?:фл|fl|пг|pg)(?![а-яёa-z])/iu);
+  const match = line.match(
+    /(?:[xх×]?\s*10\s*(?:[\^*]\s*\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*\/\s*(?:л|L))|(?:мк\s*кат|м\s*кат|н\s*кат|кат)\s*\/\s*(?:л|мл)|(?:ukat|mkat|nkat|kat)\s*\/\s*(?:L|mL)|(?:мк\s*моль|н\s*моль|п\s*моль|ммоль|моль|мкг|мг|нг|пг|мк\s*МЕ|мк\s*[ЕEеe]\s*д|мкМЕ|мМЕ|м\s*[ЕEеe]\s*д|МЕ|ЕД|Ед|Е|ед|г|мл|л)\s*\/\s*(?:дл|мл|л|мкл)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|uIU|mIU|MIU|IU|U|g)\s*\/\s*(?:dL|mL|L|uL)|(?:мм\/час|мм\/ч|mm\/h(?:r)?)|(?:клеток|ед)\s*\/\s*пз|в\s*п\/з|%|сек|(?<![а-яёa-z])(?:фл|fl|пг|pg)(?![а-яёa-z])/iu,
+  );
   return match?.[0].replace(/\s/g, '');
 }
 
@@ -254,9 +268,16 @@ function judgeValue(
  * VITD=25 (цифра из названия), «HbA1c\t5.2\t<6.0\t%» — 5 вместо 5.2.
  * Колонки разбираем напрямую: 1-я — название, первая числовая — результат.
  */
-function parseTabLine(line: string, provider: ParsedLabResult['provider'], ctx?: ReferenceContext): ParsedLabResult | null {
+function parseTabLine(
+  line: string,
+  provider: ParsedLabResult['provider'],
+  ctx?: ReferenceContext,
+): ParsedLabResult | null {
   if (!line.includes('\t')) return null;
-  const cols = line.split('\t').map(c => c.trim()).filter(Boolean);
+  const cols = line
+    .split('\t')
+    .map((c) => c.trim())
+    .filter(Boolean);
   if (cols.length < 2) return null;
 
   // Название может быть не в первой колонке: у Гемотеста бывает колонка
@@ -279,7 +300,12 @@ function parseTabLine(line: string, provider: ParsedLabResult['provider'], ctx?:
   let valueIdx = -1;
   for (let ci = nameIdx + 1; ci < cols.length; ci++) {
     const parsed = parseBoundValue(cols[ci].replace(/\s*[+*]$/, ''));
-    if (parsed) { value = parsed.value; bound = parsed.bound; valueIdx = ci; break; }
+    if (parsed) {
+      value = parsed.value;
+      bound = parsed.bound;
+      valueIdx = ci;
+      break;
+    }
   }
   if (value === undefined) return null;
 
@@ -291,15 +317,30 @@ function parseTabLine(line: string, provider: ParsedLabResult['provider'], ctx?:
   const ref = parseLabReference(refCols.join(' '), undefined, ctx);
   const judged = judgeValue(marker, value, bound, ref);
   return {
-    marker, value, unit, bound,
-    refRange: ref.text, refLow: ref.low, refHigh: ref.high,
+    marker,
+    value,
+    unit,
+    bound,
+    refRange: ref.text,
+    refLow: ref.low,
+    refHigh: ref.high,
     confidence: ref.text ? 0.95 : 0.85,
-    raw: line, provider, ...judged,
+    raw: line,
+    provider,
+    ...judged,
   };
 }
 
-function parseStructuredLine(line: string, provider: ParsedLabResult['provider'], ctx?: ReferenceContext): ParsedLabResult | null {
-  const match = line.match(new RegExp(`^(.+?)\\s+(${VALUE_TOKEN_SRC})\\s*([A-Za-zА-Яа-я%µμ0-9*^⁰¹²³⁴⁵⁶⁷⁸⁹]+\\s*\\/\\s*[A-Za-zА-Яа-я0-9]+|%)\\s*(.*)$`));
+function parseStructuredLine(
+  line: string,
+  provider: ParsedLabResult['provider'],
+  ctx?: ReferenceContext,
+): ParsedLabResult | null {
+  const match = line.match(
+    new RegExp(
+      `^(.+?)\\s+(${VALUE_TOKEN_SRC})\\s*([A-Za-zА-Яа-я%µμ0-9*^⁰¹²³⁴⁵⁶⁷⁸⁹]+\\s*\\/\\s*[A-Za-zА-Яа-я0-9]+|%)\\s*(.*)$`,
+    ),
+  );
   if (!match) return null;
   if (!isPlausibleUnit(match[3])) return null;
   const marker = resolveLabMarker(match[1].replace(/[|¦]/g, ' '));
@@ -309,7 +350,19 @@ function parseStructuredLine(line: string, provider: ParsedLabResult['provider']
   const { value, bound } = parsedValue;
   const ref = parseLabReference(match[4], undefined, ctx);
   const judged = judgeValue(marker, value, bound, ref);
-  return { marker, value, bound, unit: match[3].replace(/\s/g, ''), refRange: ref.text, refLow: ref.low, refHigh: ref.high, confidence: ref.text ? 0.95 : 0.85, raw: line, provider, ...judged };
+  return {
+    marker,
+    value,
+    bound,
+    unit: match[3].replace(/\s/g, ''),
+    refRange: ref.text,
+    refLow: ref.low,
+    refHigh: ref.high,
+    confidence: ref.text ? 0.95 : 0.85,
+    raw: line,
+    provider,
+    ...judged,
+  };
 }
 
 export function detectProvider(text: string): ParsedLabResult['provider'] {
@@ -322,33 +375,36 @@ export function detectProvider(text: string): ParsedLabResult['provider'] {
 
 const URINE_SHORT_NAME_MAP: Record<string, string> = {
   'общий белок': 'PROTEIN_URINE',
-  'белок': 'PROTEIN_URINE',
-  'глюкоза': 'URINE_GLUCOSE_Q',
-  'билирубин': 'URINE_BILIRUBIN_QR',
-  'кетоны': 'URINE_KETONES_QR',
-  'нитриты': 'URINE_NITRITE_QR',
-  'эритроциты': 'URINE_ERY',
-  'лейкоциты': 'URINE_LEU',
+  белок: 'PROTEIN_URINE',
+  глюкоза: 'URINE_GLUCOSE_Q',
+  билирубин: 'URINE_BILIRUBIN_QR',
+  кетоны: 'URINE_KETONES_QR',
+  нитриты: 'URINE_NITRITE_QR',
+  эритроциты: 'URINE_ERY',
+  лейкоциты: 'URINE_LEU',
   'удельный вес': 'URINE_SG',
   'относительная плотность': 'URINE_SG',
-  'ph': 'URINE_PH',
+  ph: 'URINE_PH',
   'эпителий плоский': 'URINE_EPITHELIAL',
   'эпителий переходный': 'URINE_EPITHELIAL',
   'эпителий почечный': 'URINE_EPITHELIAL',
   'цилиндры гиалиновые': 'URINE_CYLINDERS',
   'цилиндры зернистые': 'URINE_CYLINDERS',
   'цилиндры эпителиальные': 'URINE_CYLINDERS',
-  'уробилиноген': 'UROBILINOGEN',
+  уробилиноген: 'UROBILINOGEN',
 };
 
 export function parseLabText(text: string, ctx?: ReferenceContext): ParsedLabResult[] {
   const results: ParsedLabResult[] = [];
   const provider = detectProvider(text);
-  const lines = text.replace(/\r\n/g, '\n')
+  const lines = text
+    .replace(/\r\n/g, '\n')
     .replace(/[\u00a0\u2007\u202f]/g, ' ')
     .replace(/[‐‑‒–—]/g, '-')
     .replace(/(\d),(\d)/g, '$1.$2')
-    .split('\n').map((l) => l.trim()).filter(Boolean);
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
 
   let section: 'blood' | 'urine' = 'blood';
 
@@ -371,7 +427,7 @@ export function parseLabText(text: string, ctx?: ReferenceContext): ParsedLabRes
           const numMatch = rest.match(/^(?:<=|>=|[<>≤≥])?\s*(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?/);
           const isNeg = /^(?:не\s+обнаруж|отрицат|отр\.?|нет|neg)/i.test(rest);
           if (numMatch || isNeg) {
-            const val = isNeg ? 0 : (numMatch![2] ? Number(numMatch![2]) : Number(numMatch![1]));
+            const val = isNeg ? 0 : numMatch![2] ? Number(numMatch![2]) : Number(numMatch![1]);
             const bound = !isNeg && numMatch ? boundFromRaw(numMatch[0]) : undefined;
             const unit = findUnitToken(rest) || '';
             const afterVal = !isNeg && numMatch ? rest.slice(numMatch[0].length) : '';
@@ -456,7 +512,8 @@ export function parseLabText(text: string, ctx?: ReferenceContext): ParsedLabRes
 
       const parsedValue = parseBoundValue(valStr);
       const marker = resolveLabMarker(markerRaw.replace(/[|¦]/g, ' '));
-      if (!parsedValue || !marker || isUnitLikeMarkerName(markerRaw, work) || !isResolvedMarker(marker, markerRaw)) continue;
+      if (!parsedValue || !marker || isUnitLikeMarkerName(markerRaw, work) || !isResolvedMarker(marker, markerRaw))
+        continue;
       const { value, bound } = parsedValue;
       // «Единица» из общего regex часто оказывается референсом («7-40»).
       // Не выбрасываем строку — ищем настоящую единицу во всей строке.
@@ -489,7 +546,7 @@ export function parseLabText(text: string, ctx?: ReferenceContext): ParsedLabRes
         raw: line,
         provider,
         isAbnormal,
-        deviation
+        deviation,
       });
       matched = true;
       break;
@@ -510,19 +567,34 @@ export function parseLabText(text: string, ctx?: ReferenceContext): ParsedLabRes
         let valStr = '';
         let u = '';
         if (pat === LINE_PATTERNS[0] || pat === LINE_PATTERNS[2]) {
-          markerRaw = m[1]; valStr = m[2]; u = m[3];
-        } else { continue; }
+          markerRaw = m[1];
+          valStr = m[2];
+          u = m[3];
+        } else {
+          continue;
+        }
         const parsedValue = parseBoundValue(valStr);
         const marker = resolveLabMarker(markerRaw.replace(/[|¦]/g, ' '));
-        if (!parsedValue || !marker || isUnitLikeMarkerName(markerRaw, combined) || !isResolvedMarker(marker, markerRaw)) continue;
+        if (
+          !parsedValue ||
+          !marker ||
+          isUnitLikeMarkerName(markerRaw, combined) ||
+          !isResolvedMarker(marker, markerRaw)
+        )
+          continue;
         if (!isPlausibleUnit(u)) {
           const realUnit = findUnitToken(combined);
           if (!realUnit) continue;
           u = realUnit;
         }
         results.push({
-          marker, value: parsedValue.value, bound: parsedValue.bound, unit: u.trim(),
-          confidence: 0.6, raw: combined, provider,
+          marker,
+          value: parsedValue.value,
+          bound: parsedValue.bound,
+          unit: u.trim(),
+          confidence: 0.6,
+          raw: combined,
+          provider,
         });
         break;
       }
@@ -541,9 +613,7 @@ export function parseLabText(text: string, ctx?: ReferenceContext): ParsedLabRes
   };
   const COUNT_UNIT_RE = /(?:10\s*(?:[\^*]\s*\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|тыс\.?\s*\/|млн\.?\s*\/)/i;
   const pctBases = new Set(
-    results
-      .filter((r) => r.marker in DIFF_ABS_MAP && String(r.unit || '').trim() === '%')
-      .map((r) => r.marker),
+    results.filter((r) => r.marker in DIFF_ABS_MAP && String(r.unit || '').trim() === '%').map((r) => r.marker),
   );
   const splitResults = results.map((r) =>
     r.marker in DIFF_ABS_MAP && pctBases.has(r.marker) && COUNT_UNIT_RE.test(r.unit || '')
@@ -554,7 +624,10 @@ export function parseLabText(text: string, ctx?: ReferenceContext): ParsedLabRes
   const bestByMarker = new Map<string, ParsedLabResult>();
   for (const result of splitResults) {
     const current = bestByMarker.get(result.marker);
-    if (!current) { bestByMarker.set(result.marker, result); continue; }
+    if (!current) {
+      bestByMarker.set(result.marker, result);
+      continue;
+    }
     const currentHasRef = current.refLow !== undefined || current.refHigh !== undefined;
     const nextHasRef = result.refLow !== undefined || result.refHigh !== undefined;
     if ((nextHasRef && !currentHasRef) || (nextHasRef === currentHasRef && result.confidence > current.confidence)) {
@@ -562,6 +635,23 @@ export function parseLabText(text: string, ctx?: ReferenceContext): ParsedLabRes
     }
   }
   return [...bestByMarker.values()];
+}
+
+/**
+ * Табличная реконструкция бланка по словам OCR с боксами: чистые lab-строки
+ * превращаются в таб-разделённый текст, который разбирает тот же `parseLabText`
+ * (маркеры, единицы, границы, референсы, вердикт). Пустая строка — сигнал
+ * вызывающему коду остаться на прежнем текстовом fallback.
+ */
+export function labTableTextFromWords(words: OcrWord[]): string {
+  return labTableLinesToTabText(wordsToLabLines(words));
+}
+
+/** Разбор бланка по геометрии слов; без боксов возвращает пустой список. */
+export function parseLabTextFromWords(words: OcrWord[], ctx?: ReferenceContext): ParsedLabResult[] {
+  const tableText = labTableTextFromWords(words);
+  if (!tableText) return [];
+  return parseLabText(tableText, ctx);
 }
 
 export async function extractTextFromFile(file: File): Promise<string> {

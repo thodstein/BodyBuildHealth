@@ -5,7 +5,13 @@ import {
   type ParsedLabResult as PdfParsedLabResult,
 } from '../engines/pdf-parser.engine';
 import { parseNutritionText, type ParsedMeal } from '../engines/nutrition-ocr-parser';
-import { parseLabText as parseLabTextProviderAware, detectProvider } from './lab-auto-parser';
+import {
+  parseLabText as parseLabTextProviderAware,
+  detectProvider,
+  parseLabTextFromWords,
+  labTableTextFromWords,
+} from './lab-auto-parser';
+import { extractOcrWordsFromTesseract, type OcrWord } from './ocr-table-layout';
 import { boundProvesSide } from './lab-bound';
 import { parseLabResults as parseWithBiomarkerRegex, type ExtractedMarker } from '../engines/biomarker-regex-engine';
 import { ucumInfo } from './constants';
@@ -432,15 +438,42 @@ function parseLabTextAllWays(
   rawText: string,
   extractionMethod: string,
   ctx?: ReferenceContext,
+  words?: OcrWord[],
 ): { labs: ParsedLabValue[]; provider: LabProviderId; warnings: string[]; date?: string; unmatchedLines: string[] } {
   const parsed = parseLabTextFromPdf(rawText, ctx);
-  const pdfLabs = parsed.values.map((v) => ({ ...v }));
-  const providerResults = parseLabTextProviderAware(rawText, ctx);
+  let pdfLabs = parsed.values.map((v) => ({ ...v }));
+  let providerResults: ReturnType<typeof parseLabTextProviderAware> = parseLabTextProviderAware(rawText, ctx);
+  let formDate = parsed.date;
+  // Если Tesseract вернул слова с боксами, табличная реконструкция даёт чистые
+  // строки «название / значение / единица / референс». Её результаты идут
+  // первыми при дедупликации по коду, а сырой текст остаётся fallback'ом для
+  // строк, которые раскладка не восстановила.
+  if (words && words.length > 0) {
+    const tableResults = parseLabTextFromWords(words, ctx);
+    const tableText = labTableTextFromWords(words);
+    if (tableResults.length > 0) {
+      const tablePdf = tableText ? parseLabTextFromPdf(tableText, ctx) : undefined;
+      if (tablePdf && tablePdf.values.length > 0) {
+        const pdfByCode = new Map<string, (typeof pdfLabs)[number]>();
+        for (const value of [...tablePdf.values, ...pdfLabs]) {
+          const code = mapToUcumCode(value.code);
+          if (!pdfByCode.has(code)) pdfByCode.set(code, value);
+        }
+        pdfLabs = [...pdfByCode.values()];
+        if (!formDate && tablePdf.date) formDate = tablePdf.date;
+      }
+      const providerByCode = new Map<string, (typeof providerResults)[number]>();
+      for (const item of [...tableResults, ...providerResults]) {
+        const code = mapToUcumCode(item.marker);
+        if (!providerByCode.has(code)) providerByCode.set(code, item);
+      }
+      providerResults = [...providerByCode.values()];
+    }
+  }
   const provider = detectLabProvider(rawText);
   const merged = mergeParsedResults(pdfLabs, providerResults, provider !== 'unknown' ? provider : undefined, ctx);
   const labs = merged.labs;
   const regexResults = parseWithBiomarkerRegex(rawText, extractionMethod);
-  const formDate = parsed.date;
 
   // Build a lookup of existing labs by canonical code so the regex parser can
   // augment rather than be blocked by earlier (possibly lower-quality) results.
@@ -523,17 +556,22 @@ function labOcrCandidateQuality(text: string): { score: number; labCount: number
 }
 
 /** Deterministic selector used by the on-device lab OCR pipeline. */
-export function pickBestLabOcrText(texts: string[]): string {
-  let best = '';
+function pickBestLabOcrTextIndex(texts: string[]): number {
+  let bestIndex = -1;
   let bestScore = -1;
-  for (const text of texts) {
-    const score = labOcrCandidateQuality(text || '').score;
+  for (let i = 0; i < texts.length; i++) {
+    const score = labOcrCandidateQuality(texts[i] || '').score;
     if (score > bestScore) {
-      best = text || '';
+      bestIndex = i;
       bestScore = score;
     }
   }
-  return best;
+  return bestIndex;
+}
+
+export function pickBestLabOcrText(texts: string[]): string {
+  const bestIndex = pickBestLabOcrTextIndex(texts);
+  return bestIndex >= 0 ? texts[bestIndex] || '' : '';
 }
 
 function shouldRetryPdfWithOcr(text: string, labs: ParsedLabValue[]): boolean {
@@ -895,7 +933,9 @@ async function openOcrWorker(
     const a = attempts[i];
     let left = deadline - Date.now();
     // На повторный механизм нужно хотя бы 15с, иначе это только задержка.
-    if (left < 15_000) {
+    // Первая попытка не пропускается из-за короткого общего окна: иначе при
+    // таймауте < 15с воркер не пробует запуститься ни разу.
+    if ((i > 0 && left < 15_000) || left <= 0) {
       if (!rescueUsed && lastAttemptBootedNothing) {
         // Воркер вообще не поднялся — пробуем другой механизм в отдельном окне.
         rescueUsed = true;
@@ -988,12 +1028,23 @@ async function openOcrWorker(
  * (ранний выход вместо двух всегда полных проходов), разреженный PSM-11
  * добирает строки FatSecret только когда PSM-6 дал мало.
  */
-export async function recognizeImageTextOffline(
+export interface OfflineOcrLayoutResult {
+  text: string;
+  /** Слова с боксами: заполняются для purpose='labs', если движок вернул blocks. */
+  words: OcrWord[];
+}
+
+/**
+ * Оффлайн-распознавание с раскладкой: для бланков (`purpose='labs'`) вместе с
+ * текстом возвращает слова с боксами для табличной реконструкции. Питание идёт
+ * прежним лёгким путём без blocks.
+ */
+export async function recognizeImageLayoutOffline(
   file: File,
   timeoutMs = 90_000,
   onProgress?: (fraction: number) => void,
   purpose: 'labs' | 'nutrition' = 'nutrition',
-): Promise<string> {
+): Promise<OfflineOcrLayoutResult> {
   const fnStart = Date.now();
   const deadlineMs = fnStart + Math.max(1_000, timeoutMs);
   const report = (fraction: number) => {
@@ -1078,8 +1129,21 @@ export async function recognizeImageTextOffline(
     };
     // PSM-6 ставим ДО первого прохода (иначе первый recognize уйдёт с дефолтным).
     await setPsm('6');
-    const run: Promise<string> = (async () => {
+    const wantWords = purpose === 'labs';
+    const recognizePass = async (blob: Blob): Promise<OfflineOcrLayoutResult> => {
+      // blocks — тяжёлый JSON: просим его только для бланков, где он нужен
+      // табличной реконструкции; питание остаётся на прежнем вызове.
+      const result = wantWords
+        ? await worker.recognize(blob, {}, { text: true, blocks: true })
+        : await worker.recognize(blob);
+      return {
+        text: String(result?.data?.text || ''),
+        words: wantWords ? extractOcrWordsFromTesseract(result?.data) : [],
+      };
+    };
+    const run: Promise<OfflineOcrLayoutResult> = (async () => {
       const blockTexts: string[] = [];
+      const blockWords: OcrWord[][] = [];
       const startedAt = Date.now();
       // Остаток общего бюджета распознавания. Опциональные проходы (PSM-4,
       // отдельный английский воркер, PSM-11) выполняются только если на них
@@ -1096,8 +1160,10 @@ export async function recognizeImageTextOffline(
       for (let i = 0; i < passInputs.length; i++) {
         progressWindow.base = i * perPass;
         progressWindow.span = perPass;
-        const text = String((await worker.recognize(passInputs[i].blob))?.data?.text || '');
+        const pass = await recognizePass(passInputs[i].blob);
+        const text = pass.text;
         blockTexts.push(text);
+        blockWords.push(pass.words);
         report((i + 1) * perPass);
         if (purpose === 'labs') {
           // Пробуем ВСЕ варианты кадра, а не останавливаемся на первых 4
@@ -1116,17 +1182,20 @@ export async function recognizeImageTextOffline(
         }
       }
       let best = purpose === 'labs' ? pickBestLabOcrText(blockTexts) : pickBestOcrText(blockTexts);
+      let bestWords: OcrWord[] = [];
       if (purpose === 'labs') {
+        const bestIndex = pickBestLabOcrTextIndex(blockTexts);
+        bestWords = bestIndex >= 0 ? blockWords[bestIndex] || [] : [];
         // Не выходим досрочно: разреженный проход PSM-11 может добавить
         // недостающие строки, которых нет в блочном проходе.
       } else if (isCompleteOcrText(best) && !isNutritionDiaryOcrText(best)) {
-        return best;
+        return { text: best, words: [] };
       } else if (hasMacroLabels(best) && /(?:\d+(?:[.,]\d+)?\s*(?:ккал|kcal|cal)\b)/i.test(best)) {
         // Строки с ккал и колонки макросов уже распознаны блочным проходом:
         // разреженный PSM-11 добавит только время (на телефоне — ещё ~минута
         // «загрузки»), а не новые данные.
         report(1);
-        return best;
+        return { text: best, words: [] };
       }
       // PSM-4 (одна колонка) часто лучше PSM-6 для плотных таблиц бланков:
       // пробуем, если блочный проход дал мало маркеров.
@@ -1135,7 +1204,7 @@ export async function recognizeImageTextOffline(
           await setPsm('4' as any);
           progressWindow.base = 0.82;
           progressWindow.span = 0.03;
-          const psm4Text = String((await worker.recognize(passInputs[0].blob))?.data?.text || '');
+          const psm4Text = (await recognizePass(passInputs[0].blob)).text;
           if (
             psm4Text.trim() &&
             labOcrCandidateQuality(`${best}\n${psm4Text}`).score > labOcrCandidateQuality(best).score
@@ -1158,23 +1227,25 @@ export async function recognizeImageTextOffline(
       // И только если на проход реально осталось время.
       if (timeLeft() < 12_000) {
         report(1);
-        return best;
+        return { text: best, words: bestWords };
       }
       await setPsm('11');
       progressWindow.base = 0.85;
       progressWindow.span = 0.15;
-      const sparseText = String((await worker.recognize(passInputs[0].blob))?.data?.text || '');
+      const sparsePass = await recognizePass(passInputs[0].blob);
+      const sparseText = sparsePass.text;
       report(1);
       if (purpose === 'labs') {
         const mergedCandidate = `${best}\n${sparseText}`;
         if (labOcrCandidateQuality(mergedCandidate).labCount > labOcrCandidateQuality(best).labCount)
-          return mergedCandidate;
-        if (labOcrCandidateQuality(sparseText).score > labOcrCandidateQuality(best).score) return sparseText;
-        return best;
+          return { text: mergedCandidate, words: bestWords };
+        if (labOcrCandidateQuality(sparseText).score > labOcrCandidateQuality(best).score)
+          return { text: sparseText, words: sparsePass.words.length > 0 ? sparsePass.words : bestWords };
+        return { text: best, words: bestWords };
       }
       // Слияние без дублей: та же строка дня из двух проходов давала в
       // дневнике две позиции с разными ккал (см. mergeNutritionOcrPasses).
-      return mergeNutritionOcrPasses(best, sparseText);
+      return { text: mergeNutritionOcrPasses(best, sparseText), words: [] };
     })();
     const remainingMs = deadlineMs - Date.now();
     if (remainingMs <= 0) throw new Error('превышено время оффлайн-распознавания');
@@ -1182,7 +1253,7 @@ export async function recognizeImageTextOffline(
     try {
       return await Promise.race([
         run,
-        new Promise<string>((_, reject) => {
+        new Promise<OfflineOcrLayoutResult>((_, reject) => {
           timeoutId = setTimeout(() => {
             // Не оставляем воркер Tesseract работать после таймаута UI.
             try {
@@ -1204,6 +1275,20 @@ export async function recognizeImageTextOffline(
       /* ignore */
     }
   }
+}
+
+/**
+ * Совместимая обёртка: только распознанный текст. Для табличной реконструкции
+ * бланка нужен `recognizeImageLayoutOffline` (текст + слова с боксами).
+ */
+export async function recognizeImageTextOffline(
+  file: File,
+  timeoutMs = 90_000,
+  onProgress?: (fraction: number) => void,
+  purpose: 'labs' | 'nutrition' = 'nutrition',
+): Promise<string> {
+  const result = await recognizeImageLayoutOffline(file, timeoutMs, onProgress, purpose);
+  return result.text;
 }
 
 /**
@@ -1357,6 +1442,7 @@ export async function processUploadedFile(
     }
   } else if (isImage) {
     source = 'image';
+    let imageWords: OcrWord[] = [];
     try {
       let serverResult: { text: string; meals?: ParsedMeal[] };
       // APK и Windows desktop: серверного OCR здесь нет в принципе — ./api/*
@@ -1370,18 +1456,20 @@ export async function processUploadedFile(
           // языковые модели; на повторных прогонах модели уже в кэше. Лабы
           // гоняют несколько проходов, поэтому им нужен запас больше.
           const offlineBudgetMs = opts?.purpose === 'labs' ? 150_000 : 120_000;
-          const offlineText = await recognizeImageTextOffline(
+          const offline = await recognizeImageLayoutOffline(
             file,
             offlineBudgetMs,
             opts?.onProgress,
             opts?.purpose ?? 'nutrition',
           );
+          const offlineText = offline.text;
           if (offlineText.trim().length > 2) {
             warnings.push(
               nativeHost
                 ? 'Фото распознано оффлайн на устройстве (АПК-режим).'
                 : 'Фото распознано оффлайн на устройстве (локальный OCR).',
             );
+            if (opts?.purpose === 'labs') imageWords = offline.words;
             serverResult = { text: offlineText };
             rawText = offlineText;
           } else {
@@ -1426,15 +1514,17 @@ export async function processUploadedFile(
             // разреженный проход склеивается с блочным корректным переводом
             // строки (раньше там был литеральный "\\n" — строки не разделялись
             // и колонки терялись).
-            const offlineText = await recognizeImageTextOffline(
+            const offline = await recognizeImageLayoutOffline(
               file,
               90_000,
               opts?.onProgress,
               opts?.purpose ?? 'nutrition',
             );
+            const offlineText = offline.text;
             if (offlineText.trim().length <= 2) {
               return { text: '', labs: [], meals: [], source, confidence: 0, warnings };
             }
+            if (opts?.purpose === 'labs') imageWords = offline.words;
             warnings.push('Сервер недоступен — фото распознано оффлайн на устройстве.');
             serverResult = { text: offlineText };
             rawText = offlineText;
@@ -1460,7 +1550,7 @@ export async function processUploadedFile(
           unmatchedLines: [],
         };
         try {
-          parsedAll = parseLabTextAllWays(rawText, 'tesseract.js', ctx);
+          parsedAll = parseLabTextAllWays(rawText, 'tesseract.js', ctx, imageWords);
           formDate = parsedAll.date;
           detectedProvider = parsedAll.provider;
           unmatchedLines = parsedAll.unmatchedLines;

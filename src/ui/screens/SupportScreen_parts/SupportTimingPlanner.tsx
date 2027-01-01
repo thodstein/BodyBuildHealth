@@ -11,6 +11,15 @@ import { timingHintsFor } from '../../../engines/support-hub-timing.engine';
 import { migratedGet, migratedSet } from '../../../engines/support-hub-evidence.engine';
 import { isTimingZoneSubstance } from '../../../engines/support-hub-aas.engine';
 import { aasTimingFor, fmtHalfLife, AAS_TIMING_DISCLAIMER } from '../../../engines/support-hub-aas-timing.engine';
+import {
+  buildPlasmaTimeline,
+  listPlasmaSubstances,
+  plasmaSummaryText,
+  PLASMA_DISCLAIMER,
+  PLASMA_LIMITS,
+  type PlasmaSubstance,
+  type PlasmaTimeline,
+} from '../../../engines/studios/plasma-timeline.engine';
 import { PHARMA_DB, getPharmaDetail } from '../../../core/pharma-database';
 import { SUPPORT_CATALOG_DATA } from '../../../data/support-database';
 import { S } from './SupportShared';
@@ -22,6 +31,404 @@ import { useCalcT } from '../support-calc-i18n';
 function buildCatalog(): EnrichedEntry[] {
   return buildBioavailabilityCatalog();
 }
+
+// ─── Plasma timeline (полувыведение) ───
+const PLASMA_INPUT_STYLE: React.CSSProperties = {
+  width: '100%',
+  minHeight: 44,
+  padding: '8px 10px',
+  borderRadius: 10,
+  border: '1px solid var(--border)',
+  background: 'var(--bg-primary)',
+  color: 'var(--text-light)',
+  fontSize: 13,
+  boxSizing: 'border-box',
+};
+
+const PLASMA_FIELD_STYLE: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  flex: '1 1 120px',
+  minWidth: 0,
+};
+
+const PLASMA_FIELD_LABEL_STYLE: React.CSSProperties = {
+  fontSize: 10,
+  fontWeight: 700,
+  color: 'var(--text-dim)',
+};
+
+const PLASMA_CHART_W = 320;
+const PLASMA_CHART_H = 176;
+
+const PlasmaChart: React.FC<{ timeline: PlasmaTimeline; substanceName: string }> = ({ timeline, substanceName }) => {
+  const padL = 36;
+  const padR = 12;
+  const padT = 12;
+  const padB = 26;
+  const plotW = PLASMA_CHART_W - padL - padR;
+  const plotH = PLASMA_CHART_H - padT - padB;
+  const lastPoint = timeline.points[timeline.points.length - 1];
+  const duration = lastPoint && lastPoint.tHours > 0 ? lastPoint.tHours : 1;
+  const maxLevel = timeline.peakLevel > 0 ? timeline.peakLevel : 1;
+  const yMax = maxLevel * 1.08;
+  const xOf = (t: number): number => padL + (Math.min(Math.max(t, 0), duration) / duration) * plotW;
+  const yOf = (level: number): number => padT + plotH - (Math.min(Math.max(level, 0), yMax) / yMax) * plotH;
+  const linePath = timeline.points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.tHours).toFixed(2)} ${yOf(p.level).toFixed(2)}`)
+    .join(' ');
+  const steadyInWindow = timeline.steadyStateHours > 0 && timeline.steadyStateHours <= duration;
+  const yTicks = [0, maxLevel / 2, maxLevel];
+  const xTicks = [0, duration / 2, duration];
+  const fmtTick = (v: number): string => (v >= 10 ? String(Math.round(v)) : v.toFixed(2));
+  const fmtHoursTick = (v: number): string => `${Math.round(v * 10) / 10} ч`;
+  const aria = `График относительной концентрации: ${substanceName}; пик ${timeline.peakLevel.toFixed(2)} отн. ед. через ${Math.round(timeline.peakAtHours * 10) / 10} ч; равновесие около ${Math.round(timeline.steadyStateHours * 10) / 10} ч`;
+
+  return (
+    <svg
+      data-plasma-svg
+      data-points={timeline.points.length}
+      role="img"
+      aria-label={aria}
+      viewBox={`0 0 ${PLASMA_CHART_W} ${PLASMA_CHART_H}`}
+      style={{ width: '100%', height: 'auto', display: 'block', maxWidth: '100%' }}
+    >
+      <title>{substanceName}</title>
+      {yTicks.map((tick) => (
+        <g key={`y-${tick}`}>
+          <line
+            x1={padL}
+            y1={yOf(tick)}
+            x2={PLASMA_CHART_W - padR}
+            y2={yOf(tick)}
+            stroke="var(--border)"
+            strokeWidth={0.6}
+          />
+          <text x={padL - 4} y={yOf(tick) + 3} textAnchor="end" fontSize={10} fill="var(--text-dim)">
+            {fmtTick(tick)}
+          </text>
+        </g>
+      ))}
+      {xTicks.map((tick) => (
+        <g key={`x-${tick}`}>
+          <line x1={xOf(tick)} y1={padT} x2={xOf(tick)} y2={padT + plotH} stroke="var(--border)" strokeWidth={0.6} />
+          <text
+            x={xOf(tick)}
+            y={PLASMA_CHART_H - 8}
+            textAnchor={tick === 0 ? 'start' : tick === duration ? 'end' : 'middle'}
+            fontSize={10}
+            fill="var(--text-dim)"
+          >
+            {fmtHoursTick(tick)}
+          </text>
+        </g>
+      ))}
+      {steadyInWindow && (
+        <g>
+          <line
+            x1={xOf(timeline.steadyStateHours)}
+            y1={padT}
+            x2={xOf(timeline.steadyStateHours)}
+            y2={padT + plotH}
+            stroke="var(--info)"
+            strokeWidth={1}
+            strokeDasharray="3 3"
+          />
+          <text
+            x={xOf(timeline.steadyStateHours) - 3}
+            y={padT + 9}
+            textAnchor="end"
+            fontSize={10}
+            fill="var(--info)"
+            data-plasma-steady
+          >
+            5·T½
+          </text>
+        </g>
+      )}
+      {timeline.doses.map((doseAt, idx) => (
+        <line
+          key={`dose-${idx}`}
+          data-plasma-dose={doseAt}
+          x1={xOf(doseAt)}
+          y1={padT + plotH}
+          x2={xOf(doseAt)}
+          y2={padT + plotH + 4}
+          stroke="var(--info)"
+          strokeWidth={1.4}
+        />
+      ))}
+      <path
+        d={linePath}
+        data-plasma-line
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <circle data-plasma-peak cx={xOf(timeline.peakAtHours)} cy={yOf(timeline.peakLevel)} r={3} fill="var(--accent)" />
+      <circle data-plasma-trough cx={xOf(duration)} cy={yOf(timeline.troughLevel)} r={2.5} fill="var(--warning)" />
+    </svg>
+  );
+};
+
+const PlasmaTimelineSection: React.FC = () => {
+  const { t, tf } = useCalcT();
+  const [substances] = useState<PlasmaSubstance[]>(() => listPlasmaSubstances());
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [intervalText, setIntervalText] = useState('');
+  const [dosesText, setDosesText] = useState('');
+  const [durationText, setDurationText] = useState('');
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return substances;
+    return substances.filter((s) => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
+  }, [substances, search]);
+
+  const selected = useMemo(() => substances.find((s) => s.id === selectedId) ?? null, [substances, selectedId]);
+
+  const pick = (sub: PlasmaSubstance) => {
+    setSelectedId(sub.id);
+    const clamped = Math.min(
+      PLASMA_LIMITS.intervalHours.max,
+      Math.max(PLASMA_LIMITS.intervalHours.min, sub.halfLifeHours),
+    );
+    setIntervalText(String(Math.round(clamped * 100) / 100));
+    setDosesText('');
+    setDurationText('');
+  };
+
+  const result = useMemo((): { timeline: PlasmaTimeline | null; error: string | null } => {
+    if (!selected) return { timeline: null, error: null };
+    const intervalRaw = intervalText.trim().replace(',', '.');
+    const intervalNum = Number(intervalRaw);
+    if (!intervalRaw || !Number.isFinite(intervalNum) || intervalNum <= 0) {
+      return { timeline: null, error: 'Интервал между дозами: укажите число от 0.25 до 720 ч.' };
+    }
+    let doses: number | undefined;
+    const dosesRaw = dosesText.trim().replace(',', '.');
+    if (dosesRaw) {
+      const n = Number(dosesRaw);
+      if (!Number.isFinite(n) || n <= 0) {
+        return { timeline: null, error: 'Число доз: укажите целое число от 1 до 60.' };
+      }
+      doses = n;
+    }
+    let durationHours: number | undefined;
+    const durationRaw = durationText.trim().replace(',', '.');
+    if (durationRaw) {
+      const d = Number(durationRaw);
+      if (!Number.isFinite(d) || d <= 0) {
+        return { timeline: null, error: 'Длительность: укажите число от 1 до 1680 ч.' };
+      }
+      durationHours = d;
+    }
+    try {
+      // Диапазоны (T½ 0.25–720 ч, интервал 0.25–720 ч, дозы 1–60, длительность 1–1680 ч)
+      // применяет движок; при выходе за границы он ставит пометку в note → UI показывает предупреждение.
+      const timeline = buildPlasmaTimeline({
+        halfLifeHours: selected.halfLifeHours,
+        intervalHours: intervalNum,
+        ...(doses !== undefined ? { doses } : {}),
+        ...(durationHours !== undefined ? { durationHours } : {}),
+      });
+      return { timeline, error: null };
+    } catch (err) {
+      return {
+        timeline: null,
+        error: err instanceof Error ? err.message : 'Не удалось построить график.',
+      };
+    }
+  }, [selected, intervalText, dosesText, durationText]);
+
+  const timeline = result.timeline;
+
+  return (
+    <section data-plasma-timeline style={{ ...S.card, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>
+          {t('Плазма: таймлайн полувыведения')}
+        </div>
+        <div style={{ fontSize: 10, color: 'var(--text-dim)', lineHeight: 1.45, marginTop: 2 }}>
+          {t(
+            'Относительная концентрация по формуле полувыведения (T½ из данных проекта). Только математика: без дозировок и рекомендаций.',
+          )}
+        </div>
+      </div>
+      {substances.length === 0 ? (
+        <div role="status" data-plasma-empty style={{ fontSize: 11, color: 'var(--text-dim)', lineHeight: 1.45 }}>
+          {t('В данных проекта нет веществ с периодом полувыведения — график недоступен.')}
+        </div>
+      ) : (
+        <>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('Поиск вещества (тестостерон, метандиенон...)')}
+            aria-label={t('Поиск вещества для графика')}
+            data-plasma-input="search"
+            style={PLASMA_INPUT_STYLE}
+          />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxHeight: 168, overflowY: 'auto' }}>
+            {filtered.map((sub) => {
+              const active = sub.id === selectedId;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  data-plasma-chip={sub.id}
+                  aria-pressed={active}
+                  onClick={() => pick(sub)}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 12px',
+                    borderRadius: 10,
+                    border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
+                    background: active ? 'var(--accent)' : 'var(--surface-2)',
+                    color: active ? 'var(--accent-contrast)' : 'var(--text-light)',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {sub.name}
+                </button>
+              );
+            })}
+            {filtered.length === 0 && (
+              <div style={{ fontSize: 11, color: 'var(--text-dim)', padding: '4px 0' }}>{t('Ничего не найдено.')}</div>
+            )}
+          </div>
+          {!selected && (
+            <div style={{ fontSize: 11, color: 'var(--text-dim)', lineHeight: 1.45 }}>
+              {t('Выберите вещество — график построится автоматически.')}
+            </div>
+          )}
+          {selected && (
+            <>
+              <div data-plasma-selected style={{ fontSize: 11, color: 'var(--text-light)', lineHeight: 1.5 }}>
+                <b>{selected.name}</b> · {t('T½')} {fmtHalfLife(selected.halfLifeHours)} ({selected.halfLifeHours}{' '}
+                {t('ч')})
+                <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 2 }}>
+                  {tf('Источник: {x}', { x: selected.source })}
+                </div>
+                {selected.halfLifeHours > PLASMA_LIMITS.halfLifeHours.max && (
+                  <div style={{ fontSize: 10, color: 'var(--warning)', marginTop: 2 }}>
+                    {tf('Для графика T½ ограничен сверху: {x} ч (клэмп).', {
+                      x: PLASMA_LIMITS.halfLifeHours.max,
+                    })}
+                  </div>
+                )}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <label style={PLASMA_FIELD_STYLE}>
+                  <span style={PLASMA_FIELD_LABEL_STYLE}>{t('Интервал, ч')}</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    data-plasma-input="interval"
+                    aria-label={t('Интервал между дозами, часы')}
+                    value={intervalText}
+                    onChange={(e) => setIntervalText(e.target.value)}
+                    style={PLASMA_INPUT_STYLE}
+                  />
+                </label>
+                <label style={PLASMA_FIELD_STYLE}>
+                  <span style={PLASMA_FIELD_LABEL_STYLE}>{t('Число доз')}</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    data-plasma-input="doses"
+                    aria-label={t('Число доз, 1–60')}
+                    placeholder={t('авто')}
+                    value={dosesText}
+                    onChange={(e) => setDosesText(e.target.value)}
+                    style={PLASMA_INPUT_STYLE}
+                  />
+                </label>
+                <label style={PLASMA_FIELD_STYLE}>
+                  <span style={PLASMA_FIELD_LABEL_STYLE}>{t('Длительность, ч')}</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    data-plasma-input="duration"
+                    aria-label={t('Длительность окна, часы')}
+                    placeholder={t('авто')}
+                    value={durationText}
+                    onChange={(e) => setDurationText(e.target.value)}
+                    style={PLASMA_INPUT_STYLE}
+                  />
+                </label>
+              </div>
+              {result.error && (
+                <div role="alert" data-plasma-error style={{ fontSize: 11, color: 'var(--danger)', lineHeight: 1.45 }}>
+                  {result.error}
+                </div>
+              )}
+              {timeline && (
+                <>
+                  <PlasmaChart timeline={timeline} substanceName={selected.name} />
+                  <div data-plasma-summary style={{ fontSize: 11, color: 'var(--text-light)', lineHeight: 1.5 }}>
+                    {plasmaSummaryText(timeline)}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {[
+                      `${t('Пик')}: ${timeline.peakLevel.toFixed(2)} · ${Math.round(timeline.peakAtHours * 10) / 10} ${t('ч')}`,
+                      `${t('Спад')}: ${timeline.troughLevel.toFixed(2)}`,
+                      `${t('Равновесие')}: ≈ ${Math.round(timeline.steadyStateHours * 10) / 10} ${t('ч')} (5·T½)`,
+                      `${t('Пик/спад')}: ${Number.isFinite(timeline.cmaxCminRatio) ? timeline.cmaxCminRatio.toFixed(2) : '∞'}`,
+                      `${t('Доз в окне')}: ${timeline.doses.length}`,
+                    ].map((label) => (
+                      <span
+                        key={label}
+                        data-plasma-stat
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          color: 'var(--text-light)',
+                          background: 'var(--surface-2)',
+                          border: '1px solid var(--border)',
+                          borderRadius: 8,
+                          padding: '4px 8px',
+                        }}
+                      >
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                  {timeline.note.includes('границ') && (
+                    <div style={{ fontSize: 10, color: 'var(--warning)', lineHeight: 1.4 }}>
+                      {t(
+                        'Часть параметров приведена к допустимым границам: T½ 0.25–720 ч, интервал 0.25–720 ч, доз 1–60, длительность 1–1680 ч.',
+                      )}
+                    </div>
+                  )}
+                  <div
+                    data-plasma-disclaimer
+                    role="note"
+                    style={{
+                      fontSize: 10,
+                      color: 'var(--text-dim)',
+                      lineHeight: 1.45,
+                      borderTop: '1px solid var(--border)',
+                      paddingTop: 6,
+                    }}
+                  >
+                    {PLASMA_DISCLAIMER}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+};
 
 // ─── Timing component ───
 export const SupportTimingPlanner: React.FC = () => {
@@ -309,7 +716,9 @@ export const SupportTimingPlanner: React.FC = () => {
           {t('Тайминг-планировщик приёма БАД')}
         </div>
         <div style={{ fontSize: 9, color: 'var(--text-dim)', marginBottom: 6 }}>
-          {t('БАДы + фарма/пептиды (ААС — отдельно, не смешиваются). Система распределит по времени суток с учётом конкуренции.')}
+          {t(
+            'БАДы + фарма/пептиды (ААС — отдельно, не смешиваются). Система распределит по времени суток с учётом конкуренции.',
+          )}
         </div>
         <input
           value={timingSearch}
@@ -662,7 +1071,11 @@ export const SupportTimingPlanner: React.FC = () => {
                         color: '#f87171',
                       }}
                     >
-                      {info.route === 'inject' ? t('💉 инъекции') : info.route === 'oral' ? t('💊 орально') : t('❓ путь?')}
+                      {info.route === 'inject'
+                        ? t('💉 инъекции')
+                        : info.route === 'oral'
+                          ? t('💊 орально')
+                          : t('❓ путь?')}
                     </span>
                     <span
                       style={{
@@ -710,6 +1123,9 @@ export const SupportTimingPlanner: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Плазма/полувыведение: график относительной концентрации по T½ из данных проекта */}
+      <PlasmaTimelineSection />
     </div>
   );
 };

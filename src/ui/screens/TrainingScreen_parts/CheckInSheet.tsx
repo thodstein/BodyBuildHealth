@@ -11,6 +11,21 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { calcReadiness } from '../../../engines/readiness.engine';
 import { calculatePRI, getPRIThreshold } from '../../../engines/autoregulation.engine';
 import { autoRegulate, shouldTrainToday } from '../../../engines/pro/autoregulation-pro.engine';
+import { localIsoDate } from '../../../core/local-date';
+import {
+  TEMP_CONSTRAINTS_MAX,
+  TEMPORARY_CONSTRAINT_KINDS,
+  addTemporaryConstraint,
+  adjustRecommendationForConstraint,
+  constraintKindLabel,
+  daysRemaining,
+  listTemporaryConstraints,
+  removeTemporaryConstraint,
+  subscribeTemporaryConstraints,
+  temporaryConstraintForToday,
+  type TemporaryConstraint,
+  type TemporaryConstraintKind,
+} from '../../../engines/studios/temporary-constraints.engine';
 import {
   ActionRow,
   EmptyState,
@@ -196,6 +211,23 @@ function mergeInput(initial?: Partial<CheckInInput>): CheckInInput {
   return { ...DEFAULT_INPUT, ...(initial || {}) };
 }
 
+function fmtRuDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : iso || '—';
+}
+
+function useTemporaryConstraints(): {
+  constraints: TemporaryConstraint[];
+  active: TemporaryConstraint | null;
+  setConstraints: React.Dispatch<React.SetStateAction<TemporaryConstraint[]>>;
+} {
+  const [constraints, setConstraints] = useState<TemporaryConstraint[]>(() => listTemporaryConstraints());
+  useEffect(() => subscribeTemporaryConstraints(() => setConstraints(listTemporaryConstraints())), []);
+  const todayIso = localIsoDate();
+  const active = temporaryConstraintForToday(constraints, todayIso);
+  return { constraints, active, setConstraints };
+}
+
 export const CheckInSheet: React.FC<{
   open: boolean;
   onClose: () => void;
@@ -203,13 +235,61 @@ export const CheckInSheet: React.FC<{
   initial?: Partial<CheckInInput>;
 }> = ({ open, onClose, onApply, initial }) => {
   const [input, setInput] = useState<CheckInInput>(() => mergeInput(initial));
+  const { constraints, active: activeConstraint, setConstraints } = useTemporaryConstraints();
+  const [constraintKind, setConstraintKind] = useState<TemporaryConstraintKind>('vacation');
+  const [constraintStart, setConstraintStart] = useState<string>(() => localIsoDate());
+  const [constraintEnd, setConstraintEnd] = useState<string>(() => localIsoDate());
+  const [constraintNote, setConstraintNote] = useState<string>('');
+  const [constraintError, setConstraintError] = useState<string | null>(null);
+  const formId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const todayIso = localIsoDate();
+
   useEffect(() => {
-    if (open) setInput(mergeInput(initial));
+    if (open) {
+      setInput(mergeInput(initial));
+      setConstraints(listTemporaryConstraints());
+      setConstraintError(null);
+      setConstraintKind('vacation');
+      setConstraintStart(localIsoDate());
+      setConstraintEnd(localIsoDate());
+      setConstraintNote('');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
   const rec = useMemo(() => buildCheckInRecommendation(input), [input]);
+  const activeAdjustment = useMemo(
+    () =>
+      activeConstraint
+        ? adjustRecommendationForConstraint({ volumePct: 100, intensityPct: 100 }, activeConstraint)
+        : null,
+    [activeConstraint],
+  );
+  const otherConstraints = constraints.filter((c) => c.id !== activeConstraint?.id);
   const setField = (key: keyof CheckInInput, value: number) => {
     setInput((prev) => ({ ...prev, [key]: value }));
+  };
+  const handleSaveConstraint = () => {
+    const res = addTemporaryConstraint(
+      { kind: constraintKind, startDate: constraintStart, endDate: constraintEnd, note: constraintNote },
+      { today: todayIso },
+    );
+    if (!res.ok) {
+      setConstraintError(res.error);
+      return;
+    }
+    setConstraints(res.constraints);
+    setConstraintError(null);
+    setConstraintNote('');
+  };
+  const handleRemoveConstraint = (id: string) => {
+    const res = removeTemporaryConstraint(id);
+    if (!res.ok) {
+      setConstraintError(res.error);
+      return;
+    }
+    setConstraints(res.constraints);
+    setConstraintError(null);
   };
 
   return (
@@ -287,6 +367,163 @@ export const CheckInSheet: React.FC<{
         ]}
       />
       <Note tone={rec.verdict === 'rest' ? 'danger' : rec.verdict === 'reduce' ? 'warn' : 'neutral'}>{rec.reason}</Note>
+
+      <section className="tstudio-review-section" aria-label="Временное ограничение" data-temp-constraint="1">
+        <h3 className="tstudio-review-subtitle">Временное ограничение</h3>
+        <p className="tstudio-small tstudio-muted">
+          Отпуск, болезнь, поездка или разгрузка на даты — рекомендации на этот период корректируются. Это не диагноз и
+          не медицинская рекомендация.
+        </p>
+
+        {activeConstraint && activeAdjustment ? (
+          <div
+            className="tstudio-note"
+            data-tone="warn"
+            data-temp-constraint-active="1"
+            data-kind={activeConstraint.kind}
+            data-temp-constraint-id={activeConstraint.id}
+          >
+            <div className="tstudio-row">
+              <StatusTag tone="warn">{constraintKindLabel(activeConstraint.kind)}</StatusTag>
+              <span className="tstudio-small">
+                до {fmtRuDate(activeConstraint.endDate)} · Осталось {daysRemaining(activeConstraint, todayIso)} дн.
+              </span>
+            </div>
+            {activeConstraint.note ? <p className="tstudio-small tstudio-muted">{activeConstraint.note}</p> : null}
+            <p className="tstudio-small" data-temp-constraint-adjustment="1">
+              Объём {activeAdjustment.volumePct}% · интенсивность {activeAdjustment.intensityPct}%
+              {activeAdjustment.sessionsPerWeek !== undefined
+                ? ` · сессий/нед: ${activeAdjustment.sessionsPerWeek}`
+                : ''}
+            </p>
+            <p className="tstudio-small tstudio-muted">{activeAdjustment.note}</p>
+            <ActionRow>
+              <button
+                type="button"
+                className="tstudio-btn"
+                data-temp-constraint-remove="1"
+                onClick={() => handleRemoveConstraint(activeConstraint.id)}
+              >
+                Снять
+              </button>
+            </ActionRow>
+          </div>
+        ) : null}
+
+        <div className="tstudio-field tstudio-review-section">
+          <span className="tstudio-field-label" id={`${formId}-kind-label`}>
+            Вид ограничения
+          </span>
+          <div className="tstudio-row" role="group" aria-labelledby={`${formId}-kind-label`}>
+            {TEMPORARY_CONSTRAINT_KINDS.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className="tstudio-btn"
+                data-kind={constraintKind === kind ? 'primary' : undefined}
+                aria-pressed={constraintKind === kind}
+                data-temp-constraint-kind={kind}
+                onClick={() => {
+                  setConstraintKind(kind);
+                  setConstraintError(null);
+                }}
+              >
+                {constraintKindLabel(kind)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="tstudio-grid-2 tstudio-review-section">
+          <Field label="Начало" hint="включительно, YYYY-MM-DD" htmlFor={`${formId}-start`}>
+            <input
+              id={`${formId}-start`}
+              type="date"
+              className="tstudio-input"
+              value={constraintStart}
+              aria-label="Дата начала ограничения"
+              data-temp-constraint-field="start"
+              onChange={(e) => {
+                setConstraintStart(e.target.value);
+                setConstraintError(null);
+              }}
+            />
+          </Field>
+          <Field label="Окончание" hint="включительно, YYYY-MM-DD" htmlFor={`${formId}-end`}>
+            <input
+              id={`${formId}-end`}
+              type="date"
+              className="tstudio-input"
+              value={constraintEnd}
+              aria-label="Дата окончания ограничения"
+              data-temp-constraint-field="end"
+              onChange={(e) => {
+                setConstraintEnd(e.target.value);
+                setConstraintError(null);
+              }}
+            />
+          </Field>
+        </div>
+
+        <div className="tstudio-field tstudio-review-section">
+          <label className="tstudio-field-label" htmlFor={`${formId}-note`}>
+            Заметка
+          </label>
+          <input
+            id={`${formId}-note`}
+            type="text"
+            className="tstudio-input"
+            value={constraintNote}
+            maxLength={200}
+            placeholder="Например: доступно только оборудование отеля"
+            aria-label="Заметка к ограничению"
+            data-temp-constraint-field="note"
+            onChange={(e) => {
+              setConstraintNote(e.target.value);
+              setConstraintError(null);
+            }}
+          />
+          <div className="tstudio-field-hint">Необязательно, до 200 символов</div>
+        </div>
+
+        {constraintError ? (
+          <p className="tstudio-note" data-tone="danger" role="alert" data-temp-constraint-error="1">
+            {constraintError}
+          </p>
+        ) : null}
+
+        <ActionRow>
+          <button type="button" className="tstudio-btn" data-temp-constraint-save="1" onClick={handleSaveConstraint}>
+            Сохранить ограничение
+          </button>
+        </ActionRow>
+
+        {otherConstraints.length > 0 ? (
+          <div className="tstudio-review-section" data-temp-constraint-list="1">
+            <p className="tstudio-small tstudio-muted">
+              Сохранённые ограничения: {constraints.length} из {TEMP_CONSTRAINTS_MAX}
+            </p>
+            {otherConstraints.map((c) => (
+              <div className="tstudio-kv" key={c.id} data-temp-constraint-item={c.id}>
+                <span className="tstudio-kv-k">
+                  {constraintKindLabel(c.kind)} · {fmtRuDate(c.startDate)} – {fmtRuDate(c.endDate)}
+                  {c.note ? ` · ${c.note}` : ''}
+                </span>
+                <button
+                  type="button"
+                  className="tstudio-btn"
+                  data-kind="ghost"
+                  aria-label={`Удалить ограничение ${constraintKindLabel(c.kind)} ${fmtRuDate(c.startDate)} – ${fmtRuDate(c.endDate)}`}
+                  onClick={() => handleRemoveConstraint(c.id)}
+                >
+                  Удалить
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </section>
+
       <ActionRow align="right">
         <button type="button" className="tstudio-btn" data-kind="ghost" onClick={onClose}>
           Отмена
@@ -304,59 +541,72 @@ export const CheckInSummaryCard: React.FC<{
   onOpen: () => void;
   onApply?: () => void;
   onDismiss?: () => void;
-}> = ({ rec, onOpen, onApply, onDismiss }) => (
-  <section aria-label="Чек-ин восстановления">
-    <StageTitle
-      title="Чек-ин восстановления"
-      hint="Утренняя готовность: сон, DOMS, стресс, боль — и вердикт на тренировку."
-    />
-    {!rec ? (
-      <>
-        <EmptyState
-          title="Чек-ин ещё не пройден"
-          hint="Пройдите утренний чек-ин — рекомендация появится до начала тренировки."
-        />
-        <ActionRow>
-          <button type="button" className="tstudio-btn" data-kind="primary" onClick={onOpen}>
-            Пройти чек-ин
-          </button>
-        </ActionRow>
-      </>
-    ) : (
-      <>
-        <div className="tstudio-row">
-          <StatusTag tone={VERDICT_TONE[rec.verdict]}>{rec.verdictLabel}</StatusTag>
+}> = ({ rec, onOpen, onApply, onDismiss }) => {
+  const { active: activeConstraint } = useTemporaryConstraints();
+  const todayIso = localIsoDate();
+  return (
+    <section aria-label="Чек-ин восстановления">
+      <StageTitle
+        title="Чек-ин восстановления"
+        hint="Утренняя готовность: сон, DOMS, стресс, боль — и вердикт на тренировку."
+      />
+      {activeConstraint ? (
+        <div className="tstudio-row" data-temp-constraint-summary="1" data-kind={activeConstraint.kind}>
+          <StatusTag tone="warn">{constraintKindLabel(activeConstraint.kind)}</StatusTag>
           <span className="tstudio-small tstudio-muted">
-            Готовность {rec.readinessScore}/100 · PRI {rec.pri}
+            Временное ограничение до {fmtRuDate(activeConstraint.endDate)} · осталось{' '}
+            {daysRemaining(activeConstraint, todayIso)} дн.
           </span>
         </div>
-        <div className="tstudio-kv">
-          <span className="tstudio-kv-k">Объём</span>
-          <span className="tstudio-kv-v">{formatMultiplier(rec.volumeMultiplier)}</span>
-        </div>
-        <div className="tstudio-kv">
-          <span className="tstudio-kv-k">Сдвиг RIR</span>
-          <span className="tstudio-kv-v">+{rec.rirShift}</span>
-        </div>
-        <p className="tstudio-small">{rec.reason}</p>
-        <ActionRow>
-          <button type="button" className="tstudio-btn" onClick={onOpen}>
-            Открыть чек-ин
-          </button>
-          {onApply ? (
-            <button type="button" className="tstudio-btn" data-kind="primary" onClick={onApply}>
-              Применить
+      ) : null}
+      {!rec ? (
+        <>
+          <EmptyState
+            title="Чек-ин ещё не пройден"
+            hint="Пройдите утренний чек-ин — рекомендация появится до начала тренировки."
+          />
+          <ActionRow>
+            <button type="button" className="tstudio-btn" data-kind="primary" onClick={onOpen}>
+              Пройти чек-ин
             </button>
-          ) : null}
-          {onDismiss ? (
-            <button type="button" className="tstudio-btn" data-kind="ghost" onClick={onDismiss}>
-              Скрыть
+          </ActionRow>
+        </>
+      ) : (
+        <>
+          <div className="tstudio-row">
+            <StatusTag tone={VERDICT_TONE[rec.verdict]}>{rec.verdictLabel}</StatusTag>
+            <span className="tstudio-small tstudio-muted">
+              Готовность {rec.readinessScore}/100 · PRI {rec.pri}
+            </span>
+          </div>
+          <div className="tstudio-kv">
+            <span className="tstudio-kv-k">Объём</span>
+            <span className="tstudio-kv-v">{formatMultiplier(rec.volumeMultiplier)}</span>
+          </div>
+          <div className="tstudio-kv">
+            <span className="tstudio-kv-k">Сдвиг RIR</span>
+            <span className="tstudio-kv-v">+{rec.rirShift}</span>
+          </div>
+          <p className="tstudio-small">{rec.reason}</p>
+          <ActionRow>
+            <button type="button" className="tstudio-btn" onClick={onOpen}>
+              Открыть чек-ин
             </button>
-          ) : null}
-        </ActionRow>
-      </>
-    )}
-  </section>
-);
+            {onApply ? (
+              <button type="button" className="tstudio-btn" data-kind="primary" onClick={onApply}>
+                Применить
+              </button>
+            ) : null}
+            {onDismiss ? (
+              <button type="button" className="tstudio-btn" data-kind="ghost" onClick={onDismiss}>
+                Скрыть
+              </button>
+            ) : null}
+          </ActionRow>
+        </>
+      )}
+    </section>
+  );
+};
 
 export default CheckInSheet;

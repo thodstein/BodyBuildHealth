@@ -16,8 +16,8 @@ import {
 import { ActionRow, EmptyState, Note, Worksheet } from './StudioKit';
 import { ProgramCompare } from './StudioQualityExtras';
 import { StudioGymSummaryCard } from './StudioGymSummaryCard';
-import { saveTextFileApk } from '../../../core/apk-share';
-import { cloneFromLibrary, trySaveUserProgram } from '../../../engines/user-program/program-store';
+import { copyOrShareText, saveTextFileApk } from '../../../core/apk-share';
+import { cloneFromLibrary, loadUserPrograms, trySaveUserProgram } from '../../../engines/user-program/program-store';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import {
   buildProgramImport,
@@ -26,6 +26,13 @@ import {
   programExportFilename,
   serializeProgramExport,
 } from '../../../engines/studios/program-export.engine';
+import {
+  importSharedProgram,
+  parseProgramShareInput,
+  readProgramShareFromLocation,
+  shareBaseUrlFromLocation,
+  tryBuildProgramShare,
+} from '../../../engines/studios/program-share.engine';
 import { cleanupEvictedPrograms, evictedNote } from './eviction-cleanup';
 import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
 import { programForDivision } from './quality-hub-helpers';
@@ -468,6 +475,12 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
   const [transferStatus, setTransferStatus] = useState<ProgramTransferStatus>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
+  const [shareStatus, setShareStatus] = useState<ProgramTransferStatus>(null);
+  const [shareText, setShareText] = useState('');
+  const [shareInput, setShareInput] = useState('');
+  const [shareParsed, setShareParsed] = useState<UserProgram | null>(null);
+  const [shareError, setShareError] = useState('');
+  const [shareImportStatus, setShareImportStatus] = useState<ProgramTransferStatus>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   // P3-8: выбранная для экспорта программа могла быть удалена/вытеснена —
   // не подменяем её молча первой: сводим exportId к реально экспортируемой.
@@ -574,6 +587,25 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
     }
   };
 
+  // Deep-link: #bb-program=v1... (или ?bb-program=v1...) — сразу открываем превью импорта.
+  useEffect(() => {
+    try {
+      const fromLink = readProgramShareFromLocation();
+      if (!fromLink) return;
+      setShareInput(fromLink);
+      const parsed = parseProgramShareInput(fromLink);
+      if (parsed.ok) {
+        setShareParsed(parsed.program);
+        setShareError('');
+      } else {
+        setShareParsed(null);
+        setShareError(parsed.message);
+      }
+    } catch {
+      /* deep-link — необязательный слой */
+    }
+  }, []);
+
   useEffect(() => {
     if (initialMode) setMode(initialMode);
   }, [initialMode]);
@@ -586,6 +618,106 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
       /* ignore */
     }
   }, [mode]);
+
+  // D-28: публичный шаринг программы — ссылка-код + описание (без сервера).
+  const handleShareProgram = async () => {
+    if (!exportProgram) return;
+    const built = tryBuildProgramShare(exportProgram, { baseUrl: shareBaseUrlFromLocation() });
+    if (!built.ok) {
+      setShareStatus({ tone: 'danger', text: built.message });
+      setShareText('');
+      showTransferToast(built.message, 'error');
+      return;
+    }
+    setShareText(built.text);
+    let outcome: Awaited<ReturnType<typeof copyOrShareText>> = 'failed';
+    try {
+      outcome = await copyOrShareText(built.text, 'Программа тренировок');
+    } catch {
+      outcome = 'failed';
+    }
+    const sharedOk = outcome === 'copied' || outcome === 'shared' || outcome === 'saved';
+    const message =
+      outcome === 'copied'
+        ? 'Ссылка-код и описание скопированы в буфер обмена'
+        : outcome === 'shared'
+          ? 'Текст программы отправлен через меню «Поделиться»'
+          : outcome === 'saved'
+            ? 'Текст программы сохранён'
+            : 'Не удалось скопировать автоматически — текст готов ниже, скопируйте его вручную';
+    setShareStatus({ tone: sharedOk ? 'neutral' : 'danger', text: message });
+    showTransferToast(message, sharedOk ? 'success' : 'error');
+  };
+
+  const handleShareParse = () => {
+    const parsed = parseProgramShareInput(shareInput);
+    if (!parsed.ok) {
+      setShareParsed(null);
+      setShareImportStatus(null);
+      setShareError(parsed.message);
+      showTransferToast(parsed.message, 'error');
+      return;
+    }
+    setShareError('');
+    setShareImportStatus(null);
+    setShareParsed(parsed.program);
+  };
+
+  const handleShareImportAdd = () => {
+    if (!shareParsed) return;
+    let existing: UserProgram[] = [];
+    try {
+      existing = loadUserPrograms();
+    } catch {
+      existing = savedPrograms;
+    }
+    const result = importSharedProgram(shareParsed, existing);
+    if (!result.ok) {
+      setShareError(result.message);
+      showTransferToast(result.message, 'error');
+      return;
+    }
+    const saved = trySaveUserProgram(result.program, 'Импорт по ссылке (шаринг программы)');
+    if (!saved.ok) {
+      const message =
+        saved.reason === 'invalid'
+          ? 'Программа не импортирована: не прошла проверку формата'
+          : 'Программа не импортирована: нет места в хранилище или оно недоступно';
+      setShareError(message);
+      setShareImportStatus({ tone: 'danger', text: message });
+      showTransferToast(message, 'error');
+      return;
+    }
+    const persisted = saved.programs.find((p) => p.meta.id === result.program.meta.id) ?? result.program;
+    const evicted = saved.evictedIds ?? [];
+    if (evicted.length) {
+      try {
+        cleanupEvictedPrograms(evicted);
+      } catch {
+        /* уборка сирот не должна отменять импорт */
+      }
+      showTransferToast(
+        `Лимит 30 программ: удалены старые программы (${evicted.length}) — история и точки очищены`,
+        'warning',
+      );
+    }
+    const verb = result.action === 'replaced' ? 'Программа заменена' : 'Программа добавлена';
+    const message = `${verb}: ${persisted.meta.title}`;
+    setShareError('');
+    setShareImportStatus({ tone: 'neutral', text: message + evictedNote(evicted) });
+    showTransferToast(message, 'success');
+    setShareParsed(null);
+    setShareInput('');
+    setExportId(persisted.meta.id);
+    refreshPrograms();
+    try {
+      if (typeof window !== 'undefined' && window.location.hash.includes('bb-program=')) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch {
+      /* история недоступна — не критично */
+    }
+  };
 
   return (
     <div
@@ -776,6 +908,17 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
               <button
                 type="button"
                 className="tstudio-btn"
+                data-program-share
+                data-export="program-share"
+                disabled={!exportProgram}
+                aria-label="Поделиться программой"
+                onClick={() => void handleShareProgram()}
+              >
+                Поделиться программой
+              </button>
+              <button
+                type="button"
+                className="tstudio-btn"
                 data-export="program-import"
                 aria-label="Импорт программы (JSON)"
                 onClick={() => importInputRef.current?.click()}
@@ -802,6 +945,27 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
                 onChange={(e) => void handleImportFileChange(e)}
               />
             </ActionRow>
+            {shareStatus && (
+              <div style={{ marginTop: 8 }} data-program-share-status>
+                <Note tone={shareStatus.tone === 'danger' ? 'danger' : 'neutral'}>{shareStatus.text}</Note>
+              </div>
+            )}
+            {shareText && (
+              <div className="tstudio-field" style={{ marginTop: 8 }}>
+                <label className="tstudio-field-label" htmlFor="ph-program-share-text">
+                  Текст программы для отправки
+                </label>
+                <textarea
+                  id="ph-program-share-text"
+                  className="tstudio-input"
+                  rows={4}
+                  readOnly
+                  value={shareText}
+                  aria-label="Текст программы для отправки"
+                  data-program-share-text
+                />
+              </div>
+            )}
             {pasteOpen && (
               <div className="tstudio-field" style={{ marginTop: 10 }}>
                 <label className="tstudio-field-label" htmlFor="ph-program-import-text">
@@ -834,6 +998,71 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
                 <Note tone={transferStatus.tone === 'danger' ? 'danger' : 'neutral'}>{transferStatus.text}</Note>
               </div>
             )}
+            <div className="tstudio-field" style={{ marginTop: 12 }} data-program-import>
+              <label className="tstudio-field-label" htmlFor="ph-program-share-input">
+                Импорт по ссылке/коду
+              </label>
+              <textarea
+                id="ph-program-share-input"
+                className="tstudio-input"
+                rows={3}
+                placeholder="Вставьте ссылку #bb-program=…, код v1.… или JSON программы…"
+                value={shareInput}
+                aria-label="Ссылка или код программы"
+                onChange={(e) => {
+                  setShareInput(e.target.value);
+                  if (shareError) setShareError('');
+                }}
+              />
+              <ActionRow>
+                <button
+                  type="button"
+                  className="tstudio-btn"
+                  data-program-parse
+                  disabled={!shareInput.trim()}
+                  aria-label="Разобрать ссылку или код"
+                  onClick={handleShareParse}
+                >
+                  Разобрать
+                </button>
+              </ActionRow>
+              {shareError && (
+                <div role="alert" data-program-import-error style={{ marginTop: 6 }}>
+                  <Note tone="danger">{shareError}</Note>
+                </div>
+              )}
+              {shareParsed && (
+                <div style={{ marginTop: 8 }} data-program-import-preview>
+                  <div className="tstudio-small">
+                    <b>{shareParsed.meta.title || 'Без названия'}</b> ·{' '}
+                    {String(shareParsed.meta.direction || '').toUpperCase()} · {shareParsed.meta.weeks} нед ·{' '}
+                    {programDayLabels(shareParsed).length || shareParsed.meta.daysPerWeek} дн/нед
+                  </div>
+                  <div className="tstudio-small tstudio-muted">
+                    Дни: {programDayLabels(shareParsed).join(', ') || 'нет данных'}
+                  </div>
+                  <ActionRow>
+                    <button
+                      type="button"
+                      className="tstudio-btn"
+                      data-kind="primary"
+                      data-program-import-add
+                      aria-label="Добавить программу"
+                      onClick={handleShareImportAdd}
+                    >
+                      Добавить программу
+                    </button>
+                  </ActionRow>
+                </div>
+              )}
+              {shareImportStatus && (
+                <div style={{ marginTop: 8 }} data-program-import-status>
+                  <Note tone={shareImportStatus.tone === 'danger' ? 'danger' : 'neutral'}>
+                    {shareImportStatus.text}
+                  </Note>
+                </div>
+              )}
+            </div>
           </Worksheet>
           <StudioGymSummaryCard />
         </div>

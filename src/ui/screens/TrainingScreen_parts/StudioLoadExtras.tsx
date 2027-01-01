@@ -16,6 +16,15 @@ import {
   type WearableCheckInPrefill,
   type WearableReadinessTelemetry,
 } from '../../../engines/studios/wearable-readiness.engine';
+import {
+  applyConstraintToWeeklyReview,
+  removeTemporaryConstraint,
+  subscribeTemporaryConstraints,
+  temporaryConstraintForToday,
+  type AdjustedRecommendation,
+  type TemporaryConstraint,
+  type TemporaryConstraintSummary,
+} from '../../../engines/studios/temporary-constraints.engine';
 import './TrainingStudio.css';
 import './StudioLoadExtras.css';
 
@@ -32,6 +41,9 @@ export interface WeeklyReviewCardProps {
       avgProtein: number | null;
       strengthTop: { exercise: string; deltaPct: number }[];
     };
+    /** D-27: добавляется обёрткой applyConstraintToWeeklyReview при активном ограничении. */
+    temporaryConstraint?: TemporaryConstraintSummary | null;
+    adjustment?: AdjustedRecommendation | null;
   };
   onGoRecovery?: () => void;
 }
@@ -74,6 +86,11 @@ function fmtPct(v: number): string {
 function fmtDateFull(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
   return m ? `${m[3]}.${m[2]}.${m[1]}` : iso || DASH;
+}
+
+function fmtDayMonth(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  return m ? `${m[3]}.${m[2]}` : iso || DASH;
 }
 
 /** Markdown недельного разбора из реальной модели (без выдуманных пунктов и норм). */
@@ -127,6 +144,21 @@ export function buildWeeklyReviewMarkdown(
     lines.push('## Подсказки');
     for (const sg of review.suggestions) lines.push(`- ${sg.text}`);
   }
+  if (review.temporaryConstraint) {
+    const tc = review.temporaryConstraint;
+    lines.push('');
+    lines.push('## Временное ограничение');
+    lines.push(`- ${tc.label}: до ${fmtDateFull(tc.untilDate)} (осталось ${tc.daysRemaining} дн.)`);
+    if (review.adjustment) {
+      const adj = review.adjustment;
+      lines.push(
+        `- Скорректированные рекомендации: объём ${adj.volumePct}%, интенсивность ${adj.intensityPct}%${
+          adj.sessionsPerWeek !== undefined ? `, сессий/нед ${adj.sessionsPerWeek}` : ''
+        }`,
+      );
+      if (adj.note) lines.push(`- ${adj.note}`);
+    }
+  }
   lines.push('');
   lines.push(
     '_Сформировано локально в Health Engine по 7-дневному окну; ориентир приложения, не медицинская норма и не диагноз._',
@@ -166,15 +198,40 @@ export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ review, onGo
   const [exportStatus, setExportStatus] = useState<{ kind: 'share' | 'json' | 'md'; outcome: ApkShareOutcome } | null>(
     null,
   );
+  const [activeConstraint, setActiveConstraint] = useState<TemporaryConstraint | null>(() =>
+    temporaryConstraintForToday(),
+  );
   useEffect(() => {
     setExportStatus(null);
   }, [review]);
+  useEffect(() => {
+    const sync = () => setActiveConstraint(temporaryConstraintForToday());
+    sync();
+    return subscribeTemporaryConstraints(sync);
+  }, []);
+  const todayIso = localIsoDate();
+  const decorated = useMemo(
+    () => applyConstraintToWeeklyReview(review, activeConstraint, todayIso),
+    [review, activeConstraint, todayIso],
+  );
+  const exportReview = activeConstraint ? decorated : review;
+  const constraintSummary = exportReview.temporaryConstraint ?? null;
+  const constraintAdjustment = exportReview.adjustment ?? null;
+  const bannerText =
+    constraintSummary && constraintAdjustment
+      ? `Временное ограничение: ${constraintSummary.label} до ${fmtDayMonth(constraintSummary.untilDate)} (осталось ${constraintSummary.daysRemaining} дн.) — рекомендации скорректированы (объём −${100 - constraintAdjustment.volumePct}%, интенсивность ${constraintAdjustment.intensityPct}%)`
+      : null;
+  const handleRemoveConstraint = () => {
+    if (!activeConstraint) return;
+    removeTemporaryConstraint(activeConstraint.id);
+    setActiveConstraint(temporaryConstraintForToday());
+  };
 
   const shareReview = async () => {
     if (!hasData) return;
     let outcome: ApkShareOutcome = 'failed';
     try {
-      const text = buildWeeklyReviewMarkdown(review, localIsoDate());
+      const text = buildWeeklyReviewMarkdown(exportReview, localIsoDate());
       outcome = await copyOrShareText(text, 'Недельный разбор');
     } catch {
       outcome = 'failed';
@@ -187,7 +244,7 @@ export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ review, onGo
     let outcome: ApkShareOutcome = 'failed';
     try {
       const weekStart = mondayOfIso(localIsoDate()) || localIsoDate();
-      const json = buildWeeklyReviewJson(review, { weekStart, exportedAt: new Date().toISOString() });
+      const json = buildWeeklyReviewJson(exportReview, { weekStart, exportedAt: new Date().toISOString() });
       outcome = await saveTextFileApk(`${weeklyReviewFileBase()}.json`, json, 'application/json;charset=utf-8');
     } catch {
       outcome = 'failed';
@@ -199,7 +256,7 @@ export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ review, onGo
     if (!hasData) return;
     let outcome: ApkShareOutcome = 'failed';
     try {
-      const md = buildWeeklyReviewMarkdown(review, localIsoDate());
+      const md = buildWeeklyReviewMarkdown(exportReview, localIsoDate());
       outcome = await saveTextFileApk(`${weeklyReviewFileBase()}.md`, md, 'text/markdown;charset=utf-8');
     } catch {
       outcome = 'failed';
@@ -225,6 +282,35 @@ export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ review, onGo
   return (
     <section className="tstudio-review-card" aria-label="Недельный разбор">
       <StageTitle title="Недельный разбор" hint="7-дневное окно: нагрузка, готовность, вес, питание и прирост силы." />
+      {bannerText ? (
+        <div
+          className="tstudio-note"
+          data-tone="warn"
+          data-temp-constraint-banner="1"
+          data-kind={constraintSummary?.kind}
+        >
+          <p className="tstudio-small" data-temp-constraint-banner-text="1">
+            {bannerText}
+          </p>
+          {constraintAdjustment?.note ? (
+            <p className="tstudio-small tstudio-muted" data-temp-constraint-banner-note="1">
+              {constraintAdjustment.note}
+            </p>
+          ) : null}
+          {activeConstraint ? (
+            <ActionRow>
+              <button
+                type="button"
+                className="tstudio-btn"
+                data-temp-constraint-remove="1"
+                onClick={handleRemoveConstraint}
+              >
+                Снять
+              </button>
+            </ActionRow>
+          ) : null}
+        </div>
+      ) : null}
       <MetricRow items={metrics} ariaLabel="Показатели недели" />
 
       {!hasData ? (

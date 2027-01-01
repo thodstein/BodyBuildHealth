@@ -24,6 +24,7 @@ import { localIsoDateOffset } from '../../../core/local-date';
 import { ruCount, RU_DAYS, RU_MARKERS, RU_ENTRIES, RU_ANOMALIES } from '../../../engines/ru-plural';
 import { db } from '../../../core/db';
 import { notifyDataChange } from '../../../core/data-link';
+import { LabArchivePanel } from './LabArchivePanel';
 
 const GLASS: React.CSSProperties = {
   ...LABS_CARD,
@@ -894,6 +895,9 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
           )}
         </div>
       )}
+
+      {/* Локальный архив бланков (OCR-текст): поиск, фильтры, экспорт/импорт JSON. */}
+      <LabArchivePanel />
     </div>
   );
 };

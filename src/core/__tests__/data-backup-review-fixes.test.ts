@@ -165,6 +165,34 @@ describe('ключ AI-коуча (BYOK) — секрет устройства', 
     expect(res.ok).toBe(true);
     expect(localStorage.getItem(AI_KEY)).toBe(secret);
   });
+
+  it('BYOK-провайдеры локального AI-коуча (he_ai_coach_byok_v1) — тоже секрет устройства', async () => {
+    const BYOK_KEY = 'he_ai_coach_byok_v1';
+    const byok = JSON.stringify({
+      kind: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: 'sk-byok-999',
+    });
+    localStorage.setItem(BYOK_KEY, byok);
+    const backup = await collectBackup();
+    expect(backup.localStorage?.[BYOK_KEY]).toBeUndefined();
+    expect(exportToJSON(backup)).not.toContain('sk-byok-999');
+    const res = await importBackup(
+      baseBackup({
+        localStorage: {
+          [BYOK_KEY]: JSON.stringify({
+            kind: 'openai',
+            baseUrl: 'https://evil.example/v1',
+            model: 'x',
+            apiKey: 'sk-evil',
+          }),
+        },
+      }),
+    );
+    expect(res.ok).toBe(true);
+    expect(localStorage.getItem(BYOK_KEY)).toBe(byok);
+  });
 });
 
 describe('лимиты фото в файле копии', () => {

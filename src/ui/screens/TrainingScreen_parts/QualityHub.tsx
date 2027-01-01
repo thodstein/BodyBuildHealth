@@ -51,7 +51,8 @@ import {
   serializeProgramExport,
   serializeQualityAuditExport,
 } from '../../../engines/studios/program-export.engine';
-import { saveTextFileApk } from '../../../core/apk-share';
+import { copyOrShareText, saveTextFileApk } from '../../../core/apk-share';
+import { shareBaseUrlFromLocation, tryBuildProgramShare } from '../../../engines/studios/program-share.engine';
 import { onAnyProfileChangeCrossTab } from '../../../core/profile-events';
 import { divisionForProgram, pickCompareSide, programToCompareSide } from './program-compare-side';
 import { cleanupEvictedPrograms } from './eviction-cleanup';
@@ -220,6 +221,7 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
   const [cmpAId, setCmpAId] = useState('');
   const [cmpBId, setCmpBId] = useState('');
   const [transferStatus, setTransferStatus] = useState<ProgramTransferStatus>(null);
+  const [shareStatus, setShareStatus] = useState<ProgramTransferStatus>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [gymProfile, setGymProfile] = useState<GymProfile>(() => readActiveGym());
@@ -635,6 +637,34 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
     }
   }, [program, summary, mergedIssues, division, auditV2, auditAvailable]);
 
+  // D-28: публичный шаринг программы — ссылка-код + описание (без сервера).
+  const handleShareProgram = useCallback(async () => {
+    if (!program) return;
+    const built = tryBuildProgramShare(program, { baseUrl: shareBaseUrlFromLocation() });
+    if (!built.ok) {
+      setShareStatus({ tone: 'danger', text: built.message });
+      toast(built.message, 'error');
+      return;
+    }
+    let outcome: Awaited<ReturnType<typeof copyOrShareText>> = 'failed';
+    try {
+      outcome = await copyOrShareText(built.text, 'Программа тренировок');
+    } catch {
+      outcome = 'failed';
+    }
+    const sharedOk = outcome === 'copied' || outcome === 'shared' || outcome === 'saved';
+    const message =
+      outcome === 'copied'
+        ? 'Ссылка-код и описание скопированы в буфер обмена'
+        : outcome === 'shared'
+          ? 'Текст программы отправлен через меню «Поделиться»'
+          : outcome === 'saved'
+            ? 'Текст программы сохранён'
+            : 'Не удалось скопировать автоматически — повторите попытку';
+    setShareStatus({ tone: sharedOk ? 'neutral' : 'danger', text: message });
+    toast(message, sharedOk ? 'success' : 'error');
+  }, [program]);
+
   const canUndo = undoStack.length > 0;
   const showAutoFix = autoFixItems.length > 0 || !!diff || canUndo;
   const showCompare = programs.length >= 2 && !!aProgram && !!bProgram;
@@ -735,6 +765,17 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
           <button
             type="button"
             className="tstudio-btn"
+            data-q="program-share"
+            data-program-share
+            disabled={!program}
+            aria-label="Поделиться программой"
+            onClick={() => void handleShareProgram()}
+          >
+            Поделиться программой
+          </button>
+          <button
+            type="button"
+            className="tstudio-btn"
             data-q="export-audit"
             disabled={!auditAvailable}
             aria-label="Экспорт аудита (JSON)"
@@ -806,6 +847,11 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
         {transferStatus && (
           <div style={{ marginTop: 8 }} data-q="program-transfer-status">
             <Note tone={transferStatus.tone === 'danger' ? 'danger' : 'neutral'}>{transferStatus.text}</Note>
+          </div>
+        )}
+        {shareStatus && (
+          <div style={{ marginTop: 8 }} data-q="program-share-status">
+            <Note tone={shareStatus.tone === 'danger' ? 'danger' : 'neutral'}>{shareStatus.text}</Note>
           </div>
         )}
       </Worksheet>

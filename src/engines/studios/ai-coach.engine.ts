@@ -9,7 +9,9 @@
  *  - ключ уходит только на указанный пользователем endpoint (OpenAI, OpenRouter,
  *    локальные LM Studio/Ollama по http://localhost:… / локальной сети);
  *  - невалидный endpoint никогда не подменяется на OpenAI (иначе ключ утёк бы
- *    на api.openai.com): при чтении он становится '', при записи остаётся прежний.
+ *    на api.openai.com): при чтении он становится '', при записи остаётся прежний;
+ *  - `buildOfflineAiCoachAnswer` — детерминированный ответ без сети (откат при
+ *    недоступной модели; UI помечает его «Офлайн-ответ»).
  *
  * Чистый слой: guarded localStorage + запрос к выбранному endpoint с таймаутом 30 с.
  */
@@ -30,10 +32,13 @@ export interface AiCoachConfig {
 export interface AiCoachContext {
   reportText?: string;
   summary?: string;
+  question?: string;
+  /** Готовый офлайн-контекст локального RAG (`buildRagContext`): добавляется блоком в user-промпт. */
+  localRag?: string;
 }
 
 export interface AiCoachMessage {
-  role: 'system' | 'user';
+  role: 'system' | 'user' | 'assistant';
   content: string;
 }
 
@@ -195,12 +200,44 @@ function truncateInput(text: string): string {
 
 function buildUserContent(ctx: AiCoachContext): string {
   const c = ctx && typeof ctx === 'object' ? ctx : {};
+  const question = typeof c.question === 'string' ? c.question.trim() : '';
   const summary = typeof c.summary === 'string' ? c.summary.trim() : '';
   const report = typeof c.reportText === 'string' ? c.reportText.trim() : '';
+  const localRag = typeof c.localRag === 'string' ? c.localRag.trim() : '';
   const parts: string[] = [];
+  if (question) parts.push(`Вопрос:\n${question}`);
   if (summary) parts.push(`Сводка:\n${summary}`);
   if (report) parts.push(`Данные отчёта:\n${report}`);
+  if (localRag) parts.push(`Локальные данные пользователя (офлайн):\n${localRag}`);
   return truncateInput(parts.length ? parts.join('\n\n') : 'Данных для анализа нет.');
+}
+
+/** Пометка детерминированного ответа без сети (откат при недоступной модели). */
+export const AI_COACH_OFFLINE_LABEL = 'Офлайн-ответ (детерминированный, без сети)';
+
+export interface AiCoachOfflineOptions {
+  reason?: string;
+}
+
+/**
+ * Детерминированный офлайн-ответ по уже подготовленным данным (без сети и ключа):
+ * тот же вход всегда даёт тот же текст. Используется при провайдере «Офлайн-эвристика»
+ * и как честный откат, когда внешняя модель недоступна.
+ */
+export function buildOfflineAiCoachAnswer(ctx: AiCoachContext, opts?: AiCoachOfflineOptions): string {
+  const c = ctx && typeof ctx === 'object' ? ctx : {};
+  const question = typeof c.question === 'string' ? c.question.trim() : '';
+  const summary = typeof c.summary === 'string' ? c.summary.trim() : '';
+  const report = typeof c.reportText === 'string' ? c.reportText.trim() : '';
+  const reason = opts && typeof opts.reason === 'string' ? opts.reason.trim() : '';
+  const lines: string[] = [AI_COACH_OFFLINE_LABEL];
+  if (reason) lines.push(`Причина: внешняя модель недоступна (${reason}).`);
+  if (question) lines.push('', `Вопрос: ${truncateInput(question)}`);
+  if (summary) lines.push('', `Сводка: ${summary}`);
+  if (report) lines.push('', 'Данные отчёта:', truncateInput(report));
+  if (!summary && !report) lines.push('', 'Данных для анализа нет.');
+  lines.push('', 'Это не медицинская рекомендация. AI ничего не меняет в плане: решения принимаете вы.');
+  return lines.join('\n');
 }
 
 /** Системный промпт с границами (не врач, не меняет план) + user-сообщение с данными (≤ 6000 символов). */

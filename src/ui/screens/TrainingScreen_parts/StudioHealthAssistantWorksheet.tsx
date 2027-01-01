@@ -19,6 +19,12 @@ import {
   collectHealthAssistantData,
   type HealthAssistantAnswer,
 } from '../../../engines/studios/health-assistant.engine';
+import {
+  LOCAL_RAG_DISCLAIMER,
+  RAG_DOC_KIND_LABELS,
+  answerWithLocalRag,
+  type LocalRagAnswer,
+} from '../../../engines/studios/local-rag.engine';
 import { AiCoachSheet } from './AiCoachSheet';
 import { useHealthT } from './health-studio-i18n';
 import { Field, Note, StatusTag, Worksheet } from './StudioKit';
@@ -33,6 +39,8 @@ export const HealthAssistantWorksheet: React.FC<HealthAssistantWorksheetProps> =
   const linked = useDataLink();
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState<HealthAssistantAnswer | null>(null);
+  const [ragQuery, setRagQuery] = useState('');
+  const [ragAnswer, setRagAnswer] = useState<LocalRagAnswer | null>(null);
   const [open, setOpen] = useState(false);
   const [tick, setTick] = useState(0);
 
@@ -92,6 +100,19 @@ export const HealthAssistantWorksheet: React.FC<HealthAssistantWorksheetProps> =
     setQuery(question);
     ask(question);
   };
+
+  const askLocalRag = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setRagAnswer(answerWithLocalRag(trimmed));
+  };
+
+  const onLocalRagSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    askLocalRag(ragQuery);
+  };
+
+  const ragCitations = ragAnswer ? ragAnswer.citations.slice(0, 5) : [];
 
   return (
     <>
@@ -164,6 +185,92 @@ export const HealthAssistantWorksheet: React.FC<HealthAssistantWorksheetProps> =
               ) : null}
             </div>
           ) : null}
+
+          <div
+            className="health-assistant"
+            data-local-rag="true"
+            role="group"
+            aria-label={t('Поиск по локальным данным', 'Search local data')}
+          >
+            <div className="health-assistant-answer-head">
+              <strong className="health-assistant-answer-title">
+                {t('Поиск по локальным данным (офлайн)', 'Search local data (offline)')}
+              </strong>
+              <StatusTag tone="neutral">{t('Только ваши записи', 'Your records only')}</StatusTag>
+            </div>
+            <form className="health-assistant-form" onSubmit={onLocalRagSubmit}>
+              <Field
+                label={t('Вопрос по локальным записям', 'Question about local records')}
+                htmlFor="health-assistant-rag-question"
+              >
+                <input
+                  id="health-assistant-rag-question"
+                  className="tstudio-input health-assistant-input"
+                  type="text"
+                  value={ragQuery}
+                  onChange={(event) => setRagQuery(event.target.value)}
+                  placeholder={t('Например: жим лёжа, вес, ферритин', 'For example: bench press, weight, ferritin')}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </Field>
+              <button
+                type="submit"
+                className="tstudio-btn health-assistant-submit"
+                data-kind="primary"
+                disabled={!ragQuery.trim()}
+              >
+                {t('Спросить по моим данным', 'Ask my data')}
+              </button>
+            </form>
+            <Note tone="neutral">{LOCAL_RAG_DISCLAIMER}</Note>
+            {ragAnswer ? (
+              <div className="health-assistant-answer" data-local-rag-answer="true" role="status" aria-live="polite">
+                <div className="health-assistant-answer-head">
+                  <strong className="health-assistant-answer-title">
+                    {t('Ответ по локальным данным', 'Answer from local data')}
+                  </strong>
+                  <StatusTag tone={ragAnswer.ok ? 'ok' : 'neutral'}>
+                    {ragAnswer.ok
+                      ? t(`Найдено фрагментов: ${ragCitations.length}`, `Fragments found: ${ragCitations.length}`)
+                      : t('Ничего не найдено', 'Nothing found')}
+                  </StatusTag>
+                </div>
+                <output
+                  className="health-assistant-output"
+                  aria-label={t('Ответ по локальным данным', 'Answer from local data')}
+                >
+                  {ragAnswer.text}
+                </output>
+                {ragAnswer.citations.length > 0 ? (
+                  <div
+                    className="health-assistant-sources"
+                    data-local-rag-citations="true"
+                    aria-label={t('Источники из ваших записей', 'Sources from your records')}
+                  >
+                    {ragCitations.map((citation) => (
+                      <div
+                        key={`${citation.n}-${citation.sourceKey}-${citation.title}`}
+                        data-rag-citation={citation.n}
+                        data-rag-kind={citation.kind}
+                      >
+                        [{citation.n}] {citation.title} · {RAG_DOC_KIND_LABELS[citation.kind]}
+                        {citation.date ? ` · ${citation.date}` : ''}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {!ragAnswer.ok ? (
+                  <p className="health-assistant-sources" data-local-rag-empty="true">
+                    {t(
+                      'По вашему запросу в локальных записях ничего не найдено.',
+                      'Nothing was found in your local records for this query.',
+                    )}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
 
           <div className="health-assistant-ai">
             <button

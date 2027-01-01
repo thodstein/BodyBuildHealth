@@ -1,0 +1,77 @@
+name: QA Accessibility & Performance
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'e2e/**'
+
+jobs:
+  qa-a11y-perf:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22]
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build
+        run: npm run build
+        env:
+          NODE_OPTIONS: '--max-old-space-size=2048'
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-key' }}
+
+      - name: Serve dist (vite preview)
+        id: preview
+        run: |
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/vite-preview.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/vite-preview.pid"
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then
+              echo "preview ready on http://127.0.0.1:4173"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::preview server did not start"
+          cat "$RUNNER_TEMP/vite-preview.log"
+          exit 1
+
+      - name: Axe accessibility audit (WCAG 2.1 A/AA)
+        run: npm run qa:a11y -- --base http://127.0.0.1:4173
+        env:
+          QA_URL: http://127.0.0.1:4173
+
+      - name: Web Vitals / Lighthouse audit
+        if: steps.preview.outcome == 'success'
+        run: npm run qa:perf
+        env:
+          QA_URL: http://127.0.0.1:4173
+
+      - name: Upload QA reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-a11y-perf-reports
+          path: |
+            a11y-axe-report.json
+            perf-lighthouse-report.json
+          if-no-files-found: warn
+
+      - name: Stop preview server
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/vite-preview.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/vite-preview.pid")" 2>/dev/null || true
+          fi
