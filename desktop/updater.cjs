@@ -61,6 +61,7 @@ const PUBLIC_PHASES = new Set([
 const PUBLIC_ERROR_CODES = new Set([
   'network',
   'feed',
+  'url',
   'checksum-missing',
   'checksum',
   'signature',
@@ -71,6 +72,28 @@ const PUBLIC_ERROR_CODES = new Set([
   'unknown',
 ]);
 const SIGNATURE_STATUSES = new Set(['valid', 'unsigned', 'unknown', 'invalid']);
+
+// D-11: политика издателя обновлений (независимый trust root приложения).
+// Самоподписанный сертификат сборки: thumbprint + CN/O subject. После X1
+// (OV/EV или Azure Trusted Signing) в trustedAuthoritySubjects добавляется
+// subject УЦ — он имеет приоритет над самоподписанным списком.
+// Пока сборки не подписаны (нет WIN_CSC_LINK), неподписанный установщик
+// принимается, но его статус явно остаётся 'unsigned'/'unknown' в UI.
+const PUBLISHER_POLICY = Object.freeze({
+  selfSigned: Object.freeze({
+    thumbprint: '443FFDF739B306DF7EEFEDAC8AEF4B94E0DC188B',
+    commonName: 'Health Engine',
+    organization: 'BodyBuildHealth',
+  }),
+  trustedAuthoritySubjects: Object.freeze([]),
+  allowUnsignedUntilSigned: true,
+});
+
+// D-10: метаданные проверенного установщика рядом с файлом (SHA-256 +
+// Authenticode) — нужны для отката и кеша restoreUpdateState (D-19).
+const INSTALLER_META_SUFFIX = '.verified.json';
+const INSTALLER_META_SCHEMA = 1;
+const MAX_INSTALLER_META_BYTES = 64 * 1024;
 
 // Скрипт-блок `& { ... } --%`: путь к файлу приходит отдельным аргументом
 // (не интерполируется в скрипт), а `--%` не даёт PowerShell разбирать его как
@@ -83,10 +106,11 @@ const AUTHENTICODE_SCRIPT = [
   'try {',
   '$sig = Get-AuthenticodeSignature -LiteralPath $args[0];',
   "$subject = '';",
-  'if ($sig.SignerCertificate) { $subject = [string]$sig.SignerCertificate.Subject };',
-  '[pscustomobject]@{ Status = [string]$sig.Status; Subject = $subject } | ConvertTo-Json -Compress',
+  "$thumbprint = '';",
+  'if ($sig.SignerCertificate) { $subject = [string]$sig.SignerCertificate.Subject; $thumbprint = [string]$sig.SignerCertificate.Thumbprint };',
+  '[pscustomobject]@{ Status = [string]$sig.Status; Subject = $subject; Thumbprint = $thumbprint } | ConvertTo-Json -Compress',
   '} catch {',
-  "[pscustomobject]@{ Status = 'Unknown'; Subject = '' } | ConvertTo-Json -Compress",
+  "[pscustomobject]@{ Status = 'Unknown'; Subject = ''; Thumbprint = '' } | ConvertTo-Json -Compress",
   '}',
   '} --%',
 ].join(' ');
@@ -1811,7 +1835,8 @@ function verifyAuthenticodeOnce(filePath, { timeoutMs, spawnImpl }) {
           }
           const status = mapAuthenticodeStatus(parsed.Status);
           const subject = typeof parsed.Subject === 'string' ? parsed.Subject : '';
-          finish({ status, subject });
+          const thumbprint = typeof parsed.Thumbprint === 'string' ? parsed.Thumbprint.trim() : '';
+          finish({ status, subject, ...(thumbprint ? { thumbprint } : {}) });
         } catch {
           finish(unknown);
         }
@@ -2016,6 +2041,246 @@ function publicStatus(update) {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/* Политика издателя и метаданные установщика (D-10/D-11)              */
+/* ------------------------------------------------------------------ */
+
+function normalizeThumbprint(value) {
+  return typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : '';
+}
+
+/** Разбирает Subject сертификата (`CN=Health Engine, O=BodyBuildHealth`) в поля. */
+function parseSubjectFields(subject) {
+  const fields = {};
+  if (typeof subject !== 'string' || !subject.trim()) return fields;
+  for (const part of subject.split(',')) {
+    const index = part.indexOf('=');
+    if (index <= 0) continue;
+    const key = part.slice(0, index).trim().toUpperCase();
+    const rawValue = part.slice(index + 1).trim();
+    const value = rawValue.replace(/^"(.*)"$/, '$1');
+    if (key && !(key in fields)) fields[key] = value;
+  }
+  return fields;
+}
+
+function matchesSelfSignedPublisher(signature, policy) {
+  const selfSigned = policy && policy.selfSigned;
+  if (!selfSigned) return false;
+  if (normalizeThumbprint(signature && signature.thumbprint) !== normalizeThumbprint(selfSigned.thumbprint))
+    return false;
+  const fields = parseSubjectFields(signature && signature.subject);
+  return fields.CN === selfSigned.commonName && fields.O === selfSigned.organization;
+}
+
+function matchesTrustedAuthoritySubject(subject, policy) {
+  const list = policy && Array.isArray(policy.trustedAuthoritySubjects) ? policy.trustedAuthoritySubjects : [];
+  const haystack = String(subject || '').toLowerCase();
+  if (!haystack) return false;
+  return list.some((item) => typeof item === 'string' && item.trim() && haystack.includes(item.trim().toLowerCase()));
+}
+
+/**
+ * D-11: решение о доверии подписи установщика.
+ *  • valid + самоподписанный thumbprint/CN/O из allowlist → allowed 'self-signed';
+ *  • valid + subject из trustedAuthoritySubjects (будущий УЦ) → allowed 'trusted-authority';
+ *  • valid с любым другим издателем/подменённым сертификатом → отказ;
+ *  • invalid → отказ всегда;
+ *  • unsigned/unknown → allowed только пока сборки не подписаны
+ *    (allowUnsigned=true или PUBLISHER_POLICY.allowUnsignedUntilSigned и env
+ *    HE_DESKTOP_REQUIRE_SIGNED !== '1'), статус остаётся явным.
+ */
+function evaluatePublisherPolicy(signature, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const policy = opts.policy && typeof opts.policy === 'object' ? opts.policy : PUBLISHER_POLICY;
+  const env = opts.env && typeof opts.env === 'object' ? opts.env : process.env;
+  const allowUnsigned =
+    typeof opts.allowUnsigned === 'boolean'
+      ? opts.allowUnsigned
+      : policy.allowUnsignedUntilSigned === true && env.HE_DESKTOP_REQUIRE_SIGNED !== '1';
+  const source = signature && typeof signature === 'object' ? signature : {};
+  const status = SIGNATURE_STATUSES.has(source.status) ? source.status : 'unknown';
+  const subject = typeof source.subject === 'string' ? source.subject : '';
+  if (status === 'invalid') {
+    return { allowed: false, status, publisher: 'untrusted', reason: 'invalid-signature' };
+  }
+  if (status === 'valid') {
+    if (matchesSelfSignedPublisher(source, policy)) {
+      return { allowed: true, status, publisher: 'self-signed', reason: '' };
+    }
+    if (matchesTrustedAuthoritySubject(subject, policy)) {
+      return { allowed: true, status, publisher: 'trusted-authority', reason: '' };
+    }
+    return { allowed: false, status, publisher: 'untrusted', reason: 'untrusted-publisher' };
+  }
+  if (allowUnsigned) {
+    return { allowed: true, status, publisher: 'unsigned-build', reason: '' };
+  }
+  return {
+    allowed: false,
+    status,
+    publisher: 'untrusted',
+    reason: status === 'unsigned' ? 'unsigned-rejected' : 'signature-unknown',
+  };
+}
+
+function installerMetaPath(filePath) {
+  return typeof filePath === 'string' && filePath ? `${filePath}${INSTALLER_META_SUFFIX}` : '';
+}
+
+/** Читает и валидирует sidecar метаданных установщика; ошибка → null. */
+function readInstallerMeta(filePath) {
+  try {
+    const metaPath = installerMetaPath(filePath);
+    if (!metaPath) return null;
+    const stat = fs.statSync(metaPath);
+    if (!stat.isFile() || stat.size > MAX_INSTALLER_META_BYTES) return null;
+    const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf8').replace(/^\uFEFF/, ''));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (parsed.schema !== INSTALLER_META_SCHEMA) return null;
+    if (typeof parsed.sha256 !== 'string' || !SHA256_RE.test(parsed.sha256)) return null;
+    const rawSignature = parsed.signature;
+    if (!rawSignature || typeof rawSignature !== 'object' || Array.isArray(rawSignature)) return null;
+    const signature = {
+      status: SIGNATURE_STATUSES.has(rawSignature.status) ? rawSignature.status : 'unknown',
+      subject: typeof rawSignature.subject === 'string' ? rawSignature.subject.slice(0, 500) : '',
+      ...(typeof rawSignature.thumbprint === 'string' && rawSignature.thumbprint.trim()
+        ? { thumbprint: rawSignature.thumbprint.trim() }
+        : {}),
+    };
+    return {
+      schema: INSTALLER_META_SCHEMA,
+      installerVersion: typeof parsed.installerVersion === 'string' ? parsed.installerVersion.slice(0, 64) : '',
+      sha256: parsed.sha256.toLowerCase(),
+      signature,
+      publisher: typeof parsed.publisher === 'string' ? parsed.publisher.slice(0, 64) : '',
+      size: Number.isFinite(Number(parsed.size)) ? Math.max(0, Math.floor(Number(parsed.size))) : 0,
+      mtimeMs: Number.isFinite(Number(parsed.mtimeMs)) ? Math.max(0, Number(parsed.mtimeMs)) : 0,
+      verifiedAt: Number.isFinite(Number(parsed.verifiedAt)) ? Math.max(0, Math.floor(Number(parsed.verifiedAt))) : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Атомарно пишет sidecar метаданных проверенного установщика; true при успехе. */
+function writeInstallerMeta(filePath, meta) {
+  try {
+    const metaPath = installerMetaPath(filePath);
+    if (!metaPath || !meta || typeof meta !== 'object') return false;
+    if (typeof meta.sha256 !== 'string' || !SHA256_RE.test(meta.sha256)) return false;
+    const signature = meta.signature && typeof meta.signature === 'object' ? meta.signature : null;
+    if (!signature) return false;
+    return writeState(metaPath, {
+      schema: INSTALLER_META_SCHEMA,
+      installerVersion: typeof meta.installerVersion === 'string' ? meta.installerVersion.slice(0, 64) : '',
+      sha256: meta.sha256.toLowerCase(),
+      signature: {
+        status: SIGNATURE_STATUSES.has(signature.status) ? signature.status : 'unknown',
+        subject: typeof signature.subject === 'string' ? signature.subject.slice(0, 500) : '',
+        ...(typeof signature.thumbprint === 'string' && signature.thumbprint.trim()
+          ? { thumbprint: signature.thumbprint.trim() }
+          : {}),
+      },
+      publisher: typeof meta.publisher === 'string' ? meta.publisher.slice(0, 64) : '',
+      size: Number.isFinite(Number(meta.size)) ? Math.max(0, Math.floor(Number(meta.size))) : 0,
+      mtimeMs: Number.isFinite(Number(meta.mtimeMs)) ? Math.max(0, Number(meta.mtimeMs)) : 0,
+      verifiedAt: Number.isFinite(Number(meta.verifiedAt)) ? Math.max(0, Math.floor(Number(meta.verifiedAt))) : 0,
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** D-19: кеш SHA/подписи действителен, пока совпадают размер и mtime файла. */
+function isInstallerMetaFresh(meta, stat) {
+  try {
+    if (!meta || typeof meta !== 'object' || !stat || typeof stat !== 'object') return false;
+    if (typeof meta.sha256 !== 'string' || !SHA256_RE.test(meta.sha256)) return false;
+    if (!meta.signature || typeof meta.signature !== 'object') return false;
+    const size = Number(stat.size);
+    const mtimeMs = Number(stat.mtimeMs);
+    if (!Number.isFinite(size) || !Number.isFinite(mtimeMs) || size <= 0) return false;
+    return meta.size === size && Math.abs(meta.mtimeMs - mtimeMs) < 1;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * D-10: повторная проверка установщика отката перед spawn.
+ *  • ожидаемый SHA-256 и подпись берутся из sidecar, записанного при загрузке;
+ *  • SHA-256 файла пересчитывается всегда (подмена файла в userData/updates
+ *    отклоняется), затем заново проверяется Authenticode и политика издателя.
+ * Возвращает `{ ok, sha256, signature, publisher }` или `{ ok:false, errorCode, error }`.
+ */
+async function verifyRollbackInstaller(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const filePath = typeof opts.filePath === 'string' ? opts.filePath : '';
+  if (!filePath) return { ok: false, errorCode: 'io', error: 'Путь установщика отката не задан' };
+  let stat;
+  try {
+    stat = await fsp.stat(filePath);
+  } catch {
+    return { ok: false, errorCode: 'io', error: 'Установщик отката не найден' };
+  }
+  if (!stat.isFile() || stat.size <= 0) {
+    return { ok: false, errorCode: 'io', error: 'Установщик отката не является файлом' };
+  }
+  const meta = opts.meta && typeof opts.meta === 'object' ? opts.meta : readInstallerMeta(filePath);
+  if (
+    !meta ||
+    typeof meta.sha256 !== 'string' ||
+    !SHA256_RE.test(meta.sha256) ||
+    !meta.signature ||
+    typeof meta.signature !== 'object'
+  ) {
+    return {
+      ok: false,
+      errorCode: 'checksum',
+      error: 'Нет сохранённой контрольной суммы/подписи установщика отката',
+    };
+  }
+  const shaImpl = typeof opts.sha256Impl === 'function' ? opts.sha256Impl : sha256File;
+  const verifyImpl = typeof opts.verifySignatureImpl === 'function' ? opts.verifySignatureImpl : verifyAuthenticode;
+  let actual;
+  try {
+    actual = await shaImpl(filePath);
+  } catch {
+    return { ok: false, errorCode: 'io', error: 'Не удалось прочитать установщик отката' };
+  }
+  if (!verifyChecksum(meta.sha256, actual)) {
+    return {
+      ok: false,
+      errorCode: 'checksum',
+      error: 'Контрольная сумма установщика отката не совпадает с сохранённой при загрузке',
+      sha256: actual,
+    };
+  }
+  let signature;
+  try {
+    signature = await verifyImpl(filePath);
+  } catch {
+    signature = { status: 'unknown', subject: '' };
+  }
+  const publisher = evaluatePublisherPolicy(signature, opts.policyOptions);
+  if (!publisher.allowed) {
+    return {
+      ok: false,
+      errorCode: 'signature',
+      error:
+        publisher.reason === 'invalid-signature'
+          ? 'Подпись установщика отката повреждена или недействительна'
+          : publisher.reason === 'unsigned-rejected' || publisher.reason === 'signature-unknown'
+            ? 'Подпись установщика отката не подтверждена'
+            : 'Издатель установщика отката не входит в список доверенных',
+      signature,
+      publisher,
+    };
+  }
+  return { ok: true, sha256: actual, signature, publisher };
+}
+
 module.exports = {
   DEFAULT_FEED_URL,
   UPDATE_CHECK_INTERVAL_MS,
@@ -2024,6 +2289,13 @@ module.exports = {
   CHECKSUM_ASSET_RE,
   BLOCKMAP_NAME_RE,
   PUBLIC_ERROR_CODES,
+  PUBLISHER_POLICY,
+  evaluatePublisherPolicy,
+  installerMetaPath,
+  readInstallerMeta,
+  writeInstallerMeta,
+  isInstallerMetaFresh,
+  verifyRollbackInstaller,
   parseVersion,
   compareVersions,
   isNewerVersion,

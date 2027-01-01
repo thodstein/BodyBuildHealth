@@ -135,12 +135,6 @@ function parseErrorText(error: QuickCaptureError | undefined, locale: 'ru' | 'en
 
 function applyErrorText(error: QuickCaptureApplyError | string, locale: 'ru' | 'en'): string {
   switch (error) {
-    case 'unsupported':
-      return pick(
-        locale,
-        'Этот тип записи пока нельзя сохранить из быстрого ввода.',
-        'This entry type cannot be saved from Quick Capture yet.',
-      );
     case 'storage':
       return pick(
         locale,

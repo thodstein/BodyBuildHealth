@@ -9,12 +9,13 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 
 // Секция §4.4 «Телефон · APK» рендерится только в native: для deep-link
 // в неё подменяем isNativeApp, не трогая Capacitor/native-bridge (jsdom).
-const platformFlag = vi.hoisted(() => ({ native: false }));
+const platformFlag = vi.hoisted(() => ({ native: false, desktop: false }));
 vi.mock('../../core/app-platform', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../core/app-platform')>();
   return {
     ...actual,
     isNativeApp: () => platformFlag.native || actual.isNativeApp(),
+    isDesktopApp: () => platformFlag.desktop || actual.isDesktopApp(),
   };
 });
 
@@ -44,6 +45,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   platformFlag.native = false;
+  platformFlag.desktop = false;
   try {
     localStorage.clear();
   } catch {
@@ -98,6 +100,18 @@ describe('NAV_TARGETS — deep-links профиля', () => {
     });
     expect(NAV_TARGETS['note:n1']).toBeUndefined();
     expect(NAV_TARGETS['task:2026-12-10:t1']).toBeUndefined();
+  });
+
+  it('D-25: на desktop профиль-настройки APK ведут в «4.4 Windows · система», не в пустоту', () => {
+    platformFlag.desktop = false;
+    expect(resolveNavTarget('profile-settings-apk')).toEqual({ tab: 'profile', subTab: 'settings-apk' });
+    platformFlag.desktop = true;
+    expect(resolveNavTarget('profile-settings-apk')).toEqual({ tab: 'profile', subTab: 'settings-windows' });
+    // Остальные цели настроек не затронуты.
+    expect(resolveNavTarget('profile-settings-system')).toEqual({ tab: 'profile', subTab: 'settings-system' });
+    expect(resolveNavTarget('profile-settings')).toEqual({ tab: 'profile', subTab: 'settings' });
+    // Статическая карта остаётся прежней (её читают legacy-ссылки web/APK).
+    expect(NAV_TARGETS['profile-settings-apk']).toEqual({ tab: 'profile', subTab: 'settings-apk' });
   });
 
   it('resolveNavTarget сохраняет статические цели и fallback неизвестной → главная', () => {

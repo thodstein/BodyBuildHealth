@@ -1,30 +1,36 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import './support-diary-theme.css';
-import { L, LF, getLocale, useLocale } from './support-diary-i18n';
+import { L, LF, getLocale, pick, useLocale } from './support-diary-i18n';
 import { SUPPORT_CATALOG_DATA } from '../../../data/support-catalog-data';
 import { formatDoseFromMg } from '../../../data/dose-units';
 import '../../../data/support-catalog-init';
 import { ComplaintsTab } from './ComplaintsTab';
-import { SupplementComplianceCard } from './SupplementComplianceCard';
+import { SupplementComplianceCard, SupMedTimerBadges } from './SupplementComplianceCard';
 import { readDiaryMixes } from '../../../engines/training-plan-save.engine';
 import { localIsoDate } from '../../../core/local-date';
 import { printHtmlApk } from '../../../core/apk-share';
-import { isNativeApp } from '../../../core/app-platform';
+import { isDesktopApp, isNativeApp } from '../../../core/app-platform';
+import { notifyLocal } from '../../../core/native-bridge';
 import { intakeDoseUnits } from '../../../core/support-diary-units';
 import { loadQuietHoursPrefs } from '../../../core/quiet-hours';
 import {
   buildSupportWebPushJobs,
+  clampSnoozeMinutes,
+  clampWindowHours,
   dismissSupportRemindersToday,
   loadSupReminderSettings,
   loadSupReminderState,
   markSupReminderFired,
   missedSupportReminders,
+  nextSupportReminderFire,
   normalizeOptionalSupReminderTime,
   normalizeSupReminderTime,
   saveSupReminderSettingsChecked,
   saveSupReminderState,
+  snoozeUntil,
   supportReminderSlotItems,
   syncSupportDiaryNativeReminders,
+  windowedSlots,
   type MissedSupportReminder,
   type NativeSupportScheduleResult,
   type SupportReminderChannel,
@@ -153,6 +159,24 @@ const TIME_SLOTS: { id: TimeSlot; label: string; icon: string }[] = [
   { id: 'evening', label: 'Вечер', icon: '🌆' },
   { id: 'night', label: 'Ночь', icon: '🌙' },
 ];
+
+/** Дни недели выходного режима (id = Date.getDay(): 0 = Вс … 6 = Сб). */
+const WEEK_DAYS: { id: number; label: string }[] = [
+  { id: 1, label: 'Пн' },
+  { id: 2, label: 'Вт' },
+  { id: 3, label: 'Ср' },
+  { id: 4, label: 'Чт' },
+  { id: 5, label: 'Пт' },
+  { id: 6, label: 'Сб' },
+  { id: 0, label: 'Вс' },
+];
+
+const medFieldLabel: React.CSSProperties = {
+  display: 'block',
+  fontSize: 10,
+  color: 'var(--sd-text-dim)',
+  marginBottom: 3,
+};
 
 const MOOD_OPTIONS: { level: MoodLevel; icon: string; label: string }[] = [
   { level: 1, icon: '😫', label: 'Ужасно' },
@@ -1119,9 +1143,42 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
   });
   const slotKey = JSON.stringify(reminderSettings.slotReminders || {});
   const activeSlotTimesCount = Object.keys(reminderSettings.slotReminders || {}).length;
+  // medTimer-поля (остаток/срок/выходные/окно/snooze) в зависимостях эффектов:
+  // смена любого поля пересохраняет настройки и пересобирает расписание.
+  const advancedReminderKey = JSON.stringify([
+    reminderSettings.refill ?? null,
+    reminderSettings.expiresAt ?? '',
+    reminderSettings.weekendDays ?? [],
+    reminderSettings.weekendStart ?? '',
+    reminderSettings.weekendEnd ?? '',
+    reminderSettings.windowStart ?? '',
+    reminderSettings.windowEnd ?? '',
+    reminderSettings.windowEveryHours ?? null,
+    reminderSettings.snoozeMinutes ?? null,
+  ]);
+  const snoozeTimerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (snoozeTimerRef.current !== null) {
+        window.clearTimeout(snoozeTimerRef.current);
+        snoozeTimerRef.current = null;
+      }
+    },
+    [],
+  );
+  // Windows desktop: системные ежедневные напоминания ставит desktop-планировщик
+  // (тот же канал native-bridge, что и APK), поэтому web-таймеры и запрос
+  // разрешения браузера на desktop не нужны.
+  const desktopPlatform = useMemo(() => {
+    try {
+      return isDesktopApp();
+    } catch {
+      return false;
+    }
+  }, []);
   const nativePlatform = useMemo(() => {
     try {
-      return isNativeApp();
+      return isNativeApp() || isDesktopApp();
     } catch {
       return false;
     }
@@ -1155,9 +1212,10 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
     reminderSettings.smartEnabled,
     reminderSettings.smartTime,
     slotKey,
+    advancedReminderKey,
   ]);
 
-  // APK: системные ежедневные уведомления (работают в фоне)
+  // APK/Windows: системные ежедневные уведомления (работают в фоне)
   useEffect(() => {
     let alive = true;
     void syncSupportDiaryNativeReminders(reminderSettings, loadQuietHoursPrefs())
@@ -1177,6 +1235,7 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
     reminderSettings.smartEnabled,
     reminderSettings.smartTime,
     slotKey,
+    advancedReminderKey,
   ]);
 
   // Web push: регистрируем провайдер задач дневника (если push включён/доступен)
@@ -1214,20 +1273,22 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
     reminderSettings.smartEnabled,
     reminderSettings.smartTime,
     slotKey,
+    advancedReminderKey,
   ]);
 
-  // Web/TG: таймеры, пока приложение открыто (в APK не дублируем системные)
+  // Web/TG: таймеры, пока приложение открыто (в APK/Windows не дублируем системные)
   useEffect(() => {
     if (nativePlatform) return;
     if (typeof window === 'undefined' || !('Notification' in window)) return;
     if (reminderPermission !== 'granted') return;
-    const activeJobs = supportReminderSlotItems(reminderSettings, loadQuietHoursPrefs()).filter((j) =>
-      nextSupReminderDate(j.time),
+    const quietPrefsForTimers = loadQuietHoursPrefs();
+    const activeJobs = supportReminderSlotItems(reminderSettings, quietPrefsForTimers).filter((j) =>
+      nextSupportReminderFire(reminderSettings, j.time),
     );
     if (activeJobs.length === 0) return;
     const timers: number[] = [];
     const arm = (job: { channel: SupportReminderChannel; time: string; body: string }) => {
-      const next = nextSupReminderDate(job.time);
+      const next = nextSupportReminderFire(reminderSettings, job.time);
       if (!next) return;
       const delay = Math.max(0, next.getTime() - Date.now());
       timers.push(
@@ -1258,6 +1319,7 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
     reminderSettings.smartTime,
     reminderPermission,
     slotKey,
+    advancedReminderKey,
   ]);
 
   // Ошибка записи стора (quota/private) — честный баннер вместо тихой потери
@@ -1794,6 +1856,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
   };
 
   const testNotification = (body: string) => {
+    if (desktopPlatform) {
+      // Windows: системное уведомление Electron (desktopNotify), без браузерного Notification.
+      void notifyLocal('BodyBuildHealth', body).catch(() => {});
+      return;
+    }
     if (!nativePlatform && reminderPermission === 'granted' && 'Notification' in window) {
       try {
         new Notification('BodyBuildHealth', { body });
@@ -1814,6 +1881,126 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       else delete out.slotReminders;
       return out;
     });
+  };
+
+  // ── medTimer-настройки: остаток/порог/единица, срок, выходные, окно, snooze ──
+  const setRefillAmount = (raw: string) => {
+    setReminderSettings((cur) => {
+      if (raw.trim() === '') {
+        const out: SupReminderSettings = { ...cur };
+        delete out.refill;
+        return out;
+      }
+      const n = Number(raw.replace(',', '.'));
+      if (!Number.isFinite(n)) return cur;
+      return {
+        ...cur,
+        refill: {
+          amount: Math.max(0, n),
+          threshold: cur.refill?.threshold ?? 0,
+          ...(cur.refill?.unit ? { unit: cur.refill.unit } : {}),
+        },
+      };
+    });
+  };
+  const setRefillThreshold = (raw: string) => {
+    setReminderSettings((cur) => {
+      if (!cur.refill) return cur;
+      if (raw.trim() === '') return { ...cur, refill: { ...cur.refill, threshold: 0 } };
+      const n = Number(raw.replace(',', '.'));
+      if (!Number.isFinite(n)) return cur;
+      return { ...cur, refill: { ...cur.refill, threshold: Math.max(0, n) } };
+    });
+  };
+  const setRefillUnit = (raw: string) => {
+    setReminderSettings((cur) => {
+      if (!cur.refill) return cur;
+      const unit = raw.trim().slice(0, 16);
+      const refill = { ...cur.refill };
+      if (unit) refill.unit = unit;
+      else delete refill.unit;
+      return { ...cur, refill };
+    });
+  };
+  const setExpiryDate = (raw: string) => {
+    setReminderSettings((cur) => {
+      const out: SupReminderSettings = { ...cur };
+      const value = raw.trim();
+      if (value) out.expiresAt = value;
+      else delete out.expiresAt;
+      return out;
+    });
+  };
+  const toggleWeekendDay = (day: number) => {
+    setReminderSettings((cur) => {
+      const days = new Set(cur.weekendDays ?? []);
+      if (days.has(day)) days.delete(day);
+      else days.add(day);
+      const out: SupReminderSettings = { ...cur };
+      if (days.size > 0) out.weekendDays = Array.from(days).sort((a, b) => a - b);
+      else delete out.weekendDays;
+      return out;
+    });
+  };
+  const setWeekendTime = (field: 'weekendStart' | 'weekendEnd', raw: string) => {
+    const value = normalizeOptionalSupReminderTime(raw);
+    setReminderSettings((cur) =>
+      field === 'weekendStart' ? { ...cur, weekendStart: value } : { ...cur, weekendEnd: value },
+    );
+  };
+  const setWindowTime = (field: 'windowStart' | 'windowEnd', raw: string) => {
+    const value = normalizeOptionalSupReminderTime(raw);
+    setReminderSettings((cur) =>
+      field === 'windowStart' ? { ...cur, windowStart: value } : { ...cur, windowEnd: value },
+    );
+  };
+  const setWindowEveryHours = (raw: string) => {
+    setReminderSettings((cur) => {
+      if (raw.trim() === '') {
+        const out: SupReminderSettings = { ...cur };
+        delete out.windowEveryHours;
+        return out;
+      }
+      const clamped = clampWindowHours(Number(raw));
+      if (clamped === undefined) return cur;
+      return { ...cur, windowEveryHours: clamped };
+    });
+  };
+  const setSnoozeMinutes = (raw: string) => {
+    setReminderSettings((cur) => {
+      if (raw.trim() === '') {
+        const out: SupReminderSettings = { ...cur };
+        delete out.snoozeMinutes;
+        return out;
+      }
+      const clamped = clampSnoozeMinutes(Number(raw));
+      if (clamped === undefined) return cur;
+      return { ...cur, snoozeMinutes: clamped };
+    });
+  };
+  const snoozeMissedReminders = () => {
+    const minutes = reminderSettings.snoozeMinutes;
+    if (!minutes || missedList.length === 0) return;
+    const until = snoozeUntil(new Date(), minutes);
+    const delay = Math.max(0, until.getTime() - Date.now());
+    const channels = missedList.map((m) => m.channel);
+    if (snoozeTimerRef.current !== null) window.clearTimeout(snoozeTimerRef.current);
+    setMissedList([]);
+    setReminderState((prev) => {
+      const next = dismissSupportRemindersToday(prev);
+      saveSupReminderState(next);
+      return next;
+    });
+    snoozeTimerRef.current = window.setTimeout(() => {
+      snoozeTimerRef.current = null;
+      testNotification(L('Пора принять БАДы!'));
+      setReminderState((prev) => {
+        let next = prev;
+        for (const channel of channels) next = markSupReminderFired(next, channel);
+        saveSupReminderState(next);
+        return next;
+      });
+    }, delay);
   };
 
   // Фактическое время основного напоминания с учётом тихих часов (для web-превью).
@@ -1972,6 +2159,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 {L('✅ Отметить все принятые')}
               </button>
             )}
+            {reminderSettings.snoozeMinutes ? (
+              <button type="button" data-sup="snooze-missed" onClick={snoozeMissedReminders} style={sx.smallBtn}>
+                {LF('Отложить на {n} мин', { n: reminderSettings.snoozeMinutes })}
+              </button>
+            ) : null}
             <button type="button" onClick={dismissMissedBanner} style={sx.smallBtn}>
               {L('Скрыть')}
             </button>
@@ -2706,32 +2898,292 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
 
                 {reminderSettings.enabled && (
                   <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
-                    {nativePlatform
-                      ? nativeSchedule && nativeSchedule.scheduled > 0
-                        ? LF('✅ Системные напоминания APK запланированы ({n}) — работают в фоне', {
-                            n: nativeSchedule.scheduled,
-                          })
-                        : L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')
-                      : reminderPermission === 'granted'
-                        ? LF('✅ Установлено на {time} · {countdown}', {
-                            time: primaryReminderTime,
-                            countdown: supReminderCountdown(
-                              nextSupReminderDate(primaryReminderTime, new Date()) || new Date(),
-                              new Date(),
+                    {desktopPlatform
+                      ? nativeSchedule === null
+                        ? pick(
+                            locale,
+                            '⏳ Планируем напоминания в Планировщике Windows…',
+                            '⏳ Scheduling reminders in Windows Task Scheduler…',
+                          )
+                        : nativeSchedule.scheduled > 0
+                          ? pick(
                               locale,
-                            ),
-                          })
-                        : L('⏳ Разрешите уведомления — иначе напоминание не сработает')}
+                              `✅ Системные напоминания Windows запланированы (${nativeSchedule.scheduled}) — работают в фоне`,
+                              `✅ Windows system reminders scheduled (${nativeSchedule.scheduled}) — they work in the background`,
+                            )
+                          : pick(
+                              locale,
+                              '⏳ Не удалось поставить напоминания в Планировщике Windows — проверьте задачи приложения',
+                              '⏳ Could not schedule reminders in Windows Task Scheduler — check the app tasks',
+                            )
+                      : nativePlatform
+                        ? nativeSchedule && nativeSchedule.scheduled > 0
+                          ? LF('✅ Системные напоминания APK запланированы ({n}) — работают в фоне', {
+                              n: nativeSchedule.scheduled,
+                            })
+                          : L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')
+                        : reminderPermission === 'granted'
+                          ? LF('✅ Установлено на {time} · {countdown}', {
+                              time: primaryReminderTime,
+                              countdown: supReminderCountdown(
+                                nextSupportReminderFire(reminderSettings, primaryReminderTime, new Date()) ||
+                                  new Date(),
+                                new Date(),
+                                locale,
+                              ),
+                            })
+                          : L('⏳ Разрешите уведомления — иначе напоминание не сработает')}
                   </div>
                 )}
 
                 {reminderSettings.enabled && (
                   <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
-                    {nativePlatform
-                      ? L('💡 APK: системные ежедневные уведомления не зависят от открытого приложения.')
-                      : L(
-                          '💡 Работает, пока приложение открыто; при следующем открытии покажем пропущенное напоминание.',
-                        )}
+                    {desktopPlatform
+                      ? pick(
+                          locale,
+                          '💡 Windows: системные напоминания планирует Планировщик задач — в установленной версии они работают и при закрытом приложении.',
+                          '💡 Windows: system reminders are scheduled by Task Scheduler — in the installed version they work even when the app is closed.',
+                        )
+                      : nativePlatform
+                        ? L('💡 APK: системные ежедневные уведомления не зависят от открытого приложения.')
+                        : L(
+                            '💡 Работает, пока приложение открыто; при следующем открытии покажем пропущенное напоминание.',
+                          )}
+                  </div>
+                )}
+
+                {/* medTimer: остаток/срок годности, выходной режим, окно-интервал, snooze */}
+                {reminderSettings.enabled && (
+                  <div
+                    data-sup="medtimer-settings"
+                    style={{
+                      ...sx.card,
+                      marginTop: 10,
+                      background: 'var(--sd-card-soft)',
+                      border: '1px solid var(--sd-border-soft)',
+                      boxShadow: 'none',
+                    }}
+                  >
+                    <div style={sx.sectionTitle}>{L('Остаток, срок годности и окна')}</div>
+                    <SupMedTimerBadges settings={reminderSettings} />
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                      <div style={{ flex: '1 1 88px', minWidth: 0 }}>
+                        <label htmlFor="sup-refill-amount" style={medFieldLabel}>
+                          {L('Остаток')}
+                        </label>
+                        <input
+                          id="sup-refill-amount"
+                          data-sup="refill-amount"
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          value={reminderSettings.refill ? String(reminderSettings.refill.amount) : ''}
+                          onChange={(e) => setRefillAmount(e.target.value)}
+                          placeholder="—"
+                          style={sx.input}
+                        />
+                      </div>
+                      <div style={{ flex: '1 1 88px', minWidth: 0 }}>
+                        <label htmlFor="sup-refill-threshold" style={medFieldLabel}>
+                          {L('Порог')}
+                        </label>
+                        <input
+                          id="sup-refill-threshold"
+                          data-sup="refill-threshold"
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          disabled={!reminderSettings.refill}
+                          value={reminderSettings.refill ? String(reminderSettings.refill.threshold) : ''}
+                          onChange={(e) => setRefillThreshold(e.target.value)}
+                          placeholder="0"
+                          style={{ ...sx.input, opacity: reminderSettings.refill ? 1 : 0.6 }}
+                        />
+                      </div>
+                      <div style={{ flex: '1 1 88px', minWidth: 0 }}>
+                        <label htmlFor="sup-refill-unit" style={medFieldLabel}>
+                          {L('Единица')}
+                        </label>
+                        <input
+                          id="sup-refill-unit"
+                          data-sup="refill-unit"
+                          type="text"
+                          maxLength={16}
+                          disabled={!reminderSettings.refill}
+                          value={reminderSettings.refill?.unit ?? ''}
+                          onChange={(e) => setRefillUnit(e.target.value)}
+                          placeholder={L('таб.')}
+                          style={{ ...sx.input, opacity: reminderSettings.refill ? 1 : 0.6 }}
+                        />
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                      <div style={{ flex: '1 1 140px', minWidth: 0 }}>
+                        <label htmlFor="sup-expiry-date" style={medFieldLabel}>
+                          {L('Срок годности')}
+                        </label>
+                        <input
+                          id="sup-expiry-date"
+                          data-sup="expiry-date"
+                          type="date"
+                          value={reminderSettings.expiresAt ?? ''}
+                          onChange={(e) => setExpiryDate(e.target.value)}
+                          style={sx.input}
+                        />
+                      </div>
+                      <div style={{ flex: '1 1 140px', minWidth: 0 }}>
+                        <label htmlFor="sup-snooze-minutes" style={medFieldLabel}>
+                          {L('Отложить (snooze), мин')}
+                        </label>
+                        <input
+                          id="sup-snooze-minutes"
+                          data-sup="snooze-minutes"
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={240}
+                          value={reminderSettings.snoozeMinutes ?? ''}
+                          onChange={(e) => setSnoozeMinutes(e.target.value)}
+                          placeholder="—"
+                          style={sx.input}
+                        />
+                      </div>
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--sd-text-soft)', marginTop: 10, fontWeight: 600 }}>
+                      {L('Выходные дни')}
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--sd-text-dim)', marginTop: 2 }}>
+                      {L('В выбранные дни напоминание внутри окна переносится на его конец.')}
+                    </div>
+                    <div
+                      role="group"
+                      aria-label={L('Дни выходного режима')}
+                      style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}
+                    >
+                      {WEEK_DAYS.map((d) => {
+                        const active = (reminderSettings.weekendDays ?? []).includes(d.id);
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            data-sup-weekend-day={d.id}
+                            aria-pressed={active}
+                            onClick={() => toggleWeekendDay(d.id)}
+                            style={{
+                              flex: '1 1 36px',
+                              minWidth: 44,
+                              minHeight: 44,
+                              borderRadius: 10,
+                              cursor: 'pointer',
+                              fontFamily: 'inherit',
+                              fontSize: 11,
+                              fontWeight: 700,
+                              background: active ? 'var(--sd-accent-soft)' : 'var(--sd-card)',
+                              border: active ? '1px solid var(--sd-accent-border)' : '1px solid var(--sd-border)',
+                              color: active ? 'var(--sd-accent)' : 'var(--sd-text-soft)',
+                            }}
+                          >
+                            {d.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                      <div style={{ flex: '1 1 110px', minWidth: 0 }}>
+                        <label htmlFor="sup-weekend-start" style={medFieldLabel}>
+                          {L('Окно с')}
+                        </label>
+                        <input
+                          id="sup-weekend-start"
+                          data-sup="weekend-start"
+                          type="time"
+                          value={reminderSettings.weekendStart ?? ''}
+                          onChange={(e) => setWeekendTime('weekendStart', e.target.value)}
+                          style={sx.input}
+                        />
+                      </div>
+                      <div style={{ flex: '1 1 110px', minWidth: 0 }}>
+                        <label htmlFor="sup-weekend-end" style={medFieldLabel}>
+                          {L('Окно до')}
+                        </label>
+                        <input
+                          id="sup-weekend-end"
+                          data-sup="weekend-end"
+                          type="time"
+                          value={reminderSettings.weekendEnd ?? ''}
+                          onChange={(e) => setWeekendTime('weekendEnd', e.target.value)}
+                          style={sx.input}
+                        />
+                      </div>
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--sd-text-soft)', marginTop: 10, fontWeight: 600 }}>
+                      {L('Окно-интервал')}
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--sd-text-dim)', marginTop: 2 }}>
+                      {L('Каждые N часов внутри окна (шаг 1–24 ч); пусто — выкл.')}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                      <div style={{ flex: '1 1 96px', minWidth: 0 }}>
+                        <label htmlFor="sup-window-start" style={medFieldLabel}>
+                          {L('С')}
+                        </label>
+                        <input
+                          id="sup-window-start"
+                          data-sup="window-start"
+                          type="time"
+                          value={reminderSettings.windowStart ?? ''}
+                          onChange={(e) => setWindowTime('windowStart', e.target.value)}
+                          style={sx.input}
+                        />
+                      </div>
+                      <div style={{ flex: '1 1 96px', minWidth: 0 }}>
+                        <label htmlFor="sup-window-end" style={medFieldLabel}>
+                          {L('До')}
+                        </label>
+                        <input
+                          id="sup-window-end"
+                          data-sup="window-end"
+                          type="time"
+                          value={reminderSettings.windowEnd ?? ''}
+                          onChange={(e) => setWindowTime('windowEnd', e.target.value)}
+                          style={sx.input}
+                        />
+                      </div>
+                      <div style={{ flex: '1 1 96px', minWidth: 0 }}>
+                        <label htmlFor="sup-window-every" style={medFieldLabel}>
+                          {L('Каждые, ч')}
+                        </label>
+                        <input
+                          id="sup-window-every"
+                          data-sup="window-every-hours"
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={24}
+                          value={reminderSettings.windowEveryHours ?? ''}
+                          onChange={(e) => setWindowEveryHours(e.target.value)}
+                          placeholder="—"
+                          style={sx.input}
+                        />
+                      </div>
+                    </div>
+                    {(() => {
+                      const slotDates = windowedSlots(reminderSettings, new Date());
+                      if (slotDates.length === 0) return null;
+                      const times = slotDates.map(
+                        (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+                      );
+                      return (
+                        <div
+                          data-sup="window-slots-preview"
+                          style={{ fontSize: 10, color: 'var(--sd-text-dim)', marginTop: 6 }}
+                        >
+                          {LF('Слоты окна: {list}', { list: times.join(', ') })}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -2837,17 +3289,28 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                     </div>
                   )}
                   {reminderSettings.smartEnabled &&
-                    (nativePlatform
-                      ? nativeSchedule?.scheduled === 0 && (
+                    (desktopPlatform
+                      ? nativeSchedule &&
+                        nativeSchedule.scheduled === 0 && (
                           <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
-                            {L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')}
+                            {pick(
+                              locale,
+                              '⏳ Не удалось поставить напоминание в Планировщике Windows — проверьте задачи приложения',
+                              '⏳ Could not schedule the reminder in Windows Task Scheduler — check the app tasks',
+                            )}
                           </div>
                         )
-                      : reminderPermission !== 'granted' && (
-                          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
-                            {L('⏳ Разрешите уведомления — иначе напоминание не сработает')}
-                          </div>
-                        ))}
+                      : nativePlatform
+                        ? nativeSchedule?.scheduled === 0 && (
+                            <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
+                              {L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')}
+                            </div>
+                          )
+                        : reminderPermission !== 'granted' && (
+                            <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
+                              {L('⏳ Разрешите уведомления — иначе напоминание не сработает')}
+                            </div>
+                          ))}
                   <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
                     {L(
                       'Даты дневника без времени, поэтому час пропуска не определяется — выберите удобное время сами.',
@@ -2944,13 +3407,21 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                   )}
                   {activeSlotTimesCount > 0 && (
                     <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
-                      {nativePlatform
+                      {desktopPlatform
                         ? nativeSchedule && nativeSchedule.scheduled > 0
                           ? L('✅ Системные напоминания запланированы')
-                          : L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')
-                        : reminderPermission === 'granted'
-                          ? L('Напоминания по слотам активны.')
-                          : L('⏳ Разрешите уведомления — иначе напоминание не сработает')}
+                          : pick(
+                              locale,
+                              '⏳ Напоминания по слотам не поставлены в Планировщике Windows',
+                              '⏳ Slot reminders were not scheduled in Windows Task Scheduler',
+                            )
+                        : nativePlatform
+                          ? nativeSchedule && nativeSchedule.scheduled > 0
+                            ? L('✅ Системные напоминания запланированы')
+                            : L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')
+                          : reminderPermission === 'granted'
+                            ? L('Напоминания по слотам активны.')
+                            : L('⏳ Разрешите уведомления — иначе напоминание не сработает')}
                     </div>
                   )}
                 </div>
@@ -4020,7 +4491,7 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
 
       {/* ═══════════════ COMPLAINTS / COMPLIANCE TABS ═══════════════ */}
       {tab === 'complaints' && <ComplaintsTab onOpenSolver={onOpenSolver} />}
-      {tab === 'compliance' && <SupplementComplianceCard planSubs={planSubs} />}
+      {tab === 'compliance' && <SupplementComplianceCard planSubs={planSubs} reminderSettings={reminderSettings} />}
 
       <NegativeJournalCard />
 

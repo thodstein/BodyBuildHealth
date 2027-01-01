@@ -657,6 +657,30 @@ function defaultShouldRunTaskScheduler(options = {}) {
   return !isTestProfile || env.HE_DESKTOP_REMINDER_TASKS === '1';
 }
 
+/** Последний статус синхронизации говорит, что задачи в Планировщике могли остаться. */
+function statusShowsReminderTasks(status) {
+  if (!status || typeof status !== 'object') return false;
+  const expected = Number(status.expected);
+  const registered = Number(status.registered);
+  return (Number.isFinite(expected) && expected > 0) || (Number.isFinite(registered) && registered > 0);
+}
+
+/**
+ * D-19/D-17: план синхронизации Планировщика после восстановления напоминаний
+ * на старте. При нуле напоминаний PowerShell не запускаем (syncTasks=false);
+ * чистим оставшиеся задачи (cleanupStaleTasks) только если прошлый статус
+ * синхронизации свидетельствует о зарегистрированных задачах.
+ */
+function planRestoreReminderScheduler(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const count = Number.isInteger(opts.entryCount) && opts.entryCount > 0 ? opts.entryCount : 0;
+  return {
+    persist: true,
+    syncTasks: count > 0,
+    cleanupStaleTasks: count === 0 && statusShowsReminderTasks(opts.lastStatus),
+  };
+}
+
 module.exports = {
   TASK_FOLDER,
   TASK_PREFIX,
@@ -679,4 +703,6 @@ module.exports = {
   syncReminderTasks,
   unregisterAllReminderTasks,
   defaultShouldRunTaskScheduler,
+  statusShowsReminderTasks,
+  planRestoreReminderScheduler,
 };

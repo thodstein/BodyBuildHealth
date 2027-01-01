@@ -221,8 +221,6 @@ contextBridge.exposeInMainWorld('heDesktop', {
   onToggleNav: (callback) => subscribe('he:toggle-nav', callback),
   // Команды нативного меню/трея/глобального хоткея (main → renderer): id строкой.
   onDesktopCommand: (callback) => subscribe('he:desktop-command', (id) => callback(String(id ?? ''))),
-  // Глобальный хоткей Quick Capture (Ctrl+Shift+Space) — регистрация в main.
-  setGlobalShortcut: (enabled) => ipcRenderer.invoke('he:set-global-shortcut', enabled === true),
   getDesktopSettings: () => ipcRenderer.invoke('he:get-desktop-settings'),
   setDesktopSettings: (patch) =>
     ipcRenderer.invoke(

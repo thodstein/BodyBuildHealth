@@ -26,6 +26,7 @@ const DEFAULT_VERIFY_TIMEOUT_MS = 20000;
 const MAX_OUTPUT_CHARS = 64 * 1024;
 const MAX_REASON_LENGTH = 120;
 const DEFAULT_REASON = 'Confirm your identity in Health Engine';
+const HELLO_AVAILABILITY_CACHE_TTL_MS = 5 * 60 * 1000;
 
 /**
  * WinRT `Windows.Security.Credentials.UI.UserConsentVerifierAvailability` →
@@ -309,29 +310,102 @@ function runPowerShellScript(script, options, defaultTimeoutMs) {
 }
 
 /**
+ * Кеш доступности Windows Hello.
+ *
+ * Ключ — функция spawn (реальный `child_process.spawn` стабилен в пределах
+ * процесса; каждый внедрённый в тестах стаб spawn получает собственный
+ * изолированный кеш через WeakMap, поэтому инъекции не конфликтуют между
+ * тестами) и платформа. Храним только определённые ответы WinRT
+ * (`available`/`unavailable`) на TTL ~5 минут; `unknown` (ошибка/таймаут/мусор)
+ * не кешируем, чтобы следующий вызов мог повторить проверку. Параллельные
+ * вызовы разделяют один in-flight запрос.
+ */
+let availabilityCache = new WeakMap();
+
+function cacheClock(opts) {
+  const value = typeof opts.now === 'function' ? Number(opts.now()) : Date.now();
+  return Number.isFinite(value) ? value : Date.now();
+}
+
+function availabilityBucket(spawnImpl) {
+  let bucket = availabilityCache.get(spawnImpl);
+  if (!bucket) {
+    bucket = new Map();
+    availabilityCache.set(spawnImpl, bucket);
+  }
+  return bucket;
+}
+
+/** Сбросить кеш доступности (например, после смены окружения/в тестах). */
+function resetHelloAvailabilityCache() {
+  availabilityCache = new WeakMap();
+}
+
+function invalidateHelloAvailability(spawnImpl, platform) {
+  const bucket = availabilityCache.get(spawnImpl);
+  if (bucket) bucket.delete(platform);
+}
+
+/**
  * Доступность Windows Hello (`UserConsentVerifier.CheckAvailabilityAsync`).
  * Возвращает `{ status, raw, ok }`; `ok: true` только при `status: 'available'`.
  * Вне Windows и при любой ошибке — `{ status: 'unknown', raw: '', ok: false }`.
- * Никогда не отклоняется.
+ * Никогда не отклоняется. Определённый ответ кешируется на
+ * `HELLO_AVAILABILITY_CACHE_TTL_MS` (см. `resetHelloAvailabilityCache`).
  *
- * @param {{ spawn?: Function, timeoutMs?: number, platform?: string }} [options]
+ * @param {{ spawn?: Function, timeoutMs?: number, platform?: string, now?: () => number }} [options]
  */
 async function runHelloAvailability(options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
   const platform = typeof opts.platform === 'string' ? opts.platform : process.platform;
   if (platform !== 'win32') return { status: 'unknown', raw: '', ok: false };
-  const result = await runPowerShellScript(buildHelloAvailabilityScript(), opts, DEFAULT_AVAILABILITY_TIMEOUT_MS);
-  if (result.timedOut || result.failed) return { status: 'unknown', raw: '', ok: false };
-  const parsed = parseHelloAvailability(result.stdout);
-  if (result.code !== 0) return { status: 'unknown', raw: parsed.raw, ok: false };
-  return { status: parsed.status, raw: parsed.raw, ok: parsed.status === 'available' };
+  const spawnImpl = typeof opts.spawn === 'function' ? opts.spawn : spawn;
+  const nowMs = cacheClock(opts);
+  const bucket = availabilityCache.get(spawnImpl);
+  const cached = bucket ? bucket.get(platform) : undefined;
+  if (cached) {
+    if (cached.pending) {
+      const shared = await cached.pending;
+      return { ...shared };
+    }
+    if (typeof cached.expiresAt === 'number' && cached.expiresAt > nowMs) {
+      return { ...cached.result };
+    }
+  }
+  const entry = { pending: null, result: null, expiresAt: 0 };
+  entry.pending = (async () => {
+    const result = await runPowerShellScript(buildHelloAvailabilityScript(), opts, DEFAULT_AVAILABILITY_TIMEOUT_MS);
+    if (result.timedOut || result.failed) return { status: 'unknown', raw: '', ok: false };
+    const parsed = parseHelloAvailability(result.stdout);
+    if (result.code !== 0) return { status: 'unknown', raw: parsed.raw, ok: false };
+    return { status: parsed.status, raw: parsed.raw, ok: parsed.status === 'available' };
+  })();
+  availabilityBucket(spawnImpl).set(platform, entry);
+  let result;
+  try {
+    result = await entry.pending;
+  } catch {
+    result = { status: 'unknown', raw: '', ok: false };
+  }
+  entry.pending = null;
+  const definitive = result.status === 'available' || result.status === 'unavailable';
+  if (definitive) {
+    entry.result = result;
+    entry.expiresAt = cacheClock(opts) + HELLO_AVAILABILITY_CACHE_TTL_MS;
+  } else {
+    // Неопределённый ответ не кешируем — следующий вызов повторит проверку.
+    const currentBucket = availabilityCache.get(spawnImpl);
+    if (currentBucket && currentBucket.get(platform) === entry) currentBucket.delete(platform);
+  }
+  return { ...result };
 }
 
 /**
  * Подтверждение личности Windows Hello (`RequestVerificationAsync`).
  * Возвращает `{ status, raw, ok }`; `ok: true` только при `status: 'verified'`.
  * Таймаут/ошибка запуска → `status: 'unknown', ok: false`; никогда не
- * отклоняется.
+ * отклоняется. Ответ `unavailable`/`unknown` сбрасывает закешированную
+ * доступность, чтобы следующая проверка отразила изменение состояния ОС.
  *
  * @param {unknown} reason
  * @param {{ spawn?: Function, timeoutMs?: number, platform?: string }} [options]
@@ -340,10 +414,20 @@ async function runHelloVerify(reason, options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
   const platform = typeof opts.platform === 'string' ? opts.platform : process.platform;
   if (platform !== 'win32') return { status: 'unknown', raw: '', ok: false };
+  const spawnImpl = typeof opts.spawn === 'function' ? opts.spawn : spawn;
   const result = await runPowerShellScript(buildHelloVerifyScript(reason), opts, DEFAULT_VERIFY_TIMEOUT_MS);
-  if (result.timedOut || result.failed) return { status: 'unknown', raw: '', ok: false };
+  if (result.timedOut || result.failed) {
+    invalidateHelloAvailability(spawnImpl, platform);
+    return { status: 'unknown', raw: '', ok: false };
+  }
   const parsed = parseHelloVerification(result.stdout);
-  if (result.code !== 0) return { status: 'unknown', raw: parsed.raw, ok: false };
+  if (result.code !== 0) {
+    invalidateHelloAvailability(spawnImpl, platform);
+    return { status: 'unknown', raw: parsed.raw, ok: false };
+  }
+  if (parsed.status === 'unavailable' || parsed.status === 'unknown') {
+    invalidateHelloAvailability(spawnImpl, platform);
+  }
   return { status: parsed.status, raw: parsed.raw, ok: parsed.status === 'verified' };
 }
 
@@ -352,6 +436,7 @@ module.exports = {
   HELLO_VERIFICATION_STATUS,
   DEFAULT_REASON,
   MAX_REASON_LENGTH,
+  HELLO_AVAILABILITY_CACHE_TTL_MS,
   parseHelloAvailability,
   parseHelloVerification,
   sanitizeHelloReason,
@@ -359,4 +444,5 @@ module.exports = {
   buildHelloVerifyScript,
   runHelloAvailability,
   runHelloVerify,
+  resetHelloAvailabilityCache,
 };

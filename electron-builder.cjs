@@ -52,6 +52,7 @@ module.exports = {
     '!dist/support-hero.png',
     'desktop/main.cjs',
     'desktop/preload.cjs',
+    'desktop/ipc-validators.cjs',
     'desktop/schedule.cjs',
     'desktop/reminder-store.cjs',
     'desktop/reminder-tasks.cjs',
@@ -107,6 +108,10 @@ module.exports = {
     uninstallDisplayName: 'Health Engine',
     deleteAppDataOnUninstall: false,
     runAfterFinish: true,
+    // D-09/D-17: uninstall-hook чистит протокол healthengine://, задачи
+    // Планировщика \HealthEngine\Reminder-* и Run-запись автозапуска
+    // (данные в %APPDATA% не трогаем — deleteAppDataOnUninstall: false).
+    include: 'desktop/nsis-uninstall.nsh',
     artifactName: 'HealthEngine-Setup-${version}-windows-${arch}.${ext}',
   },
 };

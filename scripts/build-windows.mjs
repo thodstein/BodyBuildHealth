@@ -14,8 +14,11 @@
  *
  * Флаги:
  *   --skip-web   не пересобирать dist (использовать готовый web-билд);
- *   --dir        только распакованная папка (для локальной проверки/смоука);
- *   --publish    разрешить публикацию (по умолчанию never — публикует workflow).
+ *   --dir        только распакованная папка (для локальной проверки/смоука).
+ *
+ * Публикация (GitHub Release) — только через .github/workflows/windows-build.yml:
+ * локальная сборка всегда идёт с --publish never (D-06: провайдера публикации в
+ * electron-builder.cjs нет).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -82,14 +85,9 @@ if (!existsSync(builderCli)) {
   process.exit(1);
 }
 
-const builderArgs = [
-  builderCli,
-  '--config',
-  'electron-builder.cjs',
-  '--x64',
-  '--publish',
-  hasFlag('--publish') ? 'always' : 'never',
-];
+// D-06: локальная сборка ничего не публикует — релиз собирает и прикладывает
+// только workflow windows-build.yml (gh release upload).
+const builderArgs = [builderCli, '--config', 'electron-builder.cjs', '--x64', '--publish', 'never'];
 if (hasFlag('--dir')) {
   builderArgs.push('--dir');
 } else {

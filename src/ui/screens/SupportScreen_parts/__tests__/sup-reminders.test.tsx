@@ -2,8 +2,8 @@
  * sup-reminders.test.ts — напоминания дневника БАД:
  * чистое вычисление следующего срабатывания + персист настроек.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import React from 'react';
 import { nextSupReminderDate, supReminderCountdown, SupportDiaryView } from '../SupportDiaryView';
 
@@ -122,5 +122,88 @@ describe('sup reminders persist', () => {
     );
     const { container } = render(<SupportDiaryView s={{}} />);
     expect(container.textContent).toContain('Разрешите уведомления');
+  });
+});
+
+describe('D-27: дневник БАД на Windows desktop — один канал (Планировщик)', () => {
+  let desktopRecurring: ReturnType<typeof vi.fn>;
+  let desktopCancel: ReturnType<typeof vi.fn>;
+  let desktopNotify: ReturnType<typeof vi.fn>;
+  const origNotification = (window as unknown as { Notification?: unknown }).Notification;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    localStorage.setItem('he_support_plan_result', JSON.stringify(['test_mag']));
+    desktopRecurring = vi.fn(async () => true);
+    desktopCancel = vi.fn(async () => true);
+    desktopNotify = vi.fn(async () => true);
+    (window as unknown as { heDesktop?: unknown }).heDesktop = {
+      isDesktop: true,
+      scheduleRecurringNotification: desktopRecurring,
+      cancelNotifications: desktopCancel,
+      notify: desktopNotify,
+    };
+    const { resetAppPlatformCache } = await import('../../../../core/app-platform');
+    resetAppPlatformCache();
+  });
+
+  afterEach(async () => {
+    cleanup();
+    delete (window as unknown as { heDesktop?: unknown }).heDesktop;
+    if (origNotification === undefined) delete (window as unknown as { Notification?: unknown }).Notification;
+    else (window as unknown as { Notification?: unknown }).Notification = origNotification;
+    const { resetAppPlatformCache } = await import('../../../../core/app-platform');
+    resetAppPlatformCache();
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
+  });
+
+  it('desktop: ставит системные через планировщик; web-таймеры и разрешение браузера не включаются', async () => {
+    const notifyCtor = vi.fn();
+    const requestPermission = vi.fn(async () => 'granted');
+    (window as unknown as { Notification?: unknown }).Notification = Object.assign(notifyCtor, {
+      permission: 'granted',
+      requestPermission,
+    });
+    localStorage.setItem(
+      'he_sup_reminder_v1',
+      JSON.stringify({ enabled: true, time: '08:00', smartEnabled: false, smartTime: '08:00' }),
+    );
+    const { container } = render(<SupportDiaryView s={{}} />);
+
+    await waitFor(() => expect(desktopRecurring).toHaveBeenCalled());
+    expect(desktopCancel).toHaveBeenCalledWith([43000, 43001, 43002, 43003, 43004, 43005]);
+    expect(desktopRecurring).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 43000, repeat: 'daily', hour: 8, minute: 0 }),
+    );
+
+    // Тексты — про Windows-планировщик, без web-обещаний «пока приложение открыто».
+    await waitFor(() => expect(container.textContent).toContain('Windows'));
+    expect(container.textContent).toContain('работают в фоне');
+    expect(container.textContent).not.toContain('пока приложение открыто');
+    expect(container.textContent).not.toContain('Разрешите уведомления');
+
+    // Web-канал (new Notification / запрос разрешения браузера) выключен.
+    expect(notifyCtor).not.toHaveBeenCalled();
+    expect(requestPermission).not.toHaveBeenCalled();
+  });
+
+  it('desktop: «Тест» шлёт системное уведомление через desktop-мост, а не new Notification', async () => {
+    const notifyCtor = vi.fn();
+    (window as unknown as { Notification?: unknown }).Notification = Object.assign(notifyCtor, {
+      permission: 'granted',
+      requestPermission: vi.fn(async () => 'granted'),
+    });
+    localStorage.setItem(
+      'he_sup_reminder_v1',
+      JSON.stringify({ enabled: true, time: '08:00', smartEnabled: false, smartTime: '08:00' }),
+    );
+    const { getByText } = render(<SupportDiaryView s={{}} />);
+    fireEvent.click(getByText('Тест'));
+    await waitFor(() => expect(desktopNotify).toHaveBeenCalledWith('BodyBuildHealth', 'Пора принять БАДы!'));
+    expect(notifyCtor).not.toHaveBeenCalled();
   });
 });

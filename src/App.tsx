@@ -389,6 +389,11 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
 export function resolveNavTarget(screen: string): NavTarget {
   if (screen.startsWith('note:')) return { tab: 'notes', subTab: screen };
   if (screen.startsWith('task:')) return { tab: 'calendar', subTab: screen };
+  // Windows desktop: секции «4.4 Телефон · APK» нет — ведём в «4.4 Windows · система»
+  // (иначе deep-link открывал «Настройки» без раскрытой секции — пустой экран).
+  if (screen === 'profile-settings-apk' && isDesktopApp()) {
+    return { tab: 'profile', subTab: 'settings-windows' };
+  }
   return NAV_TARGETS[screen] || { tab: 'home' };
 }
 
@@ -474,8 +479,8 @@ export default function App() {
     }
   });
   // Живые бейджи дока/рейла/аватара: web/TG/APK. Windows-десктоп не трогаем:
-  // как и до волны 17 (эффект был APK-only), DesktopChrome получает пустой
-  // navBadges — его собственные бейджи вне рамок этой волны.
+  // его оболочка DesktopChrome считает бейджи сама (nav-badges → liveBadges),
+  // поэтому navBadges для неё пустой.
   const [navBadges, setNavBadges] = useState<Record<string, string>>({});
   useEffect(() => {
     if (isDesktopApp()) return;

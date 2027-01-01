@@ -16614,3 +16614,184 @@ html.app-native[data-apk-theme='light'] .nutrition-screen .glass-card {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* === 127.24. ВОЛНА W2d (Lane A APK-V2): самостоятельные экраны на Lumen Ledger v2 (APK)
+ * Перекрывает легаси-слой styles-native.css (navy-стекло, белый текст-гард, blur)
+ * для Календаря/Заметок/Журнала/Тренера (ToolScreenShell), Статей и Магазина.
+ * Только токены v2 (var(--…)) и селекторы html.app-native; raw-hex не вводится. === */
+html.app-native .w2d-shell {
+  background: var(--bg);
+  color: var(--ink);
+}
+html.app-native .w2d-shell__head {
+  background: var(--surface-1);
+  border-bottom-color: var(--rule);
+}
+html.app-native .w2d-shop {
+  color: var(--ink);
+}
+html.app-native .w2d-shop .w2d-card {
+  background: var(--surface-1);
+  border-color: var(--rule);
+  box-shadow: var(--elev-1);
+}
+html.app-native .w2d-seg__btn,
+html.app-native .w2d-btn,
+html.app-native .w2d-chip {
+  min-height: 44px;
+}
+html.app-native .w2d-seg__btn:focus-visible,
+html.app-native .w2d-btn:focus-visible,
+html.app-native .w2d-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring) !important;
+}
+
+/* ── «Статьи»: снимаем белый текст-гард и navy-стекло легаси-слоёв §19/§78/§116 ── */
+html.app-native .screen.w2d-articles {
+  padding: 0 12px calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), 28px) + 24px);
+  color: var(--ink) !important;
+  --text-dim: var(--ink-dim) !important;
+  --text-light: var(--ink) !important;
+  --text-muted: var(--ink-dim) !important;
+}
+html.app-native .articles-list,
+html.app-native .articles-reader,
+html.app-native .articles-reader-body {
+  color: var(--ink) !important;
+}
+html.app-native .articles-toolbar {
+  position: relative !important;
+  top: auto !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  border-bottom: 1px solid var(--rule) !important;
+}
+html.app-native .articles-hero-title {
+  font-family: var(--font-display) !important;
+  font-size: clamp(32px, 8vw, 44px) !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.02 !important;
+  color: var(--ink) !important;
+}
+html.app-native .articles-hero-card {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--rule) !important;
+  border-left: 1px solid var(--rule) !important;
+  border-radius: var(--radius-m) !important;
+  box-shadow: var(--elev-1) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  padding: 10px 12px !important;
+}
+html.app-native .articles-hero-continue {
+  background: var(--surface-1) !important;
+  border-color: var(--accent-line) !important;
+  box-shadow: var(--elev-1) !important;
+}
+html.app-native .articles-hero-recent-item {
+  background: var(--surface-1) !important;
+  border-color: var(--rule) !important;
+}
+html.app-native .articles-toc button {
+  color: var(--ink) !important;
+}
+html.app-native .articles-cover-cat {
+  color: var(--cat-color, var(--accent)) !important;
+}
+html.app-native .articles-related__item {
+  color: var(--ink) !important;
+}
+html.app-native .articles-pdf-frame {
+  background: white !important;
+  min-height: 0 !important;
+}
+html.app-native .articles-pdf-error {
+  min-height: 320px !important;
+  background: var(--surface-1) !important;
+}
+html.app-native .articles-reader-bar {
+  background: var(--surface-1) !important;
+  border-bottom-color: var(--rule) !important;
+}
+html.app-native .articles-reader-cover,
+html.app-native .articles-toc,
+html.app-native .articles-related,
+html.app-native .articles-reader-disclaimer {
+  background: var(--surface-1) !important;
+  border-color: var(--rule) !important;
+}
+html.app-native .articles-fontbar {
+  background: var(--surface-1) !important;
+  border-color: var(--rule) !important;
+}
+html.app-native .articles-empty {
+  background: var(--surface-1) !important;
+  border-color: var(--rule-strong) !important;
+}
+
+/* ── «Магазин»: v2-поверхности вместо navy-градиентов и радиусов 20px ── */
+html.app-native .screen.w2d-market {
+  padding: 0 12px calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), 28px) + 24px);
+  color: var(--ink);
+}
+html.app-native .w2d-market .market-head {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  margin: 0 !important;
+  padding: 12px 0 8px !important;
+}
+html.app-native .w2d-market .market-tabs.lx-rail {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--rule) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-radius: var(--radius-l) !important;
+}
+html.app-native .w2d-market .market-tab {
+  min-height: 44px !important;
+  border-radius: 999px !important;
+}
+html.app-native .w2d-market .market-tab[data-active='true'] {
+  color: var(--ink) !important;
+  background: var(--accent-soft) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 -2px 0 0 var(--accent) !important;
+}
+html.app-native .w2d-market .market-filter {
+  min-height: 44px !important;
+  border-radius: 999px !important;
+}
+html.app-native .w2d-market .market-filter[data-active='true'] {
+  box-shadow: none !important;
+}
+html.app-native .w2d-market .market-card {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--rule) !important;
+  border-radius: var(--radius-m) !important;
+  box-shadow: var(--elev-1) !important;
+}
+html.app-native .w2d-market .market-card[data-expanded='true'] {
+  border-color: var(--accent-line) !important;
+  box-shadow: var(--elev-1) !important;
+}
+html.app-native .w2d-market .market-offers,
+html.app-native .w2d-market .market-cart__item,
+html.app-native .w2d-market .market-cart__total,
+html.app-native .w2d-market .market-cart__bar,
+html.app-native .w2d-market .market-empty {
+  background: var(--surface-1) !important;
+  border-color: var(--rule) !important;
+}
+html.app-native .w2d-market .market-body {
+  padding-bottom: calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), 28px) + 24px) !important;
+}
+html.app-native .w2d-market .market-search__input {
+  min-height: 48px !important;
+  font-size: 16px !important;
+}

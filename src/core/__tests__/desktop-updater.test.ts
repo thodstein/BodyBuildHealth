@@ -1834,11 +1834,13 @@ describe('desktop/updater: свободное место на диске', () =>
     expect(statfsImpl).not.toHaveBeenCalled();
   });
 
-  it('PUBLIC_ERROR_CODES содержит disk-space, publicStatus его сохраняет', () => {
+  it('PUBLIC_ERROR_CODES содержит disk-space, url, publicStatus их сохраняет', () => {
     expect(updater.PUBLIC_ERROR_CODES.has('disk-space')).toBe(true);
     expect(updater.PUBLIC_ERROR_CODES.has('network')).toBe(true);
     expect(updater.PUBLIC_ERROR_CODES.has('download')).toBe(true);
+    expect(updater.PUBLIC_ERROR_CODES.has('url')).toBe(true);
     expect(updater.publicStatus({ phase: 'error', errorCode: 'disk-space' }).errorCode).toBe('disk-space');
+    expect(updater.publicStatus({ phase: 'error', errorCode: 'url' }).errorCode).toBe('url');
   });
 });
 

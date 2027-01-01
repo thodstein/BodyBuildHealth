@@ -109,6 +109,21 @@ describe('DayMealsList empty', () => {
     expect(container.querySelector('.day-empty-cta')).toBeNull();
     expect(screen.getByText('Пока пусто — начните день')).not.toBeNull();
   });
+
+  it('4b. D-31: desktop → CTA «Импорт из плана» доступен и работает', async () => {
+    (window as unknown as { heDesktop?: unknown }).heDesktop = { isDesktop: true };
+    await resetPlatform();
+    try {
+      const onImport = vi.fn();
+      const { container } = render(<DayMealsList {...props} onImportFromPlan={onImport} />);
+      expect(container.querySelector('.day-empty')).not.toBeNull();
+      fireEvent.click(screen.getByText('📥 Импорт из плана'));
+      expect(onImport).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (window as unknown as { heDesktop?: unknown }).heDesktop;
+      await resetPlatform();
+    }
+  });
 });
 
 describe('CompetitionPlansView + EmptyState', () => {

@@ -265,6 +265,36 @@ jobs:
           }
           $lines | Set-Content -Path (Join-Path $PWD 'SHA256SUMS-windows.txt') -Encoding ascii
 
+      - name: Check artifact size budgets
+        # D-08: бюджеты размера артефактов (fail при превышении, warn заранее).
+        # Базовые замеры 01.01.2027: NSIS 499,2 МБ, ZIP 544,2 МБ, app.asar 574,7 МБ.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = Join-Path $PWD 'dist-windows'
+          $setup = Get-ChildItem $outDir -Filter 'HealthEngine-Setup-*-windows-x64.exe' -File | Select-Object -First 1
+          $zip = Get-ChildItem $outDir -Filter 'HealthEngine-*-windows-x64.zip' -File | Select-Object -First 1
+          $asar = Join-Path $outDir 'win-unpacked\resources\app.asar'
+          $budgets = @(
+            @{ Name = 'NSIS'; Path = $setup.FullName; WarnMb = 520; FailMb = 600 },
+            @{ Name = 'ZIP'; Path = $zip.FullName; WarnMb = 580; FailMb = 650 }
+          )
+          if (Test-Path $asar) {
+            $budgets += @{ Name = 'app.asar'; Path = $asar; WarnMb = 600; FailMb = 700 }
+          }
+          $failed = $false
+          foreach ($b in $budgets) {
+            $mb = [math]::Round((Get-Item $b.Path).Length / 1MB, 1)
+            Write-Host ("Бюджет {0}: {1} МБ (warn > {2}, fail > {3})" -f $b.Name, $mb, $b.WarnMb, $b.FailMb)
+            if ($mb -gt $b.FailMb) {
+              Write-Host ("::error::Бюджет {0} превышен: {1} МБ > {2} МБ" -f $b.Name, $mb, $b.FailMb)
+              $failed = $true
+            } elseif ($mb -gt $b.WarnMb) {
+              Write-Host ("::warning::Бюджет {0} близко к порогу: {1} МБ > {2} МБ" -f $b.Name, $mb, $b.WarnMb)
+            }
+          }
+          if ($failed) { exit 1 }
+
       - name: Run desktop smoke test
         # Обязательный гейт сборки и релиза: проверяем реальный Electron-запуск
         # (предзагрузка/мост, сохранение файла через системный диалог,
@@ -274,7 +304,18 @@ jobs:
         shell: pwsh
         env:
           HE_DESKTOP_EXECUTABLE: ${{ github.workspace }}\dist-windows\win-unpacked\Health Engine.exe
+          HE_DESKTOP_SMOKE_OUT: ${{ github.workspace }}\smoke-artifacts
         run: node e2e/windows-desktop-smoke.mjs
+
+      - name: Upload desktop smoke artifacts
+        # D-08: скриншот и smoke-summary.json видны в артефактах запуска.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: he-windows-smoke
+          path: smoke-artifacts
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload installer
         uses: actions/upload-artifact@v4

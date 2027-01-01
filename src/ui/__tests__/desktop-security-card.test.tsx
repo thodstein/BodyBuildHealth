@@ -1,7 +1,8 @@
 /**
  * desktop-security-card.test.tsx — карточка настроек блокировки Windows:
- * статус, включение/смена/выключение PIN, доступность Windows Hello,
- * честные ошибки и неизменность поведения вне desktop (компонент → null).
+ * статус, включение/смена/выключение PIN, единый выбор способа разблокировки
+ * (PIN / Windows Hello WebAuthn / системный Windows Hello), доступность и
+ * недоступность Hello, честные ошибки и неизменность поведения вне desktop.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -39,6 +40,7 @@ import {
   setDesktopAutoLock,
   setDesktopHello,
   setDesktopPin,
+  setDesktopUnlockMethod,
   verifyDesktopPin,
 } from '../../core/desktop-lock';
 
@@ -76,6 +78,18 @@ function nativeHelloText(container: HTMLElement): string {
   return container.querySelector('[data-desktop="native-hello-status"]')?.textContent || '';
 }
 
+function helloText(container: HTMLElement): string {
+  return container.querySelector('[data-desktop="hello-status"]')?.textContent || '';
+}
+
+function methodSelect(container: HTMLElement): HTMLSelectElement {
+  return container.querySelector('[data-desktop="unlock-method-select"]') as HTMLSelectElement;
+}
+
+async function waitForHelloText(container: HTMLElement, expected: string): Promise<void> {
+  await waitFor(() => expect(helloText(container)).toContain(`Windows Hello (WebAuthn): ${expected}`));
+}
+
 describe('DesktopSecurityCard: платформа и статус', () => {
   it('вне desktop возвращает null', () => {
     platformMocks.isDesktopApp.mockReturnValue(false);
@@ -88,8 +102,16 @@ describe('DesktopSecurityCard: платформа и статус', () => {
     const { container } = render(<DesktopSecurityCard />);
     expect(statusText(container)).toContain('Блокировка выключена');
     expect(statusText(container)).toContain('PIN: не установлен');
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: недоступен'));
-    expect(screen.getByText(/Windows Hello недоступен/)).toBeTruthy();
+    expect(statusText(container)).toContain('Способ: PIN');
+    await waitForHelloText(container, 'недоступен');
+    expect(screen.getByText(/Windows Hello \(WebAuthn\) недоступен/)).toBeTruthy();
+    // Пока замок выключен, выбор способа недоступен и объясняет почему.
+    const select = methodSelect(container);
+    expect(select).not.toBeNull();
+    expect(select.disabled).toBe(true);
+    expect(select.value).toBe('pin');
+    expect(screen.getByLabelText('Способ разблокировки')).toBe(select);
+    expect(screen.getByText('Сначала включите блокировку — способ разблокировки станет доступен.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Включить блокировку' }));
     const newInput = screen.getByLabelText('PIN (4–8 цифр)') as HTMLInputElement;
@@ -112,10 +134,13 @@ describe('DesktopSecurityCard: платформа и статус', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Включить' }));
     await waitFor(() => expect(statusText(container)).toContain('Блокировка включена'));
     expect(statusText(container)).toContain('PIN: установлен');
+    expect(statusText(container)).toContain('Способ: PIN');
     expect(isDesktopLockEnabled()).toBe(true);
+    expect(methodSelect(container).disabled).toBe(false);
     const raw = localStorage.getItem('he_desktop_lock_v1') || '';
     expect(raw).not.toContain('2468');
     expect(loadDesktopLock().pin?.algo).toBe('PBKDF2-SHA256');
+    expect(loadDesktopLock().unlockMethod).toBe('pin');
     expect((await verifyDesktopPin('2468')).ok).toBe(true);
   });
 });
@@ -146,7 +171,8 @@ describe('DesktopSecurityCard: смена и выключение PIN', () => {
     await setDesktopPin('1234');
     expect((await setDesktopHello(true)).ok).toBe(true);
     const { container } = render(<DesktopSecurityCard />);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: подключён'));
+    await waitForHelloText(container, 'подключён');
+    expect(statusText(container)).toContain('Способ: Windows Hello (WebAuthn)');
 
     fireEvent.click(screen.getByRole('button', { name: 'Выключить блокировку' }));
     fireEvent.change(screen.getByLabelText('Текущий PIN'), { target: { value: '0000' } });
@@ -172,7 +198,7 @@ describe('DesktopSecurityCard: смена и выключение PIN', () => {
 describe('DesktopSecurityCard: автоблокировка при бездействии', () => {
   it('при выключенной блокировке select недоступен и объясняет почему', async () => {
     const { container } = render(<DesktopSecurityCard />);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    await waitForHelloText(container, 'не подключён');
     const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
     expect(select).not.toBeNull();
     expect(select.disabled).toBe(true);
@@ -189,7 +215,7 @@ describe('DesktopSecurityCard: автоблокировка при бездей�
     await setDesktopPin('1234');
     expect(setDesktopAutoLock(30).ok).toBe(true);
     const { container } = render(<DesktopSecurityCard />);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    await waitForHelloText(container, 'не подключён');
     const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
     expect(select.disabled).toBe(false);
     expect(select.value).toBe('30');
@@ -199,7 +225,7 @@ describe('DesktopSecurityCard: автоблокировка при бездей�
   it('смена select сохраняет 30 минут, обновляет значение и показывает уведомление', async () => {
     await setDesktopPin('1234');
     const { container } = render(<DesktopSecurityCard />);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    await waitForHelloText(container, 'не подключён');
     const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
     expect(select.disabled).toBe(false);
 
@@ -223,7 +249,7 @@ describe('DesktopSecurityCard: автоблокировка при бездей�
   it('ошибка сохранения автоблокировки показывает alert и не меняет значение', async () => {
     await setDesktopPin('1234');
     const { container } = render(<DesktopSecurityCard />);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    await waitForHelloText(container, 'не подключён');
     const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
     const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new Error('quota');
@@ -247,7 +273,7 @@ describe('DesktopSecurityCard: автоблокировка при бездей�
     await setDesktopPin('1234');
     expect(setDesktopAutoLock(30).ok).toBe(true);
     const { container } = render(<DesktopSecurityCard />);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    await waitForHelloText(container, 'не подключён');
     const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
     expect(select.value).toBe('30');
     const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
@@ -266,31 +292,46 @@ describe('DesktopSecurityCard: автоблокировка при бездей�
   });
 });
 
-describe('DesktopSecurityCard: Windows Hello', () => {
-  it('без PIN кнопка подключения недоступна и объясняет почему', async () => {
+describe('DesktopSecurityCard: выбор способа разблокировки (PIN / WebAuthn / системный Hello)', () => {
+  it('без PIN селектор недоступен, объясняет почему и показывает все три способа', async () => {
     const { container } = render(<DesktopSecurityCard />);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    await waitForHelloText(container, 'не подключён');
+    const select = methodSelect(container);
+    expect(select.disabled).toBe(true);
+    expect(select.value).toBe('pin');
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
+      'PIN',
+      'Windows Hello (WebAuthn)',
+      'Windows Hello (системный)',
+    ]);
+    expect(screen.getByLabelText('Способ разблокировки')).toBe(select);
+    expect(screen.getByText('Сначала включите блокировку — способ разблокировки станет доступен.')).toBeTruthy();
     expect(screen.getByText(/Сначала включите PIN/)).toBeTruthy();
-    const btn = screen.getByRole('button', { name: 'Подключить Windows Hello' }) as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
   });
 
-  it('доступный Hello: подключение после подтверждения, затем отключение', async () => {
+  it('доступный WebAuthn: выбор способа подключает после подтверждения, выбор PIN отключает', async () => {
     await setDesktopPin('1234');
     const { container } = render(<DesktopSecurityCard />);
-    const connect = (await screen.findByRole('button', {
-      name: 'Подключить Windows Hello',
-    })) as HTMLButtonElement;
-    await waitFor(() => expect(connect.disabled).toBe(false));
-    fireEvent.click(connect);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: подключён'));
+    await waitForHelloText(container, 'не подключён');
+    const select = methodSelect(container);
+    expect(select.disabled).toBe(false);
+
+    fireEvent.change(select, { target: { value: 'webauthn' } });
+    await waitForHelloText(container, 'подключён');
+    expect(statusText(container)).toContain('Способ: Windows Hello (WebAuthn)');
+    expect(select.value).toBe('webauthn');
     expect(bridgeMocks.isBiometricAvailable).toHaveBeenCalled();
     expect(bridgeMocks.authenticateWithBiometrics).toHaveBeenCalledTimes(1);
-    expect(loadDesktopLock().hello).toBe(true);
+    expect(loadDesktopLock()).toMatchObject({ unlockMethod: 'webauthn', hello: true, helloNative: false });
+    const notice = container.querySelector('[data-desktop="unlock-method-notice"]');
+    expect(notice?.textContent).toContain('Windows Hello (WebAuthn) подключён');
+    expect(notice?.getAttribute('role')).toBe('status');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Отключить Windows Hello' }));
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
-    expect(loadDesktopLock().hello).toBe(false);
+    fireEvent.change(select, { target: { value: 'pin' } });
+    await waitForHelloText(container, 'не подключён');
+    expect(statusText(container)).toContain('Способ: PIN');
+    expect(select.value).toBe('pin');
+    expect(loadDesktopLock()).toMatchObject({ unlockMethod: 'pin', hello: false, helloNative: false });
     expect(bridgeMocks.disableBiometrics).toHaveBeenCalled();
   });
 
@@ -298,30 +339,108 @@ describe('DesktopSecurityCard: Windows Hello', () => {
     await setDesktopPin('1234');
     bridgeMocks.authenticateWithBiometrics.mockResolvedValue(false);
     const { container } = render(<DesktopSecurityCard />);
-    const connect = (await screen.findByRole('button', {
-      name: 'Подключить Windows Hello',
-    })) as HTMLButtonElement;
-    await waitFor(() => expect(connect.disabled).toBe(false));
-    fireEvent.click(connect);
+    await waitForHelloText(container, 'не подключён');
+    const select = methodSelect(container);
+    fireEvent.change(select, { target: { value: 'webauthn' } });
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Windows Hello не подтверждён');
     expect(alert.textContent).toContain('Вход по PIN продолжает работать');
     expect(loadDesktopLock().hello).toBe(false);
+    expect(loadDesktopLock().unlockMethod).toBe('pin');
+    expect(select.value).toBe('pin');
     expect(statusText(container)).toContain('Блокировка включена');
     expect((await verifyDesktopPin('1234')).ok).toBe(true);
   });
 
-  it('недоступный Hello показывает честный текст и не даёт кнопку-обманку', async () => {
+  it('недоступный WebAuthn показывает честный текст и не сохраняет способ', async () => {
     await setDesktopPin('1234');
     bridgeMocks.isBiometricAvailable.mockResolvedValue(false);
     const { container } = render(<DesktopSecurityCard />);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: недоступен'));
-    expect(screen.getByText(/Windows Hello недоступен на этом устройстве/)).toBeTruthy();
-    const btn = screen.getByRole('button', { name: 'Подключить Windows Hello' }) as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
-    expect(loadDesktopLock().hello).toBe(false);
+    await waitForHelloText(container, 'недоступен');
+    expect(screen.getByText(/Windows Hello \(WebAuthn\) недоступен на этом устройстве/)).toBeTruthy();
+    const select = methodSelect(container);
+    fireEvent.change(select, { target: { value: 'webauthn' } });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'Windows Hello недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.',
+    );
+    expect(select.value).toBe('pin');
+    expect(loadDesktopLock()).toMatchObject({ unlockMethod: 'pin', hello: false, helloNative: false });
     expect(isDesktopLockEnabled()).toBe(true);
     expect((await verifyDesktopPin('1234')).ok).toBe(true);
+  });
+
+  it('выбор системного Hello при доступности сохраняет unlockMethod native без WebAuthn-подтверждения', async () => {
+    nativeHelloMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    await setDesktopPin('1234');
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (системный): доступен'));
+    await waitForHelloText(container, 'не подключён');
+    const select = methodSelect(container);
+    fireEvent.change(select, { target: { value: 'native' } });
+    await waitFor(() => expect(statusText(container)).toContain('Способ: Windows Hello (системный)'));
+    expect(select.value).toBe('native');
+    expect(loadDesktopLock()).toMatchObject({ unlockMethod: 'native', hello: false, helloNative: true });
+    expect(bridgeMocks.authenticateWithBiometrics).not.toHaveBeenCalled();
+    const notice = container.querySelector('[data-desktop="unlock-method-notice"]');
+    expect(notice?.textContent).toContain('Выбран системный Windows Hello');
+    expect(screen.getByText(/На экране блокировки появится системная кнопка Windows Hello/)).toBeTruthy();
+
+    // Возврат на PIN снимает нативный способ.
+    fireEvent.change(select, { target: { value: 'pin' } });
+    await waitFor(() => expect(select.value).toBe('pin'));
+    expect(loadDesktopLock()).toMatchObject({ unlockMethod: 'pin', helloNative: false });
+  });
+
+  it('выбор системного Hello при недоступности → ошибка и способ не меняется', async () => {
+    nativeHelloMocks.desktopHelloAvailability.mockResolvedValue({ status: 'unavailable', ok: false });
+    await setDesktopPin('1234');
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (системный): недоступен'));
+    await waitForHelloText(container, 'не подключён');
+    const select = methodSelect(container);
+    fireEvent.change(select, { target: { value: 'native' } });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'Windows Hello недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.',
+    );
+    expect(select.value).toBe('pin');
+    expect(loadDesktopLock()).toMatchObject({ unlockMethod: 'pin', helloNative: false });
+  });
+
+  it('выбор системного Hello во время проверки доступности → понятная ошибка «ещё проверяется»', async () => {
+    nativeHelloMocks.desktopHelloAvailability.mockImplementation(() => new Promise(() => {}));
+    await setDesktopPin('1234');
+    const { container } = render(<DesktopSecurityCard />);
+    await waitForHelloText(container, 'не подключён');
+    expect(nativeHelloText(container)).toBe('Windows Hello (системный): проверяем…');
+    const select = methodSelect(container);
+    fireEvent.change(select, { target: { value: 'native' } });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Доступность системного Windows Hello ещё проверяется');
+    expect(select.value).toBe('pin');
+    expect(loadDesktopLock().unlockMethod).toBe('pin');
+  });
+
+  it('ошибка записи при смене способа → alert и прежний способ', async () => {
+    nativeHelloMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    await setDesktopPin('1234');
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (системный): доступен'));
+    await waitForHelloText(container, 'не подключён');
+    const select = methodSelect(container);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    try {
+      fireEvent.change(select, { target: { value: 'native' } });
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe('Не удалось сохранить способ разблокировки. Вход по PIN продолжает работать.');
+      expect(select.value).toBe('pin');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(loadDesktopLock().unlockMethod).toBe('pin');
   });
 });
 
@@ -331,7 +450,7 @@ describe('DesktopSecurityCard: нативный Windows Hello (системны�
     const { container } = render(<DesktopSecurityCard />);
     await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (системный): доступен'));
     expect(container.querySelector('[data-desktop="native-hello-hint"]')?.textContent).toBe(
-      'Используется как дополнительный способ подтверждения; PIN остаётся запасным.',
+      'Доступен. Включается выбором «Windows Hello (системный)» в способе разблокировки; PIN остаётся запасным.',
     );
   });
 
@@ -340,7 +459,8 @@ describe('DesktopSecurityCard: нативный Windows Hello (системны�
     await setDesktopPin('1234');
     const { container } = render(<DesktopSecurityCard />);
     await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (системный): недоступен'));
-    expect(statusText(container)).toContain('Windows Hello: не подключён');
+    await waitForHelloText(container, 'не подключён');
+    expect(statusText(container)).toContain('Способ: PIN');
     expect((await verifyDesktopPin('1234')).ok).toBe(true);
   });
 
@@ -361,7 +481,7 @@ describe('DesktopSecurityCard: нативный Windows Hello (системны�
     const { container } = render(<DesktopSecurityCard />);
     await waitFor(() => expect(nativeHelloText(container)).toBe('Windows Hello (system): available'));
     expect(container.querySelector('[data-desktop="native-hello-hint"]')?.textContent).toBe(
-      'Used as an additional confirmation method; PIN remains the fallback.',
+      'Available. Enable it by selecting "Windows Hello (system)" as the unlock method; PIN remains the fallback.',
     );
     expect(container.textContent).not.toMatch(/[А-Яа-яЁё]/);
   });
@@ -372,10 +492,11 @@ describe('DesktopSecurityCard: EN', () => {
     setLocale('en');
     await setDesktopPin('1234');
     const { container } = render(<DesktopSecurityCard />);
-    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: not connected'));
+    await waitForHelloText(container, 'not connected');
     expect(container.querySelector('[data-desktop="security-card"]')?.getAttribute('aria-label')).toBe('App lock');
     expect(statusText(container)).toContain('Lock enabled');
     expect(statusText(container)).toContain('PIN: set');
+    expect(statusText(container)).toContain('Method: PIN');
 
     expect(screen.getByRole('button', { name: 'Change PIN' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Disable lock' })).toBeTruthy();
@@ -388,7 +509,15 @@ describe('DesktopSecurityCard: EN', () => {
       'After 30 minutes',
       'After 1 hour',
     ]);
-    expect(screen.getByRole('button', { name: 'Connect Windows Hello' })).toBeTruthy();
+    const method = methodSelect(container);
+    expect(screen.getByLabelText('Unlock method')).toBe(method);
+    expect(Array.from(method.options).map((o) => o.textContent)).toEqual([
+      'PIN',
+      'Windows Hello (WebAuthn)',
+      'Windows Hello (system)',
+    ]);
+    expect(screen.getByText(/Select "Windows Hello \(WebAuthn\)" as the unlock method/)).toBeTruthy();
+    expect(helloText(container)).toContain('Windows Hello (WebAuthn): not connected');
 
     fireEvent.click(screen.getByRole('button', { name: 'Change PIN' }));
     expect(screen.getByLabelText('Current PIN')).toBeTruthy();

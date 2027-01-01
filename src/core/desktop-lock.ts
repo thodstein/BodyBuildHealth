@@ -1,6 +1,8 @@
 /**
  * desktop-lock.ts — блокировка Windows-приложения (Electron) локальным PIN
- * и опциональным Windows Hello (WebAuthn через native-bridge).
+ * и единым выбором дополнительного способа разблокировки: `pin`, `webauthn`
+ * (Windows Hello через WebAuthn/native-bridge) или `native` (нативный WinRT
+ * UserConsentVerifier). PIN всегда остаётся запасным.
  *
  * ЗАЧЕМ. Ноутбук/ПК может остаться открытым без присмотра. PIN защищает экран
  * приложения от «взял посмотреть» и не претендует на шифрование данных: файлы
@@ -12,8 +14,11 @@
  *    облако);
  *  • вместо PIN хранится только PBKDF2-SHA256 (WebCrypto), соль и число
  *    итераций — открытого PIN в localStorage нет;
- *  • Windows Hello — необязательный дополнительный фактор: флаг `hello:true`
- *    сохраняется только после успешной регистрации/проверки WebAuthn-ключа;
+ *  • `unlockMethod: 'pin' | 'webauthn' | 'native'` — единственный источник
+ *    правды для локскрина; `hello` (WebAuthn-ключ зарегистрирован) и
+ *    `helloNative` (нативный Hello включён) держатся в синхроне с ним;
+ *  • обратная совместимость: старая запись без `unlockMethod` с `hello:true`
+ *    читается как `unlockMethod:'webauthn'`; без `hello` — как `'pin'`;
  *  • после 5 неверных попыток — пауза 30 секунд (счётчик и срок паузы хранятся
  *    в `he_desktop_lock_throttle_v1`, переживают Reload/перезапуск и сбрасываются
  *    при успешном входе или смене/выключении PIN);
@@ -21,10 +26,11 @@
  *    30 или 60 минут; по умолчанию 15), действует только при включённом замке.
  *
  * ЧЕСТНАЯ ГРАНИЦА: без WebCrypto (`crypto.subtle`) PIN не сохраняется — мы не
- * подменяем его слабым хэшем и не пишем открытый текст. Windows Hello зависит
- * от поддержки WebAuthn платформенным аутентификатором (в `app://`-origin
- * Electron может быть недоступен); в этом случае вход по PIN продолжает
- * работать, а UI честно говорит, что Hello недоступен.
+ * подменяем его слабым хэшем и не пишем открытый текст. WebAuthn Hello зависит
+ * от поддержки платформенным аутентификатором (в `app://`-origin Electron может
+ * быть недоступен), нативный Hello — от WinRT UserConsentVerifier (PowerShell,
+ * доступность проверяется в `desktop/hello-consent.cjs` с кешем); в любом
+ * случае вход по PIN продолжает работать, а UI честно говорит о недоступности.
  */
 
 import { authenticateWithBiometrics, disableBiometrics, isBiometricAvailable } from './native-bridge';
@@ -50,6 +56,10 @@ const MAX_ITERATIONS = 1_000_000;
 
 export type DesktopPinAlgo = typeof DESKTOP_PIN_ALGO;
 
+export const DESKTOP_UNLOCK_METHODS = ['pin', 'webauthn', 'native'] as const;
+export type DesktopUnlockMethod = (typeof DESKTOP_UNLOCK_METHODS)[number];
+export const DESKTOP_UNLOCK_METHOD_DEFAULT: DesktopUnlockMethod = 'pin';
+
 export interface DesktopPinRecord {
   salt: string;
   hash: string;
@@ -61,13 +71,40 @@ export interface DesktopLockSettings {
   version: 1;
   enabled: boolean;
   pin: DesktopPinRecord | null;
+  /** WebAuthn Windows Hello (native-bridge): true только при unlockMethod 'webauthn'. */
   hello: boolean;
+  /** Нативный WinRT UserConsentVerifier Hello включён: true только при unlockMethod 'native'. */
+  helloNative: boolean;
+  /** Единый выбор дополнительного способа разблокировки; PIN всегда остаётся запасным. */
+  unlockMethod: DesktopUnlockMethod;
   autoLockMinutes: DesktopAutoLockMinutes;
   updatedAt: string;
 }
 
+/** Минимальный набор полей для чистых селекторов способа разблокировки. */
+export type DesktopUnlockSettingsView = Partial<
+  Pick<DesktopLockSettings, 'enabled' | 'pin' | 'hello' | 'helloNative' | 'unlockMethod'>
+>;
+
+export interface DesktopUnlockPolicy {
+  method: DesktopUnlockMethod;
+  /** Замок включён и PIN сохранён: вход по PIN разрешён всегда. */
+  pin: boolean;
+  /** WebAuthn-кнопка разрешена настройками (до проверки доступности в ОС). */
+  webauthn: boolean;
+  /** Кнопка нативного Hello разрешена настройками (до проверки доступности в ОС). */
+  nativeHello: boolean;
+}
+
 export type DesktopPinError = 'short' | 'long' | 'nondigit' | 'weak-storage' | 'storage' | null;
 export type DesktopHelloError = 'no-pin' | 'unavailable' | 'failed' | null;
+export type DesktopUnlockMethodError = DesktopHelloError | 'invalid' | 'storage';
+
+export interface DesktopUnlockMethodResult {
+  ok: boolean;
+  error: DesktopUnlockMethodError;
+  settings: DesktopLockSettings;
+}
 
 export interface DesktopPinVerifyResult {
   ok: boolean;
@@ -119,9 +156,63 @@ export function emptyDesktopLock(): DesktopLockSettings {
     enabled: false,
     pin: null,
     hello: false,
+    helloNative: false,
+    unlockMethod: DESKTOP_UNLOCK_METHOD_DEFAULT,
     autoLockMinutes: DESKTOP_AUTO_LOCK_DEFAULT,
     updatedAt: '',
   };
+}
+
+interface DesktopUnlockState {
+  unlockMethod: DesktopUnlockMethod;
+  hello: boolean;
+  helloNative: boolean;
+}
+
+const PIN_ONLY_UNLOCK_STATE: Readonly<DesktopUnlockState> = Object.freeze({
+  unlockMethod: 'pin',
+  hello: false,
+  helloNative: false,
+});
+
+function isUnlockMethod(value: unknown): value is DesktopUnlockMethod {
+  return typeof value === 'string' && (DESKTOP_UNLOCK_METHODS as readonly string[]).includes(value);
+}
+
+function unlockStateFor(method: DesktopUnlockMethod): DesktopUnlockState {
+  switch (method) {
+    case 'webauthn':
+      return { unlockMethod: 'webauthn', hello: true, helloNative: false };
+    case 'native':
+      return { unlockMethod: 'native', hello: false, helloNative: true };
+    default:
+      return { ...PIN_ONLY_UNLOCK_STATE };
+  }
+}
+
+/**
+ * Нормализация способа разблокировки из сохранённых полей:
+ *  • валидный unlockMethod — канонический; 'webauthn' без hello:true
+ *    (не зарегистрирован ключ) → fail-safe 'pin';
+ *  • старая запись без unlockMethod: hello:true → 'webauthn', как раньше;
+ *    helloNative:true → 'native'; иначе 'pin'.
+ */
+function normalizeUnlockState(rawMethod: unknown, rawHello: unknown, rawHelloNative: unknown): DesktopUnlockState {
+  if (isUnlockMethod(rawMethod)) {
+    if (rawMethod === 'webauthn' && rawHello !== true) return { ...PIN_ONLY_UNLOCK_STATE };
+    return unlockStateFor(rawMethod);
+  }
+  if (rawHello === true) return unlockStateFor('webauthn');
+  if (rawHelloNative === true) return unlockStateFor('native');
+  return { ...PIN_ONLY_UNLOCK_STATE };
+}
+
+function withUnlockMethod(
+  base: DesktopLockSettings,
+  method: DesktopUnlockMethod,
+  updatedAt: string,
+): DesktopLockSettings {
+  return { ...base, ...unlockStateFor(method), updatedAt };
 }
 
 function isAutoLockMinutes(value: unknown): value is DesktopAutoLockMinutes {
@@ -229,11 +320,16 @@ export function parseDesktopLock(raw: string | null | undefined): DesktopLockSet
     }
     const pin = normalizePin(parsed.pin);
     const enabled = parsed.enabled === true && pin !== null;
+    const unlockState = enabled
+      ? normalizeUnlockState(parsed.unlockMethod, parsed.hello, parsed.helloNative)
+      : { ...PIN_ONLY_UNLOCK_STATE };
     return {
       version: 1,
       enabled,
       pin,
-      hello: enabled && parsed.hello === true,
+      hello: unlockState.hello,
+      helloNative: unlockState.helloNative,
+      unlockMethod: unlockState.unlockMethod,
       autoLockMinutes: normalizeAutoLockMinutes(parsed.autoLockMinutes),
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     };
@@ -268,6 +364,54 @@ export function saveDesktopLock(
 export function isDesktopLockEnabled(storage: LockStorage | null = defaultStorage()): boolean {
   const settings = loadDesktopLock(storage);
   return settings.enabled === true && settings.pin !== null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Единая модель способа разблокировки (чистые селекторы)               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Что разрешено показывать/использовать на локскрине по текущим настройкам
+ * (без учёта доступности ОС — её проверяют UI/мост отдельно).
+ */
+export function desktopUnlockPolicy(settings: DesktopUnlockSettingsView | null | undefined): DesktopUnlockPolicy {
+  if (!settings || settings.enabled !== true || !settings.pin) {
+    return { method: DESKTOP_UNLOCK_METHOD_DEFAULT, pin: false, webauthn: false, nativeHello: false };
+  }
+  const state = normalizeUnlockState(settings.unlockMethod, settings.hello, settings.helloNative);
+  return {
+    method: state.unlockMethod,
+    pin: true,
+    webauthn: state.unlockMethod === 'webauthn',
+    nativeHello: state.unlockMethod === 'native',
+  };
+}
+
+/** Действующий способ разблокировки; при выключенном замке всегда 'pin'. */
+export function getDesktopUnlockMethod(settings: DesktopUnlockSettingsView | null | undefined): DesktopUnlockMethod {
+  return desktopUnlockPolicy(settings).method;
+}
+
+/** Разрешено ли настройками разблокировать приложение этим способом (до проверки ОС). */
+export function isDesktopUnlockMethodAllowed(
+  settings: DesktopUnlockSettingsView | null | undefined,
+  method: DesktopUnlockMethod,
+): boolean {
+  if (!isUnlockMethod(method)) return false;
+  const policy = desktopUnlockPolicy(settings);
+  if (!policy.pin) return false;
+  if (method === 'pin') return true;
+  return method === 'webauthn' ? policy.webauthn : policy.nativeHello;
+}
+
+/** Можно ли показывать на локскрине кнопку WebAuthn Windows Hello. */
+export function canShowDesktopWebAuthnUnlock(settings: DesktopUnlockSettingsView | null | undefined): boolean {
+  return desktopUnlockPolicy(settings).webauthn;
+}
+
+/** Можно ли показывать на локскрине кнопку нативного UserConsentVerifier Hello. */
+export function canShowDesktopNativeHelloUnlock(settings: DesktopUnlockSettingsView | null | undefined): boolean {
+  return desktopUnlockPolicy(settings).nativeHello;
 }
 
 /* ------------------------------------------------------------------ */
@@ -379,8 +523,8 @@ export async function setDesktopPin(
     version: 1,
     enabled: true,
     pin: { salt, hash, iterations: DESKTOP_PIN_ITERATIONS, algo: DESKTOP_PIN_ALGO },
-    // Windows Hello — дополнение к PIN: если он уже подключён, смена PIN его сохраняет.
-    hello: current.enabled && current.pin !== null && current.hello === true,
+    // Выбранный способ разблокировки — дополнение к PIN: смена PIN его сохраняет.
+    ...unlockStateFor(desktopUnlockPolicy(current).method),
     // Автоблокировка имеет смысл только у включённого замка; при первом включении — значение по умолчанию.
     autoLockMinutes: current.enabled && current.pin !== null ? current.autoLockMinutes : DESKTOP_AUTO_LOCK_DEFAULT,
     updatedAt: opts.now ?? new Date().toISOString(),
@@ -469,7 +613,7 @@ export interface DesktopDisableResult {
   settings: DesktopLockSettings;
 }
 
-/** Выключить блокировку: снять PIN, Windows Hello и WebAuthn-ключ. */
+/** Выключить блокировку: снять PIN, Windows Hello (WebAuthn и нативный) и WebAuthn-ключ. */
 export function disableDesktopLock(opts: { now?: string; storage?: LockStorage | null } = {}): DesktopDisableResult {
   const storage = opts.storage === undefined ? defaultStorage() : opts.storage;
   const current = loadDesktopLock(storage);
@@ -477,7 +621,7 @@ export function disableDesktopLock(opts: { now?: string; storage?: LockStorage |
     version: 1,
     enabled: false,
     pin: null,
-    hello: false,
+    ...unlockStateFor('pin'),
     autoLockMinutes: DESKTOP_AUTO_LOCK_DEFAULT,
     updatedAt: opts.now ?? new Date().toISOString(),
   };
@@ -494,49 +638,95 @@ export function disableDesktopLock(opts: { now?: string; storage?: LockStorage |
 }
 
 /* ------------------------------------------------------------------ */
-/* Windows Hello (необязательно, поверх native-bridge WebAuthn)         */
+/* Windows Hello: единый выбор способа разблокировки                    */
 /* ------------------------------------------------------------------ */
 
 /**
- * Включить/выключить Windows Hello.
- * Включение честно проверяет доступность платформенного аутентификатора и
- * спрашивает подтверждение; `hello:true` сохраняется ТОЛЬКО после успеха.
- * Ошибка/недоступность Hello никогда не выключает и не блокирует PIN.
+ * Выбрать способ разблокировки помимо PIN:
+ *  • 'pin' — только PIN; WebAuthn-ключ (если был) снимается;
+ *  • 'webauthn' — WebAuthn Windows Hello (проверка доступности + подтверждение);
+ *    `hello:true` сохраняется ТОЛЬКО после успеха;
+ *  • 'native' — нативный WinRT UserConsentVerifier (только при подтверждённой
+ *    доступности: `nativeAvailable:true`); требует включённого PIN.
+ * Ошибка/недоступность/отмена не меняют сохранённую настройку и никогда не
+ * блокируют вход по PIN.
  */
-export async function setDesktopHello(
-  on: boolean,
-  opts: { now?: string; storage?: LockStorage | null } = {},
-): Promise<DesktopHelloResult> {
+export async function setDesktopUnlockMethod(
+  method: DesktopUnlockMethod,
+  opts: { now?: string; storage?: LockStorage | null; nativeAvailable?: boolean } = {},
+): Promise<DesktopUnlockMethodResult> {
   const storage = opts.storage === undefined ? defaultStorage() : opts.storage;
   const settings = loadDesktopLock(storage);
   const now = opts.now ?? new Date().toISOString();
-  if (!on) {
+  if (!isUnlockMethod(method)) return { ok: false, error: 'invalid', settings };
+  if (method !== 'pin' && (!settings.enabled || !settings.pin)) {
+    return { ok: false, error: 'no-pin', settings };
+  }
+  if (method === 'webauthn') {
+    let available = false;
+    try {
+      available = await isBiometricAvailable();
+    } catch {
+      available = false;
+    }
+    if (!available) return { ok: false, error: 'unavailable', settings };
+    let confirmed = false;
+    try {
+      confirmed = await authenticateWithBiometrics('Подключение Windows Hello для Health Engine');
+    } catch {
+      confirmed = false;
+    }
+    if (!confirmed) return { ok: false, error: 'failed', settings };
+    const next = withUnlockMethod(settings, 'webauthn', now);
+    if (!saveDesktopLock(next, storage)) return { ok: false, error: 'storage', settings };
+    return { ok: true, error: null, settings: next };
+  }
+  if (method === 'native' && opts.nativeAvailable !== true) {
+    return { ok: false, error: 'unavailable', settings };
+  }
+  const next = withUnlockMethod(settings, method, now);
+  if (!saveDesktopLock(next, storage)) return { ok: false, error: 'storage', settings };
+  // Уход с WebAuthn: после успешной записи снимаем зарегистрированный ключ,
+  // чтобы активным остался один способ.
+  if (settings.hello || settings.unlockMethod === 'webauthn') {
     try {
       disableBiometrics();
     } catch {
       /* ключа могло не быть */
     }
-    const next: DesktopLockSettings = { ...settings, hello: false, updatedAt: now };
-    if (!saveDesktopLock(next, storage)) return { ok: false, error: 'failed', settings };
-    return { ok: true, error: null, settings: next };
   }
-  if (!settings.enabled || !settings.pin) return { ok: false, error: 'no-pin', settings };
-  let available = false;
-  try {
-    available = await isBiometricAvailable();
-  } catch {
-    available = false;
+  return { ok: true, error: null, settings: next };
+}
+
+/**
+ * Совместимость со старым контрактом `setHello`: включение = способ 'webauthn';
+ * выключение снимает WebAuthn-ключ и переводит активный 'webauthn' на 'pin'
+ * (нативный способ 'native' при этом сохраняется).
+ */
+export async function setDesktopHello(
+  on: boolean,
+  opts: { now?: string; storage?: LockStorage | null } = {},
+): Promise<DesktopHelloResult> {
+  if (on) {
+    const res = await setDesktopUnlockMethod('webauthn', opts);
+    return {
+      ok: res.ok,
+      error: res.error === 'invalid' || res.error === 'storage' ? 'failed' : res.error,
+      settings: res.settings,
+    };
   }
-  if (!available) return { ok: false, error: 'unavailable', settings };
-  let confirmed = false;
-  try {
-    confirmed = await authenticateWithBiometrics('Подключение Windows Hello для Health Engine');
-  } catch {
-    confirmed = false;
-  }
-  if (!confirmed) return { ok: false, error: 'failed', settings };
-  const next: DesktopLockSettings = { ...settings, hello: true, updatedAt: now };
+  const storage = opts.storage === undefined ? defaultStorage() : opts.storage;
+  const settings = loadDesktopLock(storage);
+  const now = opts.now ?? new Date().toISOString();
+  const currentMethod = desktopUnlockPolicy(settings).method;
+  const nextMethod: DesktopUnlockMethod = currentMethod === 'webauthn' ? 'pin' : currentMethod;
+  const next = withUnlockMethod(settings, nextMethod, now);
   if (!saveDesktopLock(next, storage)) return { ok: false, error: 'failed', settings };
+  try {
+    disableBiometrics();
+  } catch {
+    /* ключа могло не быть */
+  }
   return { ok: true, error: null, settings: next };
 }
 
@@ -594,3 +784,4 @@ export const setPin = setDesktopPin;
 export const verifyPin = verifyDesktopPin;
 export const disable = disableDesktopLock;
 export const setHello = setDesktopHello;
+export const setUnlockMethod = setDesktopUnlockMethod;

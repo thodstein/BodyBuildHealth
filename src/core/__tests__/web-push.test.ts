@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cloud = vi.hoisted(() => ({ configured: true, token: 'tk_test' as string | null }));
-const app = vi.hoisted(() => ({ native: false }));
+const app = vi.hoisted(() => ({ native: false, desktop: false }));
 
 vi.mock('../cloud-kv', () => ({
   isKvCloudConfigured: () => cloud.configured,
   getActiveSyncToken: () => cloud.token,
 }));
-vi.mock('../app-platform', () => ({ isNativeApp: () => app.native }));
+vi.mock('../app-platform', () => ({ isNativeApp: () => app.native, isDesktopApp: () => app.desktop }));
 
 import {
   WEB_PUSH_PREFS_KEY,
@@ -68,6 +68,7 @@ beforeEach(() => {
   cloud.configured = true;
   cloud.token = 'tk_test';
   app.native = false;
+  app.desktop = false;
   vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
   vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
   vi.stubEnv('VITE_WEB_PUSH_PUBLIC_KEY', 'BPublicKeyTestValue');
@@ -99,6 +100,16 @@ describe('web-push: capability и env-гейты', () => {
     expect(getWebPushCapability()).toMatchObject({ supported: true, reason: 'ok' });
   });
 
+  it('D-29: Windows desktop — причина desktop (SW снимается), контрол не предлагается', () => {
+    app.desktop = true;
+    const cap = getWebPushCapability();
+    expect(cap).toMatchObject({ supported: false, reason: 'desktop' });
+    expect(describeWebPushReason('desktop', cap, 'ru')).toMatch(/Планировщик/);
+    expect(describeWebPushReason('desktop', cap, 'en')).toMatch(/Task Scheduler/);
+    app.desktop = false;
+    expect(getWebPushCapability()).toMatchObject({ supported: true, reason: 'ok' });
+  });
+
   it('urlBase64ToUint8Array декодирует base64url', () => {
     expect(Array.from(urlBase64ToUint8Array('AQID'))).toEqual([1, 2, 3]);
   });
@@ -111,6 +122,17 @@ describe('web-push: capability и env-гейты', () => {
 });
 
 describe('web-push: enable / sync / disable', () => {
+  it('D-29: enableWebPush на Windows desktop отказывает с причиной desktop и не зовёт сеть', async () => {
+    app.desktop = true;
+    const fetchImpl = vi.fn(async () => okResp());
+    const res = await enableWebPush({ fetchImpl });
+    expect(res).toMatchObject({ ok: false, error: 'desktop' });
+    expect(res.detail).toMatch(/Планировщик/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(isWebPushEnabled()).toBe(false);
+    app.desktop = false;
+  });
+
   it('enableWebPush регистрирует подписку через RPC и сохраняет prefs', async () => {
     const sub = makeSubscription();
     const reg = {

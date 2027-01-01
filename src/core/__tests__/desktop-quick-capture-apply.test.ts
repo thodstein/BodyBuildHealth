@@ -77,6 +77,31 @@ describe('desktop-quick-capture-apply: shared contract', () => {
     });
     expect(storage.dump()).toEqual({});
   });
+
+  it('1b. D-31: все 8 видов сохраняются; неизвестный kind → invalid (ветки unsupported нет)', () => {
+    const samples: Array<[string, string]> = [
+      ['вес 82,5', 'weight'],
+      ['давление 120/80 пульс 64', 'bp'],
+      ['сон 7.5', 'sleep'],
+      ['вода 300', 'water'],
+      ['еда 300 ккал', 'meal'],
+      ['заметка: идея для тренировки', 'note'],
+      ['напомнить позвонить тренеру', 'reminder'],
+      ['тренировка: жим лёжа 5x5', 'workout'],
+    ];
+    for (const [text, kind] of samples) {
+      const res = applyQuickCapture(parseQuickCapture(text), { now: NOW, storage: memoryStorage() });
+      expect(res.ok, `${kind}: ${text}`).toBe(true);
+      if (res.ok) expect(res.kind).toBe(kind);
+    }
+    const bad = applyQuickCapture(
+      { ok: true, kind: 'weight', raw: 'x', payload: { kind: 'mystery' } } as unknown as Parameters<
+        typeof applyQuickCapture
+      >[0],
+      { now: NOW, storage: memoryStorage() },
+    );
+    expect(bad).toEqual({ ok: false, error: 'invalid' });
+  });
 });
 
 describe('desktop-quick-capture-apply: тренировка', () => {

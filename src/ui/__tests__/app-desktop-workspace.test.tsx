@@ -353,6 +353,47 @@ describe('App + Precision Glass Workspace (desktop)', () => {
     await waitFor(() => expect(document.querySelector('main')?.getAttribute('data-desktop-tab')).toBe('labs'));
   });
 
+  it('6b. e2e-сценарий: сплит → закрытие панели → Ctrl+W → Ctrl+Tab переключает на «Главную»', async () => {
+    await bootApp();
+    fireEvent.click(document.querySelector('.nav-btn[data-tab="labs"]') as HTMLElement);
+    await waitFor(() => expect(document.querySelector('[data-testid="hub-labs"]')).not.toBeNull(), { timeout: 8000 });
+
+    // Ctrl+T → «Старт», Ctrl+W → назад на «Анализы».
+    fireEvent.keyDown(window, { key: 't', ctrlKey: true });
+    await waitFor(() => expect(document.querySelector('.d-start')).not.toBeNull(), { timeout: 8000 });
+    fireEvent.keyDown(window, { key: 'w', ctrlKey: true });
+    await waitFor(() => expect(tabCount()).toBe(2));
+    await waitFor(() => expect(document.querySelector('.d-tab.is-active .d-tab-title')?.textContent).toBe('Анализы'));
+
+    // Ctrl+Shift+T → вернуть «Старт», Ctrl+W → закрыть снова.
+    fireEvent.keyDown(window, { key: 't', ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(tabCount()).toBe(3));
+    fireEvent.keyDown(window, { key: 'w', ctrlKey: true });
+    await waitFor(() => expect(tabCount()).toBe(2));
+
+    // Сплит → вторая панель с «Стартом».
+    fireEvent.keyDown(window, { key: '\\', code: 'Backslash', ctrlKey: true });
+    await waitFor(() => expect(document.querySelector('.d-workspace')?.getAttribute('data-panes')).toBe('2'));
+    expect(tabCount()).toBe(3);
+
+    // Ctrl+Shift+W закрывает вторую панель → снова одна панель, 3 вкладки.
+    fireEvent.keyDown(window, { key: 'W', ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(document.querySelector('.d-workspace')?.getAttribute('data-panes')).toBe('1'));
+    expect(tabCount()).toBe(3);
+
+    // Ctrl+W закрывает «Старт», активной остаётся «Анализы».
+    fireEvent.keyDown(window, { key: 'w', ctrlKey: true });
+    await waitFor(() => expect(tabCount()).toBe(2));
+    await waitFor(() => expect(document.querySelector('.d-tab.is-active .d-tab-title')?.textContent).toBe('Анализы'));
+
+    // Ctrl+Tab: следующий после «Анализов» — «Главная».
+    fireEvent.keyDown(window, { key: 'Tab', code: 'Tab', ctrlKey: true });
+    await waitFor(() => expect(document.querySelector('.d-switcher')).not.toBeNull());
+    expect(document.querySelector('.d-switcher-card.is-active .d-switcher-name')?.textContent).toBe('Главная');
+    fireEvent.keyUp(window, { key: 'Control' });
+    await waitFor(() => expect(document.querySelector('main')?.getAttribute('data-desktop-tab')).toBe('home'));
+  });
+
   it('7. персистентность: вкладки и активный маршрут сохраняются и восстанавливаются после перемонтирования', async () => {
     const first = await bootApp();
     fireEvent.click(document.querySelector('.nav-btn[data-tab="training"]') as HTMLElement);

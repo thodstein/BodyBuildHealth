@@ -458,13 +458,16 @@ describe('ShoppingListPanel — экспорт и импорт', () => {
     const { container } = render(<ShoppingListPanel />);
     click(container, 'open-export');
     const preview = hook(container, 'export-preview');
-    expect(preview.textContent).toContain('🛒 Мои покупки');
+    // W2d: экспорт/копирование без эмодзи (структурные 🛒/иконки категорий/⭐ снимаются на границе панели)
+    expect(preview.textContent).toContain('Мои покупки');
+    expect(preview.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(preview.textContent).toContain('[ ] Курица — 2 кг · 700 ₽');
     expect(preview.textContent).toContain('[x] =SUM(A1) — 1 шт · 10 ₽');
     expect(preview.textContent).toContain('Итого: 710 ₽ · Куплено 1/2');
 
     fireEvent.click(container.querySelector('[data-shopping="export-format"][data-format="md"]') as HTMLElement);
-    expect(hook(container, 'export-preview').textContent).toContain('# 🛒 Мои покупки');
+    expect(hook(container, 'export-preview').textContent).toContain('# Мои покупки');
+    expect(hook(container, 'export-preview').textContent).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(hook(container, 'export-preview').textContent).toContain('- [ ] **Курица** — 2 кг · 700 ₽');
 
     fireEvent.click(container.querySelector('[data-shopping="export-format"][data-format="csv"]') as HTMLElement);

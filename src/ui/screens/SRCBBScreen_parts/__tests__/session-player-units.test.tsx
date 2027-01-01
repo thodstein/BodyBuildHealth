@@ -4,7 +4,7 @@
  * блинов/движков. Метрика остаётся байт-в-байт прежней, канон хранения — кг.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SessionPlayer, type PlayerDay } from '../SessionPlayer';
 import { FocusAddExerciseSheet } from '../session-player/FocusAddExerciseSheet';
 import { formatPlates } from '../session-player/player-format';
@@ -32,6 +32,7 @@ import { _resetProfileModuleStateForTests } from '../../../../core/profile-manag
 import { getProfileUnits } from '../../../../core/profile-units';
 import type { StrengthLogEntry, WorkoutLog } from '../../../../core/types';
 import * as nativeBridge from '../../../../core/native-bridge';
+import { toastStore } from '../../../../core/toast';
 import type { NativeDictationHandlers } from '../../../../core/speech-native';
 
 const speechMock = vi.hoisted(() => ({
@@ -335,6 +336,36 @@ describe('SessionPlayer: единицы профиля в основной ча�
     expect(arg.text).toContain(volumeLabel(1200, 'imperial'));
     expect(arg.text).not.toContain('кг');
     unmount();
+  });
+
+  it('D-28: «Поделиться тренировкой» показывает тост о копировании и честную ошибку при отказе', async () => {
+    const toasts: Array<{ message: string; type?: string }> = [];
+    const off = toastStore.subscribe((t) => toasts.push({ message: t.message, type: t.type }));
+    try {
+      seedProfile('metric');
+      const { container, unmount } = render(<SessionPlayer days={[mainDay(100, 12)]} weekNumber={1} focus="PL" />);
+      startMain(container);
+      fireEvent.click(btn(container, 'OK')!);
+      await finishToDone(container);
+      const shareBtn = container.querySelector('[data-act="session-share"]') as HTMLElement;
+      expect(shareBtn).toBeTruthy();
+
+      fireEvent.click(shareBtn);
+      await waitFor(() =>
+        expect(toasts.some((t) => t.message === 'Скопировано в буфер обмена' && t.type === 'success')).toBe(true),
+      );
+
+      // shareText вернул false (буфер недоступен) → тост об ошибке, не «скопировано».
+      toasts.length = 0;
+      vi.mocked(nativeBridge.shareText).mockResolvedValueOnce(false);
+      fireEvent.click(shareBtn);
+      await waitFor(() =>
+        expect(toasts.some((t) => t.message === 'Не удалось скопировать тренировку' && t.type === 'error')).toBe(true),
+      );
+      unmount();
+    } finally {
+      off();
+    }
   });
 
   it('история: «% от лучшего»/e1RM/prefill в lb для империала и прежние кг для метрики', () => {

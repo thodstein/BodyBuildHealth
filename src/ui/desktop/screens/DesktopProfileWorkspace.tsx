@@ -7,7 +7,8 @@
  *
  * Deep-link `subTab` повторяет маппинг ProfileScreen_v2: `user`, `diaries` и
  * виды дневников (`sleep`/`bp`/`weight`/…), `reports`/`custom-report`/`archive`,
- * `settings`/`notifications`/`settings-<section>`. Пустой или неизвестный
+ * `settings`/`notifications`/`settings-<section>`; `settings-apk` на desktop
+ * открывает «4.4 Windows · система» (`windows`). Пустой или неизвестный
  * `subTab` открывает «Пользователь».
  */
 import React, { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -95,6 +96,9 @@ function selectionFromSubTab(subTab: string | undefined, seq: number): ProfileSe
   }
   if (sub === 'settings') return { section: 'settings', seq };
   if (sub === 'notifications') return { section: 'settings', settingsSection: 'notifications', seq };
+  // На desktop секции «4.4 Телефон · APK» нет: deep-link ведёт в её аналог —
+  // «4.4 Windows · система», иначе вкладка «Настройки» открывалась пустой.
+  if (sub === 'settings-apk') return { section: 'settings', settingsSection: 'windows', seq };
   if (sub.startsWith('settings-')) {
     return { section: 'settings', settingsSection: sub.slice('settings-'.length), seq };
   }

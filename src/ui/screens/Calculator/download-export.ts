@@ -1,10 +1,30 @@
 /**
  * download-export.ts — небольшие DOM-хелперы для экспорта из калькулятора:
  * скачивание текста (.ics/.txt) и печать HTML-документа (PDF через диалог печати).
+ * На Windows desktop — системные диалоги Electron (desktopSaveTextFile /
+ * desktopPrintHtml), чтобы не зависеть от <a download>/window.open оболочки.
  * Безопасны в SSR/jsdom: при отсутствии нужных API возвращают false, не бросают.
  */
+import { isDesktopApp } from '../../../core/app-platform';
+import { desktopPrintHtml, desktopSaveTextFile } from '../../../core/desktop-bridge';
 
-export function downloadTextFile(filename: string, text: string, mime = 'text/plain;charset=utf-8'): boolean {
+export interface DownloadTextFileOptions {
+  /** Пропустить desktop-мост и скачать через Blob/`<a download>` (fallback после отказа моста). */
+  forceBlob?: boolean;
+}
+
+export function downloadTextFile(
+  filename: string,
+  text: string,
+  mime = 'text/plain;charset=utf-8',
+  options?: DownloadTextFileOptions,
+): boolean {
+  if (!options?.forceBlob && isDesktopApp()) {
+    // Windows: системный диалог сохранения файла (sync-API — запускаем и
+    // сообщаем «принято в работу»; отмена/ошибка не роняют вызывающий экран).
+    void desktopSaveTextFile(filename, text).catch(() => {});
+    return true;
+  }
   if (typeof document === 'undefined' || typeof Blob === 'undefined') return false;
   try {
     let url = '';
@@ -34,6 +54,11 @@ export function downloadTextFile(filename: string, text: string, mime = 'text/pl
 }
 
 export function openPrintWindow(html: string, opts: { width?: number; height?: number } = {}): boolean {
+  if (isDesktopApp()) {
+    // Windows: системный диалог печати Electron вместо popup-окна.
+    void desktopPrintHtml(html).catch(() => {});
+    return true;
+  }
   if (typeof window === 'undefined') return false;
   try {
     const w = window.open('', '_blank', `width=${opts.width ?? 900},height=${opts.height ?? 800}`);

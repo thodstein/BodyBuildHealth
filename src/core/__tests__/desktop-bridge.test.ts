@@ -39,9 +39,7 @@ import {
   desktopSaveTextFile,
   desktopScheduleNotification,
   desktopScheduleRecurringNotification,
-  desktopSetGlobalShortcut,
   desktopSetSettings,
-  desktopSetUiZoom,
   desktopSetWakeLock,
   desktopSyncReminderTasks,
   getDesktopApi,
@@ -180,13 +178,10 @@ describe('desktop-bridge без моста (web/APK/iOS)', () => {
       error: 'desktop-bridge-unavailable',
     });
     expect(desktopOnWindowRoute(() => {})()).toBeUndefined();
-    expect(await desktopSetGlobalShortcut(true)).toEqual({ ok: false, enabled: false });
-    expect(await desktopSetGlobalShortcut(false)).toEqual({ ok: false, enabled: false });
     expect(desktopOnWindowVisibility(() => {})()).toBeUndefined();
     expect(await desktopGetSettings()).toBeNull();
     expect(await desktopSetSettings({ closeToTray: false })).toBeNull();
     expect(await desktopSetWakeLock(true)).toBe(false);
-    expect(await desktopSetUiZoom(125)).toEqual({ ok: false });
     expect(await desktopGetIdleSeconds()).toBeNull();
     expect(desktopOnSystemLock(() => {})()).toBeUndefined();
     expect(desktopOnLockNow(() => {})()).toBeUndefined();
@@ -343,24 +338,6 @@ describe('desktop-bridge с мостом', () => {
     installDesktopApi({ getIdleSeconds: vi.fn(async () => Number.NaN) });
     expect(await desktopGetIdleSeconds()).toBeNull();
   });
-
-  it('8a. масштаб интерфейса: setUiZoom прокидывает процент и нормализует ответ', async () => {
-    const api = installDesktopApi();
-    await expect(desktopSetUiZoom(125)).resolves.toEqual({ ok: true, percent: 125 });
-    expect(api.setUiZoom).toHaveBeenCalledWith(125);
-
-    api.setUiZoom.mockResolvedValueOnce({ ok: false });
-    await expect(desktopSetUiZoom(150)).resolves.toEqual({ ok: false });
-
-    api.setUiZoom.mockResolvedValueOnce({ ok: true });
-    await expect(desktopSetUiZoom(110)).resolves.toEqual({ ok: true });
-
-    api.setUiZoom.mockResolvedValueOnce({ ok: true, percent: 100 });
-    await expect(desktopSetUiZoom(100)).resolves.toEqual({ ok: true, percent: 100 });
-
-    api.setUiZoom.mockRejectedValueOnce(new Error('ipc'));
-    await expect(desktopSetUiZoom(125)).resolves.toEqual({ ok: false });
-  });
 });
 
 describe('desktop-bridge: deep links, история обновлений, диктовка Windows', () => {
@@ -475,7 +452,7 @@ describe('desktop-bridge: deep links, история обновлений, ди�
     expect(off).toHaveBeenCalledTimes(1);
   });
 
-  it('11a. команды меню/трея и глобальный хоткей Quick Capture: проброс и безопасные ошибки', async () => {
+  it('11a. команды меню/трея: проброс и безопасные ошибки', () => {
     const offCommand = vi.fn();
     const api = installDesktopApi({ onDesktopCommand: vi.fn(() => offCommand) });
     const commands: string[] = [];
@@ -490,29 +467,13 @@ describe('desktop-bridge: deep links, история обновлений, ди�
     off();
     expect(offCommand).toHaveBeenCalledTimes(1);
 
-    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: true, enabled: true });
-    expect(api.setGlobalShortcut).toHaveBeenCalledWith(true);
-    await expect(desktopSetGlobalShortcut(false)).resolves.toEqual({ ok: true, enabled: false });
-    expect(api.setGlobalShortcut).toHaveBeenCalledWith(false);
-
-    api.setGlobalShortcut.mockResolvedValueOnce({ ok: false, enabled: false });
-    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: false, enabled: false });
-    api.setGlobalShortcut.mockResolvedValueOnce(null);
-    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: false, enabled: false });
-    api.setGlobalShortcut.mockRejectedValueOnce(new Error('ipc'));
-    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: false, enabled: false });
-
     installDesktopApi({
       onDesktopCommand: vi.fn(() => {
-        throw new Error('bridge');
-      }),
-      setGlobalShortcut: vi.fn(async () => {
         throw new Error('bridge');
       }),
     });
     const offBroken = desktopOnDesktopCommand(() => {});
     expect(offBroken()).toBeUndefined();
-    await expect(desktopSetGlobalShortcut(true)).resolves.toEqual({ ok: false, enabled: false });
   });
 
   it('12. история обновлений: нормализация событий и лимит', async () => {

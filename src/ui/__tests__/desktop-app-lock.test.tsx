@@ -1,7 +1,9 @@
 /**
  * desktop-app-lock.test.tsx — полноэкранный замок Windows-версии:
- * alertdialog, PIN (ввод, Enter, ошибка/пауза), необязательный Windows Hello
- * (только при сохранённом hello + доступности; ошибка Hello не блокирует PIN).
+ * alertdialog, PIN (ввод, Enter, ошибка/пауза), единый способ разблокировки
+ * (WebAuthn только при unlockMethod 'webauthn'; нативный UserConsentVerifier
+ * только при unlockMethod 'native' — при выключенной настройке не показывается
+ * и не вызывается; ошибка Hello не блокирует PIN).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -38,6 +40,8 @@ import {
   saveDesktopLock,
   setDesktopHello,
   setDesktopPin,
+  setDesktopUnlockMethod,
+  type DesktopLockSettings,
 } from '../../core/desktop-lock';
 
 beforeEach(() => {
@@ -66,16 +70,26 @@ afterEach(() => {
   }
 });
 
-/** Дожидается фоновой проверки системного Windows Hello и гасит её setState в act(). */
-async function settleNativeHelloCheck() {
-  await waitFor(() => expect(helloBridgeMocks.desktopHelloAvailability).toHaveBeenCalled());
-  await act(async () => {});
+/** Гасит микро/макрозадачи после рендера (проверки доступности, setState). */
+async function flushEffects() {
+  await act(async () => {
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+/** Включает PIN и способ «нативный Windows Hello» (UserConsentVerifier). */
+async function enableNativeHello(pin = '2468') {
+  await setDesktopPin(pin);
+  const res = await setDesktopUnlockMethod('native', { nativeAvailable: true });
+  expect(res.ok).toBe(true);
+  expect(loadDesktopLock().unlockMethod).toBe('native');
 }
 
 describe('DesktopAppLock: структура и доступность', () => {
-  it('полноэкранный alertdialog с numeric PIN-полем (autoComplete off)', async () => {
+  it('полноэкранный alertdialog с numeric PIN-полем (autoComplete off), без лишних проверок Hello', async () => {
     render(<DesktopAppLock onUnlocked={() => {}} />);
-    await settleNativeHelloCheck();
+    await flushEffects();
     const dialog = screen.getByRole('alertdialog', { name: 'Приложение заблокировано' });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.parentElement).toBe(document.body);
@@ -86,6 +100,9 @@ describe('DesktopAppLock: структура и доступность', () => {
     expect(input.getAttribute('autocomplete')).toBe('off');
     expect(input.type).toBe('password');
     expect(screen.getByRole('button', { name: 'Разблокировать' })).toBeTruthy();
+    // Способ по умолчанию — PIN: PowerShell-проверка нативного Hello не запускается.
+    expect(helloBridgeMocks.desktopHelloAvailability).not.toHaveBeenCalled();
+    expect(bridgeMocks.isBiometricAvailable).not.toHaveBeenCalled();
   });
 });
 
@@ -144,16 +161,18 @@ describe('DesktopAppLock: вход по PIN', () => {
   });
 });
 
-describe('DesktopAppLock: Windows Hello', () => {
-  it('без сохранённого hello кнопка не показывается даже при доступной биометрии', async () => {
+describe('DesktopAppLock: Windows Hello (WebAuthn)', () => {
+  it('способ PIN: кнопка не показывается даже при доступной биометрии, проверка не вызывается', async () => {
     await setDesktopPin('2468');
     bridgeMocks.isBiometricAvailable.mockResolvedValue(true);
     render(<DesktopAppLock onUnlocked={() => {}} />);
-    await settleNativeHelloCheck();
+    await flushEffects();
     expect(screen.queryByRole('button', { name: /Windows Hello/ })).toBeNull();
+    expect(bridgeMocks.isBiometricAvailable).not.toHaveBeenCalled();
+    expect(bridgeMocks.authenticateWithBiometrics).not.toHaveBeenCalled();
   });
 
-  it('сохранённый hello + доступность → кнопка, успех вызывает onUnlocked', async () => {
+  it('способ WebAuthn + доступность → кнопка, успех вызывает onUnlocked', async () => {
     await setDesktopPin('2468');
     bridgeMocks.isBiometricAvailable.mockResolvedValue(true);
     bridgeMocks.authenticateWithBiometrics.mockResolvedValue(true);
@@ -189,16 +208,24 @@ describe('DesktopAppLock: Windows Hello', () => {
     await waitFor(() => expect(onUnlocked).toHaveBeenCalledTimes(1));
   });
 
-  it('сохранённый hello, но система считает WebAuthn недоступным → кнопки нет, PIN работает', async () => {
+  it('старая запись hello:true (legacy → WebAuthn), но система считает WebAuthn недоступным → кнопки нет, PIN работает', async () => {
     await setDesktopPin('2468');
     const settings = loadDesktopLock();
-    saveDesktopLock({ ...settings, hello: true });
+    // Старая запись без unlockMethod/helloNative: только hello:true.
+    saveDesktopLock({
+      ...settings,
+      hello: true,
+      unlockMethod: undefined,
+      helloNative: undefined,
+    } as unknown as DesktopLockSettings);
     bridgeMocks.isBiometricAvailable.mockResolvedValue(false);
 
     const onUnlocked = vi.fn();
     render(<DesktopAppLock onUnlocked={onUnlocked} />);
-    await settleNativeHelloCheck();
+    await flushEffects();
+    expect(loadDesktopLock().unlockMethod).toBe('webauthn');
     expect(screen.queryByRole('button', { name: /Windows Hello/ })).toBeNull();
+    expect(helloBridgeMocks.desktopHelloAvailability).not.toHaveBeenCalled();
     const input = screen.getByLabelText('PIN');
     fireEvent.change(input, { target: { value: '2468' } });
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -207,10 +234,35 @@ describe('DesktopAppLock: Windows Hello', () => {
 });
 
 describe('DesktopAppLock: нативный Windows Hello (UserConsentVerifier)', () => {
-  it('available → кнопка с локализованным aria-label, клик verified разблокирует', async () => {
+  it('выключенная настройка: доступный нативный Hello не показывается и availability не вызывается', async () => {
     helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
     helloBridgeMocks.desktopHelloVerify.mockResolvedValue({ status: 'verified', ok: true });
     await setDesktopPin('2468');
+    expect(loadDesktopLock().unlockMethod).toBe('pin');
+    const onUnlocked = vi.fn();
+    const { unmount } = render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    await flushEffects();
+    expect(screen.queryByRole('button', { name: 'Windows Hello (системный)' })).toBeNull();
+    expect(helloBridgeMocks.desktopHelloAvailability).not.toHaveBeenCalled();
+    expect(helloBridgeMocks.desktopHelloVerify).not.toHaveBeenCalled();
+    expect(onUnlocked).not.toHaveBeenCalled();
+    unmount();
+
+    // Выбран WebAuthn — нативный Hello тоже не предлагается.
+    bridgeMocks.isBiometricAvailable.mockResolvedValue(true);
+    bridgeMocks.authenticateWithBiometrics.mockResolvedValue(true);
+    expect((await setDesktopHello(true)).ok).toBe(true);
+    render(<DesktopAppLock onUnlocked={onUnlocked} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Windows Hello' })).toBeTruthy());
+    await flushEffects();
+    expect(screen.queryByRole('button', { name: 'Windows Hello (системный)' })).toBeNull();
+    expect(helloBridgeMocks.desktopHelloAvailability).not.toHaveBeenCalled();
+  });
+
+  it('available → кнопка с локализованным aria-label, клик verified разблокирует', async () => {
+    helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
+    helloBridgeMocks.desktopHelloVerify.mockResolvedValue({ status: 'verified', ok: true });
+    await enableNativeHello('2468');
     const onUnlocked = vi.fn();
     render(<DesktopAppLock onUnlocked={onUnlocked} />);
     const nativeBtn = await screen.findByRole('button', { name: 'Windows Hello (системный)' });
@@ -231,7 +283,7 @@ describe('DesktopAppLock: нативный Windows Hello (UserConsentVerifier)',
           resolveVerify = resolve;
         }),
     );
-    await setDesktopPin('2468');
+    await enableNativeHello('2468');
     const onUnlocked = vi.fn();
     render(<DesktopAppLock onUnlocked={onUnlocked} />);
     const nativeBtn = (await screen.findByRole('button', {
@@ -255,7 +307,7 @@ describe('DesktopAppLock: нативный Windows Hello (UserConsentVerifier)',
 
   it('unavailable → кнопки нет, PIN разблокирует', async () => {
     helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'unavailable', ok: false });
-    await setDesktopPin('2468');
+    await enableNativeHello('2468');
     const onUnlocked = vi.fn();
     render(<DesktopAppLock onUnlocked={onUnlocked} />);
     await waitFor(() => expect(helloBridgeMocks.desktopHelloAvailability).toHaveBeenCalledTimes(1));
@@ -270,6 +322,7 @@ describe('DesktopAppLock: нативный Windows Hello (UserConsentVerifier)',
   it('verify вернул unavailable → сообщение, кнопка скрывается', async () => {
     helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
     helloBridgeMocks.desktopHelloVerify.mockResolvedValue({ status: 'unavailable', ok: false });
+    await enableNativeHello('2468');
     const onUnlocked = vi.fn();
     render(<DesktopAppLock onUnlocked={onUnlocked} />);
     const nativeBtn = await screen.findByRole('button', { name: 'Windows Hello (системный)' });
@@ -283,6 +336,7 @@ describe('DesktopAppLock: нативный Windows Hello (UserConsentVerifier)',
   it('verify вернул unknown / throw → сообщение, кнопка скрывается', async () => {
     helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
     helloBridgeMocks.desktopHelloVerify.mockResolvedValue({ status: 'unknown', ok: false });
+    await enableNativeHello('2468');
     const onUnlocked = vi.fn();
     const { unmount } = render(<DesktopAppLock onUnlocked={onUnlocked} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Windows Hello (системный)' }));
@@ -303,6 +357,7 @@ describe('DesktopAppLock: нативный Windows Hello (UserConsentVerifier)',
   });
 
   it('EN: системная кнопка, reason и сообщение без кириллицы', async () => {
+    await enableNativeHello('2468');
     setLocale('en');
     helloBridgeMocks.desktopHelloAvailability.mockResolvedValue({ status: 'available', ok: true });
     helloBridgeMocks.desktopHelloVerify.mockResolvedValue({ status: 'not-verified', ok: false });

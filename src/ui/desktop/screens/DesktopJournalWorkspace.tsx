@@ -499,7 +499,9 @@ export const DesktopJournalWorkspace: React.FC<DesktopScreenWrapperProps> = ({
       }
       if (res?.canceled) return;
       if (res?.error === 'desktop-bridge-unavailable') {
-        const ok = downloadTextFile(filename, csv, EXPORT_MIME);
+        // Мост недоступен — честный web-фолбэк (Blob + <a download>), без
+        // повторного ухода в desktop-ветку downloadTextFile.
+        const ok = downloadTextFile(filename, csv, EXPORT_MIME, { forceBlob: true });
         if (ok) setNotice('exported');
         else setToolbarError('export');
         return;

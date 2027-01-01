@@ -5171,7 +5171,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       data-notes="root"
       style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
     >
-      <div style={cardStyle}>
+      <div className="w2d-card w2d-notes__head" style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 120, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span aria-hidden="true" style={{ display: 'inline-flex', color: AMBER }}>
@@ -6004,7 +6004,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         )}
 
         {/* Два списка, как в TickTick: живые заметки и корзина. */}
-        <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="w2d-notes__views" style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"
             onClick={() => {
@@ -6017,7 +6017,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             data-notes="view"
             data-view="active"
             aria-pressed={viewMode === 'active'}
-            style={{ ...btn(viewMode === 'active' ? 'primary' : 'ghost'), fontSize: 12 }}
+            className="w2d-seg__btn w2d-seg__btn--view"
           >
             {pick(locale, `Заметки · ${liveCount}`, `Notes · ${liveCount}`)}
           </button>
@@ -6035,7 +6035,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             data-notes="view"
             data-view="trash"
             aria-pressed={viewMode === 'trash'}
-            style={{ ...btn(viewMode === 'trash' ? 'primary' : 'ghost'), fontSize: 12 }}
+            className="w2d-seg__btn w2d-seg__btn--view"
           >
             {pick(locale, `Корзина · ${trashCount}`, `Trash · ${trashCount}`)}
           </button>
@@ -6043,6 +6043,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             role="group"
             aria-label={L('Сортировка заметок')}
             data-notes="sort"
+            className="w2d-seg w2d-seg--sm"
             style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}
           >
             {(
@@ -6068,7 +6069,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     setSortBy(value);
                     writeStoredSort(value);
                   }}
-                  style={{ ...btn(active ? 'primary' : 'ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                  className="w2d-seg__btn w2d-seg__btn--sm"
                 >
                   {L(short)}
                 </button>
@@ -6087,12 +6088,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 setSortBy('manual');
                 writeStoredSort('manual');
               }}
-              style={{
-                ...btn(sortBy === 'manual' ? 'primary' : 'ghost'),
-                minHeight: 44,
-                padding: '2px 10px',
-                fontSize: 11.5,
-              }}
+              className="w2d-seg__btn w2d-seg__btn--sm"
             >
               {L('Вручную')}
             </button>

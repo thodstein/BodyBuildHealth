@@ -67,7 +67,11 @@ function resolveOpenSection(initialSection?: string): string | undefined {
     .trim()
     .toLowerCase()
     .replace(/^settings-/, '');
-  return SETTINGS_SECTION_ALIASES[raw];
+  const id = SETTINGS_SECTION_ALIASES[raw];
+  // На Windows-версии секции «4.4 Телефон · APK» нет: её deep-link ведёт в
+  // «4.4 Windows · система», чтобы вкладка «Настройки» не открывалась пустой.
+  if (id === 'apk' && isDesktopApp()) return 'windows';
+  return id;
 }
 
 type BusyAction = 'export' | 'import' | 'copy' | 'full-export' | 'full-import' | 'reset' | 'clear-diaries' | null;
@@ -1287,7 +1291,32 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         defaultOpen={openSection === 'notifications'}
       >
         <RemindersCard />
-        <WebPushCard />
+        {/* Web Push есть только в web/TG (SW + VAPID). В Windows-версии SW
+            снимается, а напоминания идут через системные уведомления Windows и
+            фоновые задачи Планировщика — вместо контрола честное пояснение. */}
+        {isDesktopApp() ? (
+          <div
+            data-settings="web-push-desktop-note"
+            style={{
+              marginTop: 10,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
+              fontSize: 11.5,
+              color: 'var(--text-muted, rgba(248,250,252,0.62))',
+              lineHeight: 1.45,
+            }}
+          >
+            {pick(
+              locale,
+              'Веб-пуш недоступен в Windows-версии: напоминания идут через системные уведомления Windows и фоновые задачи Планировщика.',
+              'Web push is not available in the Windows version: reminders use Windows system notifications and Task Scheduler background tasks.',
+            )}
+          </div>
+        ) : (
+          <WebPushCard />
+        )}
       </AccordionSection>
 
       <AccordionSection

@@ -4345,7 +4345,7 @@ export const ProfilePlannerTab: React.FC<{
       style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
     >
       {/* Календарь */}
-      <div style={cardStyle}>
+      <div className="w2d-card w2d-planner__calendar" style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             type="button"
@@ -4885,7 +4885,7 @@ export const ProfilePlannerTab: React.FC<{
       </div>
 
       {/* Умные списки, списки, теги и вид (TickTick) */}
-      <div style={cardStyle} data-planner="filters">
+      <div className="w2d-card w2d-planner__filters" style={cardStyle} data-planner="filters">
         <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Умные списки')}</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }} data-planner="smart-lists">
           {COACH_SMART_LISTS.map((s) => {
@@ -5428,6 +5428,7 @@ export const ProfilePlannerTab: React.FC<{
             role="group"
             aria-label={L('Вид задач')}
             data-planner="views"
+            className="w2d-seg"
             style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}
           >
             {(Object.keys(VIEW_LABELS) as PlannerView[]).map((v) => {
@@ -5449,16 +5450,13 @@ export const ProfilePlannerTab: React.FC<{
                   data-planner="view"
                   data-view={v}
                   data-active={active}
+                  className="w2d-seg__btn"
                   style={{
                     minHeight: 44,
-                    padding: '6px 11px',
-                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    padding: '6px 12px',
                     cursor: 'pointer',
                     fontSize: 11.5,
-                    fontWeight: 800,
-                    border: `1px solid ${active ? withAlpha(BLUE, '99') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
-                    background: active ? withAlpha(BLUE, '26') : 'var(--surface-2, #181d26)',
-                    color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
+                    fontWeight: 700,
                   }}
                 >
                   {L(VIEW_LABELS[v])}

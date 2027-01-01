@@ -1,7 +1,7 @@
 # Итоговый план: Windows-десктоп + APK параллельно — остатки, визуальный апгрейд по донорам и фичи
 
 > **Дата:** 02.01.2027. **База:** `main` @ `746f2db51` (волны UI v2 16–23, HS/DG) + доки
-> 01–02.01.2027. **Статус:** план; код по этому документу ещё не писался.
+> 01–02.01.2027. **Статус:** выполняется с 02.01.2027 03:00 Asia/Vladivostok — журнал в §9.
 >
 > **Это итоговый документ трёх источников:**
 > 1. [`WINDOWS-APP-NEXT-PLAN-2027-01-01.md`](WINDOWS-APP-NEXT-PLAN-2027-01-01.md) — Windows-десктоп:
@@ -525,3 +525,30 @@ inline-config/parity + новые на AW-01…AW-09/стекло)** + новы�
 `docs/DESIGN-V2.md`, `docs/UI-V2-*` (волны 16–23), `docs/MASTER-PLAN-2026-12-30.md` §8–§9,
 `docs/APK-ADAPTATION-MASTER-PLAN.md`, `docs/NATIVE-APP.md` §10, `docs/GLASS-WIDGETS-CONCEPT-2027-01-02.md`,
 сканы кода 02.01.2027 (read-only), GitHub API (`gh`) 01–02.01.2027 и Electron docs (Context7) 02.01.2027.
+
+---
+
+## 9. Журнал исполнения (02.01.2027+)
+
+> Запуск: 02.01.2027 03:00 Asia/Vladivostok (автозадача `aut_2d17abba8001VUwQkP4Zy96q76`).
+> Решения §6 приняты по умолчанию (два языка дизайна, Lite+докачка, DPAPI/пароль бэкапа, самоподписанный
+> сертификат, автозапуск windows-build после релиза, x64/Win10 22H2+, телеметрия выкл, API команд — нет,
+> Bluetooth — отложено, тема APK вручную, serif-стек, Capacitor 8.7.2, APK-релиз через CI, Glass 2.0 по
+> умолчанию, Windows-виджеты вручную из галереи/Acrylic Win11 22H2+/лимит 10, Win+W после X2, Python разрешён,
+> копирование ресурсов доноров с фиксацией лицензий). Mica/`backgroundMaterial` — по плану W12-03 (слот 6),
+> `nativeTheme`-синхронизация — W8-08 (слот 2).
+
+### Слот 1 (W7 + APK-V1) — коммит `e8cf930b4`, 02.01.2027
+
+| Работа | Статус | Доказательство |
+|---|---|---|
+| W7-02 автозапуск windows-build после релиза android-apk (`gh workflow run … -f exact=true`, `actions: write`) | ✅ | `android-apk.yml`, `scripts/apk-version.mjs` (режим exact), `desktop_ci.rs` (guard + тест `windows_autostart_without_apk_trigger_fails`) |
+| W7-03 гейты в windows-build (`verify:windows-ci`, `type-check`, `test:desktop`) + `ci.yml`/`package.json` (`test:desktop`), Node 22 везде (D-07), бюджеты артефактов и артефакты smoke (D-08), удалён мёртвый `--publish` (D-06) | ✅ | `windows-build.yml`, `ci.yml`, `package.json`, `scripts/build-windows.mjs`, `e2e/windows-desktop-smoke.mjs` (`HE_DESKTOP_SMOKE_OUT`), guard OK; локально `test:desktop` — 88 файлов / 1470 тестов PASS |
+| W7-04 синхронизация доков R-13 (QA-отчёт §3/§6, `WINDOWS-APP.md`, V3-план, ROADMAP) | ✅ | 4 дока, prettier OK |
+| W7-05 L34: `useDesktopPaneActive` → контекст панели + `useCountUp` (пауза rAF), удалены `desktop-nav-history.ts`, `isDesktopShell`, `scheduleDesktopRecurringReminder`, `onFocusPane`, общий `DesktopHubProps` | ✅ | `desktop-pane-active.test.tsx` (6 тестов); guard обновлён; `cargo test` 72 PASS |
+| W7-01 релиз Windows 3.0.x с ассетами (push → android-apk → автозапуск windows-build v3.0.90) | 🔄 | запущен CI на `e8cf930b4`; результат — в CI-логе и релизе v3.0.90 |
+| APK-V1: APK-A1 (chrome/сплэш/`theme-color`/SystemBars v2), APK-A2 (light-акцент AA), APK-A18 (`NativeAppLock`/`AppearanceSetupCard` v2), APK-A22 (Telegram-скрипт только для TG, watchdog v2) | ✅ | 6 файлов тестов / 66 тестов PASS; `verify:apk-design` OK, `verify:apk-ci` OK |
+
+**Открытые блокеры/переносы слота 1:** полный `type-check` локально не завершён — `tsgo`/`tsc` падают по
+памяти (8 ГБ RAM, параллельные агенты; CI-раннеры гоняют его в `ci.yml` и `windows-build.yml`); Android-сборка
+— только CI (локального SDK нет); Mica — W12-03 (слот 6).

@@ -1124,14 +1124,14 @@ describe('возможности и разрешения', () => {
     });
   });
 
-  it('desktop (Windows): supported, разрешение granted без Capacitor-плагина', async () => {
+  it('desktop (Windows): supported, разрешение granted; D-29 — background=true (Планировщик)', async () => {
     h.desktop = true;
     h.native = false;
     await expect(getNotifyCapability()).resolves.toEqual({
       platform: 'native',
       permission: 'granted',
       supported: true,
-      background: false,
+      background: true,
     });
     await expect(requestNotifyPermission()).resolves.toBe('granted');
     expect(h.notif.checkPermissions).not.toHaveBeenCalled();

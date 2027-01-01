@@ -10,7 +10,7 @@
  * не имитирует. Секреты (VAPID private) на клиент не попадают — только public key
  * из `VITE_WEB_PUSH_PUBLIC_KEY`.
  */
-import { isNativeApp } from './app-platform';
+import { isDesktopApp, isNativeApp } from './app-platform';
 import { getActiveSyncToken, isKvCloudConfigured } from './cloud-kv';
 
 // Читаем env лениво (не const на импорте), чтобы тесты могли подменять env через vi.stubEnv.
@@ -30,7 +30,7 @@ export const WEB_PUSH_SW_URL = '/push-sw.js';
 export const WEB_PUSH_EVENT = 'he-web-push';
 export const WEB_PUSH_JOBS_LIMIT = 200;
 
-export type WebPushUnavailableReason = 'native' | 'unsupported' | 'no-config' | 'no-token';
+export type WebPushUnavailableReason = 'native' | 'desktop' | 'unsupported' | 'no-config' | 'no-token';
 
 export interface WebPushCapability {
   supported: boolean;
@@ -178,6 +178,11 @@ export function getWebPushCapability(): WebPushCapability {
   if (isNativeApp()) {
     return { supported: false, reason: 'native', ...base };
   }
+  // Windows desktop: Service Worker снимается (main.tsx), push не используется —
+  // напоминания идут через системные уведомления Windows и Планировщик задач.
+  if (isDesktopApp()) {
+    return { supported: false, reason: 'desktop', ...base };
+  }
   if (!cloudConfigured || !hasVapidKey) {
     return { supported: false, reason: 'no-config', ...base };
   }
@@ -237,6 +242,8 @@ function errorDetail(reason: WebPushError, capability?: WebPushCapability): stri
   switch (reason) {
     case 'native':
       return 'APK использует системные локальные уведомления — web push не требуется.';
+    case 'desktop':
+      return 'В Windows-версии web push не используется: напоминания идут через системные уведомления Windows и Планировщик задач.';
     case 'unsupported':
       return 'Браузер или WebView не поддерживает Service Worker Push.';
     case 'no-config':
@@ -600,6 +607,8 @@ export function describeWebPushReason(
   const ru: Record<string, string> = {
     ok: 'Push готов к включению.',
     native: 'В APK фоновые напоминания идут через системные уведомления — web push не нужен.',
+    desktop:
+      'В Windows-версии web push не используется: напоминания идут через системные уведомления Windows и Планировщик задач.',
     unsupported: 'Браузер или WebView не поддерживает Service Worker Push.',
     'no-config': !capability.cloudConfigured
       ? 'Облако Supabase не настроено в сборке.'
@@ -614,6 +623,8 @@ export function describeWebPushReason(
   const en: Record<string, string> = {
     ok: 'Push is ready to enable.',
     native: 'APK uses system notifications — web push is not needed.',
+    desktop:
+      'Web push is not used in the Windows version: reminders use Windows system notifications and Task Scheduler.',
     unsupported: 'This browser or WebView does not support Service Worker Push.',
     'no-config': !capability.cloudConfigured
       ? 'Supabase cloud is not configured in this build.'

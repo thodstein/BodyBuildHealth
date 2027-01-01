@@ -2,12 +2,14 @@
  * ToolScreenShell — общий каркас самостоятельных экранов-инструментов
  * (Календарь, Заметки, Журнал, Режим тренера).
  *
- * Они вынесены из профиля в отдельные экраны (свои lazy-чанки в App), но
- * визуально остаются в том же языке: тёмная шапка, safe-area, крупная
- * кнопка «назад» 44×44, прокручиваемое тело.
+ * Волна W2d (Lumen Ledger v2): обложка экрана — kit `ScreenHeader`, иконка —
+ * kit `Icon`, кнопка «назад» 44×44 — `.lx-bar__back`; ни одного inline-стиля
+ * или hex-фолбэка. Токены/раскладка — styles.css §127.24 (и APK-слой §127.24
+ * в styles-native.css). Тема берётся из v2-переменных (dark/amoled/light).
  */
 import React from 'react';
-import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
+import type { NativeIconName } from '../../native/NativeIcons';
+import { Icon, ScreenHeader } from '../../kit';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { tr, useLocale } from './profile-i18n';
 
@@ -15,11 +17,30 @@ export interface ToolScreenShellProps {
   title: string;
   subtitle?: string;
   icon: NativeIconName;
+  /** Тон акцента обложки: токен (`var(--info)`/`var(--warn)`/…) или совместимый hex. */
   color: string;
   /** Кнопка «назад». Если не передана — шапка без стрелки (нижняя навигация всё равно на экране). */
   onBack?: () => void;
   testId?: string;
   children: React.ReactNode;
+}
+
+export type ToolScreenTone = 'accent' | 'info' | 'warn' | 'ok' | 'danger' | 'violet' | 'cyan';
+
+/** Семантический тон обложки по переданному токену/цвету (без хранения hex в разметке). */
+export function toolScreenTone(color: string): ToolScreenTone {
+  const tokens =
+    String(color || '')
+      .toLowerCase()
+      .match(/--[a-z0-9-]+/g) ?? [];
+  const has = (token: string) => tokens.includes(token);
+  if (has('--info') || has('--chart-7') || has('--chart-2')) return 'info';
+  if (has('--warn') || has('--chart-3') || has('--chart-9')) return 'warn';
+  if (has('--ok') || has('--chart-1') || has('--chart-6')) return 'ok';
+  if (has('--danger') || has('--chart-5')) return 'danger';
+  if (has('--chart-12') || has('--chart-4')) return 'violet';
+  if (has('--chart-11')) return 'cyan';
+  return 'accent';
 }
 
 export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
@@ -33,122 +54,27 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
 }) => {
   const locale = useLocale();
   useAndroidBackHandler(!!onBack, () => onBack?.());
+  const tone = toolScreenTone(color);
 
   return (
-    <div
-      className="tool-screen ath-scope"
-      data-screen={testId}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        // В App экран лежит во flex-колонке и забирает ровно доступную высоту
-        // (с учётом баннеров и safe-area), height — фолбэк вне flex-контейнера.
-        flex: '1 1 0',
-        height: 'calc(100dvh - 120px)',
-        minHeight: 0,
-        background: 'var(--surface-canvas, #090b0f)',
-      }}
-    >
-      <div
-        className="tool-screen-head"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          // Справа всегда резервируем место под глобальные Sync/EN (absolute top-right),
-          // сверху — TG safe-top на web/TG (в APK safe-area уже держит #app).
-          padding: 'calc(var(--tg-safe-top, 0px) + 10px) 104px 10px 12px',
-          flexShrink: 0,
-          background: 'var(--surface-1, #12161d)',
-          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-        }}
-      >
+    <div className="tool-screen ath-scope w2d-shell" data-screen={testId} data-tone={tone}>
+      <div className="tool-screen-head w2d-shell__head">
         {onBack && (
           <button
             type="button"
+            className="lx-bar__back w2d-shell__back"
             onClick={onBack}
             aria-label={tr(locale, 'Назад')}
-            style={{
-              padding: 0,
-              cursor: 'pointer',
-              fontSize: 17,
-              color: 'var(--text, #f8fafc)',
-              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-              background: 'var(--surface-2, #181d26)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: 44,
-              minWidth: 44,
-              borderRadius: 'var(--ath-radius-sm, 10px)',
-              flexShrink: 0,
-            }}
           >
-            ←
+            <Icon name="chevronLeft" size={20} />
           </button>
         )}
-        <span
-          aria-hidden="true"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 'var(--ath-radius-sm, 10px)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color,
-            background: 'var(--surface-2, #181d26)',
-            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-            flexShrink: 0,
-          }}
-        >
-          <NativeIcon name={icon} size={18} />
+        <span className="w2d-shell__icon" data-tone={tone} aria-hidden="true">
+          <Icon name={icon} size={18} />
         </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              fontSize: 16,
-              fontWeight: 800,
-              color: 'var(--text, #f8fafc)',
-              letterSpacing: -0.3,
-              lineHeight: 1.15,
-            }}
-          >
-            {title}
-          </div>
-          {subtitle && (
-            <div
-              style={{
-                fontSize: 10,
-                color: 'var(--text-dim, rgba(248,250,252,0.68))',
-                fontWeight: 600,
-                letterSpacing: '0.3px',
-                marginTop: 1,
-              }}
-            >
-              {subtitle}
-            </div>
-          )}
-        </div>
+        <ScreenHeader className="w2d-shell__header" title={title} subtitle={subtitle} as="h1" />
       </div>
-      <div
-        className="tool-screen-body"
-        style={{
-          flex: '1 1 0',
-          height: 0,
-          minHeight: 0,
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          // Нижняя навигация плавающая (position:fixed) — резервируем её высоту
-          // из переменных платформы, а не константой 96px.
-          padding:
-            '12px 12px calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px)) + 24px)',
-          scrollbarWidth: 'thin',
-          WebkitOverflowScrolling: 'touch',
-        }}
-      >
-        {children}
-      </div>
+      <div className="tool-screen-body w2d-shell__body">{children}</div>
     </div>
   );
 };

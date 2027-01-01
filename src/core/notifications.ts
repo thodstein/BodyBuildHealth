@@ -209,7 +209,11 @@ export interface NotifyCapability {
   platform: 'native' | 'web';
   permission: NotifyPermission;
   supported: boolean;
-  /** true — уведомления приходят в фоне (APK); false — только пока приложение открыто (web/TG). */
+  /**
+   * true — уведомления доставляются системой в фоне (APK — LocalNotifications,
+   * Windows — задачи Планировщика срабатывают и при закрытом приложении);
+   * false — только пока приложение открыто (web/TG).
+   */
   background: boolean;
 }
 
@@ -222,9 +226,11 @@ function mapCapPermission(v: unknown): NotifyPermission {
 export async function getNotifyCapability(): Promise<NotifyCapability> {
   if (isDesktopApp()) {
     // Windows desktop: Electron Notification + планировщик в main-процессе
-    // (работает, пока приложение запущено, включая свёрнутое окно). Формат
-    // ответа как у native, чтобы общий планировщик использовал каналы id.
-    return { platform: 'native', permission: 'granted', supported: true, background: false };
+    // (работает, пока приложение запущено, включая свёрнутое окно) + фоновые
+    // задачи Планировщика Windows, которые срабатывают и при закрытом
+    // приложении. Формат ответа как у native, чтобы общий планировщик
+    // использовал каналы id.
+    return { platform: 'native', permission: 'granted', supported: true, background: true };
   }
   if (isCapacitorNative()) {
     try {

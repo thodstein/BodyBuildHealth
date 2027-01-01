@@ -105,6 +105,89 @@ function titleBarOverlayForTheme(theme) {
   return { color: palette.color, symbolColor: palette.symbolColor, height: TITLEBAR_HEIGHT };
 }
 
+// Фон окна Electron (`win.setBackgroundColor`) под тему приложения: совпадает
+// с цветом полосы titleBarOverlay, чтобы при ресайзе/загрузке не мигал чужой фон.
+const WINDOW_BACKGROUNDS = Object.freeze({
+  dark: '#080d16',
+  light: '#f3f5f8',
+  amoled: '#000000',
+});
+
+/** Цвет фона окна для темы приложения ('amoled' — чёрный, неизвестная — тёмная). */
+function windowBackgroundForTheme(theme) {
+  const key = typeof theme === 'string' ? theme.toLowerCase() : '';
+  return WINDOW_BACKGROUNDS[key] || WINDOW_BACKGROUNDS.dark;
+}
+
+/**
+ * Тема окна для системного режима (D-20): только при mode === 'system'
+ * возвращает 'dark'/'light' по nativeTheme.shouldUseDarkColors; иначе null
+ * (ручной выбор темы main-процесс не переопределяет).
+ */
+function resolveSystemWindowTheme(mode, shouldUseDarkColors) {
+  if (mode !== 'system') return null;
+  return shouldUseDarkColors === false ? 'light' : 'dark';
+}
+
+/** Живое (не уничтоженное) окно Electron или duck-typed объект в тестах. */
+function isWindowAlive(win) {
+  if (!win || typeof win !== 'object') return false;
+  try {
+    if (typeof win.isDestroyed === 'function' && win.isDestroyed()) return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Реестр окон для рассылки событий (D-13): главное окно + все вторичные
+ * (`contentWindows`), без дублей и уничтоженных окон.
+ */
+function liveWindows(primary, secondary) {
+  const out = [];
+  const seen = new Set();
+  const add = (win) => {
+    if (!isWindowAlive(win) || seen.has(win)) return;
+    seen.add(win);
+    out.push(win);
+  };
+  add(primary);
+  if (secondary && typeof secondary[Symbol.iterator] === 'function') {
+    for (const win of secondary) add(win);
+  } else if (Array.isArray(secondary)) {
+    for (const win of secondary) add(win);
+  }
+  return out;
+}
+
+/** Отправить событие в одно окно; true — сообщение реально отправлено. */
+function sendToWindow(win, channel, payload) {
+  if (!isWindowAlive(win) || typeof channel !== 'string' || !channel) return false;
+  try {
+    const wc = win.webContents;
+    if (!wc || (typeof wc.isDestroyed === 'function' && wc.isDestroyed())) return false;
+    if (typeof wc.send !== 'function') return false;
+    wc.send(channel, payload);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Рассылка события во все окна приложения (main + вторичные). Возвращает
+ * число окон, куда сообщение доставлено; ошибки отдельных окон не прерывают
+ * рассылку (D-13: lock/visibility/update/desktop-command).
+ */
+function broadcastToWindows(primary, secondary, channel, payload) {
+  let sent = 0;
+  for (const win of liveWindows(primary, secondary)) {
+    if (sendToWindow(win, channel, payload)) sent += 1;
+  }
+  return sent;
+}
+
 /**
  * 4 задачи Jump List для `app.setUserTasks`. `program`/`iconPath` по умолчанию —
  * текущий исполняемый файл (`process.execPath`); пути можно переопределить.
@@ -286,6 +369,12 @@ function applyTaskbarProgress(win, status) {
 module.exports = {
   TITLEBAR_HEIGHT,
   titleBarOverlayForTheme,
+  windowBackgroundForTheme,
+  resolveSystemWindowTheme,
+  isWindowAlive,
+  liveWindows,
+  sendToWindow,
+  broadcastToWindows,
   buildJumpListTasks,
   applyJumpList,
   buildThumbarEntries,

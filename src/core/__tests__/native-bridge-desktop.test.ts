@@ -206,9 +206,37 @@ describe('native-bridge на Windows desktop', () => {
     });
   });
 
-  it('4. haptics — no-op, shareText — false (фолбэк на буфер обмена)', async () => {
+  it('4. haptics — no-op; D-28: shareText на desktop копирует текст в буфер обмена', async () => {
     await expect(haptics('heavy')).resolves.toBeUndefined();
-    await expect(shareText({ title: 'T', text: 'B' })).resolves.toBe(false);
+
+    const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      // Clipboard API доступен — пишем title/text/url через перевод строки.
+      await expect(shareText({ title: 'T', text: 'B', url: 'https://x' })).resolves.toBe(true);
+      expect(writeText).toHaveBeenCalledWith('T\nB\nhttps://x');
+      writeText.mockClear();
+
+      // Clipboard API недоступен → fallback textarea + execCommand('copy').
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+      const execCommand = vi.fn(() => true);
+      (document as unknown as { execCommand?: unknown }).execCommand = execCommand;
+      try {
+        await expect(shareText({ title: 'T', text: 'B' })).resolves.toBe(true);
+        expect(execCommand).toHaveBeenCalledWith('copy');
+      } finally {
+        delete (document as unknown as { execCommand?: unknown }).execCommand;
+      }
+
+      // Нет ни Clipboard API, ни execCommand → честный false (без «успеха»).
+      await expect(shareText({ title: 'T', text: 'B' })).resolves.toBe(false);
+      // Пустой payload без текста → false.
+      await expect(shareText({})).resolves.toBe(false);
+    } finally {
+      if (origClipboard) Object.defineProperty(navigator, 'clipboard', origClipboard);
+      else delete (navigator as unknown as { clipboard?: unknown }).clipboard;
+    }
   });
 
   it('5. запись видео на desktop доступна только при getUserMedia + MediaRecorder', () => {

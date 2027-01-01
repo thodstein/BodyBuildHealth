@@ -2799,7 +2799,10 @@ export const ProfileCoachTab: React.FC<{
         </div>
       )}
       {/* Переключатель режима */}
-      <div style={{ ...cardStyle, borderColor: withAlpha(ACCENT, state.enabled ? '66' : '1f') }}>
+      <div
+        className="w2d-card w2d-coach__mode"
+        style={{ ...cardStyle, borderColor: withAlpha(ACCENT, state.enabled ? '66' : '1f') }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
@@ -3059,7 +3062,7 @@ export const ProfileCoachTab: React.FC<{
       ) : (
         <>
           {/* Разделы */}
-          <div style={cardStyle} data-coach="sections">
+          <div className="w2d-card w2d-coach__sections" style={cardStyle} data-coach="sections">
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Разделы')}</div>
               <div style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
@@ -3083,18 +3086,8 @@ export const ProfileCoachTab: React.FC<{
                     data-section={s.id}
                     data-on={on}
                     onClick={() => toggleSection(s.id)}
-                    style={{
-                      minHeight: 44,
-                      padding: '8px 13px',
-                      borderRadius: 'var(--ath-radius-sm, 10px)',
-                      cursor: 'pointer',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      textAlign: 'left',
-                      border: `1px solid ${on ? withAlpha(ACCENT, '70') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
-                      background: on ? withAlpha(ACCENT, '1f') : 'var(--surface-2, #181d26)',
-                      color: on ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
-                    }}
+                    className="w2d-seg__btn w2d-coach__section"
+                    style={{ minHeight: 44 }}
                   >
                     {on ? '✓ ' : ''}
                     {sectionLabel(s.id)}

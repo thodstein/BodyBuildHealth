@@ -262,7 +262,8 @@ describe('DesktopProfileWorkspace — deep-link subTab', () => {
     ['settings-system', 'mock-settings', 'data-initial-section', 'system'],
     ['settings-export', 'mock-settings', 'data-initial-section', 'export'],
     ['settings-reset', 'mock-settings', 'data-initial-section', 'reset'],
-    ['settings-apk', 'mock-settings', 'data-initial-section', 'apk'],
+    // D-25: на desktop секции «Телефон · APK» нет — deep-link ведёт в «Windows · система».
+    ['settings-apk', 'mock-settings', 'data-initial-section', 'windows'],
     ['settings-sync', 'mock-settings', 'data-initial-section', 'sync'],
   ])('7. subTab=%s → %s %s=%s', async (subTab, testId, attr, expected) => {
     const { container } = renderWorkspace({ subTab });

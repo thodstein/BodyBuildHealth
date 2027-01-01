@@ -17,7 +17,7 @@ import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -28,7 +28,11 @@ const runId = `${Date.now()}-${process.pid}`;
 const workDir = mkdtempSync(join(tmpdir(), 'he-desktop-smoke-'));
 const userDataDir = join(workDir, 'user-data');
 const savePath = join(workDir, 'smoke-report.txt');
-const screenshotPath = join(tmpdir(), `he-desktop-smoke-${runId}.png`);
+// D-08: в CI скриншот и сводка кладутся в каталог артефактов
+// (HE_DESKTOP_SMOKE_OUT), по умолчанию — temp, как раньше.
+const smokeOutDir = process.env.HE_DESKTOP_SMOKE_OUT ? resolve(process.env.HE_DESKTOP_SMOKE_OUT) : '';
+if (smokeOutDir) mkdirSync(smokeOutDir, { recursive: true });
+const screenshotPath = join(smokeOutDir || tmpdir(), `he-desktop-smoke-${runId}.png`);
 const failures = [];
 const consoleErrors = [];
 const pageErrors = [];
@@ -1264,17 +1268,46 @@ try {
   check(backToTwo.tabs === 2, `после сплита остались две вкладки (${JSON.stringify(backToTwo)})`);
 
   // Ctrl+Tab switcher: удержание Ctrl показывает оверлей, отпускание активирует.
+  // Счётчик keydown (для диагностики повторной доставки события на CI).
+  await window.evaluate(() => {
+    const w = window;
+    w.__heTabKeydowns = 0;
+    w.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Tab' && (e.ctrlKey || e.metaKey)) w.__heTabKeydowns += 1;
+      },
+      true,
+    );
+  });
   await window.keyboard.down('Control');
   await window.keyboard.press('Tab');
   await window
     .waitForFunction(() => Boolean(document.querySelector('.d-switcher')), null, { timeout: 5000 })
     .catch(() => {});
   await window.waitForTimeout(300);
-  const switcherOpen = await window.evaluate(() => ({
-    open: Boolean(document.querySelector('.d-switcher')),
-    cards: document.querySelectorAll('.d-switcher-card').length,
-    activeName: document.querySelector('.d-switcher-card.is-active .d-switcher-name')?.textContent || '',
-  }));
+  const switcherOpen = await window.evaluate(() => {
+    let ws = null;
+    try {
+      ws = JSON.parse(localStorage.getItem('he_desktop_workspace_v1') || 'null');
+    } catch {
+      ws = null;
+    }
+    const tabIds = ws && ws.panes && ws.panes.p1 ? ws.panes.p1.tabIds : [];
+    return {
+      open: Boolean(document.querySelector('.d-switcher')),
+      cards: document.querySelectorAll('.d-switcher-card').length,
+      activeName: document.querySelector('.d-switcher-card.is-active .d-switcher-name')?.textContent || '',
+      activeCardIndex: Array.from(document.querySelectorAll('.d-switcher-card')).findIndex((el) =>
+        el.classList.contains('is-active'),
+      ),
+      tabKeydowns: Number(window.__heTabKeydowns || 0),
+      p1: tabIds,
+      p1Routes: tabIds.map((id) => (ws && ws.tabs && ws.tabs[id] ? ws.tabs[id].route.tab : '?')),
+      p1Active: ws && ws.panes && ws.panes.p1 ? ws.panes.p1.activeTabId : null,
+      activePane: ws ? ws.activePane : null,
+    };
+  });
   await window.keyboard.up('Control');
   await window.waitForTimeout(700);
   const switcherAfter = await window.evaluate(() => ({
@@ -2307,6 +2340,32 @@ try {
     rmSync(workDir, { recursive: true, force: true });
   } catch {
     /* ignore */
+  }
+}
+
+if (smokeOutDir) {
+  try {
+    const summaryPath = join(smokeOutDir, 'smoke-summary.json');
+    writeFileSync(
+      summaryPath,
+      JSON.stringify(
+        {
+          ok: failures.length === 0,
+          runId,
+          failures,
+          consoleErrors: consoleErrors.slice(0, 50),
+          pageErrors: pageErrors.slice(0, 50),
+          screenshot: screenshotPath,
+          finishedAt: new Date().toISOString(),
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    );
+    console.log(`[windows-desktop-smoke] summary: ${summaryPath}`);
+  } catch (error) {
+    console.error('[windows-desktop-smoke] не удалось записать smoke-summary.json:', error);
   }
 }
 

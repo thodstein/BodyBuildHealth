@@ -362,6 +362,57 @@ function buildDiagnosticsBundle(dir, meta = {}, fsModule) {
   }
 }
 
+const MAX_CRASH_DUMPS = 20;
+const MAX_CRASH_SCAN_DEPTH = 2;
+const MAX_CRASH_NAME_LENGTH = 160;
+
+/**
+ * D-18: список локальных crash-дампов в каталоге (userData/crashes, включая
+ * вложенные папки Crashpad) для показа в диагностическом бандле. Возвращает
+ * `{ file, size, modifiedAt }` от свежих к старым; ошибки/отсутствие → [].
+ */
+function listCrashDumps(dir, fsModule) {
+  try {
+    const fsm = resolveFs(fsModule);
+    if (typeof dir !== 'string' || dir.length === 0) return [];
+    const collected = [];
+    const walk = (currentDir, prefix, depth) => {
+      let entries;
+      try {
+        entries = fsm.readdirSync(currentDir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      if (!Array.isArray(entries)) return;
+      for (const entry of entries) {
+        if (!entry || typeof entry.name !== 'string') continue;
+        const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (entry.isDirectory && entry.isDirectory()) {
+          if (depth < MAX_CRASH_SCAN_DEPTH) walk(nodePath.join(currentDir, entry.name), relative, depth + 1);
+          continue;
+        }
+        if (entry.isFile && !entry.isFile()) continue;
+        try {
+          const stat = fsm.statSync(nodePath.join(currentDir, entry.name));
+          if (!stat || !stat.isFile()) continue;
+          collected.push({
+            file: relative.slice(0, MAX_CRASH_NAME_LENGTH),
+            size: Number.isFinite(stat.size) ? stat.size : 0,
+            modifiedAt: Number.isFinite(stat.mtimeMs) ? Math.floor(stat.mtimeMs) : 0,
+          });
+        } catch {
+          /* файл мог исчезнуть между readdir и stat */
+        }
+      }
+    };
+    walk(dir, '', 0);
+    collected.sort((left, right) => right.modifiedAt - left.modifiedAt || (left.file < right.file ? -1 : 1));
+    return collected.slice(0, MAX_CRASH_DUMPS);
+  } catch {
+    return [];
+  }
+}
+
 module.exports = {
   MAX_LOG_BYTES,
   MAX_LOG_FILES,
@@ -370,4 +421,5 @@ module.exports = {
   listDiagnosticFiles,
   readDiagnosticTail,
   buildDiagnosticsBundle,
+  listCrashDumps,
 };

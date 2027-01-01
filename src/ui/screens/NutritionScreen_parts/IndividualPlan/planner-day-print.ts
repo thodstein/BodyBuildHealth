@@ -6,8 +6,9 @@
  */
 import type { DailyDietReport } from '../../../../engines/product-usefulness-v2.engine';
 import { displayAmount, type WeightMode } from './planner-weight-mode';
-import { isCapacitorNative } from '../../../../core/app-platform';
+import { isCapacitorNative, isDesktopApp } from '../../../../core/app-platform';
 import { saveTextFile, shareText } from '../../../../core/native-bridge';
+import { desktopPrintHtml, desktopSaveTextFile } from '../../../../core/desktop-bridge';
 
 const esc = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -95,6 +96,12 @@ ${mood}
  * Теперь честный `boolean`.
  */
 export function printDayReport(html: string): boolean {
+  // Windows desktop: системный диалог печати Electron (desktopPrintHtml),
+  // а не window.open (popup-окна в оболочке не печатают).
+  if (isDesktopApp()) {
+    void desktopPrintHtml(html).catch(() => {});
+    return true;
+  }
   if (isCapacitorNative()) {
     void saveTextFile('plan-report.html', html);
     return true;
@@ -202,6 +209,11 @@ ${notesHtml}
 
 /** Скачивание HTML-файла через Blob (jsdom-safe). */
 export function downloadCoachExport(html: string, filename: string): boolean {
+  // Windows desktop: системный диалог сохранения Electron (desktopSaveTextFile).
+  if (isDesktopApp()) {
+    void desktopSaveTextFile(filename, html).catch(() => {});
+    return true;
+  }
   if (isCapacitorNative()) {
     void saveTextFile(filename, html);
     return true;
@@ -266,8 +278,17 @@ function copyTextFallback(text: string): boolean {
   } catch { return false; }
 }
 
-/** Печать HTML: native — HTML-файл в Documents + Share, иначе print-окно. */
+/** Печать HTML: native — HTML-файл в Documents + Share, desktop — диалог печати Electron, иначе print-окно. */
 export async function printPlanHtml(title: string, html: string): Promise<boolean> {
+  // Windows desktop: реальный результат диалога печати Electron (не оптимистичный true).
+  if (isDesktopApp()) {
+    try {
+      const res = await desktopPrintHtml(html);
+      return res.printed === true;
+    } catch {
+      return false;
+    }
+  }
   if (isCapacitorNative()) {
     try { return await saveTextFile(`${title}.html`, html); } catch { return false; }
   }
@@ -276,8 +297,16 @@ export async function printPlanHtml(title: string, html: string): Promise<boolea
   return printDayReport(html);
 }
 
-/** Файл тренеру: native — Documents + Share, иначе скачивание Blob. */
+/** Файл тренеру: native — Documents + Share, desktop — диалог Electron, иначе скачивание Blob. */
 export async function downloadCoachFile(html: string, filename: string): Promise<boolean> {
+  if (isDesktopApp()) {
+    try {
+      const res = await desktopSaveTextFile(filename, html);
+      return res.saved === true;
+    } catch {
+      return false;
+    }
+  }
   if (isCapacitorNative()) {
     try { return await saveTextFile(filename, html); } catch { return false; }
   }
@@ -426,6 +455,10 @@ ${sorted.length === 0 ? '<p style="font-size:12px;color:#888">Нет приём�
 }
 /** FIX B24: честный `boolean` (см. printDayReport). */
 export function printMealTimeline(html: string): boolean {
+  if (isDesktopApp()) {
+    void desktopPrintHtml(html).catch(() => {});
+    return true;
+  }
   if (isCapacitorNative()) {
     void saveTextFile('meal-timeline.html', html);
     return true;

@@ -1,6 +1,8 @@
 import type { UserContext, LabPoint, CourseEntry } from '../core/types';
 import { labValueLabelHtml } from '../core/lab-value-label';
 import { localIsoDate } from '../core/local-date';
+import { isDesktopApp } from '../core/app-platform';
+import { desktopPrintHtml } from '../core/desktop-bridge';
 
 export interface WeeklyReportData {
   ctx: UserContext;
@@ -79,12 +81,19 @@ export function generateWeeklyReportHTML(data: WeeklyReportData): string {
 }
 
 export function triggerPrintReport(html: string, filename: string): void {
+  const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${filename}</title></head><body>${html}</body></html>`;
+  // Windows desktop: системный диалог печати Electron (desktopPrintHtml) вместо
+  // скрытого iframe + print() (в оболочке печать iframe не открывает диалог).
+  if (isDesktopApp()) {
+    void desktopPrintHtml(fullHtml).catch(() => {});
+    return;
+  }
   const iframe = document.createElement('iframe');
   iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
   document.body.appendChild(iframe);
   const doc = iframe.contentWindow?.document;
   if (doc) {
-    doc.open(); doc.write(`<html><head><title>${filename}</title></head><body>${html}</body></html>`); doc.close();
+    doc.open(); doc.write(fullHtml); doc.close();
     setTimeout(() => { iframe.contentWindow?.print(); setTimeout(() => iframe.remove(), 1000); }, 250);
   }
 }

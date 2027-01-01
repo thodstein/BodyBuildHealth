@@ -27,6 +27,7 @@ import {
   shareOutcomeLabel,
   type ApkShareOutcome,
 } from '../../core/apk-share';
+import { Icon, type IconName } from '../kit';
 import { colors, withAlpha } from './ProfileScreen_v2/ui';
 import { formatProfileDate, pick, tr, useLocale } from './ProfileScreen_v2/profile-i18n';
 import { aggregateShoppingList } from './NutritionScreen_parts/diary/shopping-list';
@@ -50,6 +51,7 @@ import {
   deleteShoppingList,
   deleteShoppingTemplate,
   exportShoppingListCsv,
+  exportShoppingListJson,
   exportShoppingListMarkdown,
   exportShoppingListText,
   formatShoppingMoney,
@@ -58,10 +60,13 @@ import {
   getBuiltInShoppingTemplates,
   groupShoppingItems,
   importShoppingItems,
+  importShoppingListJson,
+  mergeCompatibleShoppingItems,
   moveShoppingItem,
   moveShoppingItemToCategory,
   moveShoppingItemToList,
   parseShoppingImport,
+  parseShoppingListJson,
   parseShoppingLine,
   qtyStepForUnit,
   readShoppingStore,
@@ -89,7 +94,7 @@ import {
 } from '../../engines/shopping-list.engine';
 
 type Panel = 'templates' | 'history' | 'export' | 'import' | null;
-type ExportFormat = 'text' | 'md' | 'csv';
+type ExportFormat = 'text' | 'md' | 'csv' | 'json';
 
 const LOCAL_EN: Record<string, string> = {
   Отмена: 'Cancel',
@@ -109,23 +114,23 @@ const BUILTIN_TEMPLATES_EN: Record<string, string> = {
 };
 
 const CARD: React.CSSProperties = {
-  background: 'var(--surface-1, #12161d)',
-  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-1)',
+  border: '1px solid var(--rule)',
+  borderRadius: 'var(--radius-m)',
   padding: 14,
   boxSizing: 'border-box',
-  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
+  boxShadow: 'var(--elev-1)',
 };
 
 const INPUT: React.CSSProperties = {
   width: '100%',
   minHeight: 44,
-  borderRadius: 'var(--ath-radius-sm, 10px)',
+  borderRadius: 'var(--radius-s)',
   padding: '10px 12px',
   fontSize: 16,
-  color: 'var(--text, #f8fafc)',
-  background: 'var(--surface-2, #181d26)',
-  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  color: 'var(--ink)',
+  background: 'var(--surface-2)',
+  border: '1px solid var(--rule)',
   outline: 'none',
   boxSizing: 'border-box',
 };
@@ -135,11 +140,11 @@ const SHEET: React.CSSProperties = {
   maxWidth: 560,
   maxHeight: '86dvh',
   overflowY: 'auto',
-  background: 'var(--surface-1, #12161d)',
-  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-  borderRadius: 'var(--ath-radius-lg, 18px) var(--ath-radius-lg, 18px) 0 0',
+  background: 'var(--surface-1)',
+  border: '1px solid var(--rule)',
+  borderRadius: 'var(--radius-l) var(--radius-l) 0 0',
   padding: '16px 14px calc(env(safe-area-inset-bottom, 0px) + 20px)',
-  boxShadow: '0 -12px 40px rgba(0,0,0,0.5)',
+  boxShadow: 'var(--elev-2)',
   boxSizing: 'border-box',
 };
 
@@ -147,9 +152,9 @@ function btn(tone: 'primary' | 'ghost' | 'danger' | 'accentSoft'): React.CSSProp
   return {
     minHeight: 44,
     padding: '8px 12px',
-    borderRadius: 12,
+    borderRadius: 999,
     fontSize: 12.5,
-    fontWeight: 800,
+    fontWeight: 700,
     cursor: 'pointer',
     display: 'inline-flex',
     alignItems: 'center',
@@ -160,44 +165,42 @@ function btn(tone: 'primary' | 'ghost' | 'danger' | 'accentSoft'): React.CSSProp
       tone === 'primary'
         ? '1px solid transparent'
         : tone === 'danger'
-          ? '1px solid rgba(239,68,68,0.4)'
+          ? '1px solid var(--danger)'
           : tone === 'accentSoft'
-            ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
-            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            ? '1px solid var(--accent-line)'
+            : '1px solid var(--rule)',
     color:
       tone === 'primary'
-        ? 'var(--accent-contrast, #06281c)'
+        ? 'var(--accent-contrast)'
         : tone === 'danger'
-          ? 'var(--danger, #fca5a5)'
+          ? 'var(--ink)'
           : tone === 'accentSoft'
-            ? 'var(--accent, #00e68a)'
-            : 'var(--text-dim, rgba(248,250,252,0.68))',
+            ? 'var(--ink)'
+            : 'var(--ink-dim)',
     background:
       tone === 'primary'
-        ? 'var(--accent, #00e68a)'
+        ? 'var(--accent)'
         : tone === 'danger'
-          ? 'var(--danger-soft, rgba(239,68,68,0.14))'
+          ? 'var(--danger-soft)'
           : tone === 'accentSoft'
-            ? 'var(--accent-soft, rgba(0,230,138,0.14))'
-            : 'var(--surface-2, #181d26)',
+            ? 'var(--accent-soft)'
+            : 'var(--surface-2)',
   };
 }
 
 function chip(active: boolean): React.CSSProperties {
   return {
     minHeight: 44,
-    padding: '6px 11px',
-    borderRadius: 12,
+    padding: '6px 12px',
+    borderRadius: 999,
     fontSize: 11.5,
     fontWeight: 700,
     cursor: 'pointer',
     whiteSpace: 'nowrap',
     flexShrink: 0,
-    border: active
-      ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
-      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-    color: active ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
-    background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+    border: active ? '1px solid var(--accent-line)' : '1px solid var(--rule)',
+    color: active ? 'var(--ink)' : 'var(--ink-dim)',
+    background: active ? 'var(--accent-soft)' : 'var(--surface-2)',
   };
 }
 
@@ -206,9 +209,9 @@ const STEP_BTN: React.CSSProperties = {
   minHeight: 44,
   padding: 0,
   borderRadius: 12,
-  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-  background: 'var(--surface-2, #181d26)',
-  color: 'var(--text, #f8fafc)',
+  border: '1px solid var(--rule)',
+  background: 'var(--surface-2)',
+  color: 'var(--ink)',
   fontSize: 17,
   fontWeight: 800,
   cursor: 'pointer',
@@ -225,11 +228,51 @@ const PILL: React.CSSProperties = {
   borderRadius: 10,
   fontSize: 11.5,
   fontWeight: 700,
-  color: 'var(--text-dim, rgba(248,250,252,0.68))',
-  background: 'var(--surface-2, #181d26)',
-  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  color: 'var(--ink-dim)',
+  background: 'var(--surface-2)',
+  border: '1px solid var(--rule)',
   fontVariantNumeric: 'tabular-nums',
 };
+
+/** Штриховые иконки категорий (kit Icon) вместо эмодзи-глифов в UI. */
+const SHOP_CAT_ICON: Record<ShoppingCategory, IconName> = {
+  produce: 'leaf',
+  meat_fish: 'utensils',
+  dairy: 'droplet',
+  grains: 'bowl',
+  bakery: 'flame',
+  frozen: 'wind',
+  drinks: 'droplet',
+  household: 'flask',
+  pharmacy: 'pill',
+  other: 'inbox',
+};
+
+/**
+ * Экспортный текст без эмодзи (W2d): движок списка покупок добавляет значок
+ * корзины в заголовок, иконки категорий и звезду к важным — на границе панели снимаем их,
+ * не меняя движок и не трогая пользовательские названия товаров.
+ * Работает только со структурными позициями строк (заголовок/категория/маркер).
+ */
+function stripShoppingExportEmoji(text: string): string {
+  const cartGlyph = '\u{1F6D2}';
+  const starGlyph = '\u2B50';
+  return text
+    .split('\n')
+    .map((line) => {
+      let out = line.replace(new RegExp(`^(#+ )?${cartGlyph} `, 'u'), (_m, hash: string | undefined) => hash ?? '');
+      for (const icon of Object.values(SHOPPING_CATEGORY_ICONS)) {
+        const hashPrefix = out.startsWith('## ') ? '## ' : out.startsWith('# ') ? '# ' : '';
+        const rest = hashPrefix ? out.slice(hashPrefix.length) : out;
+        if (rest.startsWith(`${icon} `)) {
+          out = `${hashPrefix}${rest.slice(icon.length + 1)}`;
+          break;
+        }
+      }
+      return out.replace(new RegExp(` \u00B7 ${starGlyph}\uFE0F?$`, 'u'), '');
+    })
+    .join('\n');
+}
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
@@ -359,15 +402,48 @@ export const ShoppingListPanel: React.FC = () => {
     () => groupShoppingItems(list, { search, filter, hideChecked, sort }),
     [list, search, filter, hideChecked, sort],
   );
+  const sectionOverview = useMemo(
+    () =>
+      groupShoppingItems(list).map((group) => ({
+        category: group.category,
+        label: categoryLabel(group.category, locale),
+        total: group.totalCount,
+        open: group.openCount,
+      })),
+    [list, locale],
+  );
   const builtinTemplates = useMemo(() => getBuiltInShoppingTemplates(), []);
-  const importPreview = useMemo(() => parseShoppingImport(importText), [importText]);
+  const jsonImportMode = useMemo(() => importText.trim().startsWith('{'), [importText]);
+  const jsonImportPreview = useMemo(
+    () => (jsonImportMode ? parseShoppingListJson(importText) : null),
+    [jsonImportMode, importText],
+  );
+  const importPreview = useMemo(() => {
+    if (jsonImportMode) {
+      if (jsonImportPreview && jsonImportPreview.ok) {
+        return { items: jsonImportPreview.list.items, skipped: jsonImportPreview.list.skipped };
+      }
+      return { items: [], skipped: 0 };
+    }
+    return parseShoppingImport(importText);
+  }, [jsonImportMode, jsonImportPreview, importText]);
+  const canApplyImport = jsonImportMode
+    ? Boolean(
+        jsonImportPreview &&
+        jsonImportPreview.ok &&
+        (jsonImportPreview.list.items.length > 0 || importMode === 'replace'),
+      )
+    : importPreview.items.length > 0;
 
   const exportText = useMemo(() => {
     if (panel !== 'export') return '';
     if (exportFormat === 'md')
-      return exportShoppingListMarkdown(list, { includeChecked: exportIncludeChecked, locale });
+      return stripShoppingExportEmoji(
+        exportShoppingListMarkdown(list, { includeChecked: exportIncludeChecked, locale }),
+      );
     if (exportFormat === 'csv') return exportShoppingListCsv(list, { includeChecked: exportIncludeChecked });
-    return exportShoppingListText(list, { includeChecked: exportIncludeChecked, locale });
+    if (exportFormat === 'json') return exportShoppingListJson(list, { includeChecked: exportIncludeChecked });
+    return stripShoppingExportEmoji(exportShoppingListText(list, { includeChecked: exportIncludeChecked, locale }));
   }, [panel, exportFormat, exportIncludeChecked, list, locale]);
 
   const applyResult = useCallback(
@@ -664,8 +740,13 @@ export const ShoppingListPanel: React.FC = () => {
       if (exportFormat === 'csv') {
         outcome = await saveCsvApk(`${base}-${stamp}.csv`, exportText);
       } else {
-        const ext = exportFormat === 'md' ? 'md' : 'txt';
-        const mime = exportFormat === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
+        const ext = exportFormat === 'md' ? 'md' : exportFormat === 'json' ? 'json' : 'txt';
+        const mime =
+          exportFormat === 'md'
+            ? 'text/markdown;charset=utf-8'
+            : exportFormat === 'json'
+              ? 'application/json;charset=utf-8'
+              : 'text/plain;charset=utf-8';
         outcome = await saveTextFileApk(`${base}-${stamp}.${ext}`, exportText, mime);
       }
       setExportStatus(shareOutcomeLabel(outcome, locale));
@@ -676,14 +757,22 @@ export const ShoppingListPanel: React.FC = () => {
 
   // ── Импорт ──
   const handleImportApply = () => {
-    if (importPreview.items.length === 0) return;
-    const res = importShoppingItems(list.id, importPreview.items, {
-      storage,
-      now: Date.now(),
-      mode: importMode,
-      mergeDuplicate: true,
-    });
-    const skippedTotal = (res.skipped ?? 0) + importPreview.skipped;
+    if (!canApplyImport) return;
+    const isJson = jsonImportMode;
+    const res = isJson
+      ? importShoppingListJson(list.id, importText, {
+          storage,
+          now: Date.now(),
+          mode: importMode,
+          mergeDuplicate: true,
+        })
+      : importShoppingItems(list.id, importPreview.items, {
+          storage,
+          now: Date.now(),
+          mode: importMode,
+          mergeDuplicate: true,
+        });
+    const skippedTotal = isJson ? (res.skipped ?? 0) : (res.skipped ?? 0) + importPreview.skipped;
     if (res.ok) {
       setStore(res.store);
       setNotice(
@@ -694,6 +783,21 @@ export const ShoppingListPanel: React.FC = () => {
       );
       setImportText('');
       setPanel(null);
+    } else {
+      setNotice(errorLabel(res.error, L));
+    }
+  };
+
+  const handleMergeDuplicates = () => {
+    const res = mergeCompatibleShoppingItems(list.id, { storage, now: Date.now() });
+    if (res.ok) {
+      setStore(res.store);
+      const mergedCount = res.removed ?? 0;
+      setNotice(
+        mergedCount > 0
+          ? L(`Объединено строк: ${mergedCount}.`, `Merged rows: ${mergedCount}.`)
+          : L('Объединять нечего — дубли не найдены.', 'Nothing to merge — no duplicates found.'),
+      );
     } else {
       setNotice(errorLabel(res.error, L));
     }
@@ -756,7 +860,7 @@ export const ShoppingListPanel: React.FC = () => {
         style={{
           borderRadius: 14,
           padding: 10,
-          background: item.checked ? 'var(--surface-1, #12161d)' : 'var(--surface-2, #181d26)',
+          background: item.checked ? 'var(--surface-1)' : 'var(--surface-2)',
           border: `1px solid ${colors.border}`,
           boxSizing: 'border-box',
         }}
@@ -771,10 +875,8 @@ export const ShoppingListPanel: React.FC = () => {
             style={{
               ...STEP_BTN,
               flexShrink: 0,
-              border: item.checked
-                ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
-                : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
-              background: item.checked ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+              border: item.checked ? '1px solid var(--accent-line)' : '1px solid var(--rule-strong)',
+              background: item.checked ? 'var(--accent-soft)' : 'var(--surface-2)',
               color: colors.primary,
             }}
           >
@@ -923,7 +1025,7 @@ export const ShoppingListPanel: React.FC = () => {
                 onClick={() => setPriceEditId(null)}
                 style={{ ...btn('ghost'), fontSize: 11.5, minWidth: 44 }}
               >
-                ✕
+                <Icon name="x" size={16} />
               </button>
             </div>
           ) : (
@@ -969,7 +1071,7 @@ export const ShoppingListPanel: React.FC = () => {
                 onClick={() => setNoteEditId(null)}
                 style={{ ...btn('ghost'), fontSize: 11.5, minWidth: 44 }}
               >
-                ✕
+                <Icon name="x" size={16} />
               </button>
             </div>
           ) : (
@@ -1019,7 +1121,7 @@ export const ShoppingListPanel: React.FC = () => {
                     onClick={() => moveCategory(item.id, cat)}
                     style={chip(item.category === cat)}
                   >
-                    {SHOPPING_CATEGORY_ICONS[cat]} {categoryLabel(cat, locale)}
+                    <Icon name={SHOP_CAT_ICON[cat]} size={13} /> {categoryLabel(cat, locale)}
                   </button>
                 ))}
               </div>
@@ -1057,7 +1159,6 @@ export const ShoppingListPanel: React.FC = () => {
                       onClick={() => moveToList(item.id, target.id)}
                       style={chip(false)}
                     >
-                      {target.icon ? `${target.icon} ` : ''}
                       {target.name}
                     </button>
                   ))}
@@ -1090,7 +1191,7 @@ export const ShoppingListPanel: React.FC = () => {
   return (
     <div
       data-shopping="root"
-      className="ath-scope"
+      className="ath-scope w2d-shop"
       style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 12 }}
     >
       {notice && (
@@ -1115,22 +1216,19 @@ export const ShoppingListPanel: React.FC = () => {
             onClick={() => setNotice('')}
             style={{ ...btn('ghost'), minWidth: 44, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="x" size={16} />
           </button>
         </div>
       )}
 
       {/* Сводка */}
-      <div style={CARD} data-shopping="summary">
+      <div className="w2d-card w2d-shop__summary" style={CARD} data-shopping="summary">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span aria-hidden="true" style={{ display: 'inline-flex', color: colors.primary }}>
             <NativeIcon name="cart" size={18} />
           </span>
           <div style={{ flex: 1, minWidth: 120 }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: colors.text }}>
-              {list.icon ? `${list.icon} ` : ''}
-              {list.name}
-            </div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: colors.text }}>{list.name}</div>
             <div
               data-shopping="progress-label"
               style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}
@@ -1160,7 +1258,7 @@ export const ShoppingListPanel: React.FC = () => {
           style={{
             height: 8,
             borderRadius: 8,
-            background: 'var(--surface-3, #202733)',
+            background: 'var(--surface-3)',
             overflow: 'hidden',
             marginTop: 10,
           }}
@@ -1190,10 +1288,33 @@ export const ShoppingListPanel: React.FC = () => {
             </span>
           )}
         </div>
+        {sectionOverview.length > 0 && (
+          <div
+            data-shopping="sections"
+            style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
+            aria-label={L('Секции списка', 'List sections')}
+          >
+            {sectionOverview.map((section) => (
+              <span
+                key={section.category}
+                data-shopping="section-chip"
+                data-category={section.category}
+                style={{ ...PILL, gap: 6 }}
+              >
+                <Icon name={SHOP_CAT_ICON[section.category]} size={12} /> {section.label} · {section.open}/
+                {section.total}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Переключатель списков */}
-      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }} data-shopping="list-chips">
+      <div
+        className="w2d-shop__chips"
+        style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}
+        data-shopping="list-chips"
+      >
         {activeLists.map((l) => (
           <button
             key={l.id}
@@ -1254,7 +1375,7 @@ export const ShoppingListPanel: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 12,
-                    background: 'var(--surface-2, #181d26)',
+                    background: 'var(--surface-2)',
                     border: `1px solid ${colors.border}`,
                   }}
                 >
@@ -1281,13 +1402,12 @@ export const ShoppingListPanel: React.FC = () => {
                         onClick={() => setRenamingListId(null)}
                         style={{ ...btn('ghost'), fontSize: 11.5, minWidth: 44 }}
                       >
-                        ✕
+                        <Icon name="x" size={16} />
                       </button>
                     </div>
                   ) : (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span style={{ flex: 1, minWidth: 100, fontSize: 13, fontWeight: 700, color: colors.text }}>
-                        {l.icon ? `${l.icon} ` : ''}
                         {l.name}
                         {l.archived ? ` · ${L('архив', 'archived')}` : ''}{' '}
                         <span style={{ color: colors.textSubtle, fontWeight: 500 }}>· {l.items.length}</span>
@@ -1460,7 +1580,7 @@ export const ShoppingListPanel: React.FC = () => {
                 onClick={() => setDraftCategory(cat)}
                 style={chip(draftCategory === cat)}
               >
-                {SHOPPING_CATEGORY_ICONS[cat]} {categoryLabel(cat, locale)}
+                <Icon name={SHOP_CAT_ICON[cat]} size={13} /> {categoryLabel(cat, locale)}
               </button>
             ))}
           </div>
@@ -1468,7 +1588,7 @@ export const ShoppingListPanel: React.FC = () => {
       </div>
 
       {/* Поиск / фильтры / действия */}
-      <div style={CARD} data-shopping="toolbar">
+      <div className="w2d-card" style={CARD} data-shopping="toolbar">
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <input
             data-shopping="search"
@@ -1486,7 +1606,7 @@ export const ShoppingListPanel: React.FC = () => {
               onClick={() => setSearch('')}
               style={{ ...btn('ghost'), fontSize: 11.5, minWidth: 44 }}
             >
-              ✕
+              <Icon name="x" size={16} />
             </button>
           )}
           <button
@@ -1600,6 +1720,16 @@ export const ShoppingListPanel: React.FC = () => {
             >
               {L('Отметить все', 'Check all')}
             </button>
+            {list.items.length > 1 && (
+              <button
+                type="button"
+                data-shopping="merge-duplicates"
+                onClick={handleMergeDuplicates}
+                style={{ ...btn('ghost'), fontSize: 11.5 }}
+              >
+                {L('Объединить одинаковые', 'Merge duplicates')}
+              </button>
+            )}
             <button
               type="button"
               data-shopping="uncheck-all"
@@ -1656,7 +1786,7 @@ export const ShoppingListPanel: React.FC = () => {
       </div>
 
       {/* Список позиций */}
-      <div style={CARD} data-shopping="list">
+      <div className="w2d-card" style={CARD} data-shopping="list">
         {list.items.length === 0 ? (
           <div data-shopping="empty-state" style={{ fontSize: 12.5, color: colors.textSubtle, lineHeight: 1.5 }}>
             {L(
@@ -1670,10 +1800,22 @@ export const ShoppingListPanel: React.FC = () => {
           </div>
         ) : (
           groups.map((group) => (
-            <div key={group.category} data-shopping="group" data-category={group.category} style={{ marginBottom: 12 }}>
+            <div
+              key={group.category}
+              data-shopping="group"
+              data-section={group.category}
+              data-category={group.category}
+              style={{ marginBottom: 12 }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <span aria-hidden="true">{group.icon}</span>
-                <span style={{ fontSize: 12.5, fontWeight: 800, color: colors.text }}>
+                <span className="w2d-shop__cat-icon" aria-hidden="true">
+                  <Icon name={SHOP_CAT_ICON[group.category]} size={14} />
+                </span>
+                <span
+                  data-shopping="section-label"
+                  data-category={group.category}
+                  style={{ fontSize: 12.5, fontWeight: 800, color: colors.text }}
+                >
                   {categoryLabel(group.category, locale)}
                 </span>
                 <span
@@ -1743,7 +1885,7 @@ export const ShoppingListPanel: React.FC = () => {
                 onClick={() => setPanel(null)}
                 style={{ ...btn('ghost'), minWidth: 44, padding: '4px 8px' }}
               >
-                ✕
+                <Icon name="x" size={16} />
               </button>
             </div>
 
@@ -1781,9 +1923,7 @@ export const ShoppingListPanel: React.FC = () => {
                     onClick={() => setTemplateMergeQty((v) => !v)}
                     style={{ ...btn(templateMergeQty ? 'accentSoft' : 'ghost'), marginTop: 8, fontSize: 11.5 }}
                   >
-                    {templateMergeQty
-                      ? L('✓ Суммировать количество при добавлении', '✓ Sum quantities when merging')
-                      : L('Суммировать количество при добавлении', 'Sum quantities when merging')}
+                    {L('Суммировать количество при добавлении', 'Sum quantities when merging')}
                   </button>
                 </div>
 
@@ -1818,7 +1958,7 @@ export const ShoppingListPanel: React.FC = () => {
                             style={{
                               padding: 10,
                               borderRadius: 12,
-                              background: 'var(--surface-2, #181d26)',
+                              background: 'var(--surface-2)',
                               border: `1px solid ${colors.border}`,
                             }}
                           >
@@ -1895,7 +2035,7 @@ export const ShoppingListPanel: React.FC = () => {
                         style={{
                           padding: 10,
                           borderRadius: 12,
-                          background: 'var(--surface-2, #181d26)',
+                          background: 'var(--surface-2)',
                           border: `1px solid ${colors.border}`,
                         }}
                       >
@@ -1993,7 +2133,7 @@ export const ShoppingListPanel: React.FC = () => {
             {panel === 'export' && (
               <>
                 <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
-                  {(['text', 'md', 'csv'] as ExportFormat[]).map((f) => (
+                  {(['text', 'md', 'csv', 'json'] as ExportFormat[]).map((f) => (
                     <button
                       key={f}
                       type="button"
@@ -2006,7 +2146,7 @@ export const ShoppingListPanel: React.FC = () => {
                       }}
                       style={chip(exportFormat === f)}
                     >
-                      {f === 'text' ? L('Текст', 'Text') : f === 'md' ? 'Markdown' : 'CSV'}
+                      {f === 'text' ? L('Текст', 'Text') : f === 'md' ? 'Markdown' : f === 'csv' ? 'CSV' : 'JSON'}
                     </button>
                   ))}
                   <button
@@ -2110,14 +2250,37 @@ export const ShoppingListPanel: React.FC = () => {
                 >
                   {importText.trim() === '' ? (
                     <div style={{ fontSize: 12, color: colors.textSubtle }}>
-                      {L('Вставьте строки — здесь появится предпросмотр.', 'Paste lines — a preview will appear here.')}
+                      {L(
+                        'Вставьте строки или JSON списка — здесь появится предпросмотр.',
+                        'Paste lines or list JSON — a preview will appear here.',
+                      )}
+                    </div>
+                  ) : jsonImportMode && (!jsonImportPreview || !jsonImportPreview.ok) ? (
+                    <div data-shopping="import-json-invalid" style={{ fontSize: 12, color: colors.textSubtle }}>
+                      {L('Не удалось разобрать JSON списка.', 'Could not parse list JSON.')}
                     </div>
                   ) : importPreview.items.length === 0 ? (
                     <div data-shopping="import-skipped" style={{ fontSize: 12, color: colors.textSubtle }}>
-                      {L('Не удалось распознать ни одной позиции.', 'Could not parse any item.')}
+                      {jsonImportMode
+                        ? L(
+                            'JSON-список пуст: в режиме замены он очистит текущий список.',
+                            'The JSON list is empty: replace mode will clear the current list.',
+                          )
+                        : L('Не удалось распознать ни одной позиции.', 'Could not parse any item.')}
                     </div>
                   ) : (
                     <>
+                      {jsonImportMode && jsonImportPreview && jsonImportPreview.ok && (
+                        <div
+                          data-shopping="import-json-info"
+                          style={{ fontSize: 11.5, color: colors.textSubtle, marginBottom: 6 }}
+                        >
+                          {L(
+                            `JSON-список: ${jsonImportPreview.list.name} · позиций: ${jsonImportPreview.list.items.length}`,
+                            `JSON list: ${jsonImportPreview.list.name} · items: ${jsonImportPreview.list.items.length}`,
+                          )}
+                        </div>
+                      )}
                       <div style={{ fontSize: 11.5, color: colors.textSubtle, marginBottom: 6 }}>
                         {L(`Распознано: ${importPreview.items.length}`, `Parsed: ${importPreview.items.length}`)}
                         {importPreview.skipped > 0 && (
@@ -2160,7 +2323,7 @@ export const ShoppingListPanel: React.FC = () => {
                                 fontSize: 10.5,
                                 padding: '2px 6px',
                                 borderRadius: 8,
-                                background: 'var(--surface-2, #181d26)',
+                                background: 'var(--surface-2)',
                                 color: colors.textSubtle,
                                 whiteSpace: 'nowrap',
                               }}
@@ -2177,13 +2340,13 @@ export const ShoppingListPanel: React.FC = () => {
                   <button
                     type="button"
                     data-shopping="import-apply"
-                    disabled={importPreview.items.length === 0}
+                    disabled={!canApplyImport}
                     onClick={handleImportApply}
                     style={{
                       ...btn('primary'),
                       fontSize: 12,
-                      opacity: importPreview.items.length === 0 ? 0.5 : 1,
-                      cursor: importPreview.items.length === 0 ? 'not-allowed' : 'pointer',
+                      opacity: canApplyImport ? 1 : 0.5,
+                      cursor: canApplyImport ? 'pointer' : 'not-allowed',
                     }}
                   >
                     {L('Импортировать', 'Import')}

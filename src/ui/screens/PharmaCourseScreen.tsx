@@ -5,7 +5,7 @@ import { checkDrugInteractions } from '../../engines/interactions-calculator';
 import { db } from '../../core/db';
 import { notifyDataChange } from '../../core/data-link';
 import type { CourseEntry, PharmaSubstance } from '../../core/types';
-import { isNativeApp } from '../../core/app-platform';
+import { isDesktopApp, isNativeApp } from '../../core/app-platform';
 import { NativeIcon, type NativeIconName } from '../native/NativeIcons';
 import { NativeEmptyArt } from '../native/NativeEmpty';
 import { scheduleWeeklyReminders, cancelScheduledReminders } from '../../core/native-bridge';
@@ -182,7 +182,11 @@ export type CourseDraft = {
 const subClassOf = (id: string) => PHARMA_DB[id]?.class ?? '';
 const classColorOf = (cls: string) => CLASS_COLORS[cls] || '#8b5cf6';
 
-/** Напоминания о днях инъекций — ТОЛЬКО APK (недельные повторы через LocalNotifications). */
+/**
+ * Напоминания о днях инъекций — APK (LocalNotifications) и Windows desktop
+ * (планировщик main-процесса); оба канала — еженедельные повторы через
+ * native-bridge (`scheduleWeeklyReminders` → `desktopScheduleRecurringNotification`).
+ */
 export const RemindCard: React.FC = () => {
   const [prefs, setPrefs] = useState<RemindPrefs>(() => loadRemindPrefs());
   const [status, setStatus] = useState<string | null>(null);
@@ -1764,7 +1768,7 @@ export const PharmaCourseScreen: React.FC = () => {
                 </div>
               </div>
               <div className="pc-glass" style={{ padding: '12px' }}>
-                {isNativeApp() && <RemindCard />}
+                {(isNativeApp() || isDesktopApp()) && <RemindCard />}
                 <div
                   style={{
                     fontSize: 12,

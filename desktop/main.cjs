@@ -20,10 +20,12 @@ const {
   Menu,
   Notification,
   Tray,
+  crashReporter,
   dialog,
   globalShortcut,
   ipcMain,
   nativeImage,
+  nativeTheme,
   net,
   powerMonitor,
   powerSaveBlocker,
@@ -36,9 +38,11 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { Readable } = require('node:stream');
+const ipcValidators = require('./ipc-validators.cjs');
 const { nextOccurrence } = require('./schedule.cjs');
 const {
   loadEntries: loadReminderEntries,
@@ -50,12 +54,14 @@ const {
   isReminderLateDue,
   shouldIgnoreDuplicateFire,
   syncReminderTasks,
+  unregisterAllReminderTasks,
   defaultShouldRunTaskScheduler,
+  planRestoreReminderScheduler,
 } = require('./reminder-tasks.cjs');
 const reminderSyncLog = require('./reminder-sync-log.cjs');
 const notificationActions = require('./notification-actions.cjs');
 const windowsShell = require('./windows-shell.cjs');
-const { createDiagnosticsLog, buildDiagnosticsBundle } = require('./diagnostics-log.cjs');
+const { createDiagnosticsLog, buildDiagnosticsBundle, listCrashDumps } = require('./diagnostics-log.cjs');
 const updater = require('./updater.cjs');
 const updateHistory = require('./update-history.cjs');
 const speechCaps = require('./speech-caps.cjs');
@@ -82,6 +88,8 @@ const REMINDER_SYNC_DEBOUNCE_MS = 250;
 const ROLLBACK_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const ROLLBACK_HOLD_FILE = 'update-rollback-hold.json';
 const REMINDER_FAILURE_NOTIFY_THRESHOLD = 3;
+const CONTENT_WINDOW_STATE_FILE = 'content-window-state.json';
+const MAX_PRINT_HTML_BYTES = 20 * 1024 * 1024;
 // Глобальный хоткей Quick Capture (W5-22): регистрируется main-процессом
 // только при включённой настройке quickCaptureHotkey (desktop-settings.json).
 const QUICK_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+Space';
@@ -131,6 +139,26 @@ if (process.platform === 'win32') {
   } catch {
     /* ignore */
   }
+}
+
+// D-18: локальный crashReporter — дампы падений main/renderer/child пишутся в
+// userData/crashes, на сервер ничего не отправляется (uploadToServer:false).
+try {
+  const crashesDir = crashDumpsDir();
+  fs.mkdirSync(crashesDir, { recursive: true });
+  app.setPath('crashDumps', crashesDir);
+} catch {
+  /* каталог дампов недоступен — crashReporter использует путь по умолчанию */
+}
+try {
+  crashReporter.start({
+    productName: APP_NAME,
+    uploadToServer: false,
+    compress: true,
+    globalExtra: { appVersion: app.getVersion() },
+  });
+} catch {
+  /* crashReporter недоступен в урезанной среде — приложение работает без дампов */
 }
 
 protocol.registerSchemesAsPrivileged([
@@ -187,24 +215,20 @@ const MIME_TYPES = {
   '.task': 'application/octet-stream',
 };
 
-// CSP: приложение полностью локальное (app:), сеть только https для API
-// (Supabase, Vercel, GitHub) и ws для realtime. Blob/data нужны для worker'ов
-// OCR/PDF/3D и превью. Inline-скрипты/стили — встроенный boot-watchdog и
-// инлайн-стили React.
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self' app: data: blob: https:",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' app: https://telegram.org",
-  "style-src 'self' 'unsafe-inline' app:",
-  "img-src 'self' app: data: blob: https:",
-  "media-src 'self' app: data: blob: https:",
-  "font-src 'self' app: data:",
-  "connect-src 'self' app: data: blob: https: http: ws: wss:",
-  "worker-src 'self' app: blob: data:",
-  "child-src 'self' app: blob: data:",
-  "frame-src 'self' app: blob: data:",
-  "object-src 'none'",
-  "base-uri 'self'",
-].join('; ');
+// CSP (D-16): приложение локальное (app:); script-src без eval и inline-токенов —
+// хэши инлайн-скриптов index.html (boot-тема/watchdog) подставляются при отдаче
+// документа; connect-src — allowlist фактических хостов renderer'а (Supabase,
+// Vercel food-vision/update-asset, GitHub/ungh/зеркала, OpenFoodFacts, NCBI/FDA,
+// CDN OCR/MediaPipe, OpenAI). style-src 'unsafe-inline' оставлен для инлайн-стилей
+// React. Для JS/CSS/JSON — строгий STATIC_ASSET_CSP (defense-in-depth при прямой
+// навигации на ассет; подгрузку модулей не ограничивает).
+const CONTENT_SECURITY_POLICY = ipcValidators.buildContentSecurityPolicy({
+  inlineScriptHashes: [],
+  connectHosts: ipcValidators.RENDERER_CONNECT_HOSTS,
+  appScheme: APP_SCHEME,
+});
+const STATIC_ASSET_CSP = ipcValidators.STATIC_ASSET_CSP;
+const STATIC_CSP_EXTENSIONS = new Set(['.js', '.mjs', '.css', '.json', '.webmanifest']);
 
 let mainWindow = null;
 // Открытые вторичные окна-контент (W5-52); закрываются при реальном выходе.
@@ -280,11 +304,11 @@ function resolveBundledFile(url) {
 
   try {
     const stat = fs.statSync(candidate);
-    if (stat.isFile()) return { file: candidate, size: stat.size };
+    if (stat.isFile()) return { file: candidate, size: stat.size, mtimeMs: stat.mtimeMs };
     if (stat.isDirectory()) {
       const indexFile = path.join(candidate, 'index.html');
       const indexStat = fs.statSync(indexFile);
-      if (indexStat.isFile()) return { file: indexFile, size: indexStat.size };
+      if (indexStat.isFile()) return { file: indexFile, size: indexStat.size, mtimeMs: indexStat.mtimeMs };
     }
   } catch {
     /* ниже — SPA-фолбэк/404 */
@@ -294,7 +318,7 @@ function resolveBundledFile(url) {
     const indexFile = path.join(root, 'index.html');
     try {
       const stat = fs.statSync(indexFile);
-      if (stat.isFile()) return { file: indexFile, size: stat.size, spa: true };
+      if (stat.isFile()) return { file: indexFile, size: stat.size, mtimeMs: stat.mtimeMs, spa: true };
     } catch {
       /* ignore */
     }
@@ -325,6 +349,17 @@ function parseRange(rangeHeader, size) {
   return { start, end: Math.min(end, size - 1) };
 }
 
+let contentSecurityPolicyCacheKey = '';
+
+/** D-16: CSP документа с SHA-256-хэшами инлайн-скриптов index.html. */
+function contentSecurityPolicyForHtml(html) {
+  return ipcValidators.buildContentSecurityPolicy({
+    inlineScriptHashes: ipcValidators.extractInlineScriptHashes(html),
+    connectHosts: ipcValidators.RENDERER_CONNECT_HOSTS,
+    appScheme: APP_SCHEME,
+  });
+}
+
 async function serveAppProtocol(request) {
   const resolved = resolveBundledFile(request.url);
   if (resolved.error) {
@@ -333,7 +368,7 @@ async function serveAppProtocol(request) {
       headers: { 'content-type': 'text/plain; charset=utf-8' },
     });
   }
-  const { file, size } = resolved;
+  const { file, size, mtimeMs = 0 } = resolved;
   const ext = path.extname(file).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
   const headers = {
@@ -342,7 +377,20 @@ async function serveAppProtocol(request) {
     'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
     'x-content-type-options': 'nosniff',
   };
-  if (ext === '.html') headers['content-security-policy'] = CONTENT_SECURITY_POLICY;
+  if (ext === '.html') {
+    const cacheKey = `${file}:${size}:${mtimeMs}`;
+    if (cacheKey !== contentSecurityPolicyCacheKey) {
+      try {
+        CONTENT_SECURITY_POLICY = contentSecurityPolicyForHtml(fs.readFileSync(file, 'utf8'));
+        contentSecurityPolicyCacheKey = cacheKey;
+      } catch {
+        /* не удалось прочитать документ — остаётся базовая политика без хэшей */
+      }
+    }
+    headers['content-security-policy'] = CONTENT_SECURITY_POLICY;
+  } else if (STATIC_CSP_EXTENSIONS.has(ext)) {
+    headers['content-security-policy'] = STATIC_ASSET_CSP;
+  }
 
   const rangeHeader = request.headers.get('range');
   const range = rangeHeader ? parseRange(rangeHeader, size) : null;
@@ -373,18 +421,11 @@ function cleanText(value, maxLength) {
 }
 
 function safeFileName(name, fallback = 'file.txt') {
-  const raw = String(name || '').replace(/\\/g, '/');
-  const base = path.posix.basename(raw);
-  const cleaned = base
-    .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '_')
-    .replace(/[\s.]+$/g, '')
-    .trim();
-  return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned.slice(0, 160) : fallback;
+  return ipcValidators.safeFileName(name, fallback);
 }
 
 function backupFileName(name) {
-  const safe = safeFileName(name, 'backup.json');
-  return /^[A-Za-z0-9._-]{1,120}$/.test(safe) ? safe : safe.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 120);
+  return ipcValidators.backupFileName(name);
 }
 
 function saveDialogFilters(fileName) {
@@ -511,9 +552,7 @@ function rebuildTrayMenu() {
     {
       label: t('Заблокировать приложение', 'Lock app'),
       click: () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('he:lock-now');
-        }
+        windowsShell.broadcastToWindows(mainWindow, contentWindows, 'he:lock-now');
       },
     },
     {
@@ -606,14 +645,6 @@ function applyQuickCaptureShortcut(enabled) {
   }
 }
 
-/** IPC `he:set-global-shortcut`: регистрирует хоткей и возвращает фактическое состояние. */
-function setQuickCaptureHotkey(enabled) {
-  const want = enabled === true;
-  const next = updateDesktopSettings({ quickCaptureHotkey: want });
-  const actual = next && next.quickCaptureHotkey === true && quickCaptureShortcutRegistered === true;
-  return { ok: want ? actual : actual === false, enabled: actual };
-}
-
 /* ------------------------------------------------------------------ */
 /* Панель задач Windows: thumbar-кнопки и overlay-значок (W5-50)       */
 /* ------------------------------------------------------------------ */
@@ -702,6 +733,15 @@ let diagnosticsLog = null;
 function diagnosticsDir() {
   try {
     return path.join(app.getPath('userData'), 'diagnostics');
+  } catch {
+    return '';
+  }
+}
+
+/** D-18: каталог локальных crash-дампов (userData/crashes). */
+function crashDumpsDir() {
+  try {
+    return path.join(app.getPath('userData'), 'crashes');
   } catch {
     return '';
   }
@@ -879,7 +919,11 @@ async function rollbackKeepNames(dir) {
   return [...keep];
 }
 
-/** Копия предыдущего установщика для отката (та же политика, что у уборки). */
+/**
+ * Копия предыдущего установщика для отката (та же политика, что у уборки).
+ * D-10: кандидат без sidecar с сохранённым SHA-256/подписью не предлагается —
+ * откат без ожидаемого хеша небезопасен.
+ */
 async function scanRollbackInstaller() {
   const dir = updatesDir();
   const all = await listUpdateInstallers(dir);
@@ -889,13 +933,22 @@ async function scanRollbackInstaller() {
     .filter((item) => updater.isNewerVersion(current, item.version) && now - item.mtimeMs <= ROLLBACK_MAX_AGE_MS)
     .sort((a, b) => updater.compareVersions(b.version, a.version));
   for (const item of older) {
+    const installerPath = path.join(dir, item.name);
+    const meta = updater.readInstallerMeta(installerPath);
+    if (!meta) continue;
     try {
       const space = await updater.checkDiskSpace(dir, Math.max(0, item.size) * 2);
       if (!space.ok) continue;
     } catch {
       continue;
     }
-    return { version: item.version, installerName: item.name, path: path.join(dir, item.name), size: item.size };
+    return {
+      version: item.version,
+      installerName: item.name,
+      path: installerPath,
+      size: item.size,
+      meta,
+    };
   }
   return null;
 }
@@ -994,9 +1047,8 @@ function publicUpdateStatus() {
 function sendUpdateStatus() {
   if (!updateStatus) return;
   try {
-    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
-      mainWindow.webContents.send('he:update-status', publicUpdateStatus());
-    }
+    // D-13: статус обновления получают все окна (main + вторичные).
+    windowsShell.broadcastToWindows(mainWindow, contentWindows, 'he:update-status', publicUpdateStatus());
   } catch {
     /* окно закрывается */
   }
@@ -1225,19 +1277,49 @@ async function downloadReleaseUpdate(release) {
   }
   emitUpdateStatus({ phase: 'verifying', percent: 1, checksumVerified: false, signatureStatus: '' });
   const signature = await updater.verifyAuthenticode(dest);
-  if (signature.status === 'invalid') {
+  const publisher = updater.evaluatePublisherPolicy(signature);
+  if (signature.status === 'invalid' || !publisher.allowed) {
     try {
       await fsp.unlink(dest);
     } catch {
       /* файл мог быть уже удалён */
     }
+    diagLog('update-signature-rejected', {
+      latestVersion: release.version,
+      signatureStatus: signature.status,
+      publisher: publisher.publisher,
+      reason: publisher.reason,
+    });
     return updateErrorStatus(
       'signature',
-      'Подпись установщика повреждена или недействительна — установка отклонена',
+      signature.status === 'invalid'
+        ? 'Подпись установщика повреждена или недействительна — установка отклонена'
+        : 'Издатель установщика не входит в список доверенных — установка отклонена',
       release.version,
     );
   }
-  updateInstaller = { path: dest, sha256: result.sha256, version: release.version };
+  updateInstaller = {
+    path: dest,
+    sha256: result.sha256,
+    version: release.version,
+    signatureStatus: signature.status,
+  };
+  // D-10: сохраняем ожидаемые SHA-256/подпись рядом с установщиком — откат
+  // обязан перепроверить их перед запуском сохранённой копии.
+  try {
+    const stat = await fsp.stat(dest);
+    updater.writeInstallerMeta(dest, {
+      installerVersion: release.version,
+      sha256: result.sha256,
+      signature,
+      publisher: publisher.publisher,
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+      verifiedAt: Date.now(),
+    });
+  } catch {
+    /* без sidecar откат на эту копию будет недоступен (безопасный отказ) */
+  }
   emitUpdateStatus({
     phase: 'ready',
     percent: 1,
@@ -1443,7 +1525,14 @@ function installUpdateNow(options = {}) {
 
 async function installUpdateNowInner(options = {}) {
   const restart = options.restart !== false;
-  if (!updateStatus || updateStatus.phase !== 'ready' || !updateInstaller || updateInstaller.version === '') {
+  if (
+    !updateStatus ||
+    updateStatus.phase !== 'ready' ||
+    updateStatus.checksumVerified !== true ||
+    updateStatus.canRestart !== true ||
+    !updateInstaller ||
+    updateInstaller.version === ''
+  ) {
     return { ok: false, error: 'Обновление ещё не готово к установке' };
   }
   try {
@@ -1531,6 +1620,40 @@ async function installRollbackNowInner() {
     return { ok: false, error: 'Установщик предыдущей версии не найден' };
   }
   if (updateDryRun()) return { ok: true, dryRun: true, version: info.version };
+  // D-10: перед spawn отката заново проверяем SHA-256 файла и Authenticode
+  // по сохранённому при загрузке эталону; подменённый установщик отклоняем.
+  const verification = await updater.verifyRollbackInstaller({ filePath: info.path, meta: info.meta });
+  if (!verification.ok) {
+    diagLog('rollback-rejected', {
+      installerName: info.installerName,
+      version: info.version,
+      errorCode: verification.errorCode || 'signature',
+      error: cleanText(verification.error, 400),
+      signatureStatus: verification.signature ? verification.signature.status : '',
+      publisher: verification.publisher ? verification.publisher.publisher : '',
+    });
+    recordUpdateEvent({
+      phase: 'error',
+      fromVersion: app.getVersion(),
+      latestVersion: info.version,
+      errorCode: verification.errorCode === 'checksum' ? 'checksum' : 'signature',
+      signatureStatus: verification.signature ? verification.signature.status : '',
+      installerName: info.installerName,
+      message: cleanText(verification.error, 300),
+    });
+    const ru = (app.getLocale() || '').toLowerCase().startsWith('ru');
+    showNotification(
+      APP_NAME,
+      ru
+        ? 'Установщик отката не прошёл проверку целостности/подписи — откат отменён'
+        : 'Rollback installer failed integrity/signature verification — rollback cancelled',
+    );
+    return {
+      ok: false,
+      error: verification.error || 'Установщик отката не прошёл проверку',
+      errorCode: verification.errorCode || 'signature',
+    };
+  }
   const fromVersion = app.getVersion();
   if (!writeRollbackHold(fromVersion)) {
     return { ok: false, error: 'Не удалось сохранить паузу автообновления для отката' };
@@ -1582,6 +1705,54 @@ async function installRollbackNowInner() {
   }
 }
 
+/**
+ * D-19/D-11: проверка сохранённого установщика с кешем по mtime/size.
+ * Свежий sidecar (SHA-256 + Authenticode) позволяет пропустить повторное
+ * хеширование ~500 МБ и PowerShell при старте; при изменении файла кеш
+ * игнорируется и проверка выполняется заново. Политика издателя применяется
+ * и к кешированной подписи.
+ */
+async function verifyCachedOrFreshInstaller(filePath, expectedSha256, options = {}) {
+  const installerVersion = typeof options.installerVersion === 'string' ? options.installerVersion : '';
+  let stat;
+  try {
+    stat = await fsp.stat(filePath);
+  } catch {
+    return { ok: false, errorCode: 'io' };
+  }
+  if (!stat.isFile() || stat.size <= 0) return { ok: false, errorCode: 'io' };
+  const cached = updater.readInstallerMeta(filePath);
+  if (cached && updater.isInstallerMetaFresh(cached, stat) && updater.verifyChecksum(expectedSha256, cached.sha256)) {
+    const publisher = updater.evaluatePublisherPolicy(cached.signature);
+    if (!publisher.allowed) return { ok: false, errorCode: 'signature', signature: cached.signature, publisher };
+    return { ok: true, sha256: cached.sha256, signature: cached.signature, publisher, cached: true };
+  }
+  let actual;
+  try {
+    actual = await updater.sha256File(filePath);
+  } catch {
+    return { ok: false, errorCode: 'io' };
+  }
+  if (!updater.verifyChecksum(expectedSha256, actual)) return { ok: false, errorCode: 'checksum' };
+  const signature = await updater.verifyAuthenticode(filePath);
+  const publisher = updater.evaluatePublisherPolicy(signature);
+  if (!publisher.allowed) return { ok: false, errorCode: 'signature', signature, publisher };
+  try {
+    updater.writeInstallerMeta(filePath, {
+      installerVersion,
+      sha256: actual,
+      signature,
+      publisher: publisher.publisher,
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+      verifiedAt: Date.now(),
+    });
+  } catch {
+    /* кеш не критичен для запуска */
+  }
+  return { ok: true, sha256: actual, signature, publisher, cached: false };
+}
+
 async function restoreUpdateState() {
   updateStatus = baseUpdateStatus();
   rollbackSkippedVersion = readRollbackHold();
@@ -1611,21 +1782,27 @@ async function restoreUpdateState() {
     /^[a-f0-9]{64}$/i.test(expected);
   if (!newer) {
     // Обновление уже установлено (или версия новее). Если сохранённый
-    // установщик относится к установленной версии и совпал по SHA-256 —
+    // установщик относится к установленной версии и прошёл проверку —
     // пишем событие «installed» в историю и оставляем файл как копию для
     // ручного отката (следующая загрузка обновления уберёт лишние файлы).
     if (latest && updater.compareVersions(app.getVersion(), latest) === 0 && safeInstaller) {
       try {
-        const actual = await updater.sha256File(safePath);
-        if (updater.verifyChecksum(expected, actual)) {
+        const verified = await verifyCachedOrFreshInstaller(safePath, expected, { installerVersion: latest });
+        if (verified.ok) {
           recordUpdateEvent({
             phase: 'installed',
             fromVersion: savedStatus.currentVersion,
             latestVersion: latest,
-            signatureStatus: savedStatus.signatureStatus,
+            signatureStatus: verified.signature.status || savedStatus.signatureStatus,
             installerName: path.basename(safePath),
             bytes: savedStatus.receivedBytes || savedStatus.totalBytes || 0,
           });
+        } else {
+          try {
+            await fsp.unlink(safePath);
+          } catch {
+            /* файл мог быть уже удалён */
+          }
         }
       } catch {
         /* повреждённый файл удалит уборка */
@@ -1645,10 +1822,14 @@ async function restoreUpdateState() {
   const readySaved = (savedStatus.phase === 'ready' || savedStatus.phase === 'installing') && safeInstaller;
   if (readySaved) {
     try {
-      const actual = await updater.sha256File(safePath);
-      if (updater.verifyChecksum(expected, actual)) {
-        updateInstaller = { path: safePath, sha256: actual, version: latest };
-        const signature = await updater.verifyAuthenticode(safePath);
+      const verified = await verifyCachedOrFreshInstaller(safePath, expected, { installerVersion: latest });
+      if (verified.ok) {
+        updateInstaller = {
+          path: safePath,
+          sha256: verified.sha256,
+          version: latest,
+          signatureStatus: verified.signature.status,
+        };
         updateStatus = {
           ...baseUpdateStatus(),
           ...savedStatus,
@@ -1657,19 +1838,27 @@ async function restoreUpdateState() {
           latestVersion: latest,
           percent: 1,
           checksumVerified: true,
-          signatureStatus: signature.status,
-          canRestart: signature.status !== 'invalid',
+          signatureStatus: verified.signature.status,
+          canRestart: true,
           mandatory: true,
         };
-        if (signature.status === 'invalid') {
-          updateInstaller = null;
-          try {
-            await fsp.unlink(safePath);
-          } catch {
-            /* файл мог быть уже удалён */
-          }
-          updateErrorStatus('signature', 'Подпись установщика повреждена или недействительна', latest);
+        return;
+      }
+      if (verified.errorCode === 'signature') {
+        const ru = (app.getLocale() || '').toLowerCase().startsWith('ru');
+        updateInstaller = null;
+        try {
+          await fsp.unlink(safePath);
+        } catch {
+          /* файл мог быть уже удалён */
         }
+        updateErrorStatus(
+          'signature',
+          ru
+            ? 'Подпись установщика повреждена или недействительна либо издатель не доверен'
+            : 'Installer signature is invalid or the publisher is not trusted',
+          latest,
+        );
         return;
       }
     } catch {
@@ -1695,9 +1884,8 @@ function setupUpdateChecks() {
   });
   const notifySystemLock = () => {
     try {
-      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
-        mainWindow.webContents.send('he:system-lock');
-      }
+      // D-13: системная блокировка/сон — во все окна приложения.
+      windowsShell.broadcastToWindows(mainWindow, contentWindows, 'he:system-lock');
     } catch {
       /* ignore */
     }
@@ -2302,6 +2490,37 @@ function handleHeadlessReminderFire(id) {
   return true;
 }
 
+/**
+ * D-17/D-09: снять оставшиеся задачи Планировщика \HealthEngine\Reminder-*,
+ * если напоминаний больше нет, а прошлый статус синхронизации говорит, что
+ * задачи могли остаться (например, после аварийного выхода).
+ */
+async function cleanupStaleReminderTasks() {
+  if (!reminderTaskSchedulerEnabled()) {
+    return { ok: true, skipped: true, expected: 0, registered: 0, missing: [], error: '' };
+  }
+  if (reminderSyncRunning) return null;
+  reminderSyncRunning = true;
+  try {
+    const result = await unregisterAllReminderTasks();
+    const normalized = {
+      ok: result.ok === true,
+      skipped: false,
+      expected: 0,
+      registered: 0,
+      missing: result.ok === true ? [] : ['Reminder-*'],
+      error: result.ok === true ? '' : result.error || 'Reminder task cleanup failed',
+    };
+    applyReminderSyncOutcome(normalized);
+    return normalized;
+  } finally {
+    reminderSyncRunning = false;
+    const waiters = reminderSyncWaiters;
+    reminderSyncWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
+}
+
 function restorePersistedReminders() {
   const entries = loadReminderEntries(remindersStorePath());
   if (entries.length) {
@@ -2349,8 +2568,20 @@ function restorePersistedReminders() {
     }
   }
   remindersRestored = true;
-  // Убираем с диска истёкшие/битые записи, оставляя актуальные; синхронизируем задачи.
-  persistReminders();
+  // D-19: убираем с диска истёкшие/битые записи; при наличии напоминаний
+  // синхронизируем задачи Планировщика. При нуле напоминаний PowerShell на
+  // старте не запускаем — только чистим оставшиеся задачи, если прошлый
+  // статус синхронизации указывает на их наличие (D-17).
+  const restorePlan = planRestoreReminderScheduler({
+    entryCount: collectReminderEntries().length,
+    lastStatus: reminderSyncLog.readStatus(app.getPath('userData')),
+  });
+  if (restorePlan.syncTasks) {
+    persistReminders();
+  } else {
+    saveReminderEntries(remindersStorePath(), collectReminderEntries());
+    if (restorePlan.cleanupStaleTasks) void cleanupStaleReminderTasks();
+  }
   if (pendingReminderFireId !== null) {
     const id = pendingReminderFireId;
     pendingReminderFireId = null;
@@ -2435,14 +2666,12 @@ async function recognizeSpeechWav(payload) {
 function sendDesktopCommand(id) {
   if (typeof id !== 'string' || !DESKTOP_COMMAND_IDS.has(id)) return false;
   try {
-    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
-      mainWindow.webContents.send('he:desktop-command', id);
-      return true;
-    }
+    // D-13: команда оболочки (меню/трей/хоткей) — во все окна приложения.
+    return windowsShell.broadcastToWindows(mainWindow, contentWindows, 'he:desktop-command', id) > 0;
   } catch {
     /* окно закрывается */
+    return false;
   }
-  return false;
 }
 
 function sendDeepLink(launch) {
@@ -2511,7 +2740,10 @@ function appInfo() {
 
 const TITLEBAR_THEMES = new Set(['dark', 'light', 'amoled']);
 let currentTitleBarTheme = 'dark';
-const UI_ZOOM_PERCENTS = new Set([100, 110, 125, 150, 200]);
+// Текущий масштаб интерфейса (he:set-ui-zoom): применяется и к новым
+// вторичным окнам, чтобы у contentWindow был собственный актуальный zoom (D-21).
+let currentUiZoomPercent = 100;
+const UI_ZOOM_PERCENTS = [100, 110, 125, 150, 200];
 
 const FIND_IN_PAGE_ACTIONS = new Set(['clearSelection', 'keepSelection', 'activateSelection']);
 const FIND_IN_PAGE_TEXT_MAX = 200;
@@ -2537,395 +2769,542 @@ function ensureFindInPageForwarding(wc) {
   });
 }
 
-/** Цвета кнопок окна (Window Controls Overlay) под тему приложения. */
-function applyTitleBarTheme(rawTheme) {
-  const theme = String(rawTheme || '').toLowerCase();
-  if (!TITLEBAR_THEMES.has(theme)) return false;
-  currentTitleBarTheme = theme;
+/** Одно окно: overlay-цвета кнопок окна + фон под тему приложения (D-13/D-20). */
+function applyTitleBarThemeToWindow(win, theme) {
+  let applied = false;
   try {
-    if (mainWindow && !mainWindow.isDestroyed() && typeof mainWindow.setTitleBarOverlay === 'function') {
-      mainWindow.setTitleBarOverlay(windowsShell.titleBarOverlayForTheme(theme));
-      updateTaskbarIntegration(mainWindow, updateStatus);
-      return true;
+    if (!windowsShell.isWindowAlive(win)) return false;
+    if (typeof win.setTitleBarOverlay === 'function') {
+      win.setTitleBarOverlay(windowsShell.titleBarOverlayForTheme(theme));
+      applied = true;
+    }
+    if (typeof win.setBackgroundColor === 'function') {
+      win.setBackgroundColor(windowsShell.windowBackgroundForTheme(theme));
     }
   } catch {
     /* старые версии Electron/не-Windows — просто нет overlay */
   }
-  return false;
+  return applied;
 }
 
-/** IPC диагностики принимаем только из окна приложения (app://healthengine.local). */
-function isTrustedIpcSender(event) {
+/** Цвета кнопок окна (Window Controls Overlay) под тему приложения — для всех окон. */
+function applyTitleBarTheme(rawTheme) {
+  const theme = String(rawTheme || '').toLowerCase();
+  if (!TITLEBAR_THEMES.has(theme)) return false;
+  currentTitleBarTheme = theme;
+  let applied = false;
+  for (const win of windowsShell.liveWindows(mainWindow, contentWindows)) {
+    if (applyTitleBarThemeToWindow(win, theme)) applied = true;
+  }
   try {
-    const sender = event && event.sender;
-    if (!sender || (typeof sender.isDestroyed === 'function' && sender.isDestroyed())) return false;
-    let url = '';
-    try {
-      if (event.senderFrame && typeof event.senderFrame.url === 'string') url = event.senderFrame.url;
-    } catch {
-      /* frame мог быть уже уничтожен */
-    }
-    if (!url && typeof sender.getURL === 'function') url = sender.getURL();
-    return isAppOriginUrl(url);
+    updateTaskbarIntegration(mainWindow, updateStatus);
   } catch {
-    return false;
+    /* ignore */
+  }
+  return applied;
+}
+
+/**
+ * D-20: системная тема ОС изменилась (`nativeTheme.on('updated')`). Окнам с
+ * выбранным режимом «Системная» (`data-theme-mode="system"` в renderer'е)
+ * overlay и фон применяются сразу из main-процесса, даже если рендерер скрыт
+ * в трее и ещё не успел обработать prefers-color-scheme.
+ */
+function refreshSystemThemeWindows() {
+  const theme = windowsShell.resolveSystemWindowTheme('system', nativeTheme.shouldUseDarkColors);
+  if (!theme) return;
+  for (const win of windowsShell.liveWindows(mainWindow, contentWindows)) {
+    let pending;
+    try {
+      const wc = win.webContents;
+      if (!wc || (typeof wc.isDestroyed === 'function' && wc.isDestroyed())) continue;
+      pending = wc.executeJavaScript("document.documentElement.getAttribute('data-theme-mode')", true);
+    } catch {
+      continue;
+    }
+    Promise.resolve(pending)
+      .then((mode) => {
+        const resolved = windowsShell.resolveSystemWindowTheme(mode, nativeTheme.shouldUseDarkColors);
+        if (!resolved || !windowsShell.isWindowAlive(win)) return;
+        currentTitleBarTheme = resolved;
+        applyTitleBarThemeToWindow(win, resolved);
+      })
+      .catch(() => {
+        /* окно закрывается/страница не готова */
+      });
   }
 }
 
+/** IPC принимаем только из окна приложения (точный origin app://healthengine.local). */
+function isTrustedIpcSender(event) {
+  return ipcValidators.isTrustedIpcSenderEvent(event, isAppOriginUrl);
+}
+
 function registerIpc() {
+  // Единственное исключение D-15: синхронный he:get-info-sync вызывается
+  // preload'ом в момент загрузки окна, когда senderFrame.url ещё пуст;
+  // канал отдаёт только несекретные сведения о сборке (appInfo).
   ipcMain.on('he:get-info-sync', (event) => {
     event.returnValue = appInfo();
   });
-  ipcMain.handle('he:get-info', () => appInfo());
+  const ipcGate = ipcValidators.createIpcGate({ ipcMain, isTrusted: isTrustedIpcSender });
+  // D-15: handleTrusted — единая обёртка доверенного IPC (точный origin app://).
+  const handleTrusted = ipcGate.handle;
+  handleTrusted('he:get-info', () => appInfo(), null);
 
-  ipcMain.handle('he:save-file', async (event, payload) => {
-    const fileName = safeFileName(payload?.suggestedName);
-    const encoding = payload?.encoding === 'base64' ? 'base64' : 'utf8';
-    if (typeof payload?.data !== 'string') return { saved: false, error: 'Нет данных для сохранения' };
-    if (payload.data.length > MAX_TEXT_BYTES) return { saved: false, error: 'Файл слишком большой' };
-    const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
-    try {
-      const result = await dialog.showSaveDialog(win, {
-        title: 'Сохранить файл',
-        defaultPath: path.join(app.getPath('documents'), fileName),
-        filters: saveDialogFilters(fileName),
-      });
-      if (result.canceled || !result.filePath) return { saved: false, canceled: true };
-      if (encoding === 'base64') {
-        await fsp.writeFile(result.filePath, Buffer.from(payload.data, 'base64'));
-      } else {
-        await fsp.writeFile(result.filePath, payload.data, 'utf8');
+  handleTrusted(
+    'he:save-file',
+    async (event, payload) => {
+      const validated = ipcValidators.validateSaveFilePayload(payload, { maxBytes: MAX_TEXT_BYTES });
+      if (!validated.ok) return { saved: false, error: validated.error };
+      const fileName = validated.fileName;
+      const encoding = validated.encoding;
+      const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+      try {
+        const result = await dialog.showSaveDialog(win, {
+          title: 'Сохранить файл',
+          defaultPath: path.join(app.getPath('documents'), fileName),
+          filters: saveDialogFilters(fileName),
+        });
+        if (result.canceled || !result.filePath) return { saved: false, canceled: true };
+        if (encoding === 'base64') {
+          await fsp.writeFile(result.filePath, Buffer.from(validated.data, 'base64'));
+        } else {
+          await fsp.writeFile(result.filePath, validated.data, 'utf8');
+        }
+        return { saved: true, path: result.filePath };
+      } catch (error) {
+        return { saved: false, error: String(error?.message || error) };
       }
-      return { saved: true, path: result.filePath };
-    } catch (error) {
-      return { saved: false, error: String(error?.message || error) };
-    }
-  });
+    },
+    { saved: false, error: 'forbidden' },
+  );
 
-  ipcMain.handle('he:app-data-write', async (_event, payload) => {
-    if (typeof payload?.text !== 'string') return false;
-    if (payload.text.length > MAX_TEXT_BYTES) return false;
-    try {
-      const dir = path.join(app.getPath('userData'), 'backups');
-      await fsp.mkdir(dir, { recursive: true });
-      await fsp.writeFile(path.join(dir, backupFileName(payload?.name)), payload.text, 'utf8');
+  handleTrusted(
+    'he:app-data-write',
+    async (_event, payload) => {
+      if (typeof payload?.text !== 'string') return false;
+      if (payload.text.length > MAX_TEXT_BYTES) return false;
+      try {
+        const dir = path.join(app.getPath('userData'), 'backups');
+        await fsp.mkdir(dir, { recursive: true });
+        await fsp.writeFile(path.join(dir, backupFileName(payload?.name)), payload.text, 'utf8');
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    false,
+  );
+
+  handleTrusted(
+    'he:app-data-read',
+    async (_event, payload) => {
+      try {
+        const dir = path.join(app.getPath('userData'), 'backups');
+        const text = await fsp.readFile(path.join(dir, backupFileName(payload?.name)), 'utf8');
+        return text;
+      } catch {
+        return null;
+      }
+    },
+    null,
+  );
+
+  handleTrusted(
+    'he:notify',
+    (_event, payload) => {
+      return showNotification(payload?.title, payload?.body);
+    },
+    false,
+  );
+
+  handleTrusted(
+    'he:schedule-notification',
+    (_event, payload) => {
+      return scheduleOneShot(Number(payload?.id), payload?.title, payload?.body, Number(payload?.atMs));
+    },
+    false,
+  );
+
+  handleTrusted(
+    'he:schedule-recurring-notification',
+    (_event, payload) => {
+      return scheduleRecurring(Number(payload?.id), {
+        repeat: payload?.repeat,
+        hour: Number(payload?.hour),
+        minute: Number(payload?.minute),
+        weekday: Number(payload?.weekday),
+        title: payload?.title,
+        body: payload?.body,
+      });
+    },
+    false,
+  );
+
+  handleTrusted(
+    'he:cancel-notifications',
+    (_event, payload) => {
+      const ids = Array.isArray(payload?.ids) ? payload.ids.slice(0, 1000) : [];
+      for (const rawId of ids) {
+        const id = Number(rawId);
+        if (!Number.isInteger(id)) continue;
+        clearScheduled(id);
+        // Снимаем и производное «отложенное» напоминание (Отложить 10 мин).
+        const snoozeId = snoozeIdFor(id);
+        if (snoozeId !== null) clearScheduled(snoozeId);
+      }
+      persistReminders();
       return true;
-    } catch {
-      return false;
-    }
-  });
+    },
+    false,
+  );
 
-  ipcMain.handle('he:app-data-read', async (_event, payload) => {
-    try {
-      const dir = path.join(app.getPath('userData'), 'backups');
-      const text = await fsp.readFile(path.join(dir, backupFileName(payload?.name)), 'utf8');
-      return text;
-    } catch {
-      return null;
-    }
-  });
-
-  ipcMain.handle('he:notify', (_event, payload) => {
-    return showNotification(payload?.title, payload?.body);
-  });
-
-  ipcMain.handle('he:schedule-notification', (_event, payload) => {
-    return scheduleOneShot(Number(payload?.id), payload?.title, payload?.body, Number(payload?.atMs));
-  });
-
-  ipcMain.handle('he:schedule-recurring-notification', (_event, payload) => {
-    return scheduleRecurring(Number(payload?.id), {
-      repeat: payload?.repeat,
-      hour: Number(payload?.hour),
-      minute: Number(payload?.minute),
-      weekday: Number(payload?.weekday),
-      title: payload?.title,
-      body: payload?.body,
-    });
-  });
-
-  ipcMain.handle('he:cancel-notifications', (_event, payload) => {
-    const ids = Array.isArray(payload?.ids) ? payload.ids.slice(0, 1000) : [];
-    for (const rawId of ids) {
-      const id = Number(rawId);
-      if (!Number.isInteger(id)) continue;
-      clearScheduled(id);
-      // Снимаем и производное «отложенное» напоминание (Отложить 10 мин).
-      const snoozeId = snoozeIdFor(id);
-      if (snoozeId !== null) clearScheduled(snoozeId);
-    }
-    persistReminders();
-    return true;
-  });
-
-  ipcMain.handle('he:get-desktop-settings', () => getDesktopSettings());
-  ipcMain.handle('he:set-desktop-settings', (_event, patch) => updateDesktopSettings(patch));
-  // Глобальный хоткей Quick Capture: регистрация в ОС + персистентность
-  // quickCaptureHotkey в desktop-settings.json; ответ — фактическое состояние.
-  ipcMain.handle('he:set-global-shortcut', (_event, enabled) => setQuickCaptureHotkey(enabled === true));
-  ipcMain.handle('he:set-wake-lock', (_event, payload) => setWakeLock(payload?.active === true));
-  ipcMain.handle('he:set-titlebar-theme', (_event, payload) => {
-    const theme = payload && typeof payload === 'object' ? String(payload.theme || '') : '';
-    return applyTitleBarTheme(theme);
-  });
-  // Масштаб интерфейса окна: только 100/110/125/150%, остальное — отказ.
-  ipcMain.handle('he:set-ui-zoom', (event, percent) => {
-    if (typeof percent !== 'number' || !UI_ZOOM_PERCENTS.has(percent)) return { ok: false };
-    try {
-      const sender = event && event.sender;
-      if (!sender || (typeof sender.isDestroyed === 'function' && sender.isDestroyed())) return { ok: false };
-      sender.setZoomFactor(percent / 100);
-      return { ok: true, percent };
-    } catch {
-      return { ok: false };
-    }
-  });
+  handleTrusted('he:get-desktop-settings', () => getDesktopSettings(), null);
+  handleTrusted('he:set-desktop-settings', (_event, patch) => updateDesktopSettings(patch), null);
+  handleTrusted('he:set-wake-lock', (_event, payload) => setWakeLock(payload?.active === true), false);
+  handleTrusted(
+    'he:set-titlebar-theme',
+    (_event, payload) => {
+      const theme = payload && typeof payload === 'object' ? String(payload.theme || '') : '';
+      return applyTitleBarTheme(theme);
+    },
+    false,
+  );
+  // Масштаб интерфейса окна: только 100/110/125/150/200%, остальное — отказ.
+  handleTrusted(
+    'he:set-ui-zoom',
+    (event, percent) => {
+      if (!ipcValidators.isAllowedUiZoom(percent, UI_ZOOM_PERCENTS)) return { ok: false };
+      try {
+        const sender = event && event.sender;
+        if (!sender || (typeof sender.isDestroyed === 'function' && sender.isDestroyed())) return { ok: false };
+        sender.setZoomFactor(percent / 100);
+        currentUiZoomPercent = percent;
+        return { ok: true, percent };
+      } catch {
+        return { ok: false };
+      }
+    },
+    { ok: false },
+  );
 
   // Мультиокно (W5-52): открыть маршрут вкладки в отдельном окне. Только
-  // доверенный renderer (app://), строгий белый список и лимит окон.
-  ipcMain.handle('he:open-new-window', (event, route) => {
-    if (!isTrustedIpcSender(event)) return { ok: false, error: 'forbidden' };
-    const normalized = normalizeContentWindowRoute(route);
-    if (!normalized) return { ok: false, error: 'invalid-route' };
-    for (const win of Array.from(contentWindows)) {
-      if (!win || (typeof win.isDestroyed === 'function' && win.isDestroyed())) contentWindows.delete(win);
-    }
-    if (contentWindows.size >= MAX_CONTENT_WINDOWS) return { ok: false, error: 'limit' };
-    try {
-      const win = openContentWindow(normalized);
-      return win ? { ok: true } : { ok: false, error: 'open-failed' };
-    } catch (error) {
-      return { ok: false, error: String(error?.message || error) };
-    }
-  });
-
-  ipcMain.handle('he:print-html', async (_event, payload) => {
-    const html = typeof payload?.html === 'string' ? payload.html : '';
-    if (!html) return { printed: false, error: 'Нет HTML для печати' };
-    const tmpFile = path.join(
-      app.getPath('temp'),
-      `he-print-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.html`,
-    );
-    try {
-      await fsp.writeFile(tmpFile, html, 'utf8');
-    } catch (error) {
-      return { printed: false, error: String(error?.message || error) };
-    }
-    return new Promise((resolve) => {
-      let printWindow = null;
-      let settled = false;
-      const finish = (result) => {
-        if (settled) return;
-        settled = true;
-        try {
-          if (printWindow && !printWindow.isDestroyed()) printWindow.close();
-        } catch {
-          /* ignore */
-        }
-        fsp.unlink(tmpFile).catch(() => {});
-        resolve(result);
-      };
-      try {
-        printWindow = new BrowserWindow({
-          show: false,
-          width: 900,
-          height: 800,
-          webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
-        });
-        printWindow.webContents.once('did-finish-load', () => {
-          setTimeout(() => {
-            try {
-              printWindow.webContents.print({ silent: false, printBackground: true }, (success, failureReason) => {
-                finish({
-                  printed: Boolean(success),
-                  ...(success ? {} : { canceled: /cancel/i.test(String(failureReason || '')) }),
-                });
-              });
-            } catch (error) {
-              finish({ printed: false, error: String(error?.message || error) });
-            }
-          }, 150);
-        });
-        printWindow.webContents.once('did-fail-load', (_e, code, description) => {
-          finish({ printed: false, error: `${code}: ${description}` });
-        });
-        printWindow
-          .loadFile(tmpFile)
-          .catch((error) => finish({ printed: false, error: String(error?.message || error) }));
-      } catch (error) {
-        finish({ printed: false, error: String(error?.message || error) });
+  // доверенный renderer (app://, проверка в handleTrusted), строгий белый список и лимит окон.
+  handleTrusted(
+    'he:open-new-window',
+    (_event, route) => {
+      const normalized = normalizeContentWindowRoute(route);
+      if (!normalized) return { ok: false, error: 'invalid-route' };
+      for (const win of Array.from(contentWindows)) {
+        if (!win || (typeof win.isDestroyed === 'function' && win.isDestroyed())) contentWindows.delete(win);
       }
-    });
-  });
+      if (contentWindows.size >= MAX_CONTENT_WINDOWS) return { ok: false, error: 'limit' };
+      try {
+        const win = openContentWindow(normalized);
+        return win ? { ok: true } : { ok: false, error: 'open-failed' };
+      } catch (error) {
+        return { ok: false, error: String(error?.message || error) };
+      }
+    },
+    { ok: false, error: 'forbidden' },
+  );
 
-  ipcMain.handle('he:open-external', async (_event, payload) => {
-    const url = typeof payload?.url === 'string' ? payload.url.trim() : '';
-    // https/mailto/tel + системные страницы Windows (ms-settings:speech и т.п.).
-    if (!/^(https?:|mailto:|tel:|ms-settings:[a-z0-9-]+$)/i.test(url)) return false;
-    try {
-      await shell.openExternal(url);
-      return true;
-    } catch {
-      return false;
-    }
-  });
+  handleTrusted(
+    'he:print-html',
+    async (_event, payload) => {
+      const validated = ipcValidators.validatePrintHtmlPayload(payload, { maxBytes: MAX_PRINT_HTML_BYTES });
+      if (!validated.ok) return { printed: false, error: validated.error };
+      const html = validated.html;
+      const tmpFile = path.join(app.getPath('temp'), `he-print-${Date.now()}-${crypto.randomUUID()}.html`);
+      try {
+        await fsp.writeFile(tmpFile, html, 'utf8');
+      } catch (error) {
+        return { printed: false, error: String(error?.message || error) };
+      }
+      return new Promise((resolve) => {
+        let printWindow = null;
+        let settled = false;
+        const finish = (result) => {
+          if (settled) return;
+          settled = true;
+          try {
+            if (printWindow && !printWindow.isDestroyed()) printWindow.close();
+          } catch {
+            /* ignore */
+          }
+          fsp.unlink(tmpFile).catch(() => {});
+          resolve(result);
+        };
+        try {
+          printWindow = new BrowserWindow({
+            show: false,
+            width: 900,
+            height: 800,
+            webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+          });
+          printWindow.webContents.once('did-finish-load', () => {
+            setTimeout(() => {
+              try {
+                printWindow.webContents.print({ silent: false, printBackground: true }, (success, failureReason) => {
+                  finish({
+                    printed: Boolean(success),
+                    ...(success ? {} : { canceled: /cancel/i.test(String(failureReason || '')) }),
+                  });
+                });
+              } catch (error) {
+                finish({ printed: false, error: String(error?.message || error) });
+              }
+            }, 150);
+          });
+          printWindow.webContents.once('did-fail-load', (_e, code, description) => {
+            finish({ printed: false, error: `${code}: ${description}` });
+          });
+          printWindow
+            .loadFile(tmpFile)
+            .catch((error) => finish({ printed: false, error: String(error?.message || error) }));
+        } catch (error) {
+          finish({ printed: false, error: String(error?.message || error) });
+        }
+      });
+    },
+    { printed: false, error: 'forbidden' },
+  );
 
-  ipcMain.handle('he:open-data-folder', async () => {
-    try {
-      const err = await shell.openPath(app.getPath('userData'));
-      return !err;
-    } catch {
-      return false;
-    }
-  });
+  handleTrusted(
+    'he:open-external',
+    async (_event, payload) => {
+      const url = ipcValidators.normalizeExternalUrl(payload?.url);
+      if (!url) return false;
+      try {
+        await shell.openExternal(url);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    false,
+  );
+
+  handleTrusted(
+    'he:open-data-folder',
+    async () => {
+      try {
+        const err = await shell.openPath(app.getPath('userData'));
+        return !err;
+      } catch {
+        return false;
+      }
+    },
+    false,
+  );
 
   // Локальная диагностика (W5-53): текст бандла JSONL-журналов и открытие
   // папки userData/diagnostics в проводнике. Сети нет; только origin приложения.
-  ipcMain.handle('he:diag-bundle', (event) => {
-    if (!isTrustedIpcSender(event)) return { ok: false, error: 'forbidden' };
-    try {
-      const dir = diagnosticsDir();
-      return {
-        ok: true,
-        text: buildDiagnosticsBundle(dir, { appVersion: app.getVersion(), platform: process.platform }),
-        dir,
-      };
-    } catch (error) {
-      return { ok: false, error: String(error?.message || error) };
-    }
-  });
-  ipcMain.handle('he:diag-open-folder', async (event) => {
-    if (!isTrustedIpcSender(event)) return { ok: false, error: 'forbidden' };
-    try {
-      const dir = diagnosticsDir();
-      fs.mkdirSync(dir, { recursive: true });
-      const err = await shell.openPath(dir);
-      return { ok: !err, error: err || '' };
-    } catch (error) {
-      return { ok: false, error: String(error?.message || error) };
-    }
-  });
+  handleTrusted(
+    'he:diag-bundle',
+    () => {
+      try {
+        const dir = diagnosticsDir();
+        return {
+          ok: true,
+          text: buildDiagnosticsBundle(dir, {
+            appVersion: app.getVersion(),
+            platform: process.platform,
+            crashDumps: listCrashDumps(crashDumpsDir()),
+          }),
+          dir,
+        };
+      } catch (error) {
+        return { ok: false, error: String(error?.message || error) };
+      }
+    },
+    { ok: false, error: 'forbidden' },
+  );
+  handleTrusted(
+    'he:diag-open-folder',
+    async () => {
+      try {
+        const dir = diagnosticsDir();
+        fs.mkdirSync(dir, { recursive: true });
+        const err = await shell.openPath(dir);
+        return { ok: !err, error: err || '' };
+      } catch (error) {
+        return { ok: false, error: String(error?.message || error) };
+      }
+    },
+    { ok: false, error: 'forbidden' },
+  );
 
   // Нативный Windows Hello (WinRT UserConsentVerifier, W5-51): доступность и
   // подтверждение личности. Только из окна приложения (app://); PIN и WebAuthn
   // остаются, Hello — дополнительный фактор и не шифрует IndexedDB.
-  ipcMain.handle('he:hello-availability', async (event) => {
-    if (!isTrustedIpcSender(event)) return { status: 'unknown', ok: false };
-    const r = await helloConsent.runHelloAvailability();
-    return { status: r.status, ok: r.ok };
-  });
-  ipcMain.handle('he:hello-verify', async (event, reason) => {
-    if (!isTrustedIpcSender(event)) return { status: 'unknown', ok: false };
-    const r = await helloConsent.runHelloVerify(typeof reason === 'string' ? reason : '');
-    return { status: r.status, ok: r.ok };
+  handleTrusted(
+    'he:hello-availability',
+    async () => {
+      const r = await helloConsent.runHelloAvailability();
+      return { status: r.status, ok: r.ok };
+    },
+    { status: 'unknown', ok: false },
+  );
+  handleTrusted(
+    'he:hello-verify',
+    async (_event, reason) => {
+      const r = await helloConsent.runHelloVerify(typeof reason === 'string' ? reason : '');
+      return { status: r.status, ok: r.ok };
+    },
+    { status: 'unknown', ok: false },
+  );
+
+  handleTrusted('he:get-update-state', () => publicUpdateStatus(), null);
+  handleTrusted('he:get-update-history', () => readPublicUpdateHistory(), []);
+  handleTrusted(
+    'he:check-update',
+    async () => {
+      try {
+        return await runUpdateCheck({ manual: true });
+      } catch (error) {
+        return updateErrorStatus('unknown', String(error?.message || error), updateStatus?.latestVersion || '');
+      }
+    },
+    null,
+  );
+  handleTrusted(
+    'he:install-update',
+    async () => {
+      try {
+        return await installUpdateNow({ restart: true });
+      } catch (error) {
+        return { ok: false, error: String(error?.message || error) };
+      }
+    },
+    { ok: false, error: 'forbidden' },
+  );
+  handleTrusted(
+    'he:get-update-rollback',
+    async () => {
+      try {
+        return await getUpdateRollbackInfo();
+      } catch {
+        return { rollback: null, heldVersion: rollbackSkippedVersion || '' };
+      }
+    },
+    { rollback: null, heldVersion: '' },
+  );
+  handleTrusted(
+    'he:install-rollback',
+    async () => {
+      try {
+        return await installRollbackNow();
+      } catch (error) {
+        return { ok: false, error: String(error?.message || error) };
+      }
+    },
+    { ok: false, error: 'forbidden' },
+  );
+  handleTrusted(
+    'he:get-idle-seconds',
+    () => {
+      try {
+        const value = powerMonitor.getSystemIdleTime();
+        return Number.isFinite(value) && value >= 0 ? value : 0;
+      } catch {
+        return 0;
+      }
+    },
+    0,
+  );
+
+  handleTrusted(
+    'he:consume-deep-link',
+    () => {
+      const launch = pendingDeepLink;
+      pendingDeepLink = null;
+      return launch;
+    },
+    null,
+  );
+
+  handleTrusted('he:get-reminder-task-status', () => readReminderTaskInfo(), null);
+  handleTrusted(
+    'he:sync-reminder-tasks',
+    async () => {
+      try {
+        return await syncReminderTasksNow();
+      } catch {
+        return readReminderTaskInfo();
+      }
+    },
+    null,
+  );
+
+  handleTrusted(
+    'he:speech-caps',
+    async () => {
+      const caps = await getSpeechCapabilities();
+      return {
+        ok: caps.ok === true,
+        recognizers:
+          Array.isArray(caps.recognizers) && caps.recognizers.length > 0
+            ? caps.recognizers.slice(0, speechCaps.MAX_RECOGNIZERS).map((r) => ({
+                culture: String(r.culture || ''),
+                name: String(r.name || '').slice(0, 120),
+              }))
+            : [],
+        error: String(caps.error || '').slice(0, 300),
+      };
+    },
+    { ok: false, recognizers: [], error: 'forbidden' },
+  );
+
+  handleTrusted('he:speech-recognize', async (_event, payload) => recognizeSpeechWav(payload), {
+    ok: false,
+    text: '',
+    error: 'forbidden',
   });
 
-  ipcMain.handle('he:get-update-state', () => publicUpdateStatus());
-  ipcMain.handle('he:get-update-history', () => readPublicUpdateHistory());
-  ipcMain.handle('he:check-update', async () => {
-    try {
-      return await runUpdateCheck({ manual: true });
-    } catch (error) {
-      return updateErrorStatus('unknown', String(error?.message || error), updateStatus?.latestVersion || '');
-    }
-  });
-  ipcMain.handle('he:install-update', async () => {
-    try {
-      return await installUpdateNow({ restart: true });
-    } catch (error) {
-      return { ok: false, error: String(error?.message || error) };
-    }
-  });
-  ipcMain.handle('he:get-update-rollback', async () => {
-    try {
-      return await getUpdateRollbackInfo();
-    } catch {
-      return { rollback: null, heldVersion: rollbackSkippedVersion || '' };
-    }
-  });
-  ipcMain.handle('he:install-rollback', async () => {
-    try {
-      return await installRollbackNow();
-    } catch (error) {
-      return { ok: false, error: String(error?.message || error) };
-    }
-  });
-  ipcMain.handle('he:get-idle-seconds', () => {
-    try {
-      const value = powerMonitor.getSystemIdleTime();
-      return Number.isFinite(value) && value >= 0 ? value : 0;
-    } catch {
-      return 0;
-    }
-  });
+  handleTrusted(
+    'he:find-in-page',
+    (event, payload) => {
+      try {
+        const request = ipcValidators.validateFindInPagePayload(payload, FIND_IN_PAGE_TEXT_MAX);
+        if (!request.ok) return { requestId: null };
+        const sender = event?.sender;
+        const win = sender ? BrowserWindow.fromWebContents(sender) : null;
+        if (!win || win.isDestroyed()) return null;
+        const wc = win.webContents;
+        if (!wc || wc.isDestroyed()) return null;
+        ensureFindInPageForwarding(wc);
+        const requestId = wc.findInPage(request.text, {
+          forward: request.forward,
+          findNext: request.findNext,
+        });
+        return { requestId: Number.isFinite(requestId) ? requestId : null };
+      } catch {
+        return null;
+      }
+    },
+    null,
+  );
 
-  ipcMain.handle('he:consume-deep-link', () => {
-    const launch = pendingDeepLink;
-    pendingDeepLink = null;
-    return launch;
-  });
-
-  ipcMain.handle('he:get-reminder-task-status', () => readReminderTaskInfo());
-  ipcMain.handle('he:sync-reminder-tasks', async () => {
-    try {
-      return await syncReminderTasksNow();
-    } catch {
-      return readReminderTaskInfo();
-    }
-  });
-
-  ipcMain.handle('he:speech-caps', async () => {
-    const caps = await getSpeechCapabilities();
-    return {
-      ok: caps.ok === true,
-      recognizers:
-        Array.isArray(caps.recognizers) && caps.recognizers.length > 0
-          ? caps.recognizers.slice(0, speechCaps.MAX_RECOGNIZERS).map((r) => ({
-              culture: String(r.culture || ''),
-              name: String(r.name || '').slice(0, 120),
-            }))
-          : [],
-      error: String(caps.error || '').slice(0, 300),
-    };
-  });
-
-  ipcMain.handle('he:speech-recognize', async (_event, payload) => recognizeSpeechWav(payload));
-
-  ipcMain.handle('he:find-in-page', (event, payload) => {
-    try {
-      const text =
-        payload && typeof payload === 'object' && typeof payload.text === 'string' ? payload.text.trim() : '';
-      if (text.length < 1 || text.length > FIND_IN_PAGE_TEXT_MAX) return { requestId: null };
-      const sender = event?.sender;
-      const win = sender ? BrowserWindow.fromWebContents(sender) : null;
-      if (!win || win.isDestroyed()) return null;
-      const wc = win.webContents;
-      if (!wc || wc.isDestroyed()) return null;
-      ensureFindInPageForwarding(wc);
-      const requestId = wc.findInPage(text, {
-        forward: payload.forward !== false,
-        findNext: payload.findNext === true,
-      });
-      return { requestId: Number.isFinite(requestId) ? requestId : null };
-    } catch {
-      return null;
-    }
-  });
-
-  ipcMain.handle('he:stop-find-in-page', (event, action) => {
-    try {
-      const sender = event?.sender;
-      const win = sender ? BrowserWindow.fromWebContents(sender) : null;
-      if (!win || win.isDestroyed()) return false;
-      const wc = win.webContents;
-      if (!wc || wc.isDestroyed()) return false;
-      const validAction = FIND_IN_PAGE_ACTIONS.has(action) ? action : 'clearSelection';
-      wc.stopFindInPage(validAction);
-      return true;
-    } catch {
-      return false;
-    }
-  });
+  handleTrusted(
+    'he:stop-find-in-page',
+    (event, action) => {
+      try {
+        const sender = event?.sender;
+        const win = sender ? BrowserWindow.fromWebContents(sender) : null;
+        if (!win || win.isDestroyed()) return false;
+        const wc = win.webContents;
+        if (!wc || wc.isDestroyed()) return false;
+        const validAction = ipcValidators.normalizeFindAction(action, FIND_IN_PAGE_ACTIONS);
+        wc.stopFindInPage(validAction);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    false,
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -2948,9 +3327,7 @@ function buildMenu() {
         {
           label: t('Заблокировать приложение', 'Lock app'),
           click: () => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-              mainWindow.webContents.send('he:lock-now');
-            }
+            windowsShell.broadcastToWindows(mainWindow, contentWindows, 'he:lock-now');
           },
         },
         { type: 'separator' },
@@ -3070,25 +3447,55 @@ function windowStatePath() {
   return path.join(app.getPath('userData'), 'window-state.json');
 }
 
+/** D-21: атомарная запись JSON (tmp + rename) — окно не оставит битый файл. */
+function writeFileAtomicSync(filePath, text) {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(
+    dir,
+    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString('hex')}.tmp`,
+  );
+  try {
+    fs.writeFileSync(tmp, text, 'utf8');
+    fs.renameSync(tmp, filePath);
+    return true;
+  } catch {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      /* временный файл не создан или уже удалён */
+    }
+    return false;
+  }
+}
+
+/** Окно целиком в пределах хотя бы одного монитора (иначе координаты не восстанавливаем). */
+function isWindowBoundsVisible(bounds) {
+  try {
+    const displays = screen.getAllDisplays();
+    return displays.some((display) => {
+      const area = display.workArea;
+      return (
+        bounds.x < area.x + area.width &&
+        bounds.x + bounds.width > area.x &&
+        bounds.y < area.y + area.height &&
+        bounds.y + bounds.height > area.y
+      );
+    });
+  } catch {
+    return false;
+  }
+}
+
 function loadWindowState() {
   try {
     const raw = fs.readFileSync(windowStatePath(), 'utf8');
     const state = JSON.parse(raw);
-    if (!state || typeof state !== 'object') return null;
-    const width = Number(state.width);
-    const height = Number(state.height);
-    const x = Number(state.x);
-    const y = Number(state.y);
-    if (![width, height, x, y].every(Number.isFinite)) return null;
-    if (width < 420 || height < 520) return null;
-    // Проверяем, что окно не уехало за пределы всех мониторов.
-    const displays = screen.getAllDisplays();
-    const visible = displays.some((display) => {
-      const area = display.workArea;
-      return x < area.x + area.width && x + width > area.x && y < area.y + area.height && y + height > area.y;
-    });
-    if (!visible) return { width, height, isMaximized: state.isMaximized === true };
-    return { width, height, x, y, isMaximized: state.isMaximized === true };
+    const bounds = ipcValidators.normalizeWindowBoundsState(state, { minWidth: 420, minHeight: 520 });
+    if (!bounds) return null;
+    if (!isWindowBoundsVisible(bounds))
+      return { width: bounds.width, height: bounds.height, isMaximized: bounds.isMaximized };
+    return bounds;
   } catch {
     return null;
   }
@@ -3105,27 +3512,119 @@ function saveWindowState(win) {
       y: bounds.y,
       isMaximized: win.isMaximized(),
     };
-    fs.mkdirSync(app.getPath('userData'), { recursive: true });
-    fs.writeFileSync(windowStatePath(), JSON.stringify(state), 'utf8');
+    writeFileAtomicSync(windowStatePath(), JSON.stringify(state));
   } catch {
     /* ignore */
   }
 }
 
+/* D-13: сохранение/восстановление геометрии каждого вторичного окна (ключ — tab). */
+function contentWindowStatesPath() {
+  return path.join(app.getPath('userData'), CONTENT_WINDOW_STATE_FILE);
+}
+
+function readContentWindowStates() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(contentWindowStatesPath(), 'utf8'));
+    const windows =
+      parsed && typeof parsed === 'object' && parsed.windows && typeof parsed.windows === 'object'
+        ? parsed.windows
+        : {};
+    const out = {};
+    for (const key of Object.keys(windows)) {
+      if (!WINDOW_ROUTE_TABS.has(key)) continue;
+      const bounds = ipcValidators.normalizeWindowBoundsState(windows[key], { minWidth: 720, minHeight: 540 });
+      if (bounds) out[key] = bounds;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function loadContentWindowState(key) {
+  if (typeof key !== 'string' || !WINDOW_ROUTE_TABS.has(key)) return null;
+  const states = readContentWindowStates();
+  const bounds = states[key];
+  if (!bounds) return null;
+  return isWindowBoundsVisible(bounds)
+    ? bounds
+    : { width: bounds.width, height: bounds.height, isMaximized: bounds.isMaximized };
+}
+
+function saveContentWindowState(key, win) {
+  try {
+    if (typeof key !== 'string' || !WINDOW_ROUTE_TABS.has(key)) return;
+    if (!windowsShell.isWindowAlive(win)) return;
+    const bounds = win.getNormalBounds();
+    const states = readContentWindowStates();
+    states[key] = {
+      width: bounds.width,
+      height: bounds.height,
+      x: bounds.x,
+      y: bounds.y,
+      isMaximized: win.isMaximized() === true,
+    };
+    writeFileAtomicSync(contentWindowStatesPath(), JSON.stringify({ version: 1, windows: states }));
+  } catch {
+    /* геометрия вторичного окна не критична */
+  }
+}
+
 function openExternalSafe(url) {
-  if (!/^(https?:|mailto:|tel:)/i.test(String(url || ''))) return false;
-  shell.openExternal(url).catch(() => {});
+  const safeUrl = ipcValidators.normalizeExternalUrl(url, { allowMsSettings: false });
+  if (!safeUrl) return false;
+  shell.openExternal(safeUrl).catch(() => {});
   return true;
 }
 
 /** Точная проверка origin приложения (не путать с app://healthengine.local.evil). */
 function isAppOriginUrl(raw) {
+  return ipcValidators.isAppOriginUrl(raw, { scheme: APP_SCHEME, host: APP_HOST });
+}
+
+/** D-13: сообщить конкретному окну о скрытии/возврате (своё событие каждому). */
+function notifyWindowVisibility(win, state) {
   try {
-    const url = new URL(String(raw || ''));
-    return url.protocol === `${APP_SCHEME}:` && url.host === APP_HOST;
+    if (!windowsShell.isWindowAlive(win)) return;
+    const wc = win.webContents;
+    if (wc && !wc.isDestroyed()) wc.send('he:window-visibility', state);
   } catch {
-    return false;
+    /* окно уже закрывается */
   }
+}
+
+/** D-14: popup-окна запрещены; внешние ссылки — в системный браузер. */
+function wireWindowOpenHandler(win) {
+  const wc = win.webContents;
+  wc.setWindowOpenHandler(({ url }) => {
+    const decision = ipcValidators.classifyWindowOpen(url, { isAppOrigin: isAppOriginUrl });
+    if (decision.externalUrl) openExternalSafe(decision.externalUrl);
+    return { action: 'deny' };
+  });
+}
+
+/** Общие guard'ы навигации окна: will-navigate и запрет webview. */
+function wireWindowNavigationGuards(win) {
+  wireWindowOpenHandler(win);
+  const wc = win.webContents;
+  wc.on('will-navigate', (event, url) => {
+    if (typeof url !== 'string' || !isAppOriginUrl(url)) {
+      event.preventDefault();
+      openExternalSafe(url);
+    }
+  });
+  wc.on('will-attach-webview', (event) => event.preventDefault());
+}
+
+/** D-18: неотвечающий renderer пишем в JSONL (для главного и вторичных окон). */
+function wireUnresponsiveDiagnostics(win) {
+  win.on('unresponsive', () => {
+    diagLog('unresponsive', {
+      url: safeWebContentsUrl(win.webContents),
+      windowId: typeof win.id === 'number' ? win.id : 0,
+    });
+  });
 }
 
 function configureSession() {
@@ -3162,35 +3661,37 @@ function configureSession() {
  * Любое нарушение → null (`invalid-route`).
  */
 function normalizeContentWindowRoute(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const tab = typeof raw.tab === 'string' ? raw.tab : '';
-  if (!WINDOW_ROUTE_TABS.has(tab)) return null;
-  let subTab = null;
-  if (raw.subTab !== undefined && raw.subTab !== null) {
-    if (typeof raw.subTab !== 'string' || raw.subTab.length > WINDOW_ROUTE_SUBTAB_MAX) return null;
-    subTab = raw.subTab;
-  }
-  let title = '';
-  if (raw.title !== undefined && raw.title !== null) {
-    if (typeof raw.title !== 'string' || raw.title.length > WINDOW_ROUTE_TITLE_MAX) return null;
-    title = raw.title;
-  }
-  return { tab, subTab, title };
+  return ipcValidators.normalizeWindowRoute(raw, {
+    allowedTabs: WINDOW_ROUTE_TABS,
+    maxSubTab: WINDOW_ROUTE_SUBTAB_MAX,
+    maxTitle: WINDOW_ROUTE_TITLE_MAX,
+  });
 }
 
 /**
  * Вторичное окно с тем же web-билдом и preload (W5-52). Маршрут отдаётся
  * renderer'у событием `he:window-route` после загрузки; окно учитывается в
  * реестре `contentWindows`, чтобы лимит и закрытие при выходе работали.
+ * D-13: своя геометрия (сохраняется/восстанавливается по tab), события
+ * visibility, overlay-тема и общий zoom; D-14: popup-окна запрещены.
  */
 function openContentWindow(route) {
+  const stateKey = route && typeof route.tab === 'string' ? route.tab : '';
+  const savedState = loadContentWindowState(stateKey);
+  const geometry = savedState
+    ? {
+        width: savedState.width,
+        height: savedState.height,
+        ...(typeof savedState.x === 'number' ? { x: savedState.x } : {}),
+        ...(typeof savedState.y === 'number' ? { y: savedState.y } : {}),
+      }
+    : { width: 1100, height: 760 };
   const win = new BrowserWindow({
-    width: 1100,
-    height: 760,
+    ...geometry,
     minWidth: 720,
     minHeight: 540,
     show: false,
-    backgroundColor: '#080d16',
+    backgroundColor: windowsShell.windowBackgroundForTheme(currentTitleBarTheme),
     icon: iconPath(),
     title: (route && route.title) || APP_NAME,
     autoHideMenuBar: true,
@@ -3205,17 +3706,27 @@ function openContentWindow(route) {
       sandbox: true,
       webSecurity: true,
       spellcheck: false,
-      backgroundThrottling: false,
+      // D-19: вторичные окна не держат рендерер активным в фоне — троттлинг
+      // Chromium включён (таймеры тренировок/напоминаний живут в главном окне и main).
+      backgroundThrottling: true,
     },
   });
   contentWindows.add(win);
+  try {
+    win.webContents.setZoomFactor(currentUiZoomPercent / 100);
+  } catch {
+    /* окно ещё не готово — zoom применится при следующем set-ui-zoom */
+  }
   const payload = {
     tab: route.tab,
     subTab: route.subTab === undefined ? null : route.subTab,
     ...(route.title ? { title: route.title } : {}),
   };
   win.once('ready-to-show', () => {
-    if (!win.isDestroyed()) win.show();
+    if (!win.isDestroyed()) {
+      if (savedState && savedState.isMaximized) win.maximize();
+      win.show();
+    }
   });
   win.webContents.on('did-finish-load', () => {
     try {
@@ -3226,38 +3737,35 @@ function openContentWindow(route) {
       /* окно закрывается */
     }
   });
+  let contentSaveTimer = null;
+  const scheduleContentSave = () => {
+    if (contentSaveTimer) clearTimeout(contentSaveTimer);
+    contentSaveTimer = setTimeout(() => {
+      contentSaveTimer = null;
+      saveContentWindowState(stateKey, win);
+    }, 400);
+  };
+  win.on('resize', scheduleContentSave);
+  win.on('move', scheduleContentSave);
+  win.on('maximize', scheduleContentSave);
+  win.on('unmaximize', scheduleContentSave);
+  win.on('close', () => {
+    if (contentSaveTimer) {
+      clearTimeout(contentSaveTimer);
+      contentSaveTimer = null;
+    }
+    saveContentWindowState(stateKey, win);
+  });
   win.on('closed', () => {
     contentWindows.delete(win);
   });
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    const target = String(url || '');
-    if (target === '' || target === 'about:blank' || isAppOriginUrl(target)) {
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          width: 900,
-          height: 800,
-          backgroundColor: '#0a1628',
-          autoHideMenuBar: true,
-          webPreferences: {
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-            webSecurity: true,
-          },
-        },
-      };
-    }
-    openExternalSafe(target);
-    return { action: 'deny' };
-  });
-  win.webContents.on('will-navigate', (event, url) => {
-    if (typeof url !== 'string' || !isAppOriginUrl(url)) {
-      event.preventDefault();
-      openExternalSafe(url);
-    }
-  });
-  win.webContents.on('will-attach-webview', (event) => event.preventDefault());
+  wireWindowNavigationGuards(win);
+  wireUnresponsiveDiagnostics(win);
+  // D-13: видимость конкретного вторичного окна — в его собственный renderer.
+  win.on('hide', () => notifyWindowVisibility(win, 'hidden'));
+  win.on('minimize', () => notifyWindowVisibility(win, 'hidden'));
+  win.on('show', () => notifyWindowVisibility(win, 'visible'));
+  win.on('restore', () => notifyWindowVisibility(win, 'visible'));
   win.loadURL(`${APP_ORIGIN}/index.html`).catch((error) => {
     console.error('[desktop] failed to load content window:', error);
     diagLog('app-load-error', { error: String(error?.message || error) });
@@ -3275,7 +3783,7 @@ function createWindow() {
     minWidth: 420,
     minHeight: 520,
     show: false,
-    backgroundColor: '#060a11',
+    backgroundColor: windowsShell.windowBackgroundForTheme(currentTitleBarTheme),
     title: APP_NAME,
     icon: iconPath(),
     // Собственная строка заголовка (48px) с нативными кнопками окна через
@@ -3294,6 +3802,9 @@ function createWindow() {
       sandbox: true,
       webSecurity: true,
       spellcheck: false,
+      // D-19: главное окно держим без троттлинга фоновых таймеров — в нём идут
+      // таймеры тренировок/отдыха и напоминаний, а сворачивание в трей не должно
+      // их тормозить; вторичные окна (openContentWindow) троттлятся.
       backgroundThrottling: false,
     },
   });
@@ -3327,63 +3838,26 @@ function createWindow() {
   wc.on('destroyed', () => {
     resetWakeLockState();
   });
-  mainWindow.on('unresponsive', () => {
-    diagLog('unresponsive', { url: safeWebContentsUrl(wc) });
-  });
-  const notifyWindowVisibility = (state) => {
-    try {
-      if (!wc.isDestroyed()) wc.send('he:window-visibility', state);
-    } catch {
-      /* окно уже закрывается */
-    }
-  };
+  wireUnresponsiveDiagnostics(mainWindow);
   // backgroundThrottling:false держит visibilityState='visible' даже в трее,
   // поэтому о скрытии/возврате окна сообщаем из main-процесса.
   mainWindow.on('hide', () => {
     syncWakeLockBlocker();
-    notifyWindowVisibility('hidden');
+    notifyWindowVisibility(mainWindow, 'hidden');
   });
   mainWindow.on('minimize', () => {
     syncWakeLockBlocker();
-    notifyWindowVisibility('hidden');
+    notifyWindowVisibility(mainWindow, 'hidden');
   });
   mainWindow.on('show', () => {
     syncWakeLockBlocker();
-    notifyWindowVisibility('visible');
+    notifyWindowVisibility(mainWindow, 'visible');
   });
   mainWindow.on('restore', () => {
     syncWakeLockBlocker();
-    notifyWindowVisibility('visible');
+    notifyWindowVisibility(mainWindow, 'visible');
   });
-  wc.setWindowOpenHandler(({ url }) => {
-    const target = String(url || '');
-    if (target === '' || target === 'about:blank' || isAppOriginUrl(target)) {
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          width: 900,
-          height: 800,
-          backgroundColor: '#0a1628',
-          autoHideMenuBar: true,
-          webPreferences: {
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-            webSecurity: true,
-          },
-        },
-      };
-    }
-    openExternalSafe(target);
-    return { action: 'deny' };
-  });
-  wc.on('will-navigate', (event, url) => {
-    if (typeof url !== 'string' || !isAppOriginUrl(url)) {
-      event.preventDefault();
-      openExternalSafe(url);
-    }
-  });
-  wc.on('will-attach-webview', (event) => event.preventDefault());
+  wireWindowNavigationGuards(mainWindow);
   const markRendererReady = () => {
     desktopRendererReady = true;
     if (pendingDeepLink) sendDeepLink(pendingDeepLink);
@@ -3426,11 +3900,45 @@ if (!gotLock) {
   // причину/код/URL без пользовательских данных; см. diagnostics-log.cjs.
   app.on('render-process-gone', (_event, webContents, details) => {
     const exitCode = Number(details?.exitCode);
-    diagLog('render-process-gone', {
+    const payload = {
       reason: details?.reason || '',
       exitCode: Number.isFinite(exitCode) ? exitCode : 0,
       url: safeWebContentsUrl(webContents),
+    };
+    diagLog('render-process-gone', payload);
+    // D-18: предлагаем перезагрузить окно после падения renderer-процесса.
+    const dialogContent = ipcValidators.buildCrashDialogContent(payload, {
+      isQuitting,
+      locale: app.getLocale(),
     });
+    if (!dialogContent.offerReload) return;
+    let owner = null;
+    try {
+      owner = webContents ? BrowserWindow.fromWebContents(webContents) : null;
+    } catch {
+      owner = null;
+    }
+    const parent = owner && !owner.isDestroyed() ? owner : null;
+    let pending;
+    try {
+      pending = parent
+        ? dialog.showMessageBox(parent, dialogContent.options)
+        : dialog.showMessageBox(dialogContent.options);
+    } catch {
+      return;
+    }
+    Promise.resolve(pending)
+      .then((result) => {
+        if (!result || result.response !== 0) return;
+        try {
+          if (owner && !owner.isDestroyed()) owner.webContents.reload();
+        } catch {
+          /* окно уже закрыто */
+        }
+      })
+      .catch(() => {
+        /* диалог недоступен (headless/закрытие) — приложение продолжает работу */
+      });
   });
   app.on('child-process-gone', (_event, details) => {
     const exitCode = Number(details?.exitCode);
@@ -3462,7 +3970,14 @@ if (!gotLock) {
       }
     }
     if (updateSpawned) return;
-    if (updateInstaller && updateStatus && updateStatus.phase === 'ready' && !updateDryRun()) {
+    if (
+      updateInstaller &&
+      updateStatus &&
+      updateStatus.phase === 'ready' &&
+      updateStatus.checksumVerified === true &&
+      updateStatus.canRestart === true &&
+      !updateDryRun()
+    ) {
       try {
         const child = spawn(updateInstaller.path, updater.installerArgs(false), {
           detached: true,
@@ -3533,6 +4048,13 @@ if (!gotLock) {
     }
     createTray();
     createWindow();
+    // D-20: тема «Системная» — при смене схемы Windows сразу пересчитываем
+    // titleBarOverlay/фон окон, выбравших системный режим.
+    try {
+      nativeTheme.on('updated', refreshSystemThemeWindows);
+    } catch {
+      /* nativeTheme недоступен */
+    }
     // Jump List Windows: правый клик по иконке в панели задач → быстрые переходы.
     windowsShell.applyJumpList(app, { execPath: process.execPath, iconPath: process.execPath });
     restorePersistedReminders();

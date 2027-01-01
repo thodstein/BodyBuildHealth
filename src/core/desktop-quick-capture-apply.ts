@@ -64,7 +64,7 @@ export interface ApplyQuickCaptureDeps {
   storage?: QuickCaptureStorage;
 }
 
-export type QuickCaptureApplyError = 'empty' | 'unknown' | 'invalid' | 'unsupported' | 'limit' | 'storage';
+export type QuickCaptureApplyError = 'empty' | 'unknown' | 'invalid' | 'limit' | 'storage';
 
 export type ApplyQuickCaptureResult =
   | {
@@ -550,6 +550,7 @@ export function applyQuickCapture(parse: QuickCaptureParse, deps: ApplyQuickCapt
     case 'workout':
       return applyWorkout(payload, now, today, time);
     default:
-      return fail('unsupported');
+      // Все 8 видов разобраны выше; сюда попадает только битый payload извне.
+      return fail('invalid');
   }
 }

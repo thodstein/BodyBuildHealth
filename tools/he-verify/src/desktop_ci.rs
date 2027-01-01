@@ -141,6 +141,9 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         "--target \"$GITHUB_SHA\"",
         "needs.build.outputs.signed",
         "e2e/windows-desktop-smoke.mjs",
+        "Check artifact size budgets",
+        "HE_DESKTOP_SMOKE_OUT",
+        "he-windows-smoke",
         "npm run verify:windows-ci",
         "npm run type-check",
         "npm run test:desktop",
@@ -590,6 +593,14 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "desktop/update-history.cjs",
             "история автообновлений Windows",
         ),
+        (
+            "desktop/nsis-uninstall.nsh",
+            "NSIS-хук деинсталляции Windows (протокол/задачи/автозапуск)",
+        ),
+        (
+            "desktop/ipc-validators.cjs",
+            "чистые валидаторы IPC Windows (D-04/D-15)",
+        ),
         ("scripts/diagnose-windows.mjs", "диагностика Windows-версии"),
         (
             "scripts/sign-windows-local.ps1",
@@ -977,7 +988,6 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                 "he:open-new-window",
                 "he:window-route",
                 "he:desktop-command",
-                "he:set-global-shortcut",
                 "he:set-ui-zoom",
                 "applyThumbarButtons",
                 "applyOverlayIcon",
@@ -994,7 +1004,6 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                 "openNewWindow",
                 "onWindowRoute",
                 "onDesktopCommand",
-                "setGlobalShortcut",
                 "setUiZoom",
                 "betaChannel",
             ][..],
@@ -1146,6 +1155,18 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "setPermissionRequestHandler",
             "verifyAuthenticode",
             "fetchChecksum",
+            // W8 (D-10/11/13/15/16/18/20): издатель, откат, IPC-gate, CSP, дампы, тема ОС.
+            "handleTrusted",
+            "createIpcGate",
+            "evaluatePublisherPolicy",
+            "verifyRollbackInstaller",
+            "writeInstallerMeta",
+            "isInstallerMetaFresh",
+            "extractInlineScriptHashes",
+            "STATIC_ASSET_CSP",
+            "broadcastToWindows",
+            "crashReporter.start(",
+            "nativeTheme.on('updated'",
         ] {
             if !main_js.contains(needle) {
                 ctx.fail(format!("desktop/main.cjs: нет «{needle}»"));
@@ -1225,6 +1246,8 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "desktop/desktop-settings.cjs",
             "electronLanguages",
             "!node_modules/**/*",
+            "desktop/ipc-validators.cjs",
+            "desktop/nsis-uninstall.nsh",
         ] {
             if !builder.contains(needle) {
                 ctx.fail(format!("electron-builder.cjs: нет «{needle}»"));
@@ -1252,6 +1275,10 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "disk-space",
             "--updated",
             "/S",
+            "evaluatePublisherPolicy",
+            "verifyRollbackInstaller",
+            "writeInstallerMeta",
+            "isInstallerMetaFresh",
         ] {
             if !updater.contains(needle) {
                 ctx.fail(format!("desktop/updater.cjs: нет «{needle}»"));
@@ -1318,8 +1345,24 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                     ".github/workflows/ci.yml: desktop-тесты не через npm run test:desktop (D-01)",
                 );
             }
+            if !ci.contains("node-version: [22]") {
+                ctx.fail(".github/workflows/ci.yml: Node не выровнен на 22 (D-07)");
+            }
         }
         None => ctx.fail("не читается .github/workflows/ci.yml"),
+    }
+    match ctx.read("scripts/build-windows.mjs") {
+        Some(bw) => {
+            if !bw.contains("'--publish', 'never'") {
+                ctx.fail(
+                    "scripts/build-windows.mjs: нет «'--publish', 'never'» (локальная сборка не публикует, D-06)",
+                );
+            }
+            if bw.contains("hasFlag('--publish')") || bw.contains("'always'") {
+                ctx.fail("scripts/build-windows.mjs: мёртвый --publish always (D-06)");
+            }
+        }
+        None => ctx.fail("не читается scripts/build-windows.mjs"),
     }
     if let Some(pkg) = ctx.read("package.json") {
         if !pkg.contains("\"test:desktop\"") {
@@ -1626,6 +1669,8 @@ mod tests {
             "desktop/desktop-settings.cjs",
             "desktop/diagnostics-log.cjs",
             "desktop/hello-consent.cjs",
+            "desktop/nsis-uninstall.nsh",
+            "desktop/ipc-validators.cjs",
             "scripts/diagnose-windows.mjs",
             "scripts/sign-windows-local.ps1",
             "src/core/pl-set-video-store.ts",

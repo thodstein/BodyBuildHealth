@@ -3,10 +3,25 @@
  * закладка везде, богатый markdown. Только подача, логика не тронута.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { render, fireEvent, cleanup, screen } from '@testing-library/react';
-import { ArticlesScreen, renderMarkdown, extractArticleToc, pushRecentArticleId, loadRecentArticleIds, highlightMatch, rankRecommended, stripDuplicateTitle, rankUnreadFirst, normQuery, markReadId } from '../screens/ArticlesScreen';
+import {
+  ArticlesScreen,
+  renderMarkdown,
+  extractArticleToc,
+  pushRecentArticleId,
+  loadRecentArticleIds,
+  highlightMatch,
+  rankRecommended,
+  stripDuplicateTitle,
+  rankUnreadFirst,
+  normQuery,
+  markReadId,
+} from '../screens/ArticlesScreen';
 import { ARTICLES_MANIFEST } from '../../data/articles-manifest';
 import { resetAppPlatformCache } from '../../core/app-platform';
+
+const stylesCss = readFileSync('src/styles.css', 'utf8');
 
 beforeEach(() => {
   try {
@@ -179,10 +194,14 @@ describe('ArticlesScreen PRO TOP', () => {
     expect(grid.textContent).toContain('Тренболон');
   });
 
-  it('14. чипы категорий показывают счётчики', () => {
+  it('14. чипы категорий (SegmentedRail) показывают счётчики бейджем', () => {
     const { container } = render(<ArticlesScreen />);
     goToList(container);
-    expect(container.textContent).toContain('Фарма · 3');
+    const pharmaTab = container.querySelector('.articles-chips [role="tab"][data-tab-id="pharma"]') as HTMLElement;
+    expect(pharmaTab).not.toBeNull();
+    expect(pharmaTab.textContent).toContain('Фарма');
+    expect(pharmaTab.querySelector('.lx-rail__badge')?.textContent).toBe('3');
+    expect(pharmaTab.getAttribute('aria-selected')).toBe('false');
   });
 
   it('15. в баре читалки есть процент прогресса', () => {
@@ -226,9 +245,7 @@ describe('ArticlesScreen PRO TOP', () => {
     const { container } = render(<ArticlesScreen />);
     goToList(container);
     const grid = container.querySelector('.articles-grid') as HTMLElement;
-    const card = Array.from(grid.children).find(
-      (c) => !(c as HTMLElement).textContent?.includes('PDF'),
-    ) as HTMLElement;
+    const card = Array.from(grid.children).find((c) => !(c as HTMLElement).textContent?.includes('PDF')) as HTMLElement;
     expect(card.getAttribute('role')).toBe('button');
     expect(card.getAttribute('tabindex')).toBe('0');
     expect(card.hasAttribute('aria-label')).toBe(true);
@@ -309,9 +326,7 @@ describe('ArticlesScreen PRO TOP', () => {
     goToList(container);
     // открыть lab-guide (вторая карточка без PDF)
     const grid = container.querySelector('.articles-grid') as HTMLElement;
-    const lab = Array.from(grid.children).find(
-      (c) => !(c as HTMLElement).textContent?.includes('PDF'),
-    ) as HTMLElement;
+    const lab = Array.from(grid.children).find((c) => !(c as HTMLElement).textContent?.includes('PDF')) as HTMLElement;
     fireEvent.click(lab);
     expect(container.querySelector('.articles-reader')).not.toBeNull();
     fireEvent.click(container.querySelector('.articles-reader-bar button') as HTMLElement);
@@ -389,9 +404,7 @@ describe('ArticlesScreen PRO TOP', () => {
     const { container } = render(<ArticlesScreen />);
     goToList(container);
     const grid = container.querySelector('.articles-grid') as HTMLElement;
-    const pdf = Array.from(grid.children).find(
-      (c) => (c as HTMLElement).textContent?.includes('PDF'),
-    ) as HTMLElement;
+    const pdf = Array.from(grid.children).find((c) => (c as HTMLElement).textContent?.includes('PDF')) as HTMLElement;
     fireEvent.click(pdf);
     const dl = container.querySelector('.articles-pdf-download') as HTMLAnchorElement;
     expect(dl).not.toBeNull();
@@ -413,14 +426,16 @@ describe('ArticlesScreen PRO TOP', () => {
     expect(big).not.toContain('font-size:13px');
   });
 
-  it('32. панель фильтров зафиксирована', () => {
+  it('32. панель фильтров в потоке (CSS position: static), поиск + рельс категорий', () => {
     const { container } = render(<ArticlesScreen />);
     goToList(container);
     const bar = container.querySelector('.articles-filterbar') as HTMLElement;
     expect(bar).not.toBeNull();
-    expect(bar.getAttribute('style')).toContain('static');
+    expect(bar.hasAttribute('style')).toBe(false);
+    expect(stylesCss).toMatch(/\.articles-filterbar\s*\{[^}]*position:\s*static/);
     expect(bar.querySelector('.articles-search')).not.toBeNull();
     expect(bar.querySelector('.articles-chips')).not.toBeNull();
+    expect(bar.querySelector('.articles-chips [role="tablist"]')).not.toBeNull();
   });
 
   it('33. hero считает категории из каталога', () => {
@@ -430,12 +445,12 @@ describe('ArticlesScreen PRO TOP', () => {
 
   it('34. rankRecommended: своя категория и непрочитанное — вверх', () => {
     const base = [...ARTICLES_MANIFEST].sort((a, b) => b.date.localeCompare(a.date));
-    expect(rankRecommended(base, []).map(a => a.id)).toEqual(base.map(a => a.id));
+    expect(rankRecommended(base, []).map((a) => a.id)).toEqual(base.map((a) => a.id));
     const ranked = rankRecommended(base, ['lab-guide-course']);
     expect(ranked[0].id).toBe('gid-po-analizam');
     expect(ranked[1].id).toBe('lab-biomarkers-guide');
     // прочитанное — ниже непрочитанного той же категории
-    expect(ranked.findIndex(a => a.id === 'lab-guide-course')).toBeGreaterThan(1);
+    expect(ranked.findIndex((a) => a.id === 'lab-guide-course')).toBeGreaterThan(1);
   });
 
   it('35. раздел «Рекомендуемое» строится по недавним', () => {
@@ -493,8 +508,8 @@ describe('ArticlesScreen PRO TOP', () => {
   });
 
   it('41. связанные: непрочитанное выше прочитанного', () => {
-    expect(rankUnreadFirst([{ id: 'a' }, { id: 'b' }], []).map(x => x.id)).toEqual(['a', 'b']);
-    expect(rankUnreadFirst([{ id: 'a' }, { id: 'b' }], ['a']).map(x => x.id)).toEqual(['b', 'a']);
+    expect(rankUnreadFirst([{ id: 'a' }, { id: 'b' }], []).map((x) => x.id)).toEqual(['a', 'b']);
+    expect(rankUnreadFirst([{ id: 'a' }, { id: 'b' }], ['a']).map((x) => x.id)).toEqual(['b', 'a']);
     localStorage.setItem('he_articles_recent_v1', JSON.stringify(['gid-po-analizam']));
     const { container } = render(<ArticlesScreen />);
     const all = container.querySelector('.articles-hero-card[data-id="all"]') as HTMLElement;
@@ -520,17 +535,17 @@ describe('ArticlesScreen PRO TOP', () => {
     const all = first.container.querySelector('.articles-hero-card[data-id="all"]') as HTMLElement;
     fireEvent.click(all);
     const chipsBar = first.container.querySelector('.articles-chips') as HTMLElement;
-    const pharmaChip = Array.from(chipsBar.querySelectorAll('button')).find(
-      b => b.textContent?.includes('Фарма'),
+    const pharmaChip = Array.from(chipsBar.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Фарма'),
     ) as HTMLElement;
     fireEvent.click(pharmaChip);
     fireEvent.click(first.container.querySelector('.articles-sort') as HTMLElement);
     first.unmount();
     const second = render(<ArticlesScreen />);
     expect(second.container.querySelector('.articles-sort')?.textContent).toContain('Старые');
-    const chips = Array.from(second.container.querySelectorAll('.articles-chips button'));
-    const pharma = chips.find(b => b.textContent?.includes('Фарма')) as HTMLElement | undefined;
-    expect(pharma?.getAttribute('data-active')).toBe('true');
+    const chips = Array.from(second.container.querySelectorAll('.articles-chips [role="tab"]'));
+    const pharma = chips.find((b) => b.textContent?.includes('Фарма')) as HTMLElement | undefined;
+    expect(pharma?.getAttribute('aria-selected')).toBe('true');
   });
 
   it('44. битый UI-стор → дефолты без краша', () => {
@@ -574,9 +589,8 @@ describe('ArticlesScreen PRO TOP', () => {
     const { container } = render(<ArticlesScreen />);
     goToList(container);
     const grid = container.querySelector('.articles-grid') as HTMLElement;
-    const pdfCard = Array.from(grid.children).find(
-      (c) => (c as HTMLElement).textContent?.includes('PDF'),
-    ) as HTMLElement | undefined;
+    const pdfCard = Array.from(grid.children).find((c) => (c as HTMLElement).textContent?.includes('PDF')) as
+      HTMLElement | undefined;
     expect(pdfCard).not.toBeUndefined();
     expect(pdfCard!.textContent).toContain('Читать внутри');
   });
@@ -592,9 +606,8 @@ describe('ArticlesScreen PRO TOP', () => {
       const { container } = render(<ArticlesScreen />);
       goToList(container);
       const grid = container.querySelector('.articles-grid') as HTMLElement;
-      const pdfCard = Array.from(grid.children).find(
-        (c) => (c as HTMLElement).textContent?.includes('PDF'),
-      ) as HTMLElement | undefined;
+      const pdfCard = Array.from(grid.children).find((c) => (c as HTMLElement).textContent?.includes('PDF')) as
+        HTMLElement | undefined;
       expect(pdfCard).not.toBeUndefined();
       fireEvent.click(pdfCard!);
       expect(container.querySelector('.articles-pdf')).not.toBeNull();
@@ -619,9 +632,8 @@ describe('ArticlesScreen PRO TOP', () => {
       const { container } = render(<ArticlesScreen />);
       goToList(container);
       const grid = container.querySelector('.articles-grid') as HTMLElement;
-      const pdfCard = Array.from(grid.children).find(
-        (c) => (c as HTMLElement).textContent?.includes('PDF'),
-      ) as HTMLElement | undefined;
+      const pdfCard = Array.from(grid.children).find((c) => (c as HTMLElement).textContent?.includes('PDF')) as
+        HTMLElement | undefined;
       expect(pdfCard).not.toBeUndefined();
       fireEvent.click(pdfCard!);
       const err = await screen.findByText('Не удалось открыть PDF внутри приложения');

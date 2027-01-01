@@ -476,9 +476,58 @@ export interface SharePayload {
   url?: string;
 }
 
-/** Поделиться: Capacitor Share → navigator.share → clipboard. */
+/**
+ * Скопировать текст в буфер обмена: Clipboard API → textarea + execCommand.
+ * Возвращает факт реального копирования (без «тихого успеха»).
+ */
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (!text) return false;
+  try {
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === 'function'
+    ) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* запрет доступа к буферу — пробуем fallback через textarea */
+  }
+  try {
+    if (typeof document === 'undefined') return false;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      ta.setSelectionRange(0, ta.value.length);
+    } catch {
+      /* старые WebView без setSelectionRange */
+    }
+    const exec = (document as unknown as { execCommand?: (cmd: string) => boolean }).execCommand;
+    const ok = typeof exec === 'function' ? !!document.execCommand('copy') : false;
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Поделиться: Capacitor Share → navigator.share → clipboard.
+ * Windows desktop: системного Share-диалога нет — копируем текст в буфер
+ * обмена (Clipboard API → textarea+execCommand), чтобы кнопка работала.
+ */
 export async function shareText(payload: SharePayload): Promise<boolean> {
-  if (isDesktopApp()) return false; // shareText-фолбэк: буфер обмена / нативный диалог не нужен
+  if (isDesktopApp()) {
+    const desktopText = [payload.title, payload.text, payload.url].filter(Boolean).join('\n');
+    return copyTextToClipboard(desktopText);
+  }
   if (isCapacitorNative()) {
     try {
       const { Share } = await import('@capacitor/share');

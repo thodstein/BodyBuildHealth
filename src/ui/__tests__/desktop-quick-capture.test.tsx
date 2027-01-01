@@ -6,6 +6,8 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import * as fs from 'fs';
+import * as path from 'path';
 import { setLocale } from '../../data/interactions-labels';
 import { QUICK_CAPTURE_EXAMPLES } from '../../core/desktop-quick-capture';
 import { applyQuickCapture } from '../../core/desktop-quick-capture-apply';
@@ -141,21 +143,30 @@ describe('DesktopQuickCapture', () => {
     expect(new Set([emptyText, unknownText, invalidText]).size).toBe(3);
   });
 
-  it('6. ошибка applyQuickCapture показывается в .d-qc-error, onSaved не вызывается', () => {
-    applyMock.mockReturnValue({ ok: false, error: 'unsupported' });
+  it('6. ошибка applyQuickCapture показывается в .d-qc-error, onSaved не вызывается (D-31: без ветки unsupported)', () => {
+    applyMock.mockReturnValue({ ok: false, error: 'limit' });
     const { container, input, onSaved } = renderOpen();
     fireEvent.change(input, { target: { value: 'тренировка: жим лёжа 5x5' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(applyMock).toHaveBeenCalledTimes(1);
     expect(onSaved).not.toHaveBeenCalled();
     const errors = Array.from(container.querySelectorAll('.d-qc-error')).map((el) => el.textContent);
-    expect(errors.join(' ')).toContain('пока нельзя сохранить');
+    expect(errors.join(' ')).toContain('лимит');
     expect(container.querySelector('.d-qc-saved')).toBeNull();
 
     applyMock.mockReturnValue({ ok: false, error: 'storage' });
     fireEvent.change(input, { target: { value: 'вес 82,5' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(container.querySelector('.d-qc-error')?.textContent).toContain('хранилище');
+
+    // Неизвестный код ошибки → общий честный текст (недостижимой ветки «пока нельзя сохранить» нет).
+    applyMock.mockReturnValue({ ok: false, error: 'unknown' as never });
+    fireEvent.change(input, { target: { value: 'вода 300' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(container.querySelector('.d-qc-error')?.textContent).toContain('Не удалось сохранить запись');
+    const src = fs.readFileSync(path.join(process.cwd(), 'src', 'ui', 'desktop', 'DesktopQuickCapture.tsx'), 'utf-8');
+    expect(src).not.toContain('пока нельзя сохранить');
+    expect(src).not.toContain("case 'unsupported'");
   });
 
   it('7. Enter при невалидном вводе не вызывает applyQuickCapture', () => {

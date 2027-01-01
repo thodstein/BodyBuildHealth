@@ -119,9 +119,9 @@ describe('Articles saved/offline (волна D)', () => {
     expect(firstCard).not.toBeNull();
     fireEvent.click(firstCard!);
     expect(screen.getByText('Сохранённые')).not.toBeNull();
-    // Открываем первую статью → в читалке есть закладка.
-    const clickables = Array.from(document.querySelectorAll('.articles-list div')).filter(
-      (el) => (el as HTMLElement).style?.cursor === 'pointer',
+    // Открываем первую статью (featured или карточку сетки) → в читалке есть закладка.
+    const clickables = Array.from(
+      document.querySelectorAll('.articles-list .articles-featured, .articles-list .articles-grid [role="button"]'),
     ) as HTMLElement[];
     expect(clickables.length).toBeGreaterThan(0);
     fireEvent.click(clickables[0]);

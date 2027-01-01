@@ -559,7 +559,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
   return (
     <div className="pf-log" data-log="root" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Выбор атлета + сводка */}
-      <div style={cardStyle}>
+      <div className="w2d-card w2d-log__head" style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span aria-hidden="true" style={{ display: 'inline-flex', color: VIOLET }}>
             <NativeIcon name="activity" size={16} />
@@ -945,7 +945,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
       </div>
 
       {/* Прогресс по упражнениям и рекорды: только фактические веса из записей */}
-      <div style={cardStyle} data-log="progress">
+      <div className="w2d-card" style={cardStyle} data-log="progress">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span aria-hidden="true" style={{ display: 'inline-flex', color: VIOLET }}>
             <NativeIcon name="chart" size={16} />
@@ -967,6 +967,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
               data-log="progress-exercises"
               role="group"
               aria-label={L('Упражнение для графика прогресса')}
+              className="w2d-seg"
               style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}
             >
               {exercises.map((x) => {
@@ -979,17 +980,8 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                     data-exercise={x}
                     aria-pressed={active}
                     onClick={() => setProgressExercise(x)}
-                    style={{
-                      minHeight: 44,
-                      padding: '4px 10px',
-                      borderRadius: 'var(--ath-radius-sm, 10px)',
-                      border: `1px solid ${active ? withAlpha(VIOLET, '80') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
-                      background: active ? withAlpha(VIOLET, '26') : 'var(--surface-2, #181d26)',
-                      color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
+                    className="w2d-seg__btn w2d-seg__btn--sm"
+                    style={{ minHeight: 44 }}
                   >
                     {x}
                   </button>

@@ -211,6 +211,43 @@ describe('ProfileSettingsTab §4.4 Windows · система', () => {
     await waitFor(() => expect(getByText(/Сворачивать в трей при закрытии/)).not.toBeNull());
   });
 
+  it('D-25: desktop initialSection="apk" открывает «4.4 Windows · система», а не пустоту', async () => {
+    installDesktopBridge();
+    resetAppPlatformCache();
+    const { container } = render(<ProfileSettingsTab initialSection="apk" />);
+    const windows = container.querySelector('#profile-settings-windows');
+    expect(windows).not.toBeNull();
+    expect(windows?.getAttribute('data-open')).toBe('true');
+    expect(container.querySelector('#profile-settings-apk')).toBeNull();
+    await waitFor(() =>
+      expect(container.querySelector('#profile-settings-windows [data-testid="desktop-windows-card"]')).not.toBeNull(),
+    );
+  });
+
+  it('D-25: desktop initialSection="settings-apk" (subTab) тоже ведёт в Windows-секцию', () => {
+    installDesktopBridge();
+    resetAppPlatformCache();
+    const { container } = render(<ProfileSettingsTab initialSection="settings-apk" />);
+    expect(container.querySelector('#profile-settings-windows')?.getAttribute('data-open')).toBe('true');
+  });
+
+  it('D-29: desktop — вместо WebPushCard честное пояснение про Планировщик, контрола web push нет', () => {
+    installDesktopBridge();
+    resetAppPlatformCache();
+    const { container } = render(<ProfileSettingsTab initialSection="notifications" />);
+    expect(container.querySelector('[data-settings="web-push-card"]')).toBeNull();
+    const note = container.querySelector('[data-settings="web-push-desktop-note"]');
+    expect(note).not.toBeNull();
+    expect(note?.textContent || '').toMatch(/Веб-пуш недоступен в Windows-версии/);
+    expect(note?.textContent || '').toMatch(/Планировщик/);
+  });
+
+  it('D-29: web/TG — WebPushCard на месте, desktop-пояснения нет', () => {
+    const { container } = render(<ProfileSettingsTab initialSection="notifications" />);
+    expect(container.querySelector('[data-settings="web-push-card"]')).not.toBeNull();
+    expect(container.querySelector('[data-settings="web-push-desktop-note"]')).toBeNull();
+  });
+
   it('desktop: «Восстановить всё из файла» восстанавливает видео подходов внутри importBackup (без очистки после)', async () => {
     installDesktopBridge();
     resetAppPlatformCache();

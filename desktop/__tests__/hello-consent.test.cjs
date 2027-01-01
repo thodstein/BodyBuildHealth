@@ -78,8 +78,10 @@ describe('hello-consent.cjs — экспорт и константы', () => {
     expect(typeof hello.buildHelloVerifyScript).toBe('function');
     expect(typeof hello.runHelloAvailability).toBe('function');
     expect(typeof hello.runHelloVerify).toBe('function');
+    expect(typeof hello.resetHelloAvailabilityCache).toBe('function');
     expect(hello.DEFAULT_REASON).toBe('Confirm your identity in Health Engine');
     expect(hello.MAX_REASON_LENGTH).toBe(120);
+    expect(hello.HELLO_AVAILABILITY_CACHE_TTL_MS).toBe(5 * 60 * 1000);
   });
 
   it('HELLO_STATUS маппит UserConsentVerifierAvailability на канонические статусы', () => {
@@ -535,5 +537,148 @@ describe('hello-consent.cjs — runHelloVerify', () => {
       raw: 'unexpected',
       ok: false,
     });
+  });
+});
+
+describe('hello-consent.cjs — кеш доступности', () => {
+  it('available кешируется на TTL: повторный вызов не спавнит PowerShell, после TTL — спавнит снова', async () => {
+    const stub = createSpawnStub({ stdout: 'Available\n', code: 0 });
+    let now = 1_000_000;
+    const options = { spawn: stub.spawn, platform: 'win32', now: () => now };
+
+    await expect(hello.runHelloAvailability(options)).resolves.toEqual({
+      status: 'available',
+      raw: 'Available',
+      ok: true,
+    });
+    await expect(hello.runHelloAvailability(options)).resolves.toEqual({
+      status: 'available',
+      raw: 'Available',
+      ok: true,
+    });
+    expect(stub.calls).toHaveLength(1);
+
+    now += hello.HELLO_AVAILABILITY_CACHE_TTL_MS - 1;
+    await expect(hello.runHelloAvailability(options)).resolves.toMatchObject({ status: 'available' });
+    expect(stub.calls).toHaveLength(1);
+
+    now += 1;
+    await expect(hello.runHelloAvailability(options)).resolves.toMatchObject({ status: 'available' });
+    expect(stub.calls).toHaveLength(2);
+  });
+
+  it('unavailable кешируется так же, как available', async () => {
+    const stub = createSpawnStub({ stdout: 'DeviceNotPresent\n', code: 0 });
+    const options = { spawn: stub.spawn, platform: 'win32' };
+    const first = await hello.runHelloAvailability(options);
+    const second = await hello.runHelloAvailability(options);
+    expect(first).toEqual({ status: 'unavailable', raw: 'DeviceNotPresent', ok: false });
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  it('неопределённый ответ (unknown/таймаут) не кешируется — следующий вызов повторяет проверку', async () => {
+    const garbage = createSpawnStub({ stdout: 'garbage-line\n', code: 0 });
+    const garbageOptions = { spawn: garbage.spawn, platform: 'win32' };
+    await expect(hello.runHelloAvailability(garbageOptions)).resolves.toMatchObject({ status: 'unknown' });
+    await expect(hello.runHelloAvailability(garbageOptions)).resolves.toMatchObject({ status: 'unknown' });
+    expect(garbage.calls).toHaveLength(2);
+
+    const errorCode = createSpawnStub({ stdout: 'Error\n', code: 1 });
+    const errorOptions = { spawn: errorCode.spawn, platform: 'win32' };
+    await expect(hello.runHelloAvailability(errorOptions)).resolves.toMatchObject({ status: 'unknown' });
+    await expect(hello.runHelloAvailability(errorOptions)).resolves.toMatchObject({ status: 'unknown' });
+    expect(errorCode.calls).toHaveLength(2);
+
+    // Вне Windows проверка даже не запускает PowerShell и не зависит от кеша.
+    const linux = createSpawnStub({ stdout: 'Available\n', code: 0 });
+    await hello.runHelloAvailability({ spawn: linux.spawn, platform: 'linux' });
+    await hello.runHelloAvailability({ spawn: linux.spawn, platform: 'linux' });
+    expect(linux.calls).toHaveLength(0);
+  });
+
+  it('resetHelloAvailabilityCache очищает кеш', async () => {
+    const stub = createSpawnStub({ stdout: 'Available\n', code: 0 });
+    const options = { spawn: stub.spawn, platform: 'win32' };
+    await hello.runHelloAvailability(options);
+    await hello.runHelloAvailability(options);
+    expect(stub.calls).toHaveLength(1);
+
+    hello.resetHelloAvailabilityCache();
+    await hello.runHelloAvailability(options);
+    expect(stub.calls).toHaveLength(2);
+  });
+
+  it('разные внедрённые spawn-стабы изолированы (инъекции не конфликтуют между тестами)', async () => {
+    const stubA = createSpawnStub({ stdout: 'Available\n', code: 0 });
+    const stubB = createSpawnStub({ stdout: 'NotConfiguredForUser\n', code: 0 });
+    const a = await hello.runHelloAvailability({ spawn: stubA.spawn, platform: 'win32' });
+    const b = await hello.runHelloAvailability({ spawn: stubB.spawn, platform: 'win32' });
+    expect(a).toEqual({ status: 'available', raw: 'Available', ok: true });
+    expect(b).toEqual({ status: 'unavailable', raw: 'NotConfiguredForUser', ok: false });
+    expect(stubA.calls).toHaveLength(1);
+    expect(stubB.calls).toHaveLength(1);
+  });
+
+  it('параллельные вызовы разделяют один запуск PowerShell (in-flight dedupe)', async () => {
+    const stub = createSpawnStub({ stdout: 'Available\n', code: 0, delayMs: 20 });
+    const options = { spawn: stub.spawn, platform: 'win32' };
+    const [first, second] = await Promise.all([
+      hello.runHelloAvailability(options),
+      hello.runHelloAvailability(options),
+    ]);
+    expect(first).toEqual({ status: 'available', raw: 'Available', ok: true });
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  it('runHelloVerify unavailable/unknown инвалидирует кеш доступности, verified — нет', async () => {
+    const makeSequentialSpawn = (outputs) => {
+      let index = 0;
+      const calls = [];
+      const spawn = () => {
+        const child = createFakeChild();
+        const out = outputs[Math.min(index, outputs.length - 1)];
+        index += 1;
+        calls.push(out);
+        setTimeout(() => {
+          child.emitStdout(out);
+          child.emitClose(out.startsWith('Error') ? 1 : 0);
+        }, 0);
+        return child;
+      };
+      return { spawn, calls };
+    };
+
+    const unavailable = makeSequentialSpawn(['Available\n', 'DeviceBusy\n', 'Available\n']);
+    const options = { spawn: unavailable.spawn, platform: 'win32' };
+    await expect(hello.runHelloAvailability(options)).resolves.toMatchObject({ status: 'available' });
+    await expect(hello.runHelloAvailability(options)).resolves.toMatchObject({ status: 'available' });
+    expect(unavailable.calls).toHaveLength(1);
+
+    await expect(hello.runHelloVerify('Unlock', options)).resolves.toEqual({
+      status: 'unavailable',
+      raw: 'DeviceBusy',
+      ok: false,
+    });
+    expect(unavailable.calls).toHaveLength(2);
+    // Кеш сброшен ответом verify — следующий availability снова запускает PowerShell.
+    await expect(hello.runHelloAvailability(options)).resolves.toMatchObject({ status: 'available' });
+    expect(unavailable.calls).toHaveLength(3);
+
+    const verified = makeSequentialSpawn(['Available\n', 'Verified\n', 'Available\n']);
+    const verifiedOptions = { spawn: verified.spawn, platform: 'win32' };
+    await expect(hello.runHelloAvailability(verifiedOptions)).resolves.toMatchObject({ status: 'available' });
+    await expect(hello.runHelloVerify('Unlock', verifiedOptions)).resolves.toEqual({
+      status: 'verified',
+      raw: 'Verified',
+      ok: true,
+    });
+    expect(verified.calls).toHaveLength(2);
+    // verified не меняет доступность — кеш сохранён.
+    await expect(hello.runHelloAvailability(verifiedOptions)).resolves.toMatchObject({ status: 'available' });
+    expect(verified.calls).toHaveLength(2);
   });
 });

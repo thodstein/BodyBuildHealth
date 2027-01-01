@@ -1,12 +1,14 @@
 /**
  * DesktopSecurityCard.tsx — карточка настроек блокировки Windows-версии.
  *
- * Только desktop: включение/смена/выключение PIN, подключение и отключение
- * Windows Hello. Самостоятельная (без пропсов) — экран настроек просто
+ * Только desktop: включение/смена/выключение PIN, единый выбор способа
+ * разблокировки (PIN / Windows Hello WebAuthn / системный Windows Hello),
+ * автоблокировка. Самостоятельная (без пропсов) — экран настроек просто
  * монтирует её. Вне desktop возвращает null, поэтому APK/iOS/web не меняются.
  *
  * Честные границы: PIN защищает экран приложения, но не шифрует файлы; Windows
- * Hello — необязательный дополнительный фактор и не блокирует вход по PIN.
+ * Hello — необязательный дополнительный фактор, включается явно и не блокирует
+ * вход по PIN.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -19,24 +21,24 @@ import {
   DESKTOP_PIN_MIN,
   desktopPinPolicyError,
   desktopPinPolicyErrorText,
+  desktopUnlockPolicy,
   disableDesktopLock,
   loadDesktopLock,
   setDesktopAutoLock,
-  setDesktopHello,
   setDesktopPin,
+  setDesktopUnlockMethod,
   verifyDesktopPin,
   type DesktopAutoLockMinutes,
-  type DesktopHelloError,
   type DesktopLockSettings,
   type DesktopPinError,
   type DesktopPinVerifyResult,
+  type DesktopUnlockMethod,
+  type DesktopUnlockMethodError,
 } from '../../core/desktop-lock';
 import { pick, useLocale, type Locale } from '../../data/interactions-labels';
 
 type PinMode = 'idle' | 'enable' | 'change' | 'disable';
 type NativeHelloStatus = 'checking' | 'available' | 'unavailable' | 'unknown';
-
-const ACCENT_FOCUS = 'var(--accent, #00e68a)';
 
 const cardStyle: React.CSSProperties = {
   background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
@@ -177,31 +179,66 @@ function verifyFailText(res: DesktopPinVerifyResult, locale: Locale): string {
   );
 }
 
-function helloErrorText(error: DesktopHelloError, locale: Locale): string {
+function unlockMethodErrorText(error: DesktopUnlockMethodError, locale: Locale, nativeChecking = false): string {
   switch (error) {
     case 'no-pin':
       return pick(
         locale,
-        'Сначала включите PIN: Windows Hello работает как дополнение к нему.',
-        'Enable PIN first: Windows Hello works as an addition to it.',
+        'Сначала включите PIN: способ разблокировки работает как дополнение к нему.',
+        'Enable PIN first: the unlock method works as an addition to it.',
       );
     case 'unavailable':
-      return pick(
-        locale,
-        'Windows Hello недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.',
-        'Windows Hello is unavailable on this device or for this launch method. PIN sign-in keeps working.',
-      );
+      return nativeChecking
+        ? pick(
+            locale,
+            'Доступность системного Windows Hello ещё проверяется — попробуйте чуть позже.',
+            'System Windows Hello availability is still being checked — try again in a moment.',
+          )
+        : pick(
+            locale,
+            'Windows Hello недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.',
+            'Windows Hello is unavailable on this device or for this launch method. PIN sign-in keeps working.',
+          );
     case 'failed':
       return pick(
         locale,
         'Windows Hello не подтверждён (отмена или ошибка). Вход по PIN продолжает работать.',
         'Windows Hello was not confirmed (cancelled or failed). PIN sign-in keeps working.',
       );
+    case 'storage':
+      return pick(
+        locale,
+        'Не удалось сохранить способ разблокировки. Вход по PIN продолжает работать.',
+        'Could not save the unlock method. PIN sign-in keeps working.',
+      );
     default:
       return pick(
         locale,
-        'Не удалось подключить Windows Hello. Вход по PIN продолжает работать.',
-        'Could not connect Windows Hello. PIN sign-in keeps working.',
+        'Не удалось сохранить способ разблокировки. Вход по PIN продолжает работать.',
+        'Could not save the unlock method. PIN sign-in keeps working.',
+      );
+  }
+}
+
+function unlockMethodNoticeText(method: DesktopUnlockMethod, locale: Locale): string {
+  switch (method) {
+    case 'webauthn':
+      return pick(
+        locale,
+        'Windows Hello (WebAuthn) подключён. На экране блокировки появится кнопка входа; PIN остаётся запасным.',
+        'Windows Hello (WebAuthn) connected. A sign-in button will appear on the lock screen; PIN remains the fallback.',
+      );
+    case 'native':
+      return pick(
+        locale,
+        'Выбран системный Windows Hello. На экране блокировки появится кнопка входа; PIN остаётся запасным.',
+        'System Windows Hello selected. A sign-in button will appear on the lock screen; PIN remains the fallback.',
+      );
+    default:
+      return pick(
+        locale,
+        'Способ разблокировки — PIN. Windows Hello отключён.',
+        'Unlock method is PIN. Windows Hello is disabled.',
       );
   }
 }
@@ -218,10 +255,10 @@ export function DesktopSecurityCard() {
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinNotice, setPinNotice] = useState<string | null>(null);
   const [helloAvailable, setHelloAvailable] = useState<boolean | null>(null);
-  const [helloBusy, setHelloBusy] = useState(false);
-  const [helloError, setHelloError] = useState<string | null>(null);
-  const [helloNotice, setHelloNotice] = useState<string | null>(null);
   const [nativeHello, setNativeHello] = useState<NativeHelloStatus>('checking');
+  const [methodBusy, setMethodBusy] = useState(false);
+  const [methodError, setMethodError] = useState<string | null>(null);
+  const [methodNotice, setMethodNotice] = useState<string | null>(null);
   const [autoLockBusy, setAutoLockBusy] = useState(false);
   const [autoLockError, setAutoLockError] = useState<string | null>(null);
   const [autoLockNotice, setAutoLockNotice] = useState<string | null>(null);
@@ -276,6 +313,8 @@ export function DesktopSecurityCard() {
     setPinNotice(null);
     setAutoLockError(null);
     setAutoLockNotice(null);
+    setMethodError(null);
+    setMethodNotice(null);
   };
 
   const changeAutoLock = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -284,6 +323,8 @@ export function DesktopSecurityCard() {
     setAutoLockBusy(true);
     setAutoLockError(null);
     setAutoLockNotice(null);
+    setMethodError(null);
+    setMethodNotice(null);
     try {
       const res = setDesktopAutoLock(minutes);
       setSettings(res.settings);
@@ -296,6 +337,39 @@ export function DesktopSecurityCard() {
     }
   };
 
+  const changeUnlockMethod = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (methodBusy || !settings.enabled) return;
+    const raw = e.target.value;
+    if (raw !== 'pin' && raw !== 'webauthn' && raw !== 'native') return;
+    const next: DesktopUnlockMethod = raw;
+    if (next === desktopUnlockPolicy(settings).method) return;
+    setMethodBusy(true);
+    setMethodError(null);
+    setMethodNotice(null);
+    setAutoLockError(null);
+    setAutoLockNotice(null);
+    try {
+      const res = await setDesktopUnlockMethod(next, { nativeAvailable: nativeHello === 'available' });
+      setSettings(res.settings);
+      if (!res.ok) {
+        if (res.error === 'unavailable' && next === 'webauthn') setHelloAvailable(false);
+        setMethodError(unlockMethodErrorText(res.error, locale, next === 'native' && nativeHello === 'checking'));
+        return;
+      }
+      setMethodNotice(unlockMethodNoticeText(next, locale));
+    } catch {
+      setMethodError(
+        pick(
+          locale,
+          'Не удалось сохранить способ разблокировки. Вход по PIN продолжает работать.',
+          'Could not save the unlock method. PIN sign-in keeps working.',
+        ),
+      );
+    } finally {
+      setMethodBusy(false);
+    }
+  };
+
   const filterDigits = (value: string): string => value.replace(/\D/g, '').slice(0, DESKTOP_PIN_MAX);
 
   const submitPinForm = async (e: React.FormEvent) => {
@@ -305,6 +379,8 @@ export function DesktopSecurityCard() {
     setPinNotice(null);
     setAutoLockError(null);
     setAutoLockNotice(null);
+    setMethodError(null);
+    setMethodNotice(null);
 
     if (mode === 'enable' || mode === 'change') {
       const policy = desktopPinPolicyError(newPin);
@@ -387,8 +463,8 @@ export function DesktopSecurityCard() {
           'Lock disabled. PIN and Windows Hello removed.',
         ),
       );
-      setHelloError(null);
-      setHelloNotice(null);
+      setMethodError(null);
+      setMethodNotice(null);
       resetForm();
     } catch {
       setPinError(
@@ -403,72 +479,14 @@ export function DesktopSecurityCard() {
     }
   };
 
-  const connectHello = async () => {
-    if (helloBusy) return;
-    setHelloBusy(true);
-    setHelloError(null);
-    setHelloNotice(null);
-    setAutoLockError(null);
-    setAutoLockNotice(null);
-    try {
-      const res = await setDesktopHello(true);
-      setSettings(res.settings);
-      if (res.ok) {
-        setHelloNotice(
-          pick(
-            locale,
-            'Windows Hello подключён. На экране блокировки появится кнопка входа.',
-            'Windows Hello connected. A sign-in button will appear on the lock screen.',
-          ),
-        );
-      } else setHelloError(helloErrorText(res.error, locale));
-    } catch {
-      setHelloError(
-        pick(
-          locale,
-          'Не удалось подключить Windows Hello. Вход по PIN продолжает работать.',
-          'Could not connect Windows Hello. PIN sign-in keeps working.',
-        ),
-      );
-    } finally {
-      setHelloBusy(false);
-    }
-  };
+  const policy = desktopUnlockPolicy(settings);
 
-  const disconnectHello = async () => {
-    if (helloBusy) return;
-    setHelloBusy(true);
-    setHelloError(null);
-    setHelloNotice(null);
-    setAutoLockError(null);
-    setAutoLockNotice(null);
-    try {
-      const res = await setDesktopHello(false);
-      setSettings(res.settings);
-      if (res.ok)
-        setHelloNotice(
-          pick(
-            locale,
-            'Windows Hello отключён. Вход по PIN остаётся.',
-            'Windows Hello disconnected. PIN sign-in remains.',
-          ),
-        );
-      else
-        setHelloError(
-          pick(locale, 'Не удалось сохранить отключение Windows Hello.', 'Could not save Windows Hello disconnection.'),
-        );
-    } catch {
-      setHelloError(
-        pick(
-          locale,
-          'Не удалось отключить Windows Hello. Вход по PIN продолжает работать.',
-          'Could not disconnect Windows Hello. PIN sign-in keeps working.',
-        ),
-      );
-    } finally {
-      setHelloBusy(false);
-    }
-  };
+  const methodLabel =
+    policy.method === 'webauthn'
+      ? 'Windows Hello (WebAuthn)'
+      : policy.method === 'native'
+        ? pick(locale, 'Windows Hello (системный)', 'Windows Hello (system)')
+        : 'PIN';
 
   const helloStatus = settings.hello
     ? pick(locale, 'подключён', 'connected')
@@ -481,16 +499,20 @@ export function DesktopSecurityCard() {
   const helloHint = settings.hello
     ? pick(
         locale,
-        'Windows Hello подключён и дополняет PIN на экране блокировки.',
-        'Windows Hello is connected and complements the PIN on the lock screen.',
+        'WebAuthn-ключ подключён и используется на экране блокировки, пока выбран этот способ.',
+        'The WebAuthn key is connected and used on the lock screen while this method is selected.',
       )
     : helloAvailable === null
-      ? pick(locale, 'Проверяем доступность Windows Hello…', 'Checking Windows Hello availability…')
+      ? pick(
+          locale,
+          'Проверяем доступность Windows Hello (WebAuthn)…',
+          'Checking Windows Hello (WebAuthn) availability…',
+        )
       : helloAvailable === false
         ? pick(
             locale,
-            'Windows Hello недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.',
-            'Windows Hello is unavailable on this device or for this launch method. PIN sign-in keeps working.',
+            'Windows Hello (WebAuthn) недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.',
+            'Windows Hello (WebAuthn) is unavailable on this device or for this launch method. PIN sign-in keeps working.',
           )
         : !settings.enabled
           ? pick(
@@ -500,11 +522,53 @@ export function DesktopSecurityCard() {
             )
           : pick(
               locale,
-              'Можно подключить Windows Hello: система попросит подтвердить личность, и на экране блокировки появится кнопка входа.',
-              'You can connect Windows Hello: the system will ask you to confirm your identity, and a sign-in button will appear on the lock screen.',
+              'Выберите «Windows Hello (WebAuthn)» в способе разблокировки: система попросит подтвердить личность и создаст ключ.',
+              'Select "Windows Hello (WebAuthn)" as the unlock method: the system will ask you to confirm your identity and create a key.',
             );
 
-  const helloConnectDisabled = helloBusy || helloAvailable !== true || !settings.enabled;
+  const methodHint = !settings.enabled
+    ? pick(
+        locale,
+        'Сначала включите блокировку — способ разблокировки станет доступен.',
+        'Enable the lock first — the unlock method will become available.',
+      )
+    : policy.method === 'pin'
+      ? pick(locale, 'На экране блокировки останется только ввод PIN.', 'The lock screen will ask for the PIN only.')
+      : policy.method === 'webauthn'
+        ? helloAvailable === null
+          ? pick(
+              locale,
+              'Проверяем доступность Windows Hello (WebAuthn)…',
+              'Checking Windows Hello (WebAuthn) availability…',
+            )
+          : helloAvailable === false
+            ? pick(
+                locale,
+                'Windows Hello (WebAuthn) недоступен на этом устройстве или для этого способа запуска. Вход по PIN продолжает работать.',
+                'Windows Hello (WebAuthn) is unavailable on this device or for this launch method. PIN sign-in keeps working.',
+              )
+            : pick(
+                locale,
+                'На экране блокировки появится кнопка Windows Hello (WebAuthn); PIN остаётся запасным.',
+                'A Windows Hello (WebAuthn) button will appear on the lock screen; PIN remains the fallback.',
+              )
+        : nativeHello === 'checking'
+          ? pick(
+              locale,
+              'Проверяем доступность системного Windows Hello…',
+              'Checking system Windows Hello availability…',
+            )
+          : nativeHello === 'available'
+            ? pick(
+                locale,
+                'На экране блокировки появится системная кнопка Windows Hello; PIN остаётся запасным.',
+                'A system Windows Hello button will appear on the lock screen; PIN remains the fallback.',
+              )
+            : pick(
+                locale,
+                'Системный Windows Hello недоступен на этом устройстве. Вход по PIN продолжает работать.',
+                'System Windows Hello is unavailable on this device. PIN sign-in keeps working.',
+              );
 
   const nativeHelloStatus =
     nativeHello === 'checking'
@@ -514,6 +578,21 @@ export function DesktopSecurityCard() {
         : nativeHello === 'unavailable'
           ? pick(locale, 'недоступен', 'unavailable')
           : pick(locale, 'неизвестно', 'unknown');
+
+  const nativeHelloHint =
+    nativeHello === 'available'
+      ? pick(
+          locale,
+          'Доступен. Включается выбором «Windows Hello (системный)» в способе разблокировки; PIN остаётся запасным.',
+          'Available. Enable it by selecting "Windows Hello (system)" as the unlock method; PIN remains the fallback.',
+        )
+      : nativeHello === 'checking'
+        ? pick(locale, 'Проверяем доступность системного Windows Hello…', 'Checking system Windows Hello availability…')
+        : pick(
+            locale,
+            'Недоступен на этом устройстве или для этого способа запуска; вход по PIN продолжает работать.',
+            'Unavailable on this device or for this launch method; PIN sign-in keeps working.',
+          );
 
   return (
     <div data-desktop="security-card" aria-label={pick(locale, 'Блокировка приложения', 'App lock')} style={cardStyle}>
@@ -526,7 +605,8 @@ export function DesktopSecurityCard() {
               : pick(locale, 'Блокировка выключена', 'Lock disabled')}
             {' · '}PIN:{' '}
             {settings.enabled ? pick(locale, 'установлен', 'set') : pick(locale, 'не установлен', 'not set')}
-            {' · '}Windows Hello: {helloStatus}
+            {' · '}
+            {pick(locale, 'Способ', 'Method')}: {methodLabel}
           </div>
         </div>
         {!settings.enabled ? (
@@ -736,75 +816,60 @@ export function DesktopSecurityCard() {
         )}
       </div>
 
+      <div data-desktop="unlock-method" style={{ marginTop: 12 }}>
+        <label style={labelStyle} htmlFor="desktop-unlock-method">
+          {pick(locale, 'Способ разблокировки', 'Unlock method')}
+        </label>
+        <select
+          id="desktop-unlock-method"
+          data-desktop="unlock-method-select"
+          aria-describedby="desktop-unlock-method-hint"
+          aria-invalid={methodError ? true : undefined}
+          value={policy.method}
+          disabled={!settings.enabled || methodBusy}
+          onChange={(e) => void changeUnlockMethod(e)}
+          style={{
+            ...selectStyle,
+            opacity: !settings.enabled || methodBusy ? 0.55 : 1,
+            cursor: !settings.enabled || methodBusy ? 'default' : 'pointer',
+          }}
+        >
+          <option value="pin">PIN</option>
+          <option value="webauthn">Windows Hello (WebAuthn)</option>
+          <option value="native">{pick(locale, 'Windows Hello (системный)', 'Windows Hello (system)')}</option>
+        </select>
+        <div id="desktop-unlock-method-hint" data-desktop="unlock-method-hint" style={{ ...subStyle, marginTop: 4 }}>
+          {methodHint}
+        </div>
+        {methodError && (
+          <div role="alert" data-desktop="unlock-method-error" style={errorStyle}>
+            {methodError}
+          </div>
+        )}
+        {methodNotice && (
+          <div role="status" data-desktop="unlock-method-notice" style={noticeStyle}>
+            {methodNotice}
+          </div>
+        )}
+      </div>
+
       <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', marginTop: 12, marginBottom: 10 }} />
 
       <div>
         <div style={{ ...titleStyle, fontSize: 12.5 }}>Windows Hello</div>
-        <div data-desktop="hello-hint" style={{ ...subStyle, marginTop: 2, marginBottom: 8 }}>
+        <div data-desktop="hello-status" style={{ ...subStyle, marginTop: 2 }}>
+          Windows Hello (WebAuthn): {helloStatus}
+        </div>
+        <div data-desktop="hello-hint" style={{ ...subStyle, marginTop: 4 }}>
           {helloHint}
         </div>
-        {settings.hello ? (
-          <button
-            type="button"
-            data-desktop="hello-disconnect"
-            onClick={() => void disconnectHello()}
-            disabled={helloBusy}
-            style={{ ...buttonStyle('ghost'), opacity: helloBusy ? 0.6 : 1 }}
-          >
-            {helloBusy
-              ? pick(locale, 'Отключаем…', 'Disconnecting…')
-              : pick(locale, 'Отключить Windows Hello', 'Disconnect Windows Hello')}
-          </button>
-        ) : (
-          <button
-            type="button"
-            data-desktop="hello-connect"
-            onClick={() => void connectHello()}
-            disabled={helloConnectDisabled}
-            title={
-              helloAvailable === false
-                ? pick(
-                    locale,
-                    'Windows Hello недоступен — вход по PIN продолжает работать',
-                    'Windows Hello is unavailable — PIN sign-in keeps working',
-                  )
-                : !settings.enabled
-                  ? pick(locale, 'Сначала включите PIN', 'Enable the PIN first')
-                  : undefined
-            }
-            style={{
-              ...buttonStyle('ghost'),
-              opacity: helloConnectDisabled ? 0.55 : 1,
-              cursor: helloConnectDisabled ? 'default' : 'pointer',
-              border: `1px solid ${helloConnectDisabled ? 'rgba(255,255,255,0.12)' : ACCENT_FOCUS}`,
-            }}
-          >
-            {helloBusy
-              ? pick(locale, 'Проверяем…', 'Checking…')
-              : pick(locale, 'Подключить Windows Hello', 'Connect Windows Hello')}
-          </button>
-        )}
-        {helloError && (
-          <div role="alert" data-desktop="hello-error" style={errorStyle}>
-            {helloError}
-          </div>
-        )}
-        {helloNotice && (
-          <div role="status" data-desktop="hello-notice" style={noticeStyle}>
-            {helloNotice}
-          </div>
-        )}
         <div data-desktop="native-hello" style={{ marginTop: 10 }}>
           <div data-desktop="native-hello-status" style={subStyle}>
             {pick(locale, 'Windows Hello (системный): ', 'Windows Hello (system): ')}
             {nativeHelloStatus}
           </div>
           <div data-desktop="native-hello-hint" style={{ ...subStyle, marginTop: 2 }}>
-            {pick(
-              locale,
-              'Используется как дополнительный способ подтверждения; PIN остаётся запасным.',
-              'Used as an additional confirmation method; PIN remains the fallback.',
-            )}
+            {nativeHelloHint}
           </div>
         </div>
       </div>
@@ -814,8 +879,8 @@ export function DesktopSecurityCard() {
       >
         {pick(
           locale,
-          'PIN защищает экран приложения на этом ПК и не шифрует файлы данных. Windows Hello необязателен: если он недоступен, вход по PIN продолжает работать.',
-          'PIN protects the app screen on this PC and does not encrypt data files. Windows Hello is optional: if it is unavailable, PIN sign-in keeps working.',
+          'PIN защищает экран приложения на этом ПК и не шифрует файлы данных. Дополнительный способ (WebAuthn или системный Windows Hello) необязателен и включается явно; PIN всегда остаётся запасным.',
+          'PIN protects the app screen on this PC and does not encrypt data files. The extra method (WebAuthn or system Windows Hello) is optional and enabled explicitly; PIN always remains the fallback.',
         )}
       </div>
     </div>

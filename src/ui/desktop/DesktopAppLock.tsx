@@ -3,10 +3,12 @@
  *
  * Только desktop-платформа (App.tsx грузит компонент ленивым desktop-чанком
  * и рендерит его вместо APK-шного NativeAppLock). Основной путь — локальный
- * PIN (проверка PBKDF2-SHA256 в `core/desktop-lock`). Windows Hello —
- * необязательная кнопка: она появляется только если пользователь подключил
- * Hello в настройках И система подтверждает доступность WebAuthn; ошибка или
- * отмена Hello никогда не блокирует вход по PIN.
+ * PIN (проверка PBKDF2-SHA256 в `core/desktop-lock`). Дополнительный способ
+ * (WebAuthn или нативный UserConsentVerifier) берётся ТОЛЬКО из единой
+ * настройки `unlockMethod`: кнопка появляется, только если способ выбран в
+ * настройках И ОС подтверждает доступность; нативный Hello не вызывается и
+ * не показывается при выключенной настройке. Ошибка или отмена Hello никогда
+ * не блокирует вход по PIN.
  *
  * Стили — только inline и CSS-переменные темы (styles-desktop.css не трогаем).
  */
@@ -14,7 +16,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { desktopHelloAvailability, desktopHelloVerify, type NativeHelloAvailability } from '../../core/desktop-bridge';
-import { DESKTOP_PIN_MAX, DESKTOP_PIN_MIN, loadDesktopLock, verifyDesktopPin } from '../../core/desktop-lock';
+import {
+  DESKTOP_PIN_MAX,
+  DESKTOP_PIN_MIN,
+  canShowDesktopNativeHelloUnlock,
+  canShowDesktopWebAuthnUnlock,
+  loadDesktopLock,
+  verifyDesktopPin,
+  type DesktopLockSettings,
+} from '../../core/desktop-lock';
 import { authenticateWithBiometrics, isBiometricAvailable } from '../../core/native-bridge';
 import { pick, useLocale } from '../../data/interactions-labels';
 
@@ -125,11 +135,11 @@ const messageStyle: React.CSSProperties = {
 
 type NativeHelloState = 'checking' | NativeHelloAvailability;
 
-function readHelloSaved(): boolean {
+function readLockSettings(): DesktopLockSettings | null {
   try {
-    return loadDesktopLock().hello === true;
+    return loadDesktopLock();
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -140,10 +150,14 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
   const [error, setError] = useState<string | null>(null);
   const [lockedUntil, setLockedUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
-  const [helloSaved] = useState(readHelloSaved);
+  const [settings] = useState<DesktopLockSettings | null>(readLockSettings);
+  const webAuthnAllowed = canShowDesktopWebAuthnUnlock(settings);
+  const nativeHelloAllowed = canShowDesktopNativeHelloUnlock(settings);
   const [helloAvailable, setHelloAvailable] = useState(false);
   const [helloBusy, setHelloBusy] = useState(false);
-  const [nativeHello, setNativeHello] = useState<NativeHelloState>('checking');
+  const [nativeHello, setNativeHello] = useState<NativeHelloState>(() =>
+    nativeHelloAllowed ? 'checking' : 'unavailable',
+  );
   const [nativeHelloBusy, setNativeHelloBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
@@ -157,6 +171,7 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
   }, []);
 
   useEffect(() => {
+    if (!nativeHelloAllowed) return;
     let alive = true;
     Promise.resolve(desktopHelloAvailability())
       .then((res) => {
@@ -169,10 +184,10 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [nativeHelloAllowed]);
 
   useEffect(() => {
-    if (!helloSaved) return;
+    if (!webAuthnAllowed) return;
     let alive = true;
     Promise.resolve(isBiometricAvailable())
       .then((ok) => {
@@ -184,7 +199,7 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
     return () => {
       alive = false;
     };
-  }, [helloSaved]);
+  }, [webAuthnAllowed]);
 
   useEffect(() => {
     if (!lockedUntil) return;
@@ -208,7 +223,8 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
       )
     : null;
   const message = lockoutText ?? error;
-  const showHello = helloSaved && helloAvailable;
+  const showHello = webAuthnAllowed && helloAvailable;
+  const showNativeHello = nativeHelloAllowed && nativeHello === 'available';
 
   const submit = async () => {
     if (submittingRef.current || busy) return;
@@ -266,7 +282,7 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
   };
 
   const unlockWithHello = async () => {
-    if (helloBusy || busy) return;
+    if (helloBusy || busy || !webAuthnAllowed) return;
     setHelloBusy(true);
     setError(null);
     try {
@@ -292,7 +308,7 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
   };
 
   const unlockWithNativeHello = async () => {
-    if (nativeHelloBusy || helloBusy || busy) return;
+    if (nativeHelloBusy || helloBusy || busy || !nativeHelloAllowed || nativeHello !== 'available') return;
     setNativeHelloBusy(true);
     setError(null);
     try {
@@ -359,14 +375,20 @@ export function DesktopAppLock({ onUnlocked }: DesktopAppLockProps) {
       </div>
       <h1 style={titleStyle}>{pick(locale, 'Приложение заблокировано', 'App locked')}</h1>
       <div style={subtitleStyle}>
-        {pick(
-          locale,
-          'Введите PIN, чтобы открыть Health Engine на этом компьютере',
-          'Enter your PIN to open Health Engine on this computer',
-        )}
+        {webAuthnAllowed || nativeHelloAllowed
+          ? pick(
+              locale,
+              'Введите PIN или подтвердите личность, чтобы открыть Health Engine на этом компьютере',
+              'Enter your PIN or confirm your identity to open Health Engine on this computer',
+            )
+          : pick(
+              locale,
+              'Введите PIN, чтобы открыть Health Engine на этом компьютере',
+              'Enter your PIN to open Health Engine on this computer',
+            )}
       </div>
 
-      {nativeHello === 'available' && (
+      {showNativeHello && (
         <button
           type="button"
           className="d-btn d-btn-primary"

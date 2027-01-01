@@ -1,6 +1,6 @@
 import React from 'react';
 import { MealCard } from './MealCard';
-import { isNativeApp } from '../../../../core/app-platform';
+import { isDesktopApp, isNativeApp } from '../../../../core/app-platform';
 import { NativeEmptyArt } from '../../../../ui/native/NativeEmpty';
 
 interface DayMealsListProps {
@@ -159,7 +159,8 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
             🎤 Сказать голосом
           </button>
         )}
-        {isNativeApp() && (
+        {/* APK и Windows desktop: импорт дня из плана питания (web/TG — классика). */}
+        {(isNativeApp() || isDesktopApp()) && (
           <button className="day-empty-cta" onClick={onImportFromPlan} aria-label="Импорт из плана">
             📥 Импорт из плана
           </button>

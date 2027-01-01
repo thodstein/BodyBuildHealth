@@ -187,6 +187,7 @@ import {
   scheduleLocalNotificationAt,
   shareText,
 } from '../../../core/native-bridge';
+import { toastStore } from '../../../core/toast';
 import { RestAlarmBanner, type RestAlarmIssue } from './session-player/RestAlarmBanner';
 import { ArmLiveLogCard } from '../TrainingScreen_parts/arm-live-log-card';
 import { finishArmSessionWithLiveLog } from '../../../engines/arm/arm-live-log.engine';
@@ -9744,7 +9745,17 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 ]
                   .filter(Boolean)
                   .join('\n');
-                void shareText({ title: 'Тренировка BodyBuildHealth', text });
+                // Windows desktop: shareText копирует текст в буфер — честно
+                // сообщаем результат тостом (APK — системный Share-диалог).
+                void shareText({ title: 'Тренировка BodyBuildHealth', text }).then(
+                  (ok) => {
+                    if (ok) toastStore.success('Скопировано в буфер обмена');
+                    else toastStore.error('Не удалось скопировать тренировку');
+                  },
+                  () => {
+                    toastStore.error('Не удалось скопировать тренировку');
+                  },
+                );
               }}
               style={{ ...BTN_GHOST, width: '100%', minHeight: 48, marginBottom: 8 }}
             >

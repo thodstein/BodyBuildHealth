@@ -230,8 +230,6 @@ export interface DesktopApi {
   openNewWindow?(route: DesktopWindowRoute): Promise<{ ok: boolean; error?: string }>;
   /** Маршрут, переданный main вторичному окну (`he:window-route`, W5-52). */
   onWindowRoute?(callback: (route: DesktopWindowRoute) => void): () => void;
-  /** Включить/выключить глобальный хоткей Quick Capture (Electron globalShortcut). */
-  setGlobalShortcut?(enabled: boolean): Promise<{ ok: boolean; enabled: boolean }>;
   getDesktopSettings?(): Promise<DesktopSettings | null>;
   setDesktopSettings?(patch: Partial<DesktopSettings>): Promise<DesktopSettings | null>;
   setWakeLock?(active: boolean): Promise<boolean>;
@@ -682,23 +680,6 @@ export function desktopOnWindowRoute(callback: (route: DesktopWindowRoute) => vo
   }
 }
 
-/**
- * Включить/выключить глобальный хоткей Quick Capture (Ctrl+Shift+Space).
- * Main проверяет регистрацию в ОС и возвращает фактическое состояние
- * `{ ok, enabled }`; без моста — `{ ok: false, enabled: false }`.
- */
-export async function desktopSetGlobalShortcut(enabled: boolean): Promise<{ ok: boolean; enabled: boolean }> {
-  const api = readApi();
-  if (!api?.setGlobalShortcut) return { ok: false, enabled: false };
-  try {
-    const res = await api.setGlobalShortcut(enabled === true);
-    if (!res || typeof res !== 'object') return { ok: false, enabled: false };
-    return { ok: res.ok === true, enabled: res.enabled === true };
-  } catch {
-    return { ok: false, enabled: false };
-  }
-}
-
 /** Настройки Windows-оболочки: трей и автозапуск. */
 export async function desktopGetSettings(): Promise<DesktopSettings | null> {
   const api = readApi();
@@ -746,26 +727,6 @@ export async function desktopSetTitleBarTheme(theme: 'dark' | 'light' | 'amoled'
     return false;
   }
 }
-
-/**
- * Масштаб интерфейса Windows-версии (zoom окна 100/110/125/150%). Main
- * проверяет допустимые значения и возвращает фактически применённый процент.
- */
-export async function desktopSetUiZoom(percent: number): Promise<{ ok: boolean; percent?: number }> {
-  const api = readApi();
-  if (!api?.setUiZoom) return { ok: false };
-  try {
-    const res = await api.setUiZoom(percent);
-    if (!res || typeof res !== 'object' || res.ok !== true) return { ok: false };
-    const applied = typeof res.percent === 'number' && Number.isFinite(res.percent) ? res.percent : undefined;
-    return applied === undefined ? { ok: true } : { ok: true, percent: applied };
-  } catch {
-    return { ok: false };
-  }
-}
-
-/** Короткий алиас имени канала для вызовов из UI. */
-export const setUiZoom = desktopSetUiZoom;
 
 /**
  * События скрытия/возврата окна из main-процесса (при backgroundThrottling:false

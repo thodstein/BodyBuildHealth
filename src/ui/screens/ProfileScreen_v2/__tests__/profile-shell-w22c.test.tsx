@@ -442,7 +442,7 @@ describe('W22-C — focus-visible для полей профиля/инстру�
     expect(ratio(apkDark['--accent'], apkDark['--bg'])).toBeGreaterThanOrEqual(3);
     expect(ratio(apkDark['--accent-contrast'], apkDark['--accent'])).toBeGreaterThanOrEqual(4.5);
     expect(ratio(apkDark['--accent-contrast'], apkDark['--accent-2'])).toBeGreaterThanOrEqual(4.5);
-    expect(apkLight['--accent']).toBe('#3a7300');
+    expect(apkLight['--accent']).toBe('#366b00');
     expect(apkLight['--accent-contrast']).toBe('#ffffff');
     expect(ratio(apkLight['--accent'], apkLight['--bg'])).toBeGreaterThanOrEqual(3);
     expect(ratio(apkLight['--accent-contrast'], apkLight['--accent'])).toBeGreaterThanOrEqual(4.5);
