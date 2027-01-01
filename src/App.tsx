@@ -1158,6 +1158,17 @@ export default function App() {
     return () => window.removeEventListener(TRAINING_STUDIO_REQUEST_EVENT, onRequest);
   }, [openTrainingEvent]);
 
+  // S-03: переход на канонический экран из вложенных компонентов (например карточка «Риски и
+  // индексы» в лаборатории → RiskScreen в хабе «Здоровье»). Слушаем window-событие he-open-screen.
+  useEffect(() => {
+    const onNav = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (typeof detail === 'string' && detail.length > 0) handleNavigateRef.current(detail);
+    };
+    window.addEventListener('he-open-screen', onNav);
+    return () => window.removeEventListener('he-open-screen', onNav);
+  }, []);
+
   /** Выбор в Command Palette: вкладка · студия-событие · упражнение · быстрое действие. */
   const runPaletteAction = useCallback(
     (action: PaletteAction) => {
@@ -1706,7 +1717,7 @@ export default function App() {
         case 'labs':
           return (
             <InfoErrorBoundary label="Лаборатория">
-              <LabsScreen key={key} initialSubTab={screenSub || undefined} />
+              <LabsScreen key={key} initialSubTab={screenSub || undefined} onNavigate={handleNavigate} />
             </InfoErrorBoundary>
           );
         case 'risks':

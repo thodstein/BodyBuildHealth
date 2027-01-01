@@ -324,8 +324,24 @@ export const LabsScreen: React.FC<{
   /** Встроенный режим (студия «Здоровье»): старт сразу с рабочих вкладок, без hero-обложки
    *  и без кнопки «Назад в Лабораторию». */
   embedded?: boolean;
-}> = ({ initialSubTab, embedded }) => {
+  /** S-03: переход на канонический экран (например 'risks' → хаб «Здоровье» / RiskScreen).
+   *  Если не передан (изолированный рендер/тест) — легаси-вкладка рисков открывается локально. */
+  onNavigate?: (tab: string) => void;
+}> = ({ initialSubTab, embedded, onNavigate }) => {
   const linked = useDataLink();
+  // S-03: «Риски и индексы» — канонический вход в хабе «Здоровье» (RiskScreen). В приложении
+  // карточка рисков ведёт туда; вне App (без onNavigate) остаётся локальный fallback-просмотр.
+  const goRisks = useCallback(() => {
+    if (onNavigate) {
+      onNavigate('risks');
+      return;
+    }
+    try {
+      window.dispatchEvent(new CustomEvent('he-open-screen', { detail: 'risks' }));
+    } catch {
+      /* нет window — тест/SSR */
+    }
+  }, [onNavigate]);
   const profilePhase = (linked.profile?.settings as any)?.pharma?.phase || '';
   const initialLabsPhase = PROFILE_PHASE_TO_LABS_PHASE[profilePhase] || 'baseline';
   const profileAge = (linked.profile?.settings as any)?.personal?.age || 30;
@@ -468,8 +484,9 @@ export const LabsScreen: React.FC<{
       setSubTab('journal');
       setJournalSubView('reports');
     } else if (initialSubTab === 'risks') {
-      // Windows-хаб: карточка «Риски и индексы».
-      setMainTab('risks');
+      // S-03: в приложении — канонический экран «Риски» хаба «Здоровье»; вне App — легаси-вид.
+      if (onNavigate) goRisks();
+      else setMainTab('risks');
     } else if (
       initialSubTab === 'overview' ||
       initialSubTab === 'current' ||
@@ -481,7 +498,7 @@ export const LabsScreen: React.FC<{
       setSubTab(initialSubTab);
       if (initialSubTab === 'journal') setJournalSubView('diary');
     }
-  }, [initialSubTab]);
+  }, [initialSubTab, onNavigate, goRisks]);
   const [selectedArchivedLabReport, setSelectedArchivedLabReport] = useState<any>(null);
   const [labArchive, setLabArchive] = useState<any[]>(() => {
     try {
@@ -1409,7 +1426,13 @@ export const LabsScreen: React.FC<{
               ].map((card) => (
                 <button
                   key={card.id}
-                  onClick={() => setMainTab(card.id as MainLabTab)}
+                  onClick={() => {
+                    if (card.id === 'risks' && onNavigate) {
+                      goRisks();
+                      return;
+                    }
+                    setMainTab(card.id as MainLabTab);
+                  }}
                   className="labs-hero-card"
                   data-id={card.id}
                   style={{

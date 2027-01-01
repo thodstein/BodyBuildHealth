@@ -180,3 +180,17 @@ APK-light встроенный LabsScreen — `--text-muted` `rgba(15,23,42,.56)
   7 тестов в `labs-canonical-units-verdicts`, `labs-indices-null-ui`, `labs-marker-risks-ui`
   проверяют TZ-карту/верификацию/индексы именно внутри этой вкладки LabsScreen — нужен перенос
   покрытия на RiskScreen.
+
+## 10. S-03 (Labs → RiskScreen) и embedded-режим анализов
+
+- `LabsScreen`: проп `onNavigate`; карточка «Риски и индексы» и `initialSubTab="risks"` в приложении
+  уводят на канонический `RiskScreen` (`onNavigate('risks')`); вне App (без `onNavigate`) легаси-просмотр
+  рисков остаётся — функции не удалены (TZ-карта, верификация, индексы, маркеры покрыты 7 тестами).
+- `App.tsx`: `<LabsScreen … onNavigate={handleNavigate} />` + слушатель window-события
+  `he-open-screen` (`handleNavigateRef.current(detail)`).
+- `StudioHealthLabsSection` передаёт `embedded` — встроенный LabsScreen стартует с рабочих вкладок,
+  без hero-обложки и кнопки «Назад в Лабораторию».
+- Новый тест `labs-risks-canonical-link.test.tsx` (4 теста): onNavigate-переход карточки и диплинка,
+  легаси-fallback без onNavigate, embedded без hero/«Назад».
+- Проверки: vitest 8 файлов / 64 passed (labs-*, hubs-deep-native, health-studio, app-shell-nav,
+  labs-risks-canonical-link); tsgo 0.
