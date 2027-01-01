@@ -4,24 +4,27 @@
  *
  * Запуск:
  *   node scripts/import-myofascialpain.mjs                 # полный импорт (JSON + медиа)
- *   node scripts/import-myofascialpain.mjs --samples       # сэмплы сырого HTML для разведки парсера (в _raw-samples/)
- *   node scripts/import-myofascialpain.mjs --no-media      # только JSON (без скачивания картинок/видео)
+ *   node scripts/import-myofascialpain.mjs --no-media      # только JSON (без картинок/видео)
+ *   node scripts/import-myofascialpain.mjs --reuse-media   # не перекачивать уже скачанные медиа
+ *   node scripts/import-myofascialpain.mjs --samples       # сырые HTML/JS-сэмплы для разведки парсера
  *
  * Сеть нужна только на импорте; результат коммитится. Повторный запуск даёт те же
- * файлы (кроме даты в _meta.json и import-report.json). Источник: https://myofascialpain.com
- * (копирование разрешено, атрибуция в _meta и подвале).
+ * файлы (кроме дат в _meta.json / import-report.json). Источник: https://myofascialpain.com
+ * (копирование разрешено решением пользователя, атрибуция в _meta и подвале).
  */
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const BASE = 'https://myofascialpain.com';
 const PARSER_VERSION = 1;
 const USER_AGENT = 'BodyBuildHealth-importer/1.0 (+https://github.com/thodstein/BodyBuildHealth)';
-
+const DATA_DIR = path.join(ROOT, 'src', 'data', 'myofascial');
+const PUBLIC_DIR = path.join(ROOT, 'public', 'myofascial');
 const SAMPLE_DIR = path.join(ROOT, '_raw-samples');
 
 /** Разведочные страницы для --samples (сырой HTML без парсинга). */
@@ -32,14 +35,11 @@ const SAMPLE_PATHS = [
   '/en/learn/research/',
   '/en/diagnose/',
   '/en/treat/',
-  '/en/muscle/trapezius/',
 ];
 
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchText(url, opts = {}) {
+async function fetchBuffer(url, opts = {}) {
   const { retries = 4, timeoutMs = 60000 } = opts;
   let lastErr;
   for (let attempt = 1; attempt <= retries; attempt += 1) {
@@ -49,16 +49,31 @@ async function fetchText(url, opts = {}) {
         signal: AbortSignal.timeout(timeoutMs),
         redirect: 'follow',
       });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status} for ${url}`);
-      }
-      return await res.text();
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+      return Buffer.from(await res.arrayBuffer());
     } catch (e) {
       lastErr = e;
-      if (attempt < retries) await sleep(400 * attempt);
+      if (attempt < retries) await sleep(350 * attempt);
     }
   }
   throw lastErr;
+}
+
+const fetchText = (url, opts) => fetchBuffer(url, opts).then((b) => b.toString('utf8'));
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) || 1 }, async () => {
+    for (;;) {
+      const i = next;
+      next += 1;
+      if (i >= items.length) return;
+      out[i] = await fn(items[i], i);
+    }
+  });
+  await Promise.all(workers);
+  return out;
 }
 
 /** Разбор XML-карты сайта: только <loc> (без xhtml:link alternate). */
@@ -107,21 +122,18 @@ function classifyUrl(raw) {
 async function runSamples() {
   await mkdir(SAMPLE_DIR, { recursive: true });
   const fetched = [];
-  const save = async (url, rel) => {
+  const htmlFiles = [];
+  const saveText = async (url, rel) => {
     const text = await fetchText(url);
     const file = path.join(SAMPLE_DIR, rel);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, text, 'utf8');
     fetched.push({ url, rel, bytes: Buffer.byteLength(text) });
+    if (rel.endsWith('.html')) htmlFiles.push({ rel, text });
     return text;
   };
 
-  const sitemap = await save(`${BASE}/sitemaps/en.xml`, 'sitemaps-en.xml');
-  for (const p of SAMPLE_PATHS) {
-    if (p === '/sitemaps/en.xml') continue;
-    const rel = p === '/en/atlas/' ? 'atlas.html' : `${p.replace(/^\/en\//, '').replace(/\/$/, '')}.html`;
-    await save(`${BASE}${p}`, rel);
-  }
+  const sitemap = await saveText(`${BASE}/sitemaps/en.xml`, 'sitemaps-en.xml');
   const locs = parseSitemapLocs(sitemap);
   const byKind = new Map();
   for (const loc of locs) {
@@ -138,24 +150,48 @@ async function runSamples() {
     'utf8',
   );
 
-  // По одному примеру каждой категории (кроме уже скачанных).
+  for (const p of SAMPLE_PATHS) {
+    if (p === '/sitemaps/en.xml') continue;
+    const rel = p === '/en/atlas/' ? 'atlas.html' : `${p.replace(/^\/en\//, '').replace(/\/$/, '')}.html`;
+    await saveText(`${BASE}${p}`, rel);
+  }
+  for (const item of [...(byKind.get('diagnose') || []), ...(byKind.get('treat') || [])]) {
+    if (item.slug === 'index') continue;
+    await saveText(item.loc, `${item.kind}/${item.slug}.html`);
+  }
   const pick = [
     ['muscle', (byKind.get('muscle') || []).find((x) => x.slug !== 'trapezius')],
     ['exercise', (byKind.get('exercise') || [])[0]],
     ['guide', (byKind.get('guide') || [])[0]],
-    ['study', (byKind.get('study') || [])[0]],
-    ['diagnose', (byKind.get('diagnose') || []).find((x) => x.slug !== 'index')],
-    ['treat', (byKind.get('treat') || []).find((x) => x.slug !== 'index')],
     ['other', (byKind.get('other') || [])[0]],
   ];
   for (const [kind, item] of pick) {
-    if (!item) continue;
-    const rel = `${kind}/${item.slug}.html`;
-    await save(item.loc, rel);
+    if (item) await saveText(item.loc, `${kind}/${item.slug}.html`);
   }
+  const researchHtml = await readFile(path.join(SAMPLE_DIR, 'learn/research.html'), 'utf8').catch(() => '');
+  const studyHrefs = [
+    ...new Set([...researchHtml.matchAll(/href="(\/en\/learn\/research\/[a-z0-9-]+\/)"/g)].map((m) => m[1])),
+  ]
+    .filter((h) => h !== '/en/learn/research/')
+    .slice(0, 2);
+  for (const href of studyHrefs) {
+    const slug = href.replace('/en/learn/research/', '').replace(/\/$/, '');
+    await saveText(`${BASE}${href}`, `study/${slug}.html`);
+  }
+  // JS-чанки, на которые ссылаются страницы (для поиска клиентских данных локатора и фильтров).
+  const assetRefs = new Set();
+  for (const { text } of htmlFiles) {
+    for (const m of text.matchAll(/(?:src|href)="(\/assets\/[A-Za-z0-9_.-]+\.js)"/g)) assetRefs.add(m[1]);
+  }
+  const assetList = [...assetRefs].slice(0, 120);
+  await mapLimit(assetList, 8, async (ref) => {
+    await saveText(`${BASE}${ref}`, `assets/${ref.replace('/assets/', '')}`);
+  });
+
   await writeFile(path.join(SAMPLE_DIR, 'fetched.json'), JSON.stringify(fetched, null, 2), 'utf8');
-  console.log(`samples: ${fetched.length} files, sitemap urls: ${locs.length}`);
+  console.log(`samples: ${fetched.length} files, sitemap urls: ${locs.length}, js assets: ${assetList.length}`);
   console.log('kinds:', JSON.stringify(counts));
+  console.log('studies:', studyHrefs.join(' '));
 }
 
 async function main() {
