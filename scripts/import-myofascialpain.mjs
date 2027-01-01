@@ -196,7 +196,7 @@ async function runSamples() {
     for (const m of text.matchAll(/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}\.js/g)) chunkNames.add(m[0]);
   }
   for (const name of assetTexts.keys()) chunkNames.delete(name);
-  const chunkList = [...chunkNames].slice(0, 220);
+  const chunkList = [...chunkNames].slice(0, 600);
   await mapLimit(chunkList, 10, async (name) => {
     if (existsSync(path.join(SAMPLE_DIR, 'assets', name))) return;
     try {
@@ -207,6 +207,30 @@ async function runSamples() {
   });
   console.log('dynamic chunks:', chunkList.length);
   assetList.push(...chunkList.map((n) => `/assets/${n}`));
+  // Известные JSON-эндпоинты данных сайта (проверяем и кладём в data/).
+  const dataPaths = [
+    '/data/muscle-catalog/en.json',
+    '/data/muscle-clinical-search/en.json',
+    '/data/exercise-catalogue/en.json',
+    '/data/exercises/en/active-cervical-rotation.json',
+    '/data/muscles/en/trapezius.json',
+    '/data/muscles/en/quadratus-lumborum.json',
+    '/data/muscle-clinical/en/trapezius.json',
+    '/data/worse-with/en.json',
+    '/data/worse-with/trapezius.json',
+  ];
+  for (const p of dataPaths) {
+    try {
+      const text = await fetchText(`${BASE}${p}`);
+      const rel = path.join('data', p.replace(/^\/data\//, ''));
+      await mkdir(path.dirname(path.join(SAMPLE_DIR, rel)), { recursive: true });
+      await writeFile(path.join(SAMPLE_DIR, rel), text, 'utf8');
+      fetched.push({ url: `${BASE}${p}`, rel, bytes: Buffer.byteLength(text) });
+      console.log('data ok:', p, text.length);
+    } catch (e) {
+      console.log('data miss:', p, String(e).slice(0, 60));
+    }
+  }
 
   await writeFile(path.join(SAMPLE_DIR, 'fetched.json'), JSON.stringify(fetched, null, 2), 'utf8');
   console.log(`samples: ${fetched.length} files, sitemap urls: ${locs.length}, js assets: ${assetList.length}`);
