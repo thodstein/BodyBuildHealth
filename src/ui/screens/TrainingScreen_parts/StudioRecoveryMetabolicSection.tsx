@@ -7,7 +7,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MetabolicHub } from '../Shared/MetabolicHub';
 import { getProfile, updateProfile } from '../../../core/profile-manager';
-import { localIsoDate } from '../../../core/local-date';
+import { isIsoDate, localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import { readPlanTargets, publishPlanTargets } from '../NutritionScreen_parts/IndividualPlan/plan-targets-bridge';
 import { deleteEntry, loadEntries, saveEntry } from '../../../engines/body-composition.engine';
 import { buildWeeklyCheckIn } from '../../../engines/studios/weekly-checkin.engine';
@@ -18,16 +18,46 @@ import {
   addStudioPhoto,
   deleteStudioPhoto,
   loadStudioPhotos,
+  STUDIO_PHOTO_MAX_BYTES,
   type StudioPhoto,
+  type StudioPhotoSlot,
 } from '../../../engines/studios/photo-store';
-import { MeasurementsDiary, MicronutrientReport, PhotoTimeline, WeeklyCheckInSheet } from './StudioWeeklyExtras';
+import {
+  computeEnergy,
+  computeMetricBaseline,
+  computeSleepBalance,
+  LEARNING_PHASE_LABEL_RU,
+  learningPhase,
+  metricScoreFromZ,
+  metricZ,
+  sleepDurationScore,
+  WELLNESS_DISCLAIMER_RU,
+  type LearningPhase,
+} from '../../../engines/studios/recovery-baseline.engine';
+import { computeReadinessV2, READINESS_V2_SIGNAL_LABEL_RU } from '../../../engines/readiness.engine';
+import { loadHrvReadings } from '../../../engines/pro/hrv-baseline.engine';
+import { loadWearableHistory } from '../../../core/health-telemetry-bridge';
+import { readDiaryEntries } from '../../../engines/diary-storage';
+import type { SleepDiaryEntry } from '../../../engines/sleep-facts.engine';
+import {
+  MeasurementsDiary,
+  MicronutrientReport,
+  PhotoTimeline,
+  RecoveryBaselineCard,
+  WeeklyCheckInSheet,
+  type RecoveryBaselineCardProps,
+  type RecoveryBaselineRowView,
+} from './StudioWeeklyExtras';
 import { ExplainSheet } from './StudioExplainSheet';
 import { Note, Worksheet } from './StudioKit';
 import { positiveWeight, readDiaryGoalsObject } from '../ProfileScreen_v2/weight-goal-meta';
 
 /** Лимит файла: base64 раздувает размер ~на треть, а хранилище устройства
  *  ограничено — 700 КБ бинарных данных ≈ 0,95 МБ строки. */
-const PHOTO_MAX_FILE_BYTES = 700 * 1024;
+const PHOTO_MAX_FILE_BYTES = STUDIO_PHOTO_MAX_BYTES;
+const SLEEP_DIARY_KEY = 'he_sleep_diary';
+
+type RecoveryTone = 'neutral' | 'ok' | 'warn' | 'danger' | 'signal';
 
 function notifyPhoto(msg: string, kind: 'success' | 'warning' | 'info' = 'info'): void {
   try {
@@ -93,6 +123,232 @@ export function resolveGoalWeightKg(profileOrSettings?: unknown): number | null 
   }
   const legacy = positiveWeight(settings.nutrition?.targetWeightKg) ?? positiveWeight(settings.goals?.targetWeightKg);
   return legacy ?? null;
+}
+
+/* ── D-06: восстановление против личного обычного ─────────────────────────── */
+
+const RECOVERY_WHY_LINES: string[] = [
+  'База: медиана и 1.4826 × MAD прошлых ночей (окно до 60 ночей, минимум 7 значений), z = (значение − медиана) / разброс; полы MAD: HRV (ln) 0.05, пульс покоя 2, дыхание 0.5, температура кожи 0.15, SpO2 0.5.',
+  'Dead zone ±0.5σ: z_eff = sign(z) × max(0, |z| − 0.5); score = 100 / (1 + e^(−(1.19 × z_eff + ln 4))). Обычная ночь (z = 0) даёт 80, а не 100.',
+  'Фазы обучения: 0–6 ночей — данных мало, 7–13 — стабилизация, 14–27 — калибровка, 28+ — полная.',
+  'Readiness v2: веса HRV 30 / пульс покоя 22 / сон 16 / sleep balance 12 / температура 6 / дыхание 4 / нагрузка 4 / SpO2 3, нормируются по доступным сигналам; сигнал ниже 40 ограничивает итог 30 баллами; Alert при ≤ 54.',
+  'Sleep balance: средневзвешенное отклонение сна от цели за 14 дней, затухание 0.906 за ночь, кэп ±2 ч; score 0–100.',
+  'SRI (Sleep Regularity Index): минутные слоты 12:00–12:00 за 8 дней, SRI = −100 + 200 × (совпавшие слоты / валидные пары), порог 120 ч валидных пар; считается только при наличии минутных стадий сна, полосы UK Biobank (Windred 2024).',
+  'Источники: Phillips 2017 (Sleep Regularity Index); Windred 2024 (UK Biobank, полосы SRI); модель unstrap (calculations.md v1.2.0). Wellness-эвристика, не диагноз.',
+];
+
+function fmtPlain(v: number | null | undefined, digits = 1): string {
+  if (v == null || !Number.isFinite(v)) return '—';
+  const factor = 10 ** digits;
+  const rounded = Math.round(v * factor) / factor;
+  const raw = Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(digits).replace(/0+$/, '').replace(/\.$/, '');
+  return raw.replace('.', ',');
+}
+
+function fmtSigned(v: number | null | undefined, digits = 1): string {
+  if (v == null || !Number.isFinite(v)) return '—';
+  const factor = 10 ** digits;
+  const rounded = Math.round(v * factor) / factor;
+  if (rounded === 0) return '0';
+  return `${rounded > 0 ? '+' : '−'}${fmtPlain(Math.abs(rounded), digits)}`;
+}
+
+function readSleepTargetHours(profile: unknown): number {
+  if (!profile || typeof profile !== 'object') return 8;
+  const lifestyle = (profile as { lifestyle?: unknown }).lifestyle;
+  if (!lifestyle || typeof lifestyle !== 'object') return 8;
+  const raw = Number((lifestyle as { sleepHours?: unknown }).sleepHours);
+  return Number.isFinite(raw) && raw >= 6 && raw <= 10 ? raw : 8;
+}
+
+function phaseHintText(phase: LearningPhase, nights: number): string {
+  if (phase === 'insufficient') return `Нужно минимум 7 ночей с данными для личной базы; сейчас ${nights}.`;
+  if (phase === 'stabilizing') return `База стабилизируется: ${nights} ночей; полная калибровка — с 28 ночей.`;
+  if (phase === 'calibrating') return `Калибровка: ${nights} ночей; полная фаза — с 28 ночей.`;
+  return `Полная база: ${nights} ночей.`;
+}
+
+function metricToneFromScore(score: number | null | undefined): RecoveryTone {
+  if (score == null || !Number.isFinite(score)) return 'neutral';
+  if (score >= 80) return 'ok';
+  if (score >= 60) return 'warn';
+  return 'danger';
+}
+
+function zBadgeLabel(z: number): string {
+  if (z > 0.5) return 'выше обычного';
+  if (z < -0.5) return 'ниже обычного';
+  return 'как обычно';
+}
+
+function buildRecoveryView(profile: unknown, referenceDate: string): RecoveryBaselineCardProps {
+  const sleepTarget = readSleepTargetHours(profile);
+
+  // HRV (lnRMSSD): последний замер — «сегодня», предыдущие — личная база.
+  let hrvSeries: Array<{ date: string; rmssd: number }> = [];
+  try {
+    hrvSeries = loadHrvReadings()
+      .filter((r) => isIsoDate(r.date) && Number.isFinite(r.rmssd) && r.rmssd > 0)
+      .slice()
+      .sort((a, b) => a.date.localeCompare(b.date));
+  } catch {
+    hrvSeries = [];
+  }
+  const hrvToday = hrvSeries.length > 0 ? hrvSeries[hrvSeries.length - 1] : null;
+  const hrvHistory = hrvToday ? hrvSeries.slice(0, -1).map((r) => r.rmssd) : [];
+  const hrvBaseline = hrvToday ? computeMetricBaseline('hrv', hrvHistory) : null;
+  const hrvZ = hrvToday ? metricZ('hrv', hrvToday.rmssd, hrvBaseline) : null;
+  const hrvScore = metricScoreFromZ('hrv', hrvZ);
+
+  // Пульс покоя — из истории носимого (последний день с замером — «сегодня»).
+  let rhrSeries: Array<{ date: string; rhr: number }> = [];
+  try {
+    const byDate = new Map<string, number>();
+    for (const item of loadWearableHistory()) {
+      const date = typeof item?.date === 'string' ? item.date : '';
+      const rhr = Number(item?.restingHR);
+      if (isIsoDate(date) && Number.isFinite(rhr) && rhr > 20 && rhr < 250) byDate.set(date, rhr);
+    }
+    rhrSeries = [...byDate.entries()]
+      .map(([date, rhr]) => ({ date, rhr }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  } catch {
+    rhrSeries = [];
+  }
+  const rhrToday = rhrSeries.length > 0 ? rhrSeries[rhrSeries.length - 1] : null;
+  const rhrHistory = rhrToday ? rhrSeries.slice(0, -1).map((p) => p.rhr) : [];
+  const rhrBaseline = rhrToday ? computeMetricBaseline('rhr', rhrHistory) : null;
+  const rhrZ = rhrToday ? metricZ('rhr', rhrToday.rhr, rhrBaseline) : null;
+  const rhrScore = metricScoreFromZ('rhr', rhrZ);
+
+  // Сон — дневник he_sleep_diary.
+  let sleepEntries: SleepDiaryEntry[] = [];
+  try {
+    sleepEntries = readDiaryEntries<SleepDiaryEntry>(SLEEP_DIARY_KEY);
+  } catch {
+    sleepEntries = [];
+  }
+  const sleepNights = sleepEntries
+    .map((entry) => ({
+      date: typeof entry?.date === 'string' ? entry.date : '',
+      hours: Number(entry?.hours),
+    }))
+    .filter((night) => isIsoDate(night.date) && Number.isFinite(night.hours) && night.hours > 0 && night.hours <= 24);
+  const balance = computeSleepBalance(sleepNights, { targetHours: sleepTarget, referenceDate });
+  const yesterday = shiftIsoDate(referenceDate, -1);
+  const lastNight =
+    sleepEntries
+      .filter(
+        (entry) =>
+          (entry?.date === referenceDate || entry?.date === yesterday) &&
+          Number.isFinite(Number(entry?.hours)) &&
+          Number(entry?.hours) > 0,
+      )
+      .sort((a, b) => String(b?.date).localeCompare(String(a?.date)))[0] ?? null;
+  const lastNightHours = lastNight ? Number(lastNight.hours) : null;
+  const lastNightQuality = lastNight && Number.isFinite(Number(lastNight.quality)) ? Number(lastNight.quality) : null;
+
+  const nights = Math.max(hrvBaseline?.n ?? 0, rhrBaseline?.n ?? 0);
+  const phase = learningPhase(nights);
+  const phaseLabel = LEARNING_PHASE_LABEL_RU[phase];
+  const phaseHint = phaseHintText(phase, nights);
+
+  const rows: RecoveryBaselineRowView[] = [];
+  if (hrvToday) {
+    const zVal = hrvZ;
+    const scoreVal = hrvScore;
+    const ready = Boolean(hrvBaseline?.ready) && zVal !== null && scoreVal !== null;
+    const usualMs = hrvBaseline ? Math.exp(hrvBaseline.center) : null;
+    rows.push({
+      id: 'hrv',
+      label: 'HRV (lnRMSSD)',
+      todayText: `${fmtPlain(hrvToday.rmssd, 0)} мс`,
+      usualText: ready
+        ? `обычно ${fmtPlain(usualMs, 0)} мс`
+        : `обычно — (нужно ≥7 ночей, сейчас ${hrvBaseline?.n ?? 0})`,
+      deltaText: ready && zVal !== null ? `z ${fmtSigned(zVal, 1)}` : '—',
+      badge: ready && zVal !== null ? zBadgeLabel(zVal) : 'мало данных',
+      tone: ready ? metricToneFromScore(scoreVal) : 'neutral',
+    });
+  }
+  if (rhrToday) {
+    const zVal = rhrZ;
+    const scoreVal = rhrScore;
+    const ready = Boolean(rhrBaseline?.ready) && zVal !== null && scoreVal !== null;
+    rows.push({
+      id: 'rhr',
+      label: 'Пульс покоя',
+      todayText: `${fmtPlain(rhrToday.rhr, 0)} уд/мин`,
+      usualText: ready
+        ? `обычно ${fmtPlain(rhrBaseline?.center, 1)} уд/мин`
+        : `обычно — (нужно ≥7 ночей, сейчас ${rhrBaseline?.n ?? 0})`,
+      deltaText: ready && zVal !== null ? `z ${fmtSigned(zVal, 1)}` : '—',
+      badge: ready && zVal !== null ? zBadgeLabel(zVal) : 'мало данных',
+      tone: ready ? metricToneFromScore(scoreVal) : 'neutral',
+    });
+  }
+  if (balance.hasData && balance.score !== null) {
+    const deviation = balance.weightedDeviationH;
+    rows.push({
+      id: 'sleepBalance',
+      label: 'Sleep balance (14 дней)',
+      todayText: `баланс ${fmtSigned(deviation, 1)} ч`,
+      usualText: `цель ${fmtPlain(sleepTarget, 1)} ч · ${balance.nights} ночей`,
+      deltaText: `score ${balance.score}`,
+      badge: deviation < -0.25 ? 'недосып' : deviation > 0.25 ? 'пересып' : 'в балансе',
+      tone: balance.score >= 80 ? 'ok' : balance.score >= 50 ? 'warn' : 'danger',
+    });
+  }
+
+  const sleepScore = sleepDurationScore(lastNightHours, sleepTarget);
+  const readiness = computeReadinessV2({
+    hrv: hrvScore,
+    rhr: rhrScore,
+    sleep: sleepScore,
+    sleepBalance: balance.hasData ? balance.score : null,
+  });
+  const readinessStatusLabel = readiness.score === null ? 'мало данных' : readiness.alert ? 'Alert' : 'в норме';
+  const readinessTone: RecoveryTone = readiness.score === null ? 'neutral' : readiness.alert ? 'danger' : 'ok';
+  let readinessNote: string;
+  if (readiness.score === null) {
+    readinessNote =
+      'Нужно минимум 7 ночей личной базы HRV или пульса покоя (либо данные сна за ночь) — без этого оценка не строится.';
+  } else if (readiness.capped) {
+    const names = readiness.redFlagSignals.map((key) => READINESS_V2_SIGNAL_LABEL_RU[key]).join(', ');
+    readinessNote = `Red-flag: ${names} ниже 40 — итог ограничен 30 баллами.`;
+  } else if (readiness.usedSignals.length < 8) {
+    readinessNote = `Доступно сигналов: ${readiness.usedSignals.length} из 8; веса нормированы по доступным.`;
+  } else {
+    readinessNote = 'Доступны все 8 сигналов.';
+  }
+
+  const energy = computeEnergy({
+    sleepHours: lastNightHours,
+    sleepQuality: lastNightQuality,
+    hrvZ,
+    rhrZ,
+    load: null,
+  });
+
+  return {
+    phaseLabel,
+    nights,
+    phaseHint,
+    rows,
+    readinessScore: readiness.score,
+    readinessStatusLabel,
+    readinessTone,
+    readinessNote,
+    energyScore: energy.energy,
+    energyNote: energy.status === 'ok' ? energy.note : `мало данных · ${energy.note}`,
+    sriText: 'SRI: — (нет минутных стадий сна)',
+    sriNote:
+      'SRI считается только при наличии минутных стадий сна: слоты 12:00–12:00, 8 дней, порог 120 ч валидных пар (Phillips 2017; Windred 2024).',
+    disclaimer: WELLNESS_DISCLAIMER_RU,
+    whyLines: RECOVERY_WHY_LINES,
+  };
 }
 
 export const StudioRecoveryMetabolicSection: React.FC = () => {
@@ -240,6 +496,8 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
   }, [weightSeries, diary, plan]);
 
   const [photos, setPhotos] = useState<StudioPhoto[]>([]);
+  const [photoSlot, setPhotoSlot] = useState<StudioPhotoSlot>('front');
+  const recoveryView = useMemo(() => buildRecoveryView(profile, localIsoDate()), [profile, tick]);
 
   useEffect(() => {
     const seq = ++loadSeq.current;
@@ -307,6 +565,12 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
 
   return (
     <div className="tstudio-metabolic-section">
+      <Worksheet
+        label="Восстановление против твоего обычного"
+        desc="Личная база: медиана + 1.4826·MAD; wellness-эвристика, не диагноз"
+      >
+        <RecoveryBaselineCard {...recoveryView} />
+      </Worksheet>
       <Worksheet
         label="Недельный чек-ин"
         desc="Тренд веса + средние ккал → адаптивная цель; только после подтверждения"
@@ -406,6 +670,7 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
                     date: localIsoDate(),
                     label: f.name,
                     src,
+                    slot: photoSlot,
                   })
                     .then((res) => {
                       if (!aliveRef.current) return;
@@ -441,6 +706,8 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
           />
           <PhotoTimeline
             photos={photos}
+            slot={photoSlot}
+            onSlotChange={setPhotoSlot}
             onAdd={() => fileRef.current?.click()}
             onDelete={(photo, index) => {
               // Удаляем конкретную запись (по id/индексу), а не все фото за дату.

@@ -5,6 +5,30 @@
  * из --accent, табличные цифры, кнопки ≥44px, сегментные переключатели.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { localIsoDate } from '../../../core/local-date';
+import { ruCount, RU_DAYS } from '../../../engines/ru-plural';
+import {
+  buildDefaultMobilityRoutine,
+  completeRoutineStep,
+  deleteMobilityRoutine,
+  exportRoutineCsv,
+  importRoutineCsv,
+  incrementRoutineReps,
+  listMobilityRoutines,
+  markRoutineDone,
+  mobilityRoutineStreak,
+  nextRoutineStep,
+  pauseRoutinePlayer,
+  resumeRoutinePlayer,
+  routineTimedSeconds,
+  saveMobilityRoutine,
+  startRoutinePlayer,
+  stopRoutinePlayer,
+  tickRoutinePlayer,
+  type MobilityRoutine,
+  type MobilityStreak,
+  type RoutinePlayerState,
+} from '../../../engines/stretch-session.engine';
 
 const ACCENT = 'var(--accent, #00e68a)';
 const ACCENT_CONTRAST = 'var(--accent-contrast, #06281c)';
@@ -394,8 +418,479 @@ export const SessionClock: React.FC<{ targetMin?: number }> = ({ targetMin = 60 
   );
 };
 
+/* ── B4: плеер рутин мобильности/растяжки (D-10) ───────────────────────── */
+
+const CHIP: React.CSSProperties = {
+  minHeight: 44,
+  padding: '8px 12px',
+  borderRadius: 999,
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: BORDER_SUBTLE,
+  background: SURFACE_2,
+  color: TEXT_DIM,
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: 'pointer',
+  transition: 'background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease',
+};
+const chipStyle = (active: boolean): React.CSSProperties =>
+  active ? { ...CHIP, background: ACCENT, borderColor: ACCENT, color: ACCENT_CONTRAST, fontWeight: 800 } : CHIP;
+
+const ROUTINE_STATUS_RU: Record<RoutinePlayerState['status'], string> = {
+  idle: 'Готов',
+  running: 'Идёт',
+  paused: 'Пауза',
+  done: 'Готово',
+};
+
+/** TTS-подсказка шага: если Web Speech API недоступен — тихо без ошибок. */
+function speakRoutineText(text: string): void {
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof SpeechSynthesisUtterance === 'undefined') return;
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'ru-RU';
+    utterance.rate = 1;
+    synth.cancel();
+    synth.speak(utterance);
+  } catch {
+    /* озвучка недоступна — молча пропускаем */
+  }
+}
+
+export const MobilityRoutinePlayer: React.FC = () => {
+  const [routines, setRoutines] = useState<MobilityRoutine[]>(() => listMobilityRoutines());
+  const starter = React.useMemo(() => buildDefaultMobilityRoutine('fullbody', 10), []);
+  const available = React.useMemo(() => (routines.length > 0 ? routines : [starter]), [routines, starter]);
+  const [selectedId, setSelectedId] = useState<string>(() => available[0]?.id || '');
+  const activeRoutine = available.find((r) => r.id === selectedId) || available[0] || starter;
+  const [player, setPlayer] = useState<RoutinePlayerState>(() => stopRoutinePlayer(available[0] || starter));
+  const [soundOn, setSoundOn] = useState(false);
+  const [csvText, setCsvText] = useState('');
+  const [status, setStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [streak, setStreak] = useState<MobilityStreak>(() => mobilityRoutineStreak(localIsoDate()));
+  const lastSpokenRef = useRef('');
+  const routineRef = useRef(activeRoutine);
+  routineRef.current = activeRoutine;
+
+  const activeId = activeRoutine.id;
+  useEffect(() => {
+    setPlayer(stopRoutinePlayer(routineRef.current));
+    lastSpokenRef.current = '';
+  }, [activeId]);
+
+  useEffect(() => {
+    if (player.status !== 'running') return;
+    const id = window.setInterval(() => {
+      setPlayer((prev) => {
+        if (prev.status !== 'running') return prev;
+        return tickRoutinePlayer(prev, routineRef.current).state;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [player.status]);
+
+  useEffect(() => {
+    if (player.status !== 'done') return;
+    // Серия засчитывается только за реально пройденную рутину: если последний
+    // шаг пропущен кнопкой «Следующий», completedSteps меньше числа шагов.
+    if (player.completedSteps < activeRoutine.steps.length) return;
+    setStreak(markRoutineDone(localIsoDate()));
+  }, [player.status, player.completedSteps, activeRoutine.steps.length]);
+
+  const step = activeRoutine.steps[player.stepIndex] || null;
+  const speakKey = step ? `${activeRoutine.id}|${player.stepIndex}` : '';
+  useEffect(() => {
+    if (!soundOn || player.status !== 'running' || !step) return;
+    if (lastSpokenRef.current === speakKey) return;
+    lastSpokenRef.current = speakKey;
+    speakRoutineText(step.instructions ? `${step.name}. ${step.instructions}` : step.name);
+  }, [soundOn, player.status, speakKey, step]);
+
+  const toggleRun = () => {
+    if (player.status === 'running') {
+      setPlayer((prev) => pauseRoutinePlayer(prev));
+      return;
+    }
+    if (player.status === 'paused') {
+      setPlayer((prev) => resumeRoutinePlayer(prev));
+      return;
+    }
+    lastSpokenRef.current = '';
+    setPlayer(startRoutinePlayer(activeRoutine));
+  };
+
+  const handleNext = () => setPlayer((prev) => nextRoutineStep(prev, activeRoutine).state);
+  const handleDoneStep = () => setPlayer((prev) => completeRoutineStep(prev, activeRoutine).state);
+  const handleStop = () => {
+    lastSpokenRef.current = '';
+    setPlayer(stopRoutinePlayer(activeRoutine));
+  };
+  const handleReps = (delta: number) => setPlayer((prev) => incrementRoutineReps(prev, activeRoutine, delta).state);
+
+  const handleSoundToggle = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    if (!next) {
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis?.cancel?.();
+      } catch {
+        /* noop */
+      }
+    }
+  };
+
+  const handleExportCsv = () => {
+    try {
+      setCsvText(exportRoutineCsv(activeRoutine));
+      setStatus({ tone: 'ok', text: 'CSV рутины готов — скопируйте из поля или сохраните как файл' });
+    } catch (error) {
+      setStatus({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Не удалось экспортировать CSV',
+      });
+    }
+  };
+
+  const handleImportCsv = () => {
+    try {
+      const imported = importRoutineCsv(csvText, 'Импортированная рутина');
+      const saved = saveMobilityRoutine(imported);
+      setRoutines(listMobilityRoutines());
+      setSelectedId(saved.id);
+      lastSpokenRef.current = '';
+      setPlayer(stopRoutinePlayer(saved));
+      setStatus({ tone: 'ok', text: `Рутина «${saved.name}» загружена: шагов ${saved.steps.length}` });
+    } catch (error) {
+      setStatus({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Не удалось импортировать CSV',
+      });
+    }
+  };
+
+  const savedActive = routines.some((r) => r.id === activeRoutine.id);
+  const handleDeleteRoutine = () => {
+    if (!savedActive) return;
+    try {
+      const list = deleteMobilityRoutine(activeRoutine.id);
+      const nextAvailable = list.length > 0 ? list : [starter];
+      setRoutines(list);
+      setSelectedId(nextAvailable[0].id);
+      lastSpokenRef.current = '';
+      setPlayer(stopRoutinePlayer(nextAvailable[0]));
+      setStatus({ tone: 'ok', text: 'Рутина удалена' });
+    } catch (error) {
+      setStatus({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Не удалось удалить рутину',
+      });
+    }
+  };
+
+  const steps = activeRoutine.steps;
+  const statusLabel = ROUTINE_STATUS_RU[player.status];
+  const stepLen = step && step.type === 'time' ? Math.max(1, step.seconds || 1) : 1;
+  const pct = step && step.type === 'time' ? Math.max(0, Math.min(100, (player.remainingSec / stepLen) * 100)) : 0;
+
+  return (
+    <div
+      data-widget="routine-player"
+      className="ath-scope"
+      style={CARD}
+      role="region"
+      aria-label="Плеер рутины мобильности"
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <span style={EYEBROW}>Рутина мобильности</span>
+        <span
+          data-routine-streak={streak.current}
+          role="status"
+          aria-live="polite"
+          aria-label={`Серия: ${ruCount(streak.current, RU_DAYS)} подряд`}
+          style={{
+            padding: '6px 10px',
+            borderRadius: 999,
+            border: `1px solid ${BORDER_SUBTLE}`,
+            background: SURFACE_2,
+            color: streak.current > 0 ? ACCENT : TEXT_DIM,
+            fontSize: 12,
+            fontWeight: 800,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          Серия: {ruCount(streak.current, RU_DAYS)} подряд · рекорд {streak.longest}
+        </span>
+      </div>
+
+      <div role="group" aria-label="Выбор рутины" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {available.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            data-routine-id={r.id}
+            aria-pressed={r.id === activeRoutine.id}
+            onClick={() => {
+              setSelectedId(r.id);
+              setStatus(null);
+            }}
+            style={chipStyle(r.id === activeRoutine.id)}
+          >
+            {r.name}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <span style={{ ...EYEBROW, color: player.status === 'running' ? ACCENT : TEXT_DIM }}>
+          Шаг {Math.min(player.stepIndex + 1, Math.max(1, steps.length))} / {steps.length} · {statusLabel}
+        </span>
+        <span style={{ ...EYEBROW, letterSpacing: 0.3, textTransform: 'none', color: TEXT_MUTED }}>
+          {steps.length} шагов · время {formatTimer(routineTimedSeconds(activeRoutine))}
+        </span>
+      </div>
+
+      <div
+        data-routine-step={player.stepIndex}
+        data-step-type={step?.type || ''}
+        style={{
+          padding: 12,
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          background: SURFACE_2,
+          border: `1px solid ${BORDER_SUBTLE}`,
+          display: 'grid',
+          gap: 8,
+        }}
+      >
+        {step ? (
+          <>
+            <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>{step.name}</div>
+            {step.instructions ? (
+              <div style={{ fontSize: 13, color: TEXT_DIM, lineHeight: 1.45 }}>{step.instructions}</div>
+            ) : null}
+            {step.type === 'time' ? (
+              <>
+                <div
+                  role="timer"
+                  aria-label={`Осталось ${formatTimer(player.remainingSec)}`}
+                  style={{ ...TIME, fontSize: 40, textAlign: 'center' }}
+                >
+                  {formatTimer(player.remainingSec)}
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuenow={Math.round(pct)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  style={TRACK}
+                >
+                  <div
+                    style={{
+                      width: `${Math.round(pct)}%`,
+                      height: '100%',
+                      borderRadius: 999,
+                      background: ACCENT,
+                      transition: 'width 0.35s linear',
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}
+              >
+                <button
+                  type="button"
+                  data-act="routine-rep-minus"
+                  aria-label="Убрать повтор"
+                  onClick={() => handleReps(-1)}
+                  disabled={player.status !== 'running' || player.repsDone <= 0}
+                  style={{ ...GHOST, minWidth: 48, minHeight: 48 }}
+                >
+                  −1
+                </button>
+                <span
+                  data-reps-counter={player.repsDone}
+                  aria-label={`Повторы ${player.repsDone} из ${step.reps ?? 0}`}
+                  style={{ ...TIME, fontSize: 36 }}
+                >
+                  {player.repsDone} / {step.reps ?? 0}
+                </span>
+                <button
+                  type="button"
+                  data-act="routine-rep-plus"
+                  aria-label="Добавить повтор"
+                  onClick={() => handleReps(1)}
+                  disabled={player.status !== 'running'}
+                  style={{ ...BIG, minWidth: 64, minHeight: 48 }}
+                >
+                  +1
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <div style={{ color: TEXT_DIM, fontSize: 13 }}>В рутине нет шагов.</div>
+        )}
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          data-act="routine-toggle"
+          onClick={toggleRun}
+          disabled={steps.length === 0}
+          style={{ ...BIG, flex: '1 1 140px', minHeight: 48 }}
+        >
+          {player.status === 'running'
+            ? 'Пауза'
+            : player.status === 'paused'
+              ? 'Продолжить'
+              : player.status === 'done'
+                ? 'Заново'
+                : 'Старт'}
+        </button>
+        <button
+          type="button"
+          data-act="routine-next"
+          onClick={handleNext}
+          disabled={player.status !== 'running' && player.status !== 'paused'}
+          style={{ ...GHOST, minHeight: 48 }}
+        >
+          Следующий
+        </button>
+        <button
+          type="button"
+          data-act="routine-done"
+          onClick={handleDoneStep}
+          disabled={player.status !== 'running' && player.status !== 'paused'}
+          style={{ ...GHOST, minHeight: 48 }}
+        >
+          Сделано
+        </button>
+        <button
+          type="button"
+          data-act="routine-stop"
+          onClick={handleStop}
+          disabled={player.status === 'idle'}
+          style={{ ...GHOST, minHeight: 48 }}
+        >
+          Стоп
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button
+          type="button"
+          data-act="routine-sound"
+          aria-pressed={soundOn}
+          onClick={handleSoundToggle}
+          style={chipStyle(soundOn)}
+        >
+          Озвучка шагов: {soundOn ? 'вкл' : 'выкл'}
+        </button>
+        {savedActive ? (
+          <button
+            type="button"
+            data-act="routine-delete"
+            onClick={handleDeleteRoutine}
+            style={{ ...GHOST, minHeight: 44, padding: '8px 12px' }}
+          >
+            Удалить рутину
+          </button>
+        ) : null}
+      </div>
+
+      {steps.length > 0 ? (
+        <ol
+          data-routine-sequence="1"
+          aria-label="Последовательность шагов"
+          style={{ margin: 0, padding: '0 0 0 18px', display: 'grid', gap: 4 }}
+        >
+          {steps.map((s, i) => {
+            const state =
+              i < player.stepIndex || (player.status === 'done' && i <= player.stepIndex)
+                ? 'done'
+                : i === player.stepIndex
+                  ? 'current'
+                  : 'upcoming';
+            return (
+              <li
+                key={s.id}
+                data-step-state={state}
+                style={{
+                  fontSize: 12,
+                  color: state === 'current' ? ACCENT : TEXT_MUTED,
+                  fontWeight: state === 'current' ? 800 : 600,
+                }}
+              >
+                {s.name} · {s.type === 'time' ? `${s.seconds} с` : `${s.reps} повт.`}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+
+      <div style={{ display: 'grid', gap: 8 }}>
+        <textarea
+          data-routine-csv="1"
+          aria-label="CSV рутины"
+          placeholder="name,type,seconds,reps,instructions"
+          rows={4}
+          value={csvText}
+          onChange={(e) => setCsvText(e.target.value)}
+          style={{
+            width: '100%',
+            minHeight: 88,
+            padding: '10px 12px',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: `1px solid ${BORDER_SUBTLE}`,
+            background: SURFACE_2,
+            color: TEXT,
+            font: 'inherit',
+            fontSize: 13,
+            resize: 'vertical',
+          }}
+        />
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            data-act="routine-csv-export"
+            onClick={handleExportCsv}
+            style={{ ...GHOST, minHeight: 44, padding: '8px 12px' }}
+          >
+            Экспорт CSV
+          </button>
+          <button
+            type="button"
+            data-act="routine-csv-import"
+            onClick={handleImportCsv}
+            style={{ ...GHOST, minHeight: 44, padding: '8px 12px' }}
+          >
+            Импорт CSV
+          </button>
+        </div>
+      </div>
+
+      {status ? (
+        <p
+          data-routine-status={status.tone}
+          role={status.tone === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+          style={{ margin: 0, fontSize: 12, fontWeight: 700, color: status.tone === 'error' ? DANGER : ACCENT }}
+        >
+          {status.text}
+        </p>
+      ) : null}
+    </div>
+  );
+};
+
 export const WorkoutTimersPanel: React.FC = () => {
-  const [tab, setTab] = useState<'rest' | 'interval' | 'session'>('rest');
+  const [tab, setTab] = useState<'rest' | 'interval' | 'session' | 'routine'>('rest');
   return (
     <section data-widget="timers-panel" className="ath-scope" aria-label="Таймеры тренировки" style={CARD}>
       <div
@@ -415,6 +910,7 @@ export const WorkoutTimersPanel: React.FC = () => {
             ['rest', '⏳ Отдых'],
             ['interval', '🔁 Интервалы'],
             ['session', '⏱ Сессия'],
+            ['routine', 'Рутина'],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -432,6 +928,7 @@ export const WorkoutTimersPanel: React.FC = () => {
       {tab === 'rest' && <RestTimerPill />}
       {tab === 'interval' && <IntervalTimer />}
       {tab === 'session' && <SessionClock />}
+      {tab === 'routine' && <MobilityRoutinePlayer />}
     </section>
   );
 };

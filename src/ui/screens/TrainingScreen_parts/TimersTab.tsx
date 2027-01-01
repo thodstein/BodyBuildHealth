@@ -1,6 +1,19 @@
 import React from 'react';
 import { hapticNotify, hapticImpact } from '../../../core/telegram';
 import { NativeIcon } from '../../native/NativeIcons';
+import { ruCount, type RuPluralForms } from '../../../engines/ru-plural';
+import {
+  MAX_TIMER_PRESETS,
+  buildTimerStages,
+  deleteTimerPreset,
+  exportTimerPresetsJson,
+  importTimerPresetsJson,
+  listTimerPresets,
+  saveTimerPreset,
+  timerPresetTotalSec,
+  type TimerPreset,
+  type TimerStageColor,
+} from '../../../engines/studios/timer-presets.engine';
 
 type Preset = { name: string; work: number; rest: number; rounds: number };
 
@@ -67,13 +80,38 @@ function formatClock(seconds: number): string {
   return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
 }
 
+const RU_ROUNDS: RuPluralForms = ['раунд', 'раунда', 'раундов'];
+const RU_STAGES: RuPluralForms = ['этап', 'этапа', 'этапов'];
+
+/** Цвет этапа пресета — только токены темы (без сырых hex). */
+function stageColorVar(color?: TimerStageColor): string {
+  switch (color) {
+    case 'info':
+      return 'var(--info)';
+    case 'warn':
+      return 'var(--warning)';
+    case 'danger':
+      return 'var(--danger)';
+    case 'dim':
+      return 'var(--text-dim)';
+    case 'accent':
+    default:
+      return 'var(--accent)';
+  }
+}
+
 export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
   const idPrefix = React.useId();
   const [totalSec, setTotalSec] = React.useState(initialSettings?.work || 60);
   const [restSec, setRestSec] = React.useState(initialSettings?.rest || 30);
   const [rounds, setRounds] = React.useState(initialSettings?.rounds || 3);
   const [isRunning, setIsRunning] = React.useState(false);
-  const [soundOn] = React.useState(true);
+  const [soundOn, setSoundOn] = React.useState(true);
+  const [vibrateOn, setVibrateOn] = React.useState(true);
+  const [userPresets, setUserPresets] = React.useState<TimerPreset[]>(() => listTimerPresets());
+  const [presetName, setPresetName] = React.useState('');
+  const [presetJson, setPresetJson] = React.useState('');
+  const [presetMsg, setPresetMsg] = React.useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [currentRound, setCurrentRound] = React.useState(0);
   const [phase, setPhase] = React.useState<'work' | 'rest'>('work');
   const [timeLeft, setTimeLeft] = React.useState(0);
@@ -150,15 +188,23 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
   };
 
   const notify = (type: 'complete' | 'warning' | 'phase') => {
+    const buzz = (pattern: number[]) => {
+      if (!vibrateOn) return;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+    };
     if (type === 'complete') {
       hapticNotify('success');
-      if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
-      try {
-        playBeep(880, 320);
-      } catch {}
+      buzz([300, 100, 300]);
+      if (soundOn) {
+        try {
+          playBeep(880, 320);
+        } catch {
+          /* noop */
+        }
+      }
     } else if (type === 'phase') {
       hapticNotify('success');
-      if (navigator.vibrate) navigator.vibrate([150, 50, 150]);
+      buzz([150, 50, 150]);
     } else if (type === 'warning' && timeLeft <= 3) {
       hapticImpact('light');
     }
@@ -184,10 +230,10 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
               },
             ]);
             notify('phase');
-            speak('Отдых');
+            if (soundOn) speak('Отдых');
             if (currentRound >= rounds) {
               notify('complete');
-              speak('Тренировка завершена');
+              if (soundOn) speak('Тренировка завершена');
               setRoundHistory((h) => [
                 ...h,
                 {
@@ -222,7 +268,7 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
               },
             ]);
             notify('phase');
-            speak('Работа');
+            if (soundOn) speak('Работа');
             setPhase('work');
             setCurrentRound((r) => r + 1);
             return totalSec;
@@ -244,7 +290,7 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
     };
     // timeLeft вне deps: иначе интервал пересоздаётся каждую секунду.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRunning, phase, currentRound, rounds, totalSec, restSec]);
+  }, [isRunning, phase, currentRound, rounds, totalSec, restSec, soundOn, vibrateOn]);
 
   // Доля прогресса: при нулевом отдыхе (AMRAP) > не делим на 0 — полная шкала работы.
   const phaseLen = phase === 'work' ? Math.max(1, totalSec) : Math.max(1, restSec);
@@ -258,6 +304,93 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
     setRounds(preset.rounds);
     setSettings({ work: preset.work, rest: preset.rest, rounds: preset.rounds });
     setTimeLeft(preset.work);
+  };
+
+  const applyUserPreset = (preset: TimerPreset) => {
+    if (isRunning) return;
+    hapticImpact('light');
+    const presetRounds = preset.rounds ?? 1;
+    setTotalSec(preset.workSec);
+    setRestSec(preset.restSec);
+    setRounds(presetRounds);
+    setSettings({ work: preset.workSec, rest: preset.restSec, rounds: presetRounds });
+    setTimeLeft(preset.workSec);
+    if (typeof preset.sound === 'boolean') setSoundOn(preset.sound);
+    if (typeof preset.vibrate === 'boolean') setVibrateOn(preset.vibrate);
+    setPresetMsg({ tone: 'ok', text: `Загружен пресет «${preset.name}»` });
+  };
+
+  const handleSavePreset = () => {
+    const name = presetName.trim();
+    if (!name) {
+      setPresetMsg({ tone: 'error', text: 'Введите название пресета' });
+      return;
+    }
+    const workSec = Math.min(3600, Math.max(1, Math.round(totalSec)));
+    const restValue = Math.min(3600, Math.max(1, Math.round(restSec)));
+    const roundsValue = Math.min(100, Math.max(1, Math.round(rounds)));
+    try {
+      saveTimerPreset({
+        name,
+        workSec,
+        restSec: restValue,
+        rounds: roundsValue,
+        stages: [
+          { label: 'Работа', durationSec: workSec, color: 'accent', kind: 'work' },
+          { label: 'Отдых', durationSec: restValue, color: 'dim', kind: 'rest' },
+        ],
+        sound: soundOn,
+        vibrate: vibrateOn,
+      });
+      setUserPresets(listTimerPresets());
+      setPresetName('');
+      setPresetMsg({ tone: 'ok', text: `Пресет «${name}» сохранён` });
+    } catch (error) {
+      setPresetMsg({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Не удалось сохранить пресет',
+      });
+    }
+  };
+
+  const handleDeletePreset = (id: string) => {
+    try {
+      setUserPresets(deleteTimerPreset(id));
+      setPresetMsg({ tone: 'ok', text: 'Пресет удалён' });
+    } catch (error) {
+      setPresetMsg({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Не удалось удалить пресет',
+      });
+    }
+  };
+
+  const handleExportPresets = () => {
+    try {
+      setPresetJson(exportTimerPresetsJson());
+      setPresetMsg({
+        tone: 'ok',
+        text: 'JSON пресетов готов — скопируйте его из поля или сохраните как файл',
+      });
+    } catch (error) {
+      setPresetMsg({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Не удалось экспортировать пресеты',
+      });
+    }
+  };
+
+  const handleImportPresets = () => {
+    try {
+      const merged = importTimerPresetsJson(presetJson);
+      setUserPresets(merged);
+      setPresetMsg({ tone: 'ok', text: `Импортировано, всего пресетов: ${merged.length}` });
+    } catch (error) {
+      setPresetMsg({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Не удалось импортировать пресеты',
+      });
+    }
   };
 
   React.useEffect(() => {
@@ -522,6 +655,222 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
           </div>
         </section>
       )}
+
+      <section className="tt-panel tt-user-presets" aria-label="Мои пресеты таймера" data-presets="user">
+        <div className="tt-section-head">
+          <h3 className="tt-section-title">Мои пресеты</h3>
+          <span className="tt-section-note">
+            {userPresets.length} / {MAX_TIMER_PRESETS}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          <input
+            type="text"
+            className="tt-input"
+            data-preset-name-input="1"
+            aria-label="Название пресета"
+            placeholder="Название пресета"
+            maxLength={80}
+            value={presetName}
+            onChange={(e) => {
+              setPresetName(e.target.value);
+              if (presetMsg?.tone === 'error') setPresetMsg(null);
+            }}
+            style={{ flex: '1 1 180px', minHeight: 44, textAlign: 'left' }}
+          />
+          <button
+            type="button"
+            className="tt-btn tt-btn--soft"
+            data-act="preset-save"
+            onClick={handleSavePreset}
+            style={{ minHeight: 44 }}
+          >
+            Сохранить текущий
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          <button
+            type="button"
+            className="tt-btn tt-btn--soft"
+            data-toggle="sound"
+            aria-pressed={soundOn}
+            onClick={() => setSoundOn((v) => !v)}
+            style={{ minHeight: 44 }}
+          >
+            Звук: {soundOn ? 'вкл' : 'выкл'}
+          </button>
+          <button
+            type="button"
+            className="tt-btn tt-btn--soft"
+            data-toggle="vibrate"
+            aria-pressed={vibrateOn}
+            onClick={() => setVibrateOn((v) => !v)}
+            style={{ minHeight: 44 }}
+          >
+            Вибрация: {vibrateOn ? 'вкл' : 'выкл'}
+          </button>
+        </div>
+
+        {userPresets.length === 0 ? (
+          <p className="tt-section-note" style={{ margin: '0 0 10px' }}>
+            Своих пресетов пока нет — настройте интервалы и сохраните текущий.
+          </p>
+        ) : (
+          <ul
+            aria-label="Список моих пресетов"
+            style={{ listStyle: 'none', margin: '0 0 10px', padding: 0, display: 'grid', gap: 8 }}
+          >
+            {userPresets.map((preset) => {
+              const stages = buildTimerStages(preset);
+              const roundsTotal = preset.rounds ?? 1;
+              return (
+                <li
+                  key={preset.id}
+                  data-preset-id={preset.id}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    padding: 10,
+                    borderRadius: 14,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--surface-2)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ color: 'var(--text)' }}>{preset.name}</strong>
+                    <span className="tt-section-note">
+                      {preset.workSec} с работа · {preset.restSec} с отдых · {ruCount(roundsTotal, RU_ROUNDS)} · цикл{' '}
+                      {formatClock(timerPresetTotalSec(preset))}
+                    </span>
+                  </div>
+                  <div
+                    style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+                    aria-label={`Этапы пресета ${preset.name}`}
+                  >
+                    {stages.slice(0, 4).map((stage) => (
+                      <span
+                        key={stage.index}
+                        data-stage-kind={stage.kind}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '4px 8px',
+                          borderRadius: 999,
+                          border: '1px solid var(--border-subtle)',
+                          background: 'var(--surface-1)',
+                          color: 'var(--text-dim)',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: 999,
+                            background: stageColorVar(stage.color),
+                          }}
+                        />
+                        {stage.label} {stage.durationSec} с
+                      </span>
+                    ))}
+                    {stages.length > 4 ? (
+                      <span className="tt-section-note">ещё {ruCount(stages.length - 4, RU_STAGES)}</span>
+                    ) : null}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="tt-btn tt-btn--ghost"
+                      data-act="preset-load"
+                      disabled={isRunning}
+                      onClick={() => applyUserPreset(preset)}
+                      aria-label={`Загрузить пресет ${preset.name}`}
+                      style={{ minHeight: 44 }}
+                    >
+                      Загрузить
+                    </button>
+                    <button
+                      type="button"
+                      className="tt-btn tt-btn--ghost"
+                      data-act="preset-delete"
+                      onClick={() => handleDeletePreset(preset.id)}
+                      aria-label={`Удалить пресет ${preset.name}`}
+                      style={{ minHeight: 44 }}
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <div style={{ display: 'grid', gap: 8 }}>
+          <textarea
+            className="tt-presets-json"
+            aria-label="JSON пресетов таймера"
+            placeholder="Экспорт/импорт JSON пресетов"
+            rows={4}
+            value={presetJson}
+            onChange={(e) => setPresetJson(e.target.value)}
+            style={{
+              width: '100%',
+              minHeight: 88,
+              padding: '10px 12px',
+              borderRadius: 14,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--surface-2)',
+              color: 'var(--text)',
+              font: 'inherit',
+              fontSize: 13,
+              resize: 'vertical',
+            }}
+          />
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="tt-btn tt-btn--soft"
+              data-act="presets-export"
+              onClick={handleExportPresets}
+              style={{ minHeight: 44 }}
+            >
+              Экспорт JSON
+            </button>
+            <button
+              type="button"
+              className="tt-btn tt-btn--soft"
+              data-act="presets-import"
+              onClick={handleImportPresets}
+              style={{ minHeight: 44 }}
+            >
+              Импорт JSON
+            </button>
+          </div>
+        </div>
+        {presetMsg ? (
+          <p
+            className="tt-section-note"
+            data-preset-msg={presetMsg.tone}
+            role={presetMsg.tone === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+            style={{
+              margin: '10px 0 0',
+              color: presetMsg.tone === 'error' ? 'var(--danger)' : 'var(--accent)',
+              fontWeight: 700,
+            }}
+          >
+            {presetMsg.text}
+          </p>
+        ) : null}
+      </section>
     </div>
   );
 };

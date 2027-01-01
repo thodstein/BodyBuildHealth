@@ -51,7 +51,6 @@ import {
   deleteShoppingList,
   deleteShoppingTemplate,
   exportShoppingListCsv,
-  exportShoppingListJson,
   exportShoppingListMarkdown,
   exportShoppingListText,
   formatShoppingMoney,
@@ -60,13 +59,10 @@ import {
   getBuiltInShoppingTemplates,
   groupShoppingItems,
   importShoppingItems,
-  importShoppingListJson,
-  mergeCompatibleShoppingItems,
   moveShoppingItem,
   moveShoppingItemToCategory,
   moveShoppingItemToList,
   parseShoppingImport,
-  parseShoppingListJson,
   parseShoppingLine,
   qtyStepForUnit,
   readShoppingStore,
@@ -94,7 +90,7 @@ import {
 } from '../../engines/shopping-list.engine';
 
 type Panel = 'templates' | 'history' | 'export' | 'import' | null;
-type ExportFormat = 'text' | 'md' | 'csv' | 'json';
+type ExportFormat = 'text' | 'md' | 'csv';
 
 const LOCAL_EN: Record<string, string> = {
   Отмена: 'Cancel',
@@ -413,27 +409,7 @@ export const ShoppingListPanel: React.FC = () => {
     [list, locale],
   );
   const builtinTemplates = useMemo(() => getBuiltInShoppingTemplates(), []);
-  const jsonImportMode = useMemo(() => importText.trim().startsWith('{'), [importText]);
-  const jsonImportPreview = useMemo(
-    () => (jsonImportMode ? parseShoppingListJson(importText) : null),
-    [jsonImportMode, importText],
-  );
-  const importPreview = useMemo(() => {
-    if (jsonImportMode) {
-      if (jsonImportPreview && jsonImportPreview.ok) {
-        return { items: jsonImportPreview.list.items, skipped: jsonImportPreview.list.skipped };
-      }
-      return { items: [], skipped: 0 };
-    }
-    return parseShoppingImport(importText);
-  }, [jsonImportMode, jsonImportPreview, importText]);
-  const canApplyImport = jsonImportMode
-    ? Boolean(
-        jsonImportPreview &&
-        jsonImportPreview.ok &&
-        (jsonImportPreview.list.items.length > 0 || importMode === 'replace'),
-      )
-    : importPreview.items.length > 0;
+  const importPreview = useMemo(() => parseShoppingImport(importText), [importText]);
 
   const exportText = useMemo(() => {
     if (panel !== 'export') return '';
@@ -442,7 +418,6 @@ export const ShoppingListPanel: React.FC = () => {
         exportShoppingListMarkdown(list, { includeChecked: exportIncludeChecked, locale }),
       );
     if (exportFormat === 'csv') return exportShoppingListCsv(list, { includeChecked: exportIncludeChecked });
-    if (exportFormat === 'json') return exportShoppingListJson(list, { includeChecked: exportIncludeChecked });
     return stripShoppingExportEmoji(exportShoppingListText(list, { includeChecked: exportIncludeChecked, locale }));
   }, [panel, exportFormat, exportIncludeChecked, list, locale]);
 
@@ -740,13 +715,8 @@ export const ShoppingListPanel: React.FC = () => {
       if (exportFormat === 'csv') {
         outcome = await saveCsvApk(`${base}-${stamp}.csv`, exportText);
       } else {
-        const ext = exportFormat === 'md' ? 'md' : exportFormat === 'json' ? 'json' : 'txt';
-        const mime =
-          exportFormat === 'md'
-            ? 'text/markdown;charset=utf-8'
-            : exportFormat === 'json'
-              ? 'application/json;charset=utf-8'
-              : 'text/plain;charset=utf-8';
+        const ext = exportFormat === 'md' ? 'md' : 'txt';
+        const mime = exportFormat === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
         outcome = await saveTextFileApk(`${base}-${stamp}.${ext}`, exportText, mime);
       }
       setExportStatus(shareOutcomeLabel(outcome, locale));
@@ -757,22 +727,14 @@ export const ShoppingListPanel: React.FC = () => {
 
   // ── Импорт ──
   const handleImportApply = () => {
-    if (!canApplyImport) return;
-    const isJson = jsonImportMode;
-    const res = isJson
-      ? importShoppingListJson(list.id, importText, {
-          storage,
-          now: Date.now(),
-          mode: importMode,
-          mergeDuplicate: true,
-        })
-      : importShoppingItems(list.id, importPreview.items, {
-          storage,
-          now: Date.now(),
-          mode: importMode,
-          mergeDuplicate: true,
-        });
-    const skippedTotal = isJson ? (res.skipped ?? 0) : (res.skipped ?? 0) + importPreview.skipped;
+    if (importPreview.items.length === 0) return;
+    const res = importShoppingItems(list.id, importPreview.items, {
+      storage,
+      now: Date.now(),
+      mode: importMode,
+      mergeDuplicate: true,
+    });
+    const skippedTotal = (res.skipped ?? 0) + importPreview.skipped;
     if (res.ok) {
       setStore(res.store);
       setNotice(
@@ -783,21 +745,6 @@ export const ShoppingListPanel: React.FC = () => {
       );
       setImportText('');
       setPanel(null);
-    } else {
-      setNotice(errorLabel(res.error, L));
-    }
-  };
-
-  const handleMergeDuplicates = () => {
-    const res = mergeCompatibleShoppingItems(list.id, { storage, now: Date.now() });
-    if (res.ok) {
-      setStore(res.store);
-      const mergedCount = res.removed ?? 0;
-      setNotice(
-        mergedCount > 0
-          ? L(`Объединено строк: ${mergedCount}.`, `Merged rows: ${mergedCount}.`)
-          : L('Объединять нечего — дубли не найдены.', 'Nothing to merge — no duplicates found.'),
-      );
     } else {
       setNotice(errorLabel(res.error, L));
     }
@@ -1720,16 +1667,6 @@ export const ShoppingListPanel: React.FC = () => {
             >
               {L('Отметить все', 'Check all')}
             </button>
-            {list.items.length > 1 && (
-              <button
-                type="button"
-                data-shopping="merge-duplicates"
-                onClick={handleMergeDuplicates}
-                style={{ ...btn('ghost'), fontSize: 11.5 }}
-              >
-                {L('Объединить одинаковые', 'Merge duplicates')}
-              </button>
-            )}
             <button
               type="button"
               data-shopping="uncheck-all"
@@ -2133,7 +2070,7 @@ export const ShoppingListPanel: React.FC = () => {
             {panel === 'export' && (
               <>
                 <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
-                  {(['text', 'md', 'csv', 'json'] as ExportFormat[]).map((f) => (
+                  {(['text', 'md', 'csv'] as ExportFormat[]).map((f) => (
                     <button
                       key={f}
                       type="button"
@@ -2146,7 +2083,7 @@ export const ShoppingListPanel: React.FC = () => {
                       }}
                       style={chip(exportFormat === f)}
                     >
-                      {f === 'text' ? L('Текст', 'Text') : f === 'md' ? 'Markdown' : f === 'csv' ? 'CSV' : 'JSON'}
+                      {f === 'text' ? L('Текст', 'Text') : f === 'md' ? 'Markdown' : 'CSV'}
                     </button>
                   ))}
                   <button
@@ -2250,37 +2187,14 @@ export const ShoppingListPanel: React.FC = () => {
                 >
                   {importText.trim() === '' ? (
                     <div style={{ fontSize: 12, color: colors.textSubtle }}>
-                      {L(
-                        'Вставьте строки или JSON списка — здесь появится предпросмотр.',
-                        'Paste lines or list JSON — a preview will appear here.',
-                      )}
-                    </div>
-                  ) : jsonImportMode && (!jsonImportPreview || !jsonImportPreview.ok) ? (
-                    <div data-shopping="import-json-invalid" style={{ fontSize: 12, color: colors.textSubtle }}>
-                      {L('Не удалось разобрать JSON списка.', 'Could not parse list JSON.')}
+                      {L('Вставьте строки — здесь появится предпросмотр.', 'Paste lines — a preview will appear here.')}
                     </div>
                   ) : importPreview.items.length === 0 ? (
                     <div data-shopping="import-skipped" style={{ fontSize: 12, color: colors.textSubtle }}>
-                      {jsonImportMode
-                        ? L(
-                            'JSON-список пуст: в режиме замены он очистит текущий список.',
-                            'The JSON list is empty: replace mode will clear the current list.',
-                          )
-                        : L('Не удалось распознать ни одной позиции.', 'Could not parse any item.')}
+                      {L('Не удалось распознать ни одной позиции.', 'Could not parse any item.')}
                     </div>
                   ) : (
                     <>
-                      {jsonImportMode && jsonImportPreview && jsonImportPreview.ok && (
-                        <div
-                          data-shopping="import-json-info"
-                          style={{ fontSize: 11.5, color: colors.textSubtle, marginBottom: 6 }}
-                        >
-                          {L(
-                            `JSON-список: ${jsonImportPreview.list.name} · позиций: ${jsonImportPreview.list.items.length}`,
-                            `JSON list: ${jsonImportPreview.list.name} · items: ${jsonImportPreview.list.items.length}`,
-                          )}
-                        </div>
-                      )}
                       <div style={{ fontSize: 11.5, color: colors.textSubtle, marginBottom: 6 }}>
                         {L(`Распознано: ${importPreview.items.length}`, `Parsed: ${importPreview.items.length}`)}
                         {importPreview.skipped > 0 && (
@@ -2340,13 +2254,13 @@ export const ShoppingListPanel: React.FC = () => {
                   <button
                     type="button"
                     data-shopping="import-apply"
-                    disabled={!canApplyImport}
+                    disabled={importPreview.items.length === 0}
                     onClick={handleImportApply}
                     style={{
                       ...btn('primary'),
                       fontSize: 12,
-                      opacity: canApplyImport ? 1 : 0.5,
-                      cursor: canApplyImport ? 'pointer' : 'not-allowed',
+                      opacity: importPreview.items.length === 0 ? 0.5 : 1,
+                      cursor: importPreview.items.length === 0 ? 'not-allowed' : 'pointer',
                     }}
                   >
                     {L('Импортировать', 'Import')}

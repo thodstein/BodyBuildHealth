@@ -546,6 +546,253 @@
   justify-self: start;
 }
 
+/* ── Восстановление против обычного (D-06) ─────────────────────────────── */
+
+.tstudio-weekly-recovery {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tstudio-weekly-recovery-list {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tstudio-weekly-recovery-row {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ts-rule);
+  min-width: 0;
+}
+
+.tstudio-weekly-recovery-row:first-child {
+  padding-top: 2px;
+}
+
+.tstudio-weekly-recovery-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.tstudio-weekly-recovery-label {
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.tstudio-weekly-recovery-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-weekly-recovery-today {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tstudio-weekly-recovery-usual,
+.tstudio-weekly-recovery-delta {
+  color: var(--ts-dim);
+  font-size: 12.5px;
+}
+
+.tstudio-weekly-recovery-sri {
+  display: grid;
+  gap: 2px;
+}
+
+.tstudio-weekly-recovery-sri-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tstudio-weekly-recovery-why {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.tstudio-weekly-recovery-why .tstudio-btn {
+  min-height: 44px;
+}
+
+/* ── Фото прогресса: слоты, календарь, сравнение, time-lapse (D-07) ───── */
+
+.tstudio-weekly-photo-slots {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tstudio-weekly-photo-slot {
+  color: var(--ts-dim);
+  font-size: 12px;
+}
+
+.tstudio-weekly-photo-section {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ts-rule);
+  min-width: 0;
+}
+
+.tstudio-weekly-cal-month {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tstudio-weekly-cal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.tstudio-weekly-cal-title {
+  font-family: var(--ts-display);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-weekly-cal-count {
+  color: var(--ts-dim);
+  font-size: 12px;
+}
+
+.tstudio-weekly-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+}
+
+.tstudio-weekly-cal-dow {
+  color: var(--ts-dim);
+  font-size: 11px;
+  text-align: center;
+}
+
+.tstudio-weekly-cal-day,
+.tstudio-weekly-cal-pad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-weekly-cal-day {
+  border: 1px solid var(--ts-rule);
+  color: var(--ts-dim);
+  background: var(--ts-surface);
+}
+
+.tstudio-weekly-cal-day[data-has-photos='true'] {
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+  color: var(--ts-text);
+  font-weight: 700;
+}
+
+.tstudio-weekly-photo-picks {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tstudio-weekly-photo-pick {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tstudio-weekly-photo-pick-k {
+  color: var(--ts-dim);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.tstudio-weekly-photo-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  min-width: 0;
+}
+
+.tstudio-weekly-chip {
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ts-rule-strong);
+  border-radius: 999px;
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.tstudio-weekly-chip[aria-pressed='true'] {
+  border-color: var(--ts-signal);
+  background: var(--ts-signal-soft);
+  font-weight: 700;
+}
+
+.tstudio-weekly-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.tstudio-weekly-compare-item {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+}
+
+.tstudio-weekly-compare-cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.tstudio-weekly-timelapse-frame {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  max-width: 260px;
+  min-width: 0;
+}
+
 /* ── Адаптив ───────────────────────────────────────────────────────────── */
 
 @media (max-width: 560px) {

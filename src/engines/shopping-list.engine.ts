@@ -232,6 +232,10 @@ export interface ParsedShoppingItem {
   qty?: number;
   unit: ShoppingUnit;
   category: ShoppingCategory;
+  checked?: boolean;
+  important?: boolean;
+  note?: string;
+  price?: number;
 }
 
 export interface ShoppingImportParseResult {
@@ -488,6 +492,29 @@ export function qtyStepForUnit(unit: ShoppingUnit): number {
   if (unit === 'кг' || unit === 'л') return 0.5;
   if (unit === 'г' || unit === 'мл') return 100;
   return 1;
+}
+
+/** Семейство совместимых единиц: масса (г/кг), объём (мл/л), остальные — сами по себе. */
+export function shoppingUnitFamily(unit: ShoppingUnit): string {
+  if (unit === 'г' || unit === 'кг') return 'mass';
+  if (unit === 'мл' || unit === 'л') return 'volume';
+  return unit;
+}
+
+/** Совместимы ли единицы для суммирования (г↔кг, мл↔л, одинаковые). */
+export function areShoppingUnitsCompatible(a: ShoppingUnit, b: ShoppingUnit): boolean {
+  return a === b || shoppingUnitFamily(a) === shoppingUnitFamily(b);
+}
+
+/** Перевод количества между совместимыми единицами; null — единицы несовместимы. */
+export function convertShoppingQty(qty: number, from: ShoppingUnit, to: ShoppingUnit): number | null {
+  if (!Number.isFinite(qty) || qty < 0) return null;
+  if (from === to) return roundQty(qty);
+  if (from === 'кг' && to === 'г') return roundQty(qty * 1000);
+  if (from === 'г' && to === 'кг') return roundQty(qty / 1000);
+  if (from === 'л' && to === 'мл') return roundQty(qty * 1000);
+  if (from === 'мл' && to === 'л') return roundQty(qty / 1000);
+  return null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1589,6 +1616,35 @@ function itemNameUnitKey(name: string, unit: ShoppingUnit): string {
   return `${normalizeShoppingKey(name)}|${unit}`;
 }
 
+interface CompatibleMergeTarget {
+  item: ShoppingItem;
+  qty?: number;
+}
+
+/**
+ * Ищет строку для объединения: сначала точное совпадение имени+единицы,
+ * затем та же нормализованная имя с совместимой единицей (г↔кг, мл↔л) —
+ * количество переводится в единицу существующей строки.
+ */
+function findCompatibleMergeTarget(
+  items: ShoppingItem[],
+  name: string,
+  unit: ShoppingUnit,
+  qty?: number,
+): CompatibleMergeTarget | null {
+  const key = normalizeShoppingKey(name);
+  const exact = items.find((it) => itemNameUnitKey(it.name, it.unit) === itemNameUnitKey(name, unit));
+  if (exact) return { item: exact, qty };
+  for (const it of items) {
+    if (normalizeShoppingKey(it.name) !== key) continue;
+    if (!areShoppingUnitsCompatible(it.unit, unit)) continue;
+    const converted = qty === undefined ? undefined : convertShoppingQty(qty, unit, it.unit);
+    if (converted === null) continue;
+    return { item: it, qty: converted };
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
 /* Списки: CRUD                                                        */
 /* ------------------------------------------------------------------ */
@@ -1794,12 +1850,16 @@ export function addShoppingItem(
   const note = noteRes.value;
   const important = input.important === true;
 
-  const duplicate = list.items.find((it) => itemNameUnitKey(it.name, it.unit) === itemNameUnitKey(name, unit));
+  // Точное имя+единица или совместимая единица (г↔кг, мл↔л): количество
+  // переводится в единицу существующей строки; несовместимые — отдельной строкой.
+  const mergeTarget = findCompatibleMergeTarget(list.items, name, unit, qty);
+  const duplicate = mergeTarget?.item;
   if (duplicate) {
     if (opts.mergeDuplicate === false) return fail(current, 'duplicate');
+    const mergedQty = mergeQty(duplicate.qty, mergeTarget.qty);
     const mergedItem: ShoppingItem = {
       ...duplicate,
-      ...(mergeQty(duplicate.qty, qty) === undefined ? {} : { qty: mergeQty(duplicate.qty, qty) }),
+      ...(mergedQty === undefined ? {} : { qty: mergedQty }),
       ...(price === undefined ? {} : { price }),
       ...(note === undefined ? {} : { note }),
       ...(input.category === undefined ? {} : { category }),
@@ -1916,8 +1976,12 @@ export function updateShoppingItem(
     }
   }
 
-  const key = itemNameUnitKey(nextItem.name, nextItem.unit);
-  const duplicate = list.items.find((it) => it.id !== itemId && itemNameUnitKey(it.name, it.unit) === key);
+  const duplicate = findCompatibleMergeTarget(
+    list.items.filter((it) => it.id !== itemId),
+    nextItem.name,
+    nextItem.unit,
+    nextItem.qty,
+  );
   if (duplicate) return fail(current, 'duplicate', { listId, itemId });
 
   nextItem.updatedAt = iso;
@@ -2170,6 +2234,52 @@ export function moveShoppingItemToList(
   const next: ShoppingListStore = { ...current, lists, updatedAt: iso };
   if (!writeShoppingStoreChecked(next, opts.storage)) return fail(current, 'quota', { listId: fromListId, itemId });
   return { ok: true, store: next, listId: toListId, itemId: movedId, merged };
+}
+
+/**
+ * Объединяет одинаковые позиции списка, в т.ч. с совместимыми единицами
+ * (г/кг, мл/л): количество переводится в единицу первой строки, имя
+ * нормализуется по регистру/пробелам/ё. Несовместимые единицы остаются
+ * отдельными строками. Позиция checked только если куплены все строки.
+ */
+export function mergeCompatibleShoppingItems(listId: string, opts: ShoppingItemOptions = {}): ShoppingMutationResult {
+  const current = readShoppingStore(opts.storage);
+  const list = findList(current, listId);
+  if (!list) return fail(current, 'not_found');
+  const nowMs = opts.now ?? Date.now();
+  const iso = nowIso(nowMs);
+  const sorted = sortShoppingItems(list.items, 'manual');
+  const merged: ShoppingItem[] = [];
+  let mergedCount = 0;
+  for (const item of sorted) {
+    const key = normalizeShoppingKey(item.name);
+    const target = merged.find(
+      (it) => normalizeShoppingKey(it.name) === key && areShoppingUnitsCompatible(it.unit, item.unit),
+    );
+    if (!target) {
+      merged.push({ ...item });
+      continue;
+    }
+    const converted = item.qty === undefined ? undefined : convertShoppingQty(item.qty, item.unit, target.unit);
+    const qty = mergeQty(target.qty, converted === null ? undefined : converted);
+    if (qty === undefined) delete target.qty;
+    else target.qty = qty;
+    if (target.price === undefined && item.price !== undefined) target.price = item.price;
+    if (!target.note && item.note) target.note = item.note;
+    if (item.important) target.important = true;
+    if (!item.checked && target.checked) {
+      target.checked = false;
+      delete target.checkedAt;
+    }
+    target.updatedAt = iso;
+    mergedCount += 1;
+  }
+  if (mergedCount === 0) return { ok: true, store: current, listId, removed: 0 };
+  const items = merged.map((it, i) => ({ ...it, order: i }));
+  const nextList: ShoppingList = { ...list, items, updatedAt: iso };
+  const next: ShoppingListStore = { ...replaceList(current, nextList), updatedAt: iso };
+  if (!writeShoppingStoreChecked(next, opts.storage)) return fail(current, 'quota', { listId });
+  return { ok: true, store: next, listId, removed: mergedCount };
 }
 
 /* ------------------------------------------------------------------ */
@@ -2849,6 +2959,165 @@ export function exportShoppingListCsv(list: ShoppingList, opts: ShoppingExportOp
 }
 
 /* ------------------------------------------------------------------ */
+/* JSON-экспорт/импорт списка (round-trip)                             */
+/* ------------------------------------------------------------------ */
+
+export const SHOPPING_LIST_JSON_VERSION = 1 as const;
+
+export interface ShoppingListJsonItem {
+  name: string;
+  qty?: number;
+  unit: ShoppingUnit;
+  category: ShoppingCategory;
+  checked: boolean;
+  important?: boolean;
+  note?: string;
+  price?: number;
+}
+
+export interface ShoppingListJson {
+  version: 1;
+  exportedAt: string;
+  list: {
+    name: string;
+    items: ShoppingListJsonItem[];
+  };
+}
+
+export interface ParsedShoppingListJson {
+  name: string;
+  items: ParsedShoppingItem[];
+  skipped: number;
+}
+
+export type ShoppingListJsonParseResult = { ok: true; list: ParsedShoppingListJson } | { ok: false; error: 'invalid' };
+
+export interface ShoppingJsonExportOptions {
+  includeChecked?: boolean;
+  exportedAt?: string;
+}
+
+/** Экспорт списка в JSON (позиции, количество, единицы, категории, флаги). */
+export function exportShoppingListJson(list: ShoppingList, opts: ShoppingJsonExportOptions = {}): string {
+  const includeChecked = opts.includeChecked !== false;
+  const items = sortShoppingItems(list?.items ?? [], 'manual')
+    .filter((it) => includeChecked || !it.checked)
+    .map<ShoppingListJsonItem>((it) => ({
+      name: it.name,
+      ...(it.qty === undefined ? {} : { qty: it.qty }),
+      unit: it.unit,
+      category: it.category,
+      checked: it.checked === true,
+      ...(it.important ? { important: true } : {}),
+      ...(it.note ? { note: it.note } : {}),
+      ...(it.price === undefined ? {} : { price: it.price }),
+    }));
+  const payload: ShoppingListJson = {
+    version: SHOPPING_LIST_JSON_VERSION,
+    exportedAt: typeof opts.exportedAt === 'string' && opts.exportedAt.trim() ? opts.exportedAt : nowIso(),
+    list: { name: list?.name ?? 'Мои покупки', items },
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+/** Терпимый разбор JSON списка: битые позиции пропускаются со счётчиком skipped. */
+export function parseShoppingListJson(raw: string): ShoppingListJsonParseResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(String(raw ?? '').trim());
+  } catch {
+    return { ok: false, error: 'invalid' };
+  }
+  if (!isObject(parsed) || parsed.version !== SHOPPING_LIST_JSON_VERSION) return { ok: false, error: 'invalid' };
+  const rawList = parsed.list;
+  if (!isObject(rawList) || !Array.isArray(rawList.items)) return { ok: false, error: 'invalid' };
+  const name = cleanText(rawList.name, SHOPPING_LIST_NAME_MAX) || 'Импортированный список';
+  const items: ParsedShoppingItem[] = [];
+  let skipped = 0;
+  for (const row of rawList.items) {
+    if (items.length >= SHOPPING_ITEMS_MAX) {
+      skipped += 1;
+      continue;
+    }
+    if (!isObject(row)) {
+      skipped += 1;
+      continue;
+    }
+    const itemName = strictName(row.name, SHOPPING_ITEM_NAME_MAX);
+    if (!itemName) {
+      skipped += 1;
+      continue;
+    }
+    const qty = normalizeQtyStored(row.qty);
+    const unit = isShoppingUnit(row.unit) ? row.unit : normalizeShoppingUnit(row.unit);
+    const category = isShoppingCategory(row.category) ? row.category : autoCategorizeShoppingItem(itemName);
+    const price = normalizePriceStored(row.price);
+    const note = typeof row.note === 'string' ? cleanText(row.note, SHOPPING_ITEM_NOTE_MAX) : '';
+    items.push({
+      name: itemName,
+      ...(qty === undefined ? {} : { qty }),
+      unit,
+      category,
+      ...(row.checked === true ? { checked: true } : {}),
+      ...(row.important === true ? { important: true } : {}),
+      ...(note ? { note } : {}),
+      ...(price === undefined ? {} : { price }),
+    });
+  }
+  return { ok: true, list: { name, items, skipped } };
+}
+
+export interface ImportShoppingJsonOptions extends ImportShoppingOptions {
+  /** Переименовать целевой список в имя из JSON (если имя не занято). По умолчанию true. */
+  applyName?: boolean;
+}
+
+/** Импорт JSON-списка: позиции + (опционально) имя; round-trip с exportShoppingListJson. */
+export function importShoppingListJson(
+  listId: string,
+  raw: string,
+  opts: ImportShoppingJsonOptions = {},
+): ShoppingMutationResult {
+  const current = readShoppingStore(opts.storage);
+  const parsed = parseShoppingListJson(raw);
+  if (!parsed.ok) return fail(current, 'invalid', { listId });
+  const list = findList(current, listId);
+  if (!list) return fail(current, 'not_found', { listId });
+  const mode = opts.mode ?? 'replace';
+  let result: ShoppingMutationResult;
+  if (parsed.list.items.length === 0) {
+    if (mode !== 'replace') return fail(current, 'empty', { listId, skipped: parsed.list.skipped });
+    const nowMs = opts.now ?? Date.now();
+    const iso = nowIso(nowMs);
+    const removed = list.items.length;
+    const nextList: ShoppingList = { ...list, items: [], updatedAt: iso };
+    const next: ShoppingListStore = { ...replaceList(current, nextList), updatedAt: iso };
+    if (!writeShoppingStoreChecked(next, opts.storage)) return fail(current, 'quota', { listId });
+    result = { ok: true, store: next, listId, added: 0, mergedCount: 0, skipped: 0, removed };
+  } else {
+    result = importShoppingItems(listId, parsed.list.items, { ...opts, mode });
+    if (!result.ok) return { ...result, skipped: (result.skipped ?? 0) + parsed.list.skipped };
+  }
+  const totalSkipped = (result.skipped ?? 0) + parsed.list.skipped;
+  if (opts.applyName !== false) {
+    const target = result.store.lists.find((l) => l.id === listId);
+    const name = parsed.list.name;
+    if (target && name && target.name !== name) {
+      const key = normalizeShoppingKey(name);
+      const taken = result.store.lists.some((l) => l.id !== listId && normalizeShoppingKey(l.name) === key);
+      if (!taken) {
+        const nowMs = opts.now ?? Date.now();
+        const iso = nowIso(nowMs);
+        const renamed: ShoppingList = { ...target, name, updatedAt: iso };
+        const next: ShoppingListStore = { ...replaceList(result.store, renamed), updatedAt: iso };
+        if (writeShoppingStoreChecked(next, opts.storage)) result = { ...result, store: next };
+      }
+    }
+  }
+  return { ...result, skipped: totalSkipped };
+}
+
+/* ------------------------------------------------------------------ */
 /* Импорт позиций в список                                             */
 /* ------------------------------------------------------------------ */
 
@@ -2890,12 +3159,18 @@ export function importShoppingItems(
     const unit = isShoppingUnit(raw.unit) ? raw.unit : normalizeShoppingUnit(raw.unit);
     const category = isShoppingCategory(raw.category) ? raw.category : autoCategorizeShoppingItem(name);
     const qty = normalizeQtyStored(raw.qty);
-    const dup = working.find((it) => itemNameUnitKey(it.name, it.unit) === itemNameUnitKey(name, unit));
+    const price = normalizePriceStored(raw.price);
+    const note = typeof raw.note === 'string' ? cleanText(raw.note, SHOPPING_ITEM_NOTE_MAX) : '';
+    const mergeTarget = findCompatibleMergeTarget(working, name, unit, qty);
+    const dup = mergeTarget?.item;
     if (dup) {
       if (mergeDuplicate) {
-        const nextQty = mergeQty(dup.qty, qty);
+        const nextQty = mergeQty(dup.qty, mergeTarget.qty);
         if (nextQty === undefined) delete dup.qty;
         else dup.qty = nextQty;
+        if (price !== undefined && dup.price === undefined) dup.price = price;
+        if (note && !dup.note) dup.note = note;
+        if (raw.important === true) dup.important = true;
         dup.checked = false;
         delete dup.checkedAt;
         dup.updatedAt = iso;
@@ -2911,13 +3186,18 @@ export function importShoppingItems(
     }
     const id = makeId('item', nowMs + added, usedIds);
     usedIds.add(id);
+    const checked = raw.checked === true;
     working.push({
       id,
       name,
       ...(qty === undefined ? {} : { qty }),
       unit,
       category,
-      checked: false,
+      checked,
+      ...(checked ? { checkedAt: iso } : {}),
+      ...(raw.important === true ? { important: true } : {}),
+      ...(note ? { note } : {}),
+      ...(price === undefined ? {} : { price }),
       createdAt: iso,
       updatedAt: iso,
       order: orderCursor,

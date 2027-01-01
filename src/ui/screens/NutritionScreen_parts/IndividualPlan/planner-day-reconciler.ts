@@ -23,6 +23,7 @@
 
 export interface ReconItem {
   id: string;
+  name?: string;
   role?: string;
   amount: number;
   kcal: number;
@@ -31,6 +32,10 @@ export interface ReconItem {
   c: number;
   fiber?: number;
   leucine_mg?: number;
+  /** Множитель порции рецепта (по умолчанию 1 — авторская порция). */
+  recipe_scale?: number;
+  /** Алиас `recipe_scale` для импорта из внешних ингредиентов. */
+  scale?: number;
   _fixedGrams?: boolean;
   [k: string]: any;
 }
@@ -41,7 +46,12 @@ export interface ReconMeal {
   _insulinWindow?: boolean;
   [k: string]: any;
 }
-export interface ReconTargets { kcal: number; p: number; f: number; c: number; }
+export interface ReconTargets {
+  kcal: number;
+  p: number;
+  f: number;
+  c: number;
+}
 export interface ReconOptions {
   /** Приёмы, которые НЕ трогаем (peri/intra — физиология окна). */
   protectTypes?: string[];
@@ -76,6 +86,80 @@ export interface ReconResult {
   debugInfo?: string;
 }
 
+/* ------------------------------------------------------------------ */
+/* Масштаб рецепта (recipe_scale): чистая модель позиции              */
+/* ------------------------------------------------------------------ */
+
+export const RECIPE_SCALE_DEFAULT = 1;
+export const RECIPE_SCALE_MIN = 0.05;
+export const RECIPE_SCALE_MAX = 20;
+
+/** Поля позиции, которые масштабируются множителем порции. */
+export interface RecipeScalableItem {
+  amount?: number;
+  kcal?: number;
+  p?: number;
+  f?: number;
+  c?: number;
+  fiber?: number;
+  leucine_mg?: number;
+  recipe_scale?: number;
+  scale?: number;
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/** Валидный масштаб порции: конечное число в [0.05, 20]; иначе 1. */
+export function normalizeRecipeScale(raw: unknown): number {
+  let value: number;
+  if (typeof raw === 'number') value = raw;
+  else if (typeof raw === 'string' && raw.trim()) value = Number(raw.replace(',', '.'));
+  else return RECIPE_SCALE_DEFAULT;
+  if (!Number.isFinite(value) || value <= 0) return RECIPE_SCALE_DEFAULT;
+  const clamped = Math.min(RECIPE_SCALE_MAX, Math.max(RECIPE_SCALE_MIN, value));
+  return Math.round(clamped * 1000) / 1000;
+}
+
+/** Масштаб позиции: `recipe_scale` (приоритет) или алиас `scale`; по умолчанию 1. */
+export function getRecipeScale(item: { recipe_scale?: number; scale?: number } | null | undefined): number {
+  if (!item) return RECIPE_SCALE_DEFAULT;
+  const raw = typeof item.recipe_scale === 'number' ? item.recipe_scale : item.scale;
+  return normalizeRecipeScale(raw);
+}
+
+/** Умножает количества и КБЖУ позиции на множитель (без изменения `recipe_scale`). */
+export function scaleRecipeMacros<T extends RecipeScalableItem>(item: T, factor: number): T {
+  if (typeof factor !== 'number' || !Number.isFinite(factor) || factor <= 0) return { ...item };
+  const out: T = { ...item };
+  const scaled: RecipeScalableItem = out;
+  if (typeof scaled.amount === 'number') scaled.amount = round1(Math.max(0, scaled.amount * factor));
+  if (typeof scaled.kcal === 'number') scaled.kcal = Math.max(0, Math.round(scaled.kcal * factor));
+  if (typeof scaled.p === 'number') scaled.p = round1(Math.max(0, scaled.p * factor));
+  if (typeof scaled.f === 'number') scaled.f = round1(Math.max(0, scaled.f * factor));
+  if (typeof scaled.c === 'number') scaled.c = round1(Math.max(0, scaled.c * factor));
+  if (typeof scaled.fiber === 'number') scaled.fiber = round1(Math.max(0, scaled.fiber * factor));
+  if (typeof scaled.leucine_mg === 'number') scaled.leucine_mg = Math.max(0, Math.round(scaled.leucine_mg * factor));
+  return out;
+}
+
+/**
+ * Устанавливает позиции абсолютный масштаб порции `scale` (по умолчанию 1 —
+ * базовая порция). Идемпотентно: повторный вызов с тем же `scale` не меняет
+ * числа; вызов с 1 возвращает базовые значения.
+ *
+ * Семантика: `recipe_scale` — множитель относительно базовой (1×) версии
+ * позиции, а `amount/kcal/p/f/c` в результате — уже эффективные значения.
+ */
+export function applyRecipeScale<T extends RecipeScalableItem>(item: T, scale: number = RECIPE_SCALE_DEFAULT): T {
+  const current = getRecipeScale(item);
+  const next = normalizeRecipeScale(scale);
+  const factor = next / current;
+  const scaled = scaleRecipeMacros(item, factor);
+  return { ...scaled, recipe_scale: next };
+}
+
 const KNOB_ROLES = new Set(['protein', 'fast_protein', 'slow_protein', 'carb_slow', 'carb_fast', 'fat']);
 
 /** Нижний пол белка по типу приёма (граммы). Peri/pre-sleep/перекусы — в граммах
@@ -91,50 +175,73 @@ const KNOB_ROLES = new Set(['protein', 'fast_protein', 'slow_protein', 'carb_slo
  *  10 г БЕЛКА — срезаем powder на переборе белка (реализм еды держат полы основных).
  *  fast_protein (порошок peri) дополнительно защищён полом 20 г ЕДЫ (D-28/E15:
  *  MPS-порция сыворотки не ужимается — только в knob-коде, см. ниже). */
-function proteinFloorByType(mealType: string, mainFloor: number, amount: number, lbmKg = 0, preSleepFloorP = 0): number {
+function proteinFloorByType(
+  mealType: string,
+  mainFloor: number,
+  amount: number,
+  lbmKg = 0,
+  preSleepFloorP = 0,
+): number {
   const scale = lbmKg > 0 ? Math.min(1, lbmKg / 55) : 1;
   switch (mealType) {
     case 'breakfast':
     case 'lunch':
-    case 'dinner': return mainFloor;
+    case 'dinner':
+      return mainFloor;
     case 'snack':
     case 'snack2':
     case 'snack3':
     case 'snack4':
     case 'snack5':
-    case 'snack6': return Math.max(10, Math.round(10 * scale));
+    case 'snack6':
+      return Math.max(10, Math.round(10 * scale));
     // peri: прежние крупные полы (15/20) с LBM-масштабом вниз для малых.
-    case 'preworkout': return lbmKg > 0 ? Math.max(6, Math.min(15, Math.round(0.20 * lbmKg))) : 15;
-    case 'postworkout': return lbmKg > 0 ? Math.max(9, Math.min(20, Math.round(0.27 * lbmKg))) : 20;
-    case 'presleep': return preSleepFloorP > 0 ? preSleepFloorP : Math.max(15, Math.round(25 * scale));
-    default: return Math.min(amount, 40);
+    case 'preworkout':
+      return lbmKg > 0 ? Math.max(6, Math.min(15, Math.round(0.2 * lbmKg))) : 15;
+    case 'postworkout':
+      return lbmKg > 0 ? Math.max(9, Math.min(20, Math.round(0.27 * lbmKg))) : 20;
+    case 'presleep':
+      return preSleepFloorP > 0 ? preSleepFloorP : Math.max(15, Math.round(25 * scale));
+    default:
+      return Math.min(amount, 40);
   }
 }
 
 function cloneMeals(meals: ReconMeal[]): ReconMeal[] {
-  return meals.map(m => ({ ...m, items: (m.items || []).map(it => ({ ...it })) }));
+  return meals.map((m) => ({ ...m, items: (m.items || []).map((it) => ({ ...it })) }));
 }
 
 function sumDay(meals: ReconMeal[], fixed?: ReconTargets): ReconTargets {
   const t: ReconTargets = fixed ? { ...fixed } : { kcal: 0, p: 0, f: 0, c: 0 };
-  for (const m of meals) for (const it of m.items) {
-    t.kcal += it.kcal || 0; t.p += it.p || 0; t.f += it.f || 0; t.c += it.c || 0;
-  }
+  for (const m of meals)
+    for (const it of m.items) {
+      t.kcal += it.kcal || 0;
+      t.p += it.p || 0;
+      t.f += it.f || 0;
+      t.c += it.c || 0;
+    }
   return t;
 }
 
 export function reconMaxDev(total: ReconTargets, target: ReconTargets): number {
   let dev = 0;
-  const pairs: [number, number][] = [[total.kcal, target.kcal], [total.p, target.p], [total.f, target.f], [total.c, target.c]];
+  const pairs: [number, number][] = [
+    [total.kcal, target.kcal],
+    [total.p, target.p],
+    [total.f, target.f],
+    [total.c, target.c],
+  ];
   for (const [v, t] of pairs) if (t > 0) dev = Math.max(dev, Math.abs(v - t) / t);
   return dev;
 }
 
 function absDev(total: ReconTargets, target: ReconTargets): number {
-  return Math.abs(total.kcal - target.kcal) / Math.max(1, target.kcal)
-    + Math.abs(total.p - target.p) / Math.max(1, target.p)
-    + Math.abs(total.f - target.f) / Math.max(1, target.f)
-    + Math.abs(total.c - target.c) / Math.max(1, target.c);
+  return (
+    Math.abs(total.kcal - target.kcal) / Math.max(1, target.kcal) +
+    Math.abs(total.p - target.p) / Math.max(1, target.p) +
+    Math.abs(total.f - target.f) / Math.max(1, target.f) +
+    Math.abs(total.c - target.c) / Math.max(1, target.c)
+  );
 }
 
 function rescaleItem(it: ReconItem, newAmountRaw: number): void {
@@ -148,6 +255,8 @@ function rescaleItem(it: ReconItem, newAmountRaw: number): void {
   it.kcal = Math.round(4 * it.p + 9 * it.f + 4 * it.c);
   if (typeof it.fiber === 'number') it.fiber = +(it.fiber * r).toFixed(1);
   if (typeof it.leucine_mg === 'number') it.leucine_mg = Math.round(it.leucine_mg * r);
+  // Метаданные масштаба рецепта следуют за фактической порцией позиции.
+  if (typeof it.recipe_scale === 'number') it.recipe_scale = normalizeRecipeScale(getRecipeScale(it) * r);
   it.amount = newAmount;
 }
 
@@ -169,7 +278,12 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
   if (before <= 0.03) return { meals, devPct: before, adjusted: false };
 
   // Knobs: (mealIdx, itemIdx) с [lo, hi].
-  interface Knob { mi: number; ii: number; lo: number; hi: number; }
+  interface Knob {
+    mi: number;
+    ii: number;
+    lo: number;
+    hi: number;
+  }
   const knobs: Knob[] = [];
   const mealProteinCap = opts?.mealProteinCap ?? 60;
   meals.forEach((m, mi) => {
@@ -180,7 +294,8 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
       const role = String(it.role || '');
       if (!KNOB_ROLES.has(role)) return;
       if (!(it.amount > 0)) return;
-      let lo: number; let hi: number;
+      let lo: number;
+      let hi: number;
       const _growCap = opts?.growCap ? opts.growCap(it, role, m) : Infinity;
       if (role === 'protein' || role === 'fast_protein' || role === 'slow_protein') {
         // Пол белка: у ОСНОВНЫХ приёмов — в граммах ЕДЫ (страж реализма тарелки),
@@ -191,7 +306,13 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
         // на малых КБЖУ это единственная позиция белка выше пола, без неё день не сходится.
         const _mt = String(m.type || '');
         const _isPeri = _mt === 'preworkout' || _mt === 'postworkout' || _mt === 'presleep' || /^snack/.test(_mt);
-        const _floor = proteinFloorByType(_mt, mainProteinFloor, it.amount, opts?.lbmKg ?? 0, opts?.preSleepFloorP ?? 0);
+        const _floor = proteinFloorByType(
+          _mt,
+          mainProteinFloor,
+          it.amount,
+          opts?.lbmKg ?? 0,
+          opts?.preSleepFloorP ?? 0,
+        );
         if (_isPeri) {
           // пол в граммах БЕЛКА: переводим в граммы еды по плотности продукта
           // (перекусы с E16 тоже здесь: powder-шот срезается на переборе белка).
@@ -202,7 +323,10 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
         // D-28/E15: MPS-порция peri-порошка не ужимается ниже 20 г ЕДЫ — но только в
         // peri-ОКНАХ pre/post (D-28 «peri-workout сыворотка не ужимается»): в перекусе
         // сыворотка — обычный белок, её граммовка остаётся крутилкой сведения дня.
-        if (role === 'fast_protein' && (String(m.type || '') === 'preworkout' || String(m.type || '') === 'postworkout')) {
+        if (
+          role === 'fast_protein' &&
+          (String(m.type || '') === 'preworkout' || String(m.type || '') === 'postworkout')
+        ) {
           lo = Math.max(lo, Math.min(it.amount, 20));
         }
         const pPerG = (it.p || 0) / Math.max(1e-6, it.amount || 0);
@@ -216,7 +340,8 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
         // продукта/кап пункта), поэтому окно расширено до ×2.5.
         lo = Math.min(it.amount, 30);
         hi = Math.min(it.amount * 2.5, _growCap);
-      } else { // fat — срез до 5 г (не в ноль: «chia 0 г» — мусор) и рост в пределах капа
+      } else {
+        // fat — срез до 5 г (не в ноль: «chia 0 г» — мусор) и рост в пределах капа
         lo = Math.min(it.amount, 5);
         hi = Math.min(it.amount * 1.6, _growCap);
       }
@@ -254,7 +379,16 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
     for (const k of knobs) {
       const item = meals[k.mi].items[k.ii];
       const cur = item.amount;
-      const orig = { p: item.p, f: item.f, c: item.c, kcal: item.kcal, fiber: item.fiber, leucine_mg: item.leucine_mg, amount: item.amount };
+      const orig = {
+        p: item.p,
+        f: item.f,
+        c: item.c,
+        kcal: item.kcal,
+        fiber: item.fiber,
+        leucine_mg: item.leucine_mg,
+        amount: item.amount,
+        ...(typeof item.recipe_scale === 'number' ? { recipe_scale: item.recipe_scale } : {}),
+      };
       // Кандидаты: 7 точек сетки между lo и hi (детерминированно).
       const cands: number[] = [];
       const FR = [0, 0.25, 0.5, 0.75, 1, 1.5, 2];
@@ -266,7 +400,9 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
       // Гарантируем края диапазона.
       cands.push(snapV(k, k.lo));
       cands.push(snapV(k, k.hi));
-      let localBestV = cur; let localBestDev = bestDev; let localBestAbs = bestAbs;
+      let localBestV = cur;
+      let localBestDev = bestDev;
+      let localBestAbs = bestAbs;
       for (const v of cands) {
         if (v === cur) continue;
         evalAmount(k, v);
@@ -276,16 +412,22 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
         const better = d < localBestDev - 1e-9 || (Math.abs(d - localBestDev) <= 1e-9 && a < localBestAbs - 1e-9);
         // откатываем и запоминаем лучшего
         Object.assign(item, orig);
-        if (better) { localBestV = v; localBestDev = d; localBestAbs = a; }
+        if (better) {
+          localBestV = v;
+          localBestDev = d;
+          localBestAbs = a;
+        }
       }
       if (localBestV !== cur) {
-        const accepted = localBestDev < bestDev - 1e-9
-          || (Math.abs(localBestDev - bestDev) <= 1e-9 && localBestAbs < bestAbs - 1e-9);
+        const accepted =
+          localBestDev < bestDev - 1e-9 || (Math.abs(localBestDev - bestDev) <= 1e-9 && localBestAbs < bestAbs - 1e-9);
         // Применяем ТОЛЬКО принятое изменение (иначе «отклонённая» мутация уводила
         // день от лучшего найденного состояния — доказано дампом 500Б 4.8%→9.6%).
         if (accepted) {
           evalAmount(k, localBestV);
-          bestDev = localBestDev; bestAbs = localBestAbs; improved = true;
+          bestDev = localBestDev;
+          bestAbs = localBestAbs;
+          improved = true;
         }
       }
     }
@@ -296,35 +438,63 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
     // а срез белка роняет жир. Совместный шаг «белок/жир вниз + углевод/жир вверх»
     // решает это в одном принятии. Только если одиночные шаги не дали улучшения.
     if (!improved) {
-      const shrinkables = knobs.filter(k => {
+      const shrinkables = knobs.filter((k) => {
         const r = String(meals[k.mi].items[k.ii].role || '');
-        return (r === 'protein' || r === 'fast_protein' || r === 'slow_protein' || r === 'fat') && k.lo < meals[k.mi].items[k.ii].amount - 2;
+        return (
+          (r === 'protein' || r === 'fast_protein' || r === 'slow_protein' || r === 'fat') &&
+          k.lo < meals[k.mi].items[k.ii].amount - 2
+        );
       });
-      const growables = knobs.filter(k => k.hi > meals[k.mi].items[k.ii].amount + 2);
-      let pairBestDev = bestDev; let pairBestAbs = bestAbs;
+      const growables = knobs.filter((k) => k.hi > meals[k.mi].items[k.ii].amount + 2);
+      let pairBestDev = bestDev;
+      let pairBestAbs = bestAbs;
       let pairBest: { k1: Knob; v1: number; k2: Knob; v2: number } | null = null;
       for (const k1 of shrinkables) {
         const it1 = meals[k1.mi].items[k1.ii];
         const cur1 = it1.amount;
-        const o1 = { p: it1.p, f: it1.f, c: it1.c, kcal: it1.kcal, fiber: it1.fiber, leucine_mg: it1.leucine_mg, amount: it1.amount };
+        const o1 = {
+          p: it1.p,
+          f: it1.f,
+          c: it1.c,
+          kcal: it1.kcal,
+          fiber: it1.fiber,
+          leucine_mg: it1.leucine_mg,
+          amount: it1.amount,
+          ...(typeof it1.recipe_scale === 'number' ? { recipe_scale: it1.recipe_scale } : {}),
+        };
         const v1s = [snapV(k1, k1.lo), snapV(k1, (cur1 + k1.lo) / 2)];
         for (const k2 of growables) {
           if (k2.mi === k1.mi && k2.ii === k1.ii) continue;
           const it2 = meals[k2.mi].items[k2.ii];
           const cur2 = it2.amount;
-          const o2 = { p: it2.p, f: it2.f, c: it2.c, kcal: it2.kcal, fiber: it2.fiber, leucine_mg: it2.leucine_mg, amount: it2.amount };
+          const o2 = {
+            p: it2.p,
+            f: it2.f,
+            c: it2.c,
+            kcal: it2.kcal,
+            fiber: it2.fiber,
+            leucine_mg: it2.leucine_mg,
+            amount: it2.amount,
+            ...(typeof it2.recipe_scale === 'number' ? { recipe_scale: it2.recipe_scale } : {}),
+          };
           const v2s = [snapV(k2, k2.hi), snapV(k2, (cur2 + k2.hi) / 2)];
           for (const v1 of v1s) {
             if (!(v1 < cur1 - 1)) continue;
             for (const v2 of v2s) {
               if (!(v2 > cur2 + 1)) continue;
-              evalAmount(k1, v1); evalAmount(k2, v2);
+              evalAmount(k1, v1);
+              evalAmount(k2, v2);
               const tot = sumDay(meals);
               const d = reconMaxDev(tot, targets);
               const a = absDev(tot, targets);
               const better = d < pairBestDev - 1e-9 || (Math.abs(d - pairBestDev) <= 1e-9 && a < pairBestAbs - 1e-9);
-              if (better) { pairBestDev = d; pairBestAbs = a; pairBest = { k1, v1, k2, v2 }; }
-              Object.assign(it1, o1); Object.assign(it2, o2);
+              if (better) {
+                pairBestDev = d;
+                pairBestAbs = a;
+                pairBest = { k1, v1, k2, v2 };
+              }
+              Object.assign(it1, o1);
+              Object.assign(it2, o2);
             }
           }
         }
@@ -332,7 +502,9 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
       if (pairBest) {
         evalAmount(pairBest.k1, pairBest.v1);
         evalAmount(pairBest.k2, pairBest.v2);
-        bestDev = pairBestDev; bestAbs = pairBestAbs; improved = true;
+        bestDev = pairBestDev;
+        bestAbs = pairBestAbs;
+        improved = true;
       }
       // ─── E16: «долив» новым lean-носителем (когда роста существующих нет) ───
       // Движок даёт кандидата (FOOD_DB + исключения/аллергены/семейные капы).
@@ -341,20 +513,26 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
       if (!improved && opts?.tryAddCarrier) {
         const _cDef = (targets.c || 0) - sumDay(meals).c;
         if (_cDef > Math.max(5, (targets.c || 0) * 0.02)) {
-          const _shrinkP = knobs.filter(k => {
+          const _shrinkP = knobs.filter((k) => {
             const r = String(meals[k.mi].items[k.ii].role || '');
-            return (r === 'protein' || r === 'fast_protein' || r === 'slow_protein')
-              && k.lo < meals[k.mi].items[k.ii].amount - 2;
+            return (
+              (r === 'protein' || r === 'fast_protein' || r === 'slow_protein') &&
+              k.lo < meals[k.mi].items[k.ii].amount - 2
+            );
           });
           // Порядок: сначала «крошечные» основные приёмы (<180 ккал) — долив делает их
           // полноценными (E11-гарантия), затем остальные (детерминированно по индексу).
           const _kcalOf = (m: ReconMeal): number => (m.items || []).reduce((s, x) => s + (x.kcal || 0), 0);
           const _isMainT = (t: string): boolean => t === 'breakfast' || t === 'lunch' || t === 'dinner';
-          const _order = meals.map((_m, i) => i).sort((a, b) => {
-            const fa = _isMainT(String(meals[a].type || '')) && _kcalOf(meals[a]) > 0 && _kcalOf(meals[a]) < 180 ? 0 : 1;
-            const fb = _isMainT(String(meals[b].type || '')) && _kcalOf(meals[b]) > 0 && _kcalOf(meals[b]) < 180 ? 0 : 1;
-            return fa - fb || a - b;
-          });
+          const _order = meals
+            .map((_m, i) => i)
+            .sort((a, b) => {
+              const fa =
+                _isMainT(String(meals[a].type || '')) && _kcalOf(meals[a]) > 0 && _kcalOf(meals[a]) < 180 ? 0 : 1;
+              const fb =
+                _isMainT(String(meals[b].type || '')) && _kcalOf(meals[b]) > 0 && _kcalOf(meals[b]) < 180 ? 0 : 1;
+              return fa - fb || a - b;
+            });
           for (const mi of _order) {
             const m = meals[mi];
             if (protect.has(String(m.type || '')) || m._insulinWindow) continue;
@@ -369,32 +547,58 @@ export function reconcileDay(mealsIn: ReconMeal[], targets: ReconTargets, opts?:
               const d = reconMaxDev(tot, targets);
               const a = absDev(tot, targets);
               if (d < bestDev - 1e-9 || (Math.abs(d - bestDev) <= 1e-9 && a < bestAbs - 1e-9)) {
-                bestDev = d; bestAbs = a; accepted = true; improved = true;
+                bestDev = d;
+                bestAbs = a;
+                accepted = true;
+                improved = true;
               }
             }
             if (!accepted && _shrinkP.length > 0) {
-              let pairDev = bestDev; let pairAbs = bestAbs; let pairK: Knob | null = null; let pairV = 0;
+              let pairDev = bestDev;
+              let pairAbs = bestAbs;
+              let pairK: Knob | null = null;
+              let pairV = 0;
               for (const k1 of _shrinkP) {
                 const it1 = meals[k1.mi].items[k1.ii];
                 const cur1 = it1.amount;
-                const o1 = { p: it1.p, f: it1.f, c: it1.c, kcal: it1.kcal, fiber: it1.fiber, leucine_mg: it1.leucine_mg, amount: it1.amount };
+                const o1 = {
+                  p: it1.p,
+                  f: it1.f,
+                  c: it1.c,
+                  kcal: it1.kcal,
+                  fiber: it1.fiber,
+                  leucine_mg: it1.leucine_mg,
+                  amount: it1.amount,
+                  ...(typeof it1.recipe_scale === 'number' ? { recipe_scale: it1.recipe_scale } : {}),
+                };
                 // Мелкие позиции (шот сыворотки 15 г): снап-сетка округляет 12.5–14 → 15 (=cur)
                 // и срез «не существует» — добавляем целые fallback-кандидаты.
-                for (const v1 of [snapV(k1, k1.lo), snapV(k1, (cur1 + k1.lo) / 2), Math.max(k1.lo, cur1 - 5), Math.max(k1.lo, Math.round((cur1 + k1.lo) / 2))]) {
+                for (const v1 of [
+                  snapV(k1, k1.lo),
+                  snapV(k1, (cur1 + k1.lo) / 2),
+                  Math.max(k1.lo, cur1 - 5),
+                  Math.max(k1.lo, Math.round((cur1 + k1.lo) / 2)),
+                ]) {
                   if (!(v1 < cur1 - 1)) continue;
                   evalAmount(k1, v1);
                   const tot = sumDay(meals);
                   const d = reconMaxDev(tot, targets);
                   const a = absDev(tot, targets);
                   if (d < pairDev - 1e-9 || (Math.abs(d - pairDev) <= 1e-9 && a < pairAbs - 1e-9)) {
-                    pairDev = d; pairAbs = a; pairK = k1; pairV = v1;
+                    pairDev = d;
+                    pairAbs = a;
+                    pairK = k1;
+                    pairV = v1;
                   }
                   Object.assign(it1, o1);
                 }
               }
               if (pairK) {
                 evalAmount(pairK, pairV);
-                bestDev = pairDev; bestAbs = pairAbs; accepted = true; improved = true;
+                bestDev = pairDev;
+                bestAbs = pairAbs;
+                accepted = true;
+                improved = true;
               }
             }
             if (accepted) break;

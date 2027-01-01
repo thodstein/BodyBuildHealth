@@ -8,7 +8,7 @@
  * классы `.tstudio-weekly-*`, токены темы, 44px-цели, без нативных select/checkbox,
  * недостающие данные честно показываются прочерком.
  */
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
   ActionRow,
   EmptyState,
@@ -16,6 +16,7 @@ import {
   InlineSheet,
   MetricRow,
   Note,
+  SegTextTabs,
   StageTitle,
   StatusTag,
   type MetricItem,
@@ -28,6 +29,17 @@ import {
   type BodyCompEntry,
 } from '../../../engines/body-composition.engine';
 import { parseLocalIsoDate } from '../../../core/local-date';
+import type { StudioPhotoSlot } from '../../../engines/studios/photo-store';
+import {
+  STUDIO_PHOTO_SLOTS,
+  STUDIO_PHOTO_SLOT_LABEL_RU,
+  buildPhotoCalendarMonth,
+  buildTimeLapseFrames,
+  compareStudioPhotos,
+  listPhotoDays,
+  listPhotoMonths,
+  type PhotoComparison,
+} from '../../../engines/studios/photo-progress';
 import './TrainingStudio.css';
 import './StudioWeeklyExtras.css';
 
@@ -939,6 +951,131 @@ export const MeasurementsDiary: React.FC<MeasurementsDiaryProps> = ({
   );
 };
 
+/* ── Восстановление против твоего обычного (D-06) ──────────────────────── */
+
+export interface RecoveryBaselineRowView {
+  id: string;
+  label: string;
+  todayText: string;
+  usualText: string;
+  deltaText: string;
+  badge: string;
+  tone: 'neutral' | 'ok' | 'warn' | 'danger' | 'signal';
+}
+
+export interface RecoveryBaselineCardProps {
+  phaseLabel: string;
+  nights: number;
+  phaseHint: string;
+  rows: RecoveryBaselineRowView[];
+  readinessScore: number | null;
+  readinessStatusLabel: string;
+  readinessTone: 'neutral' | 'ok' | 'warn' | 'danger' | 'signal';
+  readinessNote: string;
+  energyScore: number | null;
+  energyNote: string;
+  sriText: string;
+  sriNote: string;
+  disclaimer: string;
+  whyLines: string[];
+}
+
+export const RecoveryBaselineCard: React.FC<RecoveryBaselineCardProps> = ({
+  phaseLabel,
+  nights,
+  phaseHint,
+  rows,
+  readinessScore,
+  readinessStatusLabel,
+  readinessTone,
+  readinessNote,
+  energyScore,
+  energyNote,
+  sriText,
+  sriNote,
+  disclaimer,
+  whyLines,
+}) => {
+  const uid = useId();
+  const whyId = `${uid}-why`;
+  const [whyOpen, setWhyOpen] = useState(false);
+
+  return (
+    <section className="tstudio-weekly-recovery" aria-label="Восстановление против твоего обычного">
+      <StageTitle
+        title="Восстановление против твоего обычного"
+        hint={`Фаза обучения: ${phaseLabel} · ночей в базе: ${nights}`}
+      />
+
+      {rows.length === 0 ? (
+        <EmptyState title="Личной базы пока мало" hint={phaseHint} />
+      ) : (
+        <>
+          <ul className="tstudio-weekly-recovery-list" aria-label="Сигналы против личной базы">
+            {rows.map((row) => (
+              <li key={row.id} className="tstudio-weekly-recovery-row" data-metric={row.id}>
+                <div className="tstudio-weekly-recovery-head">
+                  <span className="tstudio-weekly-recovery-label">{row.label}</span>
+                  <StatusTag tone={row.tone}>{row.badge}</StatusTag>
+                </div>
+                <div className="tstudio-weekly-recovery-values">
+                  <span className="tstudio-weekly-recovery-today">{row.todayText}</span>
+                  <span className="tstudio-weekly-recovery-usual">{row.usualText}</span>
+                  <span className="tstudio-weekly-recovery-delta">{row.deltaText}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="tstudio-small tstudio-muted">{phaseHint}</p>
+        </>
+      )}
+
+      <div className="tstudio-weekly-split" role="group" aria-label="Готовность v2 и Energy">
+        <div className="tstudio-weekly-split-item" data-metric="recovery-readiness">
+          <span className="tstudio-weekly-split-k">Readiness v2</span>
+          <span className="tstudio-weekly-split-v">{readinessScore != null ? readinessScore : DASH}</span>
+          <StatusTag tone={readinessTone}>{readinessStatusLabel}</StatusTag>
+        </div>
+        <div className="tstudio-weekly-split-item" data-metric="recovery-energy">
+          <span className="tstudio-weekly-split-k">Energy</span>
+          <span className="tstudio-weekly-split-v">{energyScore != null ? energyScore : DASH}</span>
+          <span className="tstudio-weekly-split-k">{energyNote}</span>
+        </div>
+      </div>
+      <p className="tstudio-small tstudio-muted" data-metric="recovery-readiness-note">
+        {readinessNote}
+      </p>
+
+      <div className="tstudio-weekly-recovery-sri">
+        <p className="tstudio-weekly-recovery-sri-line">{sriText}</p>
+        <p className="tstudio-small tstudio-muted">{sriNote}</p>
+      </div>
+
+      <div className="tstudio-weekly-recovery-why">
+        <button
+          type="button"
+          className="tstudio-btn"
+          data-kind="ghost"
+          aria-expanded={whyOpen}
+          aria-controls={whyId}
+          onClick={() => setWhyOpen((v) => !v)}
+        >
+          {whyOpen ? 'Скрыть «почему»' : 'Почему так?'}
+        </button>
+        {whyOpen ? (
+          <ul className="tstudio-weekly-notes" id={whyId} aria-label="Почему так считаем">
+            {whyLines.map((line, index) => (
+              <li key={`why-${index}`}>{line}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+
+      <Note>{disclaimer}</Note>
+    </section>
+  );
+};
+
 /* ── Фото прогресса ────────────────────────────────────────────────────── */
 
 export interface ProgressPhoto {
@@ -947,70 +1084,385 @@ export interface ProgressPhoto {
   src?: string;
   /** Уникальный id записи: позволяет удалить одно фото, а не все за ту же дату. */
   id?: string;
+  /** Ракурс (D-07); у старых фото может отсутствовать. */
+  slot?: StudioPhotoSlot;
 }
 
 export interface PhotoTimelineProps {
   photos: ProgressPhoto[];
   onAdd?: () => void;
   onDelete?: (photo: ProgressPhoto, index: number) => void;
+  /** Выбранный ракурс: календарь, сравнение и time-lapse идут по нему. */
+  slot?: StudioPhotoSlot;
+  onSlotChange?: (slot: StudioPhotoSlot) => void;
 }
 
-export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ photos, onAdd, onDelete }) => (
-  <section className="tstudio-weekly-photos" aria-label="Фото прогресса">
-    <StageTitle title="Фото прогресса" hint="Таймлайн «до/после»: даты, подписи и приватное хранение на устройстве." />
+const PHOTO_SLOT_TABS: Array<{ id: StudioPhotoSlot; label: string }> = STUDIO_PHOTO_SLOTS.map((id) => ({
+  id,
+  label: STUDIO_PHOTO_SLOT_LABEL_RU[id],
+}));
 
-    {onAdd ? (
-      <ActionRow>
-        <button type="button" className="tstudio-btn" data-kind="primary" onClick={onAdd}>
-          Добавить фото
-        </button>
-      </ActionRow>
-    ) : null}
+const CAL_WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-    {photos.length === 0 ? (
-      <EmptyState
-        title="Фото прогресса пока нет"
-        hint="Добавьте первое фото — лента прогресса появится здесь и останется на устройстве."
+export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({
+  photos,
+  onAdd,
+  onDelete,
+  slot = 'front',
+  onSlotChange,
+}) => {
+  const days = useMemo(() => listPhotoDays(photos, { slot }), [photos, slot]);
+  const months = useMemo(() => listPhotoMonths(photos, slot), [photos, slot]);
+  const frames = useMemo(() => buildTimeLapseFrames(photos, slot), [photos, slot]);
+
+  const [compareFromDate, setCompareFromDate] = useState<string | null>(null);
+  const [compareToDate, setCompareToDate] = useState<string | null>(null);
+  const effectiveFromDate =
+    compareFromDate && days.some((d) => d.date === compareFromDate)
+      ? compareFromDate
+      : days.length > 0
+        ? days[days.length - 1].date
+        : null;
+  const effectiveToDate =
+    compareToDate && days.some((d) => d.date === compareToDate) ? compareToDate : days.length > 0 ? days[0].date : null;
+  const comparison: PhotoComparison | null =
+    effectiveFromDate && effectiveToDate
+      ? compareStudioPhotos(photos, { date: effectiveFromDate, slot }, { date: effectiveToDate, slot })
+      : null;
+
+  const [frameIndex, setFrameIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      setReducedMotion(Boolean(mq.matches));
+      const onChange = () => setReducedMotion(Boolean(mq.matches));
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+      }
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  useEffect(() => {
+    setFrameIndex(0);
+    setPlaying(false);
+  }, [slot, photos]);
+
+  useEffect(() => {
+    if (frames.length < 2 || reducedMotion) setPlaying(false);
+  }, [frames.length, reducedMotion]);
+
+  useEffect(() => {
+    if (!playing || reducedMotion || frames.length < 2) return undefined;
+    const timer = window.setInterval(() => {
+      setFrameIndex((idx) => (idx + 1) % frames.length);
+    }, 900);
+    return () => window.clearInterval(timer);
+  }, [playing, reducedMotion, frames.length]);
+
+  const safeFrameIndex = frames.length > 0 ? Math.min(frameIndex, frames.length - 1) : 0;
+  const currentFrame = frames.length > 0 ? frames[safeFrameIndex] : null;
+  const sameCompareDate =
+    effectiveFromDate !== null && effectiveToDate !== null && effectiveFromDate === effectiveToDate;
+
+  return (
+    <section className="tstudio-weekly-photos" aria-label="Фото прогресса">
+      <StageTitle
+        title="Фото прогресса"
+        hint="Таймлайн «до/после», ракурсы, календарь, сравнение и time-lapse; фото остаются на устройстве."
       />
-    ) : (
-      <ul className="tstudio-weekly-photo-grid" aria-label="Лента фото прогресса">
-        {photos.map((photo, index) => (
-          <li key={`${photo.date}-${index}`} className="tstudio-weekly-photo-card">
-            {photo.src ? (
-              <img
-                className="tstudio-weekly-photo-img"
-                src={photo.src}
-                alt={photo.label ? `Фото прогресса: ${photo.label}` : `Фото прогресса за ${fmtDateFull(photo.date)}`}
-                loading="lazy"
-                decoding="async"
-              />
-            ) : (
-              <div className="tstudio-weekly-photo-placeholder">Фото на устройстве</div>
-            )}
 
-            <div className="tstudio-weekly-photo-meta">
-              <time className="tstudio-weekly-photo-date" dateTime={photo.date}>
-                {fmtDateFull(photo.date)}
-              </time>
-              {photo.label ? <span className="tstudio-weekly-photo-label">{photo.label}</span> : null}
-              {onDelete ? (
+      <div className="tstudio-weekly-photo-slots" role="group" aria-label="Ракурс фото">
+        {onSlotChange ? (
+          <SegTextTabs
+            items={PHOTO_SLOT_TABS}
+            value={slot}
+            onChange={onSlotChange}
+            ariaLabel="Ракурс фото прогресса"
+            idPrefix="photo-slot"
+          />
+        ) : null}
+        <span className="tstudio-small tstudio-muted">
+          Ракурс: {STUDIO_PHOTO_SLOT_LABEL_RU[slot]} — для новых фото, календаря, сравнения и time-lapse
+        </span>
+      </div>
+
+      {onAdd ? (
+        <ActionRow>
+          <button type="button" className="tstudio-btn" data-kind="primary" onClick={onAdd}>
+            Добавить фото ({STUDIO_PHOTO_SLOT_LABEL_RU[slot].toLowerCase()})
+          </button>
+        </ActionRow>
+      ) : null}
+
+      {photos.length === 0 ? (
+        <EmptyState
+          title="Фото прогресса пока нет"
+          hint="Добавьте первое фото — лента прогресса появится здесь и останется на устройстве."
+        />
+      ) : (
+        <ul className="tstudio-weekly-photo-grid" aria-label="Лента фото прогресса">
+          {photos.map((photo, index) => (
+            <li key={`${photo.date}-${index}`} className="tstudio-weekly-photo-card" data-slot={photo.slot ?? ''}>
+              {photo.src ? (
+                <img
+                  className="tstudio-weekly-photo-img"
+                  src={photo.src}
+                  alt={photo.label ? `Фото прогресса: ${photo.label}` : `Фото прогресса за ${fmtDateFull(photo.date)}`}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : (
+                <div className="tstudio-weekly-photo-placeholder">Фото на устройстве</div>
+              )}
+
+              <div className="tstudio-weekly-photo-meta">
+                <time className="tstudio-weekly-photo-date" dateTime={photo.date}>
+                  {fmtDateFull(photo.date)}
+                </time>
+                <span className="tstudio-weekly-photo-slot">
+                  {photo.slot ? STUDIO_PHOTO_SLOT_LABEL_RU[photo.slot] : 'без ракурса'}
+                </span>
+                {photo.label ? <span className="tstudio-weekly-photo-label">{photo.label}</span> : null}
+                {onDelete ? (
+                  <button
+                    type="button"
+                    className="tstudio-btn tstudio-weekly-photo-del"
+                    data-kind="ghost"
+                    onClick={() => onDelete(photo, index)}
+                  >
+                    Удалить
+                  </button>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="tstudio-weekly-photo-section" aria-label="Календарь дней с фото">
+        <h4 className="tstudio-weekly-subtitle">Календарь дней с фото · {STUDIO_PHOTO_SLOT_LABEL_RU[slot]}</h4>
+        {months.length === 0 ? (
+          <EmptyState
+            title="В этом ракурсе дней с фото пока нет"
+            hint="Выберите другой ракурс или добавьте фото в выбранном ракурсе — календарь отметит дни."
+          />
+        ) : (
+          months.map((monthRef) => {
+            const month = buildPhotoCalendarMonth(monthRef.year, monthRef.monthIndex, photos, slot);
+            const monthLabel = `${pad2(monthRef.monthIndex + 1)}.${monthRef.year}`;
+            return (
+              <div key={monthRef.key} className="tstudio-weekly-cal-month" data-month={monthRef.key}>
+                <div className="tstudio-weekly-cal-head">
+                  <span className="tstudio-weekly-cal-title">{monthLabel}</span>
+                  <span className="tstudio-weekly-cal-count">дней с фото: {month.daysWithPhotos}</span>
+                </div>
+                <div
+                  className="tstudio-weekly-cal-grid"
+                  role="group"
+                  aria-label={`Календарь дней с фото за ${monthLabel}`}
+                >
+                  {CAL_WEEKDAYS.map((w) => (
+                    <span key={w} className="tstudio-weekly-cal-dow" aria-hidden="true">
+                      {w}
+                    </span>
+                  ))}
+                  {month.cells.map((cell, cellIndex) =>
+                    cell ? (
+                      <span
+                        key={cell.date}
+                        className="tstudio-weekly-cal-day"
+                        data-date={cell.date}
+                        data-has-photos={cell.count > 0 ? 'true' : undefined}
+                        aria-label={
+                          cell.count > 0 ? `${fmtDateFull(cell.date)}: фото ${cell.count}` : fmtDateFull(cell.date)
+                        }
+                      >
+                        {cell.day}
+                      </span>
+                    ) : (
+                      <span key={`pad-${cellIndex}`} className="tstudio-weekly-cal-pad" aria-hidden="true" />
+                    ),
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      <div className="tstudio-weekly-photo-section" aria-label="Сравнение двух дат">
+        <h4 className="tstudio-weekly-subtitle">Сравнение двух дат</h4>
+        {days.length < 2 ? (
+          <EmptyState
+            title="Для сравнения нужно два дня с фото"
+            hint="В выбранном ракурсе пока меньше двух дат с фото."
+          />
+        ) : (
+          <>
+            <div className="tstudio-weekly-photo-picks">
+              <div className="tstudio-weekly-photo-pick" role="group" aria-label="Дата «Было»">
+                <span className="tstudio-weekly-photo-pick-k">Было</span>
+                <div className="tstudio-weekly-photo-chips">
+                  {days.map((dayItem) => (
+                    <button
+                      key={`from-${dayItem.date}`}
+                      type="button"
+                      className="tstudio-weekly-chip"
+                      aria-pressed={effectiveFromDate === dayItem.date}
+                      onClick={() => setCompareFromDate(dayItem.date)}
+                    >
+                      {fmtDateFull(dayItem.date)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="tstudio-weekly-photo-pick" role="group" aria-label="Дата «Стало»">
+                <span className="tstudio-weekly-photo-pick-k">Стало</span>
+                <div className="tstudio-weekly-photo-chips">
+                  {days.map((dayItem) => (
+                    <button
+                      key={`to-${dayItem.date}`}
+                      type="button"
+                      className="tstudio-weekly-chip"
+                      aria-pressed={effectiveToDate === dayItem.date}
+                      onClick={() => setCompareToDate(dayItem.date)}
+                    >
+                      {fmtDateFull(dayItem.date)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {comparison ? (
+              <>
+                <div className="tstudio-weekly-compare-grid">
+                  {(
+                    [
+                      { photo: comparison.from, caption: 'Было' },
+                      { photo: comparison.to, caption: 'Стало' },
+                    ] as const
+                  ).map((entry, idx) => (
+                    <figure key={`${entry.photo.id}-${idx}`} className="tstudio-weekly-compare-item">
+                      {entry.photo.src ? (
+                        <img
+                          className="tstudio-weekly-photo-img"
+                          src={entry.photo.src}
+                          alt={`${entry.caption}: фото за ${fmtDateFull(entry.photo.date)}`}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      ) : (
+                        <div className="tstudio-weekly-photo-placeholder">Фото на устройстве</div>
+                      )}
+                      <figcaption className="tstudio-weekly-compare-cap">
+                        <span className="tstudio-weekly-photo-slot">{entry.caption}</span>
+                        <time className="tstudio-weekly-photo-date" dateTime={entry.photo.date}>
+                          {fmtDateFull(entry.photo.date)}
+                        </time>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+                <p className="tstudio-small tstudio-muted">
+                  {sameCompareDate
+                    ? 'Обе даты совпадают — выберите другую дату для разницы.'
+                    : `Разница между датами: ${comparison.daysBetween} дн.`}
+                </p>
+              </>
+            ) : (
+              <EmptyState
+                title="Не удалось подобрать фото для сравнения"
+                hint="В выбранных датах нет фото выбранного ракурса."
+              />
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="tstudio-weekly-photo-section" aria-label="Time-lapse">
+        <h4 className="tstudio-weekly-subtitle">Time-lapse · {STUDIO_PHOTO_SLOT_LABEL_RU[slot]}</h4>
+        {frames.length < 2 ? (
+          <EmptyState
+            title="Для time-lapse нужно минимум два дня с фото"
+            hint="Добавьте фото в выбранном ракурсе за разные даты — кадры появятся здесь."
+          />
+        ) : (
+          <>
+            <figure className="tstudio-weekly-timelapse-frame">
+              {currentFrame?.src ? (
+                <img
+                  className="tstudio-weekly-photo-img"
+                  src={currentFrame.src}
+                  alt={`Кадр ${safeFrameIndex + 1} из ${frames.length}: ${fmtDateFull(currentFrame.date)}`}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : null}
+              <figcaption className="tstudio-weekly-photo-meta">
+                <time className="tstudio-weekly-photo-date" dateTime={currentFrame?.date}>
+                  {fmtDateFull(currentFrame?.date)}
+                </time>
+                <span className="tstudio-weekly-photo-label" data-testid="timelapse-counter">
+                  {safeFrameIndex + 1} / {frames.length}
+                </span>
+              </figcaption>
+            </figure>
+            <ActionRow>
+              {reducedMotion ? (
                 <button
                   type="button"
-                  className="tstudio-btn tstudio-weekly-photo-del"
-                  data-kind="ghost"
-                  onClick={() => onDelete(photo, index)}
+                  className="tstudio-btn"
+                  data-kind="primary"
+                  onClick={() => setFrameIndex((idx) => (idx + 1) % frames.length)}
                 >
-                  Удалить
+                  Следующий кадр
                 </button>
-              ) : null}
-            </div>
-          </li>
-        ))}
-      </ul>
-    )}
+              ) : (
+                <button
+                  type="button"
+                  className="tstudio-btn"
+                  data-kind="primary"
+                  aria-pressed={playing}
+                  onClick={() => setPlaying((p) => !p)}
+                >
+                  {playing ? 'Пауза' : 'Проиграть'}
+                </button>
+              )}
+              {!reducedMotion && (
+                <button
+                  type="button"
+                  className="tstudio-btn"
+                  data-kind="ghost"
+                  onClick={() => {
+                    setPlaying(false);
+                    setFrameIndex(0);
+                  }}
+                >
+                  В начало
+                </button>
+              )}
+            </ActionRow>
+            {reducedMotion ? (
+              <p className="tstudio-small tstudio-muted">
+                Автопрокрутка отключена (prefers-reduced-motion) — переключайте кадры вручную.
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
 
-    <Note>Фото остаются на устройстве и не отправляются в сеть</Note>
-  </section>
-);
+      <Note>Фото остаются на устройстве и не отправляются в сеть</Note>
+    </section>
+  );
+};
 
 export default WeeklyCheckInSheet;

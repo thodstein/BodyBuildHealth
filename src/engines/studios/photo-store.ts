@@ -27,12 +27,18 @@ const DB_VERSION = 1;
 
 export const STUDIO_PHOTO_LEGACY_KEY = 'he_body_photos_v1';
 export const STUDIO_PHOTO_MAX_COUNT = 60;
+/** Лимит бинарных данных одного фото (до base64-раздутия) — 700 КБ. */
+export const STUDIO_PHOTO_MAX_BYTES = 700 * 1024;
+
+/** Ракурс фото прогресса (D-07): Front/Back/Side. Старые фото могут быть без слота. */
+export type StudioPhotoSlot = 'front' | 'back' | 'side';
 
 export interface StudioPhoto {
   id: string;
   date: string;
   label?: string;
   src?: string;
+  slot?: StudioPhotoSlot;
 }
 
 export interface StudioPhotoInput {
@@ -40,6 +46,7 @@ export interface StudioPhotoInput {
   date: string;
   label?: string;
   src?: string;
+  slot?: StudioPhotoSlot;
 }
 
 export interface StudioPhotoResult {
@@ -47,7 +54,29 @@ export interface StudioPhotoResult {
   photos: StudioPhoto[];
 }
 
-type PhotoRef = string | { id?: string; date?: string; label?: string; src?: string };
+type PhotoRef = string | { id?: string; date?: string; label?: string; src?: string; slot?: StudioPhotoSlot };
+
+function normalizePhotoSlot(value: unknown): StudioPhotoSlot | undefined {
+  return value === 'front' || value === 'back' || value === 'side' ? value : undefined;
+}
+
+/**
+ * Оценка размера бинарных данных data URL (base64 → байты) для лимита 700 КБ.
+ * Для обычной строки без data:-префикса возвращает её длину.
+ */
+export function estimatePhotoDataUrlBytes(src: string): number {
+  if (!src) return 0;
+  if (!src.startsWith('data:')) return src.length;
+  const comma = src.indexOf(',');
+  if (comma < 0) return src.length;
+  const header = src.slice(0, comma);
+  const payload = src.slice(comma + 1);
+  if (/;base64/i.test(header)) {
+    const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+    return Math.max(0, Math.floor((payload.length * 3) / 4) - padding);
+  }
+  return payload.length;
+}
 
 /** Имя базы фото для пространства: home — без изменений, атлет — со своим id. */
 export function studioPhotoDbNameFor(spaceId: string): string {
@@ -116,6 +145,8 @@ function normalizePhoto(raw: unknown, usedIds: Set<string>): StudioPhoto | null 
   const label = cleanText(rec.label);
   if (label) photo.label = label;
   if (typeof rec.src === 'string' && rec.src) photo.src = rec.src;
+  const slot = normalizePhotoSlot(rec.slot);
+  if (slot) photo.slot = slot;
   return photo;
 }
 
@@ -154,7 +185,8 @@ function samePhotos(a: readonly StudioPhoto[], b: readonly StudioPhoto[]): boole
       a[i].id !== b[i].id ||
       a[i].date !== b[i].date ||
       (a[i].label ?? '') !== (b[i].label ?? '') ||
-      (a[i].src ?? '') !== (b[i].src ?? '')
+      (a[i].src ?? '') !== (b[i].src ?? '') ||
+      (a[i].slot ?? '') !== (b[i].slot ?? '')
     ) {
       return false;
     }
@@ -172,13 +204,23 @@ function buildStudioPhoto(entry: StudioPhotoInput, existingIds: ReadonlySet<stri
   const photo: StudioPhoto = { id, date };
   const label = cleanText(entry.label);
   if (label) photo.label = label;
-  if (typeof entry.src === 'string' && entry.src) photo.src = entry.src;
+  if (typeof entry.src === 'string' && entry.src) {
+    // Лимит 700 КБ: слишком большое фото отклоняем до записи (квота устройства).
+    if (estimatePhotoDataUrlBytes(entry.src) > STUDIO_PHOTO_MAX_BYTES) return null;
+    photo.src = entry.src;
+  }
+  const slot = normalizePhotoSlot(entry.slot);
+  if (slot) photo.slot = slot;
   return photo;
 }
 
-function matchesRef(photo: StudioPhoto, ref: { date?: string; label?: string; src?: string }): boolean {
+function matchesRef(
+  photo: StudioPhoto,
+  ref: { date?: string; label?: string; src?: string; slot?: StudioPhotoSlot },
+): boolean {
   if (typeof ref.date !== 'string' || photo.date !== ref.date) return false;
   if ((photo.label ?? '') !== (ref.label ?? '')) return false;
+  if ((photo.slot ?? '') !== (ref.slot ?? '')) return false;
   return (photo.src ?? '') === (ref.src ?? '');
 }
 
@@ -594,6 +636,8 @@ function mergeLegacyPhotos(
     const photo: StudioPhoto = { id, date };
     if (label) photo.label = label;
     if (src) photo.src = src;
+    const slot = normalizePhotoSlot(rec.slot);
+    if (slot) photo.slot = slot;
     out.push(photo);
   }
   return { hadValid, legacy: out.slice(-STUDIO_PHOTO_MAX_COUNT) };

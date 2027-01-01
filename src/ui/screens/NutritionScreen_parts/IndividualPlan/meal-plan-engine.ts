@@ -109,7 +109,14 @@ import {
   checkStrictFeasibility,
 } from './day-target-corrector';
 import type { PassJournalEntry } from './planner-day-explain';
-import { reconcileDay } from './planner-day-reconciler';
+import {
+  reconcileDay,
+  getRecipeScale,
+  normalizeRecipeScale,
+  type ReconItem,
+  type ReconMeal,
+} from './planner-day-reconciler';
+import type { DiaryMealItem } from '../diary-storage';
 import { getFoodAllergenTags, matchesSelectedAllergen } from './planner-restrictions';
 import {
   edibilityCapFor,
@@ -182,6 +189,10 @@ export interface MealItem {
    *  читателем микро (planner-micro-reader); старые сохранённые планы поля не имеют —
    *  UI пересчитывает по FOOD_DB (planner-meal-sodium.itemSodiumMg). */
   na?: number;
+  /** Множитель порции рецепта (по умолчанию 1 — авторская порция); см. applyRecipeScale. */
+  recipe_scale?: number;
+  /** Алиас `recipe_scale` для внешних ингредиентов/рецептов (по умолчанию 1). */
+  scale?: number;
   role:
     | 'protein'
     | 'fast_protein'
@@ -1208,9 +1219,7 @@ export function microTuneDay(
   const starchMaxOf = (m: any) =>
     (m.items || []).reduce(
       (mx: number, x: any) =>
-        (x.role === 'carb_slow' || x.role === 'carb_fast') && !x._fixedGrams
-          ? Math.max(mx, Number(x.amount) || 0)
-          : mx,
+        (x.role === 'carb_slow' || x.role === 'carb_fast') && !x._fixedGrams ? Math.max(mx, Number(x.amount) || 0) : mx,
       0,
     );
   const baseStarchMax = ms.map(starchMaxOf);
@@ -5261,7 +5270,9 @@ function buildFoodPools(
   const byBudget = <T extends FoodItem>(arr: T[]): T[] => {
     const isLocked = (id: string) => !!opts?.lockedIds?.has(id);
     if (_pickCtx.qualityMode === 'basic')
-      return arr.filter((f) => isLocked(f.id) || !(budget === 'low' ? isLowBudgetExcluded(f.id) : isPremiumOrExotic(f.id)));
+      return arr.filter(
+        (f) => isLocked(f.id) || !(budget === 'low' ? isLowBudgetExcluded(f.id) : isPremiumOrExotic(f.id)),
+      );
     if (budget === 'max' || budget === 'enhanced') return arr.filter((f) => (f.bb_quality_score ?? 5) >= 7);
     // Low budget: keep affordable nutrient-dense staples (eggs, chicken, oats, buckwheat, rice, potatoes, dairy, seasonal veg/fruit)
     // and exclude expensive specialty cuts/nuts/seafood/isolates/exotics without rejecting high bb_quality_score staples.
@@ -12296,7 +12307,10 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       if (_deferMicroAE && (c.nutrient === 'VitA' || c.nutrient === 'VitE')) continue;
       if (c.status === 'low') {
         notes.push(`🟡 ${c.nutrient}: ${c.actual}${c.unit}/${c.target}${c.unit} (${c.pct}%) — близко к дефициту`);
-      } else if (c.status === 'deficit' && (!_existingMicroKeys.has(c.nutrient) || (c.nutrient === 'K' && input.potassiumTargetOverride !== undefined))) {
+      } else if (
+        c.status === 'deficit' &&
+        (!_existingMicroKeys.has(c.nutrient) || (c.nutrient === 'K' && input.potassiumTargetOverride !== undefined))
+      ) {
         notes.push(`⚠ ${c.nutrient}: ${c.actual}${c.unit}/${c.target}${c.unit} (${c.pct}%) — дефицит`);
       }
     }
@@ -14024,7 +14038,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           if (_best && (_best.it.fiber || 0) > 0) {
             const _need = _fibNow - _fibCapMid;
             const _oldAmt = Math.max(1, _best.it.amount || 1);
-            const _cut = Math.ceil((_need / ((_best.it.fiber || 1) / _oldAmt)));
+            const _cut = Math.ceil(_need / ((_best.it.fiber || 1) / _oldAmt));
             const _newAmt = Math.max(5, _oldAmt - _cut);
             const _ratio = _newAmt / _oldAmt;
             _best.it.amount = _newAmt;
@@ -23953,9 +23967,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       const _dayDevP4 = Math.max(
         // §8.130: вердикт — всегда против ВВЕДЁННЫХ ккал + двусторонние Б/Ж/У.
         _kcalEntered > 0 ? Math.abs(totals.kcal - _kcalEntered) / _kcalEntered : 0,
-        (input.goalProteinG || 0) > 0
-          ? Math.abs(totals.p - (input.goalProteinG || 0)) / (input.goalProteinG || 1)
-          : 0,
+        (input.goalProteinG || 0) > 0 ? Math.abs(totals.p - (input.goalProteinG || 0)) / (input.goalProteinG || 1) : 0,
         (input.goalFatG || 0) > 0 ? Math.abs(totals.f - (input.goalFatG || 0)) / (input.goalFatG || 1) : 0,
         (input.goalCarbsG || 0) > 0 ? Math.abs(totals.c - (input.goalCarbsG || 0)) / (input.goalCarbsG || 1) : 0,
       );
@@ -26833,12 +26845,8 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         }
         _dayDevPctP4 =
           Math.round(
-            Math.max(
-              _kcalEntered > 0 ? Math.abs(totals.kcal - _kcalEntered) / _kcalEntered : 0,
-              _dPx,
-              _dFx,
-              _dCx,
-            ) * 1000,
+            Math.max(_kcalEntered > 0 ? Math.abs(totals.kcal - _kcalEntered) / _kcalEntered : 0, _dPx, _dFx, _dCx) *
+              1000,
           ) / 10;
         // §8.114b: нота «Не сошлось» пишется ДО последней мили. Если ремонт всё-таки свёл
         // день в канон, она врёт («итог честный best-effort» при факте 2.2 %) — снимаем.
@@ -27345,203 +27353,209 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         if (_mk < 400) return true;
         const _maxCk = Math.max(
           0,
-          ..._items
-            .filter((x) => x.role === 'carb_slow' || x.role === 'carb_fast')
-            .map((x) => Number(x.kcal) || 0),
+          ..._items.filter((x) => x.role === 'carb_slow' || x.role === 'carb_fast').map((x) => Number(x.kcal) || 0),
         );
         return _maxCk / _mk <= 0.71;
       };
       const _runIntraClass127 = () => {
-      for (const cls of ['main', 'snack']) {
-        for (let _p127 = 0; _p127 < 40; _p127++) {
-          const list = meals.filter(
-            (m: any) => (m.items || []).length > 0 && _cls127(String(m.type || '')) === cls && !_win127(m),
-          );
-          if (list.length < 2) break;
-          const sh = list.reduce((s: number, m: any) => s + _kcal127(m), 0) / list.length;
-          const lim = sh * 1.35;
-          const donor = [...list].sort((a: any, b: any) => _kcal127(b) - _kcal127(a))[0];
-          if (_kcal127(donor) <= lim + 1) break; // вёдер в классе не осталось
-          // Получатель выбирается ПОД конкретный носитель: сначала приём, где этот же продукт уже
-          // есть (нового пункта на тарелке не появляется), затем приём БЕЗ носителя (на тарелке
-          // остаётся ровно один крахмал), и только потом — с чужим носителем.
-          const _pool127 = list.filter((m: any) => m !== donor && _prot127(m) && _kcal127(m) < lim);
-          if (_pool127.length === 0) break;
-          // Дробление разрешено только на экстрим-У дне (≥8 г/кг У) — там профильная тарелка
-          // 900 г (§3A-2), а получить «часть» носителя некуда: картофель обеда на своём капе.
-          // На обычных и HV-днях ниже остаётся прежний путь (`carry` в носитель получателя).
-          const _splitOk127 = _extreme127;
-          // Получатель: `{ m, carry }`. `carry` — «часть носителя едет УГЛЕВОДАМИ в СВОЙ
-          // носитель получателя» (id не дублируется, второго крахмала на тарелке не появляется).
-          const _picks127 = (it: any): Array<{ m: any; carry: boolean }> => {
-            const _empty127 = _pool127
-              .filter((m: any) => _car127(m).length === 0)
-              .sort((a: any, b: any) => _kcal127(a) - _kcal127(b));
-            if (cls === 'main') {
-              const empty = _empty127[0];
-              if (empty) return [{ m: empty, carry: false }];
-              const _e12Loose127 = (Number((input as any).mealsCount) || 0) <= 4 && !_pickCtx.highVolumeDay;
-              if (_e12Loose127) {
-                const light = [..._pool127].sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0];
-                return light ? [{ m: light, carry: false }] : [];
-              }
-              const _busyWithRoom = _pool127
-                .filter((m: any) => {
-                  const c = _car127(m).sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0];
-                  if (!c) return false;
-                  const capR = Number(edibilityCapFor(String(c.id), 900)) || 900;
-                  const roomR = Math.min(capR - (Number(c.amount) || 0), _P127 - _solid127(m));
-                  return roomR >= 150;
-                })
-                .sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0];
-              if (_busyWithRoom) return [{ m: _busyWithRoom, carry: true }];
-              if (_splitOk127) {
-                const room = _pool127
-                  .filter((m: any) => _P127 - _solid127(m) >= 150)
-                  .sort((a: any, b: any) => _kcal127(a) - _kcal127(b));
-                if (room.length > 0) return [{ m: room[0], carry: false }];
-              }
-              const busy = _pool127
-                .filter((m: any) => _car127(m).length > 0)
-                .sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0];
-              return busy ? [{ m: busy, carry: true }] : [];
-            }
-            const out: Array<{ m: any; carry: boolean }> = [];
-            const seenM = new Set<any>();
-            const pushM = (m: any) => {
-              if (m && !seenM.has(m)) {
-                seenM.add(m);
-                out.push({ m, carry: false });
-              }
-            };
-            const same = _pool127.find((m: any) =>
-              (m.items || []).some(
-                (x: any) => x.id === it.id && !x._fixedGrams && (x.role === 'carb_slow' || x.role === 'carb_fast'),
-              ),
-            );
-            pushM(same);
-            for (const m of _empty127) pushM(m);
-            for (const m of [..._pool127].sort(
-              (a: any, b: any) => (_P127 - _solid127(a) >= 60 ? 0 : 1) - (_P127 - _solid127(b) >= 60 ? 0 : 1) || _kcal127(a) - _kcal127(b),
-            )) {
-              pushM(m);
-            }
-            return out;
-          };
-          const bBefore = _buck127(list, lim);
-          const sBefore = _spread127(list);
-          const devB127 = _dev127();
-          let accepted = false;
-          const cands = _car127(donor)
-            .filter((x: any) => (Number(x.amount) || 0) >= 2 * _floor127(String(x.role)))
-            .sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
-          for (const it of cands) {
-            for (const pick of _picks127(it)) {
-            const recv = pick.m;
-            const a0 = Number(it.amount) || 0;
-            const kPerG = (Number(it.kcal) || 0) / Math.max(1, a0);
-            if (!(kPerG > 0)) continue;
-            const gRoom = _P127 - _solid127(recv);
-            const kGoal = Math.min(_kcal127(donor) - sh, lim - _kcal127(recv), (_kcal127(donor) - _kcal127(recv)) / 2);
-            let g = Math.floor(Math.min(kGoal / kPerG, a0 - _floor127(String(it.role)), gRoom) / 5) * 5;
-            if (g < _floor127(String(it.role))) continue;
-            // «Занятый» мейн: часть едет углеводами 1:1 в ЕГО носитель (см. `_picks127`).
-            const carryIt = pick.carry
-              ? _car127(recv).sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0]
-              : null;
-            let gR = 0;
-            if (pick.carry) {
-              if (!carryIt) continue;
-              const cpgD = (Number(it.c) || 0) / Math.max(1, a0);
-              const cpgR = (Number(carryIt.c) || 0) / Math.max(1, Number(carryIt.amount) || 0);
-              if (!(cpgD > 0) || !(cpgR > 0)) continue;
-              const capR = Number(edibilityCapFor(String(carryIt.id), 900)) || 900;
-              const maxR = Math.min(gRoom, capR - (Number(carryIt.amount) || 0));
-              if (maxR < 5) continue;
-              gR = Math.max(5, Math.floor(Math.min((g * cpgD) / cpgR, maxR) / 5) * 5);
-              // Донор отдаёт ровно столько граммов, сколько «съел» получатель (по углеводам).
-              g = Math.floor(Math.min(a0 - _floor127(String(it.role)), (gR * cpgR) / cpgD) / 5) * 5;
-              if (g < _floor127(String(it.role))) continue;
-            }
-            const part = _scale127(it, g);
-            // Снапшот «по полям», а не JSON-строкой: откат обязан вернуть значения В ТЕ ЖЕ
-            // объекты. Иначе `donor.items = JSON.parse(snapD)` подменял массив свежими
-            // объектами, а оставшиеся кандидаты из `cands` становились сиротами — цикл
-            // молча сдавался после первого отказа крупнейшего носителя.
-            const snapD = (donor.items || []).map((x: any) => ({ ...x }));
-            const snapR = (recv.items || []).map((x: any) => ({ ...x }));
-            const _restore127 = (m: any, snap: any[]) => {
-              if (!Array.isArray(m.items)) m.items = [];
-              m.items.length = snap.length;
-              for (let _ri = 0; _ri < snap.length; _ri++) {
-                if (!m.items[_ri]) m.items[_ri] = { ...snap[_ri] };
-                else Object.assign(m.items[_ri], snap[_ri]);
-              }
-            };
-            const kd = (a0 - g) / a0;
-            it.amount = a0 - g;
-            it.p = Math.round((Number(it.p) || 0) * kd * 10) / 10;
-            it.f = Math.round((Number(it.f) || 0) * kd * 10) / 10;
-            it.c = Math.round((Number(it.c) || 0) * kd * 10) / 10;
-            it.kcal = Math.round(4 * it.p + 9 * it.f + 4 * it.c);
-            it.fiber = Math.round((Number(it.fiber) || 0) * kd * 10) / 10;
-            // Лейцин донора — по остатку граммов (иначе день получал полный лейцин и от
-            // уменьшенной части, и от перенесённой).
-            it.leucine_mg = Math.round((Number(it.leucine_mg) || 0) * kd);
-            if (carryIt) {
-              const b0 = Number(carryIt.amount) || 0;
-              const kb = (b0 + gR) / Math.max(1, b0);
-              carryIt.amount = b0 + gR;
-              carryIt.p = Math.round((Number(carryIt.p) || 0) * kb * 10) / 10;
-              carryIt.f = Math.round((Number(carryIt.f) || 0) * kb * 10) / 10;
-              carryIt.c = Math.round((Number(carryIt.c) || 0) * kb * 10) / 10;
-              carryIt.kcal = Math.round(4 * carryIt.p + 9 * carryIt.f + 4 * carryIt.c);
-              carryIt.fiber = Math.round((Number(carryIt.fiber) || 0) * kb * 10) / 10;
-              carryIt.leucine_mg = Math.round((Number(carryIt.leucine_mg) || 0) * kb);
-            } else {
-              const same = (recv.items || []).find((x: any) => x.id === it.id && x.role === it.role && !x._fixedGrams);
-              if (same) {
-                const b0 = Number(same.amount) || 0;
-                const kb = (b0 + g) / Math.max(1, b0);
-                same.amount = b0 + g;
-                same.p = Math.round((Number(same.p) || 0) * kb * 10) / 10;
-                same.f = Math.round((Number(same.f) || 0) * kb * 10) / 10;
-                same.c = Math.round((Number(same.c) || 0) * kb * 10) / 10;
-                same.kcal = Math.round(4 * same.p + 9 * same.f + 4 * same.c);
-                same.fiber = Math.round((Number(same.fiber) || 0) * kb * 10) / 10;
-                same.leucine_mg = Math.round((Number(same.leucine_mg) || 0) * kb);
-              } else {
-                recv.items = [...(recv.items || []), part];
-              }
-            }
-            recalcMealTotals(meals as any[]);
-            const list2 = meals.filter(
+        for (const cls of ['main', 'snack']) {
+          for (let _p127 = 0; _p127 < 40; _p127++) {
+            const list = meals.filter(
               (m: any) => (m.items || []).length > 0 && _cls127(String(m.type || '')) === cls && !_win127(m),
             );
-            const bAfter = _buck127(list2, lim);
-            const sAfter = _spread127(list2);
-            if (
-              _hvCarbShareOk127(recv) &&
-              (bAfter < bBefore || (bAfter === bBefore && sAfter < sBefore - 1e-9)) &&
-              // Дробление не имеет права ухудшить сходимость: перенос граммов двигает Б/Ж
-              // на десятые доли, а канон дня — 3 %.
-              _dev127() <= Math.max(0.03, devB127 + 1e-9)
-            ) {
-              accepted = true;
-              _bump127(donor, part, -1);
-              _bump127(recv, part, +1);
-              _split127++;
-              break;
+            if (list.length < 2) break;
+            const sh = list.reduce((s: number, m: any) => s + _kcal127(m), 0) / list.length;
+            const lim = sh * 1.35;
+            const donor = [...list].sort((a: any, b: any) => _kcal127(b) - _kcal127(a))[0];
+            if (_kcal127(donor) <= lim + 1) break; // вёдер в классе не осталось
+            // Получатель выбирается ПОД конкретный носитель: сначала приём, где этот же продукт уже
+            // есть (нового пункта на тарелке не появляется), затем приём БЕЗ носителя (на тарелке
+            // остаётся ровно один крахмал), и только потом — с чужим носителем.
+            const _pool127 = list.filter((m: any) => m !== donor && _prot127(m) && _kcal127(m) < lim);
+            if (_pool127.length === 0) break;
+            // Дробление разрешено только на экстрим-У дне (≥8 г/кг У) — там профильная тарелка
+            // 900 г (§3A-2), а получить «часть» носителя некуда: картофель обеда на своём капе.
+            // На обычных и HV-днях ниже остаётся прежний путь (`carry` в носитель получателя).
+            const _splitOk127 = _extreme127;
+            // Получатель: `{ m, carry }`. `carry` — «часть носителя едет УГЛЕВОДАМИ в СВОЙ
+            // носитель получателя» (id не дублируется, второго крахмала на тарелке не появляется).
+            const _picks127 = (it: any): Array<{ m: any; carry: boolean }> => {
+              const _empty127 = _pool127
+                .filter((m: any) => _car127(m).length === 0)
+                .sort((a: any, b: any) => _kcal127(a) - _kcal127(b));
+              if (cls === 'main') {
+                const empty = _empty127[0];
+                if (empty) return [{ m: empty, carry: false }];
+                const _e12Loose127 = (Number((input as any).mealsCount) || 0) <= 4 && !_pickCtx.highVolumeDay;
+                if (_e12Loose127) {
+                  const light = [..._pool127].sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0];
+                  return light ? [{ m: light, carry: false }] : [];
+                }
+                const _busyWithRoom = _pool127
+                  .filter((m: any) => {
+                    const c = _car127(m).sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0];
+                    if (!c) return false;
+                    const capR = Number(edibilityCapFor(String(c.id), 900)) || 900;
+                    const roomR = Math.min(capR - (Number(c.amount) || 0), _P127 - _solid127(m));
+                    return roomR >= 150;
+                  })
+                  .sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0];
+                if (_busyWithRoom) return [{ m: _busyWithRoom, carry: true }];
+                if (_splitOk127) {
+                  const room = _pool127
+                    .filter((m: any) => _P127 - _solid127(m) >= 150)
+                    .sort((a: any, b: any) => _kcal127(a) - _kcal127(b));
+                  if (room.length > 0) return [{ m: room[0], carry: false }];
+                }
+                const busy = _pool127
+                  .filter((m: any) => _car127(m).length > 0)
+                  .sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0];
+                return busy ? [{ m: busy, carry: true }] : [];
+              }
+              const out: Array<{ m: any; carry: boolean }> = [];
+              const seenM = new Set<any>();
+              const pushM = (m: any) => {
+                if (m && !seenM.has(m)) {
+                  seenM.add(m);
+                  out.push({ m, carry: false });
+                }
+              };
+              const same = _pool127.find((m: any) =>
+                (m.items || []).some(
+                  (x: any) => x.id === it.id && !x._fixedGrams && (x.role === 'carb_slow' || x.role === 'carb_fast'),
+                ),
+              );
+              pushM(same);
+              for (const m of _empty127) pushM(m);
+              for (const m of [..._pool127].sort(
+                (a: any, b: any) =>
+                  (_P127 - _solid127(a) >= 60 ? 0 : 1) - (_P127 - _solid127(b) >= 60 ? 0 : 1) ||
+                  _kcal127(a) - _kcal127(b),
+              )) {
+                pushM(m);
+              }
+              return out;
+            };
+            const bBefore = _buck127(list, lim);
+            const sBefore = _spread127(list);
+            const devB127 = _dev127();
+            let accepted = false;
+            const cands = _car127(donor)
+              .filter((x: any) => (Number(x.amount) || 0) >= 2 * _floor127(String(x.role)))
+              .sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
+            for (const it of cands) {
+              for (const pick of _picks127(it)) {
+                const recv = pick.m;
+                const a0 = Number(it.amount) || 0;
+                const kPerG = (Number(it.kcal) || 0) / Math.max(1, a0);
+                if (!(kPerG > 0)) continue;
+                const gRoom = _P127 - _solid127(recv);
+                const kGoal = Math.min(
+                  _kcal127(donor) - sh,
+                  lim - _kcal127(recv),
+                  (_kcal127(donor) - _kcal127(recv)) / 2,
+                );
+                let g = Math.floor(Math.min(kGoal / kPerG, a0 - _floor127(String(it.role)), gRoom) / 5) * 5;
+                if (g < _floor127(String(it.role))) continue;
+                // «Занятый» мейн: часть едет углеводами 1:1 в ЕГО носитель (см. `_picks127`).
+                const carryIt = pick.carry
+                  ? _car127(recv).sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0]
+                  : null;
+                let gR = 0;
+                if (pick.carry) {
+                  if (!carryIt) continue;
+                  const cpgD = (Number(it.c) || 0) / Math.max(1, a0);
+                  const cpgR = (Number(carryIt.c) || 0) / Math.max(1, Number(carryIt.amount) || 0);
+                  if (!(cpgD > 0) || !(cpgR > 0)) continue;
+                  const capR = Number(edibilityCapFor(String(carryIt.id), 900)) || 900;
+                  const maxR = Math.min(gRoom, capR - (Number(carryIt.amount) || 0));
+                  if (maxR < 5) continue;
+                  gR = Math.max(5, Math.floor(Math.min((g * cpgD) / cpgR, maxR) / 5) * 5);
+                  // Донор отдаёт ровно столько граммов, сколько «съел» получатель (по углеводам).
+                  g = Math.floor(Math.min(a0 - _floor127(String(it.role)), (gR * cpgR) / cpgD) / 5) * 5;
+                  if (g < _floor127(String(it.role))) continue;
+                }
+                const part = _scale127(it, g);
+                // Снапшот «по полям», а не JSON-строкой: откат обязан вернуть значения В ТЕ ЖЕ
+                // объекты. Иначе `donor.items = JSON.parse(snapD)` подменял массив свежими
+                // объектами, а оставшиеся кандидаты из `cands` становились сиротами — цикл
+                // молча сдавался после первого отказа крупнейшего носителя.
+                const snapD = (donor.items || []).map((x: any) => ({ ...x }));
+                const snapR = (recv.items || []).map((x: any) => ({ ...x }));
+                const _restore127 = (m: any, snap: any[]) => {
+                  if (!Array.isArray(m.items)) m.items = [];
+                  m.items.length = snap.length;
+                  for (let _ri = 0; _ri < snap.length; _ri++) {
+                    if (!m.items[_ri]) m.items[_ri] = { ...snap[_ri] };
+                    else Object.assign(m.items[_ri], snap[_ri]);
+                  }
+                };
+                const kd = (a0 - g) / a0;
+                it.amount = a0 - g;
+                it.p = Math.round((Number(it.p) || 0) * kd * 10) / 10;
+                it.f = Math.round((Number(it.f) || 0) * kd * 10) / 10;
+                it.c = Math.round((Number(it.c) || 0) * kd * 10) / 10;
+                it.kcal = Math.round(4 * it.p + 9 * it.f + 4 * it.c);
+                it.fiber = Math.round((Number(it.fiber) || 0) * kd * 10) / 10;
+                // Лейцин донора — по остатку граммов (иначе день получал полный лейцин и от
+                // уменьшенной части, и от перенесённой).
+                it.leucine_mg = Math.round((Number(it.leucine_mg) || 0) * kd);
+                if (carryIt) {
+                  const b0 = Number(carryIt.amount) || 0;
+                  const kb = (b0 + gR) / Math.max(1, b0);
+                  carryIt.amount = b0 + gR;
+                  carryIt.p = Math.round((Number(carryIt.p) || 0) * kb * 10) / 10;
+                  carryIt.f = Math.round((Number(carryIt.f) || 0) * kb * 10) / 10;
+                  carryIt.c = Math.round((Number(carryIt.c) || 0) * kb * 10) / 10;
+                  carryIt.kcal = Math.round(4 * carryIt.p + 9 * carryIt.f + 4 * carryIt.c);
+                  carryIt.fiber = Math.round((Number(carryIt.fiber) || 0) * kb * 10) / 10;
+                  carryIt.leucine_mg = Math.round((Number(carryIt.leucine_mg) || 0) * kb);
+                } else {
+                  const same = (recv.items || []).find(
+                    (x: any) => x.id === it.id && x.role === it.role && !x._fixedGrams,
+                  );
+                  if (same) {
+                    const b0 = Number(same.amount) || 0;
+                    const kb = (b0 + g) / Math.max(1, b0);
+                    same.amount = b0 + g;
+                    same.p = Math.round((Number(same.p) || 0) * kb * 10) / 10;
+                    same.f = Math.round((Number(same.f) || 0) * kb * 10) / 10;
+                    same.c = Math.round((Number(same.c) || 0) * kb * 10) / 10;
+                    same.kcal = Math.round(4 * same.p + 9 * same.f + 4 * same.c);
+                    same.fiber = Math.round((Number(same.fiber) || 0) * kb * 10) / 10;
+                    same.leucine_mg = Math.round((Number(same.leucine_mg) || 0) * kb);
+                  } else {
+                    recv.items = [...(recv.items || []), part];
+                  }
+                }
+                recalcMealTotals(meals as any[]);
+                const list2 = meals.filter(
+                  (m: any) => (m.items || []).length > 0 && _cls127(String(m.type || '')) === cls && !_win127(m),
+                );
+                const bAfter = _buck127(list2, lim);
+                const sAfter = _spread127(list2);
+                if (
+                  _hvCarbShareOk127(recv) &&
+                  (bAfter < bBefore || (bAfter === bBefore && sAfter < sBefore - 1e-9)) &&
+                  // Дробление не имеет права ухудшить сходимость: перенос граммов двигает Б/Ж
+                  // на десятые доли, а канон дня — 3 %.
+                  _dev127() <= Math.max(0.03, devB127 + 1e-9)
+                ) {
+                  accepted = true;
+                  _bump127(donor, part, -1);
+                  _bump127(recv, part, +1);
+                  _split127++;
+                  break;
+                }
+                _restore127(donor, snapD);
+                _restore127(recv, snapR);
+                recalcMealTotals(meals as any[]);
+              }
+              if (accepted) break;
             }
-            _restore127(donor, snapD);
-            _restore127(recv, snapR);
-            recalcMealTotals(meals as any[]);
-            }
-            if (accepted) break;
+            if (!accepted) break;
           }
-          if (!accepted) break;
         }
-      }
       };
       _runIntraClass127();
       // ─── §8.127-перекачка: ведро мейнов после §8.79 уходит перекусу ────────────────
@@ -27630,7 +27644,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
                 it.kcal = Math.round(4 * it.p + 9 * it.f + 4 * it.c);
                 it.fiber = Math.round((Number(it.fiber) || 0) * kd * 10) / 10;
                 it.leucine_mg = Math.round((Number(it.leucine_mg) || 0) * kd);
-                const same = (recv.items || []).find((x: any) => x.id === it.id && x.role === it.role && !x._fixedGrams);
+                const same = (recv.items || []).find(
+                  (x: any) => x.id === it.id && x.role === it.role && !x._fixedGrams,
+                );
                 if (same) {
                   const b0 = Number(same.amount) || 0;
                   const kb = (b0 + g) / Math.max(1, b0);
@@ -27737,7 +27753,15 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           it.kcal = 0;
           it.fiber = 0;
           it.leucine_mg = 0;
-          return { amount: a0, p: p0, f: f0, c: c0, kcal: Math.round(4 * p0 + 9 * f0 + 4 * c0), fiber: fib0, leucine_mg: leu0 };
+          return {
+            amount: a0,
+            p: p0,
+            f: f0,
+            c: c0,
+            kcal: Math.round(4 * p0 + 9 * f0 + 4 * c0),
+            fiber: fib0,
+            leucine_mg: leu0,
+          };
         }
         const k = g / Math.max(1e-9, a0);
         const mp = Math.min(p0, _r1_128(p0 * k));
@@ -27752,9 +27776,21 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         it.fiber = Math.max(0, _r1_128(fib0 - mfib));
         it.leucine_mg = Math.max(0, leu0 - mleu);
         it.kcal = Math.round(4 * it.p + 9 * it.f + 4 * it.c);
-        return { amount: g, p: mp, f: mf, c: mc, kcal: Math.round(4 * mp + 9 * mf + 4 * mc), fiber: mfib, leucine_mg: mleu };
+        return {
+          amount: g,
+          p: mp,
+          f: mf,
+          c: mc,
+          kcal: Math.round(4 * mp + 9 * mf + 4 * mc),
+          fiber: mfib,
+          leucine_mg: mleu,
+        };
       };
-      const _putExact128 = (m: any, tmpl: any, sl: { amount: number; p: number; f: number; c: number; kcal: number; fiber: number; leucine_mg: number }): void => {
+      const _putExact128 = (
+        m: any,
+        tmpl: any,
+        sl: { amount: number; p: number; f: number; c: number; kcal: number; fiber: number; leucine_mg: number },
+      ): void => {
         const same = _sameIn128(m, tmpl);
         if (same) {
           same.amount = (Number(same.amount) || 0) + sl.amount;
@@ -27901,7 +27937,12 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         const carFloor = _floor128(String(car.role));
         for (const m of cands) {
           const minPiece = _sameIn128(m, car) ? 5 : carFloor;
-          if (need >= minPiece && _maxSinkTake(m) >= need && !_willBuck128(m, kpc * need) && !_overPeri128(m, _cpgSink128 * need)) {
+          if (
+            need >= minPiece &&
+            _maxSinkTake(m) >= need &&
+            !_willBuck128(m, kpc * need) &&
+            !_overPeri128(m, _cpgSink128 * need)
+          ) {
             return [{ m, takeG: need }];
           }
         }
@@ -28038,9 +28079,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
                       ? Math.max(0, (mNowC - (0.6 * mTgtC - 0.2)) / cpgC)
                       : g0;
                   const gS =
-                    Math.floor(
-                      Math.min(kGive / kpgC, g0 - _floor128(String(car.role)), maxCutForSnackFloor) / 5,
-                    ) * 5;
+                    Math.floor(Math.min(kGive / kpgC, g0 - _floor128(String(car.role)), maxCutForSnackFloor) / 5) * 5;
                   if (gS < 5) continue;
                   const alloc = _sinksForNeed128(liveMeal, liveDonMeal, gS, car);
                   if (alloc.length === 0) continue;
@@ -28095,10 +28134,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
                     );
                   });
                   const ok =
-                    _pOf128(liveDonMeal) >= 25 &&
-                    sinksOk &&
-                    _buckAll128() <= buckAllB &&
-                    _dev128() <= _devLim128;
+                    _pOf128(liveDonMeal) >= 25 && sinksOk && _buckAll128() <= buckAllB && _dev128() <= _devLim128;
                   if (ok) {
                     applied++;
                     done = true;
@@ -29330,7 +29366,10 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       const _canonFibF = __manualDay ? 2 : PLANNER_CONVERGENCE_PCT;
       const _axesF = () => ({
         k: _kcalEntered > 0 ? (Math.abs(totals.kcal - _kcalEntered) / _kcalEntered) * 100 : 0,
-        p: (input.goalProteinG || 0) > 0 ? (Math.abs(totals.p - (input.goalProteinG || 0)) / (input.goalProteinG || 1)) * 100 : 0,
+        p:
+          (input.goalProteinG || 0) > 0
+            ? (Math.abs(totals.p - (input.goalProteinG || 0)) / (input.goalProteinG || 1)) * 100
+            : 0,
         f: (input.goalFatG || 0) > 0 ? (Math.abs(totals.f - (input.goalFatG || 0)) / (input.goalFatG || 1)) * 100 : 0,
         c:
           (input.goalCarbsG || 0) > 0
@@ -29354,7 +29393,13 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             const amt = Number(it.amount) || 0;
             const fib = Number(it.fiber) || 0;
             if (fib <= 0.3 || amt <= 0) continue;
-            const minA = _strictLowFib ? (role === 'veg' || role === 'fruit' || role === 'fat' ? 0 : 25) : (role === 'veg' || role === 'fruit' ? 40 : 30);
+            const minA = _strictLowFib
+              ? role === 'veg' || role === 'fruit' || role === 'fat'
+                ? 0
+                : 25
+              : role === 'veg' || role === 'fruit'
+                ? 40
+                : 30;
             if (amt - minA < 5) continue;
             _cands.push({ m, it, dens: fib / amt, minA });
           }
@@ -29406,7 +29451,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       if (_trimmedF) {
         const _devAfterF = Math.max(
           _kcalEntered > 0 ? Math.abs(totals.kcal - _kcalEntered) / _kcalEntered : 0,
-          (input.goalProteinG || 0) > 0 ? Math.abs(totals.p - (input.goalProteinG || 0)) / (input.goalProteinG || 1) : 0,
+          (input.goalProteinG || 0) > 0
+            ? Math.abs(totals.p - (input.goalProteinG || 0)) / (input.goalProteinG || 1)
+            : 0,
           (input.goalFatG || 0) > 0 ? Math.abs(totals.f - (input.goalFatG || 0)) / (input.goalFatG || 1) : 0,
           (input.goalCarbsG || 0) > 0 ? Math.abs(totals.c - (input.goalCarbsG || 0)) / (input.goalCarbsG || 1) : 0,
         );
@@ -29478,8 +29525,8 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _cPer1 = (Number(_it.c) || 0) / _amt;
           const _fPer1 = (Number(_it.fiber) || 0) / _amt;
           if (_cPer1 <= 0.15 || _fPer1 / Math.max(1e-6, _cPer1) > 0.035) continue;
-          const _maxByFib = _fPer1 > 1e-6 ? Math.floor((_fibRoom / _fPer1) / 5) * 5 : _carbItemCap;
-          const _maxByNeed = Math.floor((_needC / _cPer1) / 5) * 5;
+          const _maxByFib = _fPer1 > 1e-6 ? Math.floor(_fibRoom / _fPer1 / 5) * 5 : _carbItemCap;
+          const _maxByNeed = Math.floor(_needC / _cPer1 / 5) * 5;
           const _addG = Math.min(_carbItemCap - _amt, _maxByFib, _maxByNeed);
           if (_addG < 5) continue;
           const _r = (_amt + _addG) / _amt;
@@ -29499,10 +29546,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           .map((id) => FOOD_DB.find((f) => f.id === id))
           .filter(
             (f): f is FoodItem =>
-              !!f &&
-              !combinedExcluded.has(f.id) &&
-              foodPassesCtxAllergens(f) &&
-              Number(f.carbs) > 15,
+              !!f && !combinedExcluded.has(f.id) && foodPassesCtxAllergens(f) && Number(f.carbs) > 15,
           );
         for (const _fc of _lowFibCarriers) {
           if (_needC <= 3) break;
@@ -29511,8 +29555,8 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           for (const _m of _eligibleMeals) {
             if (_needC <= 3) break;
             if ((_m.items || []).some((it: any) => it.id === _fc.id)) continue;
-            const _maxByFib = _fPer1 > 1e-6 ? Math.floor((_fibRoom / _fPer1) / 5) * 5 : 150;
-            const _maxByNeed = Math.floor((_needC / _cPer1) / 5) * 5;
+            const _maxByFib = _fPer1 > 1e-6 ? Math.floor(_fibRoom / _fPer1 / 5) * 5 : 150;
+            const _maxByNeed = Math.floor(_needC / _cPer1 / 5) * 5;
             const _portionCap = _fc.id === 'honey' || _fc.id === 'dextrose' ? 60 : _fc.id === 'rice_white' ? 250 : 120;
             const _g = Math.min(_portionCap, _maxByFib, _maxByNeed);
             if (_g < 20) continue;
@@ -29574,7 +29618,11 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             if ((_it as any)._fixedGrams) continue;
             const _a0 = Number(_it.amount) || 0;
             if (_a0 <= 0 || _a0 >= 40) continue;
-            if (!['protein', 'fast_protein', 'slow_protein'].includes(String(_it.role || '')) || isProteinPowderId(String(_it.id))) continue;
+            if (
+              !['protein', 'fast_protein', 'slow_protein'].includes(String(_it.role || '')) ||
+              isProteinPowderId(String(_it.id))
+            )
+              continue;
             const _snap = { ..._it };
             const _rBump = 40 / _a0;
             _it.amount = 40;
@@ -31601,3 +31649,629 @@ export function closeExtremeMicroGaps(
   }
   return { notes, kcalUsed };
 }
+
+/* ------------------------------------------------------------------ */
+/* Недельный шаблон рациона (D-09): модель, хранилище, CRUD, autofill  */
+/* ------------------------------------------------------------------ */
+
+export const WEEK_PLAN_STORAGE_KEY = 'he_meal_plan_week_v1';
+export const WEEK_PLAN_VERSION = 1 as const;
+export const WEEK_PLAN_MAX_TEMPLATES = 20;
+export const WEEK_PLAN_MAX_DAYS = 7;
+export const WEEK_PLAN_MAX_MEALS_PER_DAY = 12;
+export const WEEK_PLAN_MAX_ITEMS_PER_MEAL = 24;
+export const WEEK_PLAN_NAME_MAX = 80;
+
+export interface WeeklyPlanDay {
+  /** Слот недели: 0 = startDate, 1 = startDate + 1 … (по модулю 7 для диапазона > 7 дней). */
+  dayIndex: number;
+  isTrainingDay?: boolean;
+  meals: ReconMeal[];
+}
+
+export interface WeeklyPlanTemplate {
+  id: string;
+  name: string;
+  /** ISO-дата начала действия шаблона (YYYY-MM-DD). */
+  startDate: string;
+  /** ISO-дата окончания действия шаблона (YYYY-MM-DD), включительно. */
+  endDate: string;
+  /** Активный шаблон в сторе может быть только один. */
+  active: boolean;
+  days: WeeklyPlanDay[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WeeklyPlanStore {
+  version: 1;
+  templates: WeeklyPlanTemplate[];
+  updatedAt: string;
+}
+
+export type WeeklyPlanError = 'name' | 'dates' | 'days' | 'not_found' | 'limit' | 'duplicate' | 'quota' | 'invalid';
+
+export interface WeeklyPlanInput {
+  name: string;
+  startDate: string;
+  endDate: string;
+  active?: boolean;
+  days?: WeeklyPlanDay[];
+}
+
+export interface WeeklyPlanPatch {
+  name?: string;
+  startDate?: string;
+  endDate?: string;
+  active?: boolean;
+  days?: WeeklyPlanDay[];
+}
+
+export interface WeeklyPlanOptions {
+  storage?: Storage | null;
+  now?: number;
+  id?: string;
+}
+
+export interface WeeklyPlanMutationResult {
+  ok: boolean;
+  store: WeeklyPlanStore;
+  template?: WeeklyPlanTemplate;
+  error?: WeeklyPlanError;
+}
+
+export interface WeeklyPlanStoreReadResult {
+  store: WeeklyPlanStore;
+  persisted: boolean;
+  damaged: boolean;
+}
+
+export interface WeeklyPlanDiaryPosition {
+  mealKey: string;
+  item: DiaryMealItem;
+}
+
+export interface WeeklyPlanDiaryAutofill {
+  /** Целевая дата (dateISO или следующий день при nextDay: true). */
+  dateISO: string;
+  templateId: string;
+  templateName: string;
+  dayIndex: number;
+  isTrainingDay: boolean;
+  positions: WeeklyPlanDiaryPosition[];
+  meals: Record<string, DiaryMealItem[]>;
+  totals: { kcal: number; p: number; f: number; c: number; fiber: number };
+}
+
+const WEEKLY_ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_MS = 86_400_000;
+
+const DIARY_MEAL_KEY_BY_TYPE: Record<string, string> = {
+  breakfast: 'Завтрак',
+  lunch: 'Обед',
+  dinner: 'Ужин',
+  snack: 'Перекус',
+  snack2: 'Перекус',
+  snack3: 'Перекус',
+  snack4: 'Перекус',
+  snack5: 'Перекус',
+  snack6: 'Перекус',
+  preworkout: 'До тренировки',
+  intra: 'Во время тренировки',
+  postworkout: 'После тренировки',
+  presleep: 'На ночь',
+};
+
+function weeklyIso(now?: number): string {
+  const ms = typeof now === 'number' && Number.isFinite(now) ? now : Date.now();
+  return new Date(ms).toISOString();
+}
+
+function weeklyIsRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function weeklyCleanString(value: unknown, max: number): string {
+  if (typeof value !== 'string') return '';
+  const text = value.trim().replace(/\s+/g, ' ');
+  return text.length > max ? text.slice(0, max).trim() : text;
+}
+
+function weeklyFinite(value: unknown, fallback = 0): number {
+  let n: number;
+  if (typeof value === 'number') n = value;
+  else if (typeof value === 'string' && value.trim()) n = Number(value.replace(',', '.'));
+  else return fallback;
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function weeklyRound1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function isoDateToUtcMs(value: unknown): number | null {
+  if (typeof value !== 'string') return null;
+  const m = WEEKLY_ISO_DATE_RE.exec(value.trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const ms = Date.UTC(y, mo - 1, d);
+  const dt = new Date(ms);
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return ms;
+}
+
+export function isValidWeeklyPlanDate(value: unknown): value is string {
+  return typeof value === 'string' && isoDateToUtcMs(value) !== null;
+}
+
+/** ISO-дата ± N дней (UTC-календарь, без DST-сдвигов). */
+export function addWeeklyPlanDays(dateISO: string, days: number): string {
+  const ms = isoDateToUtcMs(dateISO);
+  if (ms === null) return dateISO;
+  const dt = new Date(ms + Math.trunc(days) * DAY_MS);
+  const y = dt.getUTCFullYear();
+  const mo = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${mo}-${d}`;
+}
+
+/** Разница в календарных днях (to − from); null при невалидных датах. */
+export function diffWeeklyPlanDays(fromISO: string, toISO: string): number | null {
+  const a = isoDateToUtcMs(fromISO);
+  const b = isoDateToUtcMs(toISO);
+  if (a === null || b === null) return null;
+  return Math.round((b - a) / DAY_MS);
+}
+
+function normalizeWeeklyPlanItem(raw: unknown): ReconItem | null {
+  if (!weeklyIsRecord(raw)) return null;
+  const id = weeklyCleanString(raw['id'], 80);
+  if (!id) return null;
+  const amount = weeklyRound1(Math.max(0, weeklyFinite(raw['amount'])));
+  if (!(amount > 0)) return null;
+  const item: ReconItem = {
+    id,
+    amount,
+    kcal: Math.max(0, Math.round(weeklyFinite(raw['kcal']))),
+    p: Math.max(0, weeklyRound1(weeklyFinite(raw['p']))),
+    f: Math.max(0, weeklyRound1(weeklyFinite(raw['f']))),
+    c: Math.max(0, weeklyRound1(weeklyFinite(raw['c']))),
+  };
+  const name = weeklyCleanString(raw['name'], 120);
+  if (name) item.name = name;
+  const role = weeklyCleanString(raw['role'], 40);
+  if (role) item.role = role;
+  if (raw['fiber'] !== undefined) {
+    const fiber = weeklyFinite(raw['fiber'], NaN);
+    if (Number.isFinite(fiber) && fiber >= 0) item.fiber = weeklyRound1(fiber);
+  }
+  if (raw['leucine_mg'] !== undefined) {
+    const leucine = weeklyFinite(raw['leucine_mg'], NaN);
+    if (Number.isFinite(leucine) && leucine >= 0) item.leucine_mg = Math.round(leucine);
+  }
+  const rawScale = raw['recipe_scale'] !== undefined ? raw['recipe_scale'] : raw['scale'];
+  if (rawScale !== undefined) item.recipe_scale = normalizeRecipeScale(rawScale);
+  if (raw['_fixedGrams'] === true) item._fixedGrams = true;
+  const category = weeklyCleanString(raw['category'], 40);
+  if (category) item.category = category;
+  return item;
+}
+
+function normalizeWeeklyPlanMeal(raw: unknown): ReconMeal | null {
+  if (!weeklyIsRecord(raw)) return null;
+  const rawItems = Array.isArray(raw['items']) ? raw['items'] : [];
+  const items: ReconItem[] = [];
+  for (const r of rawItems) {
+    if (items.length >= WEEK_PLAN_MAX_ITEMS_PER_MEAL) break;
+    const item = normalizeWeeklyPlanItem(r);
+    if (item) items.push(item);
+  }
+  if (items.length === 0) return null;
+  const meal: ReconMeal = { items };
+  const label = weeklyCleanString(raw['label'], 60);
+  if (label) meal.label = label;
+  const type = weeklyCleanString(raw['type'], 40);
+  if (type) meal.type = type;
+  if (typeof raw['time'] === 'string') {
+    const time = raw['time'].trim();
+    if (/^\d{1,2}:\d{2}$/.test(time)) meal.time = time;
+  }
+  return meal;
+}
+
+function normalizeWeeklyPlanDay(raw: unknown): WeeklyPlanDay | null {
+  if (!weeklyIsRecord(raw)) return null;
+  const idxRaw = weeklyFinite(raw['dayIndex'], NaN);
+  if (!Number.isFinite(idxRaw) || idxRaw < 0 || idxRaw > 6 || Math.trunc(idxRaw) !== idxRaw) return null;
+  const rawMeals = Array.isArray(raw['meals']) ? raw['meals'] : [];
+  const meals: ReconMeal[] = [];
+  for (const r of rawMeals) {
+    if (meals.length >= WEEK_PLAN_MAX_MEALS_PER_DAY) break;
+    const meal = normalizeWeeklyPlanMeal(r);
+    if (meal) meals.push(meal);
+  }
+  const day: WeeklyPlanDay = { dayIndex: idxRaw, meals };
+  if (raw['isTrainingDay'] === true) day.isTrainingDay = true;
+  return day;
+}
+
+function normalizeWeeklyPlanDays(raw: unknown): WeeklyPlanDay[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<number>();
+  const out: WeeklyPlanDay[] = [];
+  for (const row of raw) {
+    if (out.length >= WEEK_PLAN_MAX_DAYS) break;
+    const day = normalizeWeeklyPlanDay(row);
+    if (!day || seen.has(day.dayIndex)) continue;
+    seen.add(day.dayIndex);
+    out.push(day);
+  }
+  out.sort((a, b) => a.dayIndex - b.dayIndex);
+  return out;
+}
+
+function normalizeWeeklyTemplate(
+  raw: unknown,
+  index: number,
+  usedIds: Set<string>,
+  fallbackIso: string,
+): WeeklyPlanTemplate | null {
+  if (!weeklyIsRecord(raw)) return null;
+  const name = weeklyCleanString(raw['name'], WEEK_PLAN_NAME_MAX);
+  if (!name) return null;
+  const startDate = typeof raw['startDate'] === 'string' ? raw['startDate'].trim() : '';
+  const endDate = typeof raw['endDate'] === 'string' ? raw['endDate'].trim() : '';
+  const startMs = isoDateToUtcMs(startDate);
+  const endMs = isoDateToUtcMs(endDate);
+  if (startMs === null || endMs === null || endMs < startMs) return null;
+  let id = weeklyCleanString(raw['id'], 80) || `wpt_${index + 1}`;
+  if (usedIds.has(id)) {
+    const base = id;
+    let n = 2;
+    while (usedIds.has(`${base}_${n}`)) n += 1;
+    id = `${base}_${n}`;
+  }
+  usedIds.add(id);
+  const createdAt = weeklyCleanString(raw['createdAt'], 40) || fallbackIso;
+  const updatedAt = weeklyCleanString(raw['updatedAt'], 40) || createdAt;
+  return {
+    id,
+    name,
+    startDate,
+    endDate,
+    active: raw['active'] === true,
+    days: normalizeWeeklyPlanDays(raw['days']),
+    createdAt,
+    updatedAt,
+  };
+}
+
+export function emptyWeeklyPlanStore(now: number = Date.now()): WeeklyPlanStore {
+  return { version: WEEK_PLAN_VERSION, templates: [], updatedAt: weeklyIso(now) };
+}
+
+function normalizeWeeklyPlanStore(parsed: unknown, fallbackIso: string): WeeklyPlanStore {
+  if (!weeklyIsRecord(parsed) || parsed['version'] !== WEEK_PLAN_VERSION) return emptyWeeklyPlanStore();
+  const rawTemplates = Array.isArray(parsed['templates']) ? parsed['templates'] : [];
+  const templates: WeeklyPlanTemplate[] = [];
+  const usedIds = new Set<string>();
+  let activeSeen = false;
+  for (const row of rawTemplates) {
+    if (templates.length >= WEEK_PLAN_MAX_TEMPLATES) break;
+    const tpl = normalizeWeeklyTemplate(row, templates.length, usedIds, fallbackIso);
+    if (!tpl) continue;
+    if (tpl.active) {
+      if (activeSeen) tpl.active = false;
+      else activeSeen = true;
+    }
+    templates.push(tpl);
+  }
+  const updatedAt = weeklyCleanString(parsed['updatedAt'], 40) || fallbackIso;
+  return { version: WEEK_PLAN_VERSION, templates, updatedAt };
+}
+
+function resolveWeeklyStorage(storage?: Storage | null): Storage | null {
+  if (storage !== undefined) return storage;
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readWeeklyPlanStoreResult(storage?: Storage | null): WeeklyPlanStoreReadResult {
+  const st = resolveWeeklyStorage(storage);
+  if (!st) return { store: emptyWeeklyPlanStore(), persisted: false, damaged: false };
+  let raw: string | null = null;
+  try {
+    raw = st.getItem(WEEK_PLAN_STORAGE_KEY);
+  } catch {
+    return { store: emptyWeeklyPlanStore(), persisted: false, damaged: false };
+  }
+  if (raw == null) return { store: emptyWeeklyPlanStore(), persisted: false, damaged: false };
+  if (!raw.trim()) return { store: emptyWeeklyPlanStore(), persisted: true, damaged: false };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!weeklyIsRecord(parsed) || parsed['version'] !== WEEK_PLAN_VERSION) {
+      return { store: emptyWeeklyPlanStore(), persisted: true, damaged: true };
+    }
+    return { store: normalizeWeeklyPlanStore(parsed, weeklyIso()), persisted: true, damaged: false };
+  } catch {
+    return { store: emptyWeeklyPlanStore(), persisted: true, damaged: true };
+  }
+}
+
+export function readWeeklyPlanStore(storage?: Storage | null): WeeklyPlanStore {
+  return readWeeklyPlanStoreResult(storage).store;
+}
+
+export function serializeWeeklyPlanStore(store: WeeklyPlanStore): string {
+  return JSON.stringify(normalizeWeeklyPlanStore(store, weeklyIso()));
+}
+
+/** Запись с read-back: false — хранилище не приняло данные (квота/приватный режим). */
+export function writeWeeklyPlanStoreChecked(store: WeeklyPlanStore, storage?: Storage | null): boolean {
+  const st = resolveWeeklyStorage(storage);
+  if (!st || typeof st.setItem !== 'function') return false;
+  try {
+    const payload = serializeWeeklyPlanStore(store);
+    st.setItem(WEEK_PLAN_STORAGE_KEY, payload);
+    if (typeof st.getItem === 'function' && st.getItem(WEEK_PLAN_STORAGE_KEY) !== payload) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function createWeeklyPlanTemplate(
+  input: WeeklyPlanInput,
+  opts: WeeklyPlanOptions = {},
+): WeeklyPlanMutationResult {
+  const current = readWeeklyPlanStore(opts.storage);
+  const name = weeklyCleanString(input?.name, WEEK_PLAN_NAME_MAX);
+  if (!name) return { ok: false, store: current, error: 'name' };
+  const startDate = typeof input?.startDate === 'string' ? input.startDate.trim() : '';
+  const endDate = typeof input?.endDate === 'string' ? input.endDate.trim() : '';
+  const startMs = isoDateToUtcMs(startDate);
+  const endMs = isoDateToUtcMs(endDate);
+  if (startMs === null || endMs === null || endMs < startMs) return { ok: false, store: current, error: 'dates' };
+  const rawDays = Array.isArray(input?.days) ? input.days : [];
+  const days = normalizeWeeklyPlanDays(rawDays);
+  if (rawDays.length > 0 && days.length === 0) return { ok: false, store: current, error: 'days' };
+  if (current.templates.length >= WEEK_PLAN_MAX_TEMPLATES) return { ok: false, store: current, error: 'limit' };
+
+  const nowMs = typeof opts.now === 'number' && Number.isFinite(opts.now) ? opts.now : Date.now();
+  const iso = weeklyIso(nowMs);
+  const usedIds = new Set(current.templates.map((t) => t.id));
+  let id: string;
+  if (opts.id !== undefined) {
+    const cleanId = weeklyCleanString(opts.id, 80);
+    if (!cleanId) return { ok: false, store: current, error: 'invalid' };
+    if (usedIds.has(cleanId)) return { ok: false, store: current, error: 'duplicate' };
+    id = cleanId;
+  } else {
+    const base = `wpt_${nowMs.toString(36)}`;
+    id = base;
+    let n = 2;
+    while (usedIds.has(id)) {
+      id = `${base}_${n}`;
+      n += 1;
+    }
+  }
+
+  const active = input?.active === true;
+  const templates = current.templates.map((t) => (active && t.active ? { ...t, active: false } : t));
+  const template: WeeklyPlanTemplate = {
+    id,
+    name,
+    startDate,
+    endDate,
+    active,
+    days,
+    createdAt: iso,
+    updatedAt: iso,
+  };
+  const next: WeeklyPlanStore = {
+    version: WEEK_PLAN_VERSION,
+    templates: [...templates, template],
+    updatedAt: iso,
+  };
+  if (!writeWeeklyPlanStoreChecked(next, opts.storage)) return { ok: false, store: current, error: 'quota' };
+  return { ok: true, store: next, template };
+}
+
+export function updateWeeklyPlanTemplate(
+  id: string,
+  patch: WeeklyPlanPatch,
+  opts: WeeklyPlanOptions = {},
+): WeeklyPlanMutationResult {
+  const current = readWeeklyPlanStore(opts.storage);
+  const existing = current.templates.find((t) => t.id === id);
+  if (!existing) return { ok: false, store: current, error: 'not_found' };
+  const nextName = patch.name === undefined ? existing.name : weeklyCleanString(patch.name, WEEK_PLAN_NAME_MAX);
+  if (!nextName) return { ok: false, store: current, error: 'name' };
+  const nextStart = patch.startDate === undefined ? existing.startDate : String(patch.startDate ?? '').trim();
+  const nextEnd = patch.endDate === undefined ? existing.endDate : String(patch.endDate ?? '').trim();
+  const startMs = isoDateToUtcMs(nextStart);
+  const endMs = isoDateToUtcMs(nextEnd);
+  if (startMs === null || endMs === null || endMs < startMs) return { ok: false, store: current, error: 'dates' };
+
+  let nextDays = existing.days;
+  if (patch.days !== undefined) {
+    const rawDays = Array.isArray(patch.days) ? patch.days : [];
+    const days = normalizeWeeklyPlanDays(rawDays);
+    if (rawDays.length > 0 && days.length === 0) return { ok: false, store: current, error: 'days' };
+    nextDays = days;
+  }
+  const nextActive = patch.active === undefined ? existing.active : patch.active === true;
+  const nowMs = typeof opts.now === 'number' && Number.isFinite(opts.now) ? opts.now : Date.now();
+  const iso = weeklyIso(nowMs);
+  const templates = current.templates.map((t) => {
+    if (t.id === id) {
+      return {
+        ...t,
+        name: nextName,
+        startDate: nextStart,
+        endDate: nextEnd,
+        active: nextActive,
+        days: nextDays,
+        updatedAt: iso,
+      };
+    }
+    if (nextActive && t.active) return { ...t, active: false };
+    return t;
+  });
+  const template = templates.find((t) => t.id === id);
+  const next: WeeklyPlanStore = { version: WEEK_PLAN_VERSION, templates, updatedAt: iso };
+  if (!writeWeeklyPlanStoreChecked(next, opts.storage)) return { ok: false, store: current, error: 'quota' };
+  return { ok: true, store: next, template };
+}
+
+export function setActiveWeeklyPlanTemplate(
+  id: string,
+  active: boolean,
+  opts: WeeklyPlanOptions = {},
+): WeeklyPlanMutationResult {
+  return updateWeeklyPlanTemplate(id, { active: active === true }, opts);
+}
+
+export function deleteWeeklyPlanTemplate(id: string, opts: WeeklyPlanOptions = {}): WeeklyPlanMutationResult {
+  const current = readWeeklyPlanStore(opts.storage);
+  if (!current.templates.some((t) => t.id === id)) return { ok: false, store: current, error: 'not_found' };
+  const nowMs = typeof opts.now === 'number' && Number.isFinite(opts.now) ? opts.now : Date.now();
+  const iso = weeklyIso(nowMs);
+  const next: WeeklyPlanStore = {
+    version: WEEK_PLAN_VERSION,
+    templates: current.templates.filter((t) => t.id !== id),
+    updatedAt: iso,
+  };
+  if (!writeWeeklyPlanStoreChecked(next, opts.storage)) return { ok: false, store: current, error: 'quota' };
+  return { ok: true, store: next };
+}
+
+/** Активный шаблон, покрывающий дату (startDate ≤ dateISO ≤ endDate включительно). */
+export function getActiveWeeklyPlanTemplateForDate(
+  source: WeeklyPlanStore | WeeklyPlanTemplate[] | null | undefined,
+  dateISO: string,
+): WeeklyPlanTemplate | null {
+  const ms = isoDateToUtcMs(dateISO);
+  if (ms === null || !source) return null;
+  const templates = Array.isArray(source) ? source : source.templates;
+  if (!Array.isArray(templates)) return null;
+  for (const tpl of templates) {
+    if (!tpl || tpl.active !== true) continue;
+    const startMs = isoDateToUtcMs(tpl.startDate);
+    const endMs = isoDateToUtcMs(tpl.endDate);
+    if (startMs !== null && endMs !== null && ms >= startMs && ms <= endMs) return tpl;
+  }
+  return null;
+}
+
+/** Индекс дня шаблона (0..6) для даты; null — дата вне диапазона шаблона. */
+export function resolveWeeklyPlanDayIndex(
+  template: WeeklyPlanTemplate | null | undefined,
+  dateISO: string,
+): number | null {
+  if (!template) return null;
+  const diff = diffWeeklyPlanDays(template.startDate, dateISO);
+  if (diff === null || diff < 0) return null;
+  const total = diffWeeklyPlanDays(template.startDate, template.endDate);
+  if (total === null || diff > total) return null;
+  return diff % 7;
+}
+
+function diaryMealKey(meal: ReconMeal): string {
+  const label = typeof meal.label === 'string' ? meal.label.trim() : '';
+  if (label) return label;
+  const type = typeof meal.type === 'string' ? meal.type.trim() : '';
+  return DIARY_MEAL_KEY_BY_TYPE[type] ?? 'Перекус';
+}
+
+function toWeeklyDiaryItem(item: ReconItem, meal: ReconMeal): DiaryMealItem {
+  const amount = Math.max(1, Math.round(Number(item.amount) || 0));
+  const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : item.id;
+  const entry: DiaryMealItem = {
+    name,
+    qty: amount,
+    kcal: Math.max(0, Math.round(Number(item.kcal) || 0)),
+    p: weeklyRound1(Math.max(0, Number(item.p) || 0)),
+    f: weeklyRound1(Math.max(0, Number(item.f) || 0)),
+    c: weeklyRound1(Math.max(0, Number(item.c) || 0)),
+    foodId: item.id,
+    source: 'plan',
+  };
+  const rawRecord = item as unknown as Record<string, unknown>;
+  const category = weeklyCleanString(rawRecord['category'], 40);
+  if (category) entry.category = category;
+  const time = typeof meal.time === 'string' ? meal.time.trim() : '';
+  if (/^\d{1,2}:\d{2}$/.test(time)) entry.time = time;
+  const fiber = Number(item.fiber);
+  if (Number.isFinite(fiber) && fiber > 0) entry.micros = { fiber_g: weeklyRound1(fiber) };
+  return entry;
+}
+
+/**
+ * Чистая автозаполняющая функция: по шаблону и дате отдаёт позиции для
+ * дневника (`DiaryDay.meals`, ключи — приёмы «Завтрак/Обед/…»). `nextDay: true`
+ * сдвигает целевую дату на +1 день. Возвращает null, если дата вне диапазона
+ * шаблона (или шаблона нет). Не мутирует шаблон.
+ */
+export function buildWeeklyPlanDiaryAutofill(
+  template: WeeklyPlanTemplate | null | undefined,
+  dateISO: string,
+  opts: { nextDay?: boolean } = {},
+): WeeklyPlanDiaryAutofill | null {
+  if (!template) return null;
+  const targetDate = opts.nextDay === true ? addWeeklyPlanDays(dateISO, 1) : dateISO;
+  const dayIndex = resolveWeeklyPlanDayIndex(template, targetDate);
+  if (dayIndex === null) return null;
+  const days = Array.isArray(template.days) ? template.days : [];
+  const day = days.find((d) => d.dayIndex === dayIndex) ?? null;
+  const positions: WeeklyPlanDiaryPosition[] = [];
+  const meals: Record<string, DiaryMealItem[]> = {};
+  const totals = { kcal: 0, p: 0, f: 0, c: 0, fiber: 0 };
+
+  for (const meal of day?.meals ?? []) {
+    const mealKey = diaryMealKey(meal);
+    for (const item of meal.items ?? []) {
+      if (!item || !(Number(item.amount) > 0)) continue;
+      const diaryItem = toWeeklyDiaryItem(item, meal);
+      if (!meals[mealKey]) meals[mealKey] = [];
+      meals[mealKey].push(diaryItem);
+      positions.push({ mealKey, item: diaryItem });
+      totals.kcal += diaryItem.kcal;
+      totals.p += diaryItem.p;
+      totals.f += diaryItem.f;
+      totals.c += diaryItem.c;
+      const fiber = Number(item.fiber);
+      if (Number.isFinite(fiber) && fiber > 0) totals.fiber += fiber;
+    }
+  }
+  totals.p = weeklyRound1(totals.p);
+  totals.f = weeklyRound1(totals.f);
+  totals.c = weeklyRound1(totals.c);
+  totals.fiber = weeklyRound1(totals.fiber);
+  return {
+    dateISO: targetDate,
+    templateId: template.id,
+    templateName: template.name,
+    dayIndex,
+    isTrainingDay: day?.isTrainingDay === true,
+    positions,
+    meals,
+    totals,
+  };
+}
+
+export {
+  RECIPE_SCALE_DEFAULT,
+  RECIPE_SCALE_MIN,
+  RECIPE_SCALE_MAX,
+  getRecipeScale,
+  normalizeRecipeScale,
+  scaleRecipeMacros,
+  applyRecipeScale,
+  type RecipeScalableItem,
+} from './planner-day-reconciler';

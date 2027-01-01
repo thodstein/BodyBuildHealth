@@ -32,6 +32,7 @@ import {
 } from '../../../engines/studios/protocol-reminders.engine';
 import { applyToPlanner, getPlannerApply } from './planner-bridge';
 import { ExerciseMedia } from './ExerciseMedia';
+import { MobilityRoutinePlayer } from './WorkoutTimersPanel';
 import {
   EmptyState,
   Field,
@@ -1015,6 +1016,10 @@ export const ProtocolLibrarySection: React.FC<ProtocolLibrarySectionProps> = ({ 
             );
           })
         )}
+
+        <div className="tstudio-joints-routine" data-joints-routine="1" aria-label="Плеер рутины мобильности">
+          <MobilityRoutinePlayer />
+        </div>
       </div>
     </Worksheet>
   );
