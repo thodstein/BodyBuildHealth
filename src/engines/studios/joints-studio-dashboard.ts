@@ -5,7 +5,7 @@
  * «мои ТТ», избранное/недавние, напоминания) + счётчики импорта. Без выдуманных чисел:
  * нет данных → null / 0 и честные подписи.
  */
-import { localIsoDate } from '../../core/local-date';
+import { localIsoDate, shiftIsoDate } from '../../core/local-date';
 import { loadJointSymptomLog, type JointSymptomEntry } from './joint-symptom-log.engine';
 import {
   loadTriggerPointLog,
@@ -61,10 +61,7 @@ export interface JointsDashboardModel {
 }
 
 function daysAgoIso(today: string, n: number): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today);
-  if (!m) return today;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - n));
-  return d.toISOString().slice(0, 10);
+  return shiftIsoDate(today, -n);
 }
 
 export function buildJointsDashboard(
