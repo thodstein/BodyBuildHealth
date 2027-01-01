@@ -1,20 +1,34 @@
 import { db } from '../core/db';
 import {
   offPassport,
+  parseAdditivesCount,
+  parseEcoScore,
   parseIngredientsText,
   parseNutriScore,
   parseNovaGroup,
   parseNutrientLevels,
   parseOffTags,
+  type OffAdditivesInfo,
+  type OffEcoScore,
   type OffNovaGroup,
   type OffNutriScore,
   type OffNutrientLevel,
   type OffNutrientLevels,
   type OffPassport,
+  type OffTriState,
 } from './off-passport';
 
 export { offPassport };
-export type { OffNutriScore, OffNovaGroup, OffNutrientLevel, OffNutrientLevels, OffPassport };
+export type {
+  OffAdditivesInfo,
+  OffEcoScore,
+  OffNutriScore,
+  OffNovaGroup,
+  OffNutrientLevel,
+  OffNutrientLevels,
+  OffPassport,
+  OffTriState,
+};
 
 export interface OFFProduct {
   id: string;
@@ -52,6 +66,14 @@ export interface OFFProduct {
   traces?: string[];
   labels?: string[];
   ingredientsText?: string;
+  /** Метки vegan/vegetarian/palm-oil-free (`ingredients_analysis_tags`, без `en:`). */
+  ingredientsAnalysisTags?: string[];
+  /** Теги добавок (`additives_tags`, без `en:`): `e330`, … */
+  additivesTags?: string[];
+  /** Число добавок (`additives_n`), если OFF его отдал. */
+  additivesN?: number;
+  /** Eco-Score A–E (`ecoscore_grade`); мусор/unknown не сохраняем. */
+  ecoscoreGrade?: OffEcoScore;
 }
 
 // Корни сайтов, а не /api/v0: `search.pl` живёт в корне
@@ -64,7 +86,8 @@ const OFF_SEARCH = 'https://search.openfoodfacts.org/search';
 /** Поля v2-продукта: ровно то, из чего normalizeProduct собирает запись. */
 const PRODUCT_FIELDS =
   'code,product_name,product_name_ru,brands,categories,nutriments,serving_quantity,image_small_url' +
-  ',nutriscore_grade,nova_group,nutrient_levels,allergens,traces,labels,ingredients_text';
+  ',nutriscore_grade,nova_group,nutrient_levels,allergens,traces,labels,ingredients_text' +
+  ',ingredients_analysis_tags,additives_tags,additives_n,ecoscore_grade';
 /** Поля search-a-licious: nutriments он не отдаёт вообще — КБЖУ добираем по коду. */
 const SEARCH_FIELDS = 'code,product_name,product_name_ru,brands,countries';
 const CACHE_STORE = 'food_cache';
@@ -281,6 +304,10 @@ export function normalizeProduct(p: any): OFFProduct | null {
   const traces = parseOffTags(p.traces);
   const labels = parseOffTags(p.labels);
   const ingredientsText = parseIngredientsText(p.ingredients_text);
+  const ingredientsAnalysisTags = parseOffTags(p.ingredients_analysis_tags, 40);
+  const additivesTags = parseOffTags(p.additives_tags, 30);
+  const additivesN = parseAdditivesCount(p.additives_n);
+  const ecoscoreGrade = parseEcoScore(p.ecoscore_grade);
   if (nutriscoreGrade) product.nutriscoreGrade = nutriscoreGrade;
   if (novaGroup) product.novaGroup = novaGroup;
   if (nutrientLevels) product.nutrientLevels = nutrientLevels;
@@ -288,6 +315,10 @@ export function normalizeProduct(p: any): OFFProduct | null {
   if (traces) product.traces = traces;
   if (labels) product.labels = labels;
   if (ingredientsText) product.ingredientsText = ingredientsText;
+  if (ingredientsAnalysisTags) product.ingredientsAnalysisTags = ingredientsAnalysisTags;
+  if (additivesTags) product.additivesTags = additivesTags;
+  if (additivesN !== undefined) product.additivesN = additivesN;
+  if (ecoscoreGrade) product.ecoscoreGrade = ecoscoreGrade;
   return product;
 }
 

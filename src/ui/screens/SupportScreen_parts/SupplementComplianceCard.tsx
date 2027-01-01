@@ -11,6 +11,12 @@ import { L, LF, useLocale } from './support-diary-i18n';
 import { computeCompliance, getComplianceWeekLabel } from '../../../engines/supplement-compliance.engine';
 import { SUPPORT_CATALOG_DATA } from '../../../data/support-catalog-data';
 import '../../../data/support-catalog-init';
+import {
+  expirationScheduling,
+  loadSupReminderSettings,
+  needsRefill,
+  type SupReminderSettings,
+} from '../../../core/support-reminders';
 
 /** Человеческое имя вещества: движок отдаёт id, custom_ — ручное название. */
 function subDisplayName(id: string): string {
@@ -33,11 +39,89 @@ function adherenceColor(pct: number): string {
   return 'var(--sd-danger)';
 }
 
+function formatRefillAmount(n: number): string {
+  if (!Number.isFinite(n)) return '0';
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+}
+
+/**
+ * Бейджи medTimer-расширения: «Заканчивается» (остаток <= порога) и
+ * «Истекает срок» / «Истёк срок годности» (expirationScheduling).
+ * `settings` не передан → читает he_sup_reminder_v1; пустые настройки → null.
+ */
+export const SupMedTimerBadges: React.FC<{ settings?: SupReminderSettings | null; now?: Date }> = ({
+  settings,
+  now,
+}) => {
+  const active = useMemo(() => (settings === undefined ? loadSupReminderSettings() : settings), [settings]);
+  if (!active) return null;
+  const nowDate = now ?? new Date();
+  const badges: { key: 'refill' | 'expiry'; tone: 'warn' | 'danger'; status: string; text: string }[] = [];
+  if (active.refill && needsRefill(active.refill)) {
+    const unit = active.refill.unit ? ` ${active.refill.unit}` : '';
+    badges.push({
+      key: 'refill',
+      tone: 'warn',
+      status: 'refill',
+      text: `Заканчивается: осталось ${formatRefillAmount(active.refill.amount)}${unit} (порог ${formatRefillAmount(active.refill.threshold)})`,
+    });
+  }
+  const exp = expirationScheduling(active, nowDate);
+  if (exp.status === 'expired') {
+    badges.push({
+      key: 'expiry',
+      tone: 'danger',
+      status: 'expired',
+      text: `Истёк срок годности: ${exp.expiresAt || ''}`,
+    });
+  } else if (exp.status === 'expiring') {
+    const days = exp.daysLeft ?? 0;
+    badges.push({
+      key: 'expiry',
+      tone: 'warn',
+      status: 'expiring',
+      text:
+        days === 0
+          ? `Истекает срок годности сегодня: ${exp.expiresAt || ''}`
+          : `Истекает срок годности через ${days} дн.: ${exp.expiresAt || ''}`,
+    });
+  }
+  if (badges.length === 0) return null;
+  return (
+    <div data-sup="medtimer-badges" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      {badges.map((b) => (
+        <span
+          key={b.key}
+          data-sup={`medtimer-badge-${b.key}`}
+          data-status={b.status}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: '5px 10px',
+            borderRadius: 999,
+            fontSize: 10,
+            fontWeight: 700,
+            lineHeight: 1.3,
+            color: 'var(--sd-text)',
+            background: b.tone === 'danger' ? 'var(--sd-danger-soft)' : 'var(--sd-warn-soft)',
+            border: `1px solid ${b.tone === 'danger' ? 'var(--sd-danger-border)' : 'var(--sd-warn-border)'}`,
+          }}
+        >
+          {b.text}
+        </span>
+      ))}
+    </div>
+  );
+};
+
 /**
  * SupplementComplianceCard — Календарь комплаенса приёма БАДов.
  * Читает данные из he_support_diary (через computeCompliance).
  */
-export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ planSubs }) => {
+export const SupplementComplianceCard: React.FC<{ planSubs?: string[]; reminderSettings?: SupReminderSettings }> = ({
+  planSubs,
+  reminderSettings,
+}) => {
   const locale = useLocale();
   const [daysBack] = useState(28);
   const [expandedWeek, setExpandedWeek] = useState<number | null>(null);
@@ -58,6 +142,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [daysBack, planKey],
   );
+  const settings = useMemo(() => reminderSettings ?? loadSupReminderSettings(), [reminderSettings]);
 
   if (data.activeSubstances.length === 0) {
     return (
@@ -75,8 +160,11 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--sd-text)', marginBottom: 6 }}>
           {L('📋 Комплаенс приёма')}
         </div>
-        <div style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--sd-text)' }}>
+        <div style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--sd-text)', marginBottom: 8 }}>
           {L('Нет активных назначений. Добавьте препараты в разделе «Симптомы» → «Решить симптом».')}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <SupMedTimerBadges settings={settings} />
         </div>
       </div>
     );
@@ -96,6 +184,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
 
   return (
     <div className="sup-compliance" style={{ padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <SupMedTimerBadges settings={settings} />
       {/* ── Hero Summary ── */}
       <div
         className="sd-compliance-hero"

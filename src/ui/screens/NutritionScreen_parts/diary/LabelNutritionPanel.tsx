@@ -1,4 +1,11 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
+import {
+  canScaleLabelToGrams,
+  parseNutritionLabel,
+  scaleLabelFieldToGrams,
+  scaleLabelToGrams,
+  type LabelNutrition,
+} from './nutrition-label-parser';
 
 export interface LabelDraftView {
   name: string;
@@ -14,7 +21,7 @@ export interface LabelDraftView {
   savedToBase: boolean;
 }
 
-interface Props {
+export interface LabelScanProps {
   open: boolean;
   loading: boolean;
   progress: number;
@@ -72,7 +79,7 @@ const secondaryBtn: React.CSSProperties = {
   minHeight: 46,
 };
 
-export const LabelNutritionPanel: React.FC<Props> = ({
+const LabelScanPanel: React.FC<LabelScanProps> = ({
   open,
   loading,
   progress,
@@ -245,7 +252,15 @@ export const LabelNutritionPanel: React.FC<Props> = ({
               <summary style={{ cursor: 'pointer', color: 'rgba(255,255,255,0.8)' }}>
                 Распознанный текст (для проверки)
               </summary>
-              <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 6, maxHeight: 140, overflowY: 'auto' }}>
+              <pre
+                style={{
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  marginTop: 6,
+                  maxHeight: 140,
+                  overflowY: 'auto',
+                }}
+              >
                 {rawText.slice(0, 1800)}
               </pre>
             </details>
@@ -464,4 +479,254 @@ export const LabelNutritionPanel: React.FC<Props> = ({
       )}
     </div>
   );
+};
+
+// ─── Вставка текста этикетки → таблица «Пищевая ценность» → КБЖУ формы ──
+
+export interface LabelNutritionApplyMacros {
+  kcal: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+}
+
+export interface LabelNutritionImportProps {
+  /**
+   * Подставить КБЖУ в форму рецепта: значения на 100 г (если база этикетки
+   * пересчитывается) либо как на этикетке, когда база/масса порции неизвестны.
+   */
+  onApply: (macros: LabelNutritionApplyMacros) => void;
+  /** Начальный текст этикетки (например, из OCR или теста). */
+  initialText?: string;
+}
+
+export type LabelNutritionPanelProps = LabelScanProps | LabelNutritionImportProps;
+
+type LabelFieldKey = 'kcal' | 'protein' | 'fat' | 'carbs' | 'satFat' | 'sugar' | 'salt';
+
+const LABEL_ROWS: ReadonlyArray<{ key: LabelFieldKey; label: string; unit: string }> = [
+  { key: 'kcal', label: 'Калорийность', unit: 'ккал' },
+  { key: 'protein', label: 'Белки', unit: 'г' },
+  { key: 'fat', label: 'Жиры', unit: 'г' },
+  { key: 'carbs', label: 'Углеводы', unit: 'г' },
+  { key: 'satFat', label: 'Насыщенные жиры', unit: 'г' },
+  { key: 'sugar', label: 'Сахар', unit: 'г' },
+  { key: 'salt', label: 'Соль', unit: 'г' },
+];
+
+const CORE_LABEL_KEYS: readonly LabelFieldKey[] = ['kcal', 'protein', 'fat', 'carbs'];
+
+function roundTo1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function formatLabelValue(value: number | undefined, kcal: boolean): string {
+  if (value === undefined || !Number.isFinite(value)) return '—';
+  const rounded = kcal ? Math.round(value) : Math.round(value * 100) / 100;
+  return String(rounded);
+}
+
+function labelBasisNote(label: LabelNutrition): { note: string; per100g: boolean } {
+  if (label.basis === '100g') return { note: 'На 100 г', per100g: true };
+  if (label.basis === 'portion' && (label.portionGrams ?? 0) > 0) {
+    return { note: `На порцию ${label.portionGrams} г — пересчитано на 100 г`, per100g: true };
+  }
+  if (label.basis === 'portion') {
+    return { note: 'На порцию — масса порции не указана, значения как на этикетке', per100g: false };
+  }
+  return { note: 'База не указана — значения как на этикетке', per100g: false };
+}
+
+const labelPastePanelStyle: React.CSSProperties = {
+  padding: 12,
+  borderRadius: 14,
+  background: 'var(--card-bg)',
+  border: '1px solid var(--border)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+};
+
+const labelPasteTextareaStyle: React.CSSProperties = {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: '10px 12px',
+  borderRadius: 10,
+  background: 'var(--input-bg)',
+  border: '1px solid var(--input-border)',
+  color: 'var(--text)',
+  fontSize: 12,
+  lineHeight: 1.4,
+  resize: 'vertical',
+  minHeight: 76,
+  outline: 'none',
+};
+
+const LabelNutritionPastePanel: React.FC<LabelNutritionImportProps> = ({ onApply, initialText = '' }) => {
+  const [text, setText] = useState(initialText);
+  const parsed = useMemo(() => parseNutritionLabel(text), [text]);
+  const hasText = text.trim().length > 0;
+  const hasAnyValue = LABEL_ROWS.some((row) => parsed[row.key] !== undefined);
+  const scalable = canScaleLabelToGrams(parsed);
+  const canApply = hasAnyValue && (scalable || CORE_LABEL_KEYS.some((key) => parsed[key] !== undefined));
+  const basisInfo = labelBasisNote(parsed);
+
+  const displayValue = (key: LabelFieldKey): number | undefined => {
+    const rawValue = parsed[key];
+    if (rawValue === undefined) return undefined;
+    return basisInfo.per100g ? scaleLabelFieldToGrams(rawValue, parsed, 100) : rawValue;
+  };
+
+  const handleApply = (): void => {
+    if (!canApply) return;
+    if (scalable) {
+      onApply(scaleLabelToGrams(parsed, 100));
+      return;
+    }
+    onApply({
+      kcal: Math.round(parsed.kcal ?? 0),
+      protein: roundTo1(parsed.protein ?? 0),
+      fat: roundTo1(parsed.fat ?? 0),
+      carbs: roundTo1(parsed.carbs ?? 0),
+    });
+  };
+
+  return (
+    <div className="label-nut-panel" style={labelPastePanelStyle}>
+      <textarea
+        className="label-nut-input"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        aria-label="Текст этикетки Пищевая ценность"
+        placeholder={'Вставьте строки с этикетки:\nБелки 12 г\nЖиры 3,2 г\nУглеводы 14 г\nКалорийность 210 ккал'}
+        rows={4}
+        style={labelPasteTextareaStyle}
+      />
+
+      {hasText && !hasAnyValue && (
+        <div
+          role="alert"
+          className="label-nut-empty"
+          style={{
+            fontSize: 11,
+            lineHeight: 1.4,
+            color: 'var(--danger)',
+            background: 'var(--danger-dim)',
+            border: '1px solid var(--danger)',
+            borderRadius: 9,
+            padding: '8px 10px',
+          }}
+        >
+          Не удалось распознать пищевую ценность. Вставьте строки вида «Белки 12 г», «Жиры 3,2 г», «Углеводы 14 г»,
+          «Калорийность 210 ккал» или «Энергетическая ценность 880 кДж».
+        </div>
+      )}
+
+      {hasText && hasAnyValue && (
+        <div className="label-nut-preview" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="label-nut-basis" style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--text-muted)' }}>
+            {basisInfo.note}
+          </div>
+          <table
+            className="label-nut-table"
+            aria-label="Пищевая ценность"
+            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, color: 'var(--text)' }}
+          >
+            <caption
+              className="label-nut-caption"
+              style={{
+                captionSide: 'top',
+                textAlign: 'left',
+                fontSize: 12,
+                fontWeight: 800,
+                color: 'var(--text)',
+                paddingBottom: 4,
+              }}
+            >
+              Пищевая ценность
+            </caption>
+            <tbody>
+              {LABEL_ROWS.map((row) => {
+                const value = displayValue(row.key);
+                return (
+                  <tr key={row.key} className={`label-nut-row label-nut-row-${row.key}`}>
+                    <th
+                      scope="row"
+                      style={{
+                        textAlign: 'left',
+                        fontWeight: 600,
+                        padding: '6px 4px',
+                        borderBottom: '1px solid var(--border)',
+                        color: 'var(--text)',
+                      }}
+                    >
+                      {row.label}
+                    </th>
+                    <td
+                      className="label-nut-value"
+                      style={{
+                        textAlign: 'right',
+                        fontWeight: 700,
+                        padding: '6px 4px',
+                        borderBottom: '1px solid var(--border)',
+                        color: row.key === 'kcal' ? 'var(--accent)' : 'var(--text)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {formatLabelValue(value, row.key === 'kcal')}
+                      {value !== undefined ? ` ${row.unit}` : ''}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className="label-nut-apply"
+        onClick={handleApply}
+        disabled={!canApply}
+        style={{
+          minHeight: 44,
+          padding: '10px 12px',
+          borderRadius: 11,
+          border: '1px solid var(--accent)',
+          background: canApply ? 'var(--accent-dim)' : 'var(--input-bg)',
+          color: canApply ? 'var(--accent)' : 'var(--text-muted)',
+          fontSize: 12,
+          fontWeight: 800,
+          cursor: canApply ? 'pointer' : 'not-allowed',
+          opacity: canApply ? 1 : 0.6,
+        }}
+      >
+        Подставить КБЖУ
+      </button>
+
+      {hasAnyValue && (
+        <div className="label-nut-hint" style={{ fontSize: 10, lineHeight: 1.4, color: 'var(--text-muted)' }}>
+          {scalable
+            ? 'В КБЖУ рецепта подставятся значения на 100 г.'
+            : 'Масса для пересчёта не задана — подставятся значения как на этикетке.'}
+        </div>
+      )}
+    </div>
+  );
+};
+
+function isLabelImportProps(props: LabelNutritionPanelProps): props is LabelNutritionImportProps {
+  return 'onApply' in props;
+}
+
+/**
+ * Два режима в одном компоненте:
+ *  - OCR-сканирование упаковки (`open`, `loading`, `draft`, …) — прежний экран;
+ *  - вставка текста этикетки (`onApply`) — таблица «Пищевая ценность» и кнопка
+ *    «Подставить КБЖУ» (используется в форме создания рецепта).
+ */
+export const LabelNutritionPanel: React.FC<LabelNutritionPanelProps> = (props) => {
+  if (isLabelImportProps(props)) return <LabelNutritionPastePanel {...props} />;
+  return <LabelScanPanel {...props} />;
 };

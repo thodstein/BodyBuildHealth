@@ -1,19 +1,27 @@
 /**
  * OffPassportBadges.tsx — «паспорт продукта» из Open Food Facts (ODbL):
  * Nutri-Score (A–E), группа NOVA (1–4), nutrient_levels (жиры/насыщенные жиры/сахара/соль),
- * аллергены/следы/метки и состав.
+ * аллергены/следы/метки и состав, а также vegan/vegetarian/palm-oil-free, Eco-Score,
+ * добавки и персональные бейджи «Аллерген:/Следы:» и «Подходит вам».
  *
  * Показываем только то, что реально пришло из OFF (движок `openfoodfacts.engine`):
- * отсутствующие поля не выдумываем — блок просто не рисуется (или «нет данных» при showEmpty).
- * Это справочные данные упаковки и маркировки, не медицинская оценка и не диагноз.
+ * отсутствующие поля и 'unknown' не выдумываем — бейдж просто не рисуется
+ * (или «нет данных» при showEmpty). Это справочные данные упаковки и маркировки,
+ * не медицинская оценка и не диагноз.
  */
 import React from 'react';
 import {
+  parseAdditivesCount,
   parseNutriScore,
   parseNovaGroup,
   parseNutrientLevels,
+  parseOffAdditives,
+  parseOffEcoScoreValue,
+  parseOffTriState,
   type OffPassport,
 } from '../../../../engines/off-passport';
+import { allergenDisplayName, matchAllergens } from '../../../../engines/allergen-match';
+import { matchOffProduct } from '../../../../engines/off-match';
 
 /**
  * Цветовая кодировка Nutri-Score A–E: насыщенные оттенки (700-е), чтобы белая буква
@@ -75,13 +83,36 @@ const lineStyle: React.CSSProperties = {
   lineHeight: 1.45,
 };
 
+/** Тон бейджа — только токены темы, без новых сырых hex. */
+function toneChipStyle(tone: 'ok' | 'warn' | 'danger' | 'muted'): React.CSSProperties {
+  if (tone === 'danger') {
+    return { ...chipStyle, borderColor: 'var(--danger)', background: 'var(--danger-dim)' };
+  }
+  if (tone === 'warn') {
+    return { ...chipStyle, borderColor: 'var(--warning)', background: 'var(--warning-dim)' };
+  }
+  if (tone === 'ok') {
+    return { ...chipStyle, borderColor: 'var(--success)', background: 'var(--success-dim)' };
+  }
+  return { ...chipStyle, color: 'var(--text-muted)' };
+}
+
 export interface OffPassportBadgesProps {
   passport: OffPassport | null | undefined;
   /** Показать «Паспорт OFF: нет данных», когда OFF не отдал ни одного поля. */
   showEmpty?: boolean;
+  /** Мои аллергены (из профиля): добавляет бейджи «Аллерген:/Следы:» и «Подходит вам». */
+  myAllergens?: readonly string[];
+  /** Диетические предпочтения профиля (vegan/vegetarian/…): бейдж «Подходит вам». */
+  dietPrefs?: readonly string[];
 }
 
-export const OffPassportBadges: React.FC<OffPassportBadgesProps> = ({ passport, showEmpty = false }) => {
+export const OffPassportBadges: React.FC<OffPassportBadgesProps> = ({
+  passport,
+  showEmpty = false,
+  myAllergens,
+  dietPrefs,
+}) => {
   const p = passport;
   // Защитная валидация и здесь (компонент могут вызвать не только через offPassport()).
   const nutri = parseNutriScore(p?.nutriScore) ?? null;
@@ -90,12 +121,34 @@ export const OffPassportBadges: React.FC<OffPassportBadgesProps> = ({ passport, 
   const hasNutri = nutri != null;
   const hasNova = nova != null;
   const hasLevels = !!levels && LEVEL_KEYS.some(({ key }) => levels[key] != null);
-  const allergens = p?.allergens ?? [];
-  const traces = p?.traces ?? [];
-  const labels = p?.labels ?? [];
-  const ingredients = p?.ingredientsText ?? null;
+  const allergens = Array.isArray(p?.allergens)
+    ? (p?.allergens ?? []).filter((x): x is string => typeof x === 'string')
+    : [];
+  const traces = Array.isArray(p?.traces) ? (p?.traces ?? []).filter((x): x is string => typeof x === 'string') : [];
+  const labels = Array.isArray(p?.labels) ? (p?.labels ?? []).filter((x): x is string => typeof x === 'string') : [];
+  const ingredients = typeof p?.ingredientsText === 'string' && p.ingredientsText ? p.ingredientsText : null;
+
+  const vegan = parseOffTriState(p?.vegan);
+  const vegetarian = parseOffTriState(p?.vegetarian);
+  const palmOilFree = parseOffTriState(p?.palmOilFree);
+  const ecoScore = parseOffEcoScoreValue(p?.ecoScore);
+  const additives = parseOffAdditives(p?.additives);
+  const additivesCount = parseAdditivesCount(additives.count) ?? null;
+  const hasAdditives = additivesCount !== null || additives.tags.length > 0;
+
   const hasAny =
-    hasNutri || hasNova || hasLevels || allergens.length > 0 || traces.length > 0 || labels.length > 0 || !!ingredients;
+    hasNutri ||
+    hasNova ||
+    hasLevels ||
+    allergens.length > 0 ||
+    traces.length > 0 ||
+    labels.length > 0 ||
+    !!ingredients ||
+    vegan !== 'unknown' ||
+    vegetarian !== 'unknown' ||
+    palmOilFree !== 'unknown' ||
+    ecoScore !== 'unknown' ||
+    hasAdditives;
 
   if (!hasAny) {
     if (!showEmpty) return null;
@@ -112,6 +165,27 @@ export const OffPassportBadges: React.FC<OffPassportBadgesProps> = ({ passport, 
   const nutriColor = hasNutri ? NUTRI_COLOR[String(nutri)] : undefined;
   const novaTitle = nova != null ? `NOVA ${nova}: ${NOVA_NOTE[nova]}` : undefined;
 
+  // Персональные проверки — только когда переданы данные профиля.
+  const allergenInput = Array.isArray(myAllergens) ? myAllergens : null;
+  const allergenCheck = allergenInput && allergenInput.length > 0 ? matchAllergens(p, allergenInput) : null;
+  const hasAnyPref = (allergenInput?.length ?? 0) > 0 || (dietPrefs?.length ?? 0) > 0;
+  const offMatch =
+    (allergenInput !== null || dietPrefs !== undefined) && hasAnyPref
+      ? matchOffProduct(p, { allergens: allergenInput ?? [], dietPrefs: dietPrefs ?? [] })
+      : null;
+  const offMatchFail = offMatch?.reasons.find((r) => r.effect === 'fail');
+  const offMatchTitle = offMatch ? offMatch.reasons.map((r) => r.text).join(' · ') : undefined;
+
+  const additivesText =
+    additivesCount === 0 && additives.tags.length === 0
+      ? 'Без добавок'
+      : `Добавки: ${additivesCount ?? additives.tags.length}${
+          additives.tags.length > 0
+            ? ` · ${additives.tags.slice(0, 4).join(', ')}${additives.tags.length > 4 ? '…' : ''}`
+            : ''
+        }`;
+  const additivesTone: 'ok' | 'warn' = additivesCount === 0 && additives.tags.length === 0 ? 'ok' : 'warn';
+
   return (
     <div
       data-testid="off-passport"
@@ -121,6 +195,113 @@ export const OffPassportBadges: React.FC<OffPassportBadgesProps> = ({ passport, 
       aria-label="Паспорт продукта Open Food Facts"
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+        {allergenCheck?.status === 'match' && (
+          <span
+            data-off="allergen-match"
+            data-tone="danger"
+            data-matched={allergenCheck.matched.join(',')}
+            title={allergenCheck.reason}
+            aria-label={allergenCheck.reason}
+            style={toneChipStyle('danger')}
+          >
+            Аллерген: {allergenCheck.matched.map(allergenDisplayName).join(', ')}
+          </span>
+        )}
+        {allergenCheck?.status === 'maybe_traces' && (
+          <span
+            data-off="allergen-traces"
+            data-tone="warn"
+            data-matched={allergenCheck.matched.join(',')}
+            title={allergenCheck.reason}
+            aria-label={allergenCheck.reason}
+            style={toneChipStyle('warn')}
+          >
+            Следы: {allergenCheck.matched.map(allergenDisplayName).join(', ')}
+          </span>
+        )}
+        {offMatch && (
+          <span
+            data-off="off-match"
+            data-status={offMatch.status}
+            data-tone={offMatch.status === 'match' ? 'ok' : offMatch.status === 'no-match' ? 'danger' : 'muted'}
+            title={offMatchTitle}
+            aria-label={offMatchTitle}
+            style={{
+              ...toneChipStyle(
+                offMatch.status === 'match' ? 'ok' : offMatch.status === 'no-match' ? 'danger' : 'muted',
+              ),
+              whiteSpace: 'normal',
+              maxWidth: '100%',
+            }}
+          >
+            {offMatch.status === 'match'
+              ? 'Подходит вам'
+              : offMatch.status === 'no-match'
+                ? offMatchFail
+                  ? `Не подходит: ${offMatchFail.text}`
+                  : 'Не подходит вам'
+                : 'Недостаточно данных'}
+          </span>
+        )}
+        {vegan !== 'unknown' && (
+          <span
+            data-off="vegan"
+            data-value={vegan ? 'true' : 'false'}
+            data-tone={vegan ? 'ok' : 'warn'}
+            title="Метка ingredients_analysis_tags (Open Food Facts)"
+            style={toneChipStyle(vegan ? 'ok' : 'warn')}
+          >
+            {vegan ? 'Веган' : 'Не веган'}
+          </span>
+        )}
+        {vegetarian !== 'unknown' && (
+          <span
+            data-off="vegetarian"
+            data-value={vegetarian ? 'true' : 'false'}
+            data-tone={vegetarian ? 'ok' : 'warn'}
+            title="Метка ingredients_analysis_tags (Open Food Facts)"
+            style={toneChipStyle(vegetarian ? 'ok' : 'warn')}
+          >
+            {vegetarian ? 'Вегетарианское' : 'Не вегетарианское'}
+          </span>
+        )}
+        {palmOilFree !== 'unknown' && (
+          <span
+            data-off="palm-oil"
+            data-value={palmOilFree ? 'free' : 'contains'}
+            data-tone={palmOilFree ? 'ok' : 'warn'}
+            title="Метка ingredients_analysis_tags (Open Food Facts)"
+            style={toneChipStyle(palmOilFree ? 'ok' : 'warn')}
+          >
+            {palmOilFree ? 'Без пальмового масла' : 'Содержит пальмовое масло'}
+          </span>
+        )}
+        {ecoScore !== 'unknown' && (
+          <span
+            data-off="ecoscore"
+            data-grade={ecoScore}
+            title={`Eco-Score ${ecoScore.toUpperCase()} (Open Food Facts)`}
+            aria-label={`Eco-Score: ${ecoScore.toUpperCase()}`}
+            style={{ ...chipStyle, borderColor: NUTRI_COLOR[ecoScore] }}
+          >
+            Eco-Score {ecoScore.toUpperCase()}
+          </span>
+        )}
+        {hasAdditives && (
+          <span
+            data-off="additives"
+            data-count={additivesCount !== null ? String(additivesCount) : undefined}
+            data-tone={additivesTone}
+            title={
+              additives.tags.length > 0
+                ? `Добавки (Open Food Facts): ${additives.tags.join(', ')}`
+                : 'Добавки (Open Food Facts)'
+            }
+            style={toneChipStyle(additivesTone)}
+          >
+            {additivesText}
+          </span>
+        )}
         {hasNutri && (
           <span
             data-off="nutriscore"

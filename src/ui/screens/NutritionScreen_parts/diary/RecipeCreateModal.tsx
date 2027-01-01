@@ -11,6 +11,12 @@ import {
   type IngredientRowDraft,
 } from './IngredientRowsEditor';
 import { componentsFromIngredientLines } from './recipe-to-diary';
+import { LabelNutritionPanel } from './LabelNutritionPanel';
+import {
+  buildRecipeDraftFromSchema,
+  parseRecipeImport,
+  type SchemaRecipe,
+} from '../../../../engines/studios/recipe-import.engine';
 
 interface RecipeCreateModalProps {
   open: boolean;
@@ -78,6 +84,11 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
   const [carbs, setCarbs] = useState(0);
   const [tags, setTags] = useState('');
   const [error, setError] = useState('');
+  const [importText, setImportText] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importRecipe, setImportRecipe] = useState<SchemaRecipe | null>(null);
+  const [importTotalBasis, setImportTotalBasis] = useState(false);
+  const [importNotice, setImportNotice] = useState('');
 
   // Каждое открытие: либо чистая форма (с названием из поиска), либо
   // заполненная карточка существующего рецепта — состав уже с КБЖУ.
@@ -101,6 +112,11 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
       setCarbs(saved.carbs || 0);
       setTags((saved.tags || []).join(', '));
       setError('');
+      setImportText('');
+      setImportError('');
+      setImportRecipe(null);
+      setImportTotalBasis(false);
+      setImportNotice('');
       return;
     }
     setName(initialName || '');
@@ -115,6 +131,11 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
     setCarbs(0);
     setTags('');
     setError('');
+    setImportText('');
+    setImportError('');
+    setImportRecipe(null);
+    setImportTotalBasis(false);
+    setImportNotice('');
   }, [open, defaultMeal, initialName, initialRecipe]);
 
   useEffect(() => {
@@ -127,6 +148,57 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const importDraft = importRecipe
+    ? buildRecipeDraftFromSchema(importRecipe, undefined, importTotalBasis ? 'total' : 'serving')
+    : null;
+
+  const parseImport = () => {
+    const result = parseRecipeImport(importText);
+    if (!result.ok || !result.recipe) {
+      setImportRecipe(null);
+      setImportNotice('');
+      setImportError(result.errors.length > 0 ? result.errors.join(' ') : 'Не удалось разобрать рецепт');
+      return;
+    }
+    setImportRecipe(result.recipe);
+    setImportTotalBasis(false);
+    setImportError('');
+    setImportNotice('');
+  };
+
+  const applyImportDraft = () => {
+    if (!importDraft) return;
+    setName(importDraft.name);
+    if (importDraft.description) setDescription(importDraft.description);
+    if (importDraft.prepTimeMin > 0) setPrepTime(importDraft.prepTimeMin);
+    if (importDraft.ingredients.length > 0) {
+      setIngredientRows(
+        importDraft.ingredients.map((item) => ({
+          name: item.name,
+          grams: item.grams !== null ? String(item.grams) : '',
+          kcal: '',
+          protein: '',
+          fat: '',
+          carbs: '',
+        })),
+      );
+    }
+    if (importDraft.instructions.length > 0) setInstructions(importDraft.instructions.join('\n'));
+    if (importDraft.hasNutrition) {
+      setKcal(importDraft.kcal);
+      setProtein(importDraft.protein);
+      setFat(importDraft.fat);
+      setCarbs(importDraft.carbs);
+    }
+    if (importDraft.tags.length > 0) setTags(importDraft.tags.join(', '));
+    setError('');
+    setImportNotice(
+      importDraft.hasNutrition
+        ? 'Форма заполнена из JSON-LD — проверьте состав и нажмите «Сохранить рецепт».'
+        : 'Форма заполнена из JSON-LD; КБЖУ в источнике не указано — впишите его вручную или из этикетки.',
+    );
+  };
 
   const macro = (label: string, value: string, set: (v: number) => void) => (
     <input
@@ -292,6 +364,206 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
             />
           </div>
 
+          <div
+            className="recipe-import-block"
+            style={{
+              padding: 10,
+              borderRadius: 12,
+              border: '1px dashed var(--border)',
+              background: 'var(--card-bg)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={labelStyle}>Вставить из JSON-LD/HTML (schema.org)</div>
+            <textarea
+              value={importText}
+              onChange={(e) => {
+                setImportText(e.target.value);
+                setImportError('');
+                setImportNotice('');
+              }}
+              aria-label="JSON-LD или HTML рецепта"
+              placeholder="Вставьте JSON-LD, HTML страницы рецепта или JSON с @type Recipe"
+              rows={3}
+              className="recipe-import-input"
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '10px 12px',
+                borderRadius: 10,
+                background: 'var(--input-bg)',
+                border: '1px solid var(--input-border)',
+                color: 'var(--text)',
+                fontSize: 12,
+                lineHeight: 1.4,
+                resize: 'vertical',
+                minHeight: 64,
+                outline: 'none',
+              }}
+            />
+            <button
+              type="button"
+              onClick={parseImport}
+              aria-label="Разобрать рецепт из JSON-LD или HTML"
+              className="recipe-import-parse"
+              style={{
+                minHeight: 44,
+                padding: '8px 12px',
+                borderRadius: 10,
+                border: '1px solid var(--accent)',
+                background: 'var(--accent-dim)',
+                color: 'var(--accent)',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Разобрать
+            </button>
+            {importError && (
+              <div
+                role="alert"
+                className="recipe-import-error"
+                style={{
+                  fontSize: 11,
+                  lineHeight: 1.4,
+                  color: 'var(--danger)',
+                  background: 'var(--danger-dim)',
+                  border: '1px solid var(--danger)',
+                  borderRadius: 9,
+                  padding: '8px 10px',
+                }}
+              >
+                {importError}
+              </div>
+            )}
+            {importDraft && (
+              <div
+                className="recipe-import-preview"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  padding: 10,
+                  borderRadius: 10,
+                  background: 'var(--card-bg)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{importDraft.name}</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+                    {[
+                      importDraft.servings > 0 ? `Выход: ${importDraft.servings} порц.` : '',
+                      importDraft.prepTimeMin > 0 ? `Время: ${importDraft.prepTimeMin} мин` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Выход и время не указаны'}
+                  </div>
+                </div>
+                {importDraft.description && (
+                  <div style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--text-muted)' }}>
+                    {importDraft.description}
+                  </div>
+                )}
+                <div>
+                  <div style={labelStyle}>КБЖУ на порцию</div>
+                  {importDraft.hasNutrition ? (
+                    <>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
+                        {importDraft.kcal} ккал · Б {importDraft.protein} · Ж {importDraft.fat} · У {importDraft.carbs}
+                      </div>
+                      {importDraft.servings > 1 && (
+                        <button
+                          type="button"
+                          aria-pressed={importTotalBasis}
+                          onClick={() => setImportTotalBasis((value) => !value)}
+                          className="recipe-import-basis"
+                          style={{
+                            marginTop: 6,
+                            minHeight: 44,
+                            padding: '8px 12px',
+                            borderRadius: 10,
+                            border: '1px solid var(--border)',
+                            background: importTotalBasis ? 'var(--accent-dim)' : 'var(--input-bg)',
+                            color: importTotalBasis ? 'var(--accent)' : 'var(--text)',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {importTotalBasis
+                            ? `КБЖУ на всё блюдо (÷ ${importDraft.servings}) — нажмите, чтобы считать на порцию`
+                            : `КБЖУ в источнике на всё блюдо (÷ ${importDraft.servings})`}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                      КБЖУ в источнике не указано — поля КБЖУ не изменятся.
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <div style={labelStyle}>Ингредиенты из источника</div>
+                  <ul
+                    className="recipe-import-ingredients"
+                    style={{ margin: 0, paddingLeft: 18, fontSize: 11, lineHeight: 1.5, color: 'var(--text)' }}
+                  >
+                    {importDraft.ingredients.map((item, index) => (
+                      <li key={`${index}-${item.raw}`}>{item.raw}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <div style={labelStyle}>Шаги из источника</div>
+                  {importDraft.instructions.length > 0 ? (
+                    <ol
+                      className="recipe-import-steps"
+                      style={{ margin: 0, paddingLeft: 18, fontSize: 11, lineHeight: 1.5, color: 'var(--text)' }}
+                    >
+                      {importDraft.instructions.map((step, index) => (
+                        <li key={index}>{step}</li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Шаги не указаны</div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={applyImportDraft}
+                  aria-label="Заполнить форму из импорта"
+                  className="recipe-import-apply"
+                  style={{
+                    minHeight: 44,
+                    padding: '10px 12px',
+                    borderRadius: 11,
+                    border: '1px solid var(--accent)',
+                    background: 'var(--accent-dim)',
+                    color: 'var(--accent)',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Заполнить форму
+                </button>
+              </div>
+            )}
+            {importNotice && (
+              <div
+                role="status"
+                className="recipe-import-notice"
+                style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--accent)' }}
+              >
+                {importNotice}
+              </div>
+            )}
+          </div>
+
           <div>
             <div style={labelStyle}>Приём</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -328,6 +600,23 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
                 <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>мин</span>
               </div>
             </div>
+          </div>
+
+          <div>
+            <div style={labelStyle}>КБЖУ из этикетки</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 6, lineHeight: 1.4 }}>
+              Вставьте текст «Пищевая ценность» с упаковки — таблица пересчитает значения на 100 г и подставит их в поля
+              КБЖУ.
+            </div>
+            <LabelNutritionPanel
+              onApply={(macros) => {
+                setKcal(macros.kcal);
+                setProtein(macros.protein);
+                setFat(macros.fat);
+                setCarbs(macros.carbs);
+                setError('');
+              }}
+            />
           </div>
 
           <div>

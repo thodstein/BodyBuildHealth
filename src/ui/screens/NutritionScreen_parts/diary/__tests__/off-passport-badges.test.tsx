@@ -126,4 +126,159 @@ describe('OffPassportBadges — паспорт продукта Open Food Facts'
     const { container } = render(<OffPassportBadges passport={bad} />);
     expect(container.querySelector('[data-testid="off-passport"]')).toBeNull();
   });
+
+  it('vegan/vegetarian/palm-oil-free, Eco-Score и добавки рисуются из новых полей', () => {
+    const rich: OffPassport = {
+      ...empty,
+      vegan: true,
+      vegetarian: true,
+      palmOilFree: false,
+      ecoScore: 'c',
+      additives: { count: 2, tags: ['e330', 'e322'] },
+    };
+    const { container } = render(<OffPassportBadges passport={rich} />);
+    const root = container.querySelector('[data-testid="off-passport"]') as HTMLElement;
+    expect(root.getAttribute('data-off-passport')).toBe('true');
+
+    const vegan = root.querySelector('[data-off="vegan"]') as HTMLElement;
+    expect(vegan.getAttribute('data-value')).toBe('true');
+    expect(vegan.textContent).toContain('Веган');
+
+    const vegetarian = root.querySelector('[data-off="vegetarian"]') as HTMLElement;
+    expect(vegetarian.getAttribute('data-value')).toBe('true');
+    expect(vegetarian.textContent).toContain('Вегетарианское');
+
+    const palm = root.querySelector('[data-off="palm-oil"]') as HTMLElement;
+    expect(palm.getAttribute('data-value')).toBe('contains');
+    expect(palm.textContent).toContain('Содержит пальмовое масло');
+
+    const eco = root.querySelector('[data-off="ecoscore"]') as HTMLElement;
+    expect(eco.getAttribute('data-grade')).toBe('c');
+    expect(eco.textContent).toContain('Eco-Score C');
+
+    const additives = root.querySelector('[data-off="additives"]') as HTMLElement;
+    expect(additives.getAttribute('data-count')).toBe('2');
+    expect(additives.textContent).toContain('Добавки: 2');
+    expect(additives.textContent).toContain('e330');
+    expect(additives.textContent).toContain('e322');
+  });
+
+  it('vegan=false / palmOilFree=true / additives=0 → бейджи «Не веган», «Без пальмового масла», «Без добавок»', () => {
+    const p: OffPassport = {
+      ...empty,
+      vegan: false,
+      palmOilFree: true,
+      additives: { count: 0, tags: [] },
+    };
+    const { container } = render(<OffPassportBadges passport={p} />);
+    expect((container.querySelector('[data-off="vegan"]') as HTMLElement).textContent).toContain('Не веган');
+    expect((container.querySelector('[data-off="palm-oil"]') as HTMLElement).textContent).toContain(
+      'Без пальмового масла',
+    );
+    expect((container.querySelector('[data-off="additives"]') as HTMLElement).textContent).toContain('Без добавок');
+  });
+
+  it('unknown и мусор в новых полях → бейджи не рисуются и пустой блок скрыт', () => {
+    const unknownOnly: OffPassport = {
+      ...empty,
+      vegan: 'unknown',
+      vegetarian: 'unknown',
+      palmOilFree: 'unknown',
+      ecoScore: 'unknown',
+      additives: { count: null, tags: [] },
+    };
+    const { container: c1 } = render(<OffPassportBadges passport={unknownOnly} />);
+    expect(c1.querySelector('[data-testid="off-passport"]')).toBeNull();
+    cleanup();
+
+    const garbage = {
+      ...empty,
+      vegan: 'maybe' as unknown as OffPassport['vegan'],
+      vegetarian: 123 as unknown as OffPassport['vegetarian'],
+      palmOilFree: null as unknown as OffPassport['palmOilFree'],
+      ecoScore: 'z' as unknown as OffPassport['ecoScore'],
+      additives: { count: 'x', tags: [1, '', 'en:'] } as unknown as OffPassport['additives'],
+    };
+    const { container: c2 } = render(<OffPassportBadges passport={garbage} />);
+    expect(c2.querySelector('[data-testid="off-passport"]')).toBeNull();
+  });
+
+  it('мои аллергены: «Аллерген: …» (danger) и «Следы: …» (warn); unknown не рисуется', () => {
+    const withAllergens: OffPassport = {
+      ...empty,
+      allergens: ['milk', 'gluten'],
+      traces: ['nuts'],
+      labels: ['organic'],
+    };
+
+    const { container: c1 } = render(<OffPassportBadges passport={withAllergens} myAllergens={['молоко']} />);
+    const matchChip = c1.querySelector('[data-off="allergen-match"]') as HTMLElement;
+    expect(matchChip).toBeTruthy();
+    expect(matchChip.getAttribute('data-tone')).toBe('danger');
+    expect(matchChip.getAttribute('data-matched')).toBe('milk');
+    expect(matchChip.textContent).toContain('Аллерген: молоко');
+    expect(matchChip.getAttribute('title')).toContain('упаковк');
+    expect(c1.querySelector('[data-off="allergen-traces"]')).toBeNull();
+    cleanup();
+
+    const { container: c2 } = render(<OffPassportBadges passport={withAllergens} myAllergens={['орехи']} />);
+    const traceChip = c2.querySelector('[data-off="allergen-traces"]') as HTMLElement;
+    expect(traceChip).toBeTruthy();
+    expect(traceChip.getAttribute('data-tone')).toBe('warn');
+    expect(traceChip.textContent).toContain('Следы: орехи');
+    expect(c2.querySelector('[data-off="allergen-match"]')).toBeNull();
+    cleanup();
+
+    const { container: c3 } = render(<OffPassportBadges passport={withAllergens} myAllergens={['соя']} />);
+    expect(c3.querySelector('[data-off="allergen-match"]')).toBeNull();
+    expect(c3.querySelector('[data-off="allergen-traces"]')).toBeNull();
+    cleanup();
+
+    const noTags: OffPassport = { ...empty, allergens: ['', 'unknown', '123'], labels: ['organic'], traces: [] };
+    const { container: c4 } = render(<OffPassportBadges passport={noTags} myAllergens={['молоко']} />);
+    expect(c4.querySelector('[data-off="allergen-match"]')).toBeNull();
+    expect(c4.querySelector('[data-off="allergen-traces"]')).toBeNull();
+    cleanup();
+
+    const { container: c5 } = render(<OffPassportBadges passport={withAllergens} myAllergens={[]} />);
+    expect(c5.querySelector('[data-off="allergen-match"]')).toBeNull();
+    expect(c5.querySelector('[data-off="off-match"]')).toBeNull();
+  });
+
+  it('«подходит мне»: match / no-match / unknown и скрытие без предпочтений', () => {
+    const milkPassport: OffPassport = { ...empty, allergens: ['milk'], labels: ['organic'] };
+
+    const { container: c1 } = render(<OffPassportBadges passport={milkPassport} myAllergens={['молоко']} />);
+    const noMatch = c1.querySelector('[data-off="off-match"]') as HTMLElement;
+    expect(noMatch.getAttribute('data-status')).toBe('no-match');
+    expect(noMatch.getAttribute('data-tone')).toBe('danger');
+    expect(noMatch.textContent).toContain('Не подходит');
+    expect(noMatch.textContent).toContain('молоко');
+    expect(noMatch.getAttribute('title')).toContain('Содержит ваш аллерген');
+    cleanup();
+
+    const { container: c2 } = render(<OffPassportBadges passport={milkPassport} myAllergens={['соя']} />);
+    const match = c2.querySelector('[data-off="off-match"]') as HTMLElement;
+    expect(match.getAttribute('data-status')).toBe('match');
+    expect(match.getAttribute('data-tone')).toBe('ok');
+    expect(match.textContent).toContain('Подходит вам');
+    cleanup();
+
+    const soyPassport: OffPassport = { ...empty, allergens: ['soy'], labels: ['organic'] };
+    const { container: c3 } = render(
+      <OffPassportBadges passport={soyPassport} myAllergens={['молоко']} dietPrefs={['vegan']} />,
+    );
+    const unknown = c3.querySelector('[data-off="off-match"]') as HTMLElement;
+    expect(unknown.getAttribute('data-status')).toBe('unknown');
+    expect(unknown.getAttribute('data-tone')).toBe('muted');
+    expect(unknown.textContent).toContain('Недостаточно данных');
+    cleanup();
+
+    const { container: c4 } = render(<OffPassportBadges passport={milkPassport} />);
+    expect(c4.querySelector('[data-off="off-match"]')).toBeNull();
+    cleanup();
+
+    const { container: c5 } = render(<OffPassportBadges passport={milkPassport} myAllergens={[]} dietPrefs={[]} />);
+    expect(c5.querySelector('[data-off="off-match"]')).toBeNull();
+  });
 });

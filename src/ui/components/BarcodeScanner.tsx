@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { searchByName, saveToCache, type OFFProduct } from '../../engines/openfoodfacts.engine';
 import { offPassport } from '../../engines/off-passport';
+import { readOffUserPreferences } from '../../engines/off-match';
 import { OffPassportBadges } from '../screens/NutritionScreen_parts/diary/OffPassportBadges';
 import { saveSharedBarcode } from '../../engines/food-barcode-catalog.engine';
 import {
@@ -414,6 +415,8 @@ export const BarcodeScanner: React.FC<Props> = ({
   const [mode, setMode] = useState<'scan' | 'manual' | 'search'>(() =>
     isCapacitorNative() || (isDesktopApp() && hasLiveCameraSupport()) ? 'scan' : 'manual',
   );
+  /** Профиль (аллергены + диета) для персональных бейджей паспорта OFF — только чтение. */
+  const [offUserPrefs] = useState(() => readOffUserPreferences());
   const [barcode, setBarcode] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -1000,7 +1003,11 @@ export const BarcodeScanner: React.FC<Props> = ({
                 {Math.round((found.hit.product.fat || 0) * 10) / 10} • У{' '}
                 {Math.round((found.hit.product.carbs || 0) * 10) / 10} / 100 г
               </div>
-              <OffPassportBadges passport={offPassport(found.hit.product)} />
+              <OffPassportBadges
+                passport={offPassport(found.hit.product)}
+                myAllergens={offUserPrefs.allergens}
+                dietPrefs={offUserPrefs.dietPrefs}
+              />
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
@@ -1432,7 +1439,11 @@ export const BarcodeScanner: React.FC<Props> = ({
                 : undefined
             }
           />
-          <OffPassportBadges passport={offPassport(found.hit.product)} />
+          <OffPassportBadges
+            passport={offPassport(found.hit.product)}
+            myAllergens={offUserPrefs.allergens}
+            dietPrefs={offUserPrefs.dietPrefs}
+          />
         </>
       )}
       {error && (

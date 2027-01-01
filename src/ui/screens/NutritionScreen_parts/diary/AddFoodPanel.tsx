@@ -19,6 +19,8 @@ import {
   searchByName as searchOFF,
 } from '../../../../engines/openfoodfacts.engine';
 import { offPassport, type OffPassport } from '../../../../engines/off-passport';
+import { runSavedOffAllergenSync } from '../../../../engines/allergen-match';
+import { readOffUserPreferences } from '../../../../engines/off-match';
 import { OffPassportBadges } from './OffPassportBadges';
 import { searchSharedCatalogByName } from '../../../../engines/food-barcode-catalog.engine';
 import {
@@ -247,6 +249,21 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   // Свои продукты (в т.ч. распознанные с упаковки) ищем в той же строке, что
   // и FOOD_DB: иначе сохранённый продукт есть в базе, но найти его нельзя.
   const customFoods = useCustomFoods();
+  /** Аллергены + диет-предпочтения профиля для персональных бейджей OFF — только чтение. */
+  const offUserPrefs = useMemo(() => readOffUserPreferences(), []);
+  const [allergenSyncNote, setAllergenSyncNote] = useState('');
+  const handleOffAllergenSync = () => {
+    try {
+      const summary = runSavedOffAllergenSync(offUserPrefs.allergens);
+      setAllergenSyncNote(
+        summary.total === 0
+          ? 'Сохранённых OFF-продуктов пока нет — отсканируйте или найдите продукт, чтобы он попал в кэш.'
+          : `Сверено сохранённых OFF: ${summary.total}. Совпадений: ${summary.matched}, следов: ${summary.maybeTraces}, чисто: ${summary.clear}, без данных: ${summary.unknown}.`,
+      );
+    } catch {
+      setAllergenSyncNote('Не удалось сверить аллергены: локальное хранилище недоступно.');
+    }
+  };
   // Голосовой ввод в OCR-текст: единый вход note-speech (нативный HeSpeech в APK,
   // web SpeechRecognition вне его). Промежуточные гипотезы показываем строкой
   // «Слышу: …» (в поле не пишем), финальные — нормализуем числа/единицы под
@@ -2310,7 +2327,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                           barcodeFound.product.fat,
                           barcodeFound.product.carbs,
                         )}
-                        <OffPassportBadges passport={barcodeFound.passport ?? null} />
+                        <OffPassportBadges
+                          passport={barcodeFound.passport ?? null}
+                          myAllergens={offUserPrefs.allergens}
+                          dietPrefs={offUserPrefs.dietPrefs}
+                        />
                       </div>
                       {favButton(barcodeFound.product)}
                     </>
@@ -2320,7 +2341,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       <div style={{ ...metaStyle, color: 'rgba(251,191,36,0.9)' }}>
                         штрихкод {barcodeQuery} • найден, но без КБЖУ
                       </div>
-                      <OffPassportBadges passport={barcodeFound.passport ?? null} />
+                      <OffPassportBadges
+                        passport={barcodeFound.passport ?? null}
+                        myAllergens={offUserPrefs.allergens}
+                        dietPrefs={offUserPrefs.dietPrefs}
+                      />
                     </div>
                   ) : !barcodeLengthOk ? (
                     <span className="nd-barcode-hint" style={{ fontSize: 11, color: 'rgba(251,191,36,0.9)' }}>
@@ -2422,6 +2447,47 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   >
                     ＋ Создать свою еду (штрихкод сохранится)
                   </button>
+                )}
+                {!barcodeLoading && (
+                  <div
+                    style={{
+                      marginTop: 8,
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={handleOffAllergenSync}
+                      className="nd-off-allergen-sync"
+                      aria-label="Сверить аллергены сохранённых продуктов Open Food Facts"
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 10,
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface-2, rgba(255,255,255,0.05))',
+                        color: 'var(--text-primary)',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        minHeight: 44,
+                      }}
+                    >
+                      Сверить аллергены сохранённых OFF
+                    </button>
+                    {allergenSyncNote && (
+                      <span
+                        role="status"
+                        aria-live="polite"
+                        className="nd-off-allergen-sync-note"
+                        style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.35 }}
+                      >
+                        {allergenSyncNote}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             )}

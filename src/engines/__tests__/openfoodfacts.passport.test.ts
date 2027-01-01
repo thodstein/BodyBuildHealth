@@ -139,6 +139,52 @@ describe('OFF паспорт: normalizeProduct', () => {
       expect('ingredientsText' in product).toBe(false);
     }
   });
+
+  it('ingredients_analysis_tags: строка/массив → теги без en:; пустое не задано', () => {
+    const fromString = normalizeProduct(
+      basePayload({ ingredients_analysis_tags: 'en:vegan,en:vegetarian,en:palm-oil-free,en:vegan' }),
+    )!;
+    expect(fromString.ingredientsAnalysisTags).toEqual(['vegan', 'vegetarian', 'palm-oil-free']);
+
+    const fromArray = normalizeProduct(
+      basePayload({ ingredients_analysis_tags: ['en:non-vegan', 'en:non-vegetarian,en:palm-oil'] }),
+    )!;
+    expect(fromArray.ingredientsAnalysisTags).toEqual(['non-vegan', 'non-vegetarian', 'palm-oil']);
+
+    const bare = normalizeProduct(basePayload({ ingredients_analysis_tags: '' }))!;
+    expect('ingredientsAnalysisTags' in bare).toBe(false);
+  });
+
+  it('additives_tags / additives_n: строка/массив/число и мусор', () => {
+    const product = normalizeProduct(
+      basePayload({
+        additives_tags: 'en:e330,en:e322,en:e330',
+        additives_n: '2',
+        ecoscore_grade: 'B',
+      }),
+    )!;
+    expect(product.additivesTags).toEqual(['e330', 'e322']);
+    expect(product.additivesN).toBe(2);
+    expect(product.ecoscoreGrade).toBe('b');
+
+    const fromArray = normalizeProduct(
+      basePayload({ additives_tags: ['en:e100', 'en:e200,en:e100'], additives_n: 0, ecoscore_grade: ' a ' }),
+    )!;
+    expect(fromArray.additivesTags).toEqual(['e100', 'e200']);
+    expect(fromArray.additivesN).toBe(0);
+    expect(fromArray.ecoscoreGrade).toBe('a');
+
+    const garbage = normalizeProduct(
+      basePayload({ additives_tags: 42, additives_n: 'много', ecoscore_grade: 'unknown' }),
+    )!;
+    expect('additivesTags' in garbage).toBe(false);
+    expect('additivesN' in garbage).toBe(false);
+    expect('ecoscoreGrade' in garbage).toBe(false);
+
+    const negative = normalizeProduct(basePayload({ additives_n: -1, ecoscore_grade: 'f' }))!;
+    expect('additivesN' in negative).toBe(false);
+    expect('ecoscoreGrade' in negative).toBe(false);
+  });
 });
 
 describe('OFF паспорт: offPassport', () => {
@@ -166,7 +212,44 @@ describe('OFF паспорт: offPassport', () => {
       traces: ['nuts'],
       labels: ['organic'],
       ingredientsText: 'овсяные хлопья, вода',
+      vegan: 'unknown',
+      vegetarian: 'unknown',
+      palmOilFree: 'unknown',
+      ecoScore: 'unknown',
+      additives: { count: null, tags: [] },
     });
+  });
+
+  it('новые поля: vegan/vegetarian/palmOilFree, ecoScore, additives из тегов', () => {
+    const product = {
+      ingredientsAnalysisTags: ['en:vegan', 'en:vegetarian', 'en:palm-oil-free'],
+      ecoscoreGrade: 'b' as const,
+      additivesTags: ['en:e330', 'en:e322'],
+      additivesN: 2,
+    };
+    const passport = offPassport(product);
+    expect(passport.vegan).toBe(true);
+    expect(passport.vegetarian).toBe(true);
+    expect(passport.palmOilFree).toBe(true);
+    expect(passport.ecoScore).toBe('b');
+    expect(passport.additives).toEqual({ count: 2, tags: ['e330', 'e322'] });
+
+    const negative = offPassport({
+      ingredientsAnalysisTags: ['en:non-vegan', 'en:non-vegetarian', 'en:palm-oil'],
+    });
+    expect(negative.vegan).toBe(false);
+    expect(negative.vegetarian).toBe(false);
+    expect(negative.palmOilFree).toBe(false);
+
+    // Противоречивые/мусорные теги → unknown, а не ложное «да/нет».
+    const conflicting = offPassport({
+      ingredientsAnalysisTags: ['en:vegan', 'en:non-vegan', 'en:maybe-vegetarian', 'en:may-contain-palm-oil', 'мусор'],
+    });
+    expect(conflicting.vegan).toBe('unknown');
+    expect(conflicting.vegetarian).toBe('unknown');
+    expect(conflicting.palmOilFree).toBe('unknown');
+    expect(offPassport({ ingredientsAnalysisTags: ['en:'], ecoscoreGrade: 'z' as any }).ecoScore).toBe('unknown');
+    expect(offPassport({ additivesN: -3, additivesTags: ['en:'] }).additives).toEqual({ count: null, tags: [] });
   });
 
   it('null / undefined / пустой объект → null и []', () => {
@@ -178,6 +261,11 @@ describe('OFF паспорт: offPassport', () => {
       traces: [],
       labels: [],
       ingredientsText: null,
+      vegan: 'unknown',
+      vegetarian: 'unknown',
+      palmOilFree: 'unknown',
+      ecoScore: 'unknown',
+      additives: { count: null, tags: [] },
     };
     expect(offPassport(null)).toEqual(emptyPassport);
     expect(offPassport(undefined)).toEqual(emptyPassport);
@@ -193,6 +281,10 @@ describe('OFF паспорт: offPassport', () => {
       traces: { a: 1 },
       labels: [1, null, {}, 'en:'],
       ingredientsText: ['не строка'],
+      ingredientsAnalysisTags: 42,
+      ecoscoreGrade: 7,
+      additivesTags: { a: 1 },
+      additivesN: 'abc',
     };
     expect(offPassport(garbage as any)).toEqual({
       nutriScore: null,
@@ -202,10 +294,16 @@ describe('OFF паспорт: offPassport', () => {
       traces: [],
       labels: [],
       ingredientsText: null,
+      vegan: 'unknown',
+      vegetarian: 'unknown',
+      palmOilFree: 'unknown',
+      ecoScore: 'unknown',
+      additives: { count: null, tags: [] },
     });
     // На «не объекте» на верхнем уровне тоже не падаем.
     expect(offPassport(42 as any).allergens).toEqual([]);
     expect(offPassport('product' as any).ingredientsText).toBeNull();
+    expect(offPassport('product' as any).vegan).toBe('unknown');
   });
 
   it('валидирует novaGroup 1..4, nutriScore a..e и уровни nutrientLevels', () => {
@@ -296,6 +394,11 @@ describe('OFF паспорт: запрос v2-продукта', () => {
       traces: ['nuts'],
       labels: ['organic'],
       ingredientsText: 'овсяные хлопья',
+      vegan: 'unknown',
+      vegetarian: 'unknown',
+      palmOilFree: 'unknown',
+      ecoScore: 'unknown',
+      additives: { count: null, tags: [] },
     });
 
     const url = fetchMock.mock.calls
@@ -311,6 +414,10 @@ describe('OFF паспорт: запрос v2-продукта', () => {
       'traces',
       'labels',
       'ingredients_text',
+      'ingredients_analysis_tags',
+      'additives_tags',
+      'additives_n',
+      'ecoscore_grade',
     ]) {
       expect(fields).toContain(field);
     }
