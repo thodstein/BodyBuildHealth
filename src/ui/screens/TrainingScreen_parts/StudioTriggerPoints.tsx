@@ -20,26 +20,40 @@ import { TpExercisesPanel } from './StudioTriggerPointsExercises';
 import { TpGuidesPanel } from './StudioTriggerPointsGuides';
 import { TpStudiesPanel } from './StudioTriggerPointsStudies';
 import { TpDiaryPanel } from './StudioTriggerPointsDiary';
+import { StudioJointsDashboard, type JointsExtraSection } from './StudioJointsDashboard';
 import './StudioTriggerPoints.css';
 
 const StudioTriggerPoints3D = React.lazy(() => import('./StudioTriggerPoints3D'));
+const TP_ONBOARDING_KEY = 'he_tp_onboarding_v1';
 
 export type TpTabId = 'map' | 'muscles' | 'check' | 'exercises' | 'guides' | 'studies' | 'diary';
 
 export interface StudioTriggerPointsProps {
   /** Переход во внешнюю студию/инструмент (Диагностика, Биомеханика, Упражнение). */
   onOpenStudio?: (tab: string) => void;
+  /** Переход в другой раздел студии «Суставы» (например, «Движение» из дашборда). */
+  onOpenJointsSection?: (section: 'joints' | 'trigger_points' | 'movement') => void;
 }
 
-export const StudioTriggerPoints: React.FC<StudioTriggerPointsProps> = ({ onOpenStudio }) => {
+function readOnboardingSeen(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(TP_ONBOARDING_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export const StudioTriggerPoints: React.FC<StudioTriggerPointsProps> = ({ onOpenStudio, onOpenJointsSection }) => {
   const { t } = useTpI18n();
   const data = useTpData();
   const [tab, setTab] = useState<TpTabId>('map');
+  const [showDash, setShowDash] = useState(false);
+  const [onboardingSeen, setOnboardingSeen] = useState<boolean>(() => readOnboardingSeen());
   const [muscleId, setMuscleId] = useState<string | null>(null);
   const [studySlug, setStudySlug] = useState<string | null>(null);
   const [studyMuscleFilter, setStudyMuscleFilter] = useState<string | null>(null);
   const [guideSlug, setGuideSlug] = useState<string | null>(null);
-  const [exerciseFilter, setExerciseFilter] = useState<{ muscleId?: string; query?: string }>({});
+  const [exerciseFilter, setExerciseFilter] = useState<{ muscleId?: string; query?: string; openSlug?: string }>({});
   const [diaryPrefill, setDiaryPrefill] = useState<BodyPainRegionId[] | undefined>(undefined);
   const [show3d, setShow3d] = useState(false);
   const [highlight3d, setHighlight3d] = useState<string | null>(null);
@@ -83,6 +97,47 @@ export const StudioTriggerPoints: React.FC<StudioTriggerPointsProps> = ({ onOpen
     setTab('diary');
   }, []);
 
+  const openFromSection = useCallback(
+    (section: JointsExtraSection, target?: string) => {
+      if (section === 'movement') {
+        if (onOpenJointsSection) onOpenJointsSection('movement');
+        else onOpenStudio?.('joints_studio');
+        return;
+      }
+      if (section === 'muscles') {
+        if (target) setMuscleId(target);
+        setTab('muscles');
+        return;
+      }
+      if (section === 'guides') {
+        if (target) setGuideSlug(target);
+        setTab('guides');
+        return;
+      }
+      if (section === 'studies') {
+        if (target) setStudySlug(target);
+        setTab('studies');
+        return;
+      }
+      if (section === 'exercises') {
+        if (target) setExerciseFilter({ openSlug: target });
+        setTab('exercises');
+        return;
+      }
+      setTab(section);
+    },
+    [onOpenJointsSection, onOpenStudio],
+  );
+
+  const dismissOnboarding = useCallback(() => {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(TP_ONBOARDING_KEY, '1');
+    } catch {
+      /* приватный режим */
+    }
+    setOnboardingSeen(true);
+  }, []);
+
   const counts = useMemo(() => {
     const c = data.meta?.counts || {};
     return {
@@ -113,6 +168,60 @@ export const StudioTriggerPoints: React.FC<StudioTriggerPointsProps> = ({ onOpen
           'Reference only, not a diagnosis: content is sourced from MyofascialPain.com with attribution; with red flags (weakness, numbness, bowel/bladder changes, pain after trauma) see a doctor.',
         )}
       </Note>
+
+      <div className="tp-actions tp-actions-wrap">
+        <button type="button" className="tp-btn" data-tp-open-dashboard="1" onClick={() => setShowDash((v) => !v)}>
+          {showDash
+            ? t('Свернуть дашборд студии', 'Collapse studio dashboard')
+            : t('Дашборд студии и поиск (⌘K)', 'Studio dashboard & search (⌘K)')}
+        </button>
+      </div>
+
+      {!onboardingSeen ? (
+        <div className="tp-onboarding" data-tp-onboarding="1">
+          <p className="tp-sec-title">{t('Как пользоваться разделом (3 шага)', 'How to use this section (3 steps)')}</p>
+          <ol className="tp-block-steps">
+            <li>
+              {t(
+                '«Где болит» — выберите область или найдите фразу, чтобы увидеть мышцы-кандидатов.',
+                '“Where it hurts” — pick an area or search a phrase to see candidate muscles.',
+              )}
+            </li>
+            <li>
+              {t(
+                '«Проверка» — 4 шага: области → ощущения → вопросы безопасности → результат; при красном флаге — стоп-экран.',
+                '“Check” — 4 steps: areas → feelings → safety questions → result; a red flag stops the check.',
+              )}
+            </li>
+            <li>
+              {t(
+                'Дневник помогает отслеживать динамику; всё справочно, не диагноз — обсудите с врачом или тренером.',
+                'The diary tracks progress; everything is reference only, not a diagnosis — discuss with a doctor or trainer.',
+              )}
+            </li>
+          </ol>
+          <div className="tp-actions">
+            <button type="button" className="tp-btn" onClick={dismissOnboarding}>
+              {t('Понятно, больше не показывать', 'Got it, do not show again')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {showDash && !data.loading ? (
+        <StudioJointsDashboard
+          counts={data.meta?.counts}
+          searchData={{
+            muscles: data.muscles,
+            locator: data.locator,
+            studies: data.studies,
+            exercises: data.exercises,
+            guides: data.guides,
+          }}
+          onOpenSection={openFromSection}
+          onClose={() => setShowDash(false)}
+        />
+      ) : null}
 
       <div className="tp-counters" role="group" aria-label={t('Счётчики раздела', 'Section counters')}>
         <span className="tp-counter" data-tp-counter="areas">

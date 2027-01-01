@@ -15,6 +15,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WebGLRenderer } from 'three';
 import { useTpI18n } from './trigger-points-i18n';
+import {
+  TP_3D_MARKERS_NOTE_EN,
+  TP_3D_MARKERS_NOTE_RU,
+  canShowTriggerPointMarkers,
+} from '../../../engines/studios/trigger-point-3d-markers';
 
 export interface Msk3dFile {
   uri: string;
@@ -716,6 +721,11 @@ export const StudioTriggerPoints3D: React.FC<StudioTriggerPoints3DProps> = ({ hi
           '8 regions × 7 layers; click a structure for its name and Latin; highlighting follows your muscle (name matching, no invented coordinates).',
         )}
       </p>
+      {!canShowTriggerPointMarkers() ? (
+        <p className="tp-3d-note" data-tp-3d-markers="off">
+          {t(TP_3D_MARKERS_NOTE_RU, TP_3D_MARKERS_NOTE_EN)}
+        </p>
+      ) : null}
 
       <div className="tp-chiprow" role="group" aria-label={t('Регион 3D-атласа', '3D atlas region')}>
         {catalog.regions.map((r) => (

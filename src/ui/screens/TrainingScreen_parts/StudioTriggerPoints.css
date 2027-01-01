@@ -1205,6 +1205,19 @@
   margin-top: 8px;
 }
 
+/* ── Онбординг раздела (JT W13, SX-19) ─────────────────────────────────── */
+
+.tp-onboarding {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ts-signal);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+}
+
 /* ── 3D-атлас myPhysione (JT W8) ──────────────────────────────────────── */
 
 .tp-3d {

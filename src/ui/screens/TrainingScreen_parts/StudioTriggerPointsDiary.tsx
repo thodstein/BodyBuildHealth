@@ -31,6 +31,7 @@ import {
 import { saveJointSymptomEntry } from '../../../engines/studios/joint-symptom-log.engine';
 import { BarChart, EmptyState, Field, Note, StatusTag, Stepper, Worksheet } from './StudioKit';
 import { useTpI18n } from './trigger-points-i18n';
+import { appendDictatedText, isVoiceInputSupported, startVoiceDictation } from '../../../engines/studios/joints-voice';
 
 export interface TpDiaryPanelProps {
   musclesById: Map<string, TriggerMuscleDef>;
@@ -73,6 +74,18 @@ export const TpDiaryPanel: React.FC<TpDiaryPanelProps> = ({ musclesById, initial
   const [errors, setErrors] = useState<string[]>([]);
   const [status, setStatus] = useState('');
   const [jointStatus, setJointStatus] = useState('');
+  const [voiceSupported] = useState<boolean>(() => isVoiceInputSupported());
+  const [voiceStatus, setVoiceStatus] = useState('');
+
+  const dictate = () => {
+    setVoiceStatus(t('Слушаю…', 'Listening…'));
+    const ok = startVoiceDictation(
+      (text) => setNote((prev) => appendDictatedText(prev, text, TP_LOG_NOTE_MAX)),
+      (err) => setVoiceStatus(err ? t(`Голосовой ввод: ${err}`, `Voice input: ${err}`) : ''),
+    );
+    if (!ok)
+      setVoiceStatus(t('Голосовой ввод недоступен в этом браузере.', 'Voice input is unavailable in this browser.'));
+  };
 
   useEffect(() => {
     if (initialAreas && initialAreas.length) setAreas(initialAreas.slice(0, 3));
@@ -323,6 +336,18 @@ export const TpDiaryPanel: React.FC<TpDiaryPanelProps> = ({ musclesById, initial
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
+        {voiceSupported ? (
+          <div className="tp-actions">
+            <button type="button" className="tp-linkbtn" data-tp-voice="1" onClick={dictate}>
+              {t('Надиктовать заметку', 'Dictate a note')}
+            </button>
+          </div>
+        ) : null}
+        {voiceStatus ? (
+          <p className="tp-dim" role="status">
+            {voiceStatus}
+          </p>
+        ) : null}
 
         {errors.length > 0 ? (
           <div className="tp-errors" role="alert">

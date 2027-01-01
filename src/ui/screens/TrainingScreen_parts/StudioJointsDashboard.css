@@ -1,0 +1,231 @@
+/* StudioJointsDashboard.css — дашборд студии «Суставы» (JT W11–W13, SX-01..16).
+ * Только селекторы .jts-*, токены темы, 44px-цели, focus-visible, адаптив,
+ * prefers-reduced-motion. Без сырых hex/rgb, градиентов, backdrop-filter, !important. */
+
+.jts-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+  min-width: 0;
+}
+
+.jts-dash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jts-search-hits {
+  min-width: 0;
+}
+
+.jts-hit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.jts-hit {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font-family: var(--ts-sans);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jts-hit:hover,
+.jts-hit:focus-visible {
+  border-color: var(--ts-signal);
+  background: var(--ts-surface-2);
+}
+
+.jts-hit-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jts-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.jts-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface-2);
+  min-width: 0;
+}
+
+.jts-card-k {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ts-dim);
+  text-transform: uppercase;
+}
+
+.jts-card-v {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ts-text);
+  overflow-wrap: anywhere;
+}
+
+.jts-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ts-rule);
+  min-width: 0;
+}
+
+.jts-rem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jts-rem {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.jts-rem-name {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.jts-rem-time {
+  width: auto;
+  min-width: 110px;
+  min-height: 44px;
+}
+
+.jts-file-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--ts-rule-strong);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font-family: var(--ts-sans);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.jts-file-label input[type='file'] {
+  max-width: 170px;
+  font-size: 12px;
+}
+
+.jts-ortho-def {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface-2);
+}
+
+.jts-ortho-hist {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ts-text);
+}
+
+.jts-ortho-hist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+}
+
+.jts-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jts-quiz-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--ts-signal);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-signal-soft);
+}
+
+.jts-dash button:focus-visible,
+.jts-dash input:focus-visible,
+.jts-dash label:focus-within {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .jts-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jts-rem {
+    align-items: stretch;
+  }
+
+  .jts-file-label {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jts-hit {
+    transition: none;
+  }
+}

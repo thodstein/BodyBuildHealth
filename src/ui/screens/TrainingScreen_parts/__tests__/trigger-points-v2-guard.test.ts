@@ -27,6 +27,19 @@ const ENGINES = [
   'trigger-point-screening.engine.ts',
   'trigger-point-log.engine.ts',
   'trigger-point-evidence.engine.ts',
+  'joints-favorites.ts',
+  'joints-backup.ts',
+  'joints-reminders.ts',
+  'joint-ortho-tests.ts',
+  'trigger-point-my-points.ts',
+  'movement-io.ts',
+  'movement-store.ts',
+  'movement-compare.ts',
+  'movement-correlations.ts',
+  'joints-studio-search.ts',
+  'joints-studio-dashboard.ts',
+  'joints-voice.ts',
+  'trigger-point-3d-markers.ts',
 ];
 
 const MOVEMENT_ENGINES = ['movement-analysis.engine.ts'];
@@ -44,6 +57,8 @@ const UI_TSX = [
   'StudioTriggerPoints3D.tsx',
   'StudioMovement.tsx',
   'StudioMovement3D.tsx',
+  'StudioMovementExtras.tsx',
+  'StudioJointsDashboard.tsx',
 ];
 
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
@@ -74,7 +89,9 @@ describe('JT — реестр и оболочка', () => {
     const hub = read(`${UI}/TrainingStudioHub.tsx`);
     expect(hub).toMatch(/const StudioTriggerPoints = React\.lazy\(\(\) => import\('\.\/StudioTriggerPoints'\)\);/);
     expect(hub).toContain("case 'trigger_points':");
-    expect(hub).toContain('<StudioTriggerPoints onOpenStudio={(tab) => openExternal(tab)} />');
+    expect(hub).toContain('<StudioTriggerPoints');
+    expect(hub).toContain('onOpenStudio={(tab) => openExternal(tab)}');
+    expect(hub).toContain('onOpenJointsSection={(sec) => selectSection(sec)}');
   });
 
   it('TrainingStudioHub: ленивый импорт и case movement (JT W10)', () => {
@@ -168,6 +185,65 @@ describe('JT — движки', () => {
     expect(Object.keys(catalog.structures).length).toBe(2123);
     expect(String(catalog.attribution)).toContain('Z-Anatomy');
     expect(existsSync(resolve(ROOT, 'public/models/msk3d/ATTRIBUTION.md'))).toBe(true);
+  });
+
+  it('W11–W13: дашборд-стили .jts-* — только токены, 44px, reduced-motion', () => {
+    const css = read(`${UI}/StudioJointsDashboard.css`);
+    const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(noComments).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(noComments).not.toMatch(/\brgba?\(/);
+    expect(noComments).not.toMatch(/gradient\(/);
+    expect(noComments).not.toMatch(/backdrop-filter/);
+    expect(noComments).not.toContain('!important');
+    const selectors = [...noComments.matchAll(/(^|\n)\s*([^{}@][^{}]*)\{/g)].map((m) => m[2].trim());
+    for (const sel of selectors) {
+      if (sel.startsWith('@')) continue;
+      for (const part of sel.split(',')) {
+        const s = part.trim();
+        if (!s) continue;
+        expect(s.startsWith('.jts-'), s).toBe(true);
+      }
+    }
+    expect(css).toContain('min-height: 44px');
+    expect(css).toContain('prefers-reduced-motion');
+    expect(css).toContain(':focus-visible');
+  });
+
+  it('W11–W13: квиз — 10 вопросов; 3D-маркеры выключены до калибровки', () => {
+    expect(read('src/data/studios/trigger-quiz.ts')).toContain('TRIGGER_QUIZ');
+    const markers = read(`${ENG}/trigger-point-3d-markers.ts`);
+    expect(markers).toContain('TP_3D_MARKER_CALIBRATION: null');
+    expect(markers).toContain('не откалиброваны');
+    expect(read(`${UI}/StudioTriggerPoints3D.tsx`)).toContain('canShowTriggerPointMarkers()');
+  });
+
+  it('W11–W13: движки — без console/debugger/TODO/any/Math.random', () => {
+    const extra = [
+      'joints-favorites.ts',
+      'joints-backup.ts',
+      'joints-reminders.ts',
+      'joint-ortho-tests.ts',
+      'trigger-point-my-points.ts',
+      'movement-io.ts',
+      'movement-store.ts',
+      'movement-compare.ts',
+      'movement-correlations.ts',
+      'joints-studio-search.ts',
+      'joints-studio-dashboard.ts',
+      'joints-voice.ts',
+      'trigger-point-3d-markers.ts',
+    ];
+    for (const f of extra) {
+      const src = read(`${ENG}/${f}`);
+      expect(src).not.toContain('Math.random');
+      for (const line of src.split(/\r?\n/)) {
+        if (/^\s*(\*|\/\/|\/\*)/.test(line)) continue;
+        expect(/console\.(log|debug|warn|error)\(|debugger/.test(line), f).toBe(false);
+        expect(/\b(TODO|FIXME|XXX)\b/.test(line), f).toBe(false);
+        expect(/\bany\b/.test(line), f).toBe(false);
+        expect(/@ts-ignore|@ts-expect-error/.test(line), f).toBe(false);
+      }
+    }
   });
 
   it('W10: профили движения — 5 режимов и дисклеймер', () => {

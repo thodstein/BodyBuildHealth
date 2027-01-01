@@ -250,6 +250,47 @@
   background: var(--ts-surface);
 }
 
+.mv-live {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-canvas);
+  overflow: hidden;
+}
+
+.mv-live-video,
+.mv-live-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mv-live-canvas {
+  pointer-events: none;
+}
+
+.mv-imported {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface-2);
+}
+
+.mv-metrics-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ts-text);
+}
+
 @media (max-width: 640px) {
   .mv-3d-host {
     height: 300px;

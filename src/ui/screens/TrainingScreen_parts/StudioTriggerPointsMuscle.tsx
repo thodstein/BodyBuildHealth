@@ -13,6 +13,12 @@ import { filterTriggerMuscles, frequentTriggerMuscles } from '../../../engines/s
 import { EmptyState, Field, Note, StageTitle, StatusTag, Worksheet } from './StudioKit';
 import { TpBlocks } from './StudioTriggerPointsBlocks';
 import { useTpI18n } from './trigger-points-i18n';
+import {
+  loadMyTriggerPoints,
+  removeMyTriggerPoint,
+  saveMyTriggerPoint,
+  type MyTriggerPoint,
+} from '../../../engines/studios/trigger-point-my-points';
 
 export interface TpMusclesPanelProps {
   muscles: TriggerMuscleDef[];
@@ -63,6 +69,13 @@ export const TpMusclesPanel: React.FC<TpMusclesPanelProps> = ({
   const [muscleId, setMuscleId] = useState<string | null>(initialMuscleId || null);
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<BodyPainRegionId | null>(null);
+  const [myPoints, setMyPoints] = useState<MyTriggerPoint[]>(() => loadMyTriggerPoints());
+  const myPointById = useMemo(() => new Map(myPoints.map((p) => [p.trpId, p])), [myPoints]);
+  const toggleMyPoint = (trpId: string) => {
+    const cur = myPointById.get(trpId);
+    if (cur) setMyPoints(removeMyTriggerPoint(trpId));
+    else setMyPoints(saveMyTriggerPoint(trpId, { tender: true }));
+  };
 
   useEffect(() => {
     if (initialMuscleId) setMuscleId(initialMuscleId);
@@ -175,6 +188,15 @@ export const TpMusclesPanel: React.FC<TpMusclesPanelProps> = ({
                 <div className="tp-trp-head">
                   <strong className="tp-trp-label">{locale === 'en' ? tp.label : tp.labelRu || tp.label}</strong>
                   <StatusTag tone="signal">{tp.shortLabel}</StatusTag>
+                  <button
+                    type="button"
+                    className="tp-chip"
+                    data-tp-my-point={tp.id}
+                    aria-pressed={myPointById.has(tp.id)}
+                    onClick={() => toggleMyPoint(tp.id)}
+                  >
+                    {myPointById.has(tp.id) ? t('Моя ТТ — отмечена', 'My TrP — marked') : t('Моя ТТ', 'My TrP')}
+                  </button>
                 </div>
                 <p className="tp-trp-row">
                   <b>{t('Где:', 'Where:')}</b> {tp.location}

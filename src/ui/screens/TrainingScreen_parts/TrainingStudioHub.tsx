@@ -459,7 +459,12 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
       case 'joints':
         return <JointMasterCard />;
       case 'trigger_points':
-        return <StudioTriggerPoints onOpenStudio={(tab) => openExternal(tab)} />;
+        return (
+          <StudioTriggerPoints
+            onOpenStudio={(tab) => openExternal(tab)}
+            onOpenJointsSection={(sec) => selectSection(sec)}
+          />
+        );
       case 'movement':
         return (
           <StudioMovement

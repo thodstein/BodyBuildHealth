@@ -136,6 +136,25 @@ export const TpGuidesPanel: React.FC<TpGuidesPanelProps> = ({
           'MyofascialPain.com articles and references; search by title and summary, pages load on demand.',
         )}
       >
+        {guides.some((g) => g.slug === 'glossary') || guides.some((g) => g.slug === 'myths-truths') ? (
+          <div className="tp-actions tp-actions-wrap">
+            {guides.some((g) => g.slug === 'glossary') ? (
+              <button type="button" className="tp-chip" data-tp-guide-quick="glossary" onClick={() => open('glossary')}>
+                {t('Глоссарий (123 термина)', 'Glossary (123 terms)')}
+              </button>
+            ) : null}
+            {guides.some((g) => g.slug === 'myths-truths') ? (
+              <button
+                type="button"
+                className="tp-chip"
+                data-tp-guide-quick="myths-truths"
+                onClick={() => open('myths-truths')}
+              >
+                {t('Мифы и правда', 'Myths & truths')}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         <Field label={t('Поиск по гайдам', 'Search guides')} htmlFor="tp-guide-search">
           <input
             id="tp-guide-search"

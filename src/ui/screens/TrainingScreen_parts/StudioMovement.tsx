@@ -27,8 +27,10 @@ import {
   type MovementAnalysis,
   type MovementFrameInput,
 } from '../../../engines/studios/movement-analysis.engine';
+import { buildMovementSession, saveMovementSession } from '../../../engines/studios/movement-store';
 import { BarChart, EmptyState, Field, Note, StageTitle, StatusTag, Stepper, Worksheet } from './StudioKit';
 import { useTpI18n } from './trigger-points-i18n';
+import { MovementCompareBlock, MovementIoBlock, MovementLiveCamera } from './StudioMovementExtras';
 import './StudioMovement.css';
 
 const Movement3DLazy = React.lazy(() => import('./StudioMovement3D'));
@@ -334,7 +336,19 @@ export const StudioMovement: React.FC<StudioMovementProps> = ({ onOpenStudio, on
   const [error, setError] = useState<string | null>(null);
   const [frames, setFrames] = useState<MovementFrameInput[]>([]);
   const [analysis, setAnalysis] = useState<MovementAnalysis | null>(null);
+  const [sessionStatus, setSessionStatus] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const saveSession = () => {
+    if (!analysis) return;
+    saveMovementSession(buildMovementSession(analysis));
+    setSessionStatus(
+      t(
+        'Сессия сохранена — доступна в сравнении «до/после».',
+        'Session saved — available in the before/after comparison.',
+      ),
+    );
+  };
 
   const profile = useMemo(() => movementModeById(modeId) || MOVEMENT_MODES[0], [modeId]);
 
@@ -537,6 +551,16 @@ export const StudioMovement: React.FC<StudioMovementProps> = ({ onOpenStudio, on
             onOpenStudio={onOpenStudio}
             onOpenTriggerPoints={onOpenTriggerPoints}
           />
+          <div className="tp-actions tp-actions-wrap">
+            <button type="button" className="tp-btn" data-mv-save-session="1" onClick={saveSession}>
+              {t('Сохранить сессию (для сравнения)', 'Save session (for comparison)')}
+            </button>
+          </div>
+          {sessionStatus ? (
+            <p className="mv-status" role="status">
+              {sessionStatus}
+            </p>
+          ) : null}
         </Worksheet>
       ) : (
         <p className="mv-tip">
@@ -546,6 +570,10 @@ export const StudioMovement: React.FC<StudioMovementProps> = ({ onOpenStudio, on
           )}
         </p>
       )}
+
+      <MovementCompareBlock />
+      <MovementIoBlock profile={profile} analysis={analysis} frames={frames} />
+      <MovementLiveCamera profile={profile} />
     </div>
   );
 };
