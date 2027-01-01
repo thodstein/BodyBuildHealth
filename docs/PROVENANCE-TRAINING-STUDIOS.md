@@ -88,3 +88,13 @@
   - **X-07**: PNG-scorecard силы — собственный Canvas-рендер (`strength-scorecard-png.ts`, 1080×1350, без внешних шрифтов/картинок); печать/PDF — существующий `printHtmlApk` (`core/apk-share.ts`).
   - **X-02 CSV-экспорт**: существующие пресеты `diary-csv-presets.ts` (extended/Strong/Hevy) поверх `he_workout_log_v2`.
   - **Контраст (R14)**: токены светлой темы в `src/styles.css` для шапки TrainingScreen/`LocaleToggle`/`KvSyncButton` (только CSS-переменные с fallback; тёмная/amoled не менялись).
+
+## JT — «Триггерные точки» (02.01.2027, волна 24)
+
+- **Источник:** MyofascialPain.com (Marcus Yu Bin Pai, https://myofascialpain.com/en/) — решение пользователя: копирование разрешено, атрибуция в `_meta` и подвале раздела; лицензия не блокер.
+- **Импорт:** `scripts/import-myofascialpain.mjs` (`npm run import:myofascial`, parserVersion 1) — данные через JSON-эндпоинты сайта (`/data/muscle-catalog/en.json`, `/data/muscles/en/<slug>.json`, `/data/muscle-clinical/en/<slug>.json`, `/data/worse-with/en.json`, `/data/exercise-catalogue/en.json`, `/data/exercises/en/<slug>.json`), HTML страниц гайдов/исследований/диагностики/лечения/упражнений и JS-чанк `atlasReferralIndex` (области отражённой боли по ТТ).
+- **Объём:** 119 мышц, 250 триггерных точек, 16 областей, 258 упражнений, 225 гайдов (per-guide JSON), 547 исследований, 6 страниц «Диагностики», 6 страниц «Лечения»; медиа 1872 файла ≈ 205 МБ (`public/myofascial/`: pain-maps 115, tiles 119, covers 290, exercises 65, videos 231, figures 1052) — оригинальное качество, без пережатия.
+- **Атрибуция и происхождение:** `src/data/myofascial/_meta.json`, `import-report.json` (пропуски перечислены: 6 клинических JSON — 404 на сайте, 12 pain-map отсутствуют у источника).
+- **Маппинг:** `src/data/myofascial/mapping.ts` (16 областей ↔ 9 зон `PAIN_ZONE_LIST` ↔ 8 суставов `JOINT_ID`; RU-подписи; `scripts/myofascial-mapping.mjs` — мышца → пучки `full-body-muscles.json` (107) и группы `human-muscle-rig-meta.json` (44), RU-названия 119 мышц).
+- **Медицинские границы:** тексты — копия источника, дисклеймеры «справочно, не диагноз» в шапке раздела и на вкладках; red flags — 2 уровней (тексты из Diagnose → Red flags / When to seek assessment); Treat — справочно, не назначение; числовой evidence score референса не копируется.
+- **Не трогали:** `Biomechanics*`, `src/engines/biomechanics/**`, `src/engines/cv/**`, frozen `biomechanics_lab`, чужие WIP.

@@ -1,4 +1,4 @@
-/** TrainingStudioHub.tsx — оболочка 4 новых студий зоны «Интеллект тренировки».
+/** TrainingStudioHub.tsx — оболочка 5 новых студий зоны «Интеллект тренировки».
  *
  * Каркас «Тренировочный журнал мастера» (§5): шапка с h1/линейкой показаний,
  * оглавление разделов (desktop sticky / mobile underline-tabs), обзор только
@@ -52,6 +52,8 @@ const StudioHealthPreventionSection = React.lazy(() => import('./StudioHealthPre
 const StudioHealthDynamicsSection = React.lazy(() => import('./StudioHealthDynamicsSection'));
 const StudioHealthVisitSection = React.lazy(() => import('./StudioHealthVisitSection'));
 const StudioHealthDevicesSection = React.lazy(() => import('./StudioHealthDevicesSection'));
+// JT: раздел «Триггерные точки» студии «Суставы» (миофасциальная боль, 7 вкладок)
+const StudioTriggerPoints = React.lazy(() => import('./StudioTriggerPoints'));
 
 type StudioSectionOrOverview = StudioSectionId | 'overview';
 
@@ -454,6 +456,8 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
         return <TempoTab />;
       case 'joints':
         return <JointMasterCard />;
+      case 'trigger_points':
+        return <StudioTriggerPoints onOpenStudio={(tab) => openExternal(tab)} />;
       case 'metabolic':
         return <StudioRecoveryMetabolicSection />;
       case 'protein_kidney':
@@ -750,6 +754,16 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                     </div>
                   );
                 })}
+                {studioId === 'joints' ? (
+                  <div className="tstudio-links-row">
+                    <button type="button" className="tstudio-link" onClick={() => openExternal('diagnostic_studio')}>
+                      Открыть в Студии диагностики
+                    </button>
+                    <button type="button" className="tstudio-link" onClick={() => openExternal('biomechanics_lab')}>
+                      Открыть в Биомеханике
+                    </button>
+                  </div>
+                ) : null}
               </main>
             </div>
           </>

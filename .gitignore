@@ -50,6 +50,8 @@ _*
 # Общий модуль serverless-функции vision: Vercel не роутит api/_*, но правило
 # `_*` выше выкинуло бы его из коммита — файл обязан быть в git.
 !api/_vision-core.ts
+# Атрибуция импорта MyofascialPain.com (JT W1) — лежит рядом с данными, не временный файл
+!src/data/myofascial/_meta.json
 fix-*.cjs
 gen-*.cjs
 gen-*.mjs

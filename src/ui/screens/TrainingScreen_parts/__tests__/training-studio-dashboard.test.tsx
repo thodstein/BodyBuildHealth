@@ -102,7 +102,7 @@ function renderDash(onOpenTool = vi.fn()) {
 }
 
 describe('TrainingIntelligenceDashboard — реестр 7 студий', () => {
-  it('7 строк-студий: 2 frozen + 5 новых; копия «7 студий · 20 калькуляторов»; нет 16 хабов', () => {
+  it('7 строк-студий: 2 frozen + 5 новых; копия «7 студий · 21 калькуляторов»; нет 16 хабов', () => {
     const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
     expect(container.querySelector('.train-inteldash')).not.toBeNull();
     const rows = container.querySelectorAll('[data-studio-row]');
@@ -115,9 +115,9 @@ describe('TrainingIntelligenceDashboard — реестр 7 студий', () => 
     expect(container.querySelector('[data-studio-row="recovery"]')?.textContent).toContain('Студия восстановления');
     expect(container.querySelector('[data-studio-row="health"]')?.textContent).toContain('Студия здоровья');
     const text = (container.textContent || '').replace(/\s+/g, ' ');
-    expect(text).toContain('7 студий · 20 калькуляторов');
+    expect(text).toContain('7 студий · 21 калькуляторов');
     expect(text).not.toContain('16 хабов');
-    // 20 ссылок-разделов в новых студиях (5+2+1+4+8 «Здоровье»)
+    // 21 ссылка-раздел в новых студиях (5+2+2+4+8 «Здоровье»)
     const sectionLinks = Array.from(container.querySelectorAll('[data-studio-row] .tstudio-link')).filter((b) =>
       [
         'Пульт',
@@ -128,6 +128,7 @@ describe('TrainingIntelligenceDashboard — реестр 7 студий', () => 
         'Упражнение',
         'Темп',
         'Суставы и ортопедия',
+        'Триггерные точки',
         'Метаболика',
         'Белок и почки',
         'До и после тренировки',
@@ -141,7 +142,7 @@ describe('TrainingIntelligenceDashboard — реестр 7 студий', () => 
         'Устройства',
       ].includes((b.textContent || '').trim()),
     );
-    expect(sectionLinks.length).toBe(20);
+    expect(sectionLinks.length).toBe(21);
   });
 
   it('поиск находит разделы по ключевым словам и открывает нужный раздел', () => {

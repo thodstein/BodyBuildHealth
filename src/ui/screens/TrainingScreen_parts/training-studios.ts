@@ -2,7 +2,7 @@
  *
  * Источник правды для:
  *  - 7 студий зоны (2 frozen: диагностика/биомеханика + 5 новых);
- *  - 20 разделов новых студий (5 + 2 + 1 + 4 + 8 «Здоровье»);
+ *  - 21 раздел новых студий (5 + 2 + 2 + 4 + 8 «Здоровье»);
  *  - всех легаси-вкладок/алиасов (TrainingTab, nav.ts, нутритивные алиасы «Питания»);
  *  - ключевых слов поиска, видов спорта и ключей живых бейджей.
  *
@@ -16,7 +16,7 @@ export type NewStudioTab = 'load_studio' | 'exercise_studio' | 'joints_studio' |
 export type SportFilter = 'all' | 'bb' | 'pl' | 'wl' | 'arm' | 'sm';
 export type LoadSectionId = 'intelligence' | 'strength' | 'volume' | 'quality' | 'periodization';
 export type ExerciseSectionId = 'exercise' | 'tempo';
-export type JointsSectionId = 'joints';
+export type JointsSectionId = 'joints' | 'trigger_points';
 export type RecoverySectionId = 'metabolic' | 'protein_kidney' | 'peri' | 'mix';
 export type HealthSectionId = 'pulse' | 'labs' | 'body' | 'supps' | 'prevention' | 'dynamics' | 'visit' | 'devices';
 export type StudioSectionId = LoadSectionId | ExerciseSectionId | JointsSectionId | RecoverySectionId | HealthSectionId;
@@ -459,6 +459,39 @@ const JOINTS_SECTIONS: StudioSectionDef[] = [
     sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
     badgeKeys: ['joints_ortho'],
     legacyModes: { joints_ortho: {}, joint_health: {} },
+  },
+  {
+    id: 'trigger_points',
+    label: 'Триггерные точки',
+    labelEn: 'Trigger points',
+    icon: 'target',
+    desc: 'Миофасциальная боль: где болит → мышцы-кандидаты, проверка, дневник, гайды, наука и упражнения',
+    descEn: 'Myofascial pain: where it hurts → candidate muscles, check, diary, guides, research and exercises',
+    keywords: [
+      'триггерные точки',
+      'триггерная точка',
+      'триггер',
+      'триггеры',
+      'миофасциальная боль',
+      'миофасциальный',
+      'myofascial',
+      'trigger point',
+      'trigger points',
+      'отражённая боль',
+      'отраженная боль',
+      'referred pain',
+      'спазм',
+      'зажим',
+      'где болит',
+      'мышечная боль',
+      'мышцы',
+      'taut band',
+      'пальпация',
+      'red flags',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['trigger_points'],
+    legacyModes: { trigger_points: {} },
   },
 ];
 

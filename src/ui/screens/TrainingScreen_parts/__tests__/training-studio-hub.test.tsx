@@ -81,6 +81,13 @@ vi.mock('../TempoTab', () => ({
 vi.mock('../JointMasterCard', () => ({
   JointMasterCard: () => <div data-testid="mock-joints">mock-joints</div>,
 }));
+vi.mock('../StudioTriggerPoints', () => ({
+  default: ({ onOpenStudio }: { onOpenStudio?: (tab: string) => void }) => (
+    <button type="button" data-testid="mock-trigger-points" onClick={() => onOpenStudio?.('diagnostic_studio')}>
+      mock-trigger-points
+    </button>
+  ),
+}));
 vi.mock('../StudioRecoveryMetabolicSection', () => ({
   default: () => <div data-testid="mock-metabolic">mock-metabolic</div>,
 }));
@@ -213,17 +220,19 @@ describe('TrainingStudioHub — оболочка новых студий', () =>
     expect(JSON.parse(localStorage.getItem('he_studio_nav_v1') || '{}').load).toBeTruthy();
   });
 
-  it('модули: exercise (2 раздела), joints (1 — без таб-полосы), recovery (4)', async () => {
+  it('модули: exercise (2 раздела), joints (2: суставы + триггерные точки), recovery (4)', async () => {
     const ex = render(<TrainingStudioHub studioId="exercise" requestId={1} />);
     expect(ex.container.querySelectorAll('.tstudio-toc-btn').length).toBe(2);
     expect(await screen.findByTestId('mock-exercise')).not.toBeNull();
     cleanup();
 
-    const jt = render(<TrainingStudioHub studioId="joints" requestId={1} />);
-    expect(jt.container.querySelectorAll('.tstudio-toc-btn').length).toBe(0);
-    expect(jt.container.querySelectorAll('[role="tablist"]').length).toBe(0);
+    const jt = render(<TrainingStudioHub studioId="joints" requestId={1} onOpenTool={() => {}} />);
+    expect(jt.container.querySelectorAll('.tstudio-toc-btn').length).toBe(2);
+    expect(jt.container.querySelectorAll('[role="tablist"]').length).toBe(2);
     expect(await screen.findByTestId('mock-joints')).not.toBeNull();
     expect(screen.getByText('Открыть в Студии диагностики')).not.toBeNull();
+    fireEvent.click(jt.container.querySelector('#tstudio-tab-joints-trigger_points') as HTMLButtonElement);
+    expect(await screen.findByTestId('mock-trigger-points')).not.toBeNull();
     cleanup();
 
     const rec = render(<TrainingStudioHub studioId="recovery" requestId={1} />);

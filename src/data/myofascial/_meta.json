@@ -1,0 +1,18 @@
+{
+  "source": "MyofascialPain.com",
+  "sourceUrl": "https://myofascialpain.com/en/",
+  "attribution": "Источник: MyofascialPain.com (Marcus Yu Bin Pai) — тексты, данные и медиа воспроизведены с атрибуцией; ссылка на первоисточник — в каждом досье.",
+  "license": "Копирование разрешено решением пользователя (личное приложение).",
+  "parserVersion": 1,
+  "importedAt": "2027-01-01T16:23:23.637Z",
+  "counts": {
+    "muscles": 119,
+    "triggerPoints": 250,
+    "locatorAreas": 16,
+    "exercises": 258,
+    "guides": 225,
+    "studies": 547,
+    "diagnosePages": 6,
+    "treatPages": 6
+  }
+}
