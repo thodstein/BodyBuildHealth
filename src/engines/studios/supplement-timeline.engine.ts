@@ -365,3 +365,153 @@ export function buildSupplementTimeline(input: {
     notes,
   };
 }
+
+/* ── Рейтинг важности стека (1–5) ──────────────────────────────────────────
+ * Хранилище `he_supp_stack_importance_v1`: Record<нормализованный id, 1..5>.
+ * Это пользовательская отметка приоритета («что важнее в стеке»), не медицинская
+ * оценка. Чтение/запись guarded (SSR/приватный режим/квота), мусор игнорируется.
+ */
+
+export const STACK_IMPORTANCE_KEY = 'he_supp_stack_importance_v1';
+
+export type StackImportanceLevel = 1 | 2 | 3 | 4 | 5;
+export type StackImportanceMap = Record<string, StackImportanceLevel>;
+
+export interface StackImportanceRankable {
+  id: string;
+  name?: string;
+}
+
+export interface StackImportanceTopItem {
+  id: string;
+  name: string;
+  level: StackImportanceLevel;
+}
+
+export interface StackImportanceSummary {
+  total: number;
+  rated: number;
+  unrated: number;
+  average: number | null;
+  top: StackImportanceTopItem | null;
+}
+
+function normalizeStackItemId(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  return normalizeId(trimmed);
+}
+
+function clampImportance(raw: unknown): StackImportanceLevel | null {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
+  const rounded = Math.round(raw);
+  if (rounded < 1) return 1;
+  if (rounded > 5) return 5;
+  return rounded as StackImportanceLevel;
+}
+
+function readStackImportanceMap(): StackImportanceMap {
+  if (typeof localStorage === 'undefined') return {};
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(STACK_IMPORTANCE_KEY);
+  } catch {
+    return {};
+  }
+  if (!raw) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const out: StackImportanceMap = {};
+  for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+    const normKey = normalizeStackItemId(key);
+    if (!normKey) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+    const rounded = Math.round(value);
+    if (rounded < 1 || rounded > 5) continue;
+    out[normKey] = rounded as StackImportanceLevel;
+  }
+  return out;
+}
+
+function writeStackImportanceMap(map: StackImportanceMap): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(STACK_IMPORTANCE_KEY, JSON.stringify(map));
+  } catch {
+    /* квота/приватный режим — оценка просто не сохранится */
+  }
+}
+
+function levelForItem(item: StackImportanceRankable, map: StackImportanceMap): StackImportanceLevel | 0 {
+  if (!item || typeof item !== 'object' || typeof item.id !== 'string') return 0;
+  const key = normalizeStackItemId(item.id);
+  if (!key) return 0;
+  return map[key] ?? 0;
+}
+
+/** Оценка важности добавки в стеке (1–5); null — не оценена. */
+export function getStackImportance(id: unknown): StackImportanceLevel | null {
+  const key = normalizeStackItemId(id);
+  if (!key) return null;
+  return readStackImportanceMap()[key] ?? null;
+}
+
+/**
+ * Сохранить важность добавки (1–5). Число округляется и клэмпится к 1..5;
+ * нечисловой/бесконечный уровень и пустой id игнорируются (→ null).
+ */
+export function setStackImportance(id: unknown, level: unknown): StackImportanceLevel | null {
+  const key = normalizeStackItemId(id);
+  const clamped = clampImportance(level);
+  if (!key || clamped == null) return null;
+  const map = readStackImportanceMap();
+  map[key] = clamped;
+  writeStackImportanceMap(map);
+  return clamped;
+}
+
+/**
+ * Копия списка, отсортированная по важности: выше — важнее, без оценки — в конце.
+ * При равной важности сохраняется исходный порядок (стабильный tie-break).
+ */
+export function rankStack<T extends StackImportanceRankable>(items: readonly T[]): T[] {
+  if (!Array.isArray(items)) return [];
+  const map = readStackImportanceMap();
+  return items
+    .map((item, index) => ({ item, index, level: levelForItem(item, map) }))
+    .sort((a, b) => (b.level !== a.level ? b.level - a.level : a.index - b.index))
+    .map((entry) => entry.item);
+}
+
+/** Сводка по важности стека: сколько оценено, средняя оценка и верхняя позиция. */
+export function stackImportanceSummary(items: readonly StackImportanceRankable[]): StackImportanceSummary {
+  const list: readonly StackImportanceRankable[] = Array.isArray(items) ? items : [];
+  const map = readStackImportanceMap();
+  let total = 0;
+  let rated = 0;
+  let sum = 0;
+  let top: StackImportanceTopItem | null = null;
+  for (const item of list) {
+    if (!item || typeof item !== 'object' || typeof item.id !== 'string') continue;
+    total += 1;
+    const level = levelForItem(item, map);
+    if (level === 0) continue;
+    rated += 1;
+    sum += level;
+    const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : item.id;
+    if (top == null || level > top.level) top = { id: item.id, name, level };
+  }
+  return {
+    total,
+    rated,
+    unrated: total - rated,
+    average: rated > 0 ? Math.round((sum / rated) * 100) / 100 : null,
+    top,
+  };
+}

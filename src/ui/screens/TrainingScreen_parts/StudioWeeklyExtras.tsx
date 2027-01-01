@@ -40,6 +40,29 @@ import {
   listPhotoMonths,
   type PhotoComparison,
 } from '../../../engines/studios/photo-progress';
+import {
+  hiddenBodyMetrics,
+  latestBodyMetricReadings,
+  loadBodyMetricsConfig,
+  moveBodyMetric,
+  saveBodyMetricsConfig,
+  showAllBodyMetrics,
+  toggleBodyMetric,
+  visibleBodyMetrics,
+  type BodyMetricsConfig,
+} from '../../../engines/studios/body-metrics-config';
+import {
+  BODY_PROFILES_MAX,
+  BODY_PROFILE_NAME_MAX,
+  createBodyProfile,
+  deleteBodyProfile,
+  getActiveBodyProfile,
+  listBodyProfiles,
+  measurementsForProfile,
+  renameBodyProfile,
+  setActiveBodyProfile,
+  type BodyProfile,
+} from '../../../engines/studios/body-profiles';
 import './TrainingStudio.css';
 import './StudioWeeklyExtras.css';
 
@@ -551,8 +574,11 @@ export interface MeasurementEntry {
   neckCm?: number;
   armCm?: number;
   thighCm?: number;
+  calfCm?: number;
   bfPercent?: number;
   photoCount?: number;
+  /** Профиль BodyTrack; записи без поля относятся к первому (дефолтному) профилю. */
+  profileId?: string;
 }
 
 export interface MeasurementDraft {
@@ -745,13 +771,106 @@ export const MeasurementsDiary: React.FC<MeasurementsDiaryProps> = ({
 }) => {
   const uid = useId();
   const dateId = `${uid}-date`;
+  const newProfileId = `${uid}-new-profile`;
+  const renameProfileId = `${uid}-rename-profile`;
   const [date, setDate] = useState<string>(() => todayIso());
   const [values, setValues] = useState<Record<MeasureField, string>>(() => ({ ...EMPTY_MEASURE_VALUES }));
   const [error, setError] = useState<string | null>(null);
 
-  const trend = weightTrendText(entries);
-  const ffmi = ffmiSummary(entries, heightCm);
-  const eta = goalEtaSummary(entries, goalWeight);
+  const [profiles, setProfiles] = useState<BodyProfile[]>(() => listBodyProfiles());
+  const [activeProfile, setActiveProfile] = useState<BodyProfile>(() => getActiveBodyProfile());
+  const [metricsConfig, setMetricsConfig] = useState<BodyMetricsConfig>(() => loadBodyMetricsConfig());
+  const [newProfileName, setNewProfileName] = useState('');
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [metricsError, setMetricsError] = useState<string | null>(null);
+
+  const scopedEntries = useMemo(() => measurementsForProfile(activeProfile.id, entries), [activeProfile.id, entries]);
+  const readings = useMemo(() => latestBodyMetricReadings(scopedEntries, heightCm), [scopedEntries, heightCm]);
+  const visibleMetrics = useMemo(() => visibleBodyMetrics(metricsConfig), [metricsConfig]);
+  const hiddenMetrics = useMemo(() => hiddenBodyMetrics(metricsConfig), [metricsConfig]);
+
+  const trend = weightTrendText(scopedEntries);
+  const ffmi = ffmiSummary(scopedEntries, heightCm);
+  const eta = goalEtaSummary(scopedEntries, goalWeight);
+
+  const profileErrorText = (err: unknown, fallback: string): string =>
+    err instanceof Error && err.message ? err.message : fallback;
+
+  const applyMetricsConfig = (next: BodyMetricsConfig) => {
+    setMetricsConfig(saveBodyMetricsConfig(next));
+    setMetricsError(null);
+  };
+
+  const handleHideMetric = (id: string) => {
+    if (visibleMetrics.length <= 1) {
+      setMetricsError('Должна остаться хотя бы одна видимая метрика');
+      return;
+    }
+    applyMetricsConfig(toggleBodyMetric(metricsConfig, id));
+  };
+
+  const handleCreateProfile = () => {
+    try {
+      createBodyProfile(newProfileName);
+      setProfiles(listBodyProfiles());
+      setNewProfileName('');
+      setProfileError(null);
+    } catch (err) {
+      setProfileError(profileErrorText(err, 'Не удалось создать профиль'));
+    }
+  };
+
+  const handleSelectProfile = (id: string) => {
+    if (id === activeProfile.id) return;
+    if (!setActiveBodyProfile(id)) {
+      setProfileError('Не удалось переключить профиль');
+      return;
+    }
+    setActiveProfile(getActiveBodyProfile());
+    setRenameOpen(false);
+    setRenameDraft('');
+    setProfileError(null);
+  };
+
+  const handleStartRename = () => {
+    setRenameDraft(activeProfile.name);
+    setRenameOpen(true);
+    setProfileError(null);
+  };
+
+  const handleCancelRename = () => {
+    setRenameOpen(false);
+    setRenameDraft('');
+    setProfileError(null);
+  };
+
+  const handleSaveRename = () => {
+    try {
+      renameBodyProfile(activeProfile.id, renameDraft);
+      setProfiles(listBodyProfiles());
+      setActiveProfile(getActiveBodyProfile());
+      setRenameOpen(false);
+      setRenameDraft('');
+      setProfileError(null);
+    } catch (err) {
+      setProfileError(profileErrorText(err, 'Не удалось переименовать профиль'));
+    }
+  };
+
+  const handleDeleteProfile = () => {
+    try {
+      const next = deleteBodyProfile(activeProfile.id);
+      setProfiles(next);
+      setActiveProfile(getActiveBodyProfile());
+      setRenameOpen(false);
+      setRenameDraft('');
+      setProfileError(null);
+    } catch (err) {
+      setProfileError(profileErrorText(err, 'Не удалось удалить профиль'));
+    }
+  };
 
   const updateValue = (key: MeasureField, value: string) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -794,10 +913,233 @@ export const MeasurementsDiary: React.FC<MeasurementsDiaryProps> = ({
         hint="Вес, обхваты, отношение талии к росту и оценка % жира по Navy — динамика по датам."
       />
 
+      <section className="tstudio-weekly-bodytrack" data-bodytrack aria-label="BodyTrack — профили тела">
+        <h4 className="tstudio-weekly-subtitle">BodyTrack · профили</h4>
+        <div className="tstudio-weekly-profile-chips" role="group" aria-label="Профили тела">
+          {profiles.map((profile) => (
+            <button
+              key={profile.id}
+              type="button"
+              className="tstudio-weekly-chip tstudio-weekly-profile-chip"
+              data-color={profile.color}
+              data-profile-id={profile.id}
+              aria-pressed={profile.id === activeProfile.id}
+              onClick={() => handleSelectProfile(profile.id)}
+            >
+              <span className="tstudio-weekly-profile-dot" aria-hidden="true" />
+              <span>{profile.name}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="tstudio-weekly-profile-create">
+          <Field label="Новый профиль" htmlFor={newProfileId}>
+            <input
+              id={newProfileId}
+              type="text"
+              className="tstudio-input"
+              value={newProfileName}
+              maxLength={BODY_PROFILE_NAME_MAX}
+              placeholder="Имя профиля"
+              onChange={(e) => {
+                setNewProfileName(e.target.value);
+                if (profileError) setProfileError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleCreateProfile();
+                }
+              }}
+            />
+          </Field>
+          <button type="button" className="tstudio-btn" data-kind="primary" onClick={handleCreateProfile}>
+            + Профиль
+          </button>
+        </div>
+
+        <div className="tstudio-weekly-profile-manage">
+          <span className="tstudio-weekly-profile-manage-k">Активный профиль</span>
+          {renameOpen ? (
+            <div className="tstudio-weekly-profile-rename">
+              <Field label="Новое имя" htmlFor={renameProfileId}>
+                <input
+                  id={renameProfileId}
+                  type="text"
+                  className="tstudio-input"
+                  value={renameDraft}
+                  maxLength={BODY_PROFILE_NAME_MAX}
+                  onChange={(e) => {
+                    setRenameDraft(e.target.value);
+                    if (profileError) setProfileError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSaveRename();
+                    }
+                  }}
+                />
+              </Field>
+              <ActionRow>
+                <button type="button" className="tstudio-btn" data-kind="primary" onClick={handleSaveRename}>
+                  Сохранить
+                </button>
+                <button type="button" className="tstudio-btn" data-kind="ghost" onClick={handleCancelRename}>
+                  Отмена
+                </button>
+              </ActionRow>
+            </div>
+          ) : (
+            <div className="tstudio-weekly-profile-actions">
+              <span className="tstudio-weekly-profile-active-name">{activeProfile.name}</span>
+              <button type="button" className="tstudio-btn" data-kind="ghost" onClick={handleStartRename}>
+                Переименовать
+              </button>
+              <button
+                type="button"
+                className="tstudio-btn"
+                data-kind="ghost"
+                disabled={profiles.length <= 1}
+                onClick={handleDeleteProfile}
+              >
+                Удалить профиль
+              </button>
+            </div>
+          )}
+          {profiles.length <= 1 ? (
+            <p className="tstudio-small tstudio-muted">Последний профиль удалить нельзя — создайте ещё один.</p>
+          ) : null}
+          {profiles.length >= BODY_PROFILES_MAX ? (
+            <p className="tstudio-small tstudio-muted">Лимит: не больше {BODY_PROFILES_MAX} профилей.</p>
+          ) : null}
+          {profileError ? (
+            <p className="tstudio-weekly-error" role="alert">
+              {profileError}
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="tstudio-weekly-body-metrics" data-body-metrics aria-label="Метрики тела">
+        <div className="tstudio-weekly-body-metrics-head">
+          <h4 className="tstudio-weekly-subtitle">Метрики тела</h4>
+          <span className="tstudio-small tstudio-muted">
+            Профиль «{activeProfile.name}» · видимых метрик: {visibleMetrics.length}
+          </span>
+        </div>
+
+        {scopedEntries.length === 0 ? (
+          <EmptyState
+            title="Замеров для профиля пока нет"
+            hint="Добавьте замер или переключитесь на профиль с данными — последние значения появятся здесь."
+          />
+        ) : null}
+
+        <ul className="tstudio-weekly-body-metrics-list" aria-label="Видимые метрики тела">
+          {visibleMetrics.map((metric, index) => {
+            const reading = readings[metric.id];
+            const valueText = reading ? fmtNum(reading.value, 2) : DASH;
+            return (
+              <li key={metric.id} className="tstudio-weekly-body-metric" data-metric-id={metric.id}>
+                <div className="tstudio-weekly-body-metric-main">
+                  <span className="tstudio-weekly-body-metric-label">{metric.label}</span>
+                  <span className="tstudio-weekly-body-metric-value">
+                    {valueText}
+                    {reading ? <span className="tstudio-weekly-body-metric-unit">{metric.unit}</span> : null}
+                  </span>
+                </div>
+                <div className="tstudio-weekly-body-metric-actions">
+                  <button
+                    type="button"
+                    className="tstudio-weekly-chip tstudio-weekly-body-metric-btn"
+                    aria-label={`Поднять метрику «${metric.label}» выше`}
+                    disabled={index === 0}
+                    onClick={() => applyMetricsConfig(moveBodyMetric(metricsConfig, metric.id, -1))}
+                  >
+                    Выше
+                  </button>
+                  <button
+                    type="button"
+                    className="tstudio-weekly-chip tstudio-weekly-body-metric-btn"
+                    aria-label={`Опустить метрику «${metric.label}» ниже`}
+                    disabled={index === visibleMetrics.length - 1}
+                    onClick={() => applyMetricsConfig(moveBodyMetric(metricsConfig, metric.id, 1))}
+                  >
+                    Ниже
+                  </button>
+                  <button
+                    type="button"
+                    className="tstudio-weekly-chip tstudio-weekly-body-metric-btn"
+                    aria-pressed={true}
+                    aria-label={`Скрыть метрику «${metric.label}»`}
+                    onClick={() => handleHideMetric(metric.id)}
+                  >
+                    Скрыть
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        {hiddenMetrics.length > 0 ? (
+          <div className="tstudio-weekly-body-metrics-hidden">
+            <h5 className="tstudio-weekly-body-metrics-subtitle">Скрытые метрики</h5>
+            <ul className="tstudio-weekly-body-metrics-hidden-list" aria-label="Скрытые метрики тела">
+              {hiddenMetrics.map((metric) => (
+                <li
+                  key={metric.id}
+                  className="tstudio-weekly-body-metric"
+                  data-metric-id={metric.id}
+                  data-hidden="true"
+                >
+                  <span className="tstudio-weekly-body-metric-label">{metric.label}</span>
+                  <div className="tstudio-weekly-body-metric-actions">
+                    <button
+                      type="button"
+                      className="tstudio-weekly-chip tstudio-weekly-body-metric-btn"
+                      aria-pressed={false}
+                      aria-label={`Показать метрику «${metric.label}»`}
+                      onClick={() => applyMetricsConfig(toggleBodyMetric(metricsConfig, metric.id))}
+                    >
+                      Показать
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <ActionRow>
+              <button
+                type="button"
+                className="tstudio-btn"
+                onClick={() => applyMetricsConfig(showAllBodyMetrics(metricsConfig))}
+              >
+                Показать все
+              </button>
+            </ActionRow>
+          </div>
+        ) : null}
+
+        {metricsError ? (
+          <p className="tstudio-weekly-error" role="alert">
+            {metricsError}
+          </p>
+        ) : null}
+        <p className="tstudio-small tstudio-muted">
+          Расчётные показатели (жировая и тощая масса, ИМТ) — арифметика по весу, % жира и росту; не медицинская оценка.
+        </p>
+      </section>
+
       {entries.length === 0 ? (
         <EmptyState
           title="Замеров пока нет"
           hint="Добавьте первый замер — динамика веса, талия/рост и Navy % появятся здесь."
+        />
+      ) : scopedEntries.length === 0 ? (
+        <EmptyState
+          title="Замеров для профиля пока нет"
+          hint="Для выбранного профиля записей нет — переключитесь на профиль с данными или добавьте замер."
         />
       ) : (
         <>
@@ -827,7 +1169,7 @@ export const MeasurementsDiary: React.FC<MeasurementsDiaryProps> = ({
           </p>
 
           <ul className="tstudio-weekly-measure-list" aria-label="Записи замеров">
-            {entries.map((entry, index) => {
+            {scopedEntries.map((entry, index) => {
               const ratioText = waistHeightRatioText(entry, heightCm);
               const bfText = navyPercentText(entry);
               return (

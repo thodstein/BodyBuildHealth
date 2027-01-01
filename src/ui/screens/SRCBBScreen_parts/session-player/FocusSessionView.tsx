@@ -21,7 +21,19 @@ import { formatPlateBreakdown, plateBreakdown, type GymProfile } from '../../../
 import { getProfileUnits, weightNumber, weightUnitLabel } from '../../../../core/profile-units';
 import { inputWeightCanonical, inputWeightDisplay, localizeKgText } from './player-units';
 import { liveHrLabel, type LiveHrState } from '../../../../engines/live-hr.engine';
-import { suggestNextSet } from '../../../../engines/next-set-coach.engine';
+import {
+  adaptNextSetFromAnswer,
+  buildAdaptationQuestion,
+  clearNextSetAdaptation,
+  loadNextSetAdaptation,
+  nextSetAdaptationKey,
+  saveNextSetAdaptation,
+  suggestNextSet,
+  type NextSetAnswer,
+} from '../../../../engines/next-set-coach.engine';
+import { buildDiceWorkout, rollDice, type DiceWorkout } from '../../../../engines/studios/dice-picker.engine';
+import { EXERCISE_CATALOG } from '../../../../core/exercise-catalog';
+import { CalisthenicsProgressionsBlock } from './CalisthenicsProgressionsBlock';
 import type { VBTIntent } from '../../../../engines/pro/vbt.engine';
 import {
   parseVoiceWorkoutCommand,
@@ -141,6 +153,36 @@ const SET_TYPE_LABEL: Record<WorkoutSetType, string> = {
   drop: 'Дроп',
   failure: 'Отказ',
 };
+
+/** «Брось кости»: 2 кубика d6 — 2 упражнения, грань задаёт число подходов. */
+const DICE_COUNT = 2;
+const DICE_SIDES = 6;
+const DICE_GROUP_LABELS: Record<string, string> = {
+  chest: 'Грудь',
+  back: 'Спина',
+  shoulders: 'Плечи',
+  legs: 'Ноги',
+  arms: 'Руки',
+  core: 'Кор',
+  triceps: 'Трицепс',
+  calves: 'Голени',
+};
+
+interface DicePoolExercise {
+  id: string;
+  name: string;
+  muscleGroup: string;
+  equipment: string;
+}
+
+function ruSetsWord(n: number): string {
+  const abs = Math.abs(Math.round(n)) % 100;
+  const last = abs % 10;
+  if (abs >= 11 && abs <= 14) return 'подходов';
+  if (last === 1) return 'подход';
+  if (last >= 2 && last <= 4) return 'подхода';
+  return 'подходов';
+}
 
 const PILL: React.CSSProperties = {
   minHeight: 44,
@@ -318,6 +360,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState('');
   const [voiceConfirm, setVoiceConfirm] = useState<{ weight: number; reps: number; rir?: number } | null>(null);
+  const [adapt, setAdapt] = useState<{ key: string; answer: NextSetAnswer } | null>(null);
+  const [diceOpen, setDiceOpen] = useState(false);
+  const [diceGroup, setDiceGroup] = useState('');
+  const [diceResult, setDiceResult] = useState<DiceWorkout<DicePoolExercise> | null>(null);
+  const [diceRolls, setDiceRolls] = useState<number[]>([]);
+  const [diceStatus, setDiceStatus] = useState('');
   const voiceHeardRef = useRef('');
   const voiceProcessedRef = useRef(false);
   const voiceActiveRef = useRef(false);
@@ -438,9 +486,104 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
     });
   }, [lastActual, p.readinessLevel, stepKg, target]);
 
+  // One-question адаптация (D-19): ответ привязан к упражнению и номеру подхода,
+  // поэтому при переходе к следующему подходу/упражнению старый выбор не тянется.
+  const adaptKey = ex ? nextSetAdaptationKey(ex.name, activeSetIdx) : '';
+  useEffect(() => {
+    if (!adaptKey) {
+      setAdapt(null);
+      return;
+    }
+    const stored = loadNextSetAdaptation(adaptKey);
+    setAdapt(stored ? { key: adaptKey, answer: stored.answer } : null);
+  }, [adaptKey]);
+  const adaptAnswer: NextSetAnswer | null = adapt && adapt.key === adaptKey ? adapt.answer : null;
+  const adaptQuestion = useMemo(() => buildAdaptationQuestion(), []);
+  const adapted = useMemo(() => {
+    if (!suggestion || !adaptAnswer) return null;
+    return adaptNextSetFromAnswer(
+      { weight: suggestion.weight, reps: suggestion.reps, rir: suggestion.rir },
+      adaptAnswer,
+    );
+  }, [adaptAnswer, suggestion]);
+
+  // «Брось кости»: пул и группы мышц из реального каталога упражнений.
+  const dicePool = useMemo<DicePoolExercise[]>(
+    () =>
+      EXERCISE_CATALOG.map((exercise) => ({
+        id: exercise.id,
+        name: exercise.name,
+        muscleGroup: String(exercise.group || ''),
+        equipment: String(exercise.equipment || ''),
+      })),
+    [],
+  );
+  const diceGroups = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { key: string; label: string }[] = [];
+    for (const exercise of dicePool) {
+      const key = exercise.muscleGroup;
+      if (!key || seen.has(key) || !DICE_GROUP_LABELS[key]) continue;
+      seen.add(key);
+      out.push({ key, label: DICE_GROUP_LABELS[key] });
+    }
+    return out;
+  }, [dicePool]);
+
   const patch = (fields: Partial<SessionSetValue>) => {
     if (ei < 0 || !target) return;
     p.onPatchSet(ei, activeSetIdx, fields);
+  };
+
+  const pickAdaptAnswer = (answer: NextSetAnswer) => {
+    if (!suggestion || !adaptKey) return;
+    const next = adaptNextSetFromAnswer(
+      { weight: suggestion.weight, reps: suggestion.reps, rir: suggestion.rir },
+      answer,
+    );
+    setAdapt({ key: adaptKey, answer });
+    saveNextSetAdaptation(adaptKey, { answer, weight: next.weight, reps: next.reps });
+  };
+  const resetAdaptAnswer = () => {
+    setAdapt(null);
+    if (adaptKey) clearNextSetAdaptation(adaptKey);
+  };
+  const rollDiceForSession = () => {
+    const rolls = rollDice(DICE_COUNT, DICE_SIDES);
+    const workout = buildDiceWorkout(dicePool, { rolls, muscleGroup: diceGroup || undefined });
+    setDiceRolls(rolls);
+    setDiceResult(workout);
+    setDiceStatus('');
+  };
+  const addDiceToSession = () => {
+    if (!diceResult || diceResult.exercises.length === 0) return;
+    let added = 0;
+    let existed = 0;
+    let firstAdded = '';
+    for (const item of diceResult.exercises) {
+      const groupKey = item.exercise.muscleGroup;
+      const ok = p.onAddExercise({
+        name: item.exercise.name,
+        muscleGroup: DICE_GROUP_LABELS[groupKey] || groupKey || 'Другое',
+        pattern: groupKey,
+        sets: item.sets,
+        weight: 0,
+        reps: 10,
+        rir: 2,
+      });
+      if (ok) {
+        added += 1;
+        if (!firstAdded) firstAdded = item.exercise.name;
+      } else {
+        existed += 1;
+      }
+    }
+    if (firstAdded) setPendingSelectName(firstAdded);
+    setDiceStatus(
+      added > 0
+        ? `Добавлено упражнений: ${added}${existed > 0 ? ` · уже были в сессии: ${existed}` : ''}`
+        : 'Все выбранные упражнения уже есть в сессии',
+    );
   };
 
   const currentType: WorkoutSetType =
@@ -1182,6 +1325,89 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               </div>
             )}
 
+            {/* One-question адаптация следующего подхода (D-19) */}
+            {!isLogged && suggestion && lastActual && (
+              <div
+                data-next-set-question="1"
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: `1px solid ${BORDER}`,
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, color: WHITE }}>{adaptQuestion.text}</div>
+                <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                  {adaptQuestion.options.map((opt) => {
+                    const active = adaptAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-next-set-answer={opt.id}
+                        aria-pressed={active}
+                        onClick={() => pickAdaptAnswer(opt.id)}
+                        style={{
+                          minHeight: 44,
+                          flex: '1 1 80px',
+                          padding: '8px 10px',
+                          borderRadius: 999,
+                          border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
+                          background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-1, #12161d)',
+                          color: active ? ACCENT : WHITE,
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {adapted && adaptAnswer && (
+                  <div
+                    data-next-set-result="1"
+                    style={{ marginTop: 8, paddingTop: 8, borderTop: `1px solid ${BORDER}` }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 900, color: ACCENT }}>
+                      Следующий подход: {wText(adapted.weight)} {weightUnitLabel(units)} × {adapted.reps}
+                    </div>
+                    <div style={{ fontSize: 10, color: MUTED, marginTop: 2, lineHeight: 1.35 }}>
+                      {localizeKgText(adapted.reason, units)}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                      {adapted.changed && (
+                        <button
+                          type="button"
+                          data-act="focus-adapt-apply"
+                          onClick={() => patch({ weight: adapted.weight, reps: adapted.reps })}
+                          style={{
+                            minHeight: 44,
+                            ...PILL,
+                            fontSize: 11,
+                            color: ACCENT,
+                            borderColor: 'var(--accent-line, rgba(0,230,138,0.45))',
+                          }}
+                        >
+                          Применить: {wText(adapted.weight)} {weightUnitLabel(units)} × {adapted.reps}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-act="focus-adapt-reset"
+                        onClick={resetAdaptAnswer}
+                        style={{ minHeight: 44, ...PILL, fontSize: 11 }}
+                      >
+                        Сбросить
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Крупные степперы вес/повторы */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
               <div
@@ -1661,6 +1887,189 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
           </button>
         </div>
       </div>
+
+      {/* «Брось кости» (D-19): кубики выбирают упражнения и число подходов */}
+      <div
+        data-dice-panel="1"
+        style={{
+          padding: 10,
+          borderRadius: 'var(--ath-radius, 14px)',
+          background: SURFACE,
+          border: `1px solid ${BORDER}`,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            data-dice-roll="1"
+            aria-expanded={diceOpen}
+            onClick={() => setDiceOpen((open) => !open)}
+            style={{ ...PILL, minHeight: 44, fontSize: 12 }}
+          >
+            Брось кости
+          </button>
+          <span style={{ fontSize: 10, color: MUTED, flex: 1, minWidth: 120, lineHeight: 1.35 }}>
+            Два кубика d6: выберут упражнения и число подходов
+          </span>
+        </div>
+        {diceOpen && (
+          <div data-dice-body="1" style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: WHITE, marginBottom: 6 }}>Группа мышц</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Группа мышц для броска">
+              <button
+                type="button"
+                data-act="dice-group"
+                data-dice-group=""
+                aria-pressed={diceGroup === ''}
+                onClick={() => setDiceGroup('')}
+                style={{
+                  minHeight: 44,
+                  padding: '7px 10px',
+                  borderRadius: 999,
+                  border: diceGroup === '' ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
+                  background:
+                    diceGroup === '' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  color: diceGroup === '' ? ACCENT : WHITE,
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                Все
+              </button>
+              {diceGroups.map((group) => {
+                const active = diceGroup === group.key;
+                return (
+                  <button
+                    key={group.key}
+                    type="button"
+                    data-act="dice-group"
+                    data-dice-group={group.key}
+                    aria-pressed={active}
+                    onClick={() => setDiceGroup(group.key)}
+                    style={{
+                      minHeight: 44,
+                      padding: '7px 10px',
+                      borderRadius: 999,
+                      border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
+                      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                      color: active ? ACCENT : WHITE,
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {group.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                data-act="dice-roll-submit"
+                onClick={rollDiceForSession}
+                style={{ ...PRIMARY, flex: '1 1 140px', minHeight: 44, fontSize: 13 }}
+              >
+                Бросить
+              </button>
+              {diceResult && (
+                <button
+                  type="button"
+                  data-act="dice-clear"
+                  onClick={() => {
+                    setDiceResult(null);
+                    setDiceRolls([]);
+                    setDiceStatus('');
+                  }}
+                  style={{ minHeight: 44, ...PILL, fontSize: 11 }}
+                >
+                  Очистить
+                </button>
+              )}
+            </div>
+            {diceResult && (
+              <div
+                data-dice-result="1"
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>
+                  Выпало: {diceRolls.join(' + ')}
+                  {diceRolls.length > 1 ? ` = ${diceRolls.reduce((sum, value) => sum + value, 0)}` : ''}
+                </div>
+                {diceResult.exercises.length === 0 ? (
+                  <div style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>В выбранной группе нет упражнений</div>
+                ) : (
+                  <>
+                    <ul
+                      style={{
+                        listStyle: 'none',
+                        margin: '6px 0 0',
+                        padding: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
+                      }}
+                    >
+                      {diceResult.exercises.map((item) => (
+                        <li
+                          key={item.exercise.id}
+                          data-dice-exercise={item.exercise.id}
+                          style={{
+                            display: 'flex',
+                            gap: 6,
+                            justifyContent: 'space-between',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: WHITE,
+                          }}
+                        >
+                          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.exercise.name}</span>
+                          <span style={{ color: ACCENT, whiteSpace: 'nowrap' }}>
+                            {item.sets} {ruSetsWord(item.sets)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div style={{ fontSize: 10, color: MUTED, marginTop: 4 }}>
+                      Всего подходов: {diceResult.totalSets}
+                    </div>
+                    <button
+                      type="button"
+                      data-act="dice-add-session"
+                      onClick={addDiceToSession}
+                      style={{
+                        minHeight: 44,
+                        ...PILL,
+                        marginTop: 8,
+                        fontSize: 12,
+                        color: ACCENT,
+                        borderColor: 'var(--accent-line, rgba(0,230,138,0.45))',
+                      }}
+                    >
+                      Добавить в сессию
+                    </button>
+                  </>
+                )}
+                {diceStatus && (
+                  <div data-dice-status="1" role="status" style={{ fontSize: 10, color: MUTED, marginTop: 6 }}>
+                    {diceStatus}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Калистеника: прогрессии (D-19) */}
+      <CalisthenicsProgressionsBlock />
 
       {/* Ещё: RPE/RIR, техника, заметка, темп, холд, VBT, MMC/SFR */}
       {moreOpen && showEditor && target && (

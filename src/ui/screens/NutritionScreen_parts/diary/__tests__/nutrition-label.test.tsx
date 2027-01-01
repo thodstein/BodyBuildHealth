@@ -179,6 +179,41 @@ describe('parseNutritionLabel (RU/EN, 100 г / порция)', () => {
     const label = parseNutritionLabel('Пищевая ценность на 100 г\nБелки 12 г\nЖиры 3,2 г\nУглеводы 14 г\n210 ккал');
     expect(scaleLabelToGrams(label, 100)).toEqual({ kcal: 210, protein: 12, fat: 3.2, carbs: 14 });
   });
+
+  it('читает пищевые волокна (клетчатку) и долю фруктов/овощей/орехов', () => {
+    const label = parseNutritionLabel(
+      [
+        'Пищевая ценность на 100 г',
+        'Белки 12 г',
+        'Жиры 3,2 г',
+        'Углеводы 14 г',
+        'Пищевые волокна 5,2 г',
+        'Фрукты/овощи/орехи 45 %',
+        'Калорийность 210 ккал',
+      ].join('\n'),
+    );
+    expect(label).toMatchObject({ basis: '100g', fiber: 5.2, fruitsVegNutsPct: 45 });
+  });
+
+  it('читает EN-клетчатку (Fibre/Fiber) и проценты фруктов/овощей', () => {
+    const label = parseNutritionLabel(
+      'Nutrition Facts\nPer 100 g\nProtein 10 g\nFibre 4.2 g\nFruits, vegetables, nuts 40%',
+    );
+    expect(label).toMatchObject({ basis: '100g', protein: 10, fiber: 4.2, fruitsVegNutsPct: 40 });
+
+    const multiLine = parseNutritionLabel(
+      'Пищевая ценность на 100 г\nКлетчатка, г\n3,5\nДоля фруктов, овощей и орехов: 60 %\nБелки 8 г',
+    );
+    expect(multiLine.fiber).toBe(3.5);
+    expect(multiLine.fruitsVegNutsPct).toBe(60);
+  });
+
+  it('«фруктоза 15 %» — не фрукты, а без процентов доля не выдумывается', () => {
+    const fructose = parseNutritionLabel('Пищевая ценность на 100 г\nФруктоза 15 %\nБелки 5 г');
+    expect(fructose.fruitsVegNutsPct).toBeUndefined();
+    const noPct = parseNutritionLabel('Пищевая ценность на 100 г\nФрукты и овощи в составе\nБелки 5 г');
+    expect(noPct.fruitsVegNutsPct).toBeUndefined();
+  });
 });
 
 describe('LabelNutritionPanel — вставка этикетки и предпросмотр «Пищевая ценность»', () => {
@@ -242,6 +277,63 @@ describe('LabelNutritionPanel — вставка этикетки и предп�
 
     fireEvent.click(screen.getByRole('button', { name: 'Подставить КБЖУ' }));
     expect(onApply).toHaveBeenCalledWith({ kcal: 350, protein: 10, fat: 12.5, carbs: 50 });
+  });
+
+  it('на 100 г показывает бейдж Nutri-Score (ориентир), балл, note и пересчёт из ккал', () => {
+    render(<LabelNutritionPanel onApply={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Текст этикетки Пищевая ценность'), {
+      target: {
+        value: [
+          'Пищевая ценность на 100 г',
+          'Калорийность 500 ккал',
+          'Белки 6 г',
+          'Жиры 10 г',
+          'Насыщенные жиры 5 г',
+          'Углеводы 30 г',
+          'Сахар 25 г',
+          'Соль 1,2 г',
+          'Клетчатка 2 г',
+          'Фрукты/овощи/орехи 0 %',
+        ].join('\n'),
+      },
+    });
+    const block = document.querySelector('[data-nutri-score]');
+    expect(block).not.toBeNull();
+    expect(block!.getAttribute('data-nutri-score')).toBe('E');
+    expect(block!.textContent).toContain('Nutri-Score (ориентир)');
+    const badge = block!.querySelector('.label-nut-ns-badge');
+    expect(badge).not.toBeNull();
+    expect(badge!.textContent).toContain('E');
+    expect(badge!.textContent).toContain('22 балла');
+    expect(block!.textContent).toContain('не официальный знак Nutri-Score');
+    expect(block!.textContent).toContain('из ккал');
+  });
+
+  it('при нехватке полей пишет «Недостаточно данных для Nutri-Score» и чего не хватает', () => {
+    render(<LabelNutritionPanel onApply={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Текст этикетки Пищевая ценность'), {
+      target: { value: 'Пищевая ценность на 100 г\nБелки 12 г\nКалорийность 210 ккал' },
+    });
+    const block = document.querySelector('[data-nutri-score]');
+    expect(block).not.toBeNull();
+    expect(block!.getAttribute('data-nutri-score')).toBe('insufficient');
+    expect(block!.textContent).toContain('Недостаточно данных для Nutri-Score');
+    expect(block!.textContent).toContain('Не хватает:');
+    expect(block!.textContent).toContain('сахара');
+    expect(block!.textContent).toContain('соль');
+    expect(block!.textContent).toContain('клетчатка');
+    expect(block!.querySelector('.label-nut-ns-badge')).toBeNull();
+  });
+
+  it('без базы «на 100 г» (порция) Nutri-Score не считается', () => {
+    render(<LabelNutritionPanel onApply={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Текст этикетки Пищевая ценность'), {
+      target: {
+        value:
+          'Пищевая ценность на порцию (40 г):\nбелки 4 г\nжиры 5 г\nуглеводы 20 г\nсахар 10 г\nсоль 0,5 г\n140 ккал',
+      },
+    });
+    expect(document.querySelector('[data-nutri-score]')).toBeNull();
   });
 
   it('текст без КБЖУ: честная ошибка и неактивная кнопка', () => {

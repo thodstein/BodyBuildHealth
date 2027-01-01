@@ -12,8 +12,28 @@ import {
   saveTimerPreset,
   timerPresetTotalSec,
   type TimerPreset,
+  type TimerStage,
   type TimerStageColor,
 } from '../../../engines/studios/timer-presets.engine';
+import {
+  buildCountPhrase,
+  buildPhaseAnnouncement,
+  loadTimerVoiceSettings,
+  saveTimerVoiceSettings,
+  timerVoiceEnabled,
+  type TimerVoiceSettings,
+} from '../../../engines/studios/timer-voice.engine';
+import {
+  MAX_TIMER_WORKOUTS,
+  buildWorkoutFromPresets,
+  deleteTimerWorkout,
+  listTimerWorkouts,
+  saveTimerWorkout,
+  timerWorkoutBlockAt,
+  timerWorkoutTotalSec,
+  type TimerWorkout,
+  type TimerWorkoutPosition,
+} from '../../../engines/studios/timer-workout.engine';
 
 type Preset = { name: string; work: number; rest: number; rounds: number };
 
@@ -59,14 +79,30 @@ function playBeep(freq = 880, ms = 200): void {
   }
 }
 
-/** Голосовая подсказка фазы (если браузер/WebView умеет речь). */
-function speak(text: string): void {
+/** Голосовая фраза таймера: нет API/ошибка — тихо пропускаем. */
+function speakTimerText(text: string): void {
+  const clean = typeof text === 'string' ? text.trim() : '';
+  if (!clean) return;
   try {
-    if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(text);
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof SpeechSynthesisUtterance === 'undefined') return;
+    const synth = window.speechSynthesis;
+    if (!synth || typeof synth.speak !== 'function') return;
+    const u = new SpeechSynthesisUtterance(clean);
     u.lang = 'ru-RU';
     u.rate = 1;
-    window.speechSynthesis.speak(u);
+    if (typeof synth.cancel === 'function') synth.cancel();
+    synth.speak(u);
+  } catch {
+    /* noop */
+  }
+}
+
+function cancelSpeech(): void {
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    if (synth && typeof synth.cancel === 'function') synth.cancel();
   } catch {
     /* noop */
   }
@@ -99,6 +135,252 @@ function stageColorVar(color?: TimerStageColor): string {
       return 'var(--accent)';
   }
 }
+
+const RU_BLOCKS: RuPluralForms = ['блок', 'блока', 'блоков'];
+
+const VOICE_TOGGLES: Array<{ key: keyof TimerVoiceSettings; label: string; toggle: string }> = [
+  { key: 'enabled', label: 'Голос (TTS)', toggle: 'voice-enabled' },
+  { key: 'announcePhases', label: 'Объявлять фазы', toggle: 'voice-phases' },
+  { key: 'countReps', label: 'Считать повторы', toggle: 'voice-reps' },
+];
+
+type WorkoutPlayerStatus = 'idle' | 'running' | 'paused' | 'done';
+
+const WORKOUT_PLAYER_STATUS_RU: Record<WorkoutPlayerStatus, string> = {
+  idle: 'Готов',
+  running: 'Идёт',
+  paused: 'Пауза',
+  done: 'Готово',
+};
+
+type StageVoiceKind = 'work' | 'rest' | 'prepare' | 'cooldown';
+
+function voiceKindForStage(stage: TimerStage | null | undefined): StageVoiceKind {
+  if (!stage) return 'work';
+  if (stage.kind === 'rest') return 'rest';
+  if (stage.kind === 'prepare') return 'prepare';
+  if (stage.kind === 'cooldown') return 'cooldown';
+  return 'work';
+}
+
+/** Плеер последовательности блоков тренировки из таймеров. */
+const TimerWorkoutPlayer: React.FC<{
+  workout: TimerWorkout;
+  voice: TimerVoiceSettings;
+  onClose: () => void;
+}> = ({ workout, voice, onClose }) => {
+  const total = React.useMemo(() => timerWorkoutTotalSec(workout), [workout]);
+  const [status, setStatus] = React.useState<WorkoutPlayerStatus>('idle');
+  const [elapsed, setElapsed] = React.useState(0);
+  const lastKeyRef = React.useRef('');
+  const lastPosRef = React.useRef<TimerWorkoutPosition | null>(null);
+  const pos = timerWorkoutBlockAt(workout, elapsed);
+  const doneNow = total > 0 && elapsed >= total;
+  const done = status === 'done' || doneNow;
+  const block = workout.blocks[pos.blockIndex] ?? null;
+  const stage = pos.stage;
+  const remaining = done ? 0 : Math.max(0, Math.ceil(pos.remainingSec));
+  const pct = total > 0 ? Math.max(0, Math.min(100, (Math.min(elapsed, total) / total) * 100)) : 0;
+  const blockCount = Math.max(1, workout.blocks.length);
+  const stageCount = Math.max(1, block?.stages.length ?? 1);
+
+  React.useEffect(() => {
+    if (status !== 'running') return;
+    const id = window.setInterval(() => {
+      setElapsed((prev) => Math.min(total, prev + 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [status, total]);
+
+  React.useEffect(() => {
+    if (status === 'running' && (total <= 0 || elapsed >= total)) {
+      setStatus('done');
+    }
+  }, [status, elapsed, total]);
+
+  React.useEffect(() => {
+    if (status !== 'running') return;
+    const finished = total <= 0 || elapsed >= total;
+    const key = finished ? '__done__' : `${pos.blockIndex}:${pos.stageIndex}`;
+    if (lastKeyRef.current === key) return;
+    const prev = lastPosRef.current;
+    const parts: string[] = [];
+    if (timerVoiceEnabled(voice)) {
+      if (prev && prev.stage && prev.stage.kind === 'work' && voice.countReps) {
+        const prevBlock = workout.blocks[prev.blockIndex];
+        const completed = prevBlock
+          ? prevBlock.stages.slice(0, prev.stageIndex + 1).filter((item) => item.kind === 'work').length
+          : 0;
+        if (completed > 0) parts.push(buildCountPhrase(completed));
+      }
+      if (voice.announcePhases) {
+        if (finished) {
+          parts.push(buildPhaseAnnouncement('done'));
+        } else {
+          parts.push(buildPhaseAnnouncement(voiceKindForStage(stage), stage?.label, { includeLabel: true }));
+        }
+      }
+    }
+    lastKeyRef.current = key;
+    lastPosRef.current = finished ? null : pos;
+    if (parts.length > 0) speakTimerText(parts.join('. '));
+  }, [status, elapsed, total, pos, voice, workout, stage]);
+
+  const voiceEnabledRef = React.useRef(voice.enabled);
+  voiceEnabledRef.current = voice.enabled;
+
+  React.useEffect(
+    () => () => {
+      if (voiceEnabledRef.current) cancelSpeech();
+    },
+    [],
+  );
+
+  const startFresh = () => {
+    lastKeyRef.current = '';
+    lastPosRef.current = null;
+    setElapsed(0);
+    setStatus('running');
+  };
+
+  const handleToggle = () => {
+    hapticImpact('light');
+    if (status === 'running') {
+      setStatus('paused');
+      return;
+    }
+    if (status === 'paused') {
+      setStatus('running');
+      return;
+    }
+    startFresh();
+  };
+
+  const handleSkip = () => {
+    hapticImpact('light');
+    if ((status !== 'running' && status !== 'paused') || total <= 0) return;
+    const next = Math.min(total, elapsed + Math.max(0, pos.remainingSec));
+    setElapsed(next <= elapsed ? total : next);
+  };
+
+  const handleStop = () => {
+    hapticImpact('light');
+    if (voice.enabled) cancelSpeech();
+    lastKeyRef.current = '';
+    lastPosRef.current = null;
+    setElapsed(0);
+    setStatus('idle');
+  };
+
+  const handleClose = () => {
+    if (voice.enabled) cancelSpeech();
+    onClose();
+  };
+
+  const stageTitle = done ? 'Тренировка завершена' : stage?.label || (stage?.kind === 'rest' ? 'Отдых' : 'Работа');
+  const toggleLabel =
+    status === 'running' ? 'Пауза' : status === 'paused' ? 'Продолжить' : status === 'done' ? 'Заново' : 'Старт';
+
+  return (
+    <div
+      className="tt-panel"
+      data-workout-player="1"
+      data-workout-status={status}
+      data-workout-block={pos.blockIndex}
+      data-workout-stage={pos.stageIndex}
+      role="region"
+      aria-label={`Плеер тренировки ${workout.name}`}
+      style={{ display: 'grid', gap: 10, borderColor: 'var(--tt-panel-border)' }}
+    >
+      <div className="tt-section-head" style={{ margin: 0 }}>
+        <h3 className="tt-section-title">Плеер: {workout.name}</h3>
+        <span className="tt-status" data-live={status === 'running' ? 'true' : 'false'}>
+          {WORKOUT_PLAYER_STATUS_RU[status]}
+        </span>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <span style={{ color: 'var(--text)', fontWeight: 700 }}>
+          Блок {Math.min(pos.blockIndex + 1, blockCount)} / {blockCount}
+          {block ? ` · ${block.name}` : ''}
+        </span>
+        <span className="tt-section-note">
+          Этап {Math.min(pos.stageIndex + 1, stageCount)} / {stageCount}
+        </span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+        <span style={{ color: 'var(--text-dim)', fontWeight: 700 }}>{stageTitle}</span>
+        <span
+          role="timer"
+          aria-label={`Осталось ${formatClock(remaining)}`}
+          style={{ fontSize: 34, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--accent)' }}
+        >
+          {formatClock(remaining)}
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-valuenow={Math.round(pct)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Прогресс тренировки"
+        style={{ height: 6, borderRadius: 999, background: 'var(--border-subtle)', overflow: 'hidden' }}
+      >
+        <div
+          style={{
+            width: `${Math.round(pct)}%`,
+            height: '100%',
+            background: 'var(--accent)',
+            transition: 'width 0.35s linear',
+          }}
+        />
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className="tt-btn tt-btn--primary"
+          data-act="workout-player-toggle"
+          onClick={handleToggle}
+          disabled={total <= 0}
+          style={{ minHeight: 44 }}
+        >
+          {toggleLabel}
+        </button>
+        <button
+          type="button"
+          className="tt-btn tt-btn--ghost"
+          data-act="workout-player-skip"
+          onClick={handleSkip}
+          disabled={status === 'idle' || status === 'done' || total <= 0}
+          style={{ minHeight: 44 }}
+        >
+          Пропустить
+        </button>
+        <button
+          type="button"
+          className="tt-btn tt-btn--soft"
+          data-act="workout-player-stop"
+          onClick={handleStop}
+          disabled={status === 'idle' && elapsed === 0}
+          style={{ minHeight: 44 }}
+        >
+          Стоп
+        </button>
+        <button
+          type="button"
+          className="tt-btn tt-btn--ghost"
+          data-act="workout-player-close"
+          onClick={handleClose}
+          style={{ minHeight: 44 }}
+        >
+          Закрыть
+        </button>
+      </div>
+      <span className="tt-section-note">
+        Всего {formatClock(total)} · пройдено {formatClock(Math.min(elapsed, total))}
+      </span>
+    </div>
+  );
+};
 
 export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
   const idPrefix = React.useId();
@@ -135,6 +417,14 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
   const [roundHistory, setRoundHistory] = React.useState<
     { round: number; phase: 'work' | 'rest'; duration: number; timestamp: string }[]
   >([]);
+  const [voice, setVoice] = React.useState<TimerVoiceSettings>(() => loadTimerVoiceSettings());
+  const [timerWorkouts, setTimerWorkouts] = React.useState<TimerWorkout[]>(() => listTimerWorkouts());
+  const [workoutPresetIds, setWorkoutPresetIds] = React.useState<string[]>([]);
+  const [workoutName, setWorkoutName] = React.useState('');
+  const [workoutDraft, setWorkoutDraft] = React.useState<TimerWorkout | null>(null);
+  const [activeWorkout, setActiveWorkout] = React.useState<TimerWorkout | null>(null);
+  const [playerRunKey, setPlayerRunKey] = React.useState(0);
+  const [workoutMsg, setWorkoutMsg] = React.useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
   React.useEffect(() => {
     try {
@@ -143,6 +433,24 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
     } catch {}
   }, [settings, soundOn]);
 
+  const toggleVoice = (key: keyof TimerVoiceSettings) => {
+    hapticImpact('light');
+    const next: TimerVoiceSettings = { ...voice, [key]: !voice[key] };
+    const wasSpeaking = voice.enabled && (voice.announcePhases || voice.countReps);
+    const canSpeak = next.enabled && (next.announcePhases || next.countReps);
+    setVoice(next);
+    saveTimerVoiceSettings(next);
+    if (wasSpeaking && !canSpeak) cancelSpeech();
+  };
+
+  const speakTimerVoice = (count: number | null, phaseKind: 'work' | 'rest' | 'done' | null): void => {
+    if (!timerVoiceEnabled(voice)) return;
+    const parts: string[] = [];
+    if (typeof count === 'number' && count > 0 && voice.countReps) parts.push(buildCountPhrase(count));
+    if (phaseKind && voice.announcePhases) parts.push(buildPhaseAnnouncement(phaseKind));
+    if (parts.length > 0) speakTimerText(parts.join('. '));
+  };
+
   const start = () => {
     if (isRunning) return;
     setIsRunning(true);
@@ -150,6 +458,7 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
     setCurrentRound(1);
     setPhase('work');
     setTimeLeft(totalSec);
+    speakTimerVoice(null, 'work');
   };
 
   const stop = () => {
@@ -161,6 +470,7 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
   };
 
   const reset = () => {
+    if (voice.enabled) cancelSpeech();
     stop();
     warnedRef.current = 0;
     setCurrentRound(0);
@@ -172,14 +482,17 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
     if (!isRunning) return;
     if (phase === 'work') {
       if (currentRound >= rounds) {
+        speakTimerVoice(currentRound, 'done');
         stop();
         setTimeLeft(0);
         return;
       }
+      speakTimerVoice(currentRound, 'rest');
       setPhase('rest');
       warnedRef.current = 0;
       setTimeLeft(restSec);
     } else {
+      speakTimerVoice(null, 'work');
       setPhase('work');
       warnedRef.current = 0;
       setCurrentRound((r) => r + 1);
@@ -230,10 +543,9 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
               },
             ]);
             notify('phase');
-            if (soundOn) speak('Отдых');
             if (currentRound >= rounds) {
               notify('complete');
-              if (soundOn) speak('Тренировка завершена');
+              speakTimerVoice(currentRound, 'done');
               setRoundHistory((h) => [
                 ...h,
                 {
@@ -250,6 +562,7 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
               stop();
               return 0;
             }
+            speakTimerVoice(currentRound, 'rest');
             setPhase('rest');
             warnedRef.current = 0;
             return restSec;
@@ -268,7 +581,7 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
               },
             ]);
             notify('phase');
-            if (soundOn) speak('Работа');
+            speakTimerVoice(null, 'work');
             setPhase('work');
             setCurrentRound((r) => r + 1);
             return totalSec;
@@ -290,7 +603,7 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
     };
     // timeLeft вне deps: иначе интервал пересоздаётся каждую секунду.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRunning, phase, currentRound, rounds, totalSec, restSec, soundOn, vibrateOn]);
+  }, [isRunning, phase, currentRound, rounds, totalSec, restSec, soundOn, vibrateOn, voice]);
 
   // Доля прогресса: при нулевом отдыхе (AMRAP) > не делим на 0 — полная шкала работы.
   const phaseLen = phase === 'work' ? Math.max(1, totalSec) : Math.max(1, restSec);
@@ -356,6 +669,7 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
   const handleDeletePreset = (id: string) => {
     try {
       setUserPresets(deleteTimerPreset(id));
+      setWorkoutPresetIds((prev) => prev.filter((presetId) => presetId !== id));
       setPresetMsg({ tone: 'ok', text: 'Пресет удалён' });
     } catch (error) {
       setPresetMsg({
@@ -391,6 +705,85 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
         text: error instanceof Error ? error.message : 'Не удалось импортировать пресеты',
       });
     }
+  };
+
+  const handleAddPresetToWorkout = (preset: TimerPreset) => {
+    hapticImpact('light');
+    setWorkoutPresetIds((prev) => [...prev, preset.id]);
+    setWorkoutMsg(null);
+  };
+
+  const handleRemoveWorkoutPreset = (index: number) => {
+    hapticImpact('light');
+    setWorkoutPresetIds((prev) => prev.filter((_, i) => i !== index));
+    setWorkoutMsg(null);
+  };
+
+  const handleClearWorkoutSelection = () => {
+    hapticImpact('light');
+    setWorkoutPresetIds([]);
+    setWorkoutMsg(null);
+  };
+
+  const handleBuildWorkout = () => {
+    hapticImpact('light');
+    if (workoutPresetIds.length === 0) {
+      setWorkoutMsg({ tone: 'error', text: 'Добавьте хотя бы один пресет из «Моих пресетов»' });
+      return;
+    }
+    try {
+      const built = buildWorkoutFromPresets(workoutPresetIds, workoutName);
+      const saved = saveTimerWorkout(built);
+      setTimerWorkouts(listTimerWorkouts());
+      setWorkoutDraft(saved);
+      setWorkoutPresetIds([]);
+      setWorkoutName('');
+      setWorkoutMsg({
+        tone: 'ok',
+        text: `Тренировка «${saved.name}» собрана · ${formatClock(timerWorkoutTotalSec(saved))}`,
+      });
+    } catch (error) {
+      setWorkoutMsg({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Не удалось собрать тренировку',
+      });
+    }
+  };
+
+  const handleLoadWorkout = (workout: TimerWorkout) => {
+    hapticImpact('light');
+    setWorkoutDraft(workout);
+    setWorkoutName(workout.name);
+    const ids = workout.blocks
+      .map((block) => block.presetId)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    if (ids.length > 0) setWorkoutPresetIds(ids);
+    setWorkoutMsg(null);
+  };
+
+  const handleDeleteWorkout = (id: string) => {
+    hapticImpact('light');
+    try {
+      setTimerWorkouts(deleteTimerWorkout(id));
+      if (workoutDraft?.id === id) setWorkoutDraft(null);
+      if (activeWorkout?.id === id) {
+        if (voice.enabled) cancelSpeech();
+        setActiveWorkout(null);
+      }
+      setWorkoutMsg({ tone: 'ok', text: 'Тренировка удалена' });
+    } catch (error) {
+      setWorkoutMsg({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Не удалось удалить тренировку',
+      });
+    }
+  };
+
+  const handleRunWorkout = (workout: TimerWorkout) => {
+    hapticImpact('light');
+    setWorkoutDraft(workout);
+    setPlayerRunKey((value) => value + 1);
+    setActiveWorkout(workout);
   };
 
   React.useEffect(() => {
@@ -570,13 +963,45 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
         </div>
       </section>
 
+      <section className="tt-panel" data-voice="timer" aria-label="Голосовые счёты">
+        <div className="tt-section-head">
+          <h3 className="tt-section-title">Голосовые счёты</h3>
+          <span className="tt-section-note">{voice.enabled ? 'голос включён' : 'голос выключен'}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {VOICE_TOGGLES.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className="tt-btn tt-btn--soft"
+              data-toggle={item.toggle}
+              aria-pressed={voice[item.key]}
+              onClick={() => toggleVoice(item.key)}
+              style={{ minHeight: 44 }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <p className="tt-section-note" style={{ margin: '8px 0 0' }}>
+          Озвучка через системный голос (ru-RU): фазы и счёт повторов; по умолчанию выключена.
+        </p>
+      </section>
+
       <div className="tt-controls">
         {!isRunning ? (
           <button type="button" className="tt-btn tt-btn--primary" onClick={start}>
             <NativeIcon name="play" size={16} /> Старт
           </button>
         ) : (
-          <button type="button" className="tt-btn tt-btn--stop" onClick={stop}>
+          <button
+            type="button"
+            className="tt-btn tt-btn--stop"
+            onClick={() => {
+              if (voice.enabled) cancelSpeech();
+              stop();
+            }}
+          >
             <NativeIcon name="pause" size={16} /> Стоп
           </button>
         )}
@@ -806,6 +1231,16 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
                     >
                       Удалить
                     </button>
+                    <button
+                      type="button"
+                      className="tt-btn tt-btn--soft"
+                      data-act="preset-add-workout"
+                      onClick={() => handleAddPresetToWorkout(preset)}
+                      aria-label={`Добавить пресет ${preset.name} в тренировку`}
+                      style={{ minHeight: 44 }}
+                    >
+                      + в тренировку
+                    </button>
                   </div>
                 </li>
               );
@@ -870,6 +1305,251 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
             {presetMsg.text}
           </p>
         ) : null}
+      </section>
+
+      <section className="tt-panel tt-timer-workout" data-timer-workout="1" aria-label="Тренировка из таймеров">
+        <div className="tt-section-head">
+          <h3 className="tt-section-title">Тренировка из таймеров</h3>
+          <span className="tt-section-note">
+            {timerWorkouts.length} / {MAX_TIMER_WORKOUTS}
+          </span>
+        </div>
+
+        <div style={{ display: 'grid', gap: 8, marginBottom: 10 }}>
+          <div className="tt-section-note">Последовательность пресетов</div>
+          {workoutPresetIds.length === 0 ? (
+            <p className="tt-section-note" style={{ margin: 0 }}>
+              Выберите пресеты из «Моих пресетов» кнопкой «+ в тренировку» — порядок сохранится.
+            </p>
+          ) : (
+            <ol
+              aria-label="Выбранные пресеты для тренировки"
+              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}
+            >
+              {workoutPresetIds.map((presetId, index) => {
+                const preset = userPresets.find((item) => item.id === presetId);
+                return (
+                  <li
+                    key={`${presetId}-${index}`}
+                    data-workout-preset-order={index}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+                  >
+                    <span className="tt-section-note">{index + 1}.</span>
+                    <span style={{ color: 'var(--text)', fontWeight: 700 }}>
+                      {preset ? preset.name : 'Пресет удалён'}
+                    </span>
+                    <button
+                      type="button"
+                      className="tt-btn tt-btn--ghost"
+                      data-act="workout-remove-preset"
+                      data-index={index}
+                      onClick={() => handleRemoveWorkoutPreset(index)}
+                      aria-label={`Убрать пресет ${preset ? preset.name : presetId} из тренировки`}
+                      style={{ minHeight: 44 }}
+                    >
+                      Убрать
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {workoutPresetIds.length > 0 ? (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="tt-btn tt-btn--ghost"
+                data-act="workout-clear"
+                onClick={handleClearWorkoutSelection}
+                style={{ minHeight: 44 }}
+              >
+                Очистить выбор
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          <input
+            type="text"
+            className="tt-input"
+            data-timer-workout-name="1"
+            aria-label="Название тренировки"
+            placeholder="Название тренировки"
+            maxLength={80}
+            value={workoutName}
+            onChange={(e) => {
+              setWorkoutName(e.target.value);
+              if (workoutMsg?.tone === 'error') setWorkoutMsg(null);
+            }}
+            style={{ flex: '1 1 180px', minHeight: 44, textAlign: 'left' }}
+          />
+          <button
+            type="button"
+            className="tt-btn tt-btn--primary"
+            data-act="workout-build"
+            onClick={handleBuildWorkout}
+            style={{ minHeight: 44 }}
+          >
+            Собрать
+          </button>
+        </div>
+
+        {workoutMsg ? (
+          <p
+            className="tt-section-note"
+            data-workout-msg={workoutMsg.tone}
+            role={workoutMsg.tone === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+            style={{
+              margin: '0 0 10px',
+              color: workoutMsg.tone === 'error' ? 'var(--danger)' : 'var(--accent)',
+              fontWeight: 700,
+            }}
+          >
+            {workoutMsg.text}
+          </p>
+        ) : null}
+
+        {workoutDraft ? (
+          <div
+            data-workout-preview="1"
+            style={{
+              display: 'grid',
+              gap: 8,
+              padding: 10,
+              borderRadius: 14,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--surface-2)',
+              marginBottom: 10,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <strong style={{ color: 'var(--text)' }}>{workoutDraft.name}</strong>
+              <span className="tt-section-note" data-workout-total={timerWorkoutTotalSec(workoutDraft)}>
+                {ruCount(workoutDraft.blocks.length, RU_BLOCKS)} · всего{' '}
+                {formatClock(timerWorkoutTotalSec(workoutDraft))}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {workoutDraft.blocks.map((block, blockIndex) => (
+                <div
+                  key={`${workoutDraft.id}-${blockIndex}`}
+                  data-workout-preview-block={blockIndex}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    padding: '6px 8px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--surface-1)',
+                  }}
+                >
+                  <span style={{ color: 'var(--text)', fontWeight: 700 }}>
+                    {blockIndex + 1}. {block.name}
+                  </span>
+                  <span className="tt-section-note">
+                    {ruCount(block.rounds, RU_ROUNDS)} · этапов {block.stages.length} ·{' '}
+                    {formatClock(block.stages.reduce((sum, stage) => sum + stage.durationSec, 0))}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="tt-btn tt-btn--primary"
+                data-act="workout-start"
+                onClick={() => handleRunWorkout(workoutDraft)}
+                style={{ minHeight: 44 }}
+              >
+                Запустить
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {activeWorkout ? (
+          <TimerWorkoutPlayer
+            key={`${activeWorkout.id}:${playerRunKey}`}
+            workout={activeWorkout}
+            voice={voice}
+            onClose={() => setActiveWorkout(null)}
+          />
+        ) : null}
+
+        <div style={{ marginTop: 12 }}>
+          <div className="tt-section-note" style={{ marginBottom: 6 }}>
+            Сохранённые тренировки
+          </div>
+          {timerWorkouts.length === 0 ? (
+            <p className="tt-section-note" style={{ margin: 0 }}>
+              Сохранённых тренировок пока нет — соберите первую из пресетов.
+            </p>
+          ) : (
+            <ul
+              aria-label="Сохранённые тренировки из таймеров"
+              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}
+            >
+              {timerWorkouts.map((workout) => (
+                <li
+                  key={workout.id}
+                  data-timer-workout-id={workout.id}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    padding: 10,
+                    borderRadius: 14,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--surface-2)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ color: 'var(--text)' }}>{workout.name}</strong>
+                    <span className="tt-section-note">
+                      {ruCount(workout.blocks.length, RU_BLOCKS)} · {formatClock(timerWorkoutTotalSec(workout))}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="tt-btn tt-btn--ghost"
+                      data-act="workout-load"
+                      onClick={() => handleLoadWorkout(workout)}
+                      aria-label={`Загрузить тренировку ${workout.name}`}
+                      style={{ minHeight: 44 }}
+                    >
+                      Загрузить
+                    </button>
+                    <button
+                      type="button"
+                      className="tt-btn tt-btn--soft"
+                      data-act="workout-run"
+                      onClick={() => handleRunWorkout(workout)}
+                      aria-label={`Запустить тренировку ${workout.name}`}
+                      style={{ minHeight: 44 }}
+                    >
+                      Запустить
+                    </button>
+                    <button
+                      type="button"
+                      className="tt-btn tt-btn--ghost"
+                      data-act="workout-delete"
+                      onClick={() => handleDeleteWorkout(workout.id)}
+                      aria-label={`Удалить тренировку ${workout.name}`}
+                      style={{ minHeight: 44 }}
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
     </div>
   );

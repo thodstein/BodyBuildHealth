@@ -29,6 +29,13 @@ import {
   type MobilityStreak,
   type RoutinePlayerState,
 } from '../../../engines/stretch-session.engine';
+import {
+  buildCountPhrase,
+  buildPhaseAnnouncement,
+  loadTimerVoiceSettings,
+  saveTimerVoiceSettings,
+  type TimerVoiceSettings,
+} from '../../../engines/studios/timer-voice.engine';
 
 const ACCENT = 'var(--accent, #00e68a)';
 const ACCENT_CONTRAST = 'var(--accent-contrast, #06281c)';
@@ -163,12 +170,59 @@ function buzz(p: number | number[]): void {
   }
 }
 
+/** TTS-фраза через speechSynthesis: нет API/ошибка — тихо пропускаем. */
+function speakTimerText(text: string): void {
+  const clean = typeof text === 'string' ? text.trim() : '';
+  if (!clean) return;
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof SpeechSynthesisUtterance === 'undefined') return;
+    const synth = window.speechSynthesis;
+    if (!synth || typeof synth.speak !== 'function') return;
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = 'ru-RU';
+    utterance.rate = 1;
+    if (typeof synth.cancel === 'function') synth.cancel();
+    synth.speak(utterance);
+  } catch {
+    /* озвучка недоступна — молча пропускаем */
+  }
+}
+
+function cancelTimerSpeech(): void {
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    if (synth && typeof synth.cancel === 'function') synth.cancel();
+  } catch {
+    /* noop */
+  }
+}
+
+/** Голос из пропа (общий для панели) или собственное чтение настройки. */
+function useResolvedVoice(prop?: TimerVoiceSettings): TimerVoiceSettings {
+  const [own] = useState<TimerVoiceSettings>(() => prop ?? loadTimerVoiceSettings());
+  return prop ?? own;
+}
+
+const VOICE_TOGGLES: Array<{ key: keyof TimerVoiceSettings; label: string; toggle: string }> = [
+  { key: 'enabled', label: 'Голос (TTS)', toggle: 'enabled' },
+  { key: 'announcePhases', label: 'Объявлять фазы', toggle: 'phases' },
+  { key: 'countReps', label: 'Считать повторы', toggle: 'reps' },
+];
+
 /* ── B1: пилюля отдыха 30/60/90/120/180 ───────────────────────────────── */
-export const RestTimerPill: React.FC<{ defaultSec?: number }> = ({ defaultSec = 90 }) => {
+export const RestTimerPill: React.FC<{ defaultSec?: number; voice?: TimerVoiceSettings }> = ({
+  defaultSec = 90,
+  voice: voiceProp,
+}) => {
   const [total, setTotal] = useState(defaultSec);
   const [left, setLeft] = useState(defaultSec);
   const [run, setRun] = useState(false);
   const ref = useRef<number | null>(null);
+  const voice = useResolvedVoice(voiceProp);
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
   useEffect(() => {
     if (!run) return;
     ref.current = window.setInterval(() => {
@@ -178,6 +232,10 @@ export const RestTimerPill: React.FC<{ defaultSec?: number }> = ({ defaultSec = 
           setRun(false);
           beep(880, 300);
           buzz([120, 80, 120]);
+          const currentVoice = voiceRef.current;
+          if (currentVoice.enabled && currentVoice.announcePhases) {
+            speakTimerText(buildPhaseAnnouncement('done'));
+          }
           return 0;
         }
         if (v <= 4) beep(660, 90);
@@ -192,6 +250,10 @@ export const RestTimerPill: React.FC<{ defaultSec?: number }> = ({ defaultSec = 
     setTotal(s);
     setLeft(s);
     setRun(true);
+    const currentVoice = voiceRef.current;
+    if (currentVoice.enabled && currentVoice.announcePhases) {
+      speakTimerText(buildPhaseAnnouncement('rest'));
+    }
   };
   const pct = total ? Math.min(100, Math.max(0, ((total - left) / total) * 100)) : 0;
   const warn = run && left <= 10;
@@ -230,7 +292,15 @@ export const RestTimerPill: React.FC<{ defaultSec?: number }> = ({ defaultSec = 
         <button
           type="button"
           data-act="rest-toggle"
-          onClick={() => setRun((v) => !v)}
+          onClick={() => {
+            if (!run) {
+              const currentVoice = voiceRef.current;
+              if (currentVoice.enabled && currentVoice.announcePhases && left === total) {
+                speakTimerText(buildPhaseAnnouncement('rest'));
+              }
+            }
+            setRun((v) => !v);
+          }}
           style={{ ...BIG, flex: 1 }}
           aria-label={run ? 'Пауза отдыха' : 'Старт отдыха'}
         >
@@ -251,16 +321,20 @@ export const RestTimerPill: React.FC<{ defaultSec?: number }> = ({ defaultSec = 
 };
 
 /* ── B2: интервальный (раунды × работа/отдых) ──────────────────────────── */
-export const IntervalTimer: React.FC<{ rounds?: number; workSec?: number; restSec?: number }> = ({
-  rounds = 8,
-  workSec = 20,
-  restSec = 10,
-}) => {
+export const IntervalTimer: React.FC<{
+  rounds?: number;
+  workSec?: number;
+  restSec?: number;
+  voice?: TimerVoiceSettings;
+}> = ({ rounds = 8, workSec = 20, restSec = 10, voice: voiceProp }) => {
   const [r, setR] = useState(1);
   const [phase, setPhase] = useState<'work' | 'rest'>('work');
   const [left, setLeft] = useState(workSec);
   const [run, setRun] = useState(false);
   const cfg = useRef({ rounds, workSec, restSec });
+  const voice = useResolvedVoice(voiceProp);
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
   useEffect(() => {
     cfg.current = { rounds, workSec, restSec };
   }, [rounds, workSec, restSec]);
@@ -270,9 +344,16 @@ export const IntervalTimer: React.FC<{ rounds?: number; workSec?: number; restSe
       setLeft((v) => {
         if (v > 1) return v - 1;
         const { rounds: R, workSec: W, restSec: RS } = cfg.current;
+        const currentVoice = voiceRef.current;
         if (phase === 'work') {
           beep(990, 150);
           setPhase('rest');
+          if (currentVoice.enabled) {
+            const parts: string[] = [];
+            if (currentVoice.countReps) parts.push(buildCountPhrase(r));
+            if (currentVoice.announcePhases) parts.push(buildPhaseAnnouncement('rest'));
+            if (parts.length > 0) speakTimerText(parts.join('. '));
+          }
           return RS;
         }
         if (r >= R) {
@@ -280,11 +361,17 @@ export const IntervalTimer: React.FC<{ rounds?: number; workSec?: number; restSe
           setRun(false);
           beep(880, 400);
           buzz([200, 100, 200]);
+          if (currentVoice.enabled && currentVoice.announcePhases) {
+            speakTimerText(buildPhaseAnnouncement('done'));
+          }
           return 0;
         }
         beep(740, 150);
         setR((x) => x + 1);
         setPhase('work');
+        if (currentVoice.enabled && currentVoice.announcePhases) {
+          speakTimerText(buildPhaseAnnouncement('work'));
+        }
         return W;
       });
     }, 1000);
@@ -327,7 +414,15 @@ export const IntervalTimer: React.FC<{ rounds?: number; workSec?: number; restSe
         <button
           type="button"
           data-act="int-toggle"
-          onClick={() => setRun((v) => !v)}
+          onClick={() => {
+            if (!run) {
+              const currentVoice = voiceRef.current;
+              if (currentVoice.enabled && currentVoice.announcePhases) {
+                speakTimerText(buildPhaseAnnouncement(phase === 'work' ? 'work' : 'rest'));
+              }
+            }
+            setRun((v) => !v);
+          }}
           style={{ ...BIG, flex: 1 }}
           aria-label={run ? 'Пауза интервалов' : 'Старт интервалов'}
         >
@@ -337,6 +432,7 @@ export const IntervalTimer: React.FC<{ rounds?: number; workSec?: number; restSe
           type="button"
           data-act="int-reset"
           onClick={() => {
+            if (voiceRef.current.enabled) cancelTimerSpeech();
             setRun(false);
             setR(1);
             setPhase('work');
@@ -444,24 +540,7 @@ const ROUTINE_STATUS_RU: Record<RoutinePlayerState['status'], string> = {
   done: 'Готово',
 };
 
-/** TTS-подсказка шага: если Web Speech API недоступен — тихо без ошибок. */
-function speakRoutineText(text: string): void {
-  try {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (typeof SpeechSynthesisUtterance === 'undefined') return;
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'ru-RU';
-    utterance.rate = 1;
-    synth.cancel();
-    synth.speak(utterance);
-  } catch {
-    /* озвучка недоступна — молча пропускаем */
-  }
-}
-
-export const MobilityRoutinePlayer: React.FC = () => {
+export const MobilityRoutinePlayer: React.FC<{ voice?: TimerVoiceSettings }> = ({ voice: voiceProp }) => {
   const [routines, setRoutines] = useState<MobilityRoutine[]>(() => listMobilityRoutines());
   const starter = React.useMemo(() => buildDefaultMobilityRoutine('fullbody', 10), []);
   const available = React.useMemo(() => (routines.length > 0 ? routines : [starter]), [routines, starter]);
@@ -472,7 +551,10 @@ export const MobilityRoutinePlayer: React.FC = () => {
   const [csvText, setCsvText] = useState('');
   const [status, setStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [streak, setStreak] = useState<MobilityStreak>(() => mobilityRoutineStreak(localIsoDate()));
+  const sharedVoice = useResolvedVoice(voiceProp);
+  const announceSteps = soundOn || (sharedVoice.enabled && sharedVoice.announcePhases);
   const lastSpokenRef = useRef('');
+  const repPrefixRef = useRef('');
   const routineRef = useRef(activeRoutine);
   routineRef.current = activeRoutine;
 
@@ -480,6 +562,7 @@ export const MobilityRoutinePlayer: React.FC = () => {
   useEffect(() => {
     setPlayer(stopRoutinePlayer(routineRef.current));
     lastSpokenRef.current = '';
+    repPrefixRef.current = '';
   }, [activeId]);
 
   useEffect(() => {
@@ -504,11 +587,14 @@ export const MobilityRoutinePlayer: React.FC = () => {
   const step = activeRoutine.steps[player.stepIndex] || null;
   const speakKey = step ? `${activeRoutine.id}|${player.stepIndex}` : '';
   useEffect(() => {
-    if (!soundOn || player.status !== 'running' || !step) return;
+    if (!announceSteps || player.status !== 'running' || !step) return;
     if (lastSpokenRef.current === speakKey) return;
     lastSpokenRef.current = speakKey;
-    speakRoutineText(step.instructions ? `${step.name}. ${step.instructions}` : step.name);
-  }, [soundOn, player.status, speakKey, step]);
+    const prefix = repPrefixRef.current;
+    repPrefixRef.current = '';
+    const base = step.instructions ? `${step.name}. ${step.instructions}` : step.name;
+    speakTimerText(prefix ? `${prefix}. ${base}` : base);
+  }, [announceSteps, player.status, speakKey, step]);
 
   const toggleRun = () => {
     if (player.status === 'running') {
@@ -520,6 +606,7 @@ export const MobilityRoutinePlayer: React.FC = () => {
       return;
     }
     lastSpokenRef.current = '';
+    repPrefixRef.current = '';
     setPlayer(startRoutinePlayer(activeRoutine));
   };
 
@@ -527,20 +614,35 @@ export const MobilityRoutinePlayer: React.FC = () => {
   const handleDoneStep = () => setPlayer((prev) => completeRoutineStep(prev, activeRoutine).state);
   const handleStop = () => {
     lastSpokenRef.current = '';
+    repPrefixRef.current = '';
+    if (sharedVoice.enabled || soundOn) cancelTimerSpeech();
     setPlayer(stopRoutinePlayer(activeRoutine));
   };
-  const handleReps = (delta: number) => setPlayer((prev) => incrementRoutineReps(prev, activeRoutine, delta).state);
+  const handleReps = (delta: number) => {
+    if (delta > 0 && step && step.type === 'reps' && player.status === 'running') {
+      if (sharedVoice.enabled && sharedVoice.countReps) {
+        const target = step.reps ?? 0;
+        const nextDone = Math.max(0, Math.min(target, player.repsDone + delta));
+        if (nextDone > player.repsDone) {
+          const phrase = buildCountPhrase(nextDone);
+          const advancing = target > 0 && nextDone >= target;
+          const hasNextStep = player.stepIndex + 1 < activeRoutine.steps.length;
+          if (advancing && hasNextStep && announceSteps) {
+            // Финальный повтор озвучится вместе с названием следующего шага — без обрыва.
+            repPrefixRef.current = phrase;
+          } else {
+            speakTimerText(phrase);
+          }
+        }
+      }
+    }
+    setPlayer((prev) => incrementRoutineReps(prev, activeRoutine, delta).state);
+  };
 
   const handleSoundToggle = () => {
     const next = !soundOn;
     setSoundOn(next);
-    if (!next) {
-      try {
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis?.cancel?.();
-      } catch {
-        /* noop */
-      }
-    }
+    if (!next && !(sharedVoice.enabled && sharedVoice.announcePhases)) cancelTimerSpeech();
   };
 
   const handleExportCsv = () => {
@@ -562,6 +664,7 @@ export const MobilityRoutinePlayer: React.FC = () => {
       setRoutines(listMobilityRoutines());
       setSelectedId(saved.id);
       lastSpokenRef.current = '';
+      repPrefixRef.current = '';
       setPlayer(stopRoutinePlayer(saved));
       setStatus({ tone: 'ok', text: `Рутина «${saved.name}» загружена: шагов ${saved.steps.length}` });
     } catch (error) {
@@ -581,6 +684,7 @@ export const MobilityRoutinePlayer: React.FC = () => {
       setRoutines(list);
       setSelectedId(nextAvailable[0].id);
       lastSpokenRef.current = '';
+      repPrefixRef.current = '';
       setPlayer(stopRoutinePlayer(nextAvailable[0]));
       setStatus({ tone: 'ok', text: 'Рутина удалена' });
     } catch (error) {
@@ -891,6 +995,15 @@ export const MobilityRoutinePlayer: React.FC = () => {
 
 export const WorkoutTimersPanel: React.FC = () => {
   const [tab, setTab] = useState<'rest' | 'interval' | 'session' | 'routine'>('rest');
+  const [voice, setVoice] = useState<TimerVoiceSettings>(() => loadTimerVoiceSettings());
+  const toggleVoice = (key: keyof TimerVoiceSettings) => {
+    const next: TimerVoiceSettings = { ...voice, [key]: !voice[key] };
+    const wasSpeaking = voice.enabled && (voice.announcePhases || voice.countReps);
+    const canSpeak = next.enabled && (next.announcePhases || next.countReps);
+    setVoice(next);
+    saveTimerVoiceSettings(next);
+    if (wasSpeaking && !canSpeak) cancelTimerSpeech();
+  };
   return (
     <section data-widget="timers-panel" className="ath-scope" aria-label="Таймеры тренировки" style={CARD}>
       <div
@@ -925,10 +1038,29 @@ export const WorkoutTimersPanel: React.FC = () => {
           </button>
         ))}
       </div>
-      {tab === 'rest' && <RestTimerPill />}
-      {tab === 'interval' && <IntervalTimer />}
+      <div
+        role="group"
+        aria-label="Голосовые счёты"
+        data-voice="panel"
+        style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+      >
+        {VOICE_TOGGLES.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            data-voice-toggle={item.toggle}
+            aria-pressed={voice[item.key]}
+            onClick={() => toggleVoice(item.key)}
+            style={chipStyle(voice[item.key])}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'rest' && <RestTimerPill voice={voice} />}
+      {tab === 'interval' && <IntervalTimer voice={voice} />}
       {tab === 'session' && <SessionClock />}
-      {tab === 'routine' && <MobilityRoutinePlayer />}
+      {tab === 'routine' && <MobilityRoutinePlayer voice={voice} />}
     </section>
   );
 };

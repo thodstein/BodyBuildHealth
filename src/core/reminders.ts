@@ -1,5 +1,5 @@
 /**
- * reminders.ts — ежедневные напоминания АПК: взвешивание, приёмы пищи, тренировка.
+ * reminders.ts — ежедневные напоминания АПК: взвешивание, приёмы пищи, тренировка, вода.
  *
  * Чистая логика: префы, id, слоты расписания — покрыто тестами.
  * Шедулинг — `native-bridge` (LocalNotifications), сам экран — `RemindersCard`.
@@ -8,7 +8,13 @@
  * базой id (41000). Здесь ежедневные слоты и своя база (42000), чтобы отмена
  * одного типа не снимала другой.
  */
-import { jsDayToCapacitorWeekday } from './native-bridge';
+import { isDesktopApp, isNativeApp } from './app-platform';
+import {
+  cancelScheduledReminders,
+  jsDayToCapacitorWeekday,
+  scheduleDailyReminders,
+  type DailyReminder,
+} from './native-bridge';
 import { labOrderState, readCoachLabOrders } from '../engines/coach/coach-lab-order.engine';
 import {
   getDueToday,
@@ -17,6 +23,24 @@ import {
   localDateKey,
 } from '../engines/injection-schedule.engine';
 import { getInjectionDiary } from '../engines/injection-diary.engine';
+import {
+  WATER_LOG_STORAGE_KEY,
+  WATER_REMINDER_DEFAULT,
+  WATER_REMINDER_MAX_HOURS,
+  WATER_REMINDER_MAX_SLOTS,
+  WATER_REMINDER_MIN_HOURS,
+  computeWaterStreak,
+  nextWaterReminder,
+  normalizeWaterReminderSettings,
+  readWaterLogDays,
+  waterReminderSlots,
+  type WaterIntakeDay,
+  type WaterLogEntry,
+  type WaterReminderSettings,
+  type WaterReminderSlot,
+  type WaterStreak,
+  type WaterStreakOptions,
+} from '../engines/water-intake.engine';
 import {
   dedupeWeeklySlots,
   formatHm,
@@ -29,8 +53,23 @@ import {
 } from './quiet-hours';
 
 export const REMINDERS_KEY = 'he_reminders_v1';
-/** База id: 0 — вес, 1..3 — приёмы пищи, 4..10 — дни тренировки. */
+/** База id: 0 — вес, 1..3 — приёмы пищи, 4..10 — дни тренировки, 11..34 — вода. */
 export const REMINDERS_ID_BASE = 42000;
+
+// Реэкспорт чистой логики воды для потребителей core/reminders (и тестов).
+export {
+  WATER_LOG_STORAGE_KEY,
+  WATER_REMINDER_DEFAULT,
+  WATER_REMINDER_MAX_HOURS,
+  WATER_REMINDER_MAX_SLOTS,
+  WATER_REMINDER_MIN_HOURS,
+  computeWaterStreak,
+  nextWaterReminder,
+  normalizeWaterReminderSettings,
+  readWaterLogDays,
+  waterReminderSlots,
+};
+export type { WaterIntakeDay, WaterLogEntry, WaterReminderSlot, WaterStreak, WaterStreakOptions };
 
 export interface WeightReminder {
   enabled: boolean;
@@ -51,10 +90,14 @@ export interface WorkoutReminder {
   days: number[];
 }
 
+/** Водяное напоминание: окно дня + шаг в часах (1..6). */
+export type WaterReminder = WaterReminderSettings;
+
 export interface ReminderPrefs {
   weigh: WeightReminder;
   meals: MealsReminder;
   workout: WorkoutReminder;
+  water: WaterReminder;
 }
 
 export const REMINDER_DAYS_RU = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -66,6 +109,7 @@ export function defaultReminderPrefs(): ReminderPrefs {
     weigh: { enabled: false, time: '08:00' },
     meals: { enabled: false, times: ['09:00', '13:00', '19:00'] },
     workout: { enabled: false, time: '18:00', days: [0, 2, 4] },
+    water: { ...WATER_REMINDER_DEFAULT },
   };
 }
 
@@ -104,6 +148,7 @@ export function loadReminderPrefs(): ReminderPrefs {
           ? [...new Set(p.workout!.days.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))].sort((a, b) => a - b)
           : d.workout.days,
       },
+      water: normalizeWaterReminderSettings(p.water),
     };
   } catch {
     return d;
@@ -149,9 +194,29 @@ export function workoutId(dayIdx: number): number {
   return REMINDERS_ID_BASE + 4 + dayIdx;
 }
 
+/** База id водяных слотов: 42011..42034 (до 24 слотов). */
+export const WATER_REMINDER_ID_BASE = REMINDERS_ID_BASE + 11;
+
+export function waterReminderId(slotIndex: number): number {
+  const i = Number.isFinite(slotIndex) ? Math.trunc(slotIndex) : 0;
+  const clamped = Math.max(0, Math.min(WATER_REMINDER_MAX_SLOTS - 1, i));
+  return WATER_REMINDER_ID_BASE + clamped;
+}
+
+export function allWaterReminderIds(): number[] {
+  return Array.from({ length: WATER_REMINDER_MAX_SLOTS }, (_, i) => WATER_REMINDER_ID_BASE + i);
+}
+
 /** Все id этого блока — чтобы снять старые перед постановкой новых. */
 export function allReminderIds(): number[] {
-  return [weighId(), mealId(0), mealId(1), mealId(2), ...([0, 1, 2, 3, 4, 5, 6] as const).map(workoutId)];
+  return [
+    weighId(),
+    mealId(0),
+    mealId(1),
+    mealId(2),
+    ...([0, 1, 2, 3, 4, 5, 6] as const).map(workoutId),
+    ...allWaterReminderIds(),
+  ];
 }
 
 export interface DailySlot {
@@ -220,6 +285,105 @@ export function effectiveWeeklySlots(p: ReminderPrefs, quiet: QuietHoursPrefs | 
       return { ...s, weekday: t.weekday, hour: t.hour, minute: t.minute };
     }),
   );
+}
+
+export interface WaterDailySlot {
+  id: number;
+  /** Индекс слота в окне (0..23). */
+  index: number;
+  hour: number;
+  minute: number;
+  /** Время слота HH:MM (после тихих часов — эффективное). */
+  time: string;
+}
+
+/** Эталонная дата нужна только для времени суток; сам слот — ежедневный повтор. */
+const WATER_SLOT_REF_DATE = '2026-01-05';
+
+/**
+ * Ежедневные водяные слоты из `water` настроек (в пределах окна, шаг 1..6 ч,
+ * не более 24). Выключенное напоминание → [].
+ */
+export function waterSlots(p: ReminderPrefs): WaterDailySlot[] {
+  const settings = normalizeWaterReminderSettings(p?.water);
+  if (!settings.enabled) return [];
+  return waterReminderSlots(settings, WATER_SLOT_REF_DATE)
+    .slice(0, WATER_REMINDER_MAX_SLOTS)
+    .map((s, index) => ({
+      id: waterReminderId(index),
+      index,
+      hour: s.hour,
+      minute: s.minute,
+      time: s.time,
+    }));
+}
+
+/**
+ * Водяные слоты с учётом тихих часов: время внутри окна переносится на его
+ * окончание; совпавшие времена схлопываются (остаётся первый id).
+ */
+export function effectiveWaterSlots(p: ReminderPrefs, quiet: QuietHoursPrefs | null | undefined): WaterDailySlot[] {
+  const seen = new Set<string>();
+  const out: WaterDailySlot[] = [];
+  for (const s of waterSlots(p)) {
+    const t = shiftDailyTime(s.hour, s.minute, quiet);
+    const key = `${t.hour}|${t.minute}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...s, hour: t.hour, minute: t.minute, time: formatHm({ hour: t.hour, minute: t.minute }) });
+  }
+  return out;
+}
+
+export interface WaterReminderSyncResult {
+  /** Платформа умеет системные напоминания (APK/Windows desktop). */
+  native: boolean;
+  scheduled: number;
+  error?: 'permission' | 'failed';
+}
+
+/**
+ * Синхронизировать системные ежедневные водяные напоминания (id 42011..42034):
+ * APK — LocalNotifications, Windows desktop — планировщик main-процесса.
+ * Вне native/desktop — no-op. Всегда снимает старые id, затем ставит активные
+ * слоты с учётом тихих часов. Интервал реализован конечным набором слотов
+ * окна (не более 24), а не бесконечным таймером.
+ */
+export async function syncWaterReminderAlarms(
+  prefs?: ReminderPrefs,
+  quiet?: QuietHoursPrefs | null,
+): Promise<WaterReminderSyncResult> {
+  if (!isNativeApp() && !isDesktopApp()) return { native: false, scheduled: 0 };
+  let p: ReminderPrefs;
+  try {
+    p = prefs ?? loadReminderPrefs();
+  } catch {
+    p = defaultReminderPrefs();
+  }
+  const q = quiet === undefined ? loadQuietHoursPrefs() : quiet;
+  try {
+    await cancelScheduledReminders(allWaterReminderIds());
+  } catch {
+    /* отмена старого не должна блокировать постановку нового */
+  }
+  const slots = effectiveWaterSlots(p, q);
+  if (slots.length === 0) return { native: true, scheduled: 0 };
+  try {
+    const items: DailyReminder[] = slots.map((s) => ({
+      id: s.id,
+      hour: s.hour,
+      minute: s.minute,
+      title: 'Вода',
+      body: 'Пора выпить воды — отметьте в дневнике питания',
+    }));
+    const scheduled = await scheduleDailyReminders(items);
+    if (scheduled < slots.length) {
+      return { native: true, scheduled, error: scheduled === 0 ? 'permission' : 'failed' };
+    }
+    return { native: true, scheduled };
+  } catch {
+    return { native: true, scheduled: 0, error: 'failed' };
+  }
 }
 
 /* ── Другие каналы напоминаний (честная сводка для центра) ── */

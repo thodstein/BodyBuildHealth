@@ -9,6 +9,8 @@
  * Понимает строки «Белки 12 г», «Жиры 3,2 г», «Углеводы 14 г»,
  * «Калорийность 210 ккал», «Энергетическая ценность 880 кДж»,
  * «Protein 10 g», «Saturated fat 1.5 g», «Salt 0.8 g», числа с запятой/точкой.
+ * Опционально читает «Пищевые волокна / клетчатка / Fiber 5,2 г» и долю
+ * «Фрукты/овощи/орехи 45 %» (только если они есть в тексте этикетки).
  */
 
 export type LabelNutritionBasis = '100g' | 'portion' | 'unknown';
@@ -28,6 +30,10 @@ export interface LabelNutrition {
   salt?: number;
   /** Сахара, г. */
   sugar?: number;
+  /** Пищевые волокна (клетчатка), г. */
+  fiber?: number;
+  /** Доля фруктов/овощей/орехов/бобовых, % (если указана на этикетке). */
+  fruitsVegNutsPct?: number;
   /** Масса порции, г (если указана на этикетке). */
   portionGrams?: number;
   /** Нормализованные строки исходного текста. */
@@ -58,6 +64,12 @@ const CARBS_LABEL = /углевод[а-яё]*|carbohydrates?(?![a-z])|carbs?(?![
 const SAT_FAT_LABEL = /насыщенн[а-яё]*\s+жир[а-яё]*(?:\s+кислот[а-яё]*)?|saturat(?:ed|es?)\s+fat[a-z]*/i;
 const SUGAR_LABEL = /(?:(?:в\s*т\.?\s*ч\.?|в\s*том\s+числе|из\s+них)\s*)?сахар[а-яё]*(?![а-яё])|sugars?(?![a-z])/i;
 const SALT_LABEL = /(?<![а-яёa-z])(?:соль|соли|salt)(?![а-яёa-z])/i;
+const FIBER_LABEL =
+  /пищев[а-яё]*\s+волокн[а-яё]*|(?<![а-яё])волокн[а-яё]*(?![а-яё])|клетчатк[а-яё]*|(?<![a-z])fib(?:er|re)s?(?![a-z])/i;
+const FRUITS_VEG_KEYWORD =
+  'фрукт(?!оз)[а-яё]*|овощ[а-яё]*|орех[а-яё]*|бобов[а-яё]*|(?<![a-z])(?:fruits?|vegetables?|nuts?|legumes?|pulses?)(?![a-z])';
+const FRUITS_PCT_AFTER_RE = new RegExp(`(?:${FRUITS_VEG_KEYWORD})[^%\\d\\n]{0,48}${NUM}\\s*%`, 'i');
+const FRUITS_PCT_BEFORE_RE = new RegExp(`${NUM}\\s*%[^%\\d\\n]{0,24}(?:${FRUITS_VEG_KEYWORD})`, 'i');
 const FAT_QUALIFIER_TAIL =
   /(?:^|[\s,;(])(?:насыщенн|транс|ненасыщенн|мононенасыщенн|полиненасыщенн|saturat|trans|unsaturat|monounsaturat|polyunsaturat)[а-яёa-z-]*\s*$/i;
 
@@ -249,6 +261,19 @@ function extractEnergy(lines: string[]): number | undefined {
   return undefined;
 }
 
+/** Доля фруктов/овощей/орехов/бобовых, %: только явное «… N %» рядом с ключевым словом. */
+function extractFruitsVegPct(lines: string[]): number | undefined {
+  for (const line of lines) {
+    for (const re of [FRUITS_PCT_AFTER_RE, FRUITS_PCT_BEFORE_RE]) {
+      const match = re.exec(line);
+      if (!match) continue;
+      const value = parseNumToken(match[1]);
+      if (value !== undefined && value <= 100) return value;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Разбирает вставленный текст этикетки. Всегда возвращает объект: если
  * ничего не распознано, `basis: 'unknown'` и все числовые поля `undefined`
@@ -286,6 +311,12 @@ export function parseNutritionLabel(text: string): LabelNutrition {
 
   const salt = findNutrientValue(lines, SALT_LABEL);
   if (salt !== undefined) result.salt = salt;
+
+  const fiber = findNutrientValue(lines, FIBER_LABEL);
+  if (fiber !== undefined) result.fiber = fiber;
+
+  const fruitsVegNutsPct = extractFruitsVegPct(lines);
+  if (fruitsVegNutsPct !== undefined) result.fruitsVegNutsPct = fruitsVegNutsPct;
 
   return result;
 }

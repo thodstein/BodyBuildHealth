@@ -22,6 +22,9 @@ import {
 } from '../../../../engines/off-passport';
 import { allergenDisplayName, matchAllergens } from '../../../../engines/allergen-match';
 import { matchOffProduct } from '../../../../engines/off-match';
+import { describeAdditives } from '../../../../engines/enumbers.engine';
+
+const ADDITIVES_DECODED_LIMIT = 8;
 
 /**
  * Цветовая кодировка Nutri-Score A–E: насыщенные оттенки (700-е), чтобы белая буква
@@ -185,6 +188,10 @@ export const OffPassportBadges: React.FC<OffPassportBadgesProps> = ({
             : ''
         }`;
   const additivesTone: 'ok' | 'warn' = additivesCount === 0 && additives.tags.length === 0 ? 'ok' : 'warn';
+  // Расшифровка E-кодов: известные — «E330 — Лимонная кислота», неизвестные — только код.
+  const additivesDecoded = describeAdditives(additives.tags);
+  const additivesDecodedShown = additivesDecoded.slice(0, ADDITIVES_DECODED_LIMIT);
+  const additivesDecodedMore = additivesDecoded.length - additivesDecodedShown.length;
 
   return (
     <div
@@ -356,6 +363,30 @@ export const OffPassportBadges: React.FC<OffPassportBadgesProps> = ({
           })}
       </div>
 
+      {additivesDecodedShown.length > 0 && (
+        <div
+          style={lineStyle}
+          data-off="additives-decoded"
+          data-known={String(additivesDecoded.filter((a) => a.known).length)}
+          data-unknown={String(additivesDecoded.filter((a) => !a.known).length)}
+          title="Справочная расшифровка кодов E (не оценка безопасности)"
+        >
+          Расшифровка добавок:{' '}
+          {additivesDecodedShown.map((a, i) => (
+            <React.Fragment key={a.code}>
+              {i > 0 ? ', ' : ''}
+              <span
+                data-enumber={a.code}
+                data-known={a.known ? 'true' : 'false'}
+                title={a.known && a.category ? `${a.name} · ${a.category}` : 'Нет в справочнике E-кодов'}
+              >
+                {a.known && a.name ? `${a.code} — ${a.name}` : a.code}
+              </span>
+            </React.Fragment>
+          ))}
+          {additivesDecodedMore > 0 ? ` · ещё ${additivesDecodedMore}` : ''}
+        </div>
+      )}
       {allergens.length > 0 && (
         <div style={lineStyle} data-off="allergens">
           Аллергены: {allergens.join(', ')}

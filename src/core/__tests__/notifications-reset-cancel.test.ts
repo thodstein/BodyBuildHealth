@@ -24,8 +24,14 @@ vi.mock('../native-bridge', () => ({
 }));
 
 import { cancelAllUserNotifications, cancelUserNotificationAlarms } from '../notifications';
+import {
+  HEALTH_REMINDER_ID_BASE,
+  HEALTH_REMINDER_ID_SPAN,
+  HEALTH_REMINDER_IDS_KEY,
+} from '../../engines/studios/health-reminders';
 
 const STUDIO_KEY = 'he_studio_reminder_ids_v1';
+const HEALTH_KEY = 'he_health_reminder_ids_v1';
 const PROTOCOL_KEY = 'he_protocol_reminder_ids_v1';
 const COMBAT_KEY = 'he_combat_reminder_ids_v1';
 const COMBAT_SCHEDULE_KEY = 'he_combat_reminder_schedule_v1';
@@ -165,5 +171,50 @@ describe('cancelAllUserNotifications — сброс studio/protocol/combat на�
     expect(localStorage.getItem(PROTOCOL_KEY)).toBeNull();
     expect(localStorage.getItem(COMBAT_KEY)).toBeNull();
     expect(localStorage.getItem(COMBAT_SCHEDULE_KEY)).toBeNull();
+  });
+
+  it('health-канал 790000–794999: id из storage отменяются и tracked-ключ чистится', async () => {
+    // Диапазон id канала «Здоровье» совпадает с движком health-reminders (единый источник).
+    expect(HEALTH_REMINDER_IDS_KEY).toBe(HEALTH_KEY);
+    expect(HEALTH_REMINDER_ID_BASE).toBe(790_000);
+    expect(HEALTH_REMINDER_ID_BASE + HEALTH_REMINDER_ID_SPAN).toBe(795_000);
+
+    localStorage.setItem(HEALTH_KEY, JSON.stringify([790000, 794999, 795000, 789999, 'x', 790000]));
+    const ok = await cancelAllUserNotifications();
+
+    expect(ok).toBe(true);
+    const ids = canceledIds();
+    expect(ids).toEqual(expect.arrayContaining([790000, 794999]));
+    expect(ids).not.toContain(795000);
+    expect(ids).not.toContain(789999);
+    expect(ids.filter((id) => id === 790000)).toHaveLength(1);
+    expect(localStorage.getItem(HEALTH_KEY)).toBeNull();
+  });
+
+  it('health-канал: preserveState и overrides.health снимают id без потери ключа до успешной отмены', async () => {
+    localStorage.setItem(HEALTH_KEY, JSON.stringify([790123]));
+
+    const ok = await cancelAllUserNotifications(undefined, undefined, { preserveState: true });
+    expect(ok).toBe(true);
+    expect(canceledIds()).toContain(790123);
+    expect(localStorage.getItem(HEALTH_KEY)).toBe(JSON.stringify([790123]));
+
+    h.cancelStrict.mockClear();
+    const ok2 = await cancelAllUserNotifications([], [], { health: [790500, 799999] });
+    expect(ok2).toBe(true);
+    const ids2 = canceledIds();
+    expect(ids2).toContain(790500);
+    expect(ids2).not.toContain(799999);
+    expect(localStorage.getItem(HEALTH_KEY)).toBeNull();
+  });
+
+  it('health-канал: сбой отмены — tracked-ключ остаётся', async () => {
+    localStorage.setItem(HEALTH_KEY, JSON.stringify([790200]));
+    h.cancelStrict.mockResolvedValueOnce(false);
+
+    const ok = await cancelAllUserNotifications();
+
+    expect(ok).toBe(false);
+    expect(localStorage.getItem(HEALTH_KEY)).toBe(JSON.stringify([790200]));
   });
 });

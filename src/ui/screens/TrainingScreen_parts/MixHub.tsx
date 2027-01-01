@@ -10,7 +10,14 @@ import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 import { getProfile } from '../../../core/profile-manager';
 import { SupplementTimeline } from './StudioKidneyPeriExtras';
-import { buildSupplementTimeline } from '../../../engines/studios/supplement-timeline.engine';
+import {
+  buildSupplementTimeline,
+  getStackImportance,
+  rankStack,
+  setStackImportance,
+  stackImportanceSummary,
+  type StackImportanceLevel,
+} from '../../../engines/studios/supplement-timeline.engine';
 import { Worksheet } from './StudioKit';
 
 const ACCENT = 'var(--ts-signal, var(--info, #60a5fa))';
@@ -41,6 +48,102 @@ const MODE_DEFS: Array<{ m: MixHubMode; label: string; icon: string; desc: strin
     hint: '7 стеков: состав pre/intra/post из каталога',
   },
 ];
+
+const STACK_IMPORTANCE_LEVELS: readonly StackImportanceLevel[] = [1, 2, 3, 4, 5];
+
+/**
+ * Компактный рейтинг важности добавок стека (1–5): кнопки-переключатели
+ * без нативных select/checkbox, 44px-цели, сохранение в he_supp_stack_importance_v1.
+ * Отображаемый порядок — rankStack (выше важнее, без оценки — в конце).
+ */
+export const StackImportancePanel: React.FC<{ items: readonly { id: string; name?: string }[] }> = ({ items }) => {
+  const [version, setVersion] = useState(0);
+  const ranked = useMemo(() => rankStack(items), [items, version]);
+  const summary = useMemo(() => stackImportanceSummary(items), [items, version]);
+  const summaryText =
+    summary.total === 0
+      ? 'Нет добавок в стеке'
+      : summary.rated > 0 && summary.average != null
+        ? `Оценено ${summary.rated} из ${summary.total} · средняя ${summary.average}`
+        : `Оценено 0 из ${summary.total} · выберите важность 1–5`;
+
+  const rate = (id: string, level: StackImportanceLevel) => {
+    setStackImportance(id, level);
+    setVersion((v) => v + 1);
+  };
+
+  return (
+    <div data-stack-importance="true" style={{ marginTop: 12 }}>
+      <div className="tstudio-row" style={{ justifyContent: 'space-between', gap: 6 }}>
+        <span className="tstudio-small" style={{ color: 'var(--ts-text)', fontWeight: 650 }}>
+          Важность в стеке
+        </span>
+        <span className="tstudio-small tstudio-muted" data-stack-importance-summary="true">
+          {summaryText}
+        </span>
+      </div>
+      {ranked.length === 0 ? (
+        <p className="tstudio-small tstudio-muted" data-stack-importance-empty="true" style={{ margin: '6px 0 0' }}>
+          Сохраните микс — добавки появятся здесь, и можно будет задать важность от 1 до 5.
+        </p>
+      ) : (
+        <ul
+          aria-label="Важность добавок в стеке"
+          style={{ listStyle: 'none', margin: '6px 0 0', padding: 0, display: 'grid', gap: 4 }}
+        >
+          {ranked.map((item) => {
+            const name = item.name && item.name.trim() ? item.name.trim() : item.id;
+            const current = getStackImportance(item.id);
+            return (
+              <li
+                key={item.id}
+                data-stack-importance-item={item.id}
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 6,
+                }}
+              >
+                <span className="tstudio-small" style={{ color: 'var(--ts-text)', fontWeight: 650 }}>
+                  {name}
+                </span>
+                <span role="group" aria-label={`Важность: ${name}`} style={{ display: 'inline-flex', gap: 4 }}>
+                  {STACK_IMPORTANCE_LEVELS.map((level) => {
+                    const pressed = current === level;
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        className="tstudio-btn"
+                        data-stack-importance-btn={level}
+                        aria-pressed={pressed}
+                        aria-label={`${name}: важность ${level}`}
+                        onClick={() => rate(item.id, level)}
+                        style={{
+                          minWidth: 44,
+                          minHeight: 44,
+                          padding: '4px 8px',
+                          fontSize: 13,
+                          ...(pressed
+                            ? { background: 'var(--ts-signal)', borderColor: 'transparent', color: 'var(--ts-canvas)' }
+                            : {}),
+                        }}
+                      >
+                        {level}
+                      </button>
+                    );
+                  })}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+};
 
 function notifyMix(msg: string, kind: 'success' | 'warning' | 'info' = 'info') {
   try {
@@ -79,6 +182,20 @@ export const MixHub: React.FC<{ initialMode?: MixHubMode }> = ({ initialMode }) 
       return buildSupplementTimeline({ selectedIds: [] });
     }
   }, [savedMixes, profileWeight]);
+
+  const stackItems = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Array<{ id: string; name: string }> = [];
+    for (const slot of timeline.slots) {
+      for (const item of slot.items) {
+        const key = item.id.trim().toLowerCase().replace(/\s+/g, '_');
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        out.push({ id: item.id, name: item.name });
+      }
+    }
+    return out;
+  }, [timeline]);
 
   const handleExportHtml = () => {
     const mixes = readDiaryMixes();
@@ -201,6 +318,7 @@ export const MixHub: React.FC<{ initialMode?: MixHubMode }> = ({ initialMode }) 
         desc="Утро · до/во время/после · вечер · сон; суммарный кофеин и safety-gates"
       >
         <SupplementTimeline result={timeline} />
+        <StackImportancePanel items={stackItems} />
       </Worksheet>
 
       <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>

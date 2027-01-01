@@ -6,6 +6,12 @@ import {
   scaleLabelToGrams,
   type LabelNutrition,
 } from './nutrition-label-parser';
+import {
+  computeNutriScore2023,
+  NUTRI_SCORE_2023_FIELD_LABELS,
+  type NutriScoreGrade,
+} from '../../../../engines/nutri-score-2023.engine';
+import { ruCount, type RuPluralForms } from '../../../../engines/ru-plural';
 
 export interface LabelDraftView {
   name: string;
@@ -562,6 +568,17 @@ const labelPasteTextareaStyle: React.CSSProperties = {
   outline: 'none',
 };
 
+const RU_SCORE_FORMS: RuPluralForms = ['балл', 'балла', 'баллов'];
+
+/** Бейдж Nutri-Score: только токены темы, без сырых цветов и градиентов. */
+const NUTRI_SCORE_BADGE_STYLE: Record<NutriScoreGrade, React.CSSProperties> = {
+  A: { color: 'var(--ok)', background: 'var(--ok-soft)', border: '1px solid var(--ok)' },
+  B: { color: 'var(--info)', background: 'var(--info-soft)', border: '1px solid var(--info)' },
+  C: { color: 'var(--warn)', background: 'var(--warn-soft)', border: '1px solid var(--warn)' },
+  D: { color: 'var(--danger)', background: 'var(--danger-soft)', border: '1px solid var(--danger)' },
+  E: { color: 'var(--surface-1)', background: 'var(--danger)', border: '1px solid var(--danger)' },
+};
+
 const LabelNutritionPastePanel: React.FC<LabelNutritionImportProps> = ({ onApply, initialText = '' }) => {
   const [text, setText] = useState(initialText);
   const parsed = useMemo(() => parseNutritionLabel(text), [text]);
@@ -570,6 +587,23 @@ const LabelNutritionPastePanel: React.FC<LabelNutritionImportProps> = ({ onApply
   const scalable = canScaleLabelToGrams(parsed);
   const canApply = hasAnyValue && (scalable || CORE_LABEL_KEYS.some((key) => parsed[key] !== undefined));
   const basisInfo = labelBasisNote(parsed);
+  // Nutri-Score считается только для честной базы «на 100 г»: для порции/неизвестной
+  // базы значения на этикетке не сопоставимы с таблицей на 100 г.
+  const nutriScore = useMemo(
+    () =>
+      parsed.basis === '100g'
+        ? computeNutriScore2023({
+            kcal: parsed.kcal,
+            sugarsG: parsed.sugar,
+            satFatG: parsed.satFat,
+            saltG: parsed.salt,
+            proteinG: parsed.protein,
+            fiberG: parsed.fiber,
+            fruitsVegNutsPct: parsed.fruitsVegNutsPct,
+          })
+        : null,
+    [parsed],
+  );
 
   const displayValue = (key: LabelFieldKey): number | undefined => {
     const rawValue = parsed[key];
@@ -682,6 +716,81 @@ const LabelNutritionPastePanel: React.FC<LabelNutritionImportProps> = ({ onApply
             </tbody>
           </table>
         </div>
+      )}
+
+      {hasAnyValue && parsed.basis === '100g' && nutriScore && (
+        <section
+          className="label-nut-ns"
+          data-nutri-score={nutriScore.grade ?? 'insufficient'}
+          aria-label="Nutri-Score (ориентир)"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            padding: '10px 12px',
+            borderRadius: 12,
+            background: 'var(--surface-2)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          <div className="label-nut-ns-title" style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>
+            Nutri-Score (ориентир)
+          </div>
+          {nutriScore.grade !== null && nutriScore.score !== null ? (
+            <>
+              <div
+                className="label-nut-ns-row"
+                style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+              >
+                <span
+                  className={`label-nut-ns-badge label-nut-ns-grade-${nutriScore.grade.toLowerCase()}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 10px',
+                    borderRadius: 10,
+                    fontWeight: 900,
+                    ...NUTRI_SCORE_BADGE_STYLE[nutriScore.grade],
+                  }}
+                >
+                  <span className="label-nut-ns-letter" style={{ fontSize: 16, lineHeight: 1.1 }}>
+                    {nutriScore.grade}
+                  </span>
+                  <span className="label-nut-ns-score" style={{ fontSize: 11, fontWeight: 700 }}>
+                    {ruCount(nutriScore.score, RU_SCORE_FORMS)}
+                  </span>
+                </span>
+                {nutriScore.energyFromKcal && (
+                  <span className="label-nut-ns-conv" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    Энергия пересчитана из ккал (×4,184)
+                  </span>
+                )}
+              </div>
+              <p
+                className="label-nut-ns-note"
+                style={{ margin: 0, fontSize: 10, lineHeight: 1.45, color: 'var(--text-muted)' }}
+              >
+                {nutriScore.note}
+              </p>
+            </>
+          ) : (
+            <div
+              className="label-nut-ns-missing"
+              role="status"
+              style={{ display: 'flex', flexDirection: 'column', gap: 3 }}
+            >
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
+                Недостаточно данных для Nutri-Score
+              </span>
+              {nutriScore.missing.length > 0 && (
+                <span style={{ fontSize: 10, lineHeight: 1.45, color: 'var(--text-muted)' }}>
+                  Не хватает: {nutriScore.missing.map((field) => NUTRI_SCORE_2023_FIELD_LABELS[field]).join(', ')}.
+                </span>
+              )}
+            </div>
+          )}
+        </section>
       )}
 
       <button

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { planWaterTargetMl, profileWaterTargetMl, resolveWaterTargetMl } from '../water-target';
+import {
+  computeWaterStreak,
+  nextWaterReminder,
+  planWaterTargetMl,
+  profileWaterTargetMl,
+  resolveWaterTargetMl,
+  waterReminderSlots,
+} from '../water-target';
 
 describe('water-target: план → профиль → фолбэк', () => {
   it('план waterCalc.total в литрах → мл (приоритет 1)', () => {
@@ -65,5 +72,21 @@ describe('water-target: план → профиль → фолбэк', () => {
     expect(profileWaterTargetMl({ lifestyle: { dailyWaterLiters: 0 } })).toBeNull();
     expect(profileWaterTargetMl({ lifestyle: { dailyWaterLiters: -1 } })).toBeNull();
     expect(profileWaterTargetMl({ lifestyle: { dailyWaterLiters: 50 } })).toBeNull();
+  });
+
+  it('реэкспортирует серию и интервальные слоты из движка воды', () => {
+    expect(
+      computeWaterStreak(
+        [
+          { date: '2026-01-04', ml: 2600 },
+          { date: '2026-01-05', ml: 100 },
+        ],
+        2500,
+        { today: '2026-01-05' },
+      ),
+    ).toEqual({ current: 1, best: 1 });
+    const settings = { enabled: true, everyHours: 6, windowStart: '09:00', windowEnd: '21:00' };
+    expect(waterReminderSlots(settings, '2026-01-05').map((s) => s.time)).toEqual(['09:00', '15:00', '21:00']);
+    expect(nextWaterReminder(settings, new Date(2026, 0, 5, 16, 0, 0))?.time).toBe('21:00');
   });
 });

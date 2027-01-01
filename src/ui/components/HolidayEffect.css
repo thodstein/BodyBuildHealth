@@ -1,0 +1,113 @@
+/* HolidayEffect.css — лёгкий праздничный декор (точки, CSS-анимация, без canvas).
+ * Scoped-классы `.holiday-*`; только токены темы; без сырых hex/rgb, градиентов и
+ * !important. Декор не перехватывает клики (pointer-events: none), кнопка закрытия —
+ * auto и ≥44px. prefers-reduced-motion: reduce → статичные точки без анимации.
+ */
+
+.holiday-root {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.holiday-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.holiday-particle {
+  position: absolute;
+  top: -16px;
+  left: var(--holiday-left, 50%);
+  width: var(--holiday-size, 8px);
+  height: var(--holiday-size, 8px);
+  border-radius: 50%;
+  background: var(--accent, var(--warn, currentColor));
+  opacity: var(--holiday-opacity, 0.45);
+  animation: holiday-fall var(--holiday-dur, 7s) linear var(--holiday-delay, 0s) infinite;
+  pointer-events: none;
+}
+
+.holiday-badge {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 20px);
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--ts-rule-strong, var(--border-strong, currentColor));
+  border-radius: 999px;
+  background: var(--ts-surface, var(--surface-1, transparent));
+  color: var(--ts-text, var(--text, currentColor));
+  pointer-events: none;
+}
+
+.holiday-badge-text {
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.holiday-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ts-rule-strong, var(--border-strong, currentColor));
+  border-radius: 999px;
+  background: var(--ts-surface-2, var(--surface-2, transparent));
+  color: var(--ts-text, var(--text, currentColor));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.holiday-close:hover {
+  background: var(--ts-surface, var(--surface-1, transparent));
+}
+
+.holiday-close:focus-visible {
+  outline: 2px solid var(--ts-signal, var(--accent, currentColor));
+  outline-offset: 2px;
+}
+
+@keyframes holiday-fall {
+  0% {
+    transform: translate3d(0, -12vh, 0);
+    opacity: 0;
+  }
+
+  12% {
+    opacity: var(--holiday-opacity, 0.45);
+  }
+
+  100% {
+    transform: translate3d(var(--holiday-drift, 24px), 112vh, 0);
+    opacity: 0;
+  }
+}
+
+.holiday-root[data-reduced-motion='true'] .holiday-particle {
+  animation: none;
+  top: var(--holiday-top, 30vh);
+  opacity: var(--holiday-opacity, 0.4);
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holiday-particle {
+    animation: none;
+    top: var(--holiday-top, 30vh);
+    opacity: var(--holiday-opacity, 0.4);
+    transform: none;
+  }
+}

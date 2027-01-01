@@ -536,6 +536,297 @@
   line-height: 1.45;
 }
 
+/* ── Осанка: напоминание «сядь ровно» (D-15) ──────────────────────────── */
+
+.tstudio-joints-posture,
+.tstudio-joints-rehab {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+}
+
+.tstudio-joints-posture-head,
+.tstudio-joints-rehab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.tstudio-joints-posture-title,
+.tstudio-joints-rehab-title {
+  margin: 0;
+  font-family: var(--ts-display);
+  font-size: clamp(19px, 2.4vw, 22px);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.tstudio-joints-posture-desc,
+.tstudio-joints-rehab-desc {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--ts-dim);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.tstudio-joints-posture-controls,
+.tstudio-joints-rehab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.tstudio-joints-quiet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  max-width: 420px;
+}
+
+.tstudio-joints-time {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.tstudio-joints-time:focus-visible {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+.tstudio-joints-posture-banner {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-left: 2px solid var(--ts-signal);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-signal-soft);
+}
+
+.tstudio-joints-posture-banner-title {
+  margin: 0;
+  font-family: var(--ts-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tstudio-joints-posture-banner-tip {
+  margin: 0;
+  color: var(--ts-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.tstudio-joints-posture-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 2px;
+}
+
+.tstudio-joints-posture-status,
+.tstudio-joints-rehab-status {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--ts-signal);
+  background: var(--ts-surface-2);
+  color: var(--ts-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.tstudio-joints-posture .tstudio-note,
+.tstudio-joints-rehab .tstudio-note {
+  margin: 0;
+}
+
+/* ── ЛФК: 4-недельный шаблон (D-15) ────────────────────────────────────── */
+
+.tstudio-joints-rehab-build {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) auto;
+  align-items: end;
+  gap: 10px 14px;
+}
+
+.tstudio-joints-rehab-empty,
+.tstudio-joints-rehab-note {
+  margin: 0;
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.tstudio-joints-rehab-result {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tstudio-joints-rehab-meta {
+  display: grid;
+  gap: 2px;
+}
+
+.tstudio-joints-rehab-plan-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.tstudio-joints-rehab-period {
+  margin: 0;
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.tstudio-joints-rehab-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.tstudio-joints-rehab-panel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--ts-rule-strong);
+}
+
+.tstudio-joints-rehab-focus {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tstudio-joints-rehab-focus b,
+.tstudio-joints-rehab-subtitle {
+  color: var(--ts-dim);
+  font-weight: 650;
+}
+
+.tstudio-joints-rehab-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.tstudio-joints-rehab-day {
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ts-rule);
+}
+
+.tstudio-joints-rehab-day:last-child {
+  border-bottom: 0;
+}
+
+.tstudio-joints-rehab-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.tstudio-joints-rehab-day-title {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.tstudio-joints-rehab-day[data-rest='true'] .tstudio-joints-rehab-day-title {
+  color: var(--ts-dim);
+  font-weight: 600;
+}
+
+.tstudio-joints-rehab-day-date {
+  color: var(--ts-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tstudio-joints-rehab-rest {
+  margin: 4px 0 0;
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.tstudio-joints-rehab-items {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.tstudio-joints-rehab-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.tstudio-joints-rehab-item-name {
+  color: var(--ts-text);
+  font-weight: 600;
+}
+
+.tstudio-joints-rehab-item-amount {
+  color: var(--ts-text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tstudio-joints-rehab-item-note {
+  grid-column: 1 / -1;
+  color: var(--ts-dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.tstudio-joints-rehab-subtitle {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+}
+
+.tstudio-joints-rehab-cautions ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--ts-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.tstudio-joints-rehab-actions {
+  margin-top: 2px;
+}
+
+.tstudio-joints-rehab-note {
+  border-top: 1px solid var(--ts-rule);
+  padding-top: 8px;
+}
+
 /* ── Адаптив ───────────────────────────────────────────────────────────── */
 
 @media (max-width: 560px) {
@@ -545,6 +836,16 @@
 
   .tstudio-joints-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tstudio-joints-quiet-grid,
+  .tstudio-joints-rehab-build {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tstudio-joints-posture,
+  .tstudio-joints-rehab {
+    padding: 14px 12px;
   }
 
   .tstudio-joints-protocol {

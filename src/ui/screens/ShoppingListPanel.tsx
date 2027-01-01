@@ -51,6 +51,7 @@ import {
   deleteShoppingList,
   deleteShoppingTemplate,
   exportShoppingListCsv,
+  exportShoppingListJson,
   exportShoppingListMarkdown,
   exportShoppingListText,
   formatShoppingMoney,
@@ -59,11 +60,14 @@ import {
   getBuiltInShoppingTemplates,
   groupShoppingItems,
   importShoppingItems,
+  importShoppingListJson,
+  mergeCompatibleShoppingItems,
   moveShoppingItem,
   moveShoppingItemToCategory,
   moveShoppingItemToList,
   parseShoppingImport,
   parseShoppingLine,
+  parseShoppingListJson,
   qtyStepForUnit,
   readShoppingStore,
   renameShoppingList,
@@ -88,9 +92,21 @@ import {
   type ShoppingTemplate,
   type ShoppingUnit,
 } from '../../engines/shopping-list.engine';
+import {
+  addPantryItem,
+  consumePantryItem,
+  listPantryItems,
+  pantryStatus,
+  pantryToShoppingItems,
+  parseQuickExpiry,
+  removePantryItem,
+  type PantryError,
+  type PantryItem,
+  type PantryStatus,
+} from '../../engines/studios/pantry-stock.engine';
 
 type Panel = 'templates' | 'history' | 'export' | 'import' | null;
-type ExportFormat = 'text' | 'md' | 'csv';
+type ExportFormat = 'text' | 'md' | 'csv' | 'json';
 
 const LOCAL_EN: Record<string, string> = {
   Отмена: 'Cancel',
@@ -335,6 +351,76 @@ function historyDate(entry: ShoppingHistoryEntry, locale: 'ru' | 'en'): string {
   });
 }
 
+/** Числовой ввод с запятой или точкой; пустое/нечисло → null. */
+function parseDecimalInput(raw: string): number | null {
+  const text = String(raw ?? '')
+    .trim()
+    .replace(',', '.');
+  if (!text) return null;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : null;
+}
+
+function pantryErrorLabel(error: PantryError | undefined, L: (ru: string, en?: string) => string): string {
+  switch (error) {
+    case 'name':
+      return L('Проверьте название — оно пустое или слишком длинное.', 'Check the name — it is empty or too long.');
+    case 'qty':
+      return L('Количество должно быть числом не меньше нуля.', 'Quantity must be a number ≥ 0.');
+    case 'limit':
+      return L('Склад заполнен — сначала удалите лишнее.', 'Pantry is full — remove something first.');
+    case 'not_found':
+      return L('Позиция не найдена — обновите склад.', 'Item not found — refresh the pantry.');
+    case 'duplicate':
+      return L('Такая позиция склада уже есть.', 'This pantry item already exists.');
+    case 'quota':
+      return L(
+        'Не удалось сохранить склад — проверьте свободное место в хранилище.',
+        'Could not save the pantry — check available storage space.',
+      );
+    case 'invalid':
+    default:
+      return L('Некорректное значение.', 'Invalid value.');
+  }
+}
+
+function pantryStatusLabel(status: PantryStatus, locale: 'ru' | 'en'): string {
+  if (locale === 'en') {
+    if (status === 'ok') return 'in stock';
+    if (status === 'low') return 'low';
+    if (status === 'out') return 'out';
+    if (status === 'expiring') return 'expiring soon';
+    return 'expired';
+  }
+  if (status === 'ok') return 'в наличии';
+  if (status === 'low') return 'заканчивается';
+  if (status === 'out') return 'закончилось';
+  if (status === 'expiring') return 'скоро истекает';
+  return 'истёк срок';
+}
+
+function pantryStatusStyle(status: PantryStatus): React.CSSProperties {
+  const tone =
+    status === 'ok'
+      ? { fg: colors.primary, bg: withAlpha(colors.primary, '1f'), border: withAlpha(colors.primary, '55') }
+      : status === 'expired' || status === 'out'
+        ? { fg: colors.danger, bg: withAlpha(colors.danger, '1f'), border: withAlpha(colors.danger, '55') }
+        : { fg: colors.warning, bg: withAlpha(colors.warning, '1f'), border: withAlpha(colors.warning, '55') };
+  return {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '4px 9px',
+    borderRadius: 10,
+    fontSize: 11,
+    fontWeight: 700,
+    whiteSpace: 'nowrap',
+    color: tone.fg,
+    background: tone.bg,
+    border: `1px solid ${tone.border}`,
+  };
+}
+
 export const ShoppingListPanel: React.FC = () => {
   const locale = useLocale();
   const L = useCallback((ru: string, en?: string) => pick(locale, ru, en ?? LOCAL_EN[ru] ?? tr(locale, ru)), [locale]);
@@ -391,8 +477,18 @@ export const ShoppingListPanel: React.FC = () => {
   const [importText, setImportText] = useState('');
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
 
+  // ── Мини-склад (D-11) ──
+  const [pantryItems, setPantryItems] = useState<PantryItem[]>(() => listPantryItems(storage));
+  const [pantryName, setPantryName] = useState('');
+  const [pantryQtyDraft, setPantryQtyDraft] = useState('1');
+  const [pantryUnitDraft, setPantryUnitDraft] = useState<ShoppingUnit>('шт');
+  const [pantryExpiryDraft, setPantryExpiryDraft] = useState('');
+  const [pantryThresholdDraft, setPantryThresholdDraft] = useState('');
+  const [pantryConfirmDeleteId, setPantryConfirmDeleteId] = useState<string | null>(null);
+
   useAndroidBackHandler(panel !== null, () => setPanel(null));
 
+  const todayIso = localIsoDate();
   const summary = useMemo(() => shoppingListSummary(list), [list]);
   const groups = useMemo(
     () => groupShoppingItems(list, { search, filter, hideChecked, sort }),
@@ -409,10 +505,36 @@ export const ShoppingListPanel: React.FC = () => {
     [list, locale],
   );
   const builtinTemplates = useMemo(() => getBuiltInShoppingTemplates(), []);
-  const importPreview = useMemo(() => parseShoppingImport(importText), [importText]);
+  const importIsJson = importText.trim().startsWith('{');
+  const importJson = useMemo(
+    () => (importIsJson ? parseShoppingListJson(importText) : null),
+    [importIsJson, importText],
+  );
+  const importPreview = useMemo(
+    () =>
+      importIsJson
+        ? { items: importJson && importJson.ok ? importJson.list.items : [], skipped: 0 }
+        : parseShoppingImport(importText),
+    [importIsJson, importJson, importText],
+  );
+  const importApplyDisabled = importIsJson ? !(importJson && importJson.ok) : importPreview.items.length === 0;
+  const pantryParsedExpiry = useMemo(
+    () => (pantryExpiryDraft.trim() ? parseQuickExpiry(pantryExpiryDraft, todayIso) : null),
+    [pantryExpiryDraft, todayIso],
+  );
+  const pantryCandidates = useMemo(() => pantryToShoppingItems(pantryItems, todayIso), [pantryItems, todayIso]);
+  const pantryStatusCounts = useMemo(() => {
+    const counts: Record<Exclude<PantryStatus, 'ok'>, number> = { low: 0, out: 0, expiring: 0, expired: 0 };
+    for (const item of pantryItems) {
+      const status = pantryStatus(item, todayIso);
+      if (status !== 'ok') counts[status] += 1;
+    }
+    return counts;
+  }, [pantryItems, todayIso]);
 
   const exportText = useMemo(() => {
     if (panel !== 'export') return '';
+    if (exportFormat === 'json') return exportShoppingListJson(list, { includeChecked: exportIncludeChecked });
     if (exportFormat === 'md')
       return stripShoppingExportEmoji(
         exportShoppingListMarkdown(list, { includeChecked: exportIncludeChecked, locale }),
@@ -531,6 +653,135 @@ export const ShoppingListPanel: React.FC = () => {
       setDraftQty(null);
       setDraftUnit(null);
       setDraftCategory('auto');
+    }
+  };
+
+  // ── Мини-склад (D-11) ──
+  const handleAddPantry = () => {
+    const name = pantryName.trim();
+    if (!name) {
+      setNotice(L('Введите название продукта для склада.', 'Enter a pantry item name.'));
+      return;
+    }
+    const qtyParsed = pantryQtyDraft.trim() === '' ? 1 : parseDecimalInput(pantryQtyDraft);
+    if (qtyParsed === null || qtyParsed <= 0) {
+      setNotice(L('Количество на складе должно быть больше нуля.', 'Pantry quantity must be greater than zero.'));
+      return;
+    }
+    const expiryRaw = pantryExpiryDraft.trim();
+    const expiresAt = expiryRaw ? parseQuickExpiry(expiryRaw, todayIso) : null;
+    if (expiryRaw && !expiresAt) {
+      setNotice(
+        L(
+          'Не удалось разобрать срок: подойдут +1m, +2w, +3d, +1y, 2512, 25.12 или 2027-01-01.',
+          'Could not parse the expiry: use +1m, +2w, +3d, +1y, 2512, 25.12 or 2027-01-01.',
+        ),
+      );
+      return;
+    }
+    let lowThreshold: number | undefined;
+    if (pantryThresholdDraft.trim() !== '') {
+      const threshold = parseDecimalInput(pantryThresholdDraft);
+      if (threshold === null || threshold <= 0) {
+        setNotice(L('Порог «заканчивается» должен быть больше нуля.', 'The low threshold must be greater than zero.'));
+        return;
+      }
+      lowThreshold = threshold;
+    }
+    const res = addPantryItem(
+      {
+        name,
+        qty: qtyParsed,
+        unit: pantryUnitDraft,
+        ...(expiresAt ? { expiresAt } : {}),
+        ...(lowThreshold !== undefined ? { lowThreshold } : {}),
+      },
+      { storage, now: Date.now() },
+    );
+    if (res.ok) {
+      setPantryItems(res.items);
+      setPantryName('');
+      setPantryQtyDraft('1');
+      setPantryExpiryDraft('');
+      setPantryThresholdDraft('');
+      setNotice(L(`На склад добавлено: ${name}`, `Added to pantry: ${name}`));
+    } else {
+      setNotice(pantryErrorLabel(res.error, L));
+    }
+  };
+
+  const handleConsumePantry = (item: PantryItem, amount: number) => {
+    const res = consumePantryItem(item.id, amount, { storage, now: Date.now() });
+    if (res.ok) {
+      setPantryItems(res.items);
+      if ((res.consumed ?? 0) > 0) {
+        setNotice(
+          L(
+            `Списано: ${item.name} — ${formatShoppingQty(res.consumed ?? 0)} ${item.unit}.`,
+            `Used up: ${item.name} — ${formatShoppingQty(res.consumed ?? 0)} ${item.unit}.`,
+          ),
+        );
+      }
+    } else {
+      setNotice(pantryErrorLabel(res.error, L));
+    }
+  };
+
+  const confirmRemovePantry = (itemId: string) => {
+    const res = removePantryItem(itemId, { storage, now: Date.now() });
+    if (res.ok) {
+      setPantryItems(res.items);
+      setPantryConfirmDeleteId(null);
+      setNotice(L('Позиция склада удалена.', 'Pantry item removed.'));
+    } else {
+      setNotice(pantryErrorLabel(res.error, L));
+    }
+  };
+
+  const handlePantryToShopping = () => {
+    if (pantryCandidates.length === 0) {
+      setNotice(
+        L(
+          'На складе всё в порядке — добавлять в список покупок нечего.',
+          'Pantry is fine — nothing to add to the shopping list.',
+        ),
+      );
+      return;
+    }
+    const res = importShoppingItems(list.id, pantryCandidates, {
+      storage,
+      now: Date.now(),
+      mode: 'merge',
+      mergeDuplicate: false,
+    });
+    if (res.ok) {
+      setStore(res.store);
+      setNotice(
+        L(
+          `Со склада в список покупок: добавлено ${res.added ?? 0}${
+            res.skipped ? `, пропущено ${res.skipped} (уже в списке)` : ''
+          }.`,
+          `From pantry to shopping list: added ${res.added ?? 0}${
+            res.skipped ? `, skipped ${res.skipped} (already on the list)` : ''
+          }.`,
+        ),
+      );
+    } else {
+      setNotice(errorLabel(res.error, L));
+    }
+  };
+
+  const handleMergeDuplicates = () => {
+    const res = mergeCompatibleShoppingItems(list.id, { storage, now: Date.now() });
+    if (res.ok) {
+      setStore(res.store);
+      setNotice(
+        (res.removed ?? 0) > 0
+          ? L(`Объединено строк: ${res.removed ?? 0}.`, `Merged rows: ${res.removed ?? 0}.`)
+          : L('Объединять нечего.', 'Nothing to merge.'),
+      );
+    } else {
+      setNotice(errorLabel(res.error, L));
     }
   };
 
@@ -715,8 +966,13 @@ export const ShoppingListPanel: React.FC = () => {
       if (exportFormat === 'csv') {
         outcome = await saveCsvApk(`${base}-${stamp}.csv`, exportText);
       } else {
-        const ext = exportFormat === 'md' ? 'md' : 'txt';
-        const mime = exportFormat === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
+        const ext = exportFormat === 'md' ? 'md' : exportFormat === 'json' ? 'json' : 'txt';
+        const mime =
+          exportFormat === 'md'
+            ? 'text/markdown;charset=utf-8'
+            : exportFormat === 'json'
+              ? 'application/json;charset=utf-8'
+              : 'text/plain;charset=utf-8';
         outcome = await saveTextFileApk(`${base}-${stamp}.${ext}`, exportText, mime);
       }
       setExportStatus(shareOutcomeLabel(outcome, locale));
@@ -727,6 +983,29 @@ export const ShoppingListPanel: React.FC = () => {
 
   // ── Импорт ──
   const handleImportApply = () => {
+    if (importIsJson) {
+      if (!importJson || !importJson.ok) return;
+      const res = importShoppingListJson(list.id, importText, {
+        storage,
+        now: Date.now(),
+        mode: importMode,
+        applyName: true,
+      });
+      if (res.ok) {
+        setStore(res.store);
+        setNotice(
+          L(
+            `Импорт: добавлено ${res.added ?? 0}, объединено ${res.mergedCount ?? 0}${res.skipped ? `, пропущено ${res.skipped}` : ''}.`,
+            `Import: added ${res.added ?? 0}, merged ${res.mergedCount ?? 0}${res.skipped ? `, skipped ${res.skipped}` : ''}.`,
+          ),
+        );
+        setImportText('');
+        setPanel(null);
+      } else {
+        setNotice(errorLabel(res.error, L));
+      }
+      return;
+    }
     if (importPreview.items.length === 0) return;
     const res = importShoppingItems(list.id, importPreview.items, {
       storage,
@@ -1235,6 +1514,28 @@ export const ShoppingListPanel: React.FC = () => {
             </span>
           )}
         </div>
+        <div
+          data-shopping="total-line"
+          style={{
+            marginTop: 8,
+            fontSize: 12.5,
+            fontWeight: 700,
+            color: colors.text,
+            fontVariantNumeric: 'tabular-nums',
+            lineHeight: 1.4,
+          }}
+        >
+          {summary.pricedCount > 0
+            ? `${L('Итого', 'Total')}: ${formatShoppingMoney(summary.totalCost)}${
+                summary.pricedCount < summary.totalCount
+                  ? ` · ${L(
+                      `цены у ${summary.pricedCount} из ${summary.totalCount}`,
+                      `priced ${summary.pricedCount} of ${summary.totalCount}`,
+                    )}`
+                  : ''
+              }`
+            : `${L('Итого', 'Total')}: ${L('цены не указаны', 'no prices')}`}
+        </div>
         {sectionOverview.length > 0 && (
           <div
             data-shopping="sections"
@@ -1677,6 +1978,14 @@ export const ShoppingListPanel: React.FC = () => {
             </button>
             <button
               type="button"
+              data-shopping="merge-duplicates"
+              onClick={handleMergeDuplicates}
+              style={{ ...btn('ghost'), fontSize: 11.5 }}
+            >
+              {L('Объединить одинаковые', 'Merge duplicates')}
+            </button>
+            <button
+              type="button"
               data-shopping="clear-checked"
               disabled={summary.checkedCount === 0}
               onClick={handleClearChecked}
@@ -1779,6 +2088,267 @@ export const ShoppingListPanel: React.FC = () => {
               </div>
             </div>
           ))
+        )}
+      </div>
+
+      {/* Мини-склад: остатки и сроки годности (D-11) */}
+      <div className="w2d-card" style={CARD} data-pantry="root">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span aria-hidden="true" style={{ display: 'inline-flex', color: colors.primary }}>
+            <NativeIcon name="layers" size={18} />
+          </span>
+          <div style={{ flex: 1, minWidth: 120 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: colors.text }}>{L('Склад', 'Pantry')}</div>
+            <div
+              data-pantry="summary"
+              style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}
+            >
+              {pantryItems.length === 0
+                ? L('Остатки и сроки годности', 'Stock and expiry dates')
+                : L(`Позиций: ${pantryItems.length}`, `Items: ${pantryItems.length}`)}
+            </div>
+          </div>
+          {pantryItems.length > 0 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {pantryStatusCounts.low > 0 && (
+                <span data-pantry="count-low" style={PILL}>
+                  {L(`заканчивается: ${pantryStatusCounts.low}`, `low: ${pantryStatusCounts.low}`)}
+                </span>
+              )}
+              {pantryStatusCounts.out > 0 && (
+                <span data-pantry="count-out" style={PILL}>
+                  {L(`закончилось: ${pantryStatusCounts.out}`, `out: ${pantryStatusCounts.out}`)}
+                </span>
+              )}
+              {pantryStatusCounts.expiring > 0 && (
+                <span data-pantry="count-expiring" style={PILL}>
+                  {L(`скоро истекает: ${pantryStatusCounts.expiring}`, `expiring: ${pantryStatusCounts.expiring}`)}
+                </span>
+              )}
+              {pantryStatusCounts.expired > 0 && (
+                <span data-pantry="count-expired" style={PILL}>
+                  {L(`истёк срок: ${pantryStatusCounts.expired}`, `expired: ${pantryStatusCounts.expired}`)}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+          <input
+            data-pantry="name"
+            value={pantryName}
+            onChange={(e) => setPantryName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAddPantry();
+              }
+            }}
+            placeholder={L('Название продукта', 'Product name')}
+            aria-label={L('Название продукта на складе', 'Pantry product name')}
+            style={{ ...INPUT, flex: 1, minWidth: 160 }}
+          />
+          <input
+            data-pantry="qty"
+            value={pantryQtyDraft}
+            onChange={(e) => setPantryQtyDraft(e.target.value)}
+            placeholder={L('Кол-во', 'Qty')}
+            aria-label={L('Количество на складе', 'Pantry quantity')}
+            inputMode="decimal"
+            style={{ ...INPUT, width: 92 }}
+          />
+          <input
+            data-pantry="expiry"
+            value={pantryExpiryDraft}
+            onChange={(e) => setPantryExpiryDraft(e.target.value)}
+            placeholder={L('Срок: +1m, 2512, 25.12', 'Expiry: +1m, 2512, 25.12')}
+            aria-label={L('Срок годности', 'Expiry date')}
+            style={{ ...INPUT, flex: 1, minWidth: 150 }}
+          />
+          <input
+            data-pantry="threshold"
+            value={pantryThresholdDraft}
+            onChange={(e) => setPantryThresholdDraft(e.target.value)}
+            placeholder={L('Порог «заканчивается»', 'Low threshold')}
+            aria-label={L('Порог «заканчивается»', 'Low threshold')}
+            inputMode="decimal"
+            style={{ ...INPUT, width: 150 }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2, marginTop: 8 }}>
+          <span style={{ fontSize: 11.5, color: colors.textSubtle, alignSelf: 'center' }}>{L('Единица', 'Unit')}</span>
+          {SHOPPING_UNITS.map((unit) => (
+            <button
+              key={unit}
+              type="button"
+              data-pantry="unit"
+              data-unit={unit}
+              aria-pressed={pantryUnitDraft === unit}
+              onClick={() => setPantryUnitDraft(unit)}
+              style={chip(pantryUnitDraft === unit)}
+            >
+              {unit}
+            </button>
+          ))}
+        </div>
+
+        <div
+          data-pantry="expiry-hint"
+          style={{ fontSize: 11.5, color: colors.textSubtle, marginTop: 6, minHeight: 16, lineHeight: 1.4 }}
+        >
+          {pantryExpiryDraft.trim()
+            ? pantryParsedExpiry
+              ? L(`Срок годности: ${pantryParsedExpiry}`, `Expiry date: ${pantryParsedExpiry}`)
+              : L(
+                  'Не удалось разобрать срок — примеры: +1m, +2w, +3d, +1y, 2512, 25.12, 2027-01-01.',
+                  'Could not parse the date — examples: +1m, +2w, +3d, +1y, 2512, 25.12, 2027-01-01.',
+                )
+            : L(
+                'Срок годности: +1m (месяц), +2w (недели), +3d (дни), 2512, 25.12 или 2027-01-01.',
+                'Expiry date: +1m (month), +2w (weeks), +3d (days), 2512, 25.12 or 2027-01-01.',
+              )}
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+          <button
+            type="button"
+            data-pantry="add"
+            onClick={handleAddPantry}
+            style={{ ...btn('primary'), fontSize: 12.5 }}
+          >
+            {L('На склад', 'Add to pantry')}
+          </button>
+          <button
+            type="button"
+            data-pantry="to-shopping"
+            disabled={pantryCandidates.length === 0}
+            onClick={handlePantryToShopping}
+            style={{
+              ...btn('accentSoft'),
+              fontSize: 11.5,
+              opacity: pantryCandidates.length === 0 ? 0.5 : 1,
+              cursor: pantryCandidates.length === 0 ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {L('Добавить заканчивающееся в список покупок', 'Add low/expired items to shopping list')}
+            {pantryCandidates.length > 0 ? ` (${pantryCandidates.length})` : ''}
+          </button>
+        </div>
+
+        {pantryItems.length === 0 ? (
+          <div data-pantry="empty" style={{ fontSize: 12.5, color: colors.textSubtle, marginTop: 10, lineHeight: 1.5 }}>
+            {L(
+              'Склад пуст. Добавьте продукт с остатком и сроком годности — список покупок подскажет, что заканчивается.',
+              'Pantry is empty. Add a product with its amount and expiry date — the shopping list will suggest what is running low.',
+            )}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+            {pantryItems.map((item) => {
+              const status = pantryStatus(item, todayIso);
+              const confirming = pantryConfirmDeleteId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  data-pantry="item"
+                  data-pantry-id={item.id}
+                  data-status={status}
+                  style={{
+                    padding: 10,
+                    borderRadius: 12,
+                    background: 'var(--surface-2)',
+                    border: `1px solid ${colors.border}`,
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div style={{ flex: 1, minWidth: 110 }}>
+                      <div
+                        data-pantry="item-name"
+                        style={{ fontSize: 13, fontWeight: 700, color: colors.text, overflowWrap: 'anywhere' }}
+                      >
+                        {item.name}
+                      </div>
+                      <div
+                        data-pantry="item-meta"
+                        style={{
+                          fontSize: 11,
+                          color: colors.textSubtle,
+                          marginTop: 2,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {`${formatShoppingQty(item.qty)} ${item.unit}`}
+                        {item.expiresAt ? ` · ${L('до', 'until')} ${item.expiresAt}` : ''}
+                        {item.lowThreshold !== undefined
+                          ? ` · ${L('порог', 'low')} ${formatShoppingQty(item.lowThreshold)} ${item.unit}`
+                          : ''}
+                      </div>
+                    </div>
+                    <span data-pantry="status" data-status={status} style={pantryStatusStyle(status)}>
+                      {pantryStatusLabel(status, locale)}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+                    <button
+                      type="button"
+                      data-pantry="consume-1"
+                      aria-label={L('Списать одну единицу', 'Use one unit')}
+                      onClick={() => handleConsumePantry(item, 1)}
+                      style={{ ...btn('ghost'), fontSize: 11.5, minWidth: 44 }}
+                    >
+                      −1
+                    </button>
+                    <button
+                      type="button"
+                      data-pantry="consume"
+                      disabled={item.qty <= 0}
+                      onClick={() => handleConsumePantry(item, item.qty)}
+                      style={{
+                        ...btn('ghost'),
+                        fontSize: 11.5,
+                        opacity: item.qty <= 0 ? 0.5 : 1,
+                        cursor: item.qty <= 0 ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {L('Списать', 'Use up')}
+                    </button>
+                    <button
+                      type="button"
+                      data-pantry="remove"
+                      aria-label={L('Удалить позицию склада', 'Remove pantry item')}
+                      onClick={() => setPantryConfirmDeleteId((prev) => (prev === item.id ? null : item.id))}
+                      style={{ ...btn(confirming ? 'danger' : 'ghost'), minWidth: 44, padding: '4px 8px' }}
+                    >
+                      {confirming ? '?' : <NativeIcon name="trash" size={15} />}
+                    </button>
+                    {confirming && (
+                      <>
+                        <button
+                          type="button"
+                          data-pantry="remove-confirm"
+                          onClick={() => confirmRemovePantry(item.id)}
+                          style={{ ...btn('danger'), fontSize: 11.5 }}
+                        >
+                          {L('Удалить', 'Delete')}
+                        </button>
+                        <button
+                          type="button"
+                          data-pantry="remove-cancel"
+                          onClick={() => setPantryConfirmDeleteId(null)}
+                          style={{ ...btn('ghost'), fontSize: 11.5 }}
+                        >
+                          {L('Отмена', 'Cancel')}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 
@@ -2070,7 +2640,7 @@ export const ShoppingListPanel: React.FC = () => {
             {panel === 'export' && (
               <>
                 <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
-                  {(['text', 'md', 'csv'] as ExportFormat[]).map((f) => (
+                  {(['text', 'md', 'csv', 'json'] as ExportFormat[]).map((f) => (
                     <button
                       key={f}
                       type="button"
@@ -2083,7 +2653,7 @@ export const ShoppingListPanel: React.FC = () => {
                       }}
                       style={chip(exportFormat === f)}
                     >
-                      {f === 'text' ? L('Текст', 'Text') : f === 'md' ? 'Markdown' : 'CSV'}
+                      {f === 'text' ? L('Текст', 'Text') : f === 'md' ? 'Markdown' : f === 'csv' ? 'CSV' : 'JSON'}
                     </button>
                   ))}
                   <button
@@ -2187,8 +2757,82 @@ export const ShoppingListPanel: React.FC = () => {
                 >
                   {importText.trim() === '' ? (
                     <div style={{ fontSize: 12, color: colors.textSubtle }}>
-                      {L('Вставьте строки — здесь появится предпросмотр.', 'Paste lines — a preview will appear here.')}
+                      {L(
+                        'Вставьте строки или JSON — здесь появится предпросмотр.',
+                        'Paste lines or JSON — a preview will appear here.',
+                      )}
                     </div>
+                  ) : importIsJson ? (
+                    importJson && importJson.ok ? (
+                      <>
+                        <div
+                          data-shopping="import-json-info"
+                          style={{ fontSize: 11.5, color: colors.textSubtle, marginBottom: 6 }}
+                        >
+                          {L(
+                            `JSON-список: ${importJson.list.name} · позиций: ${importJson.list.items.length}`,
+                            `JSON list: ${importJson.list.name} · items: ${importJson.list.items.length}`,
+                          )}
+                        </div>
+                        {importJson.list.items.length === 0 ? (
+                          <div data-shopping="import-skipped" style={{ fontSize: 12, color: colors.textSubtle }}>
+                            {L(
+                              'JSON-список пуст — в режиме замены список будет очищен.',
+                              'JSON list is empty — replace mode will clear the list.',
+                            )}
+                          </div>
+                        ) : (
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 4,
+                              maxHeight: '28dvh',
+                              overflowY: 'auto',
+                            }}
+                          >
+                            {importJson.list.items.map((it, idx) => (
+                              <div
+                                key={`${it.name}-${idx}`}
+                                data-shopping="import-preview-item"
+                                style={{
+                                  display: 'flex',
+                                  gap: 8,
+                                  alignItems: 'center',
+                                  fontSize: 12,
+                                  color: colors.text,
+                                  padding: '4px 0',
+                                }}
+                              >
+                                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{it.name}</span>
+                                <span style={{ color: colors.textSubtle, whiteSpace: 'nowrap' }}>
+                                  {it.qty !== undefined ? `${formatShoppingQty(it.qty)} ${it.unit}` : it.unit}
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: 10.5,
+                                    padding: '2px 6px',
+                                    borderRadius: 8,
+                                    background: 'var(--surface-2)',
+                                    color: colors.textSubtle,
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {categoryLabel(it.category, locale)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div data-shopping="import-json-invalid" style={{ fontSize: 12, color: colors.textSubtle }}>
+                        {L(
+                          'Не удалось разобрать JSON — проверьте формат файла.',
+                          'Could not parse JSON — check the file format.',
+                        )}
+                      </div>
+                    )
                   ) : importPreview.items.length === 0 ? (
                     <div data-shopping="import-skipped" style={{ fontSize: 12, color: colors.textSubtle }}>
                       {L('Не удалось распознать ни одной позиции.', 'Could not parse any item.')}
@@ -2254,13 +2898,13 @@ export const ShoppingListPanel: React.FC = () => {
                   <button
                     type="button"
                     data-shopping="import-apply"
-                    disabled={importPreview.items.length === 0}
+                    disabled={importApplyDisabled}
                     onClick={handleImportApply}
                     style={{
                       ...btn('primary'),
                       fontSize: 12,
-                      opacity: importPreview.items.length === 0 ? 0.5 : 1,
-                      cursor: importPreview.items.length === 0 ? 'not-allowed' : 'pointer',
+                      opacity: importApplyDisabled ? 0.5 : 1,
+                      cursor: importApplyDisabled ? 'not-allowed' : 'pointer',
                     }}
                   >
                     {L('Импортировать', 'Import')}

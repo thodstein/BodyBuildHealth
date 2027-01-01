@@ -14,8 +14,9 @@
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ruCount, type RuPluralForms } from '../../../engines/ru-plural';
-import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
+import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
 import { loadFeatureNotifyPrefs } from '../../../core/notifications';
+import { copyOrShareText } from '../../../core/apk-share';
 import {
   PROTOCOL_LIBRARY,
   buildWeeklyProtocolPlan,
@@ -30,6 +31,32 @@ import {
   type ProtocolReminderPrefs,
   type ProtocolReminderSyncResult,
 } from '../../../engines/studios/protocol-reminders.engine';
+import {
+  POSTURE_REMINDER_DEFAULT_SNOOZE_MIN,
+  POSTURE_REMINDER_EVERY_OPTIONS_MIN,
+  POSTURE_REMINDER_TIP_RU,
+  isValidPostureQuietTime,
+  loadPostureReminderState,
+  sanitizePostureReminderState,
+  savePostureReminderState,
+  shouldShowPostureReminder,
+  snoozePostureReminder,
+  type PostureReminderState,
+} from '../../../engines/studios/posture-reminder';
+import {
+  REHAB_LEVELS,
+  REHAB_LEVEL_LABEL_RU,
+  REHAB_PLAN_WEEKS,
+  REHAB_REGIONS,
+  REHAB_REGION_LABEL_RU,
+  buildRehabPlan4Week,
+  rehabPlanDayDate,
+  rehabPlanToText,
+  type RehabLevel,
+  type RehabPlan,
+  type RehabPlanItem,
+  type RehabRegion,
+} from '../../../engines/studios/rehab-plan.engine';
 import { applyToPlanner, getPlannerApply } from './planner-bridge';
 import { ExerciseMedia } from './ExerciseMedia';
 import { MobilityRoutinePlayer } from './WorkoutTimersPanel';
@@ -1020,8 +1047,457 @@ export const ProtocolLibrarySection: React.FC<ProtocolLibrarySectionProps> = ({ 
         <div className="tstudio-joints-routine" data-joints-routine="1" aria-label="Плеер рутины мобильности">
           <MobilityRoutinePlayer />
         </div>
+
+        <PostureReminderCard />
+        <RehabPlanBlock />
       </div>
     </Worksheet>
+  );
+};
+
+/* ── Осанка: напоминание «сядь ровно» (D-15, без камеры) ────────────────── */
+
+function padHm(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function formatHm(date: Date | null | undefined): string {
+  if (!date || !Number.isFinite(date.getTime())) return DASH;
+  return `${padHm(date.getHours())}:${padHm(date.getMinutes())}`;
+}
+
+export const PostureReminderCard: React.FC = () => {
+  const uid = useId();
+  const titleId = `${uid}-posture-title`;
+  const quietStartId = `${uid}-quiet-start`;
+  const quietEndId = `${uid}-quiet-end`;
+  const [state, setState] = useState<PostureReminderState>(() => loadPostureReminderState());
+  const [bannerOpen, setBannerOpen] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const bannerOpenRef = useRef(bannerOpen);
+  bannerOpenRef.current = bannerOpen;
+
+  const commit = (next: PostureReminderState): boolean => {
+    const clean = sanitizePostureReminderState(next);
+    stateRef.current = clean;
+    setState(clean);
+    return savePostureReminderState(clean);
+  };
+
+  useEffect(() => {
+    if (!state.enabled) return;
+    const tick = () => {
+      if (bannerOpenRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const now = new Date();
+      const cur = stateRef.current;
+      if (!shouldShowPostureReminder(now, cur, cur.lastShownAt ?? null, cur.snoozedUntil ?? null)) return;
+      const next: PostureReminderState = { ...cur, lastShownAt: now.getTime() };
+      delete next.snoozedUntil;
+      savePostureReminderState(next);
+      stateRef.current = next;
+      setState(next);
+      setBannerOpen(true);
+    };
+    const timer = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(timer);
+  }, [state.enabled]);
+
+  const toggleEnabled = () => {
+    const next: PostureReminderState = { ...stateRef.current, enabled: !stateRef.current.enabled };
+    if (!next.enabled) {
+      delete next.snoozedUntil;
+      setBannerOpen(false);
+    }
+    const saved = commit(next);
+    setStatus(saved ? null : 'Не удалось сохранить настройки: хранилище недоступно.');
+  };
+
+  const selectEvery = (min: number) => {
+    commit({ ...stateRef.current, everyMin: min });
+    setStatus(null);
+  };
+
+  const changeQuiet = (key: 'quietStart' | 'quietEnd', raw: string) => {
+    if (!isValidPostureQuietTime(raw)) return;
+    commit({ ...stateRef.current, [key]: raw });
+    setStatus(null);
+  };
+
+  const checkNow = () => {
+    const now = new Date();
+    const next: PostureReminderState = { ...stateRef.current, lastShownAt: now.getTime() };
+    delete next.snoozedUntil;
+    commit(next);
+    setBannerOpen(true);
+    setStatus(`Проверка выполнена в ${formatHm(now)}: показана подсказка.`);
+  };
+
+  const acknowledge = () => {
+    const next: PostureReminderState = { ...stateRef.current };
+    delete next.snoozedUntil;
+    commit(next);
+    setBannerOpen(false);
+    setStatus('Принято: следующее напоминание — по расписанию.');
+  };
+
+  const snooze = () => {
+    const until = snoozePostureReminder(new Date(), POSTURE_REMINDER_DEFAULT_SNOOZE_MIN);
+    commit({ ...stateRef.current, snoozedUntil: until.getTime() });
+    setBannerOpen(false);
+    setStatus(`Отложено на ${POSTURE_REMINDER_DEFAULT_SNOOZE_MIN} мин — до ${formatHm(until)}.`);
+  };
+
+  return (
+    <section className="tstudio-joints-posture" data-joints-posture="1" aria-labelledby={titleId}>
+      <header className="tstudio-joints-posture-head">
+        <h3 id={titleId} className="tstudio-joints-posture-title">
+          Осанка: напоминание «сядь ровно»
+        </h3>
+        <StatusTag tone={state.enabled ? 'signal' : 'neutral'}>{state.enabled ? 'Включено' : 'Выключено'}</StatusTag>
+      </header>
+      <p className="tstudio-joints-posture-desc">
+        Локальная подсказка внутри открытого приложения: без камеры и без уведомлений ОС. Короткая микро-пауза за
+        рабочим столом.
+      </p>
+
+      <div className="tstudio-joints-posture-controls">
+        <button
+          type="button"
+          className="tstudio-btn"
+          data-kind={state.enabled ? 'primary' : undefined}
+          data-posture-toggle="1"
+          aria-pressed={state.enabled}
+          onClick={toggleEnabled}
+        >
+          {state.enabled ? 'Напоминание: вкл' : 'Напоминание: выкл'}
+        </button>
+        <button type="button" className="tstudio-btn" data-posture-check="1" onClick={checkNow}>
+          Проверить сейчас
+        </button>
+      </div>
+
+      <div className="tstudio-joints-group" role="group" aria-label="Интервал напоминания">
+        <span className="tstudio-joints-group-label">Интервал: каждые {state.everyMin} мин</span>
+        <div className="tstudio-joints-chips">
+          {POSTURE_REMINDER_EVERY_OPTIONS_MIN.map((min) => (
+            <button
+              key={min}
+              type="button"
+              className="tstudio-joints-chip"
+              data-posture-every={min}
+              aria-pressed={state.everyMin === min}
+              onClick={() => selectEvery(min)}
+            >
+              {min} мин
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="tstudio-joints-quiet-grid">
+        <Field label="Тихие часы: с" htmlFor={quietStartId}>
+          <input
+            id={quietStartId}
+            type="time"
+            className="tstudio-input tstudio-joints-time"
+            data-posture-quiet="start"
+            value={state.quietStart || ''}
+            onChange={(e) => changeQuiet('quietStart', e.target.value)}
+          />
+        </Field>
+        <Field label="Тихие часы: до" htmlFor={quietEndId} hint="Одинаковое время — тихие часы выключены">
+          <input
+            id={quietEndId}
+            type="time"
+            className="tstudio-input tstudio-joints-time"
+            data-posture-quiet="end"
+            value={state.quietEnd || ''}
+            onChange={(e) => changeQuiet('quietEnd', e.target.value)}
+          />
+        </Field>
+      </div>
+
+      {bannerOpen ? (
+        <div className="tstudio-joints-posture-banner" data-posture-banner="1" role="status" aria-live="polite">
+          <p className="tstudio-joints-posture-banner-title">Сядь ровно — микро-пауза</p>
+          <p className="tstudio-joints-posture-banner-tip">{POSTURE_REMINDER_TIP_RU}</p>
+          <div className="tstudio-joints-posture-banner-actions">
+            <button type="button" className="tstudio-btn" data-kind="primary" onClick={acknowledge}>
+              Понятно
+            </button>
+            <button type="button" className="tstudio-btn" onClick={snooze}>
+              Отложить на {POSTURE_REMINDER_DEFAULT_SNOOZE_MIN} мин
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {status ? (
+        <p className="tstudio-joints-posture-status" role="status" aria-live="polite">
+          {status}
+        </p>
+      ) : null}
+
+      <Note tone="warn">
+        Бытовое напоминание, не диагноз и не лечение. При боли или дискомфорте остановитесь и обратитесь к врачу.
+        Проверка идёт раз в 30 секунд, пока приложение открыто.
+      </Note>
+    </section>
+  );
+};
+
+/* ── ЛФК: 4-недельный шаблон (D-15) ─────────────────────────────────────── */
+
+const REHAB_LEVEL_OPTIONS: Array<{ id: RehabLevel; label: string }> = REHAB_LEVELS.map((id) => ({
+  id,
+  label: REHAB_LEVEL_LABEL_RU[id],
+}));
+
+const REHAB_REGION_OPTIONS: Array<{ id: RehabRegion; label: string }> = REHAB_REGIONS.map((id) => ({
+  id,
+  label: REHAB_REGION_LABEL_RU[id],
+}));
+
+function rehabItemAmount(item: RehabPlanItem): string {
+  if (typeof item.holdSec === 'number') return `${item.sets ?? 1} × ${item.holdSec} с`;
+  if (item.reps) return `${item.sets ?? 1} × ${item.reps}`;
+  return '';
+}
+
+export const RehabPlanBlock: React.FC = () => {
+  const uid = useId();
+  const titleId = `${uid}-rehab-title`;
+  const startId = `${uid}-rehab-start`;
+  const [level, setLevel] = useState<RehabLevel>('gentle');
+  const [region, setRegion] = useState<RehabRegion>('back');
+  const [startDate, setStartDate] = useState<string>(() => localIsoDate());
+  const [plan, setPlan] = useState<RehabPlan | null>(null);
+  const [activeWeek, setActiveWeek] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  const buildPlan = () => {
+    const date = startDate.trim();
+    if (!isIsoDate(date)) {
+      setError('Укажите корректную дату старта');
+      setPlan(null);
+      setStatus(null);
+      return;
+    }
+    setError(null);
+    setStatus(null);
+    const next = buildRehabPlan4Week({ level, region, startDate: date });
+    setPlan(next);
+    setActiveWeek(1);
+  };
+
+  const copyPlan = () => {
+    if (!plan) return;
+    const text = rehabPlanToText(plan);
+    void copyOrShareText(text, 'План ЛФК на 4 недели')
+      .then((outcome) => {
+        if (!aliveRef.current) return;
+        if (outcome === 'failed') setStatus('Не удалось скопировать текст: буфер обмена недоступен.');
+        else if (outcome === 'shared') setStatus('Открыт диалог «Поделиться» с текстом плана.');
+        else setStatus('Текст плана скопирован в буфер обмена.');
+      })
+      .catch(() => {
+        if (aliveRef.current) setStatus('Не удалось скопировать текст: буфер обмена недоступен.');
+      });
+  };
+
+  const active = plan ? plan.weeks.find((w) => w.week === activeWeek) || plan.weeks[0] : null;
+  const activeWeekNumber = active?.week ?? 1;
+  const allCautions = plan ? Array.from(new Set(plan.weeks.flatMap((w) => w.cautions))) : [];
+
+  return (
+    <section className="tstudio-joints-rehab" data-rehab-plan="1" aria-labelledby={titleId}>
+      <header className="tstudio-joints-rehab-head">
+        <h3 id={titleId} className="tstudio-joints-rehab-title">
+          ЛФК: 4 недели
+        </h3>
+        <StatusTag>
+          {REHAB_LEVEL_LABEL_RU[level]} · {REHAB_REGION_LABEL_RU[region]}
+        </StatusTag>
+      </header>
+      <p className="tstudio-joints-rehab-desc">
+        Шаблон самостоятельных занятий: 4 недели, 3 тренировки в неделю с днями отдыха между ними. Общий ориентир, не
+        диагноз и не лечение.
+      </p>
+
+      <div className="tstudio-joints-group" role="group" aria-label="Уровень ЛФК">
+        <span className="tstudio-joints-group-label">Уровень</span>
+        <div className="tstudio-joints-chips">
+          {REHAB_LEVEL_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className="tstudio-joints-chip"
+              data-rehab-level={opt.id}
+              aria-pressed={level === opt.id}
+              onClick={() => setLevel(opt.id)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="tstudio-joints-group" role="group" aria-label="Область ЛФК">
+        <span className="tstudio-joints-group-label">Область</span>
+        <div className="tstudio-joints-chips">
+          {REHAB_REGION_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className="tstudio-joints-chip"
+              data-rehab-region={opt.id}
+              aria-pressed={region === opt.id}
+              onClick={() => setRegion(opt.id)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="tstudio-joints-rehab-build">
+        <Field label="Дата старта" htmlFor={startId}>
+          <input
+            id={startId}
+            type="date"
+            className="tstudio-input tstudio-joints-date"
+            data-rehab-start="1"
+            value={startDate}
+            onChange={(e) => {
+              setStartDate(e.target.value);
+              if (error) setError(null);
+            }}
+          />
+        </Field>
+        <button type="button" className="tstudio-btn" data-kind="primary" data-rehab-build="1" onClick={buildPlan}>
+          Построить план
+        </button>
+      </div>
+
+      {error ? (
+        <p className="tstudio-joints-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {!plan ? (
+        <p className="tstudio-joints-rehab-empty">
+          Выберите уровень и область, укажите дату старта и нажмите «Построить план».
+        </p>
+      ) : (
+        <div className="tstudio-joints-rehab-result">
+          <div className="tstudio-joints-rehab-meta">
+            <p className="tstudio-joints-rehab-plan-name">{plan.name}</p>
+            <p className="tstudio-joints-rehab-period">
+              Период: {fmtDateFull(plan.startDate)} — {fmtDateFull(plan.endDate)} · {REHAB_PLAN_WEEKS} нед. × 7 дн.
+            </p>
+          </div>
+
+          <div className="tstudio-joints-rehab-weeks" role="group" aria-label="Недели плана">
+            {plan.weeks.map((week) => {
+              const expanded = activeWeekNumber === week.week;
+              return (
+                <button
+                  key={week.week}
+                  type="button"
+                  className="tstudio-joints-chip"
+                  data-rehab-week-btn={week.week}
+                  aria-expanded={expanded}
+                  aria-controls={`${uid}-rehab-week-${week.week}`}
+                  onClick={() => setActiveWeek(week.week)}
+                >
+                  Неделя {week.week}
+                </button>
+              );
+            })}
+          </div>
+
+          {active ? (
+            <div
+              className="tstudio-joints-rehab-panel"
+              id={`${uid}-rehab-week-${active.week}`}
+              data-rehab-week={active.week}
+            >
+              <p className="tstudio-joints-rehab-focus">
+                <b>
+                  Неделя {active.week} из {REHAB_PLAN_WEEKS}:
+                </b>{' '}
+                {active.focus}
+              </p>
+              <ol className="tstudio-joints-rehab-days">
+                {active.days.map((day) => {
+                  const date = rehabPlanDayDate(plan.startDate, active.week, day.day);
+                  return (
+                    <li key={day.day} className="tstudio-joints-rehab-day" data-rest={day.rest ? 'true' : 'false'}>
+                      <div className="tstudio-joints-rehab-day-head">
+                        <span className="tstudio-joints-rehab-day-title">{day.title}</span>
+                        <span className="tstudio-joints-rehab-day-date">{fmtDateFull(date)}</span>
+                      </div>
+                      {day.rest ? (
+                        <p className="tstudio-joints-rehab-rest">Без силовых упражнений — восстановление.</p>
+                      ) : (
+                        <ul className="tstudio-joints-rehab-items">
+                          {day.items.map((item, i) => (
+                            <li key={`${item.name}-${i}`} className="tstudio-joints-rehab-item">
+                              <span className="tstudio-joints-rehab-item-name">{item.name}</span>
+                              <span className="tstudio-joints-rehab-item-amount">{rehabItemAmount(item)}</span>
+                              {item.note ? <span className="tstudio-joints-rehab-item-note">{item.note}</span> : null}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ) : null}
+
+          <div className="tstudio-joints-rehab-cautions">
+            <h4 className="tstudio-joints-rehab-subtitle">Меры предосторожности</h4>
+            <ul>
+              {allCautions.map((caution) => (
+                <li key={caution}>{caution}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="tstudio-joints-rehab-actions">
+            <button type="button" className="tstudio-btn" data-rehab-copy="1" onClick={copyPlan}>
+              Скопировать текст
+            </button>
+          </div>
+
+          {status ? (
+            <p className="tstudio-joints-rehab-status" role="status" aria-live="polite">
+              {status}
+            </p>
+          ) : null}
+
+          <Note tone="warn">{plan.disclaimer}</Note>
+        </div>
+      )}
+
+      <p className="tstudio-joints-rehab-note">
+        При усилении боли прекратить и обратиться к врачу. План работает без сети, данные не покидают устройство.
+      </p>
+    </section>
   );
 };
 

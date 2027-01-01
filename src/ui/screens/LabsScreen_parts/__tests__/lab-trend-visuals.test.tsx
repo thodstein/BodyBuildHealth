@@ -45,20 +45,18 @@ describe('проход 146: спарклайн', () => {
 });
 
 describe('проход 146: линия и строка читают одно правило', () => {
-  const src = fs.readFileSync(
-    path.join(process.cwd(), 'src', 'ui', 'screens', 'LabsScreen.tsx'),
-    'utf-8',
-  );
+  const src = fs.readFileSync(path.join(process.cwd(), 'src', 'ui', 'screens', 'LabsScreen.tsx'), 'utf-8');
 
   it('большой график рисует точку через trendPointStyle', () => {
     expect(src).toContain('{...trendPointStyle(p.bound, color)}');
   });
 
   it('спарклайн берёт пунктир из trendSparklineDash', () => {
-    expect(src).toContain('strokeDasharray={trendSparklineDash(pts.map(p => p.bound))}');
+    // Форматтер добавляет скобки вокруг параметра стрелки — принимаем обе формы.
+    expect(src).toMatch(/strokeDasharray=\{trendSparklineDash\(pts\.map\(\(?p\)?\s*=>\s*p\.bound\)\)\}/);
   });
 
   it('линия большого графика тоже пунктирна при границе', () => {
-    expect(src).toContain('strokeDasharray={trendSparklineDash(trend.points.map(p => p.bound))}');
+    expect(src).toMatch(/strokeDasharray=\{trendSparklineDash\(trend\.points\.map\(\(?p\)?\s*=>\s*p\.bound\)\)\}/);
   });
 });

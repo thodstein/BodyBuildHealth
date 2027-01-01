@@ -11,6 +11,9 @@
  *    упражнений, обязательный дисклеймер «наблюдение, не причина».
  *  • `HealthNeuroWorksheet` (B8) — «Нейро и психика»: сводка нейро-дневника,
  *    топ симптомов, тренд 7 vs 7 и осторожный дисклеймер «не диагноз».
+ *  • `StudioDailyScoresCard` (Daily scores) — три кольца «Восстановление / Нагрузка /
+ *    Сон» (wellness-эвристика, не диагноз) смонтированы в живом разделе B4 перед
+ *    таблицами связи с тренировками; данные читает `daily-scores.engine`.
  *
  * Данные — только реальные: `entries` приходят из `StudioHealthBodySection`
  * (читает `he_health_diary`), тренировки — `loadSessions()` (`he_workout_log_v2`)
@@ -36,6 +39,7 @@ import {
   type NeuroTrend,
 } from '../../../engines/studios/health-neuro.engine';
 import { StudioHealthPain3D } from './StudioHealthPain3D';
+import { StudioDailyScoresCard } from './StudioDailyScoresCard';
 import { useHealthT } from './health-studio-i18n';
 import { EmptyState, LedgerTable, MetricFigure, Note, StatusTag, Worksheet, type LedgerColumn } from './StudioKit';
 import './StudioHealthBodyExtras.css';
@@ -267,6 +271,7 @@ export const HealthPainCorrelationWorksheet: React.FC<HealthPainCorrelationWorks
         data-next-n={next?.n ?? 0}
         data-next-avg={fmtPain(next?.avgPain ?? null)}
       >
+        <StudioDailyScoresCard />
         <div className="health-paincorr-metrics">
           <div
             className="health-paincorr-metric"

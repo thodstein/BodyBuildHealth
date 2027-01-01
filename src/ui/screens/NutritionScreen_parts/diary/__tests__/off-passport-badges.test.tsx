@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { OffPassportBadges } from '../OffPassportBadges';
 import type { OffPassport } from '../../../../../engines/off-passport';
+import { ENUMBERS } from '../../../../../data/enumbers';
 
 const full: OffPassport = {
   nutriScore: 'b',
@@ -161,6 +162,49 @@ describe('OffPassportBadges — паспорт продукта Open Food Facts'
     expect(additives.textContent).toContain('Добавки: 2');
     expect(additives.textContent).toContain('e330');
     expect(additives.textContent).toContain('e322');
+  });
+
+  it('расшифровка добавок: известные «код — название», неизвестные — только кодом', () => {
+    const p: OffPassport = {
+      ...empty,
+      additives: { count: 3, tags: ['en:e330', 'en:e322', 'en:e999'] },
+    };
+    const { container } = render(<OffPassportBadges passport={p} />);
+    const decoded = container.querySelector('[data-off="additives-decoded"]') as HTMLElement;
+    expect(decoded).toBeTruthy();
+    expect(decoded.getAttribute('data-known')).toBe('2');
+    expect(decoded.getAttribute('data-unknown')).toBe('1');
+    expect(decoded.textContent).toContain('E330 — Лимонная кислота');
+    expect(decoded.textContent).toContain('E322 — Лецитины');
+
+    const items = Array.from(decoded.querySelectorAll('[data-enumber]')) as HTMLElement[];
+    expect(items.map((el) => el.getAttribute('data-enumber'))).toEqual(['E330', 'E322', 'E999']);
+    expect(items[0].getAttribute('data-known')).toBe('true');
+    expect(items[1].getAttribute('data-known')).toBe('true');
+    const unknown = items[2];
+    expect(unknown.getAttribute('data-known')).toBe('false');
+    expect(unknown.textContent).toBe('E999');
+    expect(unknown.getAttribute('title')).toContain('Нет в справочнике');
+  });
+
+  it('расшифровка добавок: больше 8 известных → первые 8 и «ещё N»', () => {
+    const knownCodes = Object.keys(ENUMBERS)
+      .slice(0, 10)
+      .map((c) => `en:${c.toLowerCase()}`);
+    const p: OffPassport = { ...empty, additives: { count: 10, tags: knownCodes } };
+    const { container } = render(<OffPassportBadges passport={p} />);
+    const decoded = container.querySelector('[data-off="additives-decoded"]') as HTMLElement;
+    expect(decoded).toBeTruthy();
+    expect(decoded.querySelectorAll('[data-enumber]')).toHaveLength(8);
+    expect(decoded.textContent).toContain('ещё 2');
+    expect(decoded.querySelector('[data-enumber="E100"]')).toBeTruthy();
+  });
+
+  it('расшифровка добавок не рисуется без тегов (даже если count > 0)', () => {
+    const p: OffPassport = { ...empty, additives: { count: 2, tags: [] } };
+    const { container } = render(<OffPassportBadges passport={p} />);
+    expect((container.querySelector('[data-off="additives"]') as HTMLElement).textContent).toContain('Добавки: 2');
+    expect(container.querySelector('[data-off="additives-decoded"]')).toBeNull();
   });
 
   it('vegan=false / palmOilFree=true / additives=0 → бейджи «Не веган», «Без пальмового масла», «Без добавок»', () => {

@@ -79,3 +79,27 @@ export function resolveWaterTargetMl(input: ResolveWaterTargetInput): WaterTarge
   const weight = positiveFinite(input.weightKg) ?? 80;
   return { ml: Math.round(Math.max(1500, weight * 35)), source: 'fallback' };
 }
+
+// Чистая логика воды (серия дней и интервальные напоминания) живёт в движке;
+// реэкспорт — чтобы потребители водного ориентира видели её в одном импорте.
+export {
+  WATER_LOG_STORAGE_KEY,
+  WATER_REMINDER_DEFAULT,
+  WATER_REMINDER_MAX_HOURS,
+  WATER_REMINDER_MAX_SLOTS,
+  WATER_REMINDER_MIN_HOURS,
+  computeWaterStreak,
+  nextWaterReminder,
+  normalizeWaterEveryHours,
+  normalizeWaterReminderSettings,
+  readWaterLogDays,
+  waterReminderSlots,
+} from '../../../engines/water-intake.engine';
+export type {
+  WaterIntakeDay,
+  WaterLogEntry,
+  WaterReminderSettings,
+  WaterReminderSlot,
+  WaterStreak,
+  WaterStreakOptions,
+} from '../../../engines/water-intake.engine';

@@ -22,9 +22,32 @@ import {
   avgSleepEfficiency,
   computeSleepRegularity,
   cumulativeSleepDebt,
+  parseTimeHHMM,
   recommendedBedtime,
   syncSleepToProfile,
 } from '../../../../../engines/sleep-facts.engine';
+import {
+  formatClockHHMM,
+  pickWakeTime,
+  SMART_WAKE_NOTE,
+  smartWakeWindow,
+} from '../../../../../engines/evening-sleep.engine';
+import {
+  mergeWhoopIntoWearableDaily,
+  mergeWhoopRecords,
+  parseWhoopCsv,
+  WhoopImportError,
+  type WhoopDayRecord,
+  type WhoopParseKind,
+  type WhoopWearableDaily,
+} from '../../../../../engines/whoop-import.engine';
+import {
+  computePersonalHrvBaseline,
+  loadWearableHistory,
+  notifyWearableUpdated,
+  WEARABLE_DAILY_KEY,
+  WEARABLE_HISTORY_KEY,
+} from '../../../../../core/health-telemetry-bridge';
 import {
   buildSleepCalendar,
   buildWeeklyHistogram,
@@ -81,6 +104,8 @@ type SleepGoals = {
   targetAwakenings: number;
   maxStressLevel: number;
   alcoholDaysPerWeek: number;
+  /** Целевое время подъёма ЧЧ:ММ для окна пробуждения (эвристика 90-мин циклов). */
+  targetWakeTime: string;
 };
 const defaultGoals: SleepGoals = {
   targetHours: 8,
@@ -89,6 +114,27 @@ const defaultGoals: SleepGoals = {
   targetAwakenings: 1,
   maxStressLevel: 5,
   alcoholDaysPerWeek: 2,
+  targetWakeTime: '',
+};
+
+type WhoopPreview = {
+  files: string[];
+  kinds: WhoopParseKind[];
+  records: WhoopDayRecord[];
+  totalRows: number;
+  skipped: number;
+  warnings: string[];
+};
+
+/** Прочитать файл как текст (асинхронно, с фолбэком FileReader для старых WebView/jsdom). */
+const readFileText = (file: File): Promise<string> => {
+  if (typeof file.text === 'function') return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('read'));
+    reader.readAsText(file);
+  });
 };
 
 /* ── Общие стили — премиум апгрейд (стекло + глубина) ─────────────── */
@@ -753,11 +799,24 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         ).map(blankEntry)
       : [];
   });
-  const [goals, setGoals] = useState<SleepGoals>(() => ({
-    ...defaultGoals,
-    targetHours: profileGoals.sleepHours || defaultGoals.targetHours,
-    ...read(GOALS_KEY, {}),
-  }));
+  const [goals, setGoals] = useState<SleepGoals>(() => {
+    const rawSaved = read<unknown>(GOALS_KEY, {});
+    const saved =
+      rawSaved && typeof rawSaved === 'object' && !Array.isArray(rawSaved)
+        ? (rawSaved as Partial<Record<keyof SleepGoals, unknown>>)
+        : {};
+    const num = (value: unknown, fallback: number): number =>
+      typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+    return {
+      targetHours: num(saved.targetHours, profileGoals.sleepHours || defaultGoals.targetHours),
+      targetQuality: num(saved.targetQuality, defaultGoals.targetQuality),
+      targetLatency: num(saved.targetLatency, defaultGoals.targetLatency),
+      targetAwakenings: num(saved.targetAwakenings, defaultGoals.targetAwakenings),
+      maxStressLevel: num(saved.maxStressLevel, defaultGoals.maxStressLevel),
+      alcoholDaysPerWeek: num(saved.alcoholDaysPerWeek, defaultGoals.alcoholDaysPerWeek),
+      targetWakeTime: typeof saved.targetWakeTime === 'string' ? saved.targetWakeTime : '',
+    };
+  });
   const [form, setForm] = useState<RichSleepEntry | null>(null);
   /** Открыть форму: при РЕДАКТИРОВАНИИ существующей записи сбрасываем персистентный
    *  черновик (иначе подхватится ввод прошлого раза); для новой — черновик сохраняется. */
@@ -779,6 +838,11 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
   const [showGoals, setShowGoals] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
+  const [whoopPreview, setWhoopPreview] = useState<WhoopPreview | null>(null);
+  const [whoopErrors, setWhoopErrors] = useState<string[]>([]);
+  const [whoopStatus, setWhoopStatus] = useState<string | null>(null);
+  const [whoopBusy, setWhoopBusy] = useState(false);
+  const whoopInputRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -1020,6 +1084,26 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
     () => (lastWake ? recommendedBedtime(lastWake, goals.targetHours) : null),
     [lastWake, goals.targetHours],
   );
+  const todaysEntry = rows.find((r) => r.date === todayIso());
+  const wakeWindow = useMemo(() => {
+    const targetText = goals.targetWakeTime || todaysEntry?.wakeTime || lastWake || '';
+    const targetMin = parseTimeHHMM(targetText);
+    return targetMin !== null ? smartWakeWindow(targetMin) : null;
+  }, [goals.targetWakeTime, todaysEntry?.wakeTime, lastWake]);
+  const wakePick = useMemo(() => {
+    const targetText = goals.targetWakeTime || todaysEntry?.wakeTime || lastWake || '';
+    const targetMin = parseTimeHHMM(targetText);
+    const onsetMin = parseTimeHHMM(todaysEntry?.bedtime || rows[0]?.bedtime || '');
+    if (targetMin === null || onsetMin === null) return null;
+    return pickWakeTime(onsetMin, targetMin);
+  }, [goals.targetWakeTime, todaysEntry?.wakeTime, todaysEntry?.bedtime, lastWake, rows]);
+  const wakeWindowLine = wakeWindow
+    ? pick(
+        locale,
+        `Окно пробуждения: ${formatClockHHMM(wakeWindow.startMin)}–${formatClockHHMM(wakeWindow.endMin)} (эвристика 90-мин циклов)`,
+        `Wake window: ${formatClockHHMM(wakeWindow.startMin)}–${formatClockHHMM(wakeWindow.endMin)} (90-min cycle heuristic)`,
+      )
+    : null;
 
   const correlations = useMemo(
     () =>
@@ -1102,6 +1186,148 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         else toastStore.success('Отчёт открыт для печати');
       })
       .catch(() => toastStore.error('Печать недоступна'));
+  };
+
+  const handleWhoopFiles = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    try {
+      event.target.value = '';
+    } catch {
+      /* сброс file input — best-effort */
+    }
+    if (files.length === 0) return;
+    setWhoopBusy(true);
+    setWhoopErrors([]);
+    setWhoopStatus(null);
+    try {
+      const records: WhoopDayRecord[] = [];
+      const names: string[] = [];
+      const kinds: WhoopParseKind[] = [];
+      const warnings: string[] = [];
+      const errors: string[] = [];
+      let totalRows = 0;
+      let skipped = 0;
+      for (const file of files) {
+        try {
+          const text = await readFileText(file);
+          const parsed = parseWhoopCsv(text, file.name);
+          records.push(...parsed.records);
+          names.push(file.name);
+          kinds.push(parsed.kind);
+          totalRows += parsed.totalRows;
+          skipped += parsed.skipped;
+          for (const w of parsed.warnings) warnings.push(`${file.name}: ${w}`);
+        } catch (err) {
+          const message =
+            err instanceof WhoopImportError
+              ? err.message
+              : `не удалось прочитать файл (${err instanceof Error ? err.message : String(err)})`;
+          errors.push(`${file.name}: ${message}`);
+        }
+      }
+      const mergedRecords = mergeWhoopRecords(records);
+      if (mergedRecords.length === 0) {
+        setWhoopPreview(null);
+        setWhoopErrors(errors.length > 0 ? errors : ['В CSV не найдено ни одной валидной записи Whoop.']);
+        return;
+      }
+      setWhoopPreview({
+        files: names,
+        kinds,
+        records: mergedRecords,
+        totalRows,
+        skipped,
+        warnings: warnings.slice(0, 12),
+      });
+      setWhoopErrors(errors);
+    } finally {
+      setWhoopBusy(false);
+    }
+  };
+
+  const applyWhoopImport = () => {
+    if (!whoopPreview || whoopPreview.records.length === 0) return;
+    setWhoopBusy(true);
+    setWhoopErrors([]);
+    setWhoopStatus(null);
+    let prevHistory: string | null = null;
+    let prevDaily: string | null = null;
+    try {
+      prevHistory = localStorage.getItem(WEARABLE_HISTORY_KEY);
+      prevDaily = localStorage.getItem(WEARABLE_DAILY_KEY);
+    } catch {
+      /* хранилище недоступно — ниже честная ошибка */
+    }
+    const restore = () => {
+      try {
+        if (prevHistory === null) localStorage.removeItem(WEARABLE_HISTORY_KEY);
+        else localStorage.setItem(WEARABLE_HISTORY_KEY, prevHistory);
+      } catch {
+        /* rollback is best-effort */
+      }
+      try {
+        if (prevDaily === null) localStorage.removeItem(WEARABLE_DAILY_KEY);
+        else localStorage.setItem(WEARABLE_DAILY_KEY, prevDaily);
+      } catch {
+        /* rollback is best-effort */
+      }
+    };
+    try {
+      const existingHistory = loadWearableHistory();
+      let currentDaily: WhoopWearableDaily | null = null;
+      try {
+        const rawDaily = localStorage.getItem(WEARABLE_DAILY_KEY);
+        if (rawDaily) {
+          const parsed: unknown = JSON.parse(rawDaily);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            currentDaily = parsed as WhoopWearableDaily;
+          }
+        }
+      } catch {
+        currentDaily = null;
+      }
+      const baseList: WhoopWearableDaily[] = existingHistory.map((row) => ({ ...row }));
+      if (
+        currentDaily &&
+        typeof currentDaily.date === 'string' &&
+        !baseList.some((row) => row.date === currentDaily.date)
+      ) {
+        baseList.push(currentDaily);
+      }
+      const merged = mergeWhoopIntoWearableDaily(whoopPreview.records, baseList);
+      localStorage.setItem(WEARABLE_HISTORY_KEY, JSON.stringify(merged));
+
+      const latestDate = whoopPreview.records.reduce((max, r) => (r.date > max ? r.date : max), '');
+      const latestMerged = merged.find((row) => row.date === latestDate) ?? null;
+      const currentIsNewer = !!currentDaily?.date && currentDaily.date > latestDate;
+      const baseline = computePersonalHrvBaseline(merged);
+      if (currentIsNewer && currentDaily) {
+        const mergedCurrent = merged.find((row) => row.date === currentDaily.date) ?? currentDaily;
+        const enriched: WhoopWearableDaily = {
+          ...mergedCurrent,
+          ...(baseline != null ? { hrvBaseline: baseline } : {}),
+        };
+        localStorage.setItem(WEARABLE_DAILY_KEY, JSON.stringify(enriched));
+      } else if (latestMerged) {
+        const enriched: WhoopWearableDaily = {
+          ...latestMerged,
+          ...(baseline != null ? { hrvBaseline: baseline } : {}),
+          syncedAt: new Date().toISOString(),
+        };
+        localStorage.setItem(WEARABLE_DAILY_KEY, JSON.stringify(enriched));
+      }
+      notifyWearableUpdated();
+      const from = whoopPreview.records[0].date;
+      const to = whoopPreview.records[whoopPreview.records.length - 1].date;
+      setWhoopStatus(`Whoop CSV импортирован в носимые данные: дат ${whoopPreview.records.length} (${from} — ${to}).`);
+      setWhoopPreview(null);
+      toastStore.success('Whoop CSV импортирован');
+    } catch {
+      restore();
+      setWhoopErrors(['Не удалось сохранить импорт (хранилище переполнено или недоступно).']);
+    } finally {
+      setWhoopBusy(false);
+    }
   };
 
   if (!open) return null;
@@ -1495,6 +1721,25 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                     )}
                   </>
                 )}
+                {wakeWindow && wakeWindowLine && (
+                  <div
+                    data-sleep-wake-window
+                    title={SMART_WAKE_NOTE}
+                    style={{ fontSize: 12, color: colors.primary, marginTop: 2, fontWeight: 700 }}
+                  >
+                    {wakeWindowLine}
+                    {wakePick?.cycleBoundary ? (
+                      <span style={{ color: colors.textSubtle, fontWeight: 600 }}>
+                        {' · '}
+                        {pick(
+                          locale,
+                          `граница цикла ${formatClockHHMM(wakePick.wakeMin)} (${wakePick.cycles} цикл.)`,
+                          `cycle boundary ${formatClockHHMM(wakePick.wakeMin)} (${wakePick.cycles} cycles)`,
+                        )}
+                      </span>
+                    ) : null}
+                  </div>
+                )}
               </div>
               <button
                 style={todays ? btnBase : btnPrimary}
@@ -1505,6 +1750,114 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
             </section>
           );
         })()}
+
+        {/* Импорт Whoop CSV (сон и восстановление) */}
+        <section data-sleep-whoop-import style={{ ...glassCard, marginBottom: 12 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ minWidth: 200, flex: 1 }}>
+              <b style={{ fontSize: 14 }}>Импорт Whoop CSV</b>
+              <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>
+                Экспорт сна и восстановления Whoop (.csv): разбор локально, без сети. Заполняет только пустые поля
+                носимых данных.
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" style={btnBase} disabled={whoopBusy} onClick={() => whoopInputRef.current?.click()}>
+                Импорт Whoop CSV
+              </button>
+              <input
+                ref={whoopInputRef}
+                data-sleep-whoop-input
+                type="file"
+                accept=".csv,text/csv"
+                multiple
+                tabIndex={-1}
+                aria-hidden="true"
+                style={{ display: 'none' }}
+                onChange={(e) => void handleWhoopFiles(e)}
+              />
+            </div>
+          </div>
+          {whoopErrors.length > 0 && (
+            <div
+              role="alert"
+              style={{
+                marginTop: 10,
+                padding: '10px 12px',
+                borderRadius: 12,
+                background: 'linear-gradient(135deg, rgba(239,68,68,0.16), rgba(239,68,68,0.06))',
+                border: '1px solid rgba(239,68,68,0.4)',
+                color: '#fca5a5',
+                fontSize: 12.5,
+                fontWeight: 700,
+                lineHeight: 1.5,
+              }}
+            >
+              {whoopErrors.map((message, i) => (
+                <div key={i}>{message}</div>
+              ))}
+            </div>
+          )}
+          {whoopStatus && (
+            <div role="status" style={{ marginTop: 10, fontSize: 12.5, color: colors.primary, fontWeight: 700 }}>
+              {whoopStatus}
+            </div>
+          )}
+          {whoopPreview && (
+            <div
+              data-sleep-whoop-preview
+              style={{ marginTop: 10, fontSize: 12.5, color: colors.textMuted, lineHeight: 1.6 }}
+            >
+              <div>
+                <b style={{ color: colors.text }}>Предпросмотр:</b>{' '}
+                {whoopPreview.files
+                  .map((name, i) => `${name} (${whoopPreview.kinds[i] === 'sleep' ? 'сон' : 'восстановление'})`)
+                  .join(', ')}
+              </div>
+              <div>
+                Валидных записей: <b style={{ color: colors.text }}>{whoopPreview.records.length}</b>
+                {whoopPreview.totalRows > 0 ? ` из ${whoopPreview.totalRows} строк` : ''}
+                {whoopPreview.skipped > 0 ? ` · пропущено: ${whoopPreview.skipped}` : ''}
+                {whoopPreview.records.length > 0
+                  ? ` · диапазон: ${whoopPreview.records[0].date} — ${
+                      whoopPreview.records[whoopPreview.records.length - 1].date
+                    }`
+                  : ''}
+              </div>
+              {whoopPreview.warnings.length > 0 && (
+                <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                  {whoopPreview.warnings.map((warning, i) => (
+                    <li key={i}>{warning}</li>
+                  ))}
+                </ul>
+              )}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <button type="button" style={btnPrimary} disabled={whoopBusy} onClick={applyWhoopImport}>
+                  Применить импорт
+                </button>
+                <button
+                  type="button"
+                  style={btnGhost}
+                  disabled={whoopBusy}
+                  onClick={() => {
+                    setWhoopPreview(null);
+                    setWhoopErrors([]);
+                  }}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
 
         {/* Статистика */}
         {archivedCount > 0 && (
@@ -1746,52 +2099,83 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
             </button>
           </div>
           {showGoals && (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))',
-                gap: 10,
-                marginTop: 12,
-              }}
-            >
-              {(
-                [
-                  ['Часы', 'targetHours'],
-                  ['Качество', 'targetQuality'],
-                  ['Латентность', 'targetLatency'],
-                  ['Пробуждения', 'targetAwakenings'],
-                  ['Макс стресс', 'maxStressLevel'],
-                  ['Алкоголь дней', 'alcoholDaysPerWeek'],
-                ] as const
-              ).map(([label, key]) => (
-                <label
-                  key={key}
-                  style={{ display: 'grid', gap: 5, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}
-                >
-                  {label}
+            <>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))',
+                  gap: 10,
+                  marginTop: 12,
+                }}
+              >
+                {(
+                  [
+                    ['Часы', 'targetHours'],
+                    ['Качество', 'targetQuality'],
+                    ['Латентность', 'targetLatency'],
+                    ['Пробуждения', 'targetAwakenings'],
+                    ['Макс стресс', 'maxStressLevel'],
+                    ['Алкоголь дней', 'alcoholDaysPerWeek'],
+                  ] as const
+                ).map(([label, key]) => (
+                  <label
+                    key={key}
+                    style={{ display: 'grid', gap: 5, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}
+                  >
+                    {label}
+                    <input
+                      style={inputStyle}
+                      type="number"
+                      value={goals[key]}
+                      onChange={(e) => {
+                        const next = { ...goals, [key]: Number(e.target.value) };
+                        setGoals(next);
+                        safeSet(GOALS_KEY, next, 'Не удалось сохранить цели (хранилище переполнено)');
+                        // Синхронизация с хабом he_diary_goals (sleepHours) — двусторонняя связь без дубля
+                        if (key === 'targetHours') {
+                          try {
+                            const hubRaw = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
+                            localStorage.setItem(
+                              'he_diary_goals',
+                              JSON.stringify({ ...hubRaw, sleepHours: Number(e.target.value) }),
+                            );
+                          } catch {}
+                        }
+                      }}
+                    />
+                  </label>
+                ))}
+                <label style={{ display: 'grid', gap: 5, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
+                  {pick(locale, 'Время подъёма (цель)', 'Target wake time')}
                   <input
                     style={inputStyle}
-                    type="number"
-                    value={goals[key]}
+                    type="time"
+                    value={goals.targetWakeTime}
                     onChange={(e) => {
-                      const next = { ...goals, [key]: Number(e.target.value) };
+                      const next = { ...goals, targetWakeTime: e.target.value };
                       setGoals(next);
                       safeSet(GOALS_KEY, next, 'Не удалось сохранить цели (хранилище переполнено)');
-                      // Синхронизация с хабом he_diary_goals (sleepHours) — двусторонняя связь без дубля
-                      if (key === 'targetHours') {
-                        try {
-                          const hubRaw = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
-                          localStorage.setItem(
-                            'he_diary_goals',
-                            JSON.stringify({ ...hubRaw, sleepHours: Number(e.target.value) }),
-                          );
-                        } catch {}
-                      }
                     }}
                   />
                 </label>
-              ))}
-            </div>
+              </div>
+              <div style={{ marginTop: 10, fontSize: 12, color: colors.textMuted, lineHeight: 1.5 }}>
+                {wakeWindow && wakeWindowLine ? (
+                  <div data-sleep-goal-wake-window style={{ color: colors.primary, fontWeight: 700 }}>
+                    {wakeWindowLine}
+                  </div>
+                ) : !goals.targetWakeTime ? (
+                  <div>
+                    {pick(
+                      locale,
+                      'Укажите время подъёма — окно пробуждения появится по 90-мин циклам (эвристика, не медицинская рекомендация).',
+                      'Set a target wake time to see the wake window from 90-min cycles (heuristic, not medical advice).',
+                    )}
+                  </div>
+                ) : null}
+                {wakeWindow && <div style={{ color: colors.textSubtle }}>{SMART_WAKE_NOTE}</div>}
+              </div>
+            </>
           )}
         </section>
 

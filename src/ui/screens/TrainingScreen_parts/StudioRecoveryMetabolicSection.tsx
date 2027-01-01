@@ -9,7 +9,8 @@ import { MetabolicHub } from '../Shared/MetabolicHub';
 import { getProfile, updateProfile } from '../../../core/profile-manager';
 import { isIsoDate, localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import { readPlanTargets, publishPlanTargets } from '../NutritionScreen_parts/IndividualPlan/plan-targets-bridge';
-import { deleteEntry, loadEntries, saveEntry } from '../../../engines/body-composition.engine';
+import { deleteEntry, loadEntries, saveEntry, type BodyCompEntry } from '../../../engines/body-composition.engine';
+import { getActiveBodyProfile, tagMeasurementWithProfile } from '../../../engines/studios/body-profiles';
 import { buildWeeklyCheckIn } from '../../../engines/studios/weekly-checkin.engine';
 import { buildMicronutrientReport } from '../../../engines/studios/micronutrient-report.engine';
 import { analyzeNutritionPatterns } from '../../../engines/studios/patterns.engine';
@@ -65,6 +66,14 @@ function notifyPhoto(msg: string, kind: 'success' | 'warning' | 'info' = 'info')
   } catch {
     /* ignore */
   }
+}
+
+/** profileId — опциональное поле записи he_body_comp (D-17); старые записи его не имеют. */
+function readEntryProfileId(entry: BodyCompEntry): string | undefined {
+  const raw = (entry as BodyCompEntry & { profileId?: unknown }).profileId;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return trimmed ? trimmed : undefined;
 }
 
 function parseNutritionDiary(): {
@@ -559,6 +568,7 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
         armCm: e.measurements?.armCm,
         thighCm: e.measurements?.thighCm,
         bfPercent: e.bodyFatPercent,
+        profileId: readEntryProfileId(e),
       })),
     [bodyEntries],
   );
@@ -615,7 +625,7 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
           onAdd={(entry) => {
             try {
               const prev = loadEntries().find((e) => e.date === entry.date);
-              saveEntry({
+              const baseEntry: BodyCompEntry = {
                 date: entry.date,
                 weightKg: Number(entry.weightKg ?? prev?.weightKg ?? 0),
                 bodyFatPercent: prev?.bodyFatPercent,
@@ -628,7 +638,10 @@ export const StudioRecoveryMetabolicSection: React.FC = () => {
                   ...(entry.armCm != null ? { armCm: entry.armCm } : {}),
                   ...(entry.thighCm != null ? { thighCm: entry.thighCm } : {}),
                 },
-              });
+              };
+              // Новый замер привязывается к активному профилю BodyTrack; legacy-записи
+              // без profileId остаются у первого (дефолтного) профиля.
+              saveEntry(tagMeasurementWithProfile(baseEntry, getActiveBodyProfile().id));
               setTick((t) => t + 1);
             } catch {
               /* ignore */

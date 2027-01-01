@@ -723,7 +723,7 @@ describe('PhotoTimeline — фото прогресса', () => {
     expect(screen.getByText('Фото остаются на устройстве и не отправляются в сеть')).toBeInTheDocument();
     expect(container.querySelectorAll('img').length).toBe(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Добавить фото' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Добавить фото/ }));
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
@@ -776,7 +776,7 @@ describe('PhotoTimeline — фото прогресса', () => {
 
   it('без onAdd и onDelete не показывает соответствующих кнопок', () => {
     render(<PhotoTimeline photos={[{ date: '2026-12-01' }]} />);
-    expect(screen.queryByRole('button', { name: 'Добавить фото' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Добавить фото/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull();
   });
 });
