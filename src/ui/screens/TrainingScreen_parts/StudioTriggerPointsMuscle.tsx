@@ -24,6 +24,8 @@ export interface TpMusclesPanelProps {
   onOpenGuide: (slug: string) => void;
   onOpenExercisesForMuscle: (id: string) => void;
   onOpenStudio?: (tab: string) => void;
+  /** Открыть 3D-атлас myPhysione (с подсветкой по slug мышцы). */
+  onOpen3D?: (slug?: string) => void;
 }
 
 const REGION_IDS: BodyPainRegionId[] = [
@@ -55,6 +57,7 @@ export const TpMusclesPanel: React.FC<TpMusclesPanelProps> = ({
   onOpenGuide,
   onOpenExercisesForMuscle,
   onOpenStudio,
+  onOpen3D,
 }) => {
   const { t, locale } = useTpI18n();
   const [muscleId, setMuscleId] = useState<string | null>(initialMuscleId || null);
@@ -102,6 +105,11 @@ export const TpMusclesPanel: React.FC<TpMusclesPanelProps> = ({
           <button type="button" className="tp-btn" onClick={() => onOpenExercisesForMuscle(muscle.id)}>
             {t('Упражнения для мышцы', 'Exercises for this muscle')} ({exerciseCount})
           </button>
+          {onOpen3D ? (
+            <button type="button" className="tp-linkbtn" onClick={() => onOpen3D(muscle.id)}>
+              {t('Открыть в 3D-атласе (myPhysione)', 'Open in 3D atlas (myPhysione)')}
+            </button>
+          ) : null}
           {onOpenStudio ? (
             <>
               <button type="button" className="tp-linkbtn" onClick={() => onOpenStudio('biomechanics_lab')}>
@@ -303,6 +311,13 @@ export const TpMusclesPanel: React.FC<TpMusclesPanelProps> = ({
           'Filter by area and search; “12 most frequent” is by the number of referral areas (app heuristic, not probability).',
         )}
       >
+        {onOpen3D ? (
+          <div className="tp-actions">
+            <button type="button" className="tp-btn" data-tp-open-3d="1" onClick={() => onOpen3D()}>
+              {t('3D-атлас myPhysione (8 регионов × 7 слоёв)', 'myPhysione 3D atlas (8 regions × 7 layers)')}
+            </button>
+          </div>
+        ) : null}
         <Field label={t('Поиск мышцы', 'Search muscle')} htmlFor="tp-muscle-search">
           <input
             id="tp-muscle-search"

@@ -23,7 +23,7 @@ import {
 
 const NEW_STUDIOS: StudioId[] = ['load', 'exercise', 'joints', 'recovery', 'health'];
 
-describe('training-studios — реестр 7 студий и 21 калькулятора', () => {
+describe('training-studios — реестр 7 студий и 22 калькуляторов', () => {
   it('7 студий: 2 frozen + 5 новых в целевом порядке', () => {
     const cards = studioCardsModel();
     expect(cards.map((s) => s.id)).toEqual([
@@ -49,8 +49,8 @@ describe('training-studios — реестр 7 студий и 21 калькул�
     ]);
   });
 
-  it('суммарно 21 раздел: 5 + 2 + 2 + 4 + 8 «Здоровье»', () => {
-    expect(STUDIO_SECTION_COUNT).toBe(21);
+  it('суммарно 22 раздела: 5 + 2 + 3 + 4 + 8 «Здоровье»', () => {
+    expect(STUDIO_SECTION_COUNT).toBe(22);
     expect(sectionsOfStudio('load').map((s) => s.id)).toEqual([
       'intelligence',
       'strength',
@@ -59,7 +59,7 @@ describe('training-studios — реестр 7 студий и 21 калькул�
       'periodization',
     ]);
     expect(sectionsOfStudio('exercise').map((s) => s.id)).toEqual(['exercise', 'tempo']);
-    expect(sectionsOfStudio('joints').map((s) => s.id)).toEqual(['joints', 'trigger_points']);
+    expect(sectionsOfStudio('joints').map((s) => s.id)).toEqual(['joints', 'trigger_points', 'movement']);
     expect(sectionsOfStudio('recovery').map((s) => s.id)).toEqual(['metabolic', 'protein_kidney', 'peri', 'mix']);
     expect(sectionsOfStudio('health').map((s) => s.id)).toEqual([
       'pulse',
@@ -71,7 +71,7 @@ describe('training-studios — реестр 7 студий и 21 калькул�
       'visit',
       'devices',
     ]);
-    expect(studioZoneSummary()).toBe('7 студий · 21 калькуляторов');
+    expect(studioZoneSummary()).toBe('7 студий · 22 калькуляторов');
   });
 
   it('у каждой студии есть tab/title/typeLine/tagline, у новых — непустые секции', () => {
@@ -173,6 +173,7 @@ describe('training-studios — алиасы §4.2', () => {
     ['joints_ortho', 'joints', 'joints', {}],
     ['joint_health', 'joints', 'joints', {}],
     ['trigger_points', 'joints', 'trigger_points', {}],
+    ['movement', 'joints', 'movement', {}],
     ['metabolic_hub', 'recovery', 'metabolic', {}],
     ['protein_kidney', 'recovery', 'protein_kidney', {}],
     ['proteinkidney', 'recovery', 'protein_kidney', {}],
@@ -279,6 +280,8 @@ describe('training-studios — поиск', () => {
       ['триггерные точки', 'joints', 'trigger_points'],
       ['myofascial', 'joints', 'trigger_points'],
       ['где болит', 'joints', 'trigger_points'],
+      ['анализ движения', 'joints', 'movement'],
+      ['походка', 'joints', 'movement'],
       ['КБЖУ', 'recovery', 'metabolic'],
       ['белок', 'recovery', 'protein_kidney'],
       ['почки', 'recovery', 'protein_kidney'],

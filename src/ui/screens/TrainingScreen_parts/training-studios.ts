@@ -2,7 +2,7 @@
  *
  * Источник правды для:
  *  - 7 студий зоны (2 frozen: диагностика/биомеханика + 5 новых);
- *  - 21 раздел новых студий (5 + 2 + 2 + 4 + 8 «Здоровье»);
+ *  - 22 раздела новых студий (5 + 2 + 3 + 4 + 8 «Здоровье»);
  *  - всех легаси-вкладок/алиасов (TrainingTab, nav.ts, нутритивные алиасы «Питания»);
  *  - ключевых слов поиска, видов спорта и ключей живых бейджей.
  *
@@ -16,7 +16,7 @@ export type NewStudioTab = 'load_studio' | 'exercise_studio' | 'joints_studio' |
 export type SportFilter = 'all' | 'bb' | 'pl' | 'wl' | 'arm' | 'sm';
 export type LoadSectionId = 'intelligence' | 'strength' | 'volume' | 'quality' | 'periodization';
 export type ExerciseSectionId = 'exercise' | 'tempo';
-export type JointsSectionId = 'joints' | 'trigger_points';
+export type JointsSectionId = 'joints' | 'trigger_points' | 'movement';
 export type RecoverySectionId = 'metabolic' | 'protein_kidney' | 'peri' | 'mix';
 export type HealthSectionId = 'pulse' | 'labs' | 'body' | 'supps' | 'prevention' | 'dynamics' | 'visit' | 'devices';
 export type StudioSectionId = LoadSectionId | ExerciseSectionId | JointsSectionId | RecoverySectionId | HealthSectionId;
@@ -492,6 +492,36 @@ const JOINTS_SECTIONS: StudioSectionDef[] = [
     sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
     badgeKeys: ['trigger_points'],
     legacyModes: { trigger_points: {} },
+  },
+  {
+    id: 'movement',
+    label: 'Движение',
+    labelEn: 'Movement',
+    icon: 'move',
+    desc: '3D-анализ движения по видео (OpenCap-подход): углы, повторы, симметрия — эвристика по позе',
+    descEn: 'Video-based movement analysis (OpenCap approach): angles, reps, symmetry — pose heuristics',
+    keywords: [
+      'движение',
+      'анализ движения',
+      'походка',
+      'ходьба',
+      'приседание',
+      'присед',
+      'прыжок',
+      'симметрия',
+      'углы',
+      'видео',
+      'gait',
+      'squat',
+      'jump',
+      'video',
+      'opencap',
+      'mediapipe',
+      'movement',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['movement'],
+    legacyModes: { movement: {} },
   },
 ];
 

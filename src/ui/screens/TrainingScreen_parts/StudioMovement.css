@@ -1,0 +1,273 @@
+/* StudioMovement.css — раздел «Движение · 3D-анализ по видео» студии «Суставы» (JT W10).
+ * Только токены темы, селекторы под .mv-*, цели ≥44px, focus-visible, адаптив,
+ * prefers-reduced-motion. Без сырых hex/rgb, градиентов, backdrop-filter, !important. */
+
+.mv-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mv-mode-desc {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ts-text);
+}
+
+.mv-tips {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ts-dim);
+}
+
+.mv-file {
+  min-height: 44px;
+  width: 100%;
+  padding: 8px;
+  border: 1px dashed var(--ts-rule-strong);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font-family: var(--ts-sans);
+  font-size: 13px;
+}
+
+.mv-file:focus-visible,
+.mv-studio button:focus-visible,
+.mv-studio input:focus-visible {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+.mv-video {
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  margin-top: 8px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-canvas);
+}
+
+.mv-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.mv-actions-wrap {
+  row-gap: 4px;
+}
+
+.mv-status {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ok);
+}
+
+.mv-error {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--ts-radius-sm);
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.mv-tip {
+  margin: 6px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ts-dim);
+}
+
+.mv-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mv-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+}
+
+.mv-metric-k {
+  font-size: 11.5px;
+  color: var(--ts-dim);
+}
+
+.mv-metric-v {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mv-metric-v small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ts-dim);
+}
+
+.mv-flags {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mv-flag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mv-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 16px;
+  margin-bottom: 10px;
+}
+
+.mv-chart-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ts-dim);
+  text-transform: uppercase;
+}
+
+.mv-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-bottom: 10px;
+}
+
+.mv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.mv-table th,
+.mv-table td {
+  padding: 6px 8px;
+  border: 1px solid var(--ts-rule);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.mv-table th {
+  background: var(--ts-surface-2);
+  font-weight: 700;
+}
+
+.mv-diary-save {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ts-rule);
+}
+
+.mv-3d {
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+}
+
+.mv-3d-host {
+  width: 100%;
+  max-width: 360px;
+  height: 360px;
+  margin: 0 auto;
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface-2);
+  overflow: hidden;
+}
+
+.mv-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mv-3d-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.mv-3d-slider {
+  flex: 1 1 160px;
+  min-width: 120px;
+  min-height: 44px;
+  accent-color: var(--ts-signal);
+}
+
+.mv-3d-count {
+  font-size: 12.5px;
+  color: var(--ts-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.mv-3d-fallback {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--ts-rule-strong);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+}
+
+@media (max-width: 640px) {
+  .mv-3d-host {
+    height: 300px;
+  }
+
+  .mv-actions .tp-btn {
+    width: 100%;
+  }
+}
+
+@media (min-width: 1200px) {
+  .mv-metrics {
+    max-width: 1100px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-3d-slider {
+    scroll-behavior: auto;
+  }
+}

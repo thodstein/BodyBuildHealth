@@ -505,9 +505,9 @@ describe('resolveGoalWeightKg — единый резолвер цели по в
 });
 
 describe('Студия восстановления — оболочка и память раздела', () => {
-  it('4 раздела, сводка 7 студий · 21 калькулятор (HS «Здоровье» 8 + JT «Триггерные точки»)', () => {
-    expect(STUDIO_SECTION_COUNT).toBe(21);
-    expect(studioZoneSummary()).toBe('7 студий · 21 калькуляторов');
+  it('4 раздела, сводка 7 студий · 22 калькулятора (HS 8 + JT: триггерные точки, движение)', () => {
+    expect(STUDIO_SECTION_COUNT).toBe(22);
+    expect(studioZoneSummary()).toBe('7 студий · 22 калькуляторов');
     const { container } = render(<TrainingStudioHub studioId="recovery" requestId={1} />);
     expect(container.querySelectorAll('.tstudio-toc-btn').length).toBe(4);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Студия восстановления');

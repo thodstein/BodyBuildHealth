@@ -54,6 +54,8 @@ const StudioHealthVisitSection = React.lazy(() => import('./StudioHealthVisitSec
 const StudioHealthDevicesSection = React.lazy(() => import('./StudioHealthDevicesSection'));
 // JT: раздел «Триггерные точки» студии «Суставы» (миофасциальная боль, 7 вкладок)
 const StudioTriggerPoints = React.lazy(() => import('./StudioTriggerPoints'));
+// JT W10: раздел «Движение» студии «Суставы» (3D-анализ по видео, OpenCap-подход)
+const StudioMovement = React.lazy(() => import('./StudioMovement'));
 
 type StudioSectionOrOverview = StudioSectionId | 'overview';
 
@@ -458,6 +460,13 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
         return <JointMasterCard />;
       case 'trigger_points':
         return <StudioTriggerPoints onOpenStudio={(tab) => openExternal(tab)} />;
+      case 'movement':
+        return (
+          <StudioMovement
+            onOpenStudio={(tab) => openExternal(tab)}
+            onOpenTriggerPoints={() => selectSection('trigger_points')}
+          />
+        );
       case 'metabolic':
         return <StudioRecoveryMetabolicSection />;
       case 'protein_kidney':

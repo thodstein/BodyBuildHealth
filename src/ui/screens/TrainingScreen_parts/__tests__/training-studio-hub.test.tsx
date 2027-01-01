@@ -88,6 +88,13 @@ vi.mock('../StudioTriggerPoints', () => ({
     </button>
   ),
 }));
+vi.mock('../StudioMovement', () => ({
+  default: ({ onOpenTriggerPoints }: { onOpenTriggerPoints?: () => void }) => (
+    <button type="button" data-testid="mock-movement" onClick={() => onOpenTriggerPoints?.()}>
+      mock-movement
+    </button>
+  ),
+}));
 vi.mock('../StudioRecoveryMetabolicSection', () => ({
   default: () => <div data-testid="mock-metabolic">mock-metabolic</div>,
 }));
@@ -220,19 +227,21 @@ describe('TrainingStudioHub — оболочка новых студий', () =>
     expect(JSON.parse(localStorage.getItem('he_studio_nav_v1') || '{}').load).toBeTruthy();
   });
 
-  it('модули: exercise (2 раздела), joints (2: суставы + триггерные точки), recovery (4)', async () => {
+  it('модули: exercise (2 раздела), joints (3: суставы + триггерные точки + движение), recovery (4)', async () => {
     const ex = render(<TrainingStudioHub studioId="exercise" requestId={1} />);
     expect(ex.container.querySelectorAll('.tstudio-toc-btn').length).toBe(2);
     expect(await screen.findByTestId('mock-exercise')).not.toBeNull();
     cleanup();
 
     const jt = render(<TrainingStudioHub studioId="joints" requestId={1} onOpenTool={() => {}} />);
-    expect(jt.container.querySelectorAll('.tstudio-toc-btn').length).toBe(2);
+    expect(jt.container.querySelectorAll('.tstudio-toc-btn').length).toBe(3);
     expect(jt.container.querySelectorAll('[role="tablist"]').length).toBe(2);
     expect(await screen.findByTestId('mock-joints')).not.toBeNull();
     expect(screen.getByText('Открыть в Студии диагностики')).not.toBeNull();
     fireEvent.click(jt.container.querySelector('#tstudio-tab-joints-trigger_points') as HTMLButtonElement);
     expect(await screen.findByTestId('mock-trigger-points')).not.toBeNull();
+    fireEvent.click(jt.container.querySelector('#tstudio-tab-joints-movement') as HTMLButtonElement);
+    expect(await screen.findByTestId('mock-movement')).not.toBeNull();
     cleanup();
 
     const rec = render(<TrainingStudioHub studioId="recovery" requestId={1} />);

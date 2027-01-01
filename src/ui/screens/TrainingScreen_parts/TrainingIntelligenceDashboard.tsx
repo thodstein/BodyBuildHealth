@@ -77,6 +77,7 @@ const SECTION_ALIAS: Record<StudioSectionId, string> = {
   tempo: 'tempo_hub',
   joints: 'joints_ortho',
   trigger_points: 'trigger_points',
+  movement: 'movement',
   metabolic: 'metabolic_hub',
   protein_kidney: 'protein_kidney',
   peri: 'peri',

@@ -98,3 +98,10 @@
 - **Маппинг:** `src/data/myofascial/mapping.ts` (16 областей ↔ 9 зон `PAIN_ZONE_LIST` ↔ 8 суставов `JOINT_ID`; RU-подписи; `scripts/myofascial-mapping.mjs` — мышца → пучки `full-body-muscles.json` (107) и группы `human-muscle-rig-meta.json` (44), RU-названия 119 мышц).
 - **Медицинские границы:** тексты — копия источника, дисклеймеры «справочно, не диагноз» в шапке раздела и на вкладках; red flags — 2 уровней (тексты из Diagnose → Red flags / When to seek assessment); Treat — справочно, не назначение; числовой evidence score референса не копируется.
 - **Не трогали:** `Biomechanics*`, `src/engines/biomechanics/**`, `src/engines/cv/**`, frozen `biomechanics_lab`, чужие WIP.
+
+## JT — 3D-атлас myPhysione (W8, волна 26)
+
+- **Источник:** https://myphysione.com/anatomy — каталог `window.AV.cat` v2 и 56 GLB (`/assets/models3d/`): 8 регионов × 7 слоёв (muscle/connective/bone/artery/vein/nerve/attach), 2 123 ключа структур (2 883 инстанса), 5 744 623 треугольника; 76.5 МБ в `public/models/msk3d/`.
+- **Импорт:** `scripts/import-msk3d.mjs` (`npm run import:msk3d`) → `src/data/msk3d/catalog.json`, `public/models/msk3d/*.glb`, `public/models/msk3d/ATTRIBUTION.md` (импорт без пережатия).
+- **Лицензия/атрибуция источника:** Z-Anatomy (CC BY-SA 4.0), на основе BodyParts3D (CC BY 4.0, Database Center for Life Science); `license_url` и `notes` источника сохранены в каталоге; пометка источника: preview, licence audit pending, no anatomical review; конечности показаны справа.
+- **Использование:** `StudioTriggerPoints3D.tsx` — клик по структуре (имя узла GLB = ключ каталога), подсветка по нашей мышце (сопоставление по имени), взрыв-вид/поворот, «Проверь себя», fallback без WebGL; атрибуция и ссылка на источник — в блоке.

@@ -2,7 +2,7 @@
  * health-studio-v2-guard.test.ts — страж волны 23 (HS-2 / HS-3) студии «Здоровье».
  *
  * Проверяет:
- *  - реестр: 21 раздел новых студий (после JT `trigger_points`), у «Здоровья» 8 разделов,
+ *  - реестр: 22 раздела новых студий (после JT `trigger_points` и `movement`), у «Здоровья» 8 разделов,
  *    поиск находит новые разделы по ключевым словам;
  *  - новые движки: без отладочного вывода, TODO/FIXME, `any`;
  *  - новые CSS: только токены (без сырых hex/rgb, градиентов, backdrop-filter, !important),
@@ -101,9 +101,9 @@ function stripTemplateLiterals(src: string): string {
   return src.replace(/`(?:\\[\s\S]|[^`\\])*`/g, (m) => m.replace(/[^\n]/g, ' '));
 }
 
-describe('волна 23 — реестр студии «Здоровье» (8 разделов, 21 всего)', () => {
-  it('21 раздел и 8 разделов «Здоровья» в каноническом порядке', () => {
-    expect(STUDIO_SECTION_COUNT).toBe(21);
+describe('волна 23 — реестр студии «Здоровье» (8 разделов, 22 всего)', () => {
+  it('22 раздела и 8 разделов «Здоровья» в каноническом порядке', () => {
+    expect(STUDIO_SECTION_COUNT).toBe(22);
     expect(sectionsOfStudio('health').map((s) => s.id)).toEqual([
       'pulse',
       'labs',

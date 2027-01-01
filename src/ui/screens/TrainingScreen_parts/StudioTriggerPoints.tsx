@@ -22,6 +22,8 @@ import { TpStudiesPanel } from './StudioTriggerPointsStudies';
 import { TpDiaryPanel } from './StudioTriggerPointsDiary';
 import './StudioTriggerPoints.css';
 
+const StudioTriggerPoints3D = React.lazy(() => import('./StudioTriggerPoints3D'));
+
 export type TpTabId = 'map' | 'muscles' | 'check' | 'exercises' | 'guides' | 'studies' | 'diary';
 
 export interface StudioTriggerPointsProps {
@@ -39,6 +41,8 @@ export const StudioTriggerPoints: React.FC<StudioTriggerPointsProps> = ({ onOpen
   const [guideSlug, setGuideSlug] = useState<string | null>(null);
   const [exerciseFilter, setExerciseFilter] = useState<{ muscleId?: string; query?: string }>({});
   const [diaryPrefill, setDiaryPrefill] = useState<BodyPainRegionId[] | undefined>(undefined);
+  const [show3d, setShow3d] = useState(false);
+  const [highlight3d, setHighlight3d] = useState<string | null>(null);
 
   const tabs: Array<SegTabItem<TpTabId> & { label: string }> = useMemo(
     () => [
@@ -175,17 +179,30 @@ export const StudioTriggerPoints: React.FC<StudioTriggerPointsProps> = ({ onOpen
             data-tp-panel="muscles"
           >
             {tab === 'muscles' ? (
-              <TpMusclesPanel
-                muscles={data.muscles}
-                musclesById={data.musclesById}
-                studies={data.studies}
-                initialMuscleId={muscleId}
-                onSelectMuscle={setMuscleId}
-                onOpenStudy={openStudy}
-                onOpenGuide={openGuide}
-                onOpenExercisesForMuscle={openExercisesForMuscle}
-                onOpenStudio={onOpenStudio}
-              />
+              <>
+                {show3d ? (
+                  <React.Suspense
+                    fallback={<SkeletonLines lines={4} label={t('Загрузка 3D-атласа', 'Loading 3D atlas')} />}
+                  >
+                    <StudioTriggerPoints3D highlightSlug={highlight3d} onClose={() => setShow3d(false)} />
+                  </React.Suspense>
+                ) : null}
+                <TpMusclesPanel
+                  muscles={data.muscles}
+                  musclesById={data.musclesById}
+                  studies={data.studies}
+                  initialMuscleId={muscleId}
+                  onSelectMuscle={setMuscleId}
+                  onOpenStudy={openStudy}
+                  onOpenGuide={openGuide}
+                  onOpenExercisesForMuscle={openExercisesForMuscle}
+                  onOpenStudio={onOpenStudio}
+                  onOpen3D={(slug) => {
+                    setHighlight3d(slug || null);
+                    setShow3d(true);
+                  }}
+                />
+              </>
             ) : null}
           </div>
 
