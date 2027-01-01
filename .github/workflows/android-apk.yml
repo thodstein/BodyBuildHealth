@@ -459,5 +459,5 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           gh workflow run windows-build.yml --repo "$GH_REPO" --ref main \
-            -f version="$VERSION" -f exact=true -f publish=true
-          echo "Windows-сборка $VERSION запущена (windows-build.yml, exact=true)"
+            -f version="$VERSION" -f exact=true -f publish=true -f commit="$GITHUB_SHA"
+          echo "Windows-сборка $VERSION запущена (windows-build.yml, exact=true, commit=$GITHUB_SHA)"

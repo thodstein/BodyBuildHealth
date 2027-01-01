@@ -149,6 +149,8 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         "npm run test:desktop",
         "INPUT_EXACT",
         "exact:",
+        "inputs.commit || github.sha",
+        "Validate commit input",
     ] {
         if !wf.contains(needle) {
             ctx.fail(format!("windows-build.yml: нет «{needle}»"));
@@ -1328,6 +1330,7 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
                 "gh workflow run windows-build.yml",
                 "-f exact=true",
                 "actions: write",
+                "commit=\"$GITHUB_SHA\"",
             ] {
                 if !wf.contains(needle) {
                     ctx.fail(format!(

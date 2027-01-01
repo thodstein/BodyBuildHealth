@@ -28,6 +28,10 @@ on:
         description: 'Точная версия уже созданного релиза (дозапуск Windows-сборки к релизу android-apk)'
         type: boolean
         default: false
+      commit:
+        description: 'Полный SHA коммита релиза (пусто = github.sha); привязывает сборку к тому же коммиту, что android-apk'
+        required: false
+        default: ''
   push:
     tags:
       - 'v*'
@@ -48,8 +52,22 @@ jobs:
       code: ${{ steps.version.outputs.code }}
       publish: ${{ steps.version.outputs.publish }}
     steps:
+      - name: Validate commit input
+        # R-09/D-02: commit должен быть полным 40-символьным SHA (или пустым).
+        if: inputs.commit != ''
+        shell: bash
+        env:
+          INPUT_COMMIT: ${{ inputs.commit }}
+        run: |
+          if ! printf '%s' "$INPUT_COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::commit должен быть полным 40-символьным SHA, получено: $INPUT_COMMIT"
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.sha }}
 
       - name: Resolve Windows version
         id: version
@@ -74,6 +92,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Привязка к коммиту релиза android-apk (иначе main мог уйти вперёд).
+          ref: ${{ inputs.commit || github.sha }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
