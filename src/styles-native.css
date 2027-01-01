@@ -15679,8 +15679,8 @@ html.app-native:root[data-apk-theme='light'] {
   --chart-7: #1d4ed8;
   --chart-8: #be185d;
   --chart-9: #8a5a00;
-  --chart-10: #c2410c;
-  --chart-11: #0e7490;
+  --chart-10: #9a3412;
+  --chart-11: #155e75;
   --chart-12: #6d28d9;
   /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
   --heat-0: #f1eee8;
@@ -16599,4 +16599,16 @@ html.app-native .nutrition-tabs .nutrition-tabs-head .nutrition-section-rail .lx
 }
 html.app-native .nutrition-tabs .nutrition-tabs-head .nutrition-section-rail .lx-rail__item[aria-selected='true'] {
   color: var(--accent) !important;
+}
+
+/*
+ * 127.22. Волна 20 / UI-W4b–W4c (APK): «Питание» — светлая тема. Легаси navy-стекло .plan-glass/.plan-tabbar
+ * получает в styles.css §127.22 светлую поверхность v2; здесь — снятие blur
+ * (solid-поверхности без стекла). Blur-правила держим вне styles.css §127: guard
+ * design-tokens-v2 разрешает backdrop-filter там только на .lx-rail/.lx-bar/.lx-sheet.
+ */
+html.app-native[data-apk-theme='light'] .nutrition-screen .plan-glass,
+html.app-native[data-apk-theme='light'] .nutrition-screen .plan-tabbar {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }

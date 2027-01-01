@@ -109,7 +109,7 @@ export const MealComposerMode: React.FC<Props> = ({
         >
           <span style={{ fontSize: 18 }}>📊</span>
           <span>Обычный</span>
-          <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>
+          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>
             Подбор по КБЖУ
           </span>
         </div>}
@@ -119,7 +119,7 @@ export const MealComposerMode: React.FC<Props> = ({
         >
           <span style={{ fontSize: 18 }}>🧬</span>
           <span>Продвинутый</span>
-          <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>
+          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>
             DIAAS · GI · PRAL · Обработка
           </span>
         </div>}
@@ -133,11 +133,11 @@ export const MealComposerMode: React.FC<Props> = ({
         >
           <span style={{ fontSize: 18 }}>🎯</span>
           <span>Таргетинг</span>
-          <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>
+          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>
             Закрытие дефицитов
           </span>
           {mode !== 'targeting' && gapStats.deficits > 0 && (
-            <span style={{ fontSize: 6, padding: '1px 5px', borderRadius: 4, background: '#ef444420', color: '#ef4444', marginTop: 1 }}>
+            <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 4, background: '#ef444420', color: '#ef4444', marginTop: 1 }}>
               {gapStats.deficits} дефицита
             </span>
           )}
@@ -149,7 +149,7 @@ export const MealComposerMode: React.FC<Props> = ({
           >
             <span style={{ fontSize: 18 }}>🎛️</span>
             <span>Фильтры</span>
-            <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>
+            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>
               Настроить параметры
             </span>
           </div>
@@ -160,41 +160,41 @@ export const MealComposerMode: React.FC<Props> = ({
       {mode === 'advanced' && (
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
           {advancedFilter.diaasMin !== undefined && (
-            <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(139,92,246,0.1)', color: '#a78bfa', border: '1px solid rgba(139,92,246,0.15)' }}>
+            <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(139,92,246,0.1)', color: '#a78bfa', border: '1px solid rgba(139,92,246,0.15)' }}>
               DIAAS ≥ {advancedFilter.diaasMin}
             </span>
           )}
           {advancedFilter.giMax !== undefined && (
-            <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(249,115,22,0.1)', color: '#f97316', border: '1px solid rgba(249,115,22,0.15)' }}>
+            <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(249,115,22,0.1)', color: '#f97316', border: '1px solid rgba(249,115,22,0.15)' }}>
               GI ≤ {advancedFilter.giMax}
             </span>
           )}
           {advancedFilter.bbQualityMin !== undefined && (
-            <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(0,230,138,0.1)', color: '#00e68a', border: '1px solid rgba(0,230,138,0.15)' }}>
+            <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(0,230,138,0.1)', color: '#00e68a', border: '1px solid rgba(0,230,138,0.15)' }}>
               Качество ≥ {advancedFilter.bbQualityMin}
             </span>
           )}
           {advancedFilter.fiberMin !== undefined && (
-            <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.15)' }}>
+            <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.15)' }}>
               Клетч. ≥ {advancedFilter.fiberMin}г
             </span>
           )}
           {advancedFilter.aminoScoreMin !== undefined && (
-            <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(96,165,250,0.1)', color: '#60a5fa', border: '1px solid rgba(96,165,250,0.15)' }}>
+            <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(96,165,250,0.1)', color: '#60a5fa', border: '1px solid rgba(96,165,250,0.15)' }}>
               Амино ≥ {advancedFilter.aminoScoreMin}
             </span>
           )}
           {advancedFilter.tierMin && (
-            <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(168,85,247,0.1)', color: '#a855f7', border: '1px solid rgba(168,85,247,0.15)' }}>
+            <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(168,85,247,0.1)', color: '#a855f7', border: '1px solid rgba(168,85,247,0.15)' }}>
               Тир ≥ {advancedFilter.tierMin}
             </span>
           )}
-          {advancedFilter.excludeProcessed && <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.15)' }}>Без обработки</span>}
-          {advancedFilter.excludeHighGI && <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.15)' }}>Без выс. GI</span>}
-          {advancedFilter.excludeAtherogenic && <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.15)' }}>Без атероген.</span>}
-          {advancedFilter.excludeGlycation && <span style={{ fontSize: 7, padding: '2px 7px', borderRadius: 6, background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.15)' }}>Без гликации</span>}
+          {advancedFilter.excludeProcessed && <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.15)' }}>Без обработки</span>}
+          {advancedFilter.excludeHighGI && <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.15)' }}>Без выс. GI</span>}
+          {advancedFilter.excludeAtherogenic && <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.15)' }}>Без атероген.</span>}
+          {advancedFilter.excludeGlycation && <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 6, background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.15)' }}>Без гликации</span>}
           {!advancedFilter.diaasMin && !advancedFilter.giMax && !advancedFilter.bbQualityMin && !advancedFilter.fiberMin && !advancedFilter.aminoScoreMin && !advancedFilter.tierMin && !advancedFilter.excludeProcessed && !advancedFilter.excludeHighGI && !advancedFilter.excludeAtherogenic && !advancedFilter.excludeGlycation && (
-            <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.35)' }}>Фильтры не заданы — показываются все продукты</span>
+            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)' }}>Фильтры не заданы — показываются все продукты</span>
           )}
         </div>
       )}
@@ -206,15 +206,15 @@ export const MealComposerMode: React.FC<Props> = ({
           <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
             <div style={{ flex: 1, padding: '6px 8px', borderRadius: 8, background: gapStats.deficits > 0 ? 'rgba(239,68,68,0.06)' : 'rgba(34,197,94,0.06)', border: `1px solid ${gapStats.deficits > 0 ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)'}`, textAlign: 'center' }}>
               <div style={{ fontSize: 16, fontWeight: 800, color: gapStats.deficits > 0 ? '#ef4444' : '#22c55e' }}>{gapStats.deficits}</div>
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.7)' }}>Дефициты</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>Дефициты</div>
             </div>
             <div style={{ flex: 1, padding: '6px 8px', borderRadius: 8, background: gapStats.marginal > 0 ? 'rgba(245,158,11,0.06)' : 'rgba(255,255,255,0.02)', border: `1px solid ${gapStats.marginal > 0 ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.04)'}`, textAlign: 'center' }}>
               <div style={{ fontSize: 16, fontWeight: 800, color: gapStats.marginal > 0 ? '#f59e0b' : 'rgba(255,255,255,0.4)' }}>{gapStats.marginal}</div>
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.7)' }}>На грани</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>На грани</div>
             </div>
             <div style={{ flex: 1, padding: '6px 8px', borderRadius: 8, background: 'rgba(34,197,94,0.04)', border: '1px solid rgba(34,197,94,0.1)', textAlign: 'center' }}>
               <div style={{ fontSize: 16, fontWeight: 800, color: '#22c55e' }}>{gapStats.ok}</div>
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.7)' }}>В норме</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>В норме</div>
             </div>
           </div>
 
@@ -227,8 +227,8 @@ export const MealComposerMode: React.FC<Props> = ({
                 return (
                   <div key={cat.catKey} style={{ padding: '4px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-                      <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.8)' }}>{cat.catLabel}</span>
-                      <span style={{ fontSize: 7, fontWeight: 600, color }}>
+                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)' }}>{cat.catLabel}</span>
+                      <span style={{ fontSize: 9, fontWeight: 600, color }}>
                         {cat.deficits > 0 ? `${cat.deficits} деф. ` : ''}{cat.marginal > 0 ? `${cat.marginal} на гр.` : ''}
                       </span>
                     </div>
@@ -239,13 +239,13 @@ export const MealComposerMode: React.FC<Props> = ({
                       {cat.nutrients.filter(g => g.percentCovered < 80).slice(0, 4).map(g => {
                         const pctColor = g.percentCovered < 50 ? '#ef4444' : '#f59e0b';
                         return (
-                          <span key={g.nutrient} style={{ fontSize: 6, padding: '1px 5px', borderRadius: 4, background: `${pctColor}12`, color: pctColor, border: `1px solid ${pctColor}20` }}>
+                          <span key={g.nutrient} style={{ fontSize: 9, padding: '1px 5px', borderRadius: 4, background: `${pctColor}12`, color: pctColor, border: `1px solid ${pctColor}20` }}>
                             {g.label} {g.percentCovered}%
                           </span>
                         );
                       })}
                       {cat.nutrients.filter(g => g.percentCovered < 80).length > 4 && (
-                        <span style={{ fontSize: 6, color: 'rgba(255,255,255,0.3)' }}>+{cat.nutrients.filter(g => g.percentCovered < 80).length - 4}</span>
+                        <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>+{cat.nutrients.filter(g => g.percentCovered < 80).length - 4}</span>
                       )}
                     </div>
                   </div>
@@ -254,11 +254,11 @@ export const MealComposerMode: React.FC<Props> = ({
             </div>
           )}
           {gapResult && gapResult.gaps.length === 0 && (
-            <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.15)', fontSize: 8, color: '#22c55e', textAlign: 'center' }}>
+            <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.15)', fontSize: 9, color: '#22c55e', textAlign: 'center' }}>
               ✅ Все нутриенты в норме — дефицитов нет
             </div>
           )}
-          <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.4)', marginTop: 4, lineHeight: 1.3 }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginTop: 4, lineHeight: 1.3 }}>
             🎯 В режиме таргетинга продукты ранжируются по эффективности закрытия дефицитов. Продукты, закрывающие несколько дыр, получают приоритет.
           </div>
         </div>
@@ -284,7 +284,7 @@ export const MealComposerMode: React.FC<Props> = ({
               <input type="range" min="0" max="1.5" step="0.05" value={advancedFilter.diaasMin || 0}
                 onChange={e => setFilterValue('diaasMin', +e.target.value > 0 ? +e.target.value : undefined)}
                 style={sliderStyle} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 7, color: 'rgba(255,255,255,0.3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>
                 <span>0</span><span>0.5</span><span>1.0 (отлично)</span><span>1.5</span>
               </div>
             </div>
@@ -298,7 +298,7 @@ export const MealComposerMode: React.FC<Props> = ({
               <input type="range" min="0" max="100" step="5" value={advancedFilter.giMax || 100}
                 onChange={e => setFilterValue('giMax', +e.target.value < 100 ? +e.target.value : undefined)}
                 style={sliderStyle} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 7, color: 'rgba(255,255,255,0.3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>
                 <span>0</span><span>55 (низкий)</span><span>70 (средний)</span><span>100</span>
               </div>
             </div>
@@ -312,7 +312,7 @@ export const MealComposerMode: React.FC<Props> = ({
               <input type="range" min="1" max="10" step="1" value={advancedFilter.bbQualityMin || 1}
                 onChange={e => setFilterValue('bbQualityMin', +e.target.value > 1 ? +e.target.value : undefined)}
                 style={sliderStyle} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 7, color: 'rgba(255,255,255,0.3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>
                 <span>1</span><span>5</span><span>7 (хорошо)</span><span>10</span>
               </div>
             </div>

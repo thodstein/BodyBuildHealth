@@ -118,7 +118,7 @@ export const QuickStartOnboardingCard: React.FC<QuickStartOnboardingProps> = ({
                   }}
                 >
                   <div style={{ fontSize: 10, fontWeight: 700, color: active ? '#00e68a' : '#fff' }}>{g.label}</div>
-                  <div style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.65)' }}>{g.hint}</div>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)' }}>{g.hint}</div>
                 </button>
               );
             })}

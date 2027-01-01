@@ -80,3 +80,75 @@ S-03) и светлая тема вложенных вкладок питани�
   (kitchen 1935 в light, analysis 190) — токены/светлая тема, S-03 (дубли «Метаболика/Белок и почки/Миксы» →
   ссылки в студию «Восстановление»).
 - W4a-2 (опционально): native-QA hero питания на APK-сборке.
+
+---
+
+## 5. W4b–W4c (инкремент 2) — дневник/план/кухня/анализ: светлая тема, контраст и микрошрифт
+
+Второй инкремент волны 20. Закрывает находки QA по 4 разделам «Питания» (по умолчанию: дневник, план,
+каталог, справочник) **до нуля** в web (dark/light) и APK (dark/amoled/light), а также микрокегль < 9 px.
+
+### 5.1. Микрокегль < 9 px → 9 px (легаси-инлайн-стили)
+
+- Скрипт-проход по `NutritionScreen_parts/**` + `NutritionScreen.tsx`: `fontSize: N` (N < 9) → `9`
+  в 13 файлах (236 замен): `IndividualPlanResults` (основная масса — 6–8.5 px), `IndividualPlanSettings`,
+  `MealComposer`, `MealComposerMode`, `MealListRender`, `MealQuickControls`, `OrganLoadBadges`,
+  `QuickStartOnboardingCard`, `NutritionCharts`, `diary/AddFoodPanel`, `diary/RecipeComponentsList`,
+  `diary/RecipePickerPanel`, `diary/WeekDaySelector`. Числа/единицы остались на `tabular-nums`.
+
+### 5.2. Слой v2 для легаси-инлайн-цветов `styles.css` §127.22 (843 строки, сгенерирован)
+
+- **Текстовые литералы → токены v2 без привязки к теме** (`.nutrition-screen [style^='color: …']` /
+  `[style*='; color: …']` — граница свойства не задевает `border-color`/`background-color`):
+  `#fff` → `--ink`, `rgba(255,255,255,.56–.74)` → `--ink-dim`, `≤.55` → `--ink-faint`, `#00e68a` → `--accent`,
+  `#f59e0b/#fbbf24` → `--warn`, `#ef4444/#f87171/#fca5a5` → `--danger`, `#22c55e/#4ade80/#86efac/#10b981` → `--ok`,
+  `#60a5fa/#3b82f6/#93c5fd` → `--info`, `#06b6d4/#22d3ee` → `--chart-11`, фиолетовые `#a78bfa/#8b5cf6/#c4b5fd/#a855f7/#6366f1`
+  → `--chart-4`, `#f472b6/#ec4899` → `--chart-8`, `#f97316/#fb923c/#fdba74` → `--chart-10`, плюс рантайм-значения
+  с альфой (`rgba(245,158,11,.667)` из `${c}aa`, `rgba(139,92,246,.667)`, `rgba(96,165,250,.69)` и др.).
+  Для APK-light добавлены дубли с `html.app-native[data-apk-theme='light']` — они перекрывают легаси-правило
+  `styles-native.css` §114 (`html.app-native .nutrition-screen [style*='color: rgba(255'] { color:#fff !important }`).
+- **Чёрное семейство** (`#000`, `#0A0A0A`, `#1a1a1a`, `rgba(0,0,0,a)`) — только light → `--ink/--ink-dim/--ink-faint`.
+- **Контейнеры с акцентной заливкой** (`background: var(--accent-gradient…` и solid `rgb(0,230,138)`) в обеих темах:
+  элемент и потомки получают `--accent-contrast` (dark — тёмный текст на лайме, light — белый на `--accent`).
+- **Твёрдые заливки в light** (`#00e68a/#f59e0b/#ef4444/#22c55e/#3b82f6/#8b5cf6/#06b6d4/#f97316/#fff`
+  и тёмные «карбоновые» `#141417/#181c25/#0b2a24/#0f172a/…`) → семантические токены/`--surface-1`, потомкам —
+  `--accent-contrast`.
+- **Статические правки слоя**:
+  - `.nd-voice-cta` («Еда голосом»): легаси-градиент с белым текстом → в light `--surface-2`, `--ink/--ink-dim`,
+    `--info-soft` у бейджа;
+  - APK-light: `.plan-glass`/`.plan-tabbar` (легаси navy-стекло §22 `linear-gradient(180deg, rgba(21,38,66,.82)…)`)
+    → `--surface-1` + `--rule` + `--elev-1`; снятие blur — `styles-native.css` §127.22 (`backdrop-filter: none`;
+    blur-правила держим вне `styles.css` §127 — guard `design-tokens-v2` разрешает blur только `.lx-rail/.lx-bar/.lx-sheet`);
+  - APK-light: активные `.modern-pill[data-active='true']` (заливка `--accent` из native §22) → `--accent-contrast`;
+  - light: `.nutrition-screen { --info: #1e40af }` — синий текст в «Питании» лежит на многослойных тинтах
+    (`.nd-water-card` + кнопки), `#1d4ed8` давал 4.42; `#1e40af` → 5.7+;
+  - light: плотный акцентный тинт `background: rgba(0,230,138,0.2)` (CTA быстрого старта) → `--surface-2`
+    (на многослойном тинте `--accent` давал 4.07–4.41 в APK-light).
+
+### 5.3. Токены и точечные правки
+
+- `styles.css`/`styles-native.css` (light): `--chart-10: #c2410c → #9a3412`, `--chart-11: #0e7490 → #155e75`
+  (оранжевый/циан текст на тёплых/циановых тинтах: 4.14–4.43 → 6.0+).
+- `IndividualPlanSettings.tsx`: активная кнопка режима КБЖУ (`Авторасчёт/Ручной ввод/Из профиля`) — текст
+  `colors[mode]` вместо `#000` (в dark чёрный на тёмном тинте давал 1.38; в light теперь токен через слой).
+
+### 5.4. QA и проверки
+
+| Проверка | Результат |
+| --- | --- |
+| QA web `.tmp/qa/qa-nutrition.mjs` (hero + 4 раздела × 390×844/1440×900 × dark/light) | **20 скриншотов, контраст 0, microfont 0, issues 0, pageErrors 0** |
+| QA native APK (hero + 4 раздела × 2 вьюпорта × dark/amoled/light) | **30 скриншотов, контраст 0, microfont 0, issues 0, pageErrors 0** |
+| `npx tsgo --noEmit -p tsconfig.json` | exit 0 |
+| `npm run verify:apk-design` | OK |
+| `npx prettier --check` изменённых файлов | clean |
+| `vitest run` `design-tokens-v2` + `apk-top-pack` + `nutrition-w4a` + `nutrition-native` | 4 файла / 57 passed |
+| `vitest run` все `NutritionScreen_parts/__tests__` + `nutrition-*` + `profile-token-contrast` | 41 файл / 387 passed |
+
+### 5.5. Что осталось по волне 20 (следующий инкремент W4b-2/W4c-2)
+
+- QA-обход **остальных вкладок** разделов (сейчас покрыты вкладки по умолчанию: `diary`, `mealplan`, `catalog`,
+  `reference`): `charts`, `reports`, `favorites`, `cart`, `peak`, `recipes`, `restaurant`, `customfood`, `info`,
+  `usefulness`, `metabolic`, `proteinkidney`, `planreport`, `organload`, `periodization`, «сироты» (`overview`,
+  `progress`, `nutria`, `visualize`, `achievements`, `quests`) — прогнать тем же QA-слоем и добить находки.
+- S-03: дубли «Метаболика / Белок и почки / Миксы» → ссылки в студию «Восстановление».
+- Эмодзи в ярлыках вкладок и контенте питания — свип W7.

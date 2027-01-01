@@ -599,7 +599,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
         ))}
         {recipePreset && (
           <>
-            <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.5)' }}>
+            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
               {visibleCount}/{pool.length}
             </span>
             <span
@@ -2293,7 +2293,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                                 style={{
                                   cursor: 'pointer',
                                   padding: '3px 6px',
-                                  fontSize: 8,
+                                  fontSize: 9,
                                   listStyle: 'none',
                                   display: 'flex',
                                   alignItems: 'center',
@@ -2362,7 +2362,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                                       <span
                                         title={`После масштабирования закроет приём на ~${r.fitPct}% целевой калорийности`}
                                         style={{
-                                          fontSize: 7,
+                                          fontSize: 9,
                                           padding: '1px 5px',
                                           borderRadius: 999,
                                           fontWeight: 800,
@@ -2383,7 +2383,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                               <div
                                 style={{
                                   padding: '4px 6px',
-                                  fontSize: 7,
+                                  fontSize: 9,
                                   color: 'rgba(255,255,255,0.85)',
                                   lineHeight: 1.5,
                                 }}
@@ -2398,7 +2398,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                                     <span style={{ color: '#f97316', fontWeight: 600 }}>Ингредиенты:</span>
                                     <ul style={{ margin: '2px 0 0 12px', padding: 0 }}>
                                       {r.ingredients.map((ing: string, ii: number) => (
-                                        <li key={ii} style={{ fontSize: 7 }}>
+                                        <li key={ii} style={{ fontSize: 9 }}>
                                           {ing}
                                         </li>
                                       ))}
@@ -2410,7 +2410,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                                     <span style={{ color: '#f97316', fontWeight: 600 }}>Как готовить:</span>
                                     <ol style={{ margin: '2px 0 0 12px', padding: 0 }}>
                                       {r.instructions.map((st: string, si: number) => (
-                                        <li key={si} style={{ fontSize: 7, marginBottom: 2 }}>
+                                        <li key={si} style={{ fontSize: 9, marginBottom: 2 }}>
                                           {st}
                                         </li>
                                       ))}
@@ -2473,7 +2473,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                 )}
                 {m.recipeApplied2 && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>Масштаб 2-го:</span>
+                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>Масштаб 2-го:</span>
                     {[0.5, 1, 1.5, 2].map((s) => {
                       const cur =
                         Number(
@@ -2568,7 +2568,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                               style={{
                                 cursor: 'pointer',
                                 padding: '3px 6px',
-                                fontSize: 8,
+                                fontSize: 9,
                                 color: '#f97316',
                                 fontWeight: 600,
                                 listStyle: 'none',
@@ -2596,7 +2596,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                             <div
                               style={{
                                 padding: '4px 6px',
-                                fontSize: 7,
+                                fontSize: 9,
                                 color: 'rgba(255,255,255,0.8)',
                                 lineHeight: 1.5,
                               }}
@@ -2609,7 +2609,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                                   <span style={{ color: '#f97316', fontWeight: 600 }}>Ингредиенты:</span>
                                   <ul style={{ margin: '2px 0 0 12px', padding: 0 }}>
                                     {r.ingredients.map((ing: string, ii: number) => (
-                                      <li key={ii} style={{ fontSize: 7 }}>
+                                      <li key={ii} style={{ fontSize: 9 }}>
                                         {ing}
                                       </li>
                                     ))}
@@ -2621,7 +2621,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                                   <span style={{ color: '#f97316', fontWeight: 600 }}>Как готовить:</span>
                                   <ol style={{ margin: '2px 0 0 12px', padding: 0 }}>
                                     {r.instructions.map((step: string, si: number) => (
-                                      <li key={si} style={{ fontSize: 7, marginBottom: 2 }}>
+                                      <li key={si} style={{ fontSize: 9, marginBottom: 2 }}>
                                         {step}
                                       </li>
                                     ))}
@@ -2710,7 +2710,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                               style={{
                                 padding: '3px 6px',
                                 borderRadius: 4,
-                                fontSize: 8,
+                                fontSize: 9,
                                 background: 'var(--surface-2, #181d26)',
                                 border: '1px solid rgba(0,230,138,0.1)',
                                 color: '#fff',
@@ -2722,7 +2722,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                             >
                               {r.foodName}
                               {r.matchScore > 0 && (
-                                <span style={{ fontSize: 6, color: r.color, fontWeight: 600 }}>{r.matchScore}%</span>
+                                <span style={{ fontSize: 9, color: r.color, fontWeight: 600 }}>{r.matchScore}%</span>
                               )}
                             </span>
                           );
@@ -2742,7 +2742,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                         background: 'rgba(239,68,68,0.04)',
                         color: '#ef4444',
                         cursor: 'pointer',
-                        fontSize: 8,
+                        fontSize: 9,
                         width: '100%',
                       }}
                     >
@@ -2769,7 +2769,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ fontSize: 8, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>
+                <span style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>
                   {d.intraWorkout.time}
                 </span>
                 <span style={{ width: 3, height: 12, borderRadius: 2, background: '#22c55e' }} />
@@ -2799,7 +2799,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     style={{
                       padding: '3px 6px',
                       borderRadius: 6,
-                      fontSize: 8,
+                      fontSize: 9,
                       background: 'var(--surface-2, #181d26)',
                       border: '1px solid rgba(34,197,94,0.15)',
                       color: '#fff',
@@ -2852,7 +2852,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                       border: '1px solid rgba(168,85,247,0.06)',
                     }}
                   >
-                    <span style={{ fontSize: 8, fontWeight: 700, color: '#c4b5fd' }}>{nlLabel}:</span>
+                    <span style={{ fontSize: 9, fontWeight: 700, color: '#c4b5fd' }}>{nlLabel}:</span>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 2 }}>
                       {nlRules.map((r: string, ri: number) => (
                         <span
@@ -3360,7 +3360,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                           <span style={{ width: 6, height: 6, borderRadius: '50%', background: col, flexShrink: 0 }} />
                           <span
                             style={{
-                              fontSize: 8,
+                              fontSize: 9,
                               fontWeight: 700,
                               color: '#fff',
                               whiteSpace: 'normal',
@@ -3370,7 +3370,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                           >
                             {m.label}
                           </span>
-                          <span style={{ marginLeft: 'auto', fontSize: 7, color: 'rgba(255,255,255,0.6)' }}>
+                          <span style={{ marginLeft: 'auto', fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
                             {Math.round(m.totals?.kcal || 0)}ккал
                           </span>
                         </div>
@@ -3395,7 +3395,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                               borderRadius: 8,
                               background: 'rgba(245,158,11,0.08)',
                               border: '1px solid rgba(245,158,11,0.18)',
-                              fontSize: 8,
+                              fontSize: 9,
                             }}
                             title={(inj.time || '') + ' — укол ' + (inj.name || inj.type)}
                           >
@@ -3453,7 +3453,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
               </div>
               <div
                 style={{
-                  fontSize: 8,
+                  fontSize: 9,
                   color: 'rgba(255,255,255,0.65)',
                   marginBottom: 8,
                   textAlign: 'center',
@@ -3466,7 +3466,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 10 }}>
                 {(['p', 'f', 'c'] as const).map((k) => (
                   <div key={k}>
-                    <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.7)', marginBottom: 3, textAlign: 'center' }}>
+                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', marginBottom: 3, textAlign: 'center' }}>
                       {k === 'p' ? '🥩 Белок' : k === 'f' ? '🧈 Жиры' : '🍚 Углеводы'} (г)
                     </div>
                     <input

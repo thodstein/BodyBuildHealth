@@ -344,17 +344,17 @@ export const WeekDaySelector: React.FC<WeekDaySelectorProps> = ({
                   </div>
                   <span
                     style={{
-                      fontSize: 8,
+                      fontSize: 9,
                       color: isSelected ? 'rgba(0,0,0,0.7)' : dayKcal > highKcal ? '#f87171' : 'rgba(255,255,255,0.55)',
                       fontWeight: 700,
                     }}
                   >
                     {dayKcal > 0 ? `${dayKcal}` : ''}
-                    <span style={{ fontSize: 6, fontWeight: 400, opacity: 0.7 }}>{dayKcal > 0 ? 'к' : ''}</span>
+                    <span style={{ fontSize: 9, fontWeight: 400, opacity: 0.7 }}>{dayKcal > 0 ? 'к' : ''}</span>
                   </span>
                   <span
                     style={{
-                      fontSize: 6,
+                      fontSize: 9,
                       color: isSelected ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.3)',
                       fontWeight: 600,
                     }}

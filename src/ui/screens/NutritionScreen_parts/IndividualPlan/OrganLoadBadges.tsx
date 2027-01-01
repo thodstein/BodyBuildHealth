@@ -219,7 +219,7 @@ export const OrganLoadBadgeGroup: React.FC<{
           key={i}
           title={b.tooltip}
           style={{
-            fontSize: 8,
+            fontSize: 9,
             padding: '0 2px',
             borderRadius: 3,
             background: `${b.color}15`,
@@ -237,7 +237,7 @@ export const OrganLoadBadgeGroup: React.FC<{
         </span>
       ))}
       {badges.length > 3 && (
-        <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.5)', fontWeight: 600 }}>
+        <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', fontWeight: 600 }}>
           +{badges.length - 3}
         </span>
       )}

@@ -97,7 +97,7 @@ const mealBtn: React.CSSProperties = {
 
 const productBtn: React.CSSProperties = {
   ...mealBtn,
-  fontSize: 8,
+  fontSize: 9,
   fontWeight: 400,
 };
 
@@ -695,7 +695,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
         >
           <span style={iconStyle}>↩</span>
           <span>Отменить ({undoStack.length})</span>
-          <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.5)' }}>последнее действие</span>
+          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>последнее действие</span>
         </div>
       </div>
 
@@ -731,12 +731,12 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                         <span>{m.label}</span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)' }}>{items} прод.</span>
+                        <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>{items} прод.</span>
                         <span style={{ fontWeight: 800, color: '#00e68a' }}>{kcal} ккал</span>
                       </div>
                     </div>
                     {(popup.mode === 'replace_product' || popup.mode === 'edit_weight') && (
-                      <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
+                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
                         {(m.items || []).map((it: any) => it.name).join(', ')}
                       </div>
                     )}
@@ -755,7 +755,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                 border: '1px solid rgba(255,255,255,0.06)',
                 background: 'var(--surface-2, #181d26)',
                 color: 'rgba(255,255,255,0.6)',
-                fontSize: 8,
+                fontSize: 9,
                 fontWeight: 600,
               }}
             >
@@ -787,7 +787,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontWeight: 700 }}>{it.name}</span>
-                    <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: 8 }}>
+                    <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: 9 }}>
                       {it.amount}г · {Math.round(it.kcal)} ккал
                     </span>
                   </div>
@@ -805,7 +805,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                 border: '1px solid rgba(255,255,255,0.06)',
                 background: 'var(--surface-2, #181d26)',
                 color: 'rgba(255,255,255,0.6)',
-                fontSize: 8,
+                fontSize: 9,
                 fontWeight: 600,
               }}
             >
@@ -836,7 +836,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                 {(popup.scoredResults || []).length > 0 && (
                   <div
                     style={{
-                      fontSize: 8,
+                      fontSize: 9,
                       fontWeight: 700,
                       color: 'rgba(255,255,255,0.5)',
                       padding: '6px 4px 2px',
@@ -864,7 +864,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                             <span style={{ fontWeight: 700, fontSize: 9 }}>{r.foodName}</span>
                             <span
                               style={{
-                                fontSize: 7,
+                                fontSize: 9,
                                 padding: '1px 5px',
                                 borderRadius: 4,
                                 background: `${r.color}18`,
@@ -876,12 +876,12 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                               {r.matchScore}% {r.label}
                             </span>
                           </div>
-                          <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>
+                          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>
                             {Math.round(r.kcal)} ккал/100г · Б{r.protein} Ж{r.fat} У{r.carbs}
                             {r.fiber > 0 && <span style={{ color: '#22c55e' }}> · клетч.{r.fiber}г</span>}
                           </div>
                           {(mode === 'advanced' || mode === 'targeting') && (
-                            <div style={{ display: 'flex', gap: 6, marginTop: 3, flexWrap: 'wrap', fontSize: 7 }}>
+                            <div style={{ display: 'flex', gap: 6, marginTop: 3, flexWrap: 'wrap', fontSize: 9 }}>
                               {r.diaas !== undefined && r.diaas > 0 && (
                                 <span
                                   style={{ color: r.diaas >= 1 ? '#00e68a' : r.diaas >= 0.75 ? '#f59e0b' : '#ef4444' }}
@@ -927,7 +927,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                             </div>
                           )}
                           {mode === 'targeting' && (r as any).isGapFiller && (
-                            <div style={{ fontSize: 6, marginTop: 2, color: '#06b6d4', fontWeight: 600 }}>
+                            <div style={{ fontSize: 9, marginTop: 2, color: '#06b6d4', fontWeight: 600 }}>
                               Закрывает {(r as any).gapsCovered}/{(r as any).totalGaps} дефицитов
                             </div>
                           )}
@@ -960,7 +960,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                   <>
                     <div
                       style={{
-                        fontSize: 8,
+                        fontSize: 9,
                         fontWeight: 700,
                         color: '#a78bfa',
                         padding: '10px 4px 2px',
@@ -971,7 +971,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                     >
                       💊 Добавки с фиксированной дозой
                     </div>
-                    <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.4)', padding: '0 4px 4px' }}>
+                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', padding: '0 4px 4px' }}>
                       Выберите, чтобы заменить продукт на стандартную порцию
                     </div>
                     {popup.suppResults.map((s: any, si: number) => (
@@ -988,7 +988,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                               <span style={{ fontWeight: 700, fontSize: 9 }}>💊 {s.name}</span>
                               <span
                                 style={{
-                                  fontSize: 7,
+                                  fontSize: 9,
                                   padding: '1px 5px',
                                   borderRadius: 4,
                                   background: 'rgba(34,197,94,0.15)',
@@ -1000,7 +1000,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                                 {s.doseG} г
                               </span>
                             </div>
-                            <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>
+                            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>
                               {Math.round(s.kcal)} ккал · Б{s.protein} Ж{s.fat} У{s.carbs} за порцию ({s.servingSize})
                             </div>
                           </div>
@@ -1021,7 +1021,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                   border: '1px solid rgba(255,255,255,0.06)',
                   background: 'var(--surface-2, #181d26)',
                   color: 'rgba(255,255,255,0.6)',
-                  fontSize: 8,
+                  fontSize: 9,
                   fontWeight: 600,
                 }}
               >
@@ -1073,7 +1073,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                       padding: '6px 12px',
                       borderRadius: 8,
                       cursor: 'pointer',
-                      fontSize: 8,
+                      fontSize: 9,
                       fontWeight: 600,
                       background: popup.editWeight === v ? 'rgba(0,230,138,0.15)' : 'var(--surface-2, #181d26)',
                       border:
@@ -1112,7 +1112,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                   border: '1px solid rgba(255,255,255,0.06)',
                   background: 'var(--surface-2, #181d26)',
                   color: 'rgba(255,255,255,0.6)',
-                  fontSize: 8,
+                  fontSize: 9,
                   fontWeight: 600,
                 }}
               >
@@ -1154,7 +1154,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                       <span>
                         <span style={{ color: '#00e68a' }}>{m.time}</span> {m.label}
                       </span>
-                      <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: 8 }}>
+                      <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: 9 }}>
                         {Math.round(m.totals?.kcal || 0)} ккал
                       </span>
                     </div>
@@ -1199,7 +1199,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                           borderRadius: 8,
                           background: 'rgba(0,230,138,0.04)',
                           border: '1px solid rgba(0,230,138,0.08)',
-                          fontSize: 8,
+                          fontSize: 9,
                         }}
                       >
                         <div style={{ color: 'rgba(255,255,255,0.6)', marginBottom: 2 }}>Осталось добрать в приём:</div>
@@ -1234,7 +1234,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                               <span style={{ fontWeight: 700, fontSize: 9 }}>{result.foodName}</span>
                               <span
                                 style={{
-                                  fontSize: 7,
+                                  fontSize: 9,
                                   padding: '1px 5px',
                                   borderRadius: 4,
                                   background: `${result.color}18`,
@@ -1245,11 +1245,11 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                               >
                                 {result.matchScore}% {result.label}
                               </span>
-                              <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.35)', marginLeft: 2 }}>
+                              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', marginLeft: 2 }}>
                                 {CATEGORY_LABELS[result.category]?.split(' ')[0] || result.category}
                               </span>
                             </div>
-                            <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>
+                            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>
                               {Math.round(result.kcal)} ккал/100г · Б{result.protein} Ж{result.fat} У{result.carbs}
                               {result.fiber > 0 && <span style={{ color: '#22c55e' }}> · клетч.{result.fiber}г</span>}
                             </div>
@@ -1281,7 +1281,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                           <div style={{ display: 'flex', gap: 4, marginTop: 3, flexWrap: 'wrap' }}>
                             <span
                               style={{
-                                fontSize: 6,
+                                fontSize: 9,
                                 padding: '1px 5px',
                                 borderRadius: 4,
                                 background: 'rgba(6,182,212,0.1)',
@@ -1298,7 +1298,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                                 <span
                                   key={n}
                                   style={{
-                                    fontSize: 6,
+                                    fontSize: 9,
                                     padding: '1px 4px',
                                     borderRadius: 3,
                                     background: 'rgba(239,68,68,0.06)',
@@ -1314,7 +1314,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                         )}
                         {/* Row 2: advanced mode details */}
                         {(mode === 'advanced' || mode === 'targeting') && (
-                          <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap', fontSize: 7 }}>
+                          <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap', fontSize: 9 }}>
                             {result.diaas !== undefined && result.diaas > 0 && (
                               <span
                                 style={{
@@ -1399,7 +1399,7 @@ export const MealQuickControls: React.FC<Props> = ({ mode = 'basic', advancedFil
                 border: '1px solid rgba(255,255,255,0.06)',
                 background: 'var(--surface-2, #181d26)',
                 color: 'rgba(255,255,255,0.6)',
-                fontSize: 8,
+                fontSize: 9,
                 fontWeight: 600,
               }}
             >

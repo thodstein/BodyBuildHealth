@@ -1493,7 +1493,10 @@ export const IndividualPlanSettings: React.FC = () => {
                   fontSize: 9,
                   fontWeight: 700,
                   background: plannerMode === mode.id ? `${mode.color}22` : 'var(--surface-2, #181d26)',
-                  border: plannerMode === mode.id ? `1px solid ${mode.color}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  border:
+                    plannerMode === mode.id
+                      ? `1px solid ${mode.color}`
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: plannerMode === mode.id ? mode.color : 'rgba(255,255,255,0.7)',
                 }}
               >
@@ -1537,7 +1540,10 @@ export const IndividualPlanSettings: React.FC = () => {
                   generationMode === 'products'
                     ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                     : 'var(--surface-2, #181d26)',
-                border: generationMode === 'products' ? '2px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                border:
+                  generationMode === 'products'
+                    ? '2px solid #00e68a'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 boxShadow: generationMode === 'products' ? '0 4px 16px rgba(0,230,138,0.15)' : 'none',
                 minHeight: 64,
               }}
@@ -1571,11 +1577,11 @@ export const IndividualPlanSettings: React.FC = () => {
                 padding: '12px 10px',
                 borderRadius: 12,
                 cursor: 'pointer',
-                background:
+                background: generationMode === 'recipes' ? 'rgba(245,158,11,0.14)' : 'var(--surface-2, #181d26)',
+                border:
                   generationMode === 'recipes'
-                    ? 'rgba(245,158,11,0.14)'
-                    : 'var(--surface-2, #181d26)',
-                border: generationMode === 'recipes' ? '2px solid #f97316' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    ? '2px solid #f97316'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 boxShadow: generationMode === 'recipes' ? '0 4px 16px rgba(249,115,22,0.18)' : 'none',
                 minHeight: 64,
               }}
@@ -1633,7 +1639,10 @@ export const IndividualPlanSettings: React.FC = () => {
                   fontSize: 9,
                   fontWeight: 700,
                   background: weightMode === m.id ? 'rgba(96,165,250,0.14)' : 'var(--surface-2, #181d26)',
-                  border: weightMode === m.id ? '1px solid #60a5fa' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  border:
+                    weightMode === m.id
+                      ? '1px solid #60a5fa'
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: weightMode === m.id ? '#60a5fa' : 'rgba(255,255,255,0.7)',
                 }}
               >
@@ -1749,7 +1758,10 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontSize: 9,
                 fontWeight: 600,
                 background: (labs || []).length > 0 ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)',
-                border: (labs || []).length > 0 ? '1px solid rgba(0,230,138,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                border:
+                  (labs || []).length > 0
+                    ? '1px solid rgba(0,230,138,0.2)'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: (labs || []).length > 0 ? '#00e68a' : 'rgba(255,255,255,0.5)',
                 opacity: (labs || []).length > 0 ? 1 : 0.5,
               }}
@@ -2355,7 +2367,10 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontSize: 9,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    background: v2Phase === ph ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                    background:
+                      v2Phase === ph
+                        ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                        : 'var(--surface-2, #181d26)',
                     border: v2Phase === ph ? 'none' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: v2Phase === ph ? '#000' : 'rgba(255,255,255,0.7)',
                   }}
@@ -2400,7 +2415,10 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontSize: 9,
                 fontWeight: 600,
                 background: (labs || []).length > 0 ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)',
-                border: (labs || []).length > 0 ? '1px solid rgba(0,230,138,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                border:
+                  (labs || []).length > 0
+                    ? '1px solid rgba(0,230,138,0.2)'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: (labs || []).length > 0 ? '#00e68a' : 'rgba(255,255,255,0.5)',
                 marginBottom: 6,
               }}
@@ -2809,7 +2827,10 @@ export const IndividualPlanSettings: React.FC = () => {
                           cursor: 'pointer',
                           textAlign: 'center',
                           background: injType === dt.id ? 'rgba(6,182,212,0.15)' : 'rgba(255,255,255,0.03)',
-                          border: injType === dt.id ? '1px solid #06b6d4' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          border:
+                            injType === dt.id
+                              ? '1px solid #06b6d4'
+                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: injType === dt.id ? '#06b6d4' : 'rgba(255,255,255,0.7)',
                           fontWeight: injType === dt.id ? 700 : 400,
                           fontSize: 10,
@@ -2891,7 +2912,9 @@ export const IndividualPlanSettings: React.FC = () => {
                           fontWeight: 700,
                           background: injUnit === u ? 'rgba(139,92,246,0.14)' : 'rgba(255,255,255,0.03)',
                           border:
-                            injUnit === u ? '1px solid rgba(139,92,246,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            injUnit === u
+                              ? '1px solid rgba(139,92,246,0.45)'
+                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: injUnit === u ? '#a78bfa' : '#fff',
                         }}
                       >
@@ -2920,7 +2943,10 @@ export const IndividualPlanSettings: React.FC = () => {
                           fontSize: 9,
                           fontWeight: 600,
                           background: injEster === e.id ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.03)',
-                          border: injEster === e.id ? '1px solid #06b6d4' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          border:
+                            injEster === e.id
+                              ? '1px solid #06b6d4'
+                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: injEster === e.id ? '#06b6d4' : 'rgba(255,255,255,0.7)',
                         }}
                       >
@@ -3070,7 +3096,10 @@ export const IndividualPlanSettings: React.FC = () => {
                           cursor: 'pointer',
                           textAlign: 'center',
                           background: injType === d ? 'rgba(6,182,212,0.15)' : 'rgba(255,255,255,0.03)',
-                          border: injType === d ? '2px solid #06b6d4' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          border:
+                            injType === d
+                              ? '2px solid #06b6d4'
+                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: injType === d ? '#06b6d4' : 'rgba(255,255,255,0.8)',
                           fontWeight: injType === d ? 700 : 400,
                           fontSize: 9,
@@ -3431,7 +3460,10 @@ export const IndividualPlanSettings: React.FC = () => {
                       fontSize: 9,
                       fontWeight: 600,
                       background: trainScheduleType === opt.id ? 'rgba(34,197,94,0.2)' : 'var(--surface-2, #181d26)',
-                      border: trainScheduleType === opt.id ? '1px solid #22c55e' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      border:
+                        trainScheduleType === opt.id
+                          ? '1px solid #22c55e'
+                          : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: trainScheduleType === opt.id ? '#22c55e' : 'rgba(255,255,255,0.7)',
                     }}
                   >
@@ -3557,7 +3589,10 @@ export const IndividualPlanSettings: React.FC = () => {
                           fontSize: 9,
                           fontWeight: 700,
                           background: heavyTrainDay === label ? 'rgba(249,115,22,0.2)' : 'rgba(255,255,255,0.03)',
-                          border: heavyTrainDay === label ? '1px solid #f97316' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          border:
+                            heavyTrainDay === label
+                              ? '1px solid #f97316'
+                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: heavyTrainDay === label ? '#fb923c' : 'rgba(255,255,255,0.7)',
                         }}
                       >
@@ -3831,8 +3866,11 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontSize: 9,
                     fontWeight: 600,
                     background: kbjuMode === mode ? `${colors[mode]}20` : 'var(--surface-2, #181d26)',
-                    border: kbjuMode === mode ? `1px solid ${colors[mode]}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                    color: kbjuMode === mode ? '#000' : 'rgba(255,255,255,0.7)',
+                    border:
+                      kbjuMode === mode
+                        ? `1px solid ${colors[mode]}`
+                        : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    color: kbjuMode === mode ? colors[mode] : 'rgba(255,255,255,0.7)',
                   }}
                 >
                   {labels[mode]}
@@ -3978,7 +4016,13 @@ export const IndividualPlanSettings: React.FC = () => {
                       Распределение макронутриентов
                     </div>
                     <div
-                      style={{ height: 8, borderRadius: 4, background: 'var(--surface-2, #181d26)', overflow: 'hidden', display: 'flex' }}
+                      style={{
+                        height: 8,
+                        borderRadius: 4,
+                        background: 'var(--surface-2, #181d26)',
+                        overflow: 'hidden',
+                        display: 'flex',
+                      }}
                     >
                       <div
                         style={{
@@ -4406,7 +4450,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     <div style={{ fontSize: 9, fontWeight: 600, color: m.color, marginBottom: 3 }}>{m.label}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}>
                       <span
-                        style={{ fontSize: 6, color: 'rgba(255,255,255,0.75)', minWidth: 38, whiteSpace: 'nowrap' }}
+                        style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', minWidth: 38, whiteSpace: 'nowrap' }}
                       >
                         🎯 Цель
                       </span>
@@ -4501,7 +4545,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       {carbCapOverride ? '🔒 Вернуть потолок' : '🔓 Снять потолок'}
                     </PillBtn>
                   </div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.45 }}>
                     Потолок ограничивает только авто-режим; в ручном КБЖУ он не применяется
                   </div>
                 </div>
@@ -4533,7 +4577,9 @@ export const IndividualPlanSettings: React.FC = () => {
                     cursor: 'pointer',
                     textAlign: 'left',
                     background: isActive ? `${b.color}18` : 'var(--surface-2, #181d26)',
-                    border: isActive ? `2px solid ${b.color}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    border: isActive
+                      ? `2px solid ${b.color}`
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: isActive ? b.color : 'rgba(255,255,255,0.85)',
                     fontWeight: isActive ? 700 : 500,
                     transition: 'all 0.2s',
@@ -4584,7 +4630,10 @@ export const IndividualPlanSettings: React.FC = () => {
                   cursor: 'pointer',
                   textAlign: 'center',
                   background: varietyLevel === v.id ? `${v.color}18` : 'var(--surface-2, #181d26)',
-                  border: varietyLevel === v.id ? `2px solid ${v.color}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  border:
+                    varietyLevel === v.id
+                      ? `2px solid ${v.color}`
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: varietyLevel === v.id ? '#fff' : 'rgba(255,255,255,0.7)',
                   fontWeight: varietyLevel === v.id ? 700 : 500,
                   fontSize: 10,
@@ -4622,7 +4671,10 @@ export const IndividualPlanSettings: React.FC = () => {
                   cursor: 'pointer',
                   textAlign: 'left',
                   background: varietyStrictness === id ? 'rgba(139,92,246,0.14)' : 'var(--surface-2, #181d26)',
-                  border: varietyStrictness === id ? '1px solid #8b5cf6' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  border:
+                    varietyStrictness === id
+                      ? '1px solid #8b5cf6'
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: varietyStrictness === id ? '#c4b5fd' : 'rgba(255,255,255,0.7)',
                 }}
               >
@@ -4654,7 +4706,8 @@ export const IndividualPlanSettings: React.FC = () => {
                   cursor: 'pointer',
                   textAlign: 'left',
                   background: hvStyle === id ? 'rgba(34,197,94,0.14)' : 'var(--surface-2, #181d26)',
-                  border: hvStyle === id ? '1px solid #22c55e' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  border:
+                    hvStyle === id ? '1px solid #22c55e' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: hvStyle === id ? '#86efac' : 'rgba(255,255,255,0.7)',
                 }}
               >
@@ -4734,8 +4787,14 @@ export const IndividualPlanSettings: React.FC = () => {
                         borderRadius: 12,
                         cursor: presetDisabled ? 'not-allowed' : 'pointer',
                         textAlign: 'center',
-                        background: proteinPreset === p.id ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
-                        border: proteinPreset === p.id ? '2px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        background:
+                          proteinPreset === p.id
+                            ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                            : 'var(--surface-2, #181d26)',
+                        border:
+                          proteinPreset === p.id
+                            ? '2px solid #00e68a'
+                            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         color: proteinPreset === p.id ? '#000' : 'rgba(255,255,255,0.7)',
                         fontWeight: proteinPreset === p.id ? 800 : 500,
                         fontSize: 10,
@@ -4789,7 +4848,9 @@ export const IndividualPlanSettings: React.FC = () => {
                     cursor: disabled ? 'not-allowed' : 'pointer',
                     textAlign: 'center',
                     opacity: disabled ? 0.45 : 1,
-                    background: active ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                    background: active
+                      ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                      : 'var(--surface-2, #181d26)',
                     border: active ? '2px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: active ? '#000' : 'rgba(255,255,255,0.7)',
                     fontWeight: active ? 800 : 500,
@@ -4801,7 +4862,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   <div style={{ fontWeight: 800 }}>{label}</div>
                   <div
                     style={{
-                      fontSize: 8,
+                      fontSize: 9,
                       color: active ? 'rgba(0,0,0,0.75)' : 'rgba(255,255,255,0.75)',
                       marginTop: 2,
                       lineHeight: 1.35,
@@ -4814,13 +4875,13 @@ export const IndividualPlanSettings: React.FC = () => {
             })}
           </div>
           {vegetarianDiet && (
-            <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
               Вегетарианская/веганская диета: режим «Мясо и рыба» недоступен — белок собирается из разрешённых
               источников.
             </div>
           )}
           {pescatarian && !vegetarianDiet && (
-            <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
               Пескетарианская диета: мясо исключено; режим использует рыбу. Пресет включает строгий fish-only.
             </div>
           )}
@@ -4839,7 +4900,9 @@ export const IndividualPlanSettings: React.FC = () => {
                   fontSize: 9,
                   fontWeight: 700,
                   background: strictFlesh ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
-                  border: strictFlesh ? '1px solid rgba(0,230,138,0.4)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  border: strictFlesh
+                    ? '1px solid rgba(0,230,138,0.4)'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: strictFlesh ? '#00e68a' : 'rgba(255,255,255,0.75)',
                   marginBottom: 4,
                 }}
@@ -4847,7 +4910,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 {strictFlesh ? '✅' : '☐'} {pescatarian ? 'Только рыба' : 'Только мясо/рыба'} во всех приёмах (без
                 яиц/молочки/порошка)
               </button>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.35 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.35 }}>
                 Если строгий день не сходится, включится мягкий режим с нотой — сходимость не ухудшается. В рецептурном
                 режиме строгий профиль не применяется (продуктовый день).
               </div>
@@ -4931,7 +4994,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   );
                 })}
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginTop: 5, lineHeight: 1.4 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginTop: 5, lineHeight: 1.4 }}>
                 Мягкий режим: завтрак и перекусы сохраняют яйца/творог/сыворотку (MPS-типология), порошок не запрещён —
                 он просто не главный белок обеда/ужина. Если мясо/рыба исключены диетой или аллергией, день не ломается:
                 берётся следующий доступный источник белка.
@@ -5081,7 +5144,9 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontWeight: 600,
                 cursor: 'pointer',
                 background: workScheduleEnabled ? 'rgba(96,165,250,0.1)' : 'rgba(255,255,255,0.04)',
-                border: workScheduleEnabled ? '1px solid rgba(96,165,250,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                border: workScheduleEnabled
+                  ? '1px solid rgba(96,165,250,0.2)'
+                  : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: workScheduleEnabled ? '#60a5fa' : 'rgba(255,255,255,0.5)',
               }}
             >
@@ -5180,7 +5245,9 @@ export const IndividualPlanSettings: React.FC = () => {
                             fontSize: 9,
                             fontWeight: sel ? 800 : 500,
                             background: sel ? 'rgba(96,165,250,0.2)' : 'rgba(255,255,255,0.03)',
-                            border: sel ? '2px solid #60a5fa' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            border: sel
+                              ? '2px solid #60a5fa'
+                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             color: sel ? '#60a5fa' : 'rgba(255,255,255,0.7)',
                             transition: 'all 0.15s',
                           }}
@@ -5370,7 +5437,7 @@ export const IndividualPlanSettings: React.FC = () => {
                           setExcludedFoods(upd);
                           persistPlannerValue('he_excluded_foods', upd);
                         }}
-                        style={{ cursor: 'pointer', color: 'rgba(255,255,255,0.85)', fontSize: 7 }}
+                        style={{ cursor: 'pointer', color: 'rgba(255,255,255,0.85)', fontSize: 9 }}
                       >
                         ✕
                       </span>
@@ -5469,7 +5536,9 @@ export const IndividualPlanSettings: React.FC = () => {
                     cursor: 'pointer',
                     fontSize: 10,
                     background: sel ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.03)',
-                    border: sel ? '1px solid rgba(34,197,94,0.3)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    border: sel
+                      ? '1px solid rgba(34,197,94,0.3)'
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: sel ? '#22c55e' : 'rgba(255,255,255,0.5)',
                   }}
                 >
@@ -5547,7 +5616,9 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontSize: 10,
                     fontWeight: 600,
                     background: sel ? 'rgba(167,139,250,0.15)' : 'rgba(255,255,255,0.03)',
-                    border: sel ? '1px solid rgba(167,139,250,0.3)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    border: sel
+                      ? '1px solid rgba(167,139,250,0.3)'
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: sel ? '#a78bfa' : 'rgba(255,255,255,0.7)',
                   }}
                 >
@@ -6174,7 +6245,10 @@ export const IndividualPlanSettings: React.FC = () => {
                       cursor: 'pointer',
                       textAlign: 'center',
                       background: recentPreset === p.id ? group.color : 'var(--surface-2, #181d26)',
-                      border: recentPreset === p.id ? '2px solid ' + group.color : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      border:
+                        recentPreset === p.id
+                          ? '2px solid ' + group.color
+                          : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: recentPreset === p.id ? '#000' : 'rgba(255,255,255,0.85)',
                       fontSize: 9,
                       fontWeight: recentPreset === p.id ? 800 : 600,
@@ -6191,7 +6265,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   >
                     <div style={{ fontSize: 14, marginBottom: 2 }}>{p.label.slice(0, 2)}</div>
                     <div>{p.label.slice(2)}</div>
-                    <div style={{ fontSize: 5, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>{p.desc}</div>
+                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>{p.desc}</div>
                   </button>
                 ))}
               </div>
@@ -6267,7 +6341,7 @@ export const IndividualPlanSettings: React.FC = () => {
                           setPreferredFoods(upd);
                           persistPlannerValue('he_preferred_foods', upd);
                         }}
-                        style={{ cursor: 'pointer', color: 'rgba(255,255,255,0.85)', fontSize: 7 }}
+                        style={{ cursor: 'pointer', color: 'rgba(255,255,255,0.85)', fontSize: 9 }}
                       >
                         ✕
                       </span>
@@ -6306,13 +6380,15 @@ export const IndividualPlanSettings: React.FC = () => {
               padding: '6px 8px',
               borderRadius: 8,
               background: favoritesOnly ? 'rgba(0,230,138,0.1)' : 'var(--surface-2, #181d26)',
-              border: favoritesOnly ? '1px solid rgba(0,230,138,0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              border: favoritesOnly
+                ? '1px solid rgba(0,230,138,0.35)'
+                : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               marginBottom: 6,
             }}
           >
             <div>
               <div style={{ fontSize: 10, fontWeight: 800, color: '#fff' }}>⭐ Рацион только по любимым</div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.65)', marginTop: 2, lineHeight: 1.35 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', marginTop: 2, lineHeight: 1.35 }}>
                 Строгий фильтр продуктового пула (кроме микро-добавок и peri-workout). Если любимых не хватает для
                 сходимости, день соберётся из полного пула с предупреждением. В рецептурном режиме любимые рецепты —
                 приоритет.
@@ -6338,7 +6414,7 @@ export const IndividualPlanSettings: React.FC = () => {
             </button>
           </div>
           {favoritesOnly && preferredFoods.length === 0 && (
-            <div style={{ fontSize: 8, color: '#fbbf24', marginBottom: 6, lineHeight: 1.35 }}>
+            <div style={{ fontSize: 9, color: '#fbbf24', marginBottom: 6, lineHeight: 1.35 }}>
               Добавьте хотя бы один любимый продукт — иначе режим вернёт обычный день.
             </div>
           )}
@@ -7260,7 +7336,9 @@ export const IndividualPlanSettings: React.FC = () => {
                   fontWeight: 600,
                   cursor: 'pointer',
                   background: cravingMode ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.04)',
-                  border: cravingMode ? '1px solid rgba(239,68,68,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  border: cravingMode
+                    ? '1px solid rgba(239,68,68,0.2)'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: cravingMode ? '#ef4444' : 'rgba(255,255,255,0.5)',
                 }}
               >
@@ -7360,7 +7438,9 @@ export const IndividualPlanSettings: React.FC = () => {
                   fontWeight: 600,
                   cursor: 'pointer',
                   background: lazyDayMode ? 'rgba(245,158,11,0.1)' : 'rgba(255,255,255,0.04)',
-                  border: lazyDayMode ? '1px solid rgba(245,158,11,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  border: lazyDayMode
+                    ? '1px solid rgba(245,158,11,0.2)'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: lazyDayMode ? '#f59e0b' : 'rgba(255,255,255,0.5)',
                 }}
               >
@@ -7504,7 +7584,9 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontWeight: 600,
                     cursor: 'pointer',
                     background: specialMealMode ? 'rgba(249,115,22,0.1)' : 'rgba(255,255,255,0.04)',
-                    border: specialMealMode ? '1px solid rgba(249,115,22,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    border: specialMealMode
+                      ? '1px solid rgba(249,115,22,0.2)'
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: specialMealMode ? '#f97316' : 'rgba(255,255,255,0.5)',
                   }}
                 >
@@ -8426,7 +8508,10 @@ export const IndividualPlanSettings: React.FC = () => {
                       fontSize: 9,
                       fontWeight: 600,
                       background: specialMealType === t.id ? 'rgba(249,115,22,0.15)' : 'rgba(255,255,255,0.03)',
-                      border: specialMealType === t.id ? '1px solid #f97316' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      border:
+                        specialMealType === t.id
+                          ? '1px solid #f97316'
+                          : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: specialMealType === t.id ? '#f97316' : 'rgba(255,255,255,0.7)',
                     }}
                   >

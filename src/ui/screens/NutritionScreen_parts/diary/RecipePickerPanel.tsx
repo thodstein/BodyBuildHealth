@@ -185,9 +185,9 @@ export const RecipePickerPanel: React.FC<RecipePickerPanelProps> = ({ open, onCl
         {Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {recipe.ingredients.slice(0, 5).map((ing, j) => (
-              <span key={`${ing}-${j}`} style={{ padding: '3px 7px', borderRadius: 999, fontSize: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.7)' }}>{ing}</span>
+              <span key={`${ing}-${j}`} style={{ padding: '3px 7px', borderRadius: 999, fontSize: 9, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.7)' }}>{ing}</span>
             ))}
-            {recipe.ingredients.length > 5 && <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', alignSelf: 'center' }}>+{recipe.ingredients.length - 5}</span>}
+            {recipe.ingredients.length > 5 && <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', alignSelf: 'center' }}>+{recipe.ingredients.length - 5}</span>}
           </div>
         )}
 
@@ -217,7 +217,7 @@ export const RecipePickerPanel: React.FC<RecipePickerPanelProps> = ({ open, onCl
   const sectionTitle = (color: string, text: string, count: number) => (
     <div style={{ fontSize: 10, fontWeight: 800, color, letterSpacing: 0.3, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 6 }}>
       {text}
-      <span style={{ fontSize: 8, padding: '2px 6px', borderRadius: 999, background: `${color}1f`, color, border: `1px solid ${color}33` }}>{count}</span>
+      <span style={{ fontSize: 9, padding: '2px 6px', borderRadius: 999, background: `${color}1f`, color, border: `1px solid ${color}33` }}>{count}</span>
     </div>
   );
 

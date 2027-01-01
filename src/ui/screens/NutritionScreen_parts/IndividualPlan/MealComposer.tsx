@@ -626,7 +626,7 @@ export const MealComposer: React.FC = () => {
                   <span style={{ fontSize: 9, fontWeight: 700, color: '#06b6d4' }}>
                     🎯 Продукты для закрытия дефицитов
                   </span>
-                  <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.5)' }}>Выберите приём для добавления</span>
+                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>Выберите приём для добавления</span>
                 </div>
                 {selectedMealForTargeting === null && Array.isArray(currentDay?.meals) ? (
                   <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -637,7 +637,7 @@ export const MealComposer: React.FC = () => {
                         style={{
                           padding: '4px 8px',
                           borderRadius: 6,
-                          fontSize: 7,
+                          fontSize: 9,
                           cursor: 'pointer',
                           background: 'rgba(6,182,212,0.08)',
                           border: '1px solid rgba(6,182,212,0.15)',
@@ -650,7 +650,7 @@ export const MealComposer: React.FC = () => {
                     ))}
                   </div>
                 ) : (
-                  <div style={{ fontSize: 7, color: '#06b6d4', marginBottom: 6 }}>
+                  <div style={{ fontSize: 9, color: '#06b6d4', marginBottom: 6 }}>
                     Добавление в: <b>{currentDay?.meals?.[selectedMealForTargeting ?? 0]?.label}</b>
                     <span
                       onClick={() => setSelectedMealForTargeting(null)}
@@ -691,13 +691,13 @@ export const MealComposer: React.FC = () => {
                         <span style={{ fontSize: 9, fontWeight: 800, color: s.color, lineHeight: 1 }}>
                           {s.gapsCovered}
                         </span>
-                        <span style={{ fontSize: 5, color: s.color + 'aa', lineHeight: 1 }}>
+                        <span style={{ fontSize: 9, color: s.color + 'aa', lineHeight: 1 }}>
                           {s.totalGaps > 0 ? `/ ${s.totalGaps}` : ''}
                         </span>
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 8, fontWeight: 600, color: '#fff' }}>{s.foodName}</div>
-                        <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.6)' }}>
+                        <div style={{ fontSize: 9, fontWeight: 600, color: '#fff' }}>{s.foodName}</div>
+                        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
                           {s.gapNutrients
                             .slice(0, 3)
                             .map((n: string) => {
@@ -710,7 +710,7 @@ export const MealComposer: React.FC = () => {
                           )}
                         </div>
                       </div>
-                      <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.5)', flexShrink: 0, textAlign: 'right' }}>
+                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', flexShrink: 0, textAlign: 'right' }}>
                         {s.kcal} ккал
                         <br />
                         <span style={{ color: '#00e68a', fontWeight: 600 }}>{s.recommendedGrams}г</span>
@@ -721,7 +721,7 @@ export const MealComposer: React.FC = () => {
                           style={{
                             padding: '3px 8px',
                             borderRadius: 6,
-                            fontSize: 7,
+                            fontSize: 9,
                             fontWeight: 600,
                             cursor: 'pointer',
                             background: 'rgba(0,230,138,0.1)',
@@ -737,7 +737,7 @@ export const MealComposer: React.FC = () => {
                   ))}
                 </div>
                 {Array.isArray(comboResult.suggestions) && comboResult.suggestions.length === 0 && (
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', textAlign: 'center', padding: 8 }}>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', textAlign: 'center', padding: 8 }}>
                     Все дефициты покрыты текущими продуктами
                   </div>
                 )}
@@ -830,7 +830,7 @@ export const MealComposer: React.FC = () => {
                 padding: '4px 10px',
                 borderRadius: 12,
                 cursor: 'pointer',
-                fontSize: 8,
+                fontSize: 9,
                 fontWeight: 600,
                 background: planDays === 3 ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
                 border: planDays === 3 ? '1px solid rgba(0,230,138,0.25)' : '1px solid rgba(255,255,255,0.06)',
@@ -849,7 +849,7 @@ export const MealComposer: React.FC = () => {
                 padding: '4px 10px',
                 borderRadius: 12,
                 cursor: 'pointer',
-                fontSize: 8,
+                fontSize: 9,
                 fontWeight: 600,
                 background: planDays === 7 ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
                 border: planDays === 7 ? '1px solid rgba(0,230,138,0.25)' : '1px solid rgba(255,255,255,0.06)',
@@ -1036,7 +1036,7 @@ export const MealComposer: React.FC = () => {
                           border: '1px solid rgba(255,255,255,0.06)',
                           background: 'var(--surface-2, #181d26)',
                           color: 'rgba(255,255,255,0.85)',
-                          fontSize: 8,
+                          fontSize: 9,
                           fontWeight: 600,
                         }}
                       >

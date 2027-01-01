@@ -2070,7 +2070,7 @@ export const IndividualPlanResults: React.FC = () => {
                     {trend.delta > 0 ? '+' : ''}
                     {trend.delta.toFixed(1)}
                   </div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', fontWeight: 600, marginTop: 2 }}>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', fontWeight: 600, marginTop: 2 }}>
                     7д / {trend.avg30.toFixed(1)} за 30д
                   </div>
                   <button
@@ -2083,7 +2083,7 @@ export const IndividualPlanResults: React.FC = () => {
                     title="Сбросить историю качества дня"
                     style={{
                       marginTop: 2,
-                      fontSize: 7,
+                      fontSize: 9,
                       padding: '1px 6px',
                       borderRadius: 999,
                       cursor: 'pointer',
@@ -2113,7 +2113,7 @@ export const IndividualPlanResults: React.FC = () => {
                       title="Тренд появится после 7 записей дневных скоров"
                     >
                       <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.5)' }}>📈</div>
-                      <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.45)', fontWeight: 600, marginTop: 1 }}>
+                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', fontWeight: 600, marginTop: 1 }}>
                         тренд: {n} из 7 дн
                       </div>
                     </div>
@@ -2569,7 +2569,7 @@ export const IndividualPlanResults: React.FC = () => {
               >
                 ⚡ Применить к плану
               </button>
-              <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)' }} title={cn.note || ''}>
+              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }} title={cn.note || ''}>
                 {cn.note ? String(cn.note).slice(0, 80) : ''}
               </span>
             </div>
@@ -2691,7 +2691,7 @@ export const IndividualPlanResults: React.FC = () => {
               </>
             )}
           </div>
-          <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
             Чтобы применить изменения аллергенов, нажмите «Перегенерировать»
           </div>
         </GlassCard>
@@ -2746,7 +2746,7 @@ export const IndividualPlanResults: React.FC = () => {
             style={{ border: '1px solid rgba(0,230,138,0.15)' }}
           >
             {dayPlan.isTrainingDay !== undefined && (
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)', marginBottom: 4 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 4 }}>
                 {dayPlan.isTrainingDay ? 'Тренировочный день' : 'День отдыха'}
                 {carbPeriodization !== 'none' && ` · циклирование: ${carbPeriodizationLabel(carbPeriodization)}`}
                 {workScheduleEnabled &&
@@ -2940,7 +2940,7 @@ export const IndividualPlanResults: React.FC = () => {
                     padding: '5px 10px',
                     borderRadius: 8,
                     cursor: 'pointer',
-                    fontSize: 8,
+                    fontSize: 9,
                     fontWeight: 600,
                     width: '100%',
                     background: 'rgba(59,130,246,0.08)',
@@ -3114,13 +3114,13 @@ export const IndividualPlanResults: React.FC = () => {
                   </span>
                   <span style={{ color: kcalColor, fontWeight: 800, marginLeft: 'auto' }}>
                     {dKcal}{' '}
-                    <span style={{ fontSize: 7, fontWeight: 400 }}>
+                    <span style={{ fontSize: 9, fontWeight: 400 }}>
                       /{dTargetKcal || '---'} ({kcalPct}%)
                     </span>
                   </span>
-                  <span style={{ color: '#3b82f6', fontSize: 8 }}>{dP}г</span>
-                  <span style={{ color: '#f59e0b', fontSize: 8 }}>{dF}г</span>
-                  <span style={{ color: '#f97316', fontSize: 8 }}>{dC}г</span>
+                  <span style={{ color: '#3b82f6', fontSize: 9 }}>{dP}г</span>
+                  <span style={{ color: '#f59e0b', fontSize: 9 }}>{dF}г</span>
+                  <span style={{ color: '#f97316', fontSize: 9 }}>{dC}г</span>
                 </div>
                 {renderMealList(d, true, di + 1)}
               </div>
@@ -3257,7 +3257,7 @@ export const IndividualPlanResults: React.FC = () => {
             return (
               <div
                 style={{
-                  fontSize: 8,
+                  fontSize: 9,
                   color: 'rgba(255,255,255,0.85)',
                   marginBottom: 8,
                   padding: '6px 10px',
@@ -3287,7 +3287,7 @@ export const IndividualPlanResults: React.FC = () => {
           })()}
           <div
             style={{
-              fontSize: 8,
+              fontSize: 9,
               color: 'rgba(255,255,255,0.85)',
               marginBottom: 6,
               display: 'flex',
@@ -3335,7 +3335,7 @@ export const IndividualPlanResults: React.FC = () => {
                           {/* FIX button-audit: подпись дня — фактический день недели (di — смещение от сегодня). */}
                           {DAY_LABELS[_planDowFor(di)]} · День {di + 1}
                         </span>
-                        <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', display: 'flex', gap: 4 }}>
+                        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', display: 'flex', gap: 4 }}>
                           <span style={{ color: '#3b82f6' }}>Б {wP}</span>
                           <span style={{ color: '#f59e0b' }}>Ж {wF}</span>
                           <span style={{ color: '#f97316' }}>У {wC}</span>
@@ -3344,7 +3344,7 @@ export const IndividualPlanResults: React.FC = () => {
                     </div>
                     <span style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>{wKcal} ккал</span>
                   </div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)' }}>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>
                     {(Array.isArray(d.meals) ? d.meals : []).map((m: any, mi: number) => (
                       <div key={mi} style={{ padding: '2px 0', display: 'flex', gap: 4 }}>
                         <span style={{ color: '#00e68a', fontWeight: 600, minWidth: 50 }}>{m.time}</span>
@@ -3384,7 +3384,7 @@ export const IndividualPlanResults: React.FC = () => {
                           textAlign: 'center',
                           background: 'var(--surface-2, #181d26)',
                           borderRadius: 6,
-                          fontSize: 7,
+                          fontSize: 9,
                           color: 'rgba(255,255,255,0.85)',
                           fontWeight: 600,
                         }}
@@ -3399,7 +3399,7 @@ export const IndividualPlanResults: React.FC = () => {
                             textAlign: 'center',
                             background: d.isTrainingDay ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
                             borderRadius: 6,
-                            fontSize: 7,
+                            fontSize: 9,
                             color: d.isTrainingDay ? '#00e68a' : 'rgba(255,255,255,0.85)',
                             fontWeight: 700,
                           }}
@@ -3421,7 +3421,7 @@ export const IndividualPlanResults: React.FC = () => {
                             padding: '4px 6px',
                             background: 'var(--surface-2, #181d26)',
                             borderRadius: 6,
-                            fontSize: 7,
+                            fontSize: 9,
                             color: 'rgba(255,255,255,0.85)',
                             fontWeight: 600,
                             whiteSpace: 'nowrap',
@@ -3439,7 +3439,7 @@ export const IndividualPlanResults: React.FC = () => {
                                   padding: '4px',
                                   textAlign: 'center',
                                   color: 'rgba(255,255,255,0.7)',
-                                  fontSize: 6,
+                                  fontSize: 9,
                                 }}
                               >
                                 —
@@ -3545,7 +3545,7 @@ export const IndividualPlanResults: React.FC = () => {
                       wordBreak: 'break-word',
                     }}
                   >
-                    <span style={{ fontSize: 8, fontWeight: 600, color: '#06b6d4', minWidth: 40 }}>{m.time}</span>
+                    <span style={{ fontSize: 9, fontWeight: 600, color: '#06b6d4', minWidth: 40 }}>{m.time}</span>
                     <span style={{ fontSize: 9, fontWeight: 700, color: '#fff' }}>{m.label}</span>
                     {m.mpsCheck &&
                       (m.mpsCheck.triggers_mTOR ? (
@@ -4784,7 +4784,7 @@ export const IndividualPlanResults: React.FC = () => {
                           ? '1px solid rgba(34,197,94,0.3)'
                           : '1px solid rgba(0,230,138,0.15)',
                       color: checkedCount === totalItems && totalItems > 0 ? '#22c55e' : '#00e68a',
-                      fontSize: 8,
+                      fontSize: 9,
                       fontWeight: 600,
                       display: 'flex',
                       alignItems: 'center',
@@ -4893,7 +4893,7 @@ export const IndividualPlanResults: React.FC = () => {
                       }}
                     >
                       {cat}
-                      <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.8)', marginLeft: 'auto' }}>
+                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)', marginLeft: 'auto' }}>
                         {items.length} шт
                       </span>
                     </div>
@@ -4960,7 +4960,7 @@ export const IndividualPlanResults: React.FC = () => {
                               <span>
                                 {data.name}
                                 {data.unitHint ? (
-                                  <span style={{ fontSize: 7.5, color: 'rgba(255,255,255,0.55)', marginLeft: 4 }}>
+                                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', marginLeft: 4 }}>
                                     ({data.unitHint})
                                   </span>
                                 ) : null}
@@ -4968,12 +4968,12 @@ export const IndividualPlanResults: React.FC = () => {
                             </button>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                               {data.estPriceRub > 0 && (
-                                <span style={{ fontSize: 7, color: 'rgba(0,230,138,0.75)', fontWeight: 600 }}>
+                                <span style={{ fontSize: 9, color: 'rgba(0,230,138,0.75)', fontWeight: 600 }}>
                                   ~{data.estPriceRub}₽
                                 </span>
                               )}
                               {packEstimate && (
-                                <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>
+                                <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>
                                   {packEstimate}
                                 </span>
                               )}
@@ -4981,7 +4981,7 @@ export const IndividualPlanResults: React.FC = () => {
                                 <span
                                   title={data.batchCook}
                                   style={{
-                                    fontSize: 6,
+                                    fontSize: 9,
                                     color: '#22c55e',
                                     fontWeight: 700,
                                     padding: '1px 4px',
@@ -5061,7 +5061,7 @@ export const IndividualPlanResults: React.FC = () => {
                                   display: 'flex',
                                   gap: 6,
                                   paddingLeft: 20,
-                                  fontSize: 7,
+                                  fontSize: 9,
                                   fontWeight: 500,
                                   color: isChecked ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.55)',
                                   flexWrap: 'wrap',
@@ -5134,7 +5134,7 @@ export const IndividualPlanResults: React.FC = () => {
                 <div style={{ fontWeight: 700, fontSize: 10, color: '#a78bfa', marginBottom: 3 }}>
                   💉 {inj.name} ({inj.dose}
                   {inj.unit}) — {inj.time}
-                  <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', marginLeft: 4 }}>
+                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginLeft: 4 }}>
                     T½ {inj.halfLifeHours}ч
                     {inj.trainLinked && (
                       <span style={{ color: '#00e68a', marginLeft: 4 }}>
@@ -5284,7 +5284,7 @@ export const IndividualPlanResults: React.FC = () => {
               <div style={{ fontSize: 9, fontWeight: 700, color: '#ef4444', marginBottom: 4 }}>
                 🚨 Чеклист гипогликемии (ОПАСНОСТЬ)
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', lineHeight: 1.6 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', lineHeight: 1.6 }}>
                 🩸 <strong>Глюкометр обязателен!</strong> Замеры: до, через 15, 30, 60, 90, 120 мин
                 <br />
                 🧃 <strong>Экстренный набор:</strong> 200мл сока + 3-4 таблетки глюкозы (15-20г) ВСЕГДА С СОБОЙ
@@ -5308,7 +5308,7 @@ export const IndividualPlanResults: React.FC = () => {
               </div>
             </div>
           )}
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', marginTop: 2, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 2, lineHeight: 1.5 }}>
             💡 <strong>БАЗОВЫЕ ПРАВИЛА ИНСУЛИНА:</strong>
             <br />
             🧮 1 ЕД короткого/быстрого ≈ 10г углеводов (чувствительность индивидуальна — после курса ГР/ААС может
@@ -5338,7 +5338,7 @@ export const IndividualPlanResults: React.FC = () => {
               <div style={{ fontSize: 9, fontWeight: 700, color: '#fbbf24', marginBottom: 4 }}>
                 💊 GLP-1 — справочник питания
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', lineHeight: 1.6 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', lineHeight: 1.6 }}>
                 📏 <strong>Дробное питание:</strong> 5-6 раз/день по 100-200г за приём. Не переполнять желудок — риск
                 рвоты.
                 <br />
@@ -5702,7 +5702,7 @@ export const IndividualPlanResults: React.FC = () => {
                 {allergenReport.summary}
               </div>
               {allergenReport.conflicts.map((c: any, i: number) => (
-                <div key={i} style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', padding: '1px 0' }}>
+                <div key={i} style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', padding: '1px 0' }}>
                   • {c.food}: {c.allergens.join(', ')}
                 </div>
               ))}
@@ -5727,7 +5727,7 @@ export const IndividualPlanResults: React.FC = () => {
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
-                      fontSize: 8,
+                      fontSize: 9,
                       padding: '1px 0',
                       color: 'rgba(255,255,255,0.85)',
                     }}
@@ -5738,7 +5738,7 @@ export const IndividualPlanResults: React.FC = () => {
                     </span>
                   </div>
                 ))}
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>
                 {nutrientReport.gaps.join('; ')}
               </div>
             </div>
@@ -5815,15 +5815,15 @@ export const IndividualPlanResults: React.FC = () => {
                 </div>
               )}
               {qualityReport.bestItems.length > 0 && (
-                <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)' }}>
+                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>
                   Лучшие: {qualityReport.bestItems.join(', ')}
                 </div>
               )}
               {qualityReport.weakItems.length > 0 && (
-                <div style={{ fontSize: 8, color: '#ef4444' }}>Слабые: {qualityReport.weakItems.join(', ')}</div>
+                <div style={{ fontSize: 9, color: '#ef4444' }}>Слабые: {qualityReport.weakItems.join(', ')}</div>
               )}
               {qualityReport.recommendations.map((r: string, i: number) => (
-                <div key={i} style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', padding: '1px 0' }}>
+                <div key={i} style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', padding: '1px 0' }}>
                   • {r}
                 </div>
               ))}
@@ -5854,11 +5854,11 @@ export const IndividualPlanResults: React.FC = () => {
               >
                 🩺 Общий риск: {riskReport.totalRisk}
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', marginBottom: 4 }}>{riskReport.summary}</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 4 }}>{riskReport.summary}</div>
               {Object.entries(riskReport.systems).map(([sys, data]: [string, any]) => (
                 <div
                   key={sys}
-                  style={{ fontSize: 8, padding: '2px 0', borderBottom: '1px solid rgba(255,255,255,0.03)' }}
+                  style={{ fontSize: 9, padding: '2px 0', borderBottom: '1px solid rgba(255,255,255,0.03)' }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span
@@ -5937,17 +5937,17 @@ export const IndividualPlanResults: React.FC = () => {
                         marginBottom: 2,
                       }}
                     >
-                      <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)' }}>Общий ГН (расчётный):</span>
+                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Общий ГН (расчётный):</span>
                       <span style={{ fontSize: 11, fontWeight: 700, color: glColor }}>
-                        {gl} <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.9)' }}>({glLabel})</span>
+                        {gl} <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.9)' }}>({glLabel})</span>
                       </span>
                     </div>
-                    <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.9)' }}>
+                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.9)' }}>
                       Средний ГИ рациона: ~{avgGI} · ГН на приём: ~{glPerMeal} · Углеводы:{' '}
                       {Math.round(dayPlan.totals?.c || 0)}г
                     </div>
                     {gl > 120 && (
-                      <div style={{ fontSize: 8, color: '#f59e0b', marginTop: 2 }}>
+                      <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 2 }}>
                         💡 Высокая нагрузка — рекомендуется увеличить долю низко-ГИ продуктов (бобовые, цельнозерновые,
                         овощи)
                       </div>
@@ -5973,12 +5973,12 @@ export const IndividualPlanResults: React.FC = () => {
               {drugCompatReport.interactions.map((int: any, i: number) => (
                 <div
                   key={i}
-                  style={{ fontSize: 8, padding: '2px 0', color: int.severity === 'high' ? '#ef4444' : '#f59e0b' }}
+                  style={{ fontSize: 9, padding: '2px 0', color: int.severity === 'high' ? '#ef4444' : '#f59e0b' }}
                 >
                   • {int.drug} + {int.food}: {int.effect}
                 </div>
               ))}
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', marginTop: 3 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 3 }}>
                 {drugCompatReport.warnings.join('; ')}
               </div>
             </div>
@@ -6012,7 +6012,7 @@ export const IndividualPlanResults: React.FC = () => {
                   {nutritionReport.overallGrade}
                 </span>
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', marginBottom: 3 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 3 }}>
                 {nutritionReport.overallGradeLabel}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 3, marginBottom: 4 }}>
@@ -6041,7 +6041,7 @@ export const IndividualPlanResults: React.FC = () => {
               </div>
               <div style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
                 <div style={{ flex: 1, background: 'rgba(59,130,246,0.06)', borderRadius: 4, padding: '3px 5px' }}>
-                  <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.7)' }}>Вес/нед</div>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>Вес/нед</div>
                   <div
                     style={{
                       fontSize: 10,
@@ -6063,7 +6063,7 @@ export const IndividualPlanResults: React.FC = () => {
                   </div>
                 </div>
                 <div style={{ flex: 1, background: 'rgba(139,92,246,0.06)', borderRadius: 4, padding: '3px 5px' }}>
-                  <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.7)' }}>Качество</div>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>Качество</div>
                   <div
                     style={{
                       fontSize: 10,
@@ -6076,13 +6076,13 @@ export const IndividualPlanResults: React.FC = () => {
                 </div>
               </div>
               {nutritionReport.microDeficiencies.length > 0 && (
-                <div style={{ fontSize: 7, color: '#f59e0b', marginBottom: 2 }}>
+                <div style={{ fontSize: 9, color: '#f59e0b', marginBottom: 2 }}>
                   ⚠ {nutritionReport.microDeficiencies.length} дефицитов:{' '}
                   {nutritionReport.microDeficiencies.slice(0, 3).join('; ')}
                 </div>
               )}
               {nutritionReport.recommendations.length > 0 && (
-                <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)', lineHeight: 1.4 }}>
+                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', lineHeight: 1.4 }}>
                   💡 {nutritionReport.recommendations.slice(0, 2).join(' • ')}
                 </div>
               )}
@@ -6371,7 +6371,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Белки</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Белки</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#3b82f6' }}>{cravingPlan.bju.p}г</div>
             </div>
             <div
@@ -6383,7 +6383,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Жиры</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Жиры</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b' }}>{cravingPlan.bju.f}г</div>
             </div>
             <div
@@ -6395,7 +6395,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Углеводы</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Углеводы</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444' }}>{cravingPlan.bju.c}г</div>
             </div>
           </div>
@@ -6424,14 +6424,14 @@ export const IndividualPlanResults: React.FC = () => {
           <div style={{ fontSize: 9, fontWeight: 600, color: '#ef4444', marginTop: 6, marginBottom: 4 }}>
             📋 Основные принципы:
           </div>
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
             {cravingPlan.principles.map((p: string, i: number) => (
               <div key={i}>{p}</div>
             ))}
           </div>
           <div
             style={{
-              fontSize: 8,
+              fontSize: 9,
               color: '#ef4444',
               marginTop: 4,
               padding: '4px 8px',
@@ -6443,7 +6443,7 @@ export const IndividualPlanResults: React.FC = () => {
           </div>
           <div
             style={{
-              fontSize: 8,
+              fontSize: 9,
               color: 'rgba(255,255,255,0.85)',
               marginTop: 4,
               padding: '4px 8px',
@@ -6471,7 +6471,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Белки</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Белки</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#3b82f6' }}>{lazyDayPlan.bju.p}г</div>
             </div>
             <div
@@ -6483,7 +6483,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Жиры</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Жиры</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b' }}>{lazyDayPlan.bju.f}г</div>
             </div>
             <div
@@ -6495,7 +6495,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Углеводы</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Углеводы</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#3b82f6' }}>{lazyDayPlan.bju.c}г</div>
             </div>
           </div>
@@ -6524,14 +6524,14 @@ export const IndividualPlanResults: React.FC = () => {
           <div style={{ fontSize: 9, fontWeight: 600, color: '#f59e0b', marginTop: 6, marginBottom: 4 }}>
             📋 Основные принципы:
           </div>
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
             {lazyDayPlan.principles.map((p: string, i: number) => (
               <div key={i}>{p}</div>
             ))}
           </div>
           <div
             style={{
-              fontSize: 8,
+              fontSize: 9,
               color: '#f59e0b',
               marginTop: 4,
               padding: '4px 8px',
@@ -6543,7 +6543,7 @@ export const IndividualPlanResults: React.FC = () => {
           </div>
           <div
             style={{
-              fontSize: 8,
+              fontSize: 9,
               color: 'rgba(255,255,255,0.85)',
               marginTop: 4,
               padding: '4px 8px',
@@ -6571,7 +6571,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Белки</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Белки</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#3b82f6' }}>{cheatMealPlan.bju.p}г</div>
             </div>
             <div
@@ -6583,7 +6583,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Жиры</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Жиры</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b' }}>{cheatMealPlan.bju.f}г</div>
             </div>
             <div
@@ -6595,11 +6595,11 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Углеводы</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Углеводы</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#f97316' }}>{cheatMealPlan.bju.c}г</div>
             </div>
           </div>
-          <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)', marginBottom: 6, textAlign: 'center' }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 6, textAlign: 'center' }}>
             {cheatMealPlan.bjuBreakdown}
           </div>
           {(Array.isArray(cheatMealPlan.items) ? cheatMealPlan.items : []).map((it: any, i: number) => (
@@ -6633,14 +6633,14 @@ export const IndividualPlanResults: React.FC = () => {
           <div style={{ fontSize: 9, fontWeight: 600, color: '#f59e0b', marginTop: 6, marginBottom: 4 }}>
             📋 Основные принципы:
           </div>
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
             {cheatMealPlan.principles.map((p: string, i: number) => (
               <div key={i}>{p}</div>
             ))}
           </div>
           <div
             style={{
-              fontSize: 8,
+              fontSize: 9,
               color: '#f59e0b',
               marginTop: 4,
               padding: '4px 8px',
@@ -6652,7 +6652,7 @@ export const IndividualPlanResults: React.FC = () => {
           </div>
           <div
             style={{
-              fontSize: 8,
+              fontSize: 9,
               color: 'rgba(255,255,255,0.85)',
               marginTop: 4,
               padding: '4px 8px',
@@ -6685,7 +6685,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Белки</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Белки</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#3b82f6' }}>{carbloadPlan.bju.p}г</div>
             </div>
             <div
@@ -6697,7 +6697,7 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Жиры</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Жиры</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b' }}>{carbloadPlan.bju.f}г</div>
             </div>
             <div
@@ -6709,11 +6709,11 @@ export const IndividualPlanResults: React.FC = () => {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>Углеводы</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>Углеводы</div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#f97316' }}>{carbloadPlan.bju.c}г</div>
             </div>
           </div>
-          <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)', marginBottom: 6, textAlign: 'center' }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 6, textAlign: 'center' }}>
             ~{carbloadPlan.bju.kcal} ккал всего
           </div>
           {(Array.isArray(carbloadPlan.foods) ? carbloadPlan.foods : []).map((f: any, i: number) => (
@@ -6741,14 +6741,14 @@ export const IndividualPlanResults: React.FC = () => {
           <div style={{ fontSize: 9, fontWeight: 600, color: '#f97316', marginTop: 6, marginBottom: 4 }}>
             📋 Основные принципы:
           </div>
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
             {carbloadPlan.principles.map((p: string, i: number) => (
               <div key={i}>{p}</div>
             ))}
           </div>
           <div
             style={{
-              fontSize: 8,
+              fontSize: 9,
               color: '#f97316',
               marginTop: 4,
               padding: '4px 8px',
@@ -6808,7 +6808,7 @@ export const IndividualPlanResults: React.FC = () => {
                   ✕
                 </span>
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', marginBottom: 6 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 6 }}>
                 {specialMealGoal === 'pre_workout'
                   ? '🏋️ Предтренировочный приём'
                   : specialMealGoal === 'post_workout'
@@ -6847,7 +6847,7 @@ export const IndividualPlanResults: React.FC = () => {
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>🥩 Белок</div>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>🥩 Белок</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>{p}г</div>
                 </div>
                 <div
@@ -6859,7 +6859,7 @@ export const IndividualPlanResults: React.FC = () => {
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>🧈 Жиры</div>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>🧈 Жиры</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>{f}г</div>
                 </div>
                 <div
@@ -6871,7 +6871,7 @@ export const IndividualPlanResults: React.FC = () => {
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>🍚 Углеводы</div>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>🍚 Углеводы</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>{c}г</div>
                 </div>
                 <div
@@ -6883,7 +6883,7 @@ export const IndividualPlanResults: React.FC = () => {
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>🔥 Ккал</div>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>🔥 Ккал</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#f97316' }}>{kcal}</div>
                 </div>
               </div>
@@ -6896,7 +6896,7 @@ export const IndividualPlanResults: React.FC = () => {
                     border: '1px solid rgba(249,115,22,0.1)',
                   }}
                 >
-                  <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.8)', marginBottom: 4 }}>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)', marginBottom: 4 }}>
                     🍽️ Рекомендуемые продукты:
                   </div>
                   {suggested.map((s) => (
@@ -6905,7 +6905,7 @@ export const IndividualPlanResults: React.FC = () => {
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        fontSize: 8,
+                        fontSize: 9,
                         color: 'rgba(255,255,255,0.7)',
                         padding: '2px 0',
                       }}
@@ -6947,11 +6947,11 @@ export const IndividualPlanResults: React.FC = () => {
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: 7, color: '#22c55e', fontWeight: 600 }}>ВУ (тренировка)</div>
+                <div style={{ fontSize: 9, color: '#22c55e', fontWeight: 600 }}>ВУ (тренировка)</div>
                 <div style={{ fontSize: 14, fontWeight: 900, color: '#22c55e' }}>{butchPlan.highCarb}</div>
-                <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>г углеводов</div>
-                <div style={{ fontSize: 7, color: '#3b82f6', marginTop: 2 }}>↑ белок {butchPlan.protein}г</div>
-                <div style={{ fontSize: 7, color: '#f59e0b' }}>↓ жиры {butchPlan.fatHigh}г</div>
+                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>г углеводов</div>
+                <div style={{ fontSize: 9, color: '#3b82f6', marginTop: 2 }}>↑ белок {butchPlan.protein}г</div>
+                <div style={{ fontSize: 9, color: '#f59e0b' }}>↓ жиры {butchPlan.fatHigh}г</div>
               </div>
               <div
                 style={{
@@ -6963,27 +6963,27 @@ export const IndividualPlanResults: React.FC = () => {
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: 7, color: '#ef4444', fontWeight: 600 }}>НУ (отдых)</div>
+                <div style={{ fontSize: 9, color: '#ef4444', fontWeight: 600 }}>НУ (отдых)</div>
                 <div style={{ fontSize: 14, fontWeight: 900, color: '#ef4444' }}>{butchPlan.lowCarb}</div>
-                <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.85)' }}>г углеводов</div>
-                <div style={{ fontSize: 7, color: '#3b82f6', marginTop: 2 }}>↑ белок {butchPlan.protein}г</div>
-                <div style={{ fontSize: 7, color: '#f59e0b' }}>↑ жиры {butchPlan.fatLow}г</div>
+                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>г углеводов</div>
+                <div style={{ fontSize: 9, color: '#3b82f6', marginTop: 2 }}>↑ белок {butchPlan.protein}г</div>
+                <div style={{ fontSize: 9, color: '#f59e0b' }}>↑ жиры {butchPlan.fatLow}г</div>
               </div>
             </div>
-            <div style={{ fontSize: 8, color: '#22c55e', textAlign: 'center', marginBottom: 4 }}>
+            <div style={{ fontSize: 9, color: '#22c55e', textAlign: 'center', marginBottom: 4 }}>
               ВУ: {butchPlan.bjuHigh.kcal} ккал · НУ: {butchPlan.bjuLow.kcal} ккал
             </div>
             <div style={{ fontSize: 9, fontWeight: 600, color: '#3b82f6', marginTop: 6, marginBottom: 4 }}>
               📋 Основные принципы:
             </div>
-            <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5, marginBottom: 4 }}>
               {butchPlan.principles.map((p: string, i: number) => (
                 <div key={i}>{p}</div>
               ))}
             </div>
             <div
               style={{
-                fontSize: 8,
+                fontSize: 9,
                 color: 'rgba(255,255,255,0.85)',
                 marginTop: 4,
                 padding: '4px 8px',
@@ -7318,7 +7318,7 @@ export const IndividualPlanResults: React.FC = () => {
       {mealPrepPlan && (
         <GlassCard title="План готовки" icon="👨‍🍳" color="#06b6d4" style={{ border: '1px solid rgba(6,182,212,0.15)' }}>
           {(mealPrepPlan as any)._stale && (
-            <div style={{ fontSize: 8, color: '#fbbf24', marginBottom: 6 }}>
+            <div style={{ fontSize: 9, color: '#fbbf24', marginBottom: 6 }}>
               ↻ План изменился — готовка устарела, нажмите «🍳 Готовка» для пересборки
             </div>
           )}
@@ -7347,7 +7347,7 @@ export const IndividualPlanResults: React.FC = () => {
                 <span
                   key={bi}
                   style={{
-                    fontSize: 8.5,
+                    fontSize: 9,
                     padding: '2px 6px',
                     borderRadius: 6,
                     background: 'rgba(6,182,212,0.08)',
@@ -7375,7 +7375,7 @@ export const IndividualPlanResults: React.FC = () => {
                 <span style={{ fontSize: 10, fontWeight: 700, color: '#06b6d4' }}>
                   Шаг {st.step}: {st.action}
                 </span>
-                <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)' }}>{st.duration} мин</span>
+                <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>{st.duration} мин</span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
                 {st.items.map((item: string, j: number) => (
@@ -7384,7 +7384,7 @@ export const IndividualPlanResults: React.FC = () => {
                     style={{
                       padding: '2px 6px',
                       borderRadius: 4,
-                      fontSize: 8,
+                      fontSize: 9,
                       background: 'rgba(6,182,212,0.06)',
                       border: '1px solid rgba(6,182,212,0.1)',
                       color: 'rgba(255,255,255,0.85)',
@@ -7447,7 +7447,7 @@ export const IndividualPlanResults: React.FC = () => {
                     <span
                       aria-label="Активный план"
                       style={{
-                        fontSize: 8,
+                        fontSize: 9,
                         fontWeight: 800,
                         color: '#00e68a',
                         padding: '2px 7px',
@@ -7461,7 +7461,7 @@ export const IndividualPlanResults: React.FC = () => {
                     </span>
                   )}
                   <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginLeft: 'auto' }}>
-                    <span style={{ fontSize: 8, color: '#00e68a', fontWeight: 600 }}>
+                    <span style={{ fontSize: 9, color: '#00e68a', fontWeight: 600 }}>
                       {p.dayPlan ? `${Math.round(p.dayPlan.totals?.kcal || 0)} ккал` : ''}
                     </span>
                     <button
@@ -7544,7 +7544,7 @@ export const IndividualPlanResults: React.FC = () => {
                     style={{
                       padding: '6px 10px 8px',
                       borderTop: '1px solid rgba(255,255,255,0.04)',
-                      fontSize: 8,
+                      fontSize: 9,
                       color: 'rgba(255,255,255,0.85)',
                     }}
                   >
@@ -7643,7 +7643,7 @@ export const IndividualPlanResults: React.FC = () => {
               <div style={{ fontSize: 9, fontWeight: 700, color: '#fff', overflowWrap: 'anywhere' }}>
                 {p.name || p.date}
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
                 {p.date}
                 {p.dayPlan ? ` · ${Math.round(p.dayPlan.totals?.kcal || 0)} ккал` : ''}
               </div>
@@ -7730,7 +7730,7 @@ export const IndividualPlanResults: React.FC = () => {
                     Слот {slot}: {snap ? snap.name : 'пусто'}
                   </div>
                   {snap && (
-                    <div style={{ fontSize: 8, color: '#fff' }}>
+                    <div style={{ fontSize: 9, color: '#fff' }}>
                       {Math.round(snap.totals.kcal)} ккал · {Math.round(snap.totals.p)}Б · {Math.round(snap.totals.f)}Ж
                       · {Math.round(snap.totals.c)}У
                     </div>
@@ -7899,12 +7899,12 @@ export const IndividualPlanResults: React.FC = () => {
                     Заметки движка: +{abDiff.notesAdded.length} / −{abDiff.notesRemoved.length}
                   </summary>
                   {abDiff.notesAdded.map((n, i) => (
-                    <div key={'na' + i} style={{ fontSize: 8, color: '#fff', marginTop: 2 }}>
+                    <div key={'na' + i} style={{ fontSize: 9, color: '#fff', marginTop: 2 }}>
                       + {n}
                     </div>
                   ))}
                   {abDiff.notesRemoved.map((n, i) => (
-                    <div key={'nr' + i} style={{ fontSize: 8, color: '#fff', marginTop: 2 }}>
+                    <div key={'nr' + i} style={{ fontSize: 9, color: '#fff', marginTop: 2 }}>
                       − {n}
                     </div>
                   ))}
@@ -8384,7 +8384,7 @@ export const IndividualPlanResults: React.FC = () => {
                               {grade}
                             </div>
                             <span style={{ fontSize: 11, fontWeight: 800, color }}>{sc.compositeScore.toFixed(1)}</span>
-                            <span style={{ fontSize: 6, color, opacity: 0.6 }}>{sc.label}</span>
+                            <span style={{ fontSize: 9, color, opacity: 0.6 }}>{sc.label}</span>
                           </div>
                         </div>
                         {/* Full macros grid */}
@@ -8403,7 +8403,7 @@ export const IndividualPlanResults: React.FC = () => {
                               key={label}
                               style={{ padding: '3px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.02)' }}
                             >
-                              <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.8)' }}>
+                              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)' }}>
                                 {icon} {label}
                               </div>
                               <div style={{ fontSize: 9, fontWeight: 700, color: c }}>{val}</div>
@@ -8423,7 +8423,7 @@ export const IndividualPlanResults: React.FC = () => {
                               display: 'flex',
                               gap: 6,
                               marginTop: 1,
-                              fontSize: 6,
+                              fontSize: 9,
                               color: 'rgba(255,255,255,0.8)',
                             }}
                           >
@@ -8525,7 +8525,7 @@ export const IndividualPlanResults: React.FC = () => {
                                   display: 'flex',
                                   alignItems: 'center',
                                   justifyContent: 'center',
-                                  fontSize: 6,
+                                  fontSize: 9,
                                   fontWeight: 800,
                                   border: `1.5px solid ${p.score >= 7 ? '#22c55e' : p.score >= 4 ? '#f59e0b' : '#ef4444'}`,
                                   color: p.score >= 7 ? '#22c55e' : p.score >= 4 ? '#f59e0b' : '#ef4444',
@@ -8549,7 +8549,7 @@ export const IndividualPlanResults: React.FC = () => {
                                 key={m.key}
                                 style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 1 }}
                               >
-                                <span style={{ fontSize: 6, color: 'rgba(255,255,255,0.8)', minWidth: 20 }}>
+                                <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)', minWidth: 20 }}>
                                   {m.name}
                                 </span>
                                 <div
@@ -8572,7 +8572,7 @@ export const IndividualPlanResults: React.FC = () => {
                                 </div>
                                 <span
                                   style={{
-                                    fontSize: 6,
+                                    fontSize: 9,
                                     color: 'rgba(255,255,255,0.8)',
                                     minWidth: 20,
                                     textAlign: 'right',
@@ -8583,7 +8583,7 @@ export const IndividualPlanResults: React.FC = () => {
                               </div>
                             ))}
                             {(sc as any).microCoverage.length > 8 && (
-                              <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.2)', marginTop: 1 }}>
+                              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)', marginTop: 1 }}>
                                 + ещё {Math.min(8, (sc as any).microCoverage.length - 8)}
                               </div>
                             )}
@@ -8946,7 +8946,7 @@ export const IndividualPlanResults: React.FC = () => {
                                 <span
                                   key={def}
                                   style={{
-                                    fontSize: 6,
+                                    fontSize: 9,
                                     padding: '1px 5px',
                                     borderRadius: 3,
                                     background: isCritical ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.08)',

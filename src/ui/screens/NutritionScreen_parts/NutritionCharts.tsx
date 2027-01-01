@@ -1034,7 +1034,7 @@ export const NutritionCharts: React.FC<{
                 >
                   <div
                     style={{
-                      fontSize: 8,
+                      fontSize: 9,
                       color: 'rgba(255,255,255,0.55)',
                       fontWeight: 700,
                       letterSpacing: 0.5,
@@ -1047,7 +1047,7 @@ export const NutritionCharts: React.FC<{
                     {s.v}
                     <span style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.45)' }}>г</span>
                   </div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
                     {s.pct}% • цель {s.target}г
                   </div>
                   <div
@@ -1309,7 +1309,7 @@ export const NutritionCharts: React.FC<{
                     >
                       <div
                         style={{
-                          fontSize: 8,
+                          fontSize: 9,
                           color: 'rgba(255,255,255,0.6)',
                           marginBottom: 4,
                           fontWeight: 600,
@@ -1578,7 +1578,7 @@ export const NutritionCharts: React.FC<{
                 >
                   <span>{d}</span>
                   {hasData && (
-                    <span style={{ fontSize: 7, fontWeight: 700, marginTop: 1, opacity: 0.9 }}>
+                    <span style={{ fontSize: 9, fontWeight: 700, marginTop: 1, opacity: 0.9 }}>
                       {Math.round(kcal / 100) / 10}k
                     </span>
                   )}
@@ -1618,7 +1618,7 @@ export const NutritionCharts: React.FC<{
             border: '1px solid rgba(255,255,255,0.03)',
           }}
         >
-          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 8, color: 'rgba(255,255,255,0.6)' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
             <span
               style={{
                 width: 10,
@@ -1630,7 +1630,7 @@ export const NutritionCharts: React.FC<{
             />{' '}
             В цели ±15%
           </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 8, color: 'rgba(255,255,255,0.6)' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
             <span
               style={{
                 width: 10,
@@ -1642,7 +1642,7 @@ export const NutritionCharts: React.FC<{
             />{' '}
             50-85%
           </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 8, color: 'rgba(255,255,255,0.6)' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
             <span
               style={{
                 width: 10,
@@ -1654,7 +1654,7 @@ export const NutritionCharts: React.FC<{
             />{' '}
             Перебор
           </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 8, color: 'rgba(255,255,255,0.6)' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
             <span
               style={{
                 width: 10,
@@ -1667,7 +1667,7 @@ export const NutritionCharts: React.FC<{
             Сегодня
           </span>
         </div>
-        <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', textAlign: 'center', marginTop: 6 }}>
+        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', textAlign: 'center', marginTop: 6 }}>
           2.5k в клетке = 2500 ккал • зелёный = в цели, жёлтый = недобор, красный = перебор
         </div>
       </div>

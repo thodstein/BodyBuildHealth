@@ -1642,7 +1642,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                         ].map((x, xi) => (
                           <div key={xi}>
                             <label
-                              style={{ fontSize: 8, color: 'rgba(255,255,255,0.6)', marginBottom: 1, display: 'block' }}
+                              style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginBottom: 1, display: 'block' }}
                             >
                               {x.l}
                             </label>
@@ -2432,7 +2432,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   <span>🥗 База продуктов</span>
                   <span
                     style={{
-                      fontSize: 8,
+                      fontSize: 9,
                       padding: '2px 6px',
                       borderRadius: 999,
                       background: 'rgba(0,230,138,0.12)',
@@ -2969,7 +2969,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   {internetUnique.length > 0 && (
                     <span
                       style={{
-                        fontSize: 8,
+                        fontSize: 9,
                         padding: '2px 6px',
                         borderRadius: 999,
                         background: 'rgba(59,130,246,0.12)',

@@ -32,7 +32,7 @@ export const RecipeComponentsList: React.FC<RecipeComponentsListProps> = ({
         <span style={{ fontSize: compact ? 9 : 10, fontWeight: 800, color: '#fbbf24', letterSpacing: 0.2 }}>
           🍲 {title}
         </span>
-        <span style={{ marginLeft: 'auto', fontSize: 8, fontWeight: 700, color: 'rgba(255,255,255,0.45)' }}>
+        <span style={{ marginLeft: 'auto', fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.45)' }}>
           {list.length} прод.
         </span>
       </div>

@@ -8719,8 +8719,8 @@ html.app-native .train-timers {
   --chart-7: #1d4ed8;
   --chart-8: #be185d;
   --chart-9: #8a5a00;
-  --chart-10: #c2410c;
-  --chart-11: #0e7490;
+  --chart-10: #9a3412;
+  --chart-11: #155e75;
   --chart-12: #6d28d9;
   /* Тепловая карта проведения: 0 — нет тренировки, 4 — максимум */
   --heat-0: #f1eee8;
@@ -12577,4 +12577,926 @@ html.app-native[data-apk-theme='light'] .hub-diary [style*='1px solid rgba(255, 
   .nutrition-hero .nutrition-hero-card {
     transition: none;
   }
+}
+
+/*
+ * 127.22. Волна 20 / UI-W4b–W4c: «Питание» — тема/контраст для легаси-инлайн-цветов
+ * (дневник, план, кухня/каталог, анализ). Селекторы по сериализованному style-атрибуту
+ * с границей свойства (^='color: …' или '; color: …') — не задевают border-color/background.
+ * 1) Насыщенные текстовые литералы → токены v2 без привязки к теме (--ink, --accent, --warn,
+ *    --danger, --ok, --info, --chart-N): токены темозависимы и дают AA в dark/light/amoled.
+ * 2) Чёрное семейство (color: #000/rgba(0,0,0,a)) — только light → --ink/--ink-dim/--ink-faint.
+ * 3) Контейнеры с акцентной заливкой (--accent-gradient / solid #00e68a): потомки получают
+ *    --accent-contrast (dark — тёмный на лайме, light — белый на --accent).
+ * 4) Твёрдые цветные заливки в light → семантические токены + --accent-contrast потомкам.
+ * 5) «Еда голосом» (.nd-voice-cta) — легаси-градиент с белым текстом → светлая поверхность light.
+ */
+.nutrition-screen [style^='color: rgb(255, 255, 255)'],
+.nutrition-screen [style*='; color: rgb(255, 255, 255)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(255, 255, 255)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(255, 255, 255)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgb(0, 230, 138)'],
+.nutrition-screen [style*='; color: rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(0, 230, 138)'] {
+  color: var(--accent) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.85)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.85)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.85)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.85)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgb(245, 158, 11)'],
+.nutrition-screen [style*='; color: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(245, 158, 11)'] {
+  color: var(--warn) !important;
+}
+
+.nutrition-screen [style^='color: rgb(239, 68, 68)'],
+.nutrition-screen [style*='; color: rgb(239, 68, 68)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(239, 68, 68)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(239, 68, 68)'] {
+  color: var(--danger) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.7)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.7)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.7)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.7)'] {
+  color: var(--ink-dim) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.6)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.6)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.6)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.6)'] {
+  color: var(--ink-dim) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.75)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.75)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.75)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.75)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgb(96, 165, 250)'],
+.nutrition-screen [style*='; color: rgb(96, 165, 250)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(96, 165, 250)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(96, 165, 250)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.5)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.5)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.5)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.5)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.55)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.55)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.55)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.55)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.8)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.8)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgb(34, 197, 94)'],
+.nutrition-screen [style*='; color: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(34, 197, 94)'] {
+  color: var(--ok) !important;
+}
+
+.nutrition-screen [style^='color: rgb(249, 115, 22)'],
+.nutrition-screen [style*='; color: rgb(249, 115, 22)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(249, 115, 22)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(249, 115, 22)'] {
+  color: var(--chart-10) !important;
+}
+
+.nutrition-screen [style^='color: rgb(167, 139, 250)'],
+.nutrition-screen [style*='; color: rgb(167, 139, 250)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(167, 139, 250)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(167, 139, 250)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.45)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.45)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.45)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.45)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgb(251, 191, 36)'],
+.nutrition-screen [style*='; color: rgb(251, 191, 36)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(251, 191, 36)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(251, 191, 36)'] {
+  color: var(--warn) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.65)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.65)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.65)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.65)'] {
+  color: var(--ink-dim) !important;
+}
+
+.nutrition-screen [style^='color: rgb(59, 130, 246)'],
+.nutrition-screen [style*='; color: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(59, 130, 246)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgb(139, 92, 246)'],
+.nutrition-screen [style*='; color: rgb(139, 92, 246)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(139, 92, 246)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(139, 92, 246)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgb(6, 182, 212)'],
+.nutrition-screen [style*='; color: rgb(6, 182, 212)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(6, 182, 212)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(6, 182, 212)'] {
+  color: var(--chart-11) !important;
+}
+
+.nutrition-screen [style^='color: rgb(196, 181, 253)'],
+.nutrition-screen [style*='; color: rgb(196, 181, 253)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(196, 181, 253)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(196, 181, 253)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.4)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.4)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.4)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.4)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgb(147, 197, 253)'],
+.nutrition-screen [style*='; color: rgb(147, 197, 253)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(147, 197, 253)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(147, 197, 253)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.35)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.35)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.35)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.35)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.9)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.9)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.9)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.9)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgb(251, 146, 60)'],
+.nutrition-screen [style*='; color: rgb(251, 146, 60)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(251, 146, 60)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(251, 146, 60)'] {
+  color: var(--chart-10) !important;
+}
+
+.nutrition-screen [style^='color: rgb(168, 85, 247)'],
+.nutrition-screen [style*='; color: rgb(168, 85, 247)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(168, 85, 247)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(168, 85, 247)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgb(248, 113, 113)'],
+.nutrition-screen [style*='; color: rgb(248, 113, 113)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(248, 113, 113)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(248, 113, 113)'] {
+  color: var(--danger) !important;
+}
+
+.nutrition-screen [style^='color: rgb(252, 165, 165)'],
+.nutrition-screen [style*='; color: rgb(252, 165, 165)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(252, 165, 165)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(252, 165, 165)'] {
+  color: var(--danger) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.72)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.72)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.72)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.72)'] {
+  color: var(--ink-dim) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.78)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.78)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.78)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.78)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.3)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.3)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.3)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.3)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgb(134, 239, 172)'],
+.nutrition-screen [style*='; color: rgb(134, 239, 172)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(134, 239, 172)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(134, 239, 172)'] {
+  color: var(--ok) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.42)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.42)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.42)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.42)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.68)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.68)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.68)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.68)'] {
+  color: var(--ink-dim) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.25)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.25)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.25)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.25)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.82)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.82)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.82)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.82)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.2)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.2)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.2)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.2)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.88)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.88)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.88)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.88)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgb(244, 114, 182)'],
+.nutrition-screen [style*='; color: rgb(244, 114, 182)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(244, 114, 182)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(244, 114, 182)'] {
+  color: var(--chart-8) !important;
+}
+
+.nutrition-screen [style^='color: rgb(99, 102, 241)'],
+.nutrition-screen [style*='; color: rgb(99, 102, 241)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(99, 102, 241)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(99, 102, 241)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgb(236, 72, 153)'],
+.nutrition-screen [style*='; color: rgb(236, 72, 153)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(236, 72, 153)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(236, 72, 153)'] {
+  color: var(--chart-8) !important;
+}
+
+.nutrition-screen [style^='color: rgb(74, 222, 128)'],
+.nutrition-screen [style*='; color: rgb(74, 222, 128)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(74, 222, 128)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(74, 222, 128)'] {
+  color: var(--ok) !important;
+}
+
+.nutrition-screen [style^='color: rgb(192, 132, 252)'],
+.nutrition-screen [style*='; color: rgb(192, 132, 252)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(192, 132, 252)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(192, 132, 252)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.62)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.62)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.62)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.62)'] {
+  color: var(--ink-dim) !important;
+}
+
+.nutrition-screen [style^='color: rgba(96, 165, 250, 0.85)'],
+.nutrition-screen [style*='; color: rgba(96, 165, 250, 0.85)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(96, 165, 250, 0.85)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(96, 165, 250, 0.85)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgba(251, 191, 36, 0.9)'],
+.nutrition-screen [style*='; color: rgba(251, 191, 36, 0.9)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(251, 191, 36, 0.9)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(251, 191, 36, 0.9)'] {
+  color: var(--warn) !important;
+}
+
+.nutrition-screen [style^='color: rgb(94, 234, 212)'],
+.nutrition-screen [style*='; color: rgb(94, 234, 212)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(94, 234, 212)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(94, 234, 212)'] {
+  color: var(--chart-11) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.48)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.48)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.48)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.48)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgb(253, 186, 116)'],
+.nutrition-screen [style*='; color: rgb(253, 186, 116)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(253, 186, 116)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(253, 186, 116)'] {
+  color: var(--chart-10) !important;
+}
+
+.nutrition-screen [style^='color: rgb(56, 189, 248)'],
+.nutrition-screen [style*='; color: rgb(56, 189, 248)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(56, 189, 248)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(56, 189, 248)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.32)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.32)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.32)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.32)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgb(16, 185, 129)'],
+.nutrition-screen [style*='; color: rgb(16, 185, 129)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(16, 185, 129)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(16, 185, 129)'] {
+  color: var(--ok) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.14)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.14)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.14)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.14)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgb(233, 213, 255)'],
+.nutrition-screen [style*='; color: rgb(233, 213, 255)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(233, 213, 255)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(233, 213, 255)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgb(228, 228, 231)'],
+.nutrition-screen [style*='; color: rgb(228, 228, 231)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(228, 228, 231)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(228, 228, 231)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgb(254, 202, 202)'],
+.nutrition-screen [style*='; color: rgb(254, 202, 202)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(254, 202, 202)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(254, 202, 202)'] {
+  color: var(--danger) !important;
+}
+
+.nutrition-screen [style^='color: rgba(147, 197, 253, 0.9)'],
+.nutrition-screen [style*='; color: rgba(147, 197, 253, 0.9)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(147, 197, 253, 0.9)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(147, 197, 253, 0.9)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgba(0, 230, 138, 0.85)'],
+.nutrition-screen [style*='; color: rgba(0, 230, 138, 0.85)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(0, 230, 138, 0.85)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(0, 230, 138, 0.85)'] {
+  color: var(--accent) !important;
+}
+
+.nutrition-screen [style^='color: rgb(163, 230, 53)'],
+.nutrition-screen [style*='; color: rgb(163, 230, 53)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(163, 230, 53)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(163, 230, 53)'] {
+  color: var(--ok) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.76)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.76)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.76)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.76)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgb(216, 180, 254)'],
+.nutrition-screen [style*='; color: rgb(216, 180, 254)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(216, 180, 254)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(216, 180, 254)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgba(167, 139, 250, 0.5)'],
+.nutrition-screen [style*='; color: rgba(167, 139, 250, 0.5)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(167, 139, 250, 0.5)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(167, 139, 250, 0.5)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgba(0, 230, 138, 0.75)'],
+.nutrition-screen [style*='; color: rgba(0, 230, 138, 0.75)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(0, 230, 138, 0.75)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(0, 230, 138, 0.75)'] {
+  color: var(--accent) !important;
+}
+
+.nutrition-screen [style^='color: rgba(6, 182, 212, 0.6)'],
+.nutrition-screen [style*='; color: rgba(6, 182, 212, 0.6)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(6, 182, 212, 0.6)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(6, 182, 212, 0.6)'] {
+  color: var(--chart-11) !important;
+}
+
+.nutrition-screen [style^='color: rgb(165, 243, 252)'],
+.nutrition-screen [style*='; color: rgb(165, 243, 252)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(165, 243, 252)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(165, 243, 252)'] {
+  color: var(--chart-11) !important;
+}
+
+.nutrition-screen [style^='color: rgb(203, 213, 225)'],
+.nutrition-screen [style*='; color: rgb(203, 213, 225)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(203, 213, 225)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(203, 213, 225)'] {
+  color: var(--ink) !important;
+}
+
+.nutrition-screen [style^='color: rgb(34, 211, 238)'],
+.nutrition-screen [style*='; color: rgb(34, 211, 238)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(34, 211, 238)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(34, 211, 238)'] {
+  color: var(--chart-11) !important;
+}
+
+.nutrition-screen [style^='color: rgba(59, 130, 246, 0.5)'],
+.nutrition-screen [style*='; color: rgba(59, 130, 246, 0.5)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(59, 130, 246, 0.5)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(59, 130, 246, 0.5)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgba(96, 165, 250, 0.75)'],
+.nutrition-screen [style*='; color: rgba(96, 165, 250, 0.75)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(96, 165, 250, 0.75)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(96, 165, 250, 0.75)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgb(110, 231, 183)'],
+.nutrition-screen [style*='; color: rgb(110, 231, 183)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(110, 231, 183)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(110, 231, 183)'] {
+  color: var(--ok) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.38)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.38)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.38)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.38)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgb(129, 140, 248)'],
+.nutrition-screen [style*='; color: rgb(129, 140, 248)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(129, 140, 248)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(129, 140, 248)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgb(148, 163, 184)'],
+.nutrition-screen [style*='; color: rgb(148, 163, 184)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(148, 163, 184)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(148, 163, 184)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgb(253, 230, 138)'],
+.nutrition-screen [style*='; color: rgb(253, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(253, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(253, 230, 138)'] {
+  color: var(--warn) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.04)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.04)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.04)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.04)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgba(244, 114, 182, 0.8)'],
+.nutrition-screen [style*='; color: rgba(244, 114, 182, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(244, 114, 182, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(244, 114, 182, 0.8)'] {
+  color: var(--chart-8) !important;
+}
+
+.nutrition-screen [style^='color: rgba(255, 255, 255, 0.03)'],
+.nutrition-screen [style*='; color: rgba(255, 255, 255, 0.03)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(255, 255, 255, 0.03)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(255, 255, 255, 0.03)'] {
+  color: var(--ink-faint) !important;
+}
+
+.nutrition-screen [style^='color: rgb(252, 211, 77)'],
+.nutrition-screen [style*='; color: rgb(252, 211, 77)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(252, 211, 77)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(252, 211, 77)'] {
+  color: var(--warn) !important;
+}
+
+.nutrition-screen [style^='color: rgba(96, 165, 250, 0.8)'],
+.nutrition-screen [style*='; color: rgba(96, 165, 250, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(96, 165, 250, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(96, 165, 250, 0.8)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgba(0, 230, 138, 0.8)'],
+.nutrition-screen [style*='; color: rgba(0, 230, 138, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(0, 230, 138, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(0, 230, 138, 0.8)'] {
+  color: var(--accent) !important;
+}
+
+.nutrition-screen [style^='color: rgba(245, 158, 11, 0.667)'],
+.nutrition-screen [style*='; color: rgba(245, 158, 11, 0.667)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(245, 158, 11, 0.667)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(245, 158, 11, 0.667)'] {
+  color: var(--warn) !important;
+}
+
+.nutrition-screen [style^='color: rgba(139, 92, 246, 0.667)'],
+.nutrition-screen [style*='; color: rgba(139, 92, 246, 0.667)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(139, 92, 246, 0.667)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(139, 92, 246, 0.667)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgba(96, 165, 250, 0.69)'],
+.nutrition-screen [style*='; color: rgba(96, 165, 250, 0.69)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(96, 165, 250, 0.69)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(96, 165, 250, 0.69)'] {
+  color: var(--info) !important;
+}
+
+.nutrition-screen [style^='color: rgba(16, 185, 129, 0.8)'],
+.nutrition-screen [style*='; color: rgba(16, 185, 129, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(16, 185, 129, 0.8)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(16, 185, 129, 0.8)'] {
+  color: var(--ok) !important;
+}
+
+.nutrition-screen [style^='color: rgb(165, 180, 252)'],
+.nutrition-screen [style*='; color: rgb(165, 180, 252)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(165, 180, 252)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(165, 180, 252)'] {
+  color: var(--chart-4) !important;
+}
+
+.nutrition-screen [style^='color: rgb(194, 65, 12)'],
+.nutrition-screen [style*='; color: rgb(194, 65, 12)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(194, 65, 12)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(194, 65, 12)'] {
+  color: var(--chart-10) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(34, 197, 94)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(34, 197, 94)'] {
+  background: var(--ok) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(245, 158, 11)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(245, 158, 11)'] {
+  background: var(--warn) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(59, 130, 246)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(59, 130, 246)'] {
+  background: var(--info) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'] {
+  background: var(--accent) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(255, 255, 255)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(255, 255, 255)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(255, 255, 255)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(255, 255, 255)'] {
+  background: var(--surface-1) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(20, 20, 23)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(20, 20, 23)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(20, 20, 23)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(20, 20, 23)'] {
+  background: var(--surface-1) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(96, 165, 250)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(96, 165, 250)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(96, 165, 250)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(96, 165, 250)'] {
+  background: var(--info) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(249, 115, 22)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(249, 115, 22)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(249, 115, 22)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(249, 115, 22)'] {
+  background: var(--chart-10) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(36, 36, 40)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(36, 36, 40)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(36, 36, 40)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(36, 36, 40)'] {
+  background: var(--surface-1) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(239, 68, 68)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(239, 68, 68)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(239, 68, 68)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(239, 68, 68)'] {
+  background: var(--danger) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(251, 191, 36)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(251, 191, 36)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(251, 191, 36)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(251, 191, 36)'] {
+  background: var(--warn) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(6, 182, 212)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(6, 182, 212)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(6, 182, 212)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(6, 182, 212)'] {
+  background: var(--chart-11) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(28, 28, 30)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(28, 28, 30)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(28, 28, 30)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(28, 28, 30)'] {
+  background: var(--surface-1) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='color: rgb(0, 0, 0)'],
+html[data-theme='light'] .nutrition-screen [style*='; color: rgb(0, 0, 0)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(0, 0, 0)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(0, 0, 0)'] {
+  color: var(--ink) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='color: rgb(10, 10, 10)'],
+html[data-theme='light'] .nutrition-screen [style*='; color: rgb(10, 10, 10)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(10, 10, 10)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(10, 10, 10)'] {
+  color: var(--ink) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='color: rgb(26, 26, 26)'],
+html[data-theme='light'] .nutrition-screen [style*='; color: rgb(26, 26, 26)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgb(26, 26, 26)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgb(26, 26, 26)'] {
+  color: var(--ink) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='color: rgba(0, 0, 0, 0.55)'],
+html[data-theme='light'] .nutrition-screen [style*='; color: rgba(0, 0, 0, 0.55)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(0, 0, 0, 0.55)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(0, 0, 0, 0.55)'] {
+  color: var(--ink-faint) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='color: rgba(0, 0, 0, 0.75)'],
+html[data-theme='light'] .nutrition-screen [style*='; color: rgba(0, 0, 0, 0.75)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='color: rgba(0, 0, 0, 0.75)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; color: rgba(0, 0, 0, 0.75)'] {
+  color: var(--ink-dim) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: var(--accent-gradient'],
+html[data-theme='light'] .nutrition-screen [style^='background: var(--accent-gradient'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: var(--accent-gradient'],
+html[data-theme='light'] .nutrition-screen [style*='; background: var(--accent-gradient'] *,
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: var(--accent-gradient'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: var(--accent-gradient'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: var(--accent-gradient'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: var(--accent-gradient'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'] *,
+html:not([data-theme='light']):not([data-apk-theme='light'])
+  .nutrition-screen
+  [style^='background: var(--accent-gradient'],
+html:not([data-theme='light']):not([data-apk-theme='light'])
+  .nutrition-screen
+  [style^='background: var(--accent-gradient']
+  *,
+html:not([data-theme='light']):not([data-apk-theme='light'])
+  .nutrition-screen
+  [style*='; background: var(--accent-gradient'],
+html:not([data-theme='light']):not([data-apk-theme='light'])
+  .nutrition-screen
+  [style*='; background: var(--accent-gradient']
+  *,
+html:not([data-theme='light']):not([data-apk-theme='light']) .nutrition-screen [style^='background: rgb(0, 230, 138)'],
+html:not([data-theme='light']):not([data-apk-theme='light'])
+  .nutrition-screen
+  [style^='background: rgb(0, 230, 138)']
+  *,
+html:not([data-theme='light']):not([data-apk-theme='light'])
+  .nutrition-screen
+  [style*='; background: rgb(0, 230, 138)'],
+html:not([data-theme='light']):not([data-apk-theme='light'])
+  .nutrition-screen
+  [style*='; background: rgb(0, 230, 138)']
+  * {
+  color: var(--accent-contrast) !important;
+}
+
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(34, 197, 94)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(34, 197, 94)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(34, 197, 94)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(34, 197, 94)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(34, 197, 94)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(34, 197, 94)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(34, 197, 94)'] *,
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(245, 158, 11)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(245, 158, 11)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(245, 158, 11)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(245, 158, 11)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(245, 158, 11)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(245, 158, 11)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(245, 158, 11)'] *,
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(59, 130, 246)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(59, 130, 246)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(59, 130, 246)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(59, 130, 246)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(59, 130, 246)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(59, 130, 246)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(59, 130, 246)'] *,
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(0, 230, 138)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(0, 230, 138)'] *,
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(96, 165, 250)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(96, 165, 250)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(96, 165, 250)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(96, 165, 250)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(96, 165, 250)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(96, 165, 250)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(96, 165, 250)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(96, 165, 250)'] *,
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(249, 115, 22)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(249, 115, 22)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(249, 115, 22)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(249, 115, 22)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(249, 115, 22)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(249, 115, 22)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(249, 115, 22)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(249, 115, 22)'] *,
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(239, 68, 68)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(239, 68, 68)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(239, 68, 68)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(239, 68, 68)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(239, 68, 68)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(239, 68, 68)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(239, 68, 68)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(239, 68, 68)'] *,
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(251, 191, 36)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(251, 191, 36)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(251, 191, 36)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(251, 191, 36)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(251, 191, 36)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(251, 191, 36)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(251, 191, 36)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(251, 191, 36)'] *,
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(6, 182, 212)'],
+html[data-theme='light'] .nutrition-screen [style^='background: rgb(6, 182, 212)'] *,
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(6, 182, 212)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgb(6, 182, 212)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(6, 182, 212)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgb(6, 182, 212)'] *,
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(6, 182, 212)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgb(6, 182, 212)'] * {
+  color: var(--accent-contrast) !important;
+}
+
+/* «Еда голосом»: тёмный легаси-градиент с белым текстом → светлая поверхность в light */
+html[data-theme='light'] .nutrition-screen .nd-voice-cta,
+html.app-native[data-apk-theme='light'] .nutrition-screen .nd-voice-cta {
+  background: var(--surface-2);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+html[data-theme='light'] .nutrition-screen .nd-voice-cta-title,
+html.app-native[data-apk-theme='light'] .nutrition-screen .nd-voice-cta-title {
+  color: var(--ink);
+}
+html[data-theme='light'] .nutrition-screen .nd-voice-cta-sub,
+html.app-native[data-apk-theme='light'] .nutrition-screen .nd-voice-cta-sub {
+  color: var(--ink-dim);
+}
+html[data-theme='light'] .nutrition-screen .nd-voice-cta-go,
+html.app-native[data-apk-theme='light'] .nutrition-screen .nd-voice-cta-go {
+  background: var(--info-soft);
+  border-color: var(--rule);
+  color: var(--info);
+}
+
+/* APK light: легаси navy-стекло .plan-glass/.plan-tabbar (styles-native §22) → светлая поверхность v2
+ * (backdrop-filter: none — в styles-native.css §127.22: guard blur допускает его только вне styles.css §127) */
+html.app-native[data-apk-theme='light'] .nutrition-screen .plan-glass,
+html.app-native[data-apk-theme='light'] .nutrition-screen .plan-tabbar {
+  background: var(--surface-1) !important;
+  border-color: var(--rule) !important;
+  box-shadow: var(--elev-1) !important;
+}
+/* APK light: активные .modern-pill получают заливку --accent (native §22) → текст accent-contrast */
+html.app-native[data-apk-theme='light'] .nutrition-screen .modern-pill[data-active='true'] {
+  color: var(--accent-contrast) !important;
+}
+/* Light: в «Питании» синий текст лежит на многослойных тинтах — чуть более тёмный --info (7:1) */
+html[data-theme='light'] .nutrition-screen,
+html.app-native[data-apk-theme='light'] .nutrition-screen {
+  --info: #1e40af;
+}
+/* Light: плотный акцентный тинт rgba(0,230,138,0.2) (CTA быстрого старта) → нейтральная
+ * поверхность, иначе текст --accent на многослойном тинте даёт 4.07–4.41 < AA в APK-light */
+html[data-theme='light'] .nutrition-screen [style^='background: rgba(0, 230, 138, 0.2)'],
+html[data-theme='light'] .nutrition-screen [style*='; background: rgba(0, 230, 138, 0.2)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style^='background: rgba(0, 230, 138, 0.2)'],
+html.app-native[data-apk-theme='light'] .nutrition-screen [style*='; background: rgba(0, 230, 138, 0.2)'] {
+  background: var(--surface-2) !important;
 }
