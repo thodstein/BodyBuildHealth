@@ -18,7 +18,7 @@ export interface TpExercisesPanelProps {
   exercises: TpExerciseDef[];
   musclesById: Map<string, TriggerMuscleDef>;
   treat: TpContentFile;
-  initialFilter?: { muscleId?: string; query?: string };
+  initialFilter?: { muscleId?: string; query?: string; openSlug?: string };
   onOpenMuscle: (id: string) => void;
   onOpenStudio?: (tab: string) => void;
 }
@@ -60,7 +60,15 @@ export const TpExercisesPanel: React.FC<TpExercisesPanelProps> = ({
       setVisible(PAGE);
     }
     if (initialFilter?.query !== undefined && initialFilter.query !== '') setQuery(initialFilter.query);
-  }, [initialFilter]);
+    if (initialFilter?.openSlug) {
+      const target = exercises.find((e) => e.slug === initialFilter.openSlug);
+      setMuscleId(null);
+      setRegionKey(null);
+      setQuery(target ? target.name : initialFilter.openSlug);
+      setOpenSlug(initialFilter.openSlug);
+      setVisible(PAGE);
+    }
+  }, [initialFilter, exercises]);
 
   const tokens = useMemo(() => {
     const n = norm(query);
