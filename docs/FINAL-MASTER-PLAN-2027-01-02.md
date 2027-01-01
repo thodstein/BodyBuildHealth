@@ -552,3 +552,31 @@ inline-config/parity + новые на AW-01…AW-09/стекло)** + новы�
 **Открытые блокеры/переносы слота 1:** полный `type-check` локально не завершён — `tsgo`/`tsc` падают по
 памяти (8 ГБ RAM, параллельные агенты; CI-раннеры гоняют его в `ci.yml` и `windows-build.yml`); Android-сборка
 — только CI (локального SDK нет); Mica — W12-03 (слот 6).
+
+### Слот 2 (W8 + APK-V2 / W2d) — коммит `6998bfe5d`, 02.01.2027
+
+| Работа | Статус | Доказательство |
+|---|---|---|
+| W8-01 надёжность обновлений (D-10/D-11): sidecar SHA/подписи, `evaluatePublisherPolicy` (thumbprint `443F…188B`, CN/O), `verifyRollbackInstaller`, `PUBLISHER_POLICY`/`HE_DESKTOP_REQUIRE_SIGNED`, `checksumVerified`/`canRestart` | ✅ | `desktop/main.cjs`, `desktop/updater.cjs`; `updater-security.test.cjs`, `desktop-updater.test.ts` |
+| W8-02 Windows Hello (D-12): `unlockMethod: pin/webauthn/native`, миграция старых настроек, явный селектор, нативный Hello только при включении, кеш доступности Hello (TTL 5 мин, инвалидация) | ✅ | `desktop-lock.ts`, `DesktopAppLock.tsx`, `DesktopSecurityCard.tsx`, `hello-consent.cjs`; 131 тест (4 файла) |
+| W8-03 окна/IPC/CSP (D-13…D-16): `broadcastToWindows` для lock/visibility/update/desktop-command и темы overlay, bounds вторичных окон; popup всегда deny (`classifyWindowOpen`); `handleTrusted`/`createIpcGate` для всех IPC кроме `he:get-info-sync`; CSP с sha256 инлайн-скриптов, без `unsafe-eval/inline`/telegram.org, `connect-src` allowlist, `STATIC_ASSET_CSP` | ✅ | `desktop/ipc-validators.cjs`, `main.cjs`, `windows-shell.cjs`; `desktop-hardening-guard.test.cjs`, `ipc-validators.test.cjs`, `windows-shell-multiwindow.test.cjs` |
+| W8-05 установка/деинсталляция (D-09/D-17): NSIS `customUnInstall` (протокол, задачи `\HealthEngine\Reminder-*`, Run-запись; `%APPDATA%` не трогается), `unregisterAllReminderTasks`/`planRestoreReminderScheduler` | ✅ | `desktop/nsis-uninstall.nsh`, `electron-builder.cjs`, `reminder-tasks.cjs`; `reminder-tasks-restore.test.cjs` |
+| W8-06/07/08 (D-04/D-18/D-19/D-20/D-21): `crashReporter.start` до ready + `listCrashDumps` + диалог «Перезагрузить окно»; нулевой синк Планировщика; кеш SHA/подписи по mtime/size; `nativeTheme.on('updated')`; атомарный window-state, `crypto.randomUUID`, лимит HTML, zoom вторичных окон, удалён мёртвый `setGlobalShortcut` (main/preload/bridge); D-06 `--publish always` удалён; D-07 Node 22 во всех workflow; D-08 бюджеты NSIS/ZIP/asar + `he-windows-smoke`/`smoke-summary.json` (`HE_DESKTOP_SMOKE_OUT`) | ✅ | `main.cjs`, `preload.cjs`, `desktop-bridge.ts`, `electron-builder.cjs`, `scripts/build-windows.mjs`, workflow-фили; guard-тесты; `verify:windows-ci` OK |
+| W8-09 функциональные дефекты (D-25…D-31): `profile-settings-apk` → `settings-windows`; напоминания курса на desktop; дневник БАДов по desktop-каналу; `shareText`-фолбэк (буфер + тост); Web Push на desktop скрыт/пояснение, `getWebPushCapability` reason `desktop`, `background: true`; печать/экспорт через `desktopPrintHtml`/`desktopSaveTextFile` (`forceBlob`-фолбэк для журнала); «Импорт из плана» на desktop; удалён недостижимый `unsupported` Quick Capture | ✅ | 26 файлов тестов (D-25…D-31), `app-desktop-workspace` 6b, `desktop-journal-workspace` 13 (forceBlob) |
+| APK-V2 (W2d, APK-A4/A-02): `ToolScreenShell` на v2 (ScreenHeader/Icon, data-tone, без inline/hex); Календарь/Журнал/Тренер/Заметки — v2-обёртки + Notes-рейл (data-notes/data-shopping сохранены); Статьи — v2-ридер (SegmentedRail, progress, fontbar, 0 эмодзи/hex/inline); Магазин — v2-витрина/корзина (типизированный `CartEntry`, тона `data-cat`/`data-mech`); `ShoppingListPanel` — `Icon` вместо эмодзи, экспорт без эмодзи; точечно верхние табы/секции Planner/Notes/Coach/AthleteLog; `styles.css` §127.24 + `styles-native.css` §127.24 | ✅ | `apk-w2d-screens` (30) / `apk-w2d-shopping` (3) + профильные тесты; `verify:apk-design` OK, `verify:apk-ci` OK |
+
+**Принятые решения слота 2:** D-14 — popup-окна запрещены полностью (внутренние маршруты только через
+`he:open-new-window`); D-16 — `connect-src` allowlist по фактическим хостам renderer'а (Supabase `*.supabase.co`,
+Vercel food-vision, api.github.com/ungh, OpenFoodFacts/eutils/pubchem/fda, jsdelivr/cdnjs/storage.googleapis,
+api.openai.com; `style-src 'unsafe-inline'` оставлен для React inline-стилей); D-19 — `backgroundThrottling:false`
+только у главного окна (таймеры/напоминания в трее), вторичные — `true`; D-22 — allowlist разрешений
+(`notifications, media, fullscreen, clipboard-read`) оставлен как есть (Bluetooth/USB/Serial/HID приложению не
+нужны); Mica/`backgroundMaterial` — по плану W12-03 (слот 6). Замечание по CSP: при добавлении внешних
+AI/vision-хостов их нужно вносить в allowlist (иначе запросы blocked).
+
+**Открытые блокеры слота 2:** локальный `type-check` (tsgo/tsc) упирается в 8 ГБ RAM; полный `vite build`
+на локальной Node 24 падает (V8 abort), сборка проверяется CI (`CI Pipeline`/`windows-build`). **E2E-смоук
+Windows в CI (`windows-build` 3.0.90/3.0.91) падает на 6 проверках вокруг Ctrl+Tab → «Пульт»** (детали — в
+следующем разделе); локально не воспроизводится ни на одном из вариантов (dev-исходники, production-бандл CI,
+упакованный build, 1280×860 и 1024×720), поэтому в смоук добавлена диагностика (`tabKeydowns`, `p1`,
+`p1Routes`, `p1Active`, `activePane`, `activeCardIndex`) — ожидается прогон windows-build по коммиту `6998bfe5d`.
