@@ -1,0 +1,499 @@
+{
+  "id": "101",
+  "slug": "101",
+  "title": "Trigger Points 101",
+  "category": "Start Here",
+  "summary": "A practical guide to understanding myofascial trigger points — what they are, how they may form, and how they can contribute to pain in unexpected places.",
+  "blocks": [
+    {
+      "kind": "p",
+      "text": "CommonPain contributorTrigger points are a common contributor to musculoskeletal pain, though the exact prevalence varies by setting and how they are defined"
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedLevator ScapulaeLevator Scapulae 2 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "What Is a Trigger Point?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The science behind the “knot” in a muscle"
+    },
+    {
+      "kind": "p",
+      "text": "A trigger point is usually described as a hyperirritable spot within a taut band of skeletal muscle. Patients often experience it as a “knot,” “nodule,” or highly tender point inside a larger painful muscle."
+    },
+    {
+      "kind": "p",
+      "text": "At the microscopic level, one influential model places trigger points near dysfunctional motor endplates — the junctions where nerves communicate with muscle fibers. This model helps explain why a very small focal area can produce a larger and sometimes distant pain pattern."
+    },
+    {
+      "kind": "p",
+      "text": "Exactly how trigger points begin and persist is still debated, but most current models involve a mix of local muscle overload, altered motor-endplate behavior, reduced local circulation, and heightened sensitivity of nearby nerve endings."
+    },
+    {
+      "kind": "h",
+      "text": "The “Energy Crisis” Theory",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A widely used model — but not the only one"
+    },
+    {
+      "kind": "p",
+      "text": "One of the best-known explanations for trigger point persistence is the integrated hypothesis, sometimes called the “energy crisis” model. It is useful, but it should be understood as a model rather than a final proven explanation for every case. Here is how the cycle is often described:"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Excess AcetylcholineThe motor endplate may release more signaling chemical than usual, encouraging sustained contraction in a small group of muscle fibers.",
+        "2Proposed Sustained ContractionIn this model, localized sarcomeres are hypothesized to remain shortened, which proponents suggest may contribute to the firm area felt within a taut band.",
+        "3Proposed Microvascular CompressionThe hypothesis proposes that localized fiber tension could reduce nearby capillary flow and increase local metabolic demand.",
+        "4Local Ischemia / Metabolic StressReduced circulation may create a state of local metabolic stress, which may help explain why the tissue feels sore, irritable, and slow to recover.",
+        "5Sensitizing Substances ReleasedThe local biochemical environment may become more sensitizing, with substances that lower pain thresholds and increase local tenderness.",
+        "6Reinforced IrritabilityPain, guarding, and altered motor control may then perpetuate the pattern, making the trigger point harder to settle without changing the cycle somehow."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "This model helps explain why trigger points can persist. It also helps explain why treatment often works best when local symptom reduction is paired with movement, load adjustment, and correction of perpetuating factors."
+    },
+    {
+      "kind": "h",
+      "text": "The Taut Band",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Understanding the physical structure often felt around a trigger point"
+    },
+    {
+      "kind": "p",
+      "text": "When you run your fingers across a muscle and feel a ropey or tense strand, you may be feeling a taut band. The trigger point itself is usually described as the most tender nodule within that band."
+    },
+    {
+      "kind": "p",
+      "text": "A taut band is different from general “tightness” in a whole muscle. It feels more like a discrete segment or strand within a larger muscle, and pressing it may reproduce local pain or a referred pain pattern."
+    },
+    {
+      "kind": "h",
+      "text": "Taut Band Features",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Palpable rope-like or tense strand within part of the muscle",
+        "May contain one or more distinctly tender nodules",
+        "Can reproduce familiar local or referred pain when pressed",
+        "May be associated with reduced stretch tolerance or altered movement"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "General Muscle Tightness",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The whole muscle feels broadly stiff or shortened",
+        "There may be no single focal nodule",
+        "Stretching may help more readily",
+        "Referral patterns are less typical or less consistent"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Active vs. Latent Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Two common clinical states with different behavior"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Active Trigger PointsActive trigger points are the ones most strongly linked to spontaneous pain. They often produce an ongoing ache or familiar referred pain pattern even when they are not being pressed.Can produce spontaneous ongoing painOften reproduce a recognizable referred pain patternMay weaken or inhibit the affected muscleMay limit range of motionOften recreate the patient’s familiar pain on palpationCan contribute to guarding and movement avoidance",
+        "Latent Trigger PointsLatent trigger points do not usually produce spontaneous pain, but they may still matter. They can reduce flexibility, alter movement, contribute to stiffness, and become active under stress, overload, illness, or poor sleep.Usually painful only when pressedMay reduce flexibility or movement qualityCan contribute to stiffness and fatigueMay alter motor control without obvious painCan become active under stress or overloadMay participate in compensatory movement patternsKey insight: Latent trigger points are often clinically quiet until another stressor — workload, poor sleep, emotional stress, illness, or a new injury — makes them more active."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Causes & Perpetuating Factors",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "What can create trigger points — and what helps them persist"
+    },
+    {
+      "kind": "h",
+      "text": "Acute Causes",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Direct TraumaA fall, blow, or sudden strain can irritate muscle tissue and create a painful local reaction. In some patients this appears to set the stage for trigger point development in the injured region.",
+        "Muscle OverloadA heavy lift, a sudden spike in training, or any demand that exceeds the muscle’s current capacity can leave the tissue reactive, painful, and prone to trigger point activity.",
+        "Sudden MovementsQuick, uncontrolled movements — such as catching yourself during a stumble or a rapid twist — can overload muscle fibers and leave a region unusually irritable afterward."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Chronic Causes",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Repetitive StrainRepeating the same motion over and over can gradually overload specific motor units and leave the involved muscles more vulnerable to persistent trigger point activity.",
+        "Sustained PosturesHolding a muscle in a shortened or loaded position for long periods — such as desk work, phone cradling, or sleeping awkwardly — may contribute to ongoing local tension and discomfort.",
+        "Postural ImbalancesForward head posture, rounded shoulders, or pelvic asymmetry can shift load unevenly through the body. Some muscles become chronically shortened, while others become overloaded trying to compensate."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Perpetuating Factors",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Even when trigger points improve with treatment, they often return if the broader contributors are not addressed. These factors are not equally important in every patient, but they are often worth reviewing when progress stalls."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Vitamin D DeficiencyLow vitamin D is often discussed as a factor that may influence muscle function, pain sensitivity, and recovery. In selected patients, correcting a deficiency may help treatment progress more smoothly.",
+        "B12 & Iron DeficiencyDeficiencies affecting nerve function, oxygen delivery, or overall recovery can make persistent pain harder to settle. These are worth considering when symptoms are unusually stubborn or fatigue is prominent.",
+        "Low MagnesiumMagnesium is involved in normal muscle contraction and relaxation. While not every patient with trigger points is magnesium deficient, low intake or deficiency may be relevant in selected cases.",
+        "Poor SleepInadequate or disrupted sleep is one of the most common factors associated with poor recovery, increased pain sensitivity, and persistence of muscular pain patterns.",
+        "Hormonal ChangesHormonal shifts, thyroid dysfunction, menopause, and other endocrine changes may influence pain sensitivity, fatigue, and muscle recovery in some patients.",
+        "Chronic StressSustained stress often increases whole-body muscular tension and lowers pain tolerance. For many patients, it is not the sole cause of trigger points, but it clearly helps keep them active.",
+        "Cold ExposureCold environments can increase muscular guarding and make sensitive areas feel worse, especially when a region is already irritable.",
+        "Joint HypermobilityWhen joints are unusually mobile, nearby muscles may work harder to stabilize them. That extra workload can make certain muscles more prone to overuse and irritation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Referred Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Why the source of pain is often not where the pain is felt"
+    },
+    {
+      "kind": "p",
+      "text": "Referred pain is one of the most important ideas in myofascial pain. It means that the place where you feel pain may not be the place where the key problem is located."
+    },
+    {
+      "kind": "p",
+      "text": "The painful area is not always the pain source — and that is one reason myofascial pain is so often misunderstood."
+    },
+    {
+      "kind": "p",
+      "text": "Classical myofascial pain maps, especially those described by Travell and Simons, remain useful because many muscles do show recognizable referral patterns. At the same time, these maps should be used as clinical guides, not as absolute proof."
+    },
+    {
+      "kind": "p",
+      "text": "The most common explanation is that pain signals from one tissue converge with signals from another body region at the spinal-cord level, making the brain interpret the pain as coming from a different place."
+    },
+    {
+      "kind": "h",
+      "text": "Common Referral Patterns",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Sternocleidomastoid (SCM)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "May contribute to pain around the eye, forehead, ear, or face, and in some patients to dizziness-like symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Side of the neck"
+    },
+    {
+      "kind": "p",
+      "text": "Sometimes assumed to be only migraine, sinus, or vestibular trouble without enough cervical assessment"
+    },
+    {
+      "kind": "h",
+      "text": "Masseter",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "May create pain in the teeth, ear, jaw, and temple region, sometimes strongly resembling dental pain."
+    },
+    {
+      "kind": "p",
+      "text": "Jaw muscle"
+    },
+    {
+      "kind": "p",
+      "text": "Dental work may be pursued before the jaw muscles are examined carefully"
+    },
+    {
+      "kind": "h",
+      "text": "Upper Trapezius",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "May send pain up the neck and into the temple, contributing to a classic tension-type headache pattern."
+    },
+    {
+      "kind": "p",
+      "text": "Top of the shoulder"
+    },
+    {
+      "kind": "p",
+      "text": "Reduced to “just stress” without identifying the muscular source or perpetuating posture"
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Minimus",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "May send pain down the side of the hip and leg and can overlap with some sciatica-like presentations."
+    },
+    {
+      "kind": "p",
+      "text": "Deep lateral buttock / hip region"
+    },
+    {
+      "kind": "p",
+      "text": "A spinal explanation may be assumed too quickly when imaging does not match the symptom pattern well"
+    },
+    {
+      "kind": "h",
+      "text": "Infraspinatus",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Can contribute deep pain in the shoulder and upper arm, sometimes felt more in the front of the shoulder than over the muscle itself."
+    },
+    {
+      "kind": "p",
+      "text": "Shoulder blade region"
+    },
+    {
+      "kind": "p",
+      "text": "Often confused with local shoulder tendon or joint problems without examining cuff trigger points"
+    },
+    {
+      "kind": "h",
+      "text": "Scalenes",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Can contribute arm pain, tingling, or heaviness that overlaps with nerve entrapment or radicular patterns."
+    },
+    {
+      "kind": "p",
+      "text": "Side of the neck"
+    },
+    {
+      "kind": "p",
+      "text": "Frequently mistaken for distal entrapment or cervical root pain without enough neck / thoracic outlet assessment"
+    },
+    {
+      "kind": "p",
+      "text": "Self-Assessment GuideA trigger point usually feels like more than “general tightness.” Look for a distinctly tender nodule inside a firmer band of muscle, and pay attention to whether pressing it recreates a familiar pain pattern rather than just causing generic soreness."
+    },
+    {
+      "kind": "h",
+      "text": "Central Sensitization",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "When the nervous system begins amplifying the pain problem"
+    },
+    {
+      "kind": "p",
+      "text": "When trigger points and related pain persist for a long time, the nervous system may become more reactive. This does not mean the pain is imagined — it means the nervous system has become better at producing pain from a lower level of input."
+    },
+    {
+      "kind": "p",
+      "text": "This helps explain why pain can spread, why seemingly mild input becomes disproportionately painful, and why purely local treatment sometimes stops being enough in chronic cases."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Stage 1: Local PainMildAt this stage, the painful response is mainly local and clearly linked to pressure, movement, or use of the affected muscle. Symptoms are usually easier to map and easier to calm.",
+        "Stage 2: Spinal SensitizationModerateWith persistent input over time, pain processing may become more amplified. Pain may begin to spread, and the region may become more sensitive than would be expected from the local tissue alone.",
+        "Stage 3: Broader System InvolvementSevereIn long-standing cases, the pain picture may become more widespread, less clearly tied to one muscle, and more influenced by sleep, mood, stress, fatigue, and general nervous-system sensitivity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Signs That Sensitization May Be Part of the Picture",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "AllodyniaLight touch or pressure feels painful when it normally should not.",
+        "HyperalgesiaPainful stimuli feel much more painful than expected.",
+        "Expanding PainPain spreads beyond the original region or referral map.",
+        "Poor Local Treatment ResponsePurely local treatment helps less than it used to, or only very briefly.",
+        "Sleep and Mood ChangesSleep, concentration, stress tolerance, or mood become more affected by the pain pattern.",
+        "Widespread SensitivityMultiple body areas begin to feel tender or reactive."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Where evidence is clear — and where researchers still debate",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Scientific context · Ongoing debate"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points are diagnosed clinically through history and physical examination because no single blood test or standard imaging scan confirms them. Systematic reviews (Lucas et al., Clin J Pain, 2009) note that inter-examiner agreement on individual palpatory signs varies across studies, though standardized criteria and clinician training improve reliability."
+    },
+    {
+      "kind": "p",
+      "text": "Researchers also continue to refine the underlying neurobiology — comparing the integrated motor-endplate model (Shah et al., PM&R, 2015) with critical appraisals that emphasize peripheral and central sensitization rather than a purely primary muscle lesion (Quintner, Bove & Cohen, Rheumatology, 2015). Regardless of the theoretical model, clinical care prioritizes ruling out serious conditions and combining targeted symptom relief with active rehabilitation."
+    },
+    {
+      "kind": "p",
+      "text": "Key reviews"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Lucas N, Macaskill P, Irwig L, Moran R, Bogduk N. Reliability of physical examination for diagnosis of myofascial trigger points: a systematic review. Clin J Pain. 2009.",
+        "Quintner JL, Bove GM, Cohen ML. A critical evaluation of the trigger point phenomenon. Rheumatology (Oxford). 2015.",
+        "Shah JP, Thaker N, Heimur J, Aredo JV, Sikdar S, Gerber L. Myofascial trigger points then and now: a historical and scientific perspective. PM&R. 2015."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Controversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger points are a widely recognized clinical concept in musculoskeletal medicine, but not every detail of trigger point biology is fully settled.",
+        "The “energy crisis” model is one influential framework proposing how local overload, metabolic stress, and pain sensitivity might reinforce one another, though alternative neurogenic and central models remain debated.",
+        "Referred pain means the painful area may not be the main source, which is one reason trigger point pain is often misread at first.",
+        "Latent trigger points can still affect movement, stiffness, and load tolerance even when they are not producing spontaneous pain.",
+        "Longstanding trigger point pain can become part of a larger sensitization pattern, which is why treatment sometimes has to expand beyond the local muscle.",
+        "Perpetuating factors such as sleep, stress, posture, workload, and nutrition often matter as much as the direct treatment itself."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "In this exploratory cohort, zone size did not correlate directly with tenderness intensity, suggesting both tissue mechanics and local nerve sensitivity shape symptoms.Blinded clinical imaging cohortSource: Ballyns JJ, Shah JP, Hammond J et al. · Journal of Ultrasound in Medicine (2011) · 44 adults (169 muscle sites)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial overload, local hypoxia & nociceptor sensitization",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Sustained loadLow-level static loading compresses muscle capillariesProlonged postural holding or repetitive submaximal contractions raise intramuscular pressure and restrict local microcirculation.Early intervention targets perpetuating ergonomic and load patterns rather than symptoms alone.",
+        "2Metabolic stressModel: reduced blood flow lowers ATP and local pHReduced oxygen delivery keeps sarcomeres contracted in a taut band while acidic metabolites sensitize nearby pain endings.Palpation reproduces a familiar deep ache rather than sharp surface tenderness.",
+        "3Peripheral sensitizationNeuropeptides and cytokines amplify local nociceptionIn small microdialysis studies supporting the integrated hypothesis, higher local substance P, CGRP, bradykinin, and inflammatory mediators have been linked to lower pressure pain thresholds.Objective elastography and algometry can quantify these localized changes.",
+        "4Referred patternDorsal horn convergence projects pain to predictable zonesSustained afferent input recruits neighboring spinal segments, creating referred pain away from the primary taut band.Examining upstream muscles is essential when local imaging looks unremarkable."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies1 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Regional Anesthesia & Pain Medicine (2020)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoUpper trapezius stretch View steps & dosage",
+        "Play demoScapular clock View steps & dosage",
+        "Play demoPiriformis stretch View steps & dosage",
+        "Play demoCat-cow View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2020Ultrasound-guided interventional procedures for myofascial trigger points: a systematic reviewSystematic review · Regional Anesthesia & Pain Medicine",
+        "2024Pain, function and peritendinous effusion improvement after dry needling in patients with long head of biceps brachii tendinopathy: a single-blind randomized clinical trialRandomized trial · Annals of Medicine",
+        "2022Effects of Repeated Injection of 1% Lidocaine vs. Radial Extracorporeal Shock Wave Therapy for Treating Myofascial Trigger Points: A Randomized Controlled TrialRandomized trial · Medicina",
+        "2018Myofascial trigger points in migraine and tension-type headacheReview · The Journal of Headache and Pain"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/101/"
+}

@@ -1,0 +1,1061 @@
+{
+  "id": "faq",
+  "slug": "faq",
+  "title": "Frequently Asked Questions",
+  "category": "Start Here",
+  "summary": "Frequently asked questions about trigger points, myofascial pain syndrome, and chronic pain management.",
+  "blocks": [
+    {
+      "kind": "p",
+      "text": "Clear answers to common questions about myofascial pain, trigger points, and treatment."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin PaiMD, PhD · Physical Medicine & Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "ORCID 0000-0001-8821-7711Updated Dec 28, 2026Editorial standards"
+    },
+    {
+      "kind": "p",
+      "text": "62 Questions Answered"
+    },
+    {
+      "kind": "p",
+      "text": "All TopicsThe BasicsDiagnosis & Getting HelpTreatment QuestionsDaily Life & ExerciseConcerns & WorriesMedications & PharmacologyTreatment ModalitiesFlare-Up ManagementSpecial Populations"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Urgent Care",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "What are red flag symptoms that require urgent evaluation?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Seek urgent medical evaluation for: unexplained weight loss, night sweats, or fever with pain; pain that is strictly worse at rest and at night; progressive neurological weakness, spreading numbness, or loss of bladder or bowel control; sudden severe headache unlike any previous headache; or chest pain with shortness of breath, sweating, or arm or jaw pain. These symptoms require prompt medical attention and should not simply be attributed to trigger points without proper evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "My pain is very severe — should I go to the emergency department?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The decision should be based on the nature of the symptoms, not just the intensity. Go to the emergency department for: sudden severe headache unlike any you have had before; pain with progressive weakness, spreading numbness, or loss of bladder/bowel control; chest pain with shortness of breath, sweating, or arm/jaw pain; pain following trauma; or fever with severe pain. For a severe myofascial flare without these features, urgent same-day or next-day care with your regular provider or a pain specialist is often more appropriate than the emergency department, where trigger point-focused treatment may not be available."
+    },
+    {
+      "kind": "h",
+      "text": "Most Asked",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "What is a trigger point?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A trigger point is a small, very tender spot in a tight band of muscle. Pressing it hurts right there and often sends pain, an ache or tingling to another area. Many people recognize it at once as the pain they came to talk about."
+    },
+    {
+      "kind": "p",
+      "text": "In 2018, sixty specialists from twelve countries agreed on three features that define it: a taut band, a hypersensitive spot and referred pain. What keeps the spot irritable is still being studied. The explanation used most is that a few muscle fibers stay contracted and use more energy than the local blood flow supplies."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Fernández-de-las-Peñas & Dommerholt, Pain Med, 2018"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger Points 101"
+    },
+    {
+      "kind": "h",
+      "text": "What causes trigger points to form?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "There is usually no single cause. The common thread is load the muscle was not ready for: an unusual effort, hours in one position, a repeated movement, an injury, a return to exercise that was too fast. Poor sleep, stress and being out of condition seem to make it easier for the pain to start and to last."
+    },
+    {
+      "kind": "p",
+      "text": "The leading model joins three things: a small area of fibers that stays contracted, less blood flow in it, and substances that make the nerves more sensitive. When researchers sampled the trapezius, they found more of these substances around painful trigger points. That fits the model, although it does not show what comes first."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Shah et al., Arch Phys Med Rehabil, 2008"
+    },
+    {
+      "kind": "p",
+      "text": "What Is Myofascial Pain Syndrome?"
+    },
+    {
+      "kind": "h",
+      "text": "What type of clinician should I see?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A physiatrist (physical medicine and rehabilitation specialist) is often well-positioned to evaluate musculoskeletal pain and coordinate a treatment plan. Physical therapists with experience in myofascial pain can provide hands-on treatment and exercise guidance. For complex or persistent cases, a pain specialist may be appropriate. Massage therapists with neuromuscular therapy training may also contribute to ongoing management. The most important factor is finding a clinician who routinely evaluates trigger points as part of their practice."
+    },
+    {
+      "kind": "p",
+      "text": "Building Your Care Team"
+    },
+    {
+      "kind": "h",
+      "text": "Can myofascial pain improve or resolve?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Most people improve, and recent pain is usually easier to settle. In low back pain, which has been followed in many studies, the average pain falls by about half in the first six weeks."
+    },
+    {
+      "kind": "p",
+      "text": "When the pain has lasted for months, progress is slower and less even, and a flare-up does not mean going back to zero. Pain and function can still get better, with a plan that joins treatment of the muscle, exercise, sleep and a gradual return to what you like to do."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Wallwork et al., CMAJ, 2024"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Framework"
+    },
+    {
+      "kind": "h",
+      "text": "How long until I might notice improvement?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Some people feel relief in the same session. In trials of dry needling for neck pain, pain fell by about 1.5 points on a 0 to 10 scale right after treatment, and by about 2 points in the short term, compared with sham treatment or a waiting list. At mid-term no difference was seen."
+    },
+    {
+      "kind": "p",
+      "text": "That is why the relief is worth using to move more and to start exercise, which takes a few weeks to show its effect. If nothing has changed after a few weeks, it is time to review the diagnosis and the plan."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Navarro-Santana et al., J Clin Med, 2020"
+    },
+    {
+      "kind": "h",
+      "text": "More questions by topic",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "The Basics",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Are trigger points the same as muscle knots?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Muscle knot\" is the common term most people use. \"Trigger point\" or \"myofascial trigger point\" is the clinical and research term. In everyday use, they usually refer to the same general phenomenon — a localized area of muscle that is tender, irritable, and may refer pain elsewhere."
+    },
+    {
+      "kind": "h",
+      "text": "Is myofascial pain syndrome a recognized medical condition?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Yes. It is described in rehabilitation and pain medicine textbooks, and in the American version of the International Classification of Diseases it is recorded under muscle pain, code M79.1."
+    },
+    {
+      "kind": "p",
+      "text": "How to define it and how best to examine it are still being refined. In 2018 an international group of specialists published an agreed set of criteria, which made studies easier to compare."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Fernández-de-las-Peñas & Dommerholt, Pain Med, 2018"
+    },
+    {
+      "kind": "p",
+      "text": "History of Trigger Points"
+    },
+    {
+      "kind": "h",
+      "text": "Can trigger points cause numbness or tingling?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Yes, they can. Most of the specialists consulted in an international study agreed that what a trigger point refers may be tingling or burning, and not only pain."
+    },
+    {
+      "kind": "p",
+      "text": "Tingling can also come from a nerve irritated at the neck, the elbow or the wrist, and the two can exist together. The examination helps to tell them apart: where the symptoms run, strength, reflexes, and whether pressing the muscle brings on what you feel."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Fernández-de-las-Peñas & Dommerholt, Pain Med, 2018"
+    },
+    {
+      "kind": "p",
+      "text": "Why Pain Spreads"
+    },
+    {
+      "kind": "h",
+      "text": "Why does pressing one spot cause pain somewhere else?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "It is called referred pain. Signals from the muscle reach the spinal cord beside signals from other areas, and the brain can place the pain in the wrong spot, much as a hip problem may be felt in the knee."
+    },
+    {
+      "kind": "p",
+      "text": "The pain map of each muscle shows the area described most often. Yours may be different, and that does not rule the muscle out: the specialists of the international consensus advise against expecting a fixed place."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Fernández-de-las-Peñas & Dommerholt, Pain Med, 2018"
+    },
+    {
+      "kind": "p",
+      "text": "Why Pain Spreads"
+    },
+    {
+      "kind": "h",
+      "text": "What is the difference between an active and a latent trigger point?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "An active trigger point produces spontaneous pain — it hurts on its own and may refer pain to other areas. A latent trigger point does not cause spontaneous pain but is tender when pressed, may restrict range of motion, and can contribute to muscle stiffness. Latent trigger points can become active in response to overexertion, stress, or sustained postures. Many people likely carry latent trigger points without being aware of them."
+    },
+    {
+      "kind": "p",
+      "text": "Trigger Points 101"
+    },
+    {
+      "kind": "h",
+      "text": "Are trigger points genetic or hereditary?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "There is no specific gene for trigger points. However, certain hereditary factors may increase susceptibility. Connective tissue conditions like hypermobile Ehlers-Danlos Syndrome can create joint instability that places extra demands on muscles. Traits associated with stress reactivity may also have genetic components. Shared environmental factors within families — similar postures, activity patterns, and daily habits — may contribute as well. So while trigger points are not inherited directly, some people may be more predisposed to developing them."
+    },
+    {
+      "kind": "p",
+      "text": "Ehlers-Danlos & MPS"
+    },
+    {
+      "kind": "h",
+      "text": "Is there a blood test or MRI that can detect trigger points?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Not in everyday practice. X-rays, MRI, CT and blood tests are useful to look for other causes, and they are often normal when the pain comes from the muscle."
+    },
+    {
+      "kind": "p",
+      "text": "Ultrasound can show some of these spots as a darker area among the fibers, and elastography measures how stiff the muscle is. Both are used in studies and to guide injections. The diagnosis still comes from the history and from examining the muscle by hand."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Ball et al., Diagnostics, 2022; Kang et al., Healthcare, 2019"
+    },
+    {
+      "kind": "p",
+      "text": "Getting a DiagnosisImaging Findings"
+    },
+    {
+      "kind": "h",
+      "text": "What is a \"Local Twitch Response\" and what does it mean?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A local twitch response (LTR) is a brief, involuntary contraction of the taut band of muscle when a trigger point is stimulated — either by a needle or by quick pressure. It is visible as a small flick or jump of the muscle. Some clinicians and studies consider it a useful sign that the trigger point was accurately engaged, although it is not universally agreed that every successful treatment must produce one."
+    },
+    {
+      "kind": "h",
+      "text": "Diagnosis & Getting Help",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Why have standard tests not found a cause for my pain?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain does not usually appear on blood tests, X-rays, or standard MRI scans. It is identified primarily through hands-on examination — specifically, palpation of muscles to find taut bands and tender points that reproduce familiar symptoms. This type of examination is not part of every routine assessment, which means the condition may not be evaluated unless specifically considered. If standard tests have not identified a cause for your pain, it may be worth asking whether a musculoskeletal examination for trigger points has been performed."
+    },
+    {
+      "kind": "p",
+      "text": "Getting a DiagnosisTalking to Your Doctor"
+    },
+    {
+      "kind": "h",
+      "text": "My MRI shows a disc finding — could trigger points still be involved?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Yes, it is possible. Disc changes are common in people with no pain at all: in a review of 33 studies, a bulging disc was found in about 30% of pain-free people aged 20 and in 84% of those aged 80."
+    },
+    {
+      "kind": "p",
+      "text": "So the useful question is whether the finding explains your pain. When the place of the pain, the movements that bring it on and the examination match the image, the disc is a good candidate. When pressing a muscle brings back the pain you know, the muscle deserves treatment too. Both can be true at once."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Brinjikji et al., AJNR Am J Neuroradiol, 2015"
+    },
+    {
+      "kind": "p",
+      "text": "Getting a Diagnosis"
+    },
+    {
+      "kind": "h",
+      "text": "How is myofascial pain diagnosed?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "By talking with you and examining the muscle. The clinician looks for a tight band, a very tender spot in it and, above all, whether pressing it brings back the pain you know. Movement, strength and reflexes are checked as well, to see what else could explain it."
+    },
+    {
+      "kind": "p",
+      "text": "When two examiners check the same person, they agree best on the tenderness and on the patient recognizing the pain, and less on the other signs. That is why your own answer, \"yes, that is my pain\", counts so much."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Rathbone et al., Clin J Pain, 2017"
+    },
+    {
+      "kind": "p",
+      "text": "Getting a Diagnosis"
+    },
+    {
+      "kind": "h",
+      "text": "Can I have both fibromyalgia and myofascial pain?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Yes. The two conditions can coexist, and there is significant overlap in how they present. Myofascial pain tends to be more regional and involves identifiable trigger points with specific referral patterns. Fibromyalgia involves more widespread pain and central sensitization. When both are present, addressing the myofascial component may help reduce overall symptom burden in some patients, though responses vary."
+    },
+    {
+      "kind": "p",
+      "text": "Connected Conditions"
+    },
+    {
+      "kind": "h",
+      "text": "How long does it typically take to get diagnosed?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "It varies a lot. The muscles are not examined in every appointment, and normal tests can send the search elsewhere, so some people go through several consultations first."
+    },
+    {
+      "kind": "p",
+      "text": "You can shorten the path. Show with one finger where it hurts, say what brings the pain on and what eases it, and ask directly whether it could come from the muscle."
+    },
+    {
+      "kind": "p",
+      "text": "Talking to Your Doctor"
+    },
+    {
+      "kind": "h",
+      "text": "I have seen several doctors without resolution — what should I ask for?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Be specific: ask for a \"myofascial trigger point examination\" or \"palpation for taut bands.\" Ask whether a referral to a physiatrist, a physical therapist trained in manual therapy, or a pain specialist familiar with myofascial pain would be appropriate. It can be helpful to bring a body diagram marking your pain areas, a list of what has and has not helped, and a description of the pattern (for example, whether pressing certain spots reproduces your familiar pain)."
+    },
+    {
+      "kind": "p",
+      "text": "Talking to Your DoctorDifferential Diagnosis"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Questions",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Is dry needling painful?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "The needle is thin and you barely feel it go in. When it reaches the trigger point, many people feel a brief cramp or ache, and the muscle may jump. Soreness like that after exercise can last a day or two."
+    },
+    {
+      "kind": "p",
+      "text": "In a study of 7,629 treatments, bruising was recorded in about 8 of every 100, bleeding in 5 and pain afterwards in 2, and there was no serious event. In a larger survey, of 20,494 treatments, serious events were about 1 in 1,000."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Brady et al., J Man Manip Ther, 2014; Boyce et al., Int J Sports Phys Ther, 2020"
+    },
+    {
+      "kind": "p",
+      "text": "Dry Needling Deep Dive"
+    },
+    {
+      "kind": "h",
+      "text": "Can I treat trigger points myself at home?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Many trigger points respond to self-treatment approaches such as self-massage with a tennis ball or foam roller, stretching, and heat application. Muscles like the upper trapezius, gluteals, and calves are relatively accessible for self-care. However, deeper or more persistent trigger points may still benefit from professional treatment. Self-care is generally most effective as part of a broader management plan, complementing rather than fully replacing professional evaluation when needed."
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care GuideHome Protocol"
+    },
+    {
+      "kind": "h",
+      "text": "Do I need trigger point injections?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Usually not as a first step. Exercise, manual therapy and self-care come first. An injection becomes an option when a painful spot persists, or when the pain keeps you from moving."
+    },
+    {
+      "kind": "p",
+      "text": "What is injected seems to matter less than one would expect: in a review of 23 trials, the result was much the same whichever substance was used. Local anesthetic is the most common choice."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Cummings & White, Arch Phys Med Rehabil, 2001"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger Point Injections"
+    },
+    {
+      "kind": "h",
+      "text": "Is heat or ice better for trigger points?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Choose the one that feels better. Heat has a little more evidence behind it: in low back pain, heat wraps gave a small short-term relief, and adding exercise improved the result. For cold there are too few good studies to draw a conclusion."
+    },
+    {
+      "kind": "p",
+      "text": "A practical way to use heat is a warm pack or shower for 15 to 20 minutes before moving. After a recent injury with swelling, many people prefer cold in the first day or two."
+    },
+    {
+      "kind": "p",
+      "text": "Source: French et al., Cochrane Database Syst Rev, 2006"
+    },
+    {
+      "kind": "p",
+      "text": "Flare-Up Survival Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Daily Life & Exercise",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Can I exercise with trigger points?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Yes, and it is part of the treatment. In a review of eight studies in people with myofascial pain, exercise reduced pain by about 1 point on a 0 to 10 scale, and stretching together with strengthening did better, about 2 points."
+    },
+    {
+      "kind": "p",
+      "text": "Start with what you can do without a strong flare: walking, cycling, swimming, light weights. Some discomfort is fine if it settles by the next day. Add a little each week, and in a bad week do less instead of stopping."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Mata Diz et al., J Physiother, 2017"
+    },
+    {
+      "kind": "p",
+      "text": "Exercise & Movement Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Does stress make trigger points worse?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "It can. In a small experiment with 14 people, the electrical activity of a trigger point in the trapezius rose during mental arithmetic, while the muscle right beside it stayed quiet. Stress also disturbs sleep and keeps us still and tense for longer."
+    },
+    {
+      "kind": "p",
+      "text": "The pain is no less real for that. Pauses, slow breathing, exercise and better sleep can help along with the rest of the treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Source: McNulty et al., Psychophysiology, 1994"
+    },
+    {
+      "kind": "p",
+      "text": "Stress & Pain Connection"
+    },
+    {
+      "kind": "h",
+      "text": "Will trigger points come back after treatment?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "It can. Muscle pain often returns when the load goes up again, or when sleep and activity fall off."
+    },
+    {
+      "kind": "p",
+      "text": "What protects most is staying active. In low back pain, a review of trials found that exercise combined with education lowered the risk of a new episode by about 45%. If the pain does return, start again with what helped you before."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Steffens et al., JAMA Intern Med, 2016"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Framework"
+    },
+    {
+      "kind": "h",
+      "text": "Is my posture causing my trigger points?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Probably less than you have been told. A summary of 41 reviews found links between postures and low back pain, but no agreement that posture is the cause."
+    },
+    {
+      "kind": "p",
+      "text": "What tends to bother the muscle is staying the same way for hours, in any posture. Change position often, get up, and arrange your desk so that you can vary. You do not need to hold a perfect posture all day."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Swain et al., J Biomech, 2020"
+    },
+    {
+      "kind": "p",
+      "text": "Ergonomics Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Can sleeping position contribute to trigger points?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "It may affect how you wake up, but there is little research: a 2019 review found only four studies, in which sleeping on the side was generally linked with fewer spine symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "If you wake with a stiff neck, try for a week or two a pillow that fills the space between shoulder and ear, or sleeping on your back. On your stomach the neck stays turned for hours, and some people feel better when they avoid it. If you sleep well and wake without pain, there is no reason to change."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Cary et al., BMJ Open, 2019"
+    },
+    {
+      "kind": "p",
+      "text": "Sleep Optimisation"
+    },
+    {
+      "kind": "h",
+      "text": "Does weather affect trigger points?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "For some people, yes. In a study that followed people with chronic pain, about 1 in 10 was sensitive to temperature, 1 in 25 to humidity and 1 in 50 to air pressure. The direction varied too: the weather that made one person worse made another feel better."
+    },
+    {
+      "kind": "p",
+      "text": "If you notice a pattern, use it in your favor, with warm clothes, a warm shower and indoor exercise on the days that tend to be worse."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Yimer et al., Pain Rep, 2022"
+    },
+    {
+      "kind": "h",
+      "text": "Concerns & Worries",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Could my pain be something more serious?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Many causes of muscle pain are benign, but it is reasonable to seek evaluation — especially if you have unexplained weight loss, fever, progressive weakness, pain that wakes you regularly at night, or symptoms that do not fit any recognizable pattern. A healthcare provider can help determine whether further investigation is needed. If your symptoms are consistent with myofascial pain and respond to typical approaches (heat, gentle movement, manual pressure), that is somewhat reassuring, although it does not replace proper clinical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "When to See a Doctor"
+    },
+    {
+      "kind": "h",
+      "text": "Is it normal for the pain to move around?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Yes, this is common. We shift load from one muscle to another, activity changes from day to day, and once the strongest pain eases, a weaker one becomes noticeable."
+    },
+    {
+      "kind": "p",
+      "text": "For a week, write down where it hurts and what you did before. A pattern often appears, and it helps to choose what to treat first. When pain is in many areas of the body for months, with tiredness and sleep that does not refresh, it is worth assessing for fibromyalgia as well."
+    },
+    {
+      "kind": "h",
+      "text": "Should I be worried about clicking and popping sounds?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Joint sounds without pain are generally considered benign — they are often caused by gas bubbles in joint fluid, tendons moving over bone, or normal joint mechanics. Clicking or popping accompanied by pain may warrant evaluation, as it could indicate joint issues. Painless sounds in the shoulders, knees, and spine are common and usually not a cause for concern."
+    },
+    {
+      "kind": "h",
+      "text": "Can trigger points affect mood?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Living with pain for months wears people down, and low mood, worry and poor sleep make pain feel stronger in turn. It works in both directions, and it does not mean that the pain is \"in your head\"."
+    },
+    {
+      "kind": "p",
+      "text": "That is why it usually makes sense to look after sleep, mood and activity together with the muscle. Mention it in the appointment: it helps to choose the treatment."
+    },
+    {
+      "kind": "p",
+      "text": "CBT Strategies"
+    },
+    {
+      "kind": "h",
+      "text": "Am I making it worse by pressing on the trigger point?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Not if the pressure is reasonable. In an experiment on trigger points of the neck, two ways gave immediate relief: light pressure, just where it begins to hurt, held for 90 seconds, or firmer pressure held for 30 seconds."
+    },
+    {
+      "kind": "p",
+      "text": "Start with the light one. It should be uncomfortable but bearable, and you should be able to breathe normally. If the area is bruised or more painful the next day, press less and give it a day or two of rest."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Hou et al., Arch Phys Med Rehabil, 2002"
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Why does pain sometimes get worse after treatment?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Post-treatment soreness is common, particularly after direct trigger point treatment like dry needling or deep massage. The muscle may feel sore — similar to post-exercise soreness — typically peaking at 24-48 hours and resolving within 2-3 days. This is a recognized response to treatment. However, pain that progressively worsens beyond several days, new neurological symptoms, or signs of infection (redness, heat, swelling at treatment sites) should be reported to your provider."
+    },
+    {
+      "kind": "h",
+      "text": "Medications & Pharmacology",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "What medications are used for myofascial pain?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Medicines can help you through a bad phase so that you can move, as one part of a wider plan. The most used are anti-inflammatories such as ibuprofen and naproxen, acetaminophen (paracetamol), gels and patches with diclofenac or lidocaine, muscle relaxants for a short time and, when the pain has become chronic, low-dose amitriptyline or duloxetine."
+    },
+    {
+      "kind": "p",
+      "text": "Few of them were tested specifically in myofascial pain. For cyclobenzaprine, for example, a Cochrane review found only two small studies, with 79 people in all, and not enough evidence to support its use. Most of what is known comes from back and neck pain."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Leite et al., Cochrane Database Syst Rev, 2009"
+    },
+    {
+      "kind": "p",
+      "text": "Medications Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Why did anti-inflammatory medication not help my muscle pain?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Because inflammation seems to play a small part in this kind of pain. Biopsies of trigger points in the trapezius showed rounded, contracted fibers without inflammation. Other studies did find, in the same area, substances that make the nerves more sensitive."
+    },
+    {
+      "kind": "p",
+      "text": "So an anti-inflammatory may take the edge off, and the pain comes back when the effect ends if the muscle is still overloaded. That is a good reason to look at movement, load and the muscle itself."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Jin et al., Eur J Pain, 2020; Shah et al., Arch Phys Med Rehabil, 2008"
+    },
+    {
+      "kind": "p",
+      "text": "NSAIDs Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Are muscle relaxants addictive?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Tizanidine and cyclobenzaprine are not addictive in the way opioids are. The body can get used to them, though, so after long use they are reduced gradually. Carisoprodol is different: it can cause dependence, is a controlled medicine in some countries and is generally not recommended for this condition."
+    },
+    {
+      "kind": "p",
+      "text": "What limits them most is sleepiness and dizziness. In recent low back pain, a review of trials found a small reduction in pain in the first two weeks, about 8 points on a scale of 100. That is why they are generally used for short periods."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Cashin et al., BMJ, 2021"
+    },
+    {
+      "kind": "p",
+      "text": "Muscle Relaxants Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Why was I prescribed an antidepressant or anti-seizure medication for pain?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Both amitriptyline (an antidepressant) and gabapentin (an anti-seizure medication) have effects on pain pathways that are separate from their original indications. At the lower doses used for pain, amitriptyline affects sodium channels and the serotonin/norepinephrine system involved in pain modulation. Gabapentin reduces amplification of pain signals in the nervous system. Both are commonly used as adjuvant pain medications for chronic musculoskeletal conditions. Being prescribed these medications does not imply that your pain is considered psychological."
+    },
+    {
+      "kind": "p",
+      "text": "TCAs (Amitriptyline)Gabapentinoids"
+    },
+    {
+      "kind": "h",
+      "text": "What is the difference between tizanidine and cyclobenzaprine?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Both reduce muscle tone but through different mechanisms and have different practical profiles. Tizanidine acts as a central alpha-2 agonist and is generally shorter-acting than cyclobenzaprine, which means its sedative effects may be easier for some patients to manage. Cyclobenzaprine works more like a tricyclic antidepressant and often has a longer carryover effect, so next-day drowsiness may be more common. Which one is preferable depends on timing, side effects, and the patient’s overall context. Neither should be combined with alcohol or benzodiazepines without medical guidance."
+    },
+    {
+      "kind": "p",
+      "text": "Muscle Relaxants Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Do topical preparations like diclofenac, lidocaine, or CBD work?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "It depends on the product and the situation. Diclofenac gel has reasonable evidence for some superficial musculoskeletal pain conditions. Lidocaine patches have evidence for localized pain. CBD topicals have plausible mechanisms but weaker and more inconsistent clinical evidence. In general, topicals are more likely to help superficial, accessible painful areas than deep muscles. Your clinician can help determine which, if any, topical approach may be appropriate for your situation."
+    },
+    {
+      "kind": "p",
+      "text": "Topical LidocaineCBD Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Can I take these pain medications long-term?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "This varies by medication class. Topical anti-inflammatory preparations and lidocaine patches are often used for extended periods. Low-dose amitriptyline and SNRIs are commonly used for months to years in chronic pain. Muscle relaxants are generally not intended for long-term daily use because tolerance to their effects tends to develop and side effects can become limiting. Oral anti-inflammatory medications carry gastrointestinal, cardiovascular, and renal risks with prolonged use. Gabapentinoids are often used long-term when appropriate but usually require gradual tapering when stopping. Discuss the duration of any medication with your prescribing physician."
+    },
+    {
+      "kind": "h",
+      "text": "What medications should I be cautious about with myofascial pain?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Opioids are generally not recommended for myofascial pain — evidence suggests they are often a poor fit for this condition and carry significant risks including dependence and the potential for increased pain sensitivity over time. Benzodiazepines, while sometimes muscle-relaxing, can disrupt sleep quality and carry dependence risk. Long-term systemic corticosteroids can cause muscle weakness and other complications. Discussing medication choices with your prescribing physician, including what to avoid, is an important part of treatment planning."
+    },
+    {
+      "kind": "p",
+      "text": "Opioids in Pain Management"
+    },
+    {
+      "kind": "h",
+      "text": "How do I safely stop taking muscle relaxants?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Agree on it with the person who prescribed it. After weeks of use, or with high doses, the medicine is usually reduced little by little."
+    },
+    {
+      "kind": "p",
+      "text": "This matters most with tizanidine. Its US label asks for a slow reduction, above all after long use of high doses, because stopping at once can raise blood pressure, speed up the heart and bring the muscle tension back. The pace depends on the medicine, on the dose and on how long you have been taking it."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Zanaflex (tizanidine), FDA label, 2013"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Modalities",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "What is the difference between dry needling and acupuncture?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "The needle is similar and the origin is different. Dry needling came from the study of trigger points and aims at the tender spot in the muscle. Acupuncture comes from the Chinese tradition and chooses among many points, near the pain and far from it. The two are often combined."
+    },
+    {
+      "kind": "p",
+      "text": "How far the points coincide is debated. A 1977 study reported an overlap of 71%. A 2003 review considered it much lower and saw the closest match with the Ah Shi points, the tender spots that acupuncture also treats."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Birch, J Altern Complement Med, 2003"
+    },
+    {
+      "kind": "p",
+      "text": "Dry Needling Guide"
+    },
+    {
+      "kind": "h",
+      "text": "How many dry needling sessions will I need?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "There is no fixed number. When the pain is recent, one or a few sessions may be enough. When it has lasted for months, it is common to plan a short series and then decide."
+    },
+    {
+      "kind": "p",
+      "text": "Agree at the start on what should change: sleeping better, turning your head, walking further. Review it after a few sessions. If it has changed, go on with exercise; if it has not, change the plan."
+    },
+    {
+      "kind": "h",
+      "text": "Trigger point injections vs. dry needling — which is better?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Both can help, and the studies do not settle the question. An older review found no difference in the three trials that compared them directly. A 2022 review of six trials in neck pain found more short-term relief with injection, about 2 points on a 0 to 10 scale, with low certainty and no difference in function."
+    },
+    {
+      "kind": "p",
+      "text": "In practice, local anesthetic can make the procedure more comfortable, and dry needling avoids medicines. The choice depends on the muscle, on your health and on what has worked for you before."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Cummings & White, Arch Phys Med Rehabil, 2001; Navarro-Santana et al., Pain Med, 2022"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger Point Injections"
+    },
+    {
+      "kind": "h",
+      "text": "What is injected during trigger point injections?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Common options include lidocaine (a local anesthetic), bupivacaine (a longer-acting anesthetic), saline (sterile saltwater, which may work largely through the mechanical effect of the needle and fluid), and occasionally botulinum toxin for selected resistant cases. Corticosteroids are sometimes used but have limited evidence specifically for myofascial trigger points and may be more appropriate for bursitis or tendinopathy."
+    },
+    {
+      "kind": "p",
+      "text": "Trigger Point Injections"
+    },
+    {
+      "kind": "h",
+      "text": "Do cortisone injections help trigger points?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "The evidence for corticosteroid injection specifically for myofascial trigger points is limited compared with dry needling or lidocaine injection. The primary issue in a trigger point is not purely inflammatory, so anti-inflammatory injections may address only part of the problem. Repeated corticosteroid injections also carry risks including local tissue changes. They may be more appropriate for other conditions such as bursitis or joint inflammation."
+    },
+    {
+      "kind": "h",
+      "text": "Does shockwave therapy work for trigger points?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracorporeal shockwave therapy has accumulating evidence for myofascial trigger points, particularly in areas such as the trapezius, shoulder, and hip region. It delivers acoustic pulses intended to alter tissue sensitivity and local pain mechanisms. It does not require needles, which makes it an option for people who prefer to avoid invasive treatment. Typically 3-6 sessions are used, and it appears most useful as part of a broader treatment plan rather than a stand-alone cure."
+    },
+    {
+      "kind": "h",
+      "text": "Is cupping helpful for myofascial pain?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "It may relieve pain for a while. A review of 18 trials in neck pain found less pain with cupping than without treatment, but the studies were of low quality, so the size of the benefit remains uncertain."
+    },
+    {
+      "kind": "p",
+      "text": "The round marks are like bruises and fade on their own. If you like it and it helps you to move, it can go along with exercise."
+    },
+    {
+      "kind": "p",
+      "text": "Source: Kim et al., BMJ Open, 2018"
+    },
+    {
+      "kind": "h",
+      "text": "Do percussion massage devices (massage guns) work?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "They can provide benefit when used appropriately. Percussive therapy creates rapid mechanical stimulation that may temporarily reduce muscle tone and improve comfort. These devices tend to work better for larger, superficial muscles such as the glutes, quadriceps, and upper trapezius, and are less effective for deeper muscles. Excessive pressure or prolonged use on one area can aggravate sensitive trigger points. They are generally most useful for maintenance and warm-up rather than severe acute flares."
+    },
+    {
+      "kind": "p",
+      "text": "Percussive Therapy Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Can dry needling temporarily make pain worse?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Yes — post-needling soreness is common and recognized as a normal response. It typically peaks at 24-48 hours and resolves within a few days. This soreness is not usually a sign that the treatment was harmful. However, pain that progressively worsens beyond several days, new neurological symptoms, or signs of infection should be reported to your provider promptly."
+    },
+    {
+      "kind": "h",
+      "text": "Flare-Up Management",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "My muscle suddenly locked up — what should I do?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Stop the aggravating movement and find a comfortable position. Apply moist heat for 15-20 minutes (warm shower, heating pad, or warm wet towel). Begin gentle, pain-free movement within your comfort range — complete rest tends to prolong spasm. If you have prescribed anti-inflammatory or muscle relaxant medication available, it may be appropriate to take it. If the spasm resolves within the same day, gentle walking and continued heat are the primary approaches. If it persists beyond 24-48 hours without improvement, contact your healthcare provider."
+    },
+    {
+      "kind": "h",
+      "text": "Can I take two different anti-inflammatory medications on a very bad day?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Do not combine two oral NSAIDs (for example, ibuprofen with naproxen). They work through the same mechanism, so combining them increases side effect risk without proportionally improving pain relief. What may be appropriate: one oral NSAID combined with a topical preparation on a different area, or an oral NSAID combined with acetaminophen/paracetamol — these work through different mechanisms. If standard dosing is not providing adequate relief, discuss prescription-strength options with your clinician rather than doubling over-the-counter doses."
+    },
+    {
+      "kind": "h",
+      "text": "Is localized swelling at a trigger point normal?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points do not typically cause visible swelling or a discrete lump, though a tense muscle band may feel firm. Any new, visible, enlarging, warm, red, or discrete swelling should be evaluated by a clinician to exclude non-myofascial causes (such as a cyst, bursitis, hematoma, infection, blood clot, or soft-tissue mass). After dry needling or trigger point injections, a small transient raised area or minor bruise at the needle site can occur, whereas spreading redness, warmth, fever, or worsening swelling requires prompt medical evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Special Populations",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Can I have dry needling or injections during pregnancy?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "This requires individual assessment with your obstetric provider. Generally, needling to the lower abdomen and sacral area is avoided during pregnancy. Needling to distal extremities and upper body is considered by many practitioners to be relatively low-risk in the second and third trimesters, though evidence is limited. Manual therapy, warm compresses, and gentle stretching remain common first approaches throughout pregnancy. Obtain specific clearance from your obstetric provider before any invasive treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy & Postpartum MPS"
+    },
+    {
+      "kind": "h",
+      "text": "Can children and adolescents have trigger points?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Yes. Pediatric myofascial pain is described in the literature. Children and adolescents can develop trigger points from heavy backpacks, sustained postures, sports overuse, and stress. Some cases of childhood muscle pain attributed to \"growing pains\" may involve a myofascial component, although other causes should also be considered. A musculoskeletal examination can help determine whether trigger points are contributing to a child's pain. Children often respond well to treatment, and manual therapy is typically the preferred initial approach. Dry needling in minors requires parental consent and is performed cautiously."
+    },
+    {
+      "kind": "p",
+      "text": "Pediatric & Adolescent MPS"
+    },
+    {
+      "kind": "h",
+      "text": "I am older and have osteoporosis — can I have manual therapy or dry needling?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Both can often be performed with appropriate modifications. For manual therapy, deep pressure directly over osteoporotic vertebrae should be avoided, but trigger points in limb and shoulder muscles can often be treated safely with adjusted pressure. For dry needling, limb muscles are generally lower risk; the thoracic spine area requires extra care due to nearby ribs and deeper structures. Inform your treating clinician of your osteoporosis diagnosis and any recent fractures so they can adapt their approach."
+    },
+    {
+      "kind": "p",
+      "text": "MPS in Older Adults"
+    },
+    {
+      "kind": "h",
+      "text": "I have a disc herniation — can I still receive treatment in that area?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A disc herniation does not automatically make the overlying muscles untreatable. In fact, paraspinal muscle tension around a herniated disc is common and may contribute to symptoms. Your practitioner needs to know the exact location and type of herniation so they can adjust their technique — needle depth and direction may require modification. If you have active nerve symptoms (radiating pain, numbness, weakness), a more conservative approach is generally preferred until those symptoms stabilize."
+    },
+    {
+      "kind": "p",
+      "text": "Differential Diagnosis"
+    },
+    {
+      "kind": "p",
+      "text": "Didn’t find your answer? Email editorial@myofascialpain.com"
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/faq/"
+}

@@ -1,0 +1,670 @@
+{
+  "id": "shoulder-pain-patterns",
+  "slug": "shoulder-pain-patterns",
+  "title": "Shoulder Pain & Myofascial Trigger Points",
+  "category": "Start Here",
+  "summary": "How rotator cuff and scapular trigger points can contribute to complex shoulder pain patterns",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Myofascial Shoulder Pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/shoulder-pain-overview.jpg",
+      "alt": "Shoulder Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Shoulder Pain Anatomy and Pain Pattern Overview"
+    },
+    {
+      "kind": "p",
+      "text": "The shoulder is a highly mobile and mechanically complex region. Pain can arise from the glenohumeral joint, rotator cuff tendons, biceps tendon, scapular mechanics, thoracic posture, or myofascial trigger points — and several of these often coexist."
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points in the rotator cuff and scapular muscles often mimic tendon pathology or “impingement” patterns. This is one reason shoulder pain is frequently more complicated than imaging alone suggests."
+    },
+    {
+      "kind": "p",
+      "text": "Some patients continue to have pain even after structurally successful procedures or conventional rehab because the myofascial component was never fully assessed or treated."
+    },
+    {
+      "kind": "p",
+      "text": "Infraspinatus trigger points are one of the most common hidden contributors to anterior shoulder pain — even though the trigger point itself sits on the back of the scapula."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Pain location and pain source are often different in shoulder MPS. Always consider posterior-scapular muscles when a patient presents with anterior shoulder pain."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DInfraspinatusInfraspinatus 3 trigger points mappedSupraspinatusSupraspinatus 3 trigger points mappedSubscapularisSubscapularis 2 trigger points mappedTrapeziusTrapezius 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation Before labeling shoulder pain as myofascial, always screen for trauma, major weakness, systemic symptoms, or potentially referred medical pain."
+    },
+    {
+      "kind": "p",
+      "text": "Acute Trauma or DislocationUrgent Severity: 4 of 5Shoulder pain after major trauma, visible deformity, or immediate severe movement loss needs structural evaluation before assuming a myofascial cause."
+    },
+    {
+      "kind": "p",
+      "text": "Inability to Raise the ArmUrgent Severity: 4 of 5Complete inability to actively elevate the arm suggests more than routine trigger point pain and warrants medical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Systemic SymptomsInvestigate Severity: 3 of 5Fever, night sweats, weight loss, or pain that is severe, constant, and non-mechanical should trigger broader investigation."
+    },
+    {
+      "kind": "p",
+      "text": "Possible Cardiac ReferralEmergency Severity: 5 of 5Left shoulder pain with chest pressure, breathlessness, nausea, sweating, or jaw symptoms is an emergency until cardiac causes are excluded."
+    },
+    {
+      "kind": "p",
+      "text": "MixedClinical overlapShoulder pain often reflects a combination of tendon, scapular, cervical, and myofascial contributors rather than only one structure."
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Key Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The most clinically relevant muscles in shoulder MPS include the rotator cuff, upper quarter postural muscles, scapular stabilizers, and selected chest-wall muscles. Each can produce a distinct pain pattern — and many coexist."
+    },
+    {
+      "kind": "h",
+      "text": "Infraspinatus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/infraspinatus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep anterior shoulder pain, upper-arm referral, pain with external rotation or reaching behind the back"
+    },
+    {
+      "kind": "p",
+      "text": "A very common source of myofascial shoulder pain. Infraspinatus trigger points often refer deep pain into the anterior shoulder and upper arm, which is why they can be confused with rotator cuff tendon pain or other anterior-shoulder diagnoses."
+    },
+    {
+      "kind": "h",
+      "text": "Supraspinatus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supraspinatus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral deltoid-region pain, pain during abduction"
+    },
+    {
+      "kind": "p",
+      "text": "A key rotator cuff muscle involved in initiating shoulder abduction. Trigger points here can contribute to lateral shoulder pain and a painful arc pattern, but the same presentation may also come from tendon pathology, which is why assessment must stay broad."
+    },
+    {
+      "kind": "h",
+      "text": "Subscapularis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/subscapularis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep shoulder pain, marked external-rotation restriction"
+    },
+    {
+      "kind": "p",
+      "text": "The largest rotator cuff muscle and a major internal rotator. Trigger points may contribute to deep anterior or posterior shoulder pain and can be especially relevant when external rotation is restricted."
+    },
+    {
+      "kind": "h",
+      "text": "Upper Trapezius",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trapezius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Neck–shoulder angle pain, temporal or posterolateral neck referral"
+    },
+    {
+      "kind": "p",
+      "text": "A common contributor to neck–shoulder tension and scapular elevation. In shoulder pain patients, it often becomes overactive secondarily when the scapula is poorly controlled."
+    },
+    {
+      "kind": "h",
+      "text": "Levator Scapulae",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/levator-scapulae.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Pain at the angle of the neck and shoulder, medial scapular-border discomfort"
+    },
+    {
+      "kind": "p",
+      "text": "Often contributes to the stiff, painful neck that accompanies shoulder dysfunction. It commonly overlaps with upper trapezius and scapular-border pain."
+    },
+    {
+      "kind": "h",
+      "text": "Deltoid",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/deltoid.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral arm pain around the deltoid region"
+    },
+    {
+      "kind": "p",
+      "text": "The main shoulder-cap muscle. Deltoid trigger points usually act more as local contributors or satellites than as the primary hidden driver, but they can still add substantial lateral-arm pain and weakness."
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis Minor",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pectoralis-minor.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anterior chest and shoulder pain, possible medial arm symptoms"
+    },
+    {
+      "kind": "p",
+      "text": "A small but clinically important anterior-shoulder/chest muscle. Trigger points here may contribute to anterior shoulder pain, chest-wall discomfort, and thoracic-outlet-type patterns in selected patients."
+    },
+    {
+      "kind": "h",
+      "text": "Rhomboids",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/rhomboids.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Interscapular pain between the scapula and spine"
+    },
+    {
+      "kind": "p",
+      "text": "Often involved in interscapular pain and postural shoulder-girdle overload, especially when the shoulder remains chronically protracted."
+    },
+    {
+      "kind": "h",
+      "text": "Serratus Anterior",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/serratus-anterior.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral chest or inferior-scapular discomfort, scapular-control problems"
+    },
+    {
+      "kind": "p",
+      "text": "A major scapular stabilizer. When it is weak, inhibited, or poorly timed, scapular control often deteriorates and secondary trigger points may develop elsewhere in the shoulder girdle."
+    },
+    {
+      "kind": "h",
+      "text": "Teres Minor",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/teres-minor.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Posterior shoulder pain, especially with external rotation loading"
+    },
+    {
+      "kind": "p",
+      "text": "A small external rotator that often overlaps with infraspinatus dysfunction. It may contribute to more localized posterior shoulder pain."
+    },
+    {
+      "kind": "h",
+      "text": "Biceps Long Head",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Anterior shoulder pain around the bicipital groove"
+    },
+    {
+      "kind": "p",
+      "text": "Often involved in anterior shoulder pain and tenderness near the bicipital groove. Biceps tendon irritation and myofascial overload can coexist, so local pain here does not automatically point to only one structure."
+    },
+    {
+      "kind": "h",
+      "text": "Latissimus Dorsi",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/latissimus-dorsi.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Inferior scapular angle pain, possible medial-arm referral"
+    },
+    {
+      "kind": "p",
+      "text": "A powerful internal rotator and adductor that can contribute to restricted shoulder flexion, inferior scapular discomfort, and medial-arm referral in some patients."
+    },
+    {
+      "kind": "h",
+      "text": "Common Shoulder Pain Generators",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Infraspinatus Trigger PointsA frequent source of anterior shoulder pain despite being located posteriorly.",
+        "Upper Trapezius & Levator ScapulaeOften overactive in shoulder dysfunction and major contributors to neck–shoulder overlap pain.",
+        "Subscapularis RestrictionOften important when external rotation is markedly limited.",
+        "Scapular DysfunctionPoor scapular control can perpetuate rotator cuff and upper-quarter trigger points."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sedan-chair.avif",
+      "alt": "Two men carry a woman in a covered chair, with straps from their shoulders to the poles."
+    },
+    {
+      "kind": "p",
+      "text": "Two men carry a woman in a covered chair, with straps from their shoulders to the poles. The neck, shoulders and arms share the weight.Robert Boissard. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Shoulder trigger points often refer pain away from the actual muscle, which is why the painful area can be misleading if the broader exam is not done."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Infraspinatus — The Great MimickerOften refers deep, aching pain to the anterior shoulder and upper arm, which is why it may be mistaken for rotator cuff tendon pain, biceps pain, or generalized anterior shoulder impingement.",
+        "Subscapularis — The Restriction DriverMay contribute to deep shoulder pain and marked loss of external rotation. In some patients, this creates a presentation that feels very similar to early adhesive capsulitis.",
+        "Pectoralis Minor — The Chest / Arm Overlap PatternMay refer pain into the anterior chest, anterior shoulder, and sometimes medial arm. Because this can feel alarming, non-musculoskeletal causes should still be considered when the presentation is atypical."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/shoulder-pain-chart.jpg",
+      "alt": "Poster “SHOULDER PAIN”: 3D figure with red areas where it hurts, and the muscles beside each place. Front of the shoulder: infraspinatus, deltoid, biceps brachii. Outer side of the shoulder: supraspinatus, deltoid. Top of the shoulder: trapezius. Back of the shoulder: teres major, teres minor, subscapularis. Back of the upper arm: triceps brachii, scalenes."
+    },
+    {
+      "kind": "h",
+      "text": "Where It Hurts and Which Muscles It May Be",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "FrontInfraspinatus, Deltoid, Biceps brachii",
+        "Outer sideSupraspinatus, Deltoid",
+        "TopTrapezius",
+        "BackTeres major, Teres minor, Subscapularis",
+        "Upper armTriceps brachii, Scalenes"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Other causes exist."
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "h",
+      "text": "Frozen Shoulder Connection",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Marked myofascial restriction can resemble adhesive capsulitis clinically, especially when external rotation and behind-the-back reach are limited. The distinction matters because the treatment approach changes depending on whether the restriction is mostly myofascial, capsular, or mixed."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Subscapularis Trigger Points Restrict External RotationA highly irritable subscapularis can contribute to painful external-rotation loss and make the shoulder feel “frozen” well before true capsular fibrosis is established.",
+        "Infraspinatus Trigger Points Can Add Global Shoulder RestrictionInfraspinatus involvement may add posterior shoulder pain, internal-rotation limitation, and movement guarding. Together with subscapularis dysfunction, this can resemble frozen-shoulder patterns clinically.",
+        "Guarding Creates a Progressive Restriction CycleWhen shoulder pain leads to underuse and protective movement, more trigger points and more stiffness often follow. That cycle can gradually create a much more globally restricted shoulder.",
+        "Early Myofascial Treatment May Reduce Secondary StiffnessTreating trigger points and restoring movement earlier may help prevent prolonged shoulder guarding and secondary loss of motion, even when the patient does not have true adhesive capsulitis yet."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These clinical tests are most useful as pattern-recognition tools. They help identify which tissues deserve attention, but they are not perfect stand-alone diagnostic proofs."
+    },
+    {
+      "kind": "h",
+      "text": "Infraspinatus Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePalpate the infraspinous region below the scapular spine and note whether pressure reproduces the familiar deep anterior-shoulder pain pattern rather than only causing local soreness.PositivePosterior-scapular palpation that reproduces familiar anterior shoulder pain supports an infraspinatus trigger point contribution."
+    },
+    {
+      "kind": "h",
+      "text": "Arm Cross-Body Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueBring the arm across the chest and observe whether the main limit feels muscular / posterior or more like focal AC-joint pain.PositivePosterior shoulder pain with a muscular-feeling limitation suggests a myofascial or posterior-shoulder contribution rather than pure AC-joint pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Hand-Behind-Back Reach Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueReach the hand behind the back and compare both sides for pain and range.PositiveMarked restriction or pain compared with the opposite side suggests internal-rotation or combined shoulder restriction that may involve subscapularis, infraspinatus, posterior tissues, or capsular factors."
+    },
+    {
+      "kind": "h",
+      "text": "Empty Can Test (Supraspinatus)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueElevate the arm in the scapular plane with the thumb down and test tolerated resistance.PositivePain or weakness suggests supraspinatus involvement, but this cannot by itself distinguish tendon pathology from myofascial pain."
+    },
+    {
+      "kind": "h",
+      "text": "Lift-Off Test (Subscapularis)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePlace the hand behind the back and attempt to lift it away from the body against light resistance.PositivePain, weakness, or clear restriction suggests subscapularis involvement, but again this must be interpreted with the rest of the exam."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Many shoulder tests are positive in both structural and myofascial conditions. Use the full clinical picture rather than one test result in isolation."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Shoulder MPS treatment usually works best when local trigger point treatment is combined with scapular control, thoracic mobility, rotator cuff loading, and correction of perpetuating factors such as posture and repetitive strain."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cross-body stretch for posterior shoulder tolerance",
+        "Gentle chest / pectoral opening when anterior tightness is obvious",
+        "Tennis-ball or wall-ball release for posterior shoulder when appropriate",
+        "Pendulum exercises or low-threat shoulder motion during painful phases",
+        "Heat before mobility work if the area feels stiff and guarded"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger point release for infraspinatus, supraspinatus, upper trapezius, and related muscles",
+        "Careful subscapularis treatment when clinically appropriate",
+        "Pectoralis minor and anterior-shoulder soft-tissue work in rounded-shoulder patterns",
+        "Scapular and thoracic mobility techniques",
+        "Movement reassessment after treatment rather than passive care alone"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling for selected rotator cuff or scapular trigger points",
+        "Trigger point injection in appropriately chosen cases",
+        "Image guidance for deeper or higher-risk targets when indicated",
+        "More advanced interventions only when the diagnosis and indication are clear"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Rotator cuff strengthening progression",
+        "Scapular stabilization and serratus / lower-trapezius work",
+        "Postural correction for forward-head and rounded-shoulder patterns",
+        "Graduated return to overhead work and sport",
+        "Ergonomic changes when desk posture or repetitive load is a key perpetuating factor"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/shoulder-exercise.avif",
+      "alt": "Chinese woodcut of an exercise for pain in the back, shoulders and arms: standing, with the head turned to one side."
+    },
+    {
+      "kind": "p",
+      "text": "Chinese woodcut of an exercise for pain in the back, shoulders and arms: standing, with the head turned to one side.Wellcome Collection"
+    },
+    {
+      "kind": "p",
+      "text": "Shoulder Rehab ProtocolEarly phase: calm trigger points, restore tolerable motion, reduce provocative loadMiddle phase: add rotator cuff and scapular control work in tolerated rangesLater phase: progress into overhead movement, strength, and functional loadingVary prolonged static desk positions and adjust workstation ergonomics when sustained load provokes symptomsMaintain a short ongoing routine once the acute phase has settled"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The infraspinatus is one of the most important myofascial sources of shoulder pain and often refers pain to the front of the shoulder rather than where the trigger point actually sits.",
+        "Subscapularis and infraspinatus trigger points together can create a frozen-shoulder-like pattern before true adhesive capsulitis develops.",
+        "Anterior chest and shoulder pain can involve pectoralis minor, but cardiac and other medical causes still need to be excluded when the presentation is concerning.",
+        "Persistent shoulder pain often reflects more than one contributor: trigger points, tendon irritation, scapular dysfunction, and posture-related overload commonly coexist.",
+        "The most durable results usually come from combining local treatment with scapular, rotator cuff, thoracic, and postural rehabilitation."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Single-assessor blinded trial; active care combined manual trigger-point inactivation with daily home stretching and ergonomic advice, supporting a multimodal rehabilitation plan.Randomized clinical trialSource: Bron C, de Gast A, Dommerholt J, Stegenga B, Wensing M, Oostendorp RAB · BMC Medicine (2011) · 72 adults with chronic shoulder painRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 13 recent full-text peer-reviewed studies (92 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care58 / 92",
+        "Similar to comparator (no clear difference)31 / 92",
+        "Favors the comparator or unclear3 / 92"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Annals of Medicine (2024)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Annals of Medicine (2024)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoFull can scaption View steps & dosage",
+        "Play demoPendulum swings View steps & dosage",
+        "Play demoProne lower trapezius Y-raises View steps & dosage",
+        "Play demoWall walk View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "13 recent full-text studies · 92 comparisons (58 favored active care · 31 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–3 months · 1–4 weeks · 6+ months"
+    },
+    {
+      "kind": "p",
+      "text": "Network meta-analysis (16 trials, 947 adults, 2025): probability of ranking best for shoulder function — concentric strengthening (99%), eccentric strengthening (81%), traditional exercise (68%).Pooled studies · 2025Zhang et al., J Orthop Surg Res, 2025. 947 people."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2024Pain, function and peritendinous effusion improvement after dry needling in patients with long head of biceps brachii tendinopathy: a single-blind randomized clinical trialRandomized trial · Annals of Medicine",
+        "2022A Systematic Review of the Effectiveness of Dry Needling in Subacromial SyndromeSystematic review · Biology",
+        "2022Pressure Pain Threshold of the Upper Trapezius Trigger Point: A Systematic Review with Meta-Analysis of Baseline Values and Their Modification after Physical TherapySystematic review · Journal of Clinical Medicine",
+        "2026Comparative effects of static, classical, and sham dry needling on muscle properties and autonomic nervous system activity in cervical myofascial pain syndromeRandomized trial · Complementary Therapies in Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/shoulder-pain-patterns/"
+}

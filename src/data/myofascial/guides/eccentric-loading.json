@@ -1,0 +1,410 @@
+{
+  "id": "eccentric-loading",
+  "slug": "eccentric-loading",
+  "title": "Eccentric Loading Protocols for MPS",
+  "summary": "Why slow, lengthening contractions may help where other exercise forms aggravate symptoms — and how to apply them in common MPS patterns",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Eccentric Loading",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/eccentric-overview.jpg",
+      "alt": "Eccentric Loading"
+    },
+    {
+      "kind": "p",
+      "text": "Eccentric Loading Mechanisms and Pain Modulation Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Eccentric exercise involves muscle contraction while the muscle is lengthening — the opposite of the more familiar concentric contraction where the muscle shortens as it generates force. A classic example is the lowering phase of a biceps curl: the biceps remains active while elongating. This type of contraction can produce high force through the muscle-tendon unit, which is one reason it has become so important in rehabilitation."
+    },
+    {
+      "kind": "p",
+      "text": "In myofascial pain syndrome, trigger points often develop in muscles that are overloaded, shortened, poorly conditioned, or repeatedly exposed to the same load pattern. In some patients, concentric exercise feels more irritating, while slow eccentric loading is better tolerated and may help restore load tolerance. That does not mean concentric work is “bad” or that eccentric work is universally curative — it means the loading strategy matters."
+    },
+    {
+      "kind": "p",
+      "text": "The evidence base for eccentric loading in tendinopathy is strong enough that it is considered a core part of treatment for several conditions. The Alfredson Achilles protocol became especially influential because it showed that loading into tolerable pain could still be productive, challenging the older reflex to stop all exercise as soon as pain was present."
+    },
+    {
+      "kind": "p",
+      "text": "For MPS, the rationale is partly mechanical and partly functional. Eccentric loading may help improve tissue capacity, alter pain sensitivity, and restore more normal muscle behavior over time. When tendon overload and trigger point activity coexist, combining trigger point-directed treatment with progressive loading often makes more sense than either approach alone."
+    },
+    {
+      "kind": "p",
+      "text": "The 24-hour rule: Mild to moderate pain during eccentric exercise is often acceptable. A useful practical guide is whether symptoms return close to baseline within about 24 hours. If the flare clearly persists beyond that, the load is probably too high or the progression too fast."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DGastrocnemiusGastrocnemius 1 trigger point mappedSoleusSoleus 3 trigger points mappedHamstringsHamstrings 3 trigger points mappedExtensor Carpi Radialis BrevisExtensor Carpi Radialis Brevis 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to Stop Loading",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Eccentric loading can be very useful, but it is not appropriate in every situation. These patterns suggest the need to stop, reduce, or medically reassess rather than continuing to push forward."
+    },
+    {
+      "kind": "p",
+      "text": "Acute tendon rupture signs (sudden severe pain, \"pop,\" inability to perform movement)Caution Severity: 5 of 5Stop loading and seek urgent medical assessment. Do not continue eccentric protocols until structural injury has been evaluated."
+    },
+    {
+      "kind": "p",
+      "text": "Fever or unusual warmth with systemic symptomsCaution Severity: 5 of 5Possible infection or another non-mechanical cause requires medical evaluation. Exercise loading is inappropriate until this is clarified."
+    },
+    {
+      "kind": "p",
+      "text": "Pain consistently severe during exercise and not settling after adjustmentCaution Severity: 3 of 5This suggests the current load is too high or the diagnosis/load match is wrong. Reduce intensity and reassess rather than pushing through."
+    },
+    {
+      "kind": "p",
+      "text": "Significant symptom flare lasting well beyond the expected recovery windowCaution Severity: 3 of 5A prolonged flare suggests overload. Reduce volume and intensity substantially and review whether the program is progressing too quickly."
+    },
+    {
+      "kind": "p",
+      "text": "Strongone of the best-supported exercise strategies in tendinopathyEccentric protocols have strong support in several tendon pain conditions, though exact success rates vary and MPS-specific evidence is more indirect."
+    },
+    {
+      "kind": "h",
+      "text": "Key Loading Sites",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Eccentric loading protocols have been developed for specific anatomical sites where tendinopathy and myofascial pain often overlap. Each site has different biomechanical demands, so the exercise details are not interchangeable."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Rotator Cuff — Eccentric ProtocolShoulder impingement & MPSInfraspinatus and supraspinatus eccentric loading often uses a slow lowering phase during full-can or external-rotation exercises. In selected patients, this may help reduce cuff irritability and improve tolerance to loading over several weeks. Evidence is strongest for rotator cuff tendinopathy and subacromial pain populations rather than isolated trigger point pain. Load progression often moves from no external load to bands or light dumbbells. Pain that clearly escalates or remains severe during loading should prompt adjustment.",
+        "Achilles Tendon & GastrocnemiusHeel pain & posterior chainThe Alfredson-style Achilles protocol is one of the best-known eccentric loading approaches for tendinopathy. It uses both straight-knee and bent-knee heel-drop patterns to load the gastrocnemius and soleus differently. In patients with posterior-chain myofascial pain, calf trigger points may coexist with Achilles pain and can sometimes improve alongside tendon-focused loading. Mild pain during loading is often tolerated in tendon rehab, but sharp or clearly worsening pain should not be pushed through.",
+        "Patellar Tendon & QuadricepsKnee pain & anterior chainDecline-board squats are a common eccentric option for patellar tendinopathy and quadriceps-dominant anterior knee pain. The decline angle may alter loading mechanics in a way that increases quadriceps demand while changing patellar tendon stress. In patients with quadriceps trigger point activity plus tendon irritability, this can be a useful exercise option when introduced progressively and monitored closely.",
+        "Hamstrings — Nordic ProtocolPosterior thigh & proximal hamstringNordic hamstring exercise is one of the best-studied eccentric-dominant exercises for hamstring injury prevention and strength development. It may also be useful in selected posterior-chain pain presentations, including proximal hamstring tendon overload and hamstring-related myofascial patterns. Because it is high load, many patients need a modified starting point rather than the full traditional version.",
+        "Deep Cervical Flexors — Neck EccentricCervical MPS & postureControlled loading of the deep cervical flexors may help some patients with cervical myofascial pain, especially when forward-head posture and upper-quarter overactivity are part of the pattern. Rather than treating this as a classic tendon-style eccentric protocol, it is usually better understood as progressive cervical motor-control and endurance work with a lengthening-control component."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Evidence & Mechanisms",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A major reason eccentric loading is used in tendinopathy is that it provides a controlled tensile stimulus to the muscle-tendon unit. This may help stimulate adaptation in tendon tissue while also improving the muscle’s tolerance to load. In myofascial pain, that can matter because chronically sensitive muscles often need graded reloading, not only passive treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Neurological mechanisms likely also contribute. Isometric loading may reduce pain in the short term for some patients, which is one reason clinicians often use it before progressing to eccentrics. Over time, progressive loading may also improve confidence, reduce fear-avoidance, and restore function — all of which matter in persistent pain."
+    },
+    {
+      "kind": "p",
+      "text": "Eccentric loading is not about forcing pain. It is about applying a controlled, tolerable, and progressively meaningful stimulus that the tissue can adapt to."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MechanicalProvides controlled high-force lengthening stimulus",
+        "NeurologicalMay reduce pain sensitivity and improve confidence with loading",
+        "StructuralSupports tendon and muscle adaptation over time"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Isometric pre-loading: Brief isometric holds before eccentric work may help some patients reduce pain enough to tolerate later loading. This is a useful tool, but not a universal requirement."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/muscles-and-levers.avif",
+      "alt": "Ten numbered figures show muscles, bones and levers, two of them with weights."
+    },
+    {
+      "kind": "p",
+      "text": "Ten numbered figures show muscles, bones and levers, two of them with weights. The plate explores how a muscle pulls on a bone.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Loading Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Before prescribing eccentric loading, it helps to screen irritability, current load tolerance, and whether tendon pain or myofascial pain is likely part of the picture. These tests are meant to guide starting dose, not create false precision."
+    },
+    {
+      "kind": "h",
+      "text": "Concentric vs. Eccentric Pain Differentiation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCompare the lifting and lowering phases of the same movement. If concentric loading is clearly more painful, the tissue may be more irritable or acutely reactive. If slow eccentric loading is tolerated somewhat better, the pattern may fit a chronic tendon or myofascial overload presentation more than an acute inflammatory one. This is a clinical clue rather than a definitive rule."
+    },
+    {
+      "kind": "h",
+      "text": "Isometric Pre-Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueBefore beginning an eccentric program, test pain response to brief isometric loading. If short moderate isometric contractions are not tolerated, the starting load may need to be reduced further. Isometrics can also provide short-term analgesia in some patients and may serve as a bridge into later eccentric work."
+    },
+    {
+      "kind": "h",
+      "text": "Load Tolerance Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueStart with the lowest practical load and monitor both symptoms during exercise and the delayed response over the next 24 hours. If the pain response settles by the next day or returns near baseline, the load is often acceptable. If symptoms remain clearly aggravated well beyond that window, the program may be progressing too aggressively."
+    },
+    {
+      "kind": "h",
+      "text": "Tendon Health Screening",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueScreen for tendon thickening, focal tenderness, or mechanical loading pain patterns when tendinopathy is suspected. Clinical tendon tests can support the diagnosis, though they are not perfect. Ultrasound may be useful when available, but is not required in straightforward cases. More acute reactive tendon states usually need a gentler starting point than longstanding chronic tendinopathy."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The protocols below address common anatomical regions with eccentric-focused strategies. They share the same core principles: slow tempo, progressive loading, symptom monitoring, and enough time for adaptation to occur."
+    },
+    {
+      "kind": "h",
+      "text": "Alfredson Achilles Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "One of the most influential eccentric loading protocols in tendinopathy rehabilitation. It remains a common reference point for Achilles rehab, though real-world protocols are often modified based on irritability, conditioning level, and patient tolerance."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A classic version uses 3 sets × 15 reps, often twice daily",
+        "Straight-leg phase emphasizes gastrocnemius loading",
+        "Bent-knee phase emphasizes soleus loading",
+        "Step-edge heel drops are commonly used for full available range",
+        "Some versions emphasize the lowering phase more than the lifting phase",
+        "Tempo is slow and controlled rather than rushed",
+        "External load may be added gradually if symptoms and function allow",
+        "Mild to moderate pain during exercise is often acceptable in chronic tendon rehab",
+        "Meaningful improvement usually requires several weeks rather than a few sessions",
+        "Evidence is strong for Achilles tendinopathy, but exact success rates vary by study and population"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rotator Cuff Eccentric Program",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Targeted eccentric-focused loading for rotator cuff-related pain. It is usually best introduced as part of a broader shoulder program rather than used in isolation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Side-lying external rotation can be used with a slow lowering phase",
+        "Full-can exercise in the scapular plane is often preferred over more provocative variations",
+        "Empty-can loading is often less well tolerated in subacromial pain patients",
+        "Loading usually begins very light and progresses gradually",
+        "A common prescription is 3×12-15 every other day, though this varies",
+        "Posterior capsule and thoracic mobility work may complement the program",
+        "Rotator cuff response is usually judged over weeks, not days"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Decline Squat Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A common eccentric-oriented loading strategy for patellar tendinopathy and anterior knee overload patterns. The board angle and exact exercise selection can be modified depending on symptoms and function."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A decline board of about 20-25° is commonly used",
+        "Single-leg or double-leg squat versions may be appropriate depending on irritability",
+        "The descent is usually slower and more controlled than the ascent",
+        "Progression may move from bodyweight to external load if tolerated",
+        "Pain monitoring matters more than rigidly copying a published rep scheme",
+        "Pre- and post-session symptom tracking can help guide progression",
+        "This is often combined with broader lower-limb strength and load-management work",
+        "Outcomes are generally good in selected patellar tendinopathy populations, but vary by chronicity and adherence"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Load Progression Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A practical progression framework from pain-calming and tolerance-building work toward heavier eccentric and mixed loading. The exact timeline varies by tissue irritability and training background."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Phase 1: isometrics may help establish baseline tolerance and reduce pain",
+        "Phase 2: slow bodyweight or low-load eccentrics with controlled lowering",
+        "Phase 3: progressive external load introduced gradually",
+        "Phase 4: mixed eccentric-concentric loading and return-to-function work",
+        "If pain remains clearly worse the next day, reduce load or volume",
+        "Tracking pain and function over time is more useful than relying on a single threshold"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pulling-cords.avif",
+      "alt": "Women in wide skirts and men in waistcoats pull on cords in a drawing room, framed by small figures doing other exercises."
+    },
+    {
+      "kind": "p",
+      "text": "Women in wide skirts and men in waistcoats pull on cords in a drawing room, framed by small figures doing other exercises. Pichery built his system on working against an opposing force.J.-L. Pichery. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "How Eccentric Loading Works",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Mechanical LoadingControlled lengthening places a meaningful tensile stimulus through the muscle-tendon unit.",
+        "Tissue AdaptationOver time, progressive loading may support tendon remodeling and improved muscle tolerance.",
+        "Pain ModulationLoading can influence pain sensitivity and help the nervous system tolerate movement again.",
+        "Isometric BridgeBrief isometric loading before eccentrics may reduce pain enough to make later work more tolerable in some patients."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Eccentric Loading Progression Phases",
+      "level": 4
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Phase 1Isometrics or very low-load work to establish baseline tolerance.",
+        "Phase 2Slow bodyweight or low-load eccentrics with close symptom monitoring.",
+        "Phase 3Gradual increase in load as next-day response remains acceptable.",
+        "Phase 4Return to fuller eccentric-concentric and function-specific loading."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Eccentric loading is one of the best-studied exercise strategies in tendinopathy rehabilitation and may also be useful when tendon pain and myofascial pain overlap.",
+        "The key principle is controlled lengthening under tolerable load — not simply making exercise harder.",
+        "Mild to moderate pain during loading is often acceptable in chronic tendon rehab, but severe or clearly escalating pain is not a sign to keep pushing.",
+        "The Alfredson protocol remains one of the most influential examples of eccentric rehabilitation, but many successful programs use modified versions rather than rigidly copying the original paper.",
+        "Eccentric loading often works best when combined with other strategies such as trigger point treatment, mobility work, gradual return to function, and broader load management."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "BioMed Research International (2017)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoAlfredson eccentric calf drops View steps & dosage",
+        "Play demoNordic hamstring curls View steps & dosage",
+        "Play demoSlider eccentric curls View steps & dosage",
+        "Play demoDecline eccentric squats View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2017Effectiveness of Therapeutic Exercise in Fibromyalgia Syndrome: A Systematic Review and Meta-Analysis of Randomized Clinical TrialsMeta-analysis · BioMed Research International",
+        "2025Effects of seven types of exercise in the treatment of rotator cuff-related shoulder pain (RCRSP): a systematic review and Bayesian network meta-analysisMeta-analysis · Journal of Orthopaedic Surgery and Research",
+        "2025Specific modes of exercise to improve rotator cuff-related shoulder pain: systematic review and meta-analysisMeta-analysis · Frontiers in Bioengineering and Biotechnology",
+        "2024Effects of manual therapy in addition to stretching and strengthening exercises to improve scapular range of motion, functional capacity and pain in patients with shoulder impingement syndrome: a randomized controlled trialRandomized trial · BMC Musculoskeletal Disorders"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/eccentric-loading/"
+}

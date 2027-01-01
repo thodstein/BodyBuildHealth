@@ -1,0 +1,1087 @@
+{
+  "id": "supplements",
+  "slug": "supplements",
+  "title": "Supplements & Nutrition",
+  "summary": "A cautious, evidence-aware overview of nutritional strategies that may support recovery in myofascial pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Supplement-Drug Interactions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Supplements can interact with prescription drugs, medical conditions, and procedures. “Natural” does not mean risk-free. Always review the full list in medically complex patients."
+    },
+    {
+      "kind": "h",
+      "text": "Core Muscle Support Supplements",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These are the supplements most often discussed in muscle recovery and general nutritional support. Their usefulness depends heavily on the patient’s diet, deficiencies, symptoms, and overall recovery pattern."
+    },
+    {
+      "kind": "p",
+      "text": "Nutrition matters most when it improves the foundations of recovery: sleep, inflammation balance, energy, protein intake, and basic micronutrient adequacy."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supplements-overview.jpg",
+      "alt": "Supplements Nutrition"
+    },
+    {
+      "kind": "p",
+      "text": "Supplements Nutrition Visual Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Magnesium",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A commonly discussed mineral in muscle health"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "Direct MPS trial evidence is limited (and Cochrane reviews found no consistent benefit over placebo for idiopathic muscle cramps), so supplementation makes the most sense when dietary intake or lab status is low."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use caution in kidney disease or when medically advised to limit magnesium",
+        "May interact with certain medications by affecting absorption",
+        "Some forms are more likely to cause loose stool than others"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Varies by formulation and tolerance"
+    },
+    {
+      "kind": "p",
+      "text": "Often requires consistent use over several weeks"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Different forms are marketed for different goals, but tolerance and absorption vary between individuals",
+        "Some people notice sleep or cramp-related improvement when magnesium status is corrected",
+        "A food-first approach is often reasonable alongside supplementation",
+        "Deficiency or low intake may contribute to tension, poor sleep, or cramp-prone patterns in some patients",
+        "Supplementation makes more sense when symptoms, diet, or testing suggest a gap",
+        "It is best used as one part of a broader recovery strategy rather than as a stand-alone fix"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Vitamin D3",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A hormone-like nutrient relevant to muscle and immune function"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "Best used to correct documented deficiency — Cochrane reviews (Straube et al., 2015) found no consistent chronic-pain reduction over placebo in unselected pain cohorts."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Excess dosing can be harmful",
+        "Best interpreted with blood testing when feasible",
+        "Some medical conditions require more individualized management"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use blood work and clinician guidance when possible"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: With food"
+    },
+    {
+      "kind": "p",
+      "text": "Usually weeks rather than days"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Vitamin D is best interpreted through blood levels rather than guesswork alone",
+        "People with low sun exposure or dietary intake may be more likely to need attention here",
+        "Absorption is better when taken with a meal containing fat",
+        "Its effect is usually strongest when correcting a true deficiency rather than “stacking” high doses on someone already replete",
+        "It is more reasonable to think of vitamin D as a foundation nutrient than as a direct painkiller",
+        "Reassessment matters if a supplement plan is continued long term"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Omega-3 Fatty Acids (EPA/DHA)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Often used to support inflammatory balance"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "Supports general cardiometabolic health when dietary fatty-fish intake is low, though direct clinical trial evidence for myofascial trigger point pain is lacking."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use caution with bleeding-risk medications or around procedures if medically advised",
+        "Rancid or poor-quality products are a common issue",
+        "High-dose use is not automatically better"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: With meals"
+    },
+    {
+      "kind": "p",
+      "text": "Usually several weeks"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dietary intake from fatty fish remains a strong first-line approach when possible",
+        "Supplement quality and formulation vary considerably",
+        "Benefits are usually gradual rather than immediate",
+        "Omega-3s may be more relevant in generally inflammatory or low-fish-intake diets than in every patient automatically",
+        "They are often best viewed as part of a broader anti-inflammatory nutrition pattern",
+        "They may also support cardiovascular and brain health beyond pain care"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "CoQ10",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A mitochondrial support supplement sometimes used in fatigue or recovery discussions"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May support mitochondrial energy production and may be worth considering in selected fatigue-heavy or statin-associated cases."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "May interact with some medications",
+        "Use caution in medically complex patients",
+        "Brand quality matters"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: With food"
+    },
+    {
+      "kind": "p",
+      "text": "Often several weeks"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Some clinicians consider it in patients with fatigue, low resilience, or statin-related muscle complaints",
+        "Evidence is stronger in some non-myofascial contexts than in trigger-point-specific care",
+        "Different formulations may differ in absorption",
+        "Any benefit tends to be gradual rather than dramatic",
+        "It is not a primary first-line supplement for most myofascial pain patients",
+        "Best considered when the history gives a clear reason to trial it"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "B-Complex Vitamins",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Often discussed in energy metabolism and nerve support"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May be useful when dietary intake is poor, deficiency is suspected, or there is a reason to support nerve or energy pathways."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Some B vitamins can cause problems when taken inappropriately at high doses over time",
+        "Form and dose matter",
+        "Appropriate form and dose depend on individual medical context"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Often earlier in the day if tolerated better that way"
+    },
+    {
+      "kind": "p",
+      "text": "Variable"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The main benefit is usually in correcting low intake or deficiency rather than routine high-dose supplementation",
+        "B12, folate, and B6 deserve different levels of attention depending on the clinical picture",
+        "Some patients with restrictive diets or malabsorption are more likely to benefit than others",
+        "It is better to match the supplement to the actual nutritional concern than to assume everyone needs the same broad formula",
+        "Testing and dietary review often help clarify whether this belongs in the plan",
+        "More is not automatically better, especially with long-term use"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "BasicsBest starting pointFor most patients, the highest-yield starting points are protein adequacy, sleep quality, hydration, and correction of clear deficiencies — not a large supplement stack."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/iron-poster-1896.avif",
+      "alt": "A tired seamstress rests her head on her sewing machine, with a cat beside the lamp."
+    },
+    {
+      "kind": "p",
+      "text": "A tired seamstress rests her head on her sewing machine, with a cat beside the lamp. The French poster advertised Fer Bravais, an iron tonic sold for anemia.Adolphe Willette, 1896. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Anti-Inflammatory Supplements",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These compounds are often used to support an anti-inflammatory strategy, but they should be viewed as adjuncts rather than substitutes for better sleep, diet quality, load management, and medical care where needed."
+    },
+    {
+      "kind": "h",
+      "text": "Turmeric / Curcumin",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A widely discussed anti-inflammatory botanical"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "Studied mainly for joint osteoarthritis symptoms; direct clinical trial evidence for myofascial trigger point pain is lacking, and product bioavailability varies widely."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "May interact with some medications, including those affecting bleeding risk",
+        "Can aggravate GI symptoms in some people",
+        "Not every product is equally bioavailable"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Usually with meals unless product directions differ"
+    },
+    {
+      "kind": "p",
+      "text": "Often several weeks"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Absorption varies substantially between products",
+        "Food-based use and supplemental use are not the same thing",
+        "Some patients report gradual improvement in stiffness or soreness",
+        "The evidence is promising but not universal across all pain conditions",
+        "Curcumin products should be chosen carefully because formulation matters",
+        "It is best viewed as supportive, not curative"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Boswellia",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A botanical often used in inflammatory-support protocols"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May help some patients with stiffness or inflammatory symptoms, especially as part of a broader strategy."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Possible medication interactions should be reviewed",
+        "May not suit everyone’s GI tolerance",
+        "Quality varies by manufacturer"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Usually with meals unless product directions differ"
+    },
+    {
+      "kind": "p",
+      "text": "Usually several weeks"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Boswellia is often discussed in joint and soft-tissue pain support",
+        "Standardization and product quality matter",
+        "It is usually considered an adjunct rather than a front-line must-have",
+        "The response is often gradual",
+        "Its value depends heavily on the type of patient and the quality of the formulation",
+        "It does not make up for a poor overall plan"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Ginger Extract",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A food-derived anti-inflammatory / anti-nausea support"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May help some patients with soreness, inflammatory symptoms, or GI tolerance when used thoughtfully."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "May affect bleeding risk in some contexts",
+        "Can irritate the stomach in sensitive individuals",
+        "Should still be reviewed in complex medication regimens"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use food intake, product labeling, or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: With food if GI sensitivity is present"
+    },
+    {
+      "kind": "p",
+      "text": "Variable"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ginger is often easiest to introduce as food or tea first",
+        "Some patients use it around exercise recovery or during flare-prone periods",
+        "It is generally a lower-intensity option than more targeted supplement protocols",
+        "Like most botanicals, it is not a guaranteed responder",
+        "Regular daily intake and GI tolerance matter more than occasional high doses",
+        "It often fits better as part of a nutrition pattern than as a “magic” supplement"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Bromelain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A proteolytic enzyme sometimes used for soft-tissue recovery support"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May be considered in selected soft-tissue or swelling-related presentations, though it is not a universal myofascial recommendation."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "May affect bleeding risk",
+        "Not appropriate for everyone",
+        "Allergy history matters"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Follow product instructions or clinician advice"
+    },
+    {
+      "kind": "p",
+      "text": "Variable"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Its role depends a lot on why it is being used",
+        "Some clinicians use it in post-procedure or swelling-prone situations",
+        "Evidence is mixed and context-specific",
+        "It is more niche than foundational",
+        "It should not be confused with a core nutrition intervention",
+        "As with other supplements, the patient’s medication list matters"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Alpha-Lipoic Acid (ALA)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "An antioxidant sometimes discussed in neuropathic or metabolic pain settings"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May be worth considering in selected neuropathic-like or metabolically complex cases, though it is not a core supplement for most trigger point presentations."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "May affect glucose handling in some patients",
+        "Can cause GI upset",
+        "Medication review is still important"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Varies by product and tolerance"
+    },
+    {
+      "kind": "p",
+      "text": "Often several weeks"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The rationale is usually stronger when nerve irritation or metabolic disease is part of the picture",
+        "It is not a default supplement for every MPS patient",
+        "Response tends to be gradual rather than immediate",
+        "It may make more sense when the broader diagnosis extends beyond pure trigger points",
+        "Evidence quality is mixed depending on the pain condition",
+        "Clinical selection matters more than stacking it into every protocol"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Muscle Recovery & Relaxation",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These options are more selective and usually make sense only when the clinical picture clearly supports them."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supplements-nutrition-anatomical-diagram.jpg",
+      "alt": "Supplements Nutrition"
+    },
+    {
+      "kind": "p",
+      "text": "Supplements Nutrition"
+    },
+    {
+      "kind": "h",
+      "text": "SAMe",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A methylation-related compound sometimes used in mood and joint-support discussions"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May help selected patients where mood, stiffness, or recovery issues overlap, but it is not a universal recommendation."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Not appropriate for everyone",
+        "Medication and psychiatric history both matter",
+        "Should not be self-prescribed casually"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Follow product or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Variable"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Its clinical role is usually more selective than supplement marketing suggests",
+        "It may be considered when mood and pain are intertwined",
+        "It is not a casual add-on in complex patients",
+        "The cost-benefit ratio matters",
+        "Some patients should avoid it entirely",
+        "It deserves more caution than a basic mineral or food-derived supplement"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "L-Theanine",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A calming amino acid often used for stress-tension patterns"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May help selected patients with stress-related muscle tension, especially when the problem is more arousal and bracing than structural tissue damage."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Still worth reviewing in medically complex cases",
+        "Sedation is not the goal",
+        "It is not a pain treatment by itself"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Varies by symptom pattern"
+    },
+    {
+      "kind": "p",
+      "text": "Often quicker than many nutrient-based supplements"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Often discussed for calm focus rather than sedation",
+        "May fit well when stress and tension are clearly linked",
+        "It is best viewed as supportive rather than primary treatment",
+        "Some patients use it during the day, others in the evening",
+        "Response is subjective and not universal",
+        "Useful mainly when the clinical picture clearly points toward tension and arousal"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Taurine",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A conditionally important amino acid sometimes used in relaxation and recovery discussions"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May support relaxation, muscle function, or recovery in selected patients, but evidence for direct MPS use is still limited."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Medication review still matters",
+        "Not every patient needs it",
+        "Clinical reasoning is more important than supplement stacking"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Varies by use case"
+    },
+    {
+      "kind": "p",
+      "text": "Variable"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sometimes used when cramping, tension, or poor recovery are prominent",
+        "The rationale is generally physiological rather than condition-specific",
+        "May be more relevant in certain dietary or high-stress contexts",
+        "Not a foundational supplement for most patients",
+        "Should be selected, not reflexively added",
+        "Best interpreted within the bigger recovery picture"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Malic Acid",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A metabolic-support compound sometimes discussed in fatigue-heavy pain states"
+    },
+    {
+      "kind": "p",
+      "text": "Limited Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May be worth considering in selected fatigue-dominant cases, but the evidence is not strong enough for a routine recommendation."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Evidence is limited",
+        "Best used selectively",
+        "Not a treatment for trigger points by itself"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Follow product or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Variable"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Often discussed more in fatigue and fibromyalgia contexts than in classic localized MPS",
+        "The practical value is still uncertain in many patients",
+        "Usually not a first-line supplement",
+        "Food quality, sleep, and graded activity are often higher-yield starting points",
+        "It should not distract from more foundational measures",
+        "Useful only if it clearly fits the case"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Melatonin",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A sleep-timing hormone with some broader recovery relevance"
+    },
+    {
+      "kind": "p",
+      "text": "Moderate Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "May help selected patients where poor sleep is clearly amplifying pain or recovery failure, especially when circadian timing is part of the problem."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "May not suit every patient",
+        "Can worsen morning grogginess in some people",
+        "Medication review still matters"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Suggested Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Timing: Usually near bedtime when appropriate"
+    },
+    {
+      "kind": "p",
+      "text": "Often noticeable sooner than many supplements"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Its main clinical role is usually sleep regulation, not direct pain treatment",
+        "It may be more useful for timing or sleep-initiation issues than for every form of insomnia",
+        "The connection between sleep improvement and pain improvement can still be meaningful",
+        "A smaller, more thoughtful trial often makes more sense than high-dose self-experimentation",
+        "It is sleep support, not a primary MPS treatment",
+        "Behavioral sleep strategies still matter even when melatonin is used"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Nutrition Strategies",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The base of the plan is still a high-quality dietary pattern. No supplement stack can fully compensate for poor sleep, chronically low protein intake, heavy alcohol use, or a highly processed diet."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/anti-inflammatory-nutrition-guide.jpg",
+      "alt": "Anti-Inflammatory Nutrition Guide"
+    },
+    {
+      "kind": "p",
+      "text": "Anti-Inflammatory Nutrition Guide"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Anti-Inflammatory Diet PrinciplesFor many chronic pain patients, a Mediterranean-style, whole-food pattern is a strong default. The goal is not perfection — it is improving the quality of the baseline diet enough that recovery becomes easier.Build meals around protein, produce, and minimally processed foodsUse healthy fat sources consistentlyEat fish or other high-quality protein regularly when possibleUse whole-food carbohydrates in ways that support energy and recoveryUse herbs and spices routinely rather than only as supplementsKeep ultra-processed foods from dominating the diet",
+        "HydrationHydration is one of the simplest and most overlooked recovery variables. When hydration is poor, tissue tolerance, exercise recovery, and even perceived pain may worsen.Main GoalConsistent intakeHelpful Add-OnElectrolytes when appropriateCommon ClueSymptoms worsen when intake is lowHydrate consistently through the day rather than trying to “catch up” lateElectrolytes may matter in some active or high-sweat patients, but they are not automatically necessary for everyoneSleep, caffeine intake, and total food quality all affect hydration statusIf poor hydration repeatedly worsens cramps, stiffness, or headaches, it belongs in the treatment plan",
+        "Protein for Muscle RepairAdequate protein is one of the least glamorous but most important parts of pain recovery, especially when exercise, tissue repair, and resilience are the goals.Main GoalAdequate daily intakeSometimes HelpfulCollagen / connective-tissue supportPractical StrategyDistribute intake across the dayProtein adequacy usually matters more than exotic supplementationConnective-tissue support may be useful in selected patients, but it should not distract from total protein intakeExercise and protein work best togetherPatients who under-eat protein often plateau in rehab more quickly than they realize"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Foods to Emphasize",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fatty FishSupports protein intake and omega-3 intakeInclude regularly if tolerated and practical",
+        "Dark Leafy GreensProvide magnesium, folate, and other micronutrientsAim for frequent intake",
+        "Protein-Rich Whole FoodsSupport muscle repair and recoveryInclude regularly across the day",
+        "Berries and Colorful ProduceProvide polyphenols and broader antioxidant supportAim for daily variety",
+        "Herbs and SpicesCan support an overall anti-inflammatory dietary patternUse regularly in cooking",
+        "Fermented Foods (if tolerated)May support gut health in selected patientsUse based on tolerance",
+        "Extra Virgin Olive OilA good default fat source in many anti-inflammatory eating patternsUse regularly when it fits the diet",
+        "Nuts & SeedsSupport intake of healthy fats, minerals, and fiberUse regularly if tolerated"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Foods to Minimize",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Highly Refined, High-Sugar FoodsOften worsen energy swings and may contribute to a generally inflammatory dietary pattern",
+        "Deep-Fried / Highly Processed FoodsOften add poor-quality fats and low nutrient density",
+        "Excessive CaffeineCan worsen sleep, tension, and recovery in some patients",
+        "Alcohol Used as Recovery or Sleep SupportOften worsens sleep quality and recovery despite making people feel initially drowsy",
+        "Ultra-Processed FoodsOften displace more nutrient-dense meals and support a low-quality dietary pattern overall",
+        "Large Excess of Seed-Oil / Fast-Food PatternMay contribute to an overall poorer-quality inflammatory balance depending on the total diet",
+        "Any Food Pattern That Clearly Worsens SymptomsSymptom-based pattern recognition matters more than rigid dogma"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Sample Daily Protocol",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "This is a practical daily structure, not a medication-like prescription. The goal is to keep the plan simple, sustainable, and easy to monitor."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sample-daily-protocol-step-by-step-illustration.jpg",
+      "alt": "Sample Daily Protocol"
+    },
+    {
+      "kind": "p",
+      "text": "Sample Daily Protocol Step-by-Step Illustration"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MorningUse a protein-containing breakfast if mornings are low-energy or recovery feels poorTake any clinician-approved morning supplements with food when appropriateHydrate early rather than waiting until late in the day",
+        "AfternoonBuild meals around protein, fiber, and whole-food carbohydrate rather than highly processed convenience foodsUse anti-inflammatory foods and herbs consistently rather than treating them like rescue interventionsAvoid a caffeine pattern that worsens tension or evening sleep",
+        "EveningUse a balanced dinner that supports sleep rather than heavy late-night overeatingIf a clinician-approved supplement plan includes evening support, keep it simple and consistentProtect sleep quality, because nutrition works best when recovery is intact",
+        "As NeededUse symptom tracking to decide whether a change is helpingAvoid adding multiple new supplements at onceWhen in doubt, simplify the plan rather than expanding it"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Note: Most people do better starting with foundational changes — protein, hydration, sleep, and one carefully chosen supplement — rather than trying a long list at once."
+    },
+    {
+      "kind": "h",
+      "text": "Key Principles",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These principles help keep nutritional support safe, measurable, and clinically useful."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Introduce One Change at a TimeWhether it is a supplement, a protein target, or a food-pattern change, introduce one major change at a time so you can actually judge what is helping.",
+        "Food First, Supplements SecondSupplements can be useful, but the base of the plan is still a protein-adequate, anti-inflammatory, sleep-supportive dietary pattern.",
+        "Supplements Complement — They Do Not ReplaceNutritional support works best alongside treatment, movement, sleep optimization, and recovery, not instead of them.",
+        "Test When Testing Changes the PlanBlood work can be useful when it clarifies a likely deficiency or changes dosing, but not every patient needs endless testing.",
+        "Review the Full Medication and Supplement ListInteractions are real. A “natural” label does not make a supplement automatically safe."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Supplement Quality MattersIf supplements are used, quality and consistency matter more than novelty. Use reputable brands, avoid random stacking, and keep the plan simple enough to evaluate honestly."
+    },
+    {
+      "kind": "p",
+      "text": "Key point The best supplement and nutrition plan is individualized. A good plan corrects likely gaps, supports sleep and recovery, and fits the patient’s real life. It should stay simple enough that the patient can actually follow it and the clinician can tell whether it is helping."
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Injectable Therapies for Orofacial Myofascial Pain: A Rapid Review of Randomized Controlled TrialsSystematic review · Journal of Clinical Medicine",
+        "2025Comparative evaluation of the effects of diclofenac sodium and vitamin D supplementation on symptoms in individuals with myofascial pain and vitamin D deficiency: a randomized controlled clinical trialRandomized trial · BMC Oral Health",
+        "2022Clinical efficacy of magnesium sulfate injection in the treatment of masseter muscle trigger points: a randomized clinical studyRandomized trial · BMC Oral Health",
+        "2026A machine learning approach to predict treatment response in myofascial pain patients receiving masseter trigger point injectionsClinical study · BMC Oral Health"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/supplements/"
+}

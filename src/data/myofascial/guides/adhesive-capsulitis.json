@@ -1,0 +1,519 @@
+{
+  "id": "adhesive-capsulitis",
+  "slug": "adhesive-capsulitis",
+  "title": "Adhesive Capsulitis & Shoulder Myofascial Pain — Differential Diagnosis",
+  "summary": "Recognizing frozen shoulder, its three-stage course, and how subscapularis and infraspinatus trigger points can resemble it",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Adhesive Capsulitis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Adhesive capsulitis, commonly known as frozen shoulder, is an insidious condition characterized by progressive pain and global restriction of both active and passive shoulder movement. The pathophysiology involves fibroblastic proliferation and multilocular capsular thickening, leading to a contracted glenohumeral joint space. The condition typically progresses through three distinct phases: the painful \"freezing\" stage, the stiff \"frozen\" stage, and the recovery \"thawing\" stage. Epidemiological data indicates a strong association with systemic conditions, particularly diabetes mellitus and thyroid dysfunction, which often correlate with a more severe and treatment-resistant clinical course."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical presentation of adhesive capsulitis frequently overlaps with severe myofascial pain syndrome (MPS) of the shoulder girdle. During the early freezing stage, intense pain prompts profound muscular guarding, particularly in the subscapularis, pectoralis minor, and infraspinatus. This sustained contraction not only exacerbates pain but can accelerate capsular contracture by chronically limiting joint excursion. Furthermore, trigger points in the subscapularis can restrict external rotation so severely that they can closely mimic the capsular pattern of frozen shoulder, complicating early diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating the true capsular restriction of a frozen shoulder from the muscular guarding of myofascial pain is a cornerstone of effective shoulder rehabilitation."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating between primary capsular restriction and secondary myofascial restriction requires careful clinical assessment. The hallmark of true adhesive capsulitis is a proportional loss of passive range of motion—most notably external rotation—accompanied by a firm, leathery end-feel. In contrast, restriction driven primarily by myofascial trigger points often demonstrates a more yielding, muscular end-feel, and passive motion may improve significantly following targeted soft tissue release or trigger point injection. Current guidelines generally recommend a multimodal approach, addressing both the capsular inflammation and the inevitable secondary myofascial adaptations."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Always assess passive external rotation with the patient's arm resting at their side. A profound loss of motion here is the most reliable early indicator of capsular involvement, distinguishing it from isolated rotator cuff tendinopathy or subacromial impingement."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSubscapularisSubscapularis 2 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedTeres MajorTeres Major 2 trigger points mappedPectoralis MinorPectoralis Minor 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While adhesive capsulitis is a common cause of shoulder stiffness, several serious pathologies can present with similar symptoms. The following red flags require prompt medical investigation."
+    },
+    {
+      "kind": "p",
+      "text": "History of Significant TraumaUrgent Severity: 4 of 5Shoulder stiffness following a fall, direct blow, or suspected dislocation requires imaging to rule out fractures or traumatic labral tears."
+    },
+    {
+      "kind": "p",
+      "text": "Fever, Chills, or Joint RednessEmergency Severity: 5 of 5The presence of systemic signs of infection alongside an acutely painful, stiff joint may indicate septic arthritis."
+    },
+    {
+      "kind": "p",
+      "text": "Profound, True WeaknessInvestigate Severity: 3 of 5Inability to actively lift the arm despite relatively preserved passive motion suggests a massive rotator cuff tear or neurologic injury, rather than capsulitis."
+    },
+    {
+      "kind": "p",
+      "text": "Unrelenting Night PainInvestigate Severity: 3 of 5Severe pain that progressively worsens, is completely unresponsive to changes in position, and is accompanied by unexplained weight loss requires evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Bilateral Simultaneous OnsetInvestigate Severity: 3 of 5While frozen shoulder can occur bilaterally, simultaneous acute onset in both shoulders warrants investigation for systemic inflammatory conditions like polymyalgia rheumatica."
+    },
+    {
+      "kind": "p",
+      "text": "Diabetic Shoulder SyndromeObservational studies suggest that patients with diabetes are not only at higher risk for adhesive capsulitis but often present with bilateral involvement and a poorer response to conservative management."
+    },
+    {
+      "kind": "h",
+      "text": "True Frozen Shoulder vs Myofascial Mimic",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Adhesive Capsulitis",
+        "Subscapularis-Driven Pattern"
+      ],
+      "rows": [
+        [
+          "Passive external rotation",
+          "Severely restricted with a firm, leathery capsular end-feel — often less than 30° with the elbow at the side.",
+          "Restricted but with a more yielding, muscular end-feel; range may improve markedly after trigger point release."
+        ],
+        [
+          "Pattern of motion loss",
+          "Global loss in a proportional capsular pattern: external rotation > abduction > internal rotation.",
+          "Often disproportionate — external rotation is dominant, while flexion may be relatively preserved."
+        ],
+        [
+          "Course over time",
+          "Predictable three-stage course (freezing, frozen, thawing) lasting one to three years on average.",
+          "Fluctuates with use, posture, and stress; can improve quickly with targeted manual therapy."
+        ],
+        [
+          "First-line treatment",
+          "Stage-appropriate care: pain control during freezing, then graded mobilization through the thawing phase.",
+          "Trigger point release of the subscapularis and infraspinatus, postural correction, and active recovery of rotation."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Overlap & Anatomy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The glenohumeral joint relies on a delicate balance between capsular laxity for mobility and muscular control for stability. In adhesive capsulitis, the capsule thickens and adheres to the anatomical neck of the humerus, profoundly altering the mechanics of the surrounding musculature."
+    },
+    {
+      "kind": "h",
+      "text": "Subscapularis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/subscapularis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Severe pain deep in the posterior shoulder, extending over the scapula, and occasionally referring to the posterior wrist."
+    },
+    {
+      "kind": "p",
+      "text": "The subscapularis is a primary internal rotator of the shoulder. When affected by myofascial trigger points, it severely restricts external rotation, creating a clinical presentation that closely mimics the classic capsular pattern of adhesive capsulitis. Chronic guarding in this muscle is frequently observed during the freezing and frozen stages of true capsulitis."
+    },
+    {
+      "kind": "h",
+      "text": "Infraspinatus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/infraspinatus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep pain in the anterior shoulder, extending down the anterolateral aspect of the arm and forearm."
+    },
+    {
+      "kind": "p",
+      "text": "As a primary external rotator, the infraspinatus often develops secondary trigger points due to the altered biomechanics and chronic stretch placed upon it during adhesive capsulitis. Its referral pattern is frequently felt deep in the anterior shoulder joint, which patients often misinterpret as structural joint pain."
+    },
+    {
+      "kind": "h",
+      "text": "Teres Major",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/teres-major.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Pain localized primarily to the posterior deltoid region and the long head of the triceps."
+    },
+    {
+      "kind": "p",
+      "text": "Working synergistically with the latissimus dorsi, the teres major assists in internal rotation and adduction. Myofascial restriction here limits overhead elevation and abduction, contributing to the global range-of-motion loss seen in frozen shoulder presentations."
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis Minor",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pectoralis-minor.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Pain over the anterior chest wall, anterior deltoid, and occasionally radiating down the ulnar aspect of the arm."
+    },
+    {
+      "kind": "p",
+      "text": "Adaptive shortening of the pectoralis minor is common in patients with shoulder pain who adopt a protective, protracted shoulder posture. This anterior tilt of the scapula further reduces the subacromial space and limits functional overhead reach, complicating the rehabilitation of adhesive capsulitis."
+    },
+    {
+      "kind": "h",
+      "text": "Deltoid",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Localized pain within the anterior, middle, or posterior muscle belly, rarely extending past the elbow."
+    },
+    {
+      "kind": "p",
+      "text": "The deltoid is rarely the primary source of shoulder pathology but is a frequent site of referred pain from the rotator cuff and joint capsule. Secondary trigger points may develop here due to compensatory lifting mechanics when glenohumeral motion is restricted."
+    },
+    {
+      "kind": "h",
+      "text": "Coracobrachialis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/coracobrachialis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Pain radiating down the anterior arm, anterior deltoid, and occasionally into the posterior forearm."
+    },
+    {
+      "kind": "p",
+      "text": "This muscle assists in shoulder flexion and adduction. When restricted, it limits end-range shoulder extension and abduction. Its involvement is often overlooked but can be a significant contributor to anterior shoulder pain that persists after capsular mobility begins to improve."
+    },
+    {
+      "kind": "h",
+      "text": "Stages of Adhesive Capsulitis",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Stage 1: FreezingLasting 2-9 months. Characterized by severe, diffuse shoulder pain that is worse at night. Stiffness begins to develop, but pain is the primary limiting factor.",
+        "Stage 2: FrozenLasting 4-12 months. Pain gradually subsides, particularly at rest, but profound stiffness remains. Activities of daily living are significantly impaired.",
+        "Stage 3: ThawingLasting 5-24 months. Gradual return of range of motion. Pain is minimal and typically only occurs at the end ranges of available movement.",
+        "Myofascial OverlapThroughout all stages, secondary trigger points in the rotator cuff and scapular stabilizers contribute to the pain experience and can perpetuate movement dysfunction."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Referred Pain Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain in adhesive capsulitis is often diffuse, but the secondary development of myofascial trigger points creates specific, predictable patterns of referred pain that patients frequently mistake for joint or nerve damage."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "SubscapularisReferred pain concentrates in the posterior shoulder area, particularly over the scapula. A hallmark of severe subscapularis involvement is a distinct band of referred pain around the wrist, resembling a bracelet.",
+        "InfraspinatusPain is projected deeply into the anterior shoulder joint, often mimicking bicipital tendinopathy or anterior capsular inflammation. It frequently extends down the lateral aspect of the arm.",
+        "Pectoralis MinorPain refers strongly to the anterior deltoid and pectoral region. It may also project down the medial (ulnar) side of the arm and into the medial three fingers, mimicking lower cervical radiculopathy."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical evaluation focuses on distinguishing capsular stiffness from muscular guarding and ruling out structural rotator cuff pathology. These assessments help determine the primary driver of motion loss."
+    },
+    {
+      "kind": "h",
+      "text": "Passive External Rotation Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWhile lying on your back, have a partner gently rotate your forearm outward while keeping your elbow tucked against your side. Compare the available motion between the painful and non-painful shoulder.Positive SignA significant restriction in outward rotation (often less than 30 degrees) with a firm, leathery end-feel strongly suggests capsular involvement rather than isolated muscular restriction."
+    },
+    {
+      "kind": "h",
+      "text": "Apley Scratch Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueAttempt to reach behind your head to touch the superior medial angle of the opposite scapula, and then reach behind your back to touch the inferior angle of the opposite scapula.Positive SignAsymmetrical limitation in both reaching overhead (abduction/external rotation) and reaching behind the back (adduction/internal rotation) indicates global glenohumeral restriction."
+    },
+    {
+      "kind": "h",
+      "text": "Subscapularis Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWhile seated, place the hand of the affected shoulder on your opposite shoulder. Use your other hand to gently press deep into the armpit (axilla) against the front surface of the shoulder blade.Positive SignExquisite tenderness or reproduction of your familiar posterior shoulder/wrist pain suggests active subscapularis trigger points, which may be mimicking or complicating capsular stiffness."
+    },
+    {
+      "kind": "h",
+      "text": "Painful Arc Observation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSlowly raise your arm out to the side (abduction) as far as possible, noting where in the range of motion pain occurs.Positive SignPain primarily between 60 and 120 degrees suggests subacromial impingement, whereas pain throughout the entire range with profound stiffness is more characteristic of adhesive capsulitis."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Self-assessment cannot replace a comprehensive clinical examination. Imaging, such as ultrasound or MRI arthrography, may be utilized by a physician to confirm capsular thickening and rule out concurrent pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Management",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Management of adhesive capsulitis is highly stage-dependent. Interventions that are highly effective in the thawing stage may severely exacerbate symptoms if applied during the acute freezing stage."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Frequent, gentle range-of-motion exercises within pain tolerance",
+        "Use of moist heat prior to stretching to improve tissue extensibility",
+        "Optimized sleep positioning using pillows to support the affected arm",
+        "Activity modification to avoid forceful overhead or reaching movements",
+        "Application of ice following activity to manage acute inflammatory flares"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Low-grade joint mobilizations during the freezing stage for pain modulation",
+        "High-grade joint mobilizations during the thawing stage to restore mobility",
+        "Ischemic compression of subscapularis and infraspinatus trigger points",
+        "Scapulothoracic mobilization to optimize compensatory movement patterns",
+        "Soft tissue release of the pectoralis minor to reduce anterior tilt"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Intra-articular corticosteroid injections (most effective in early freezing stage)",
+        "Glenohumeral joint hydrodilatation (distension) to stretch the contracted capsule",
+        "Trigger point injections for refractory subscapularis or infraspinatus pain",
+        "Suprascapular nerve blocks for severe, intractable night pain",
+        "Manipulation under anesthesia (MUA) for recalcitrant frozen stage cases"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Progressive passive and active-assisted stretching (e.g., wand exercises)",
+        "Isometric strengthening of the rotator cuff in pain-free ranges",
+        "Scapular stabilization exercises to prevent secondary impingement",
+        "Posterior capsule stretching (e.g., sleeper stretch) as tolerated",
+        "Gradual return to functional overhead activities during the thawing stage"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/shoulder-1871.avif",
+      "alt": "Two hands show how to move a stiff shoulder, in an English book about joints from 1871."
+    },
+    {
+      "kind": "p",
+      "text": "Two hands show how to move a stiff shoulder, in an English book about joints from 1871.Wharton Hood, 1871. Wellcome Collection"
+    },
+    {
+      "kind": "p",
+      "text": "Stage-Appropriate Self-Care ProtocolFreezing Stage: Prioritize pain control with ice, heat, and physician-directed analgesia.Freezing Stage: Perform gentle pendulum exercises; avoid aggressive stretching.Frozen Stage: Begin frequent, short-duration stretching within tolerable limits.Frozen Stage: Utilize a pulley system for active-assisted elevation.Thawing Stage: Progress to sustained end-range stretching (e.g., doorway stretches).Thawing Stage: Initiate progressive resistance training for the rotator cuff."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Adhesive capsulitis typically follows a three-stage course: freezing (pain predominant), frozen (stiffness predominant), and thawing (recovery).",
+        "The hallmark of true adhesive capsulitis is a significant restriction in passive external rotation with a firm, capsular end-feel.",
+        "Subscapularis trigger points can severely restrict external rotation, perfectly mimicking the clinical presentation of early frozen shoulder.",
+        "Patients with diabetes mellitus or thyroid disorders have a significantly higher risk of developing adhesive capsulitis, and often experience a more protracted course.",
+        "Current guidelines generally recommend intra-articular corticosteroid injections during the early freezing stage to reduce pain and shorten symptom duration.",
+        "Aggressive stretching during the highly inflammatory freezing stage is generally contraindicated and may exacerbate symptoms; gentle, pain-free motion is preferred."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Adhesive Capsulitis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "Frozen shoulder requires gentle, pain-guided mobilization of the contracted glenohumeral capsule — forcing range too early can aggravate the pain and may prolong the freezing stage. Work within a comfortable arc and start with 2–3, progressing as range returns."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cane-assisted-external-rotation-8ae282b069df.jpg",
+      "alt": "Cane-assisted external rotation"
+    },
+    {
+      "kind": "h",
+      "text": "Cane-assisted external rotation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cross-body-stretch-2dcaecf96b97.jpg",
+      "alt": "Cross-body stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Cross-body stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pendulum-swings-b17a5f88fb91.jpg",
+      "alt": "Pendulum swings"
+    },
+    {
+      "kind": "h",
+      "text": "Pendulum swings",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pulley-assisted-elevation-cf38a2aa0290.jpg",
+      "alt": "Pulley-assisted elevation"
+    },
+    {
+      "kind": "h",
+      "text": "Pulley-assisted elevation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/wall-walk-93c9851eae24.jpg",
+      "alt": "Wall walk"
+    },
+    {
+      "kind": "h",
+      "text": "Wall walk",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoPendulum swings View steps & dosage",
+        "Play demoCane-assisted external rotation View steps & dosage",
+        "Play demoCross-body stretch View steps & dosage",
+        "Play demoPulley-assisted elevation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Different Acupuncture Treatments for Myofascial Pain Syndrome in Neck or Shoulder: A Network Meta-Analysis Based on Randomized Controlled TrialsMeta-analysis · Journal of Pain Research",
+        "2025Efficacy of Acupuncture in Treating Nape Back Myofascial Pain Syndrome: a Comprehensive Systematic Review and Meta-AnalysisMeta-analysis · Journal of Pain Research",
+        "2025Effectiveness of Myofascial Release Compared to Manual Lymphatic Drainage in Reducing Post-Treatment Shoulder Pain and Stiffness Among Patients Who Underwent Breast Cancer Surgery and Adjuvant Radiotherapy: Randomised controlled trialRandomized trial · Sultan Qaboos University Medical Journal",
+        "2025Efficacy of modified posterior shoulder stretching exercises on shoulder function in subacromial impingement syndrome: A comprehensive meta-analysisMeta-analysis · Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/adhesive-capsulitis/"
+}

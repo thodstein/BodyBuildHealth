@@ -1,0 +1,524 @@
+{
+  "id": "prolotherapy",
+  "slug": "prolotherapy",
+  "title": "Prolotherapy Regenerative Injection Therapy",
+  "summary": "A dextrose-based regenerative injection approach used in selected ligament, tendon, and instability-related pain conditions",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Prolotherapy?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/prolotherapy-overview.jpg",
+      "alt": "Prolotherapy Treatment"
+    },
+    {
+      "kind": "p",
+      "text": "Prolotherapy Treatment Overview Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Prolotherapy is a regenerative injection technique in which a dextrose-based or other irritant solution is injected into selected ligaments, tendons, or related support structures with the intention of stimulating a localized healing response."
+    },
+    {
+      "kind": "p",
+      "text": "Historically, prolotherapy was developed around the idea that some chronic pain conditions persist because structurally stressed tissues never completed an adequate healing process. The treatment attempts to re-stimulate that process."
+    },
+    {
+      "kind": "p",
+      "text": "Prolotherapy is best understood as a regenerative injection strategy for selected structural pain problems — not as a routine first-line trigger point treatment."
+    },
+    {
+      "kind": "p",
+      "text": "It is important to distinguish prolotherapy from platelet-rich plasma (PRP) therapy. Both are used as regenerative approaches, but they rely on different biological strategies. Prolotherapy aims to stimulate a repair response indirectly through local irritation, whereas PRP delivers platelet-derived biologic material directly. In practice, prolotherapy is usually less expensive than PRP and is often considered when structural support tissues are the main target."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical logic of prolotherapy is strongest when the pain problem involves ligamentous laxity, enthesis-related overload, or chronic tendon dysfunction that may be perpetuating myofascial pain secondarily."
+    },
+    {
+      "kind": "p",
+      "text": "Historical note: Older prolotherapy solutions and historical terminology are important context, but modern practice usually centers on dextrose-based protocols because of their more favorable safety profile."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSupraspinatusSupraspinatus 3 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedBrachioradialisBrachioradialis 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Safety & Complications",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Dextrose prolotherapy is often described as having a favorable overall safety profile when performed by trained clinicians, but it still carries the normal risks of an invasive injection procedure."
+    },
+    {
+      "kind": "p",
+      "text": "Post-Injection FlareExpected Severity: 2 of 5A temporary increase in soreness after treatment can occur and is often expected in regenerative injection approaches. Patients should know this beforehand so they do not mistake it for automatic treatment failure."
+    },
+    {
+      "kind": "p",
+      "text": "Medication InterferenceImportant Severity: 3 of 5Because prolotherapy relies on a healing response, clinicians often review anti-inflammatory medication use around the treatment window. Exact medication instructions should come from the treating clinician."
+    },
+    {
+      "kind": "p",
+      "text": "InfectionRare Severity: 2 of 5As with any injection procedure, there is a low but real infection risk, which is why sterile technique and an appropriate procedural setting matter."
+    },
+    {
+      "kind": "p",
+      "text": "Nerve or Tissue InjuryRare Severity: 2 of 5Any injection near sensitive anatomy carries procedural risk. Appropriate anatomical knowledge and, in many cases, image guidance are key safety measures."
+    },
+    {
+      "kind": "p",
+      "text": "Region-Specific RiskRare Severity: 2 of 5Certain anatomical areas carry higher risk because of nearby pleura, nerves, vessels, or joints. This is one reason prolotherapy should be performed by appropriately trained clinicians rather than treated as a casual injection."
+    },
+    {
+      "kind": "p",
+      "text": "ContraindicationsReview Before Treatment Severity: 5 of 5Active infection, inability to consent, clinically significant bleeding risk, and certain medical comorbidities may make prolotherapy inappropriate or require a more cautious review before treatment."
+    },
+    {
+      "kind": "p",
+      "text": "3-6 sessionsTypical roleProlotherapy is usually considered when tissue support, instability, or chronic tendon overload appears to be part of the pain problem"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Action",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Controlled Local Tissue IrritationProlotherapy is based on the idea that a carefully placed irritant solution can trigger a localized healing response in tissue that has not repaired adequately on its own.",
+        "Inflammatory Cascade ActivationThe intended therapeutic effect is not simple numbing. The goal is to provoke a controlled healing cascade that recruits repair-related cells and signaling molecules to the treated region.",
+        "Growth-Factor SignalingAs part of the local healing response, growth-factor signaling may increase and help drive tissue remodeling. This is a regenerative rationale, not a guarantee of tissue repair.",
+        "Fibroblast Activity and Collagen RemodelingOne reason prolotherapy is discussed in ligament and tendon problems is the hope that it may stimulate fibroblast activity and support collagen repair over time.",
+        "Support for Ligament and Tendon StrengtheningThe treatment is most often discussed when structural support tissues — such as ligaments, tendon insertions, or unstable soft-tissue interfaces — are thought to be part of the pain problem.",
+        "Possible Neuromodulatory EffectsSome prolotherapy-related approaches also discuss possible effects on local nerve irritability and pain sensitivity, although this is not a settled mechanism."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Prolotherapy Solutions",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/dextrose-solution-mechanism-of-action.jpg",
+      "alt": "Dextrose Solution Mechanism of Action"
+    },
+    {
+      "kind": "p",
+      "text": "Dextrose Solution Mechanism of Action"
+    },
+    {
+      "kind": "h",
+      "text": "Hypertonic Dextrose",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Current Standard"
+    },
+    {
+      "kind": "p",
+      "text": "MechanismCommonly used to trigger a controlled healing response in targeted tissueConcentrationProtocol-dependentSafety ProfileGenerally regarded as a relatively simple and familiar injectate when used by trained clinicians in appropriate settingsCostUsually lower than platelet-rich plasma"
+    },
+    {
+      "kind": "h",
+      "text": "P2G (Phenol-Glucose-Glycerine)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Historical"
+    },
+    {
+      "kind": "p",
+      "text": "MechanismHistorically used irritant-based prolotherapy solutionConcentrationHistorical / protocol-dependentSafety ProfileLess favored today because of a more complicated safety profileCostVariable"
+    },
+    {
+      "kind": "h",
+      "text": "Sodium Morrhuate",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Rarely Used"
+    },
+    {
+      "kind": "p",
+      "text": "MechanismOlder irritant solution used in historical prolotherapy practiceConcentrationHistorical / protocol-dependentSafety ProfileNow much less commonly discussed because of adverse-reaction concernsCostVariable"
+    },
+    {
+      "kind": "p",
+      "text": "Modern practice: When clinicians say “prolotherapy” today, they usually mean dextrose prolotherapy rather than the older more irritating formulations."
+    },
+    {
+      "kind": "h",
+      "text": "Injection Technique",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Clinical Assessment and Target SelectionThe clinician first determines whether the pain pattern is actually a good fit for prolotherapy. The strongest rationale is usually when ligamentous laxity, joint instability, or chronic tendon-related overload appears to be part of the problem.",
+        "2Guidance Method SelectionSome clinicians use palpation-based anatomical guidance while others use ultrasound guidance. The key patient-facing point is that the treatment should be targeted accurately and performed by someone appropriately trained.",
+        "3Multi-Site Regional TreatmentProlotherapy is often discussed as a multi-site treatment because the structural problem may involve several related attachment points rather than one single spot.",
+        "4Clinician-Performed Injection ProcedureThe injection itself is a medical procedure, not self-care. It is performed by a qualified clinician using a protocol suited to the tissue and anatomical region.",
+        "5Solution and Session PlanningThe exact solution, session structure, and spacing depend on the tissue being treated, the diagnostic rationale, and the treating clinician’s method.",
+        "6Follow-Up and ReassessmentResponse is assessed over time rather than judged only by the first few days after treatment. The clinician uses changes in pain, function, and mechanical tolerance to decide what comes next."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Needle GaugeProtocol-dependent"
+    },
+    {
+      "kind": "p",
+      "text": "Volume per SiteProtocol-dependent"
+    },
+    {
+      "kind": "p",
+      "text": "ConcentrationProtocol-dependent"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueClinician-Directed"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Mixed / Limited Evidence Best studied in knee osteoarthritis; very limited for MPS (major guidelines rate certainty low/mixed)"
+    },
+    {
+      "kind": "p",
+      "text": "Prolotherapy is best studied in knee osteoarthritis; studies in ligament and tendon conditions are smaller and mixed. The evidence for uncomplicated myofascial trigger points alone is very limited."
+    },
+    {
+      "kind": "p",
+      "text": "Dextrose-based nerve-focused injections and trigger point applications are related but conceptually distinct extensions of the broader prolotherapy conversation."
+    },
+    {
+      "kind": "p",
+      "text": "Trigger point–directed dextrose injections have been compared with lidocaine-based trigger point injection in smaller studies. These results suggest a possible role in selected cases, but they do not make prolotherapy the default first choice for routine trigger point care."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Rabago et al.Randomized Controlled TrialsHelped establish prolotherapy as a reasonable option in selected knee osteoarthritis and chronic musculoskeletal pain settings.",
+        "Hauser et al.Narrative / Systematic ReviewReview-level literature has discussed prolotherapy across tendinopathy, osteoarthritis, and instability-related pain conditions. Readers should note that some of this body of work originates from prolotherapy-specialty groups, so individual study quality and the risk of optimistic framing should be weighed alongside independent reviews.",
+        "LyftogtPerineural Dextrose LiteratureExpanded the broader conversation around dextrose injection therapy by emphasizing possible nerve-related pain applications, though this is conceptually distinct from classic ligament-focused prolotherapy.",
+        "Reeves & HassaneinRandomized Controlled TrialEarlier double-blind placebo-controlled trials reported reduced pain and improved function with dextrose prolotherapy in selected knee osteoarthritis, ACL laxity, and small finger joint contexts. These remain frequently cited foundational studies, though sample sizes were small.",
+        "Sit et al.Systematic Review and RCTA 2016 systematic review and meta-analysis and a 2020 RCT in Annals of Family Medicine reported benefit from intra-articular hypertonic dextrose for symptomatic knee osteoarthritis, while emphasizing that effect size and durability vary by protocol and population."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Prolotherapy vs Other Interventions",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Prolotherapy",
+        "PRP",
+        "Trigger Point Injection",
+        "Dry Needling",
+        "BOTOX"
+      ],
+      "rows": [
+        [
+          "Primary Mechanism",
+          "Controlled regenerative irritation and healing response",
+          "Biologic growth-factor concentrate from autologous blood",
+          "Mechanical needle effect plus anesthetic symptom relief",
+          "Mechanical trigger point disruption without injectate",
+          "Neuromuscular blockade and reduced muscle overactivity"
+        ],
+        [
+          "Injectate",
+          "Most commonly dextrose-based solution",
+          "Autologous platelet concentrate",
+          "Local anesthetic, saline, or similar injectate",
+          "No injectate",
+          "Botulinum toxin"
+        ],
+        [
+          "Typical Course",
+          "Usually delivered as a short series over time",
+          "Usually one or a few sessions depending on the target",
+          "Often episodic or repeated as clinically needed",
+          "Often performed over multiple sessions",
+          "Usually intermittent repeat treatment depending on indication"
+        ],
+        [
+          "Onset of Relief",
+          "Often gradual",
+          "Usually gradual",
+          "Often faster symptom relief",
+          "Variable, often short-term onset",
+          "Delayed onset compared with anesthetic injections"
+        ],
+        [
+          "Duration of Effect",
+          "Potentially longer if structural healing is meaningful",
+          "Variable, often medium- to longer-term",
+          "Often shorter-term",
+          "Often shorter-term unless integrated with rehab",
+          "Usually medium-term"
+        ],
+        [
+          "Approximate Cost",
+          "Often lower than PRP, but still usually out-of-pocket",
+          "Often high and out-of-pocket",
+          "Usually lower-cost and more established",
+          "Variable",
+          "Usually higher-cost"
+        ],
+        [
+          "Evidence Level",
+          "Mixed / Limited (best studied in knee OA; very limited for MPS)",
+          "Emerging / condition-specific",
+          "Well-established for routine trigger point care",
+          "Moderate and growing",
+          "Mixed by indication"
+        ],
+        [
+          "Best Use Case",
+          "Instability, laxity, or structural support problems",
+          "Selected refractory tissue-repair cases",
+          "Acute or subacute trigger point relief",
+          "Classic taut-band trigger point treatment",
+          "Selected refractory muscle-overactivity or spasm patterns"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Prolotherapy Healing Rationale",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Local IrritationThe injectate is intended to create a controlled local healing stimulus.",
+        "Repair SignalingThe resulting healing response may recruit cells involved in tissue repair.",
+        "Collagen RemodelingOver time, this may support stronger or more organized connective tissue.",
+        "Structural Support GoalThe main therapeutic target is often ligament or tendon support rather than symptom suppression alone."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Selected CasesBest responder groupPatients with instability, laxity, or tendon-related overload are generally a better fit for prolotherapy than patients with uncomplicated isolated trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Protocol & Timeline",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/prolotherapy-treatment-protocol-timeline.jpg",
+      "alt": "Prolotherapy Treatment Protocol Timeline"
+    },
+    {
+      "kind": "p",
+      "text": "Prolotherapy Treatment Protocol Timeline"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/treatment-protocol-timeline-step-by-step-illustration.jpg",
+      "alt": "Treatment Protocol & Timeline"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Protocol & Timeline Step-by-Step Illustration"
+    },
+    {
+      "kind": "p",
+      "text": "Prolotherapy is usually approached as a progressive treatment series rather than a one-time pain-relief procedure. Unlike trigger point injections, its intended effect is gradual tissue change rather than immediate anesthetic relief."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Initial AssessmentStarting pointThe first step is deciding whether prolotherapy is actually indicated. The treatment makes the most sense when the clinician believes structural support tissue is part of the problem, not when the pain is simply an isolated trigger point without instability or tendon involvement.",
+        "Early Treatment PhaseEarly sessionsSessions are typically spaced over time to allow tissue response and reassessment rather than repeated too rapidly. The exact schedule depends on tissue type, region, and protocol.",
+        "Collagen Remodeling PhaseWeeks to monthsStructural improvement, if it occurs, is expected gradually. This is why prolotherapy is not a same-day pain fix.",
+        "Completion & ReassessmentEnd of treatment courseAt the end of the series, the clinician reassesses pain, function, and whether the original instability or tendon-related problem now appears better controlled."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Early Healing ResponseEarly phase"
+    },
+    {
+      "kind": "p",
+      "text": "Remodeling PhaseWeeks to months"
+    },
+    {
+      "kind": "p",
+      "text": "Typical Treatment CourseShort series"
+    },
+    {
+      "kind": "h",
+      "text": "When to Choose Prolotherapy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Prolotherapy is not usually the first choice for a simple, isolated trigger point presentation. Its value is highest when a structural instability, ligament problem, or chronic tendon issue appears to be driving recurrent myofascial pain."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Coexisting Ligamentous Laxity or Joint InstabilityThis is one of the clearest reasons to consider prolotherapy. When trigger points appear to be secondary to poor structural support, treating the instability may make the myofascial pain more manageable long-term.",
+        "Hypermobility Syndromes or Recurrent Instability PatternsSome patients with generalized laxity develop recurring myofascial pain because muscles are chronically overworking to stabilize loose joints. Prolotherapy may be discussed in selected cases when that instability is clinically meaningful.",
+        "Chronic Tendinopathy with Myofascial OverlapWhen tendon overload and trigger point pain coexist, prolotherapy may be considered because it targets the structural tendon/enthesis side of the problem rather than only the symptomatic muscle side.",
+        "Cost-Conscious Alternative to PRPFor some patients, prolotherapy is considered a more affordable regenerative-injection option than PRP, particularly when the clinical target is ligament or tendon support rather than platelet-derived biologic therapy specifically.",
+        "Cases Unresponsive to Simple Trigger Point InjectionWhen routine trigger point treatments repeatedly help only briefly, the clinician may need to ask whether an underlying instability or structural overload problem is keeping the trigger point cycle alive."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Quick Decision Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Isolated trigger points, no instabilityStart with active rehabilitation, load management, and self-care — considering trigger point injection or dry needling only as optional short-term adjuncts"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points + ligamentous laxityProlotherapy becomes more relevant"
+    },
+    {
+      "kind": "p",
+      "text": "Refractory trigger points after standard careEvaluate whether instability or tendon overload is perpetuating the painPRP"
+    },
+    {
+      "kind": "p",
+      "text": "Hypermobility + recurrent pain patternsStructural support may be part of the treatment logic"
+    },
+    {
+      "kind": "p",
+      "text": "Cost matters relative to PRPProlotherapy is often the lower-cost regenerative option"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Prolotherapy is a regenerative injection therapy built around the idea of provoking a controlled healing response in structurally stressed tissue.",
+        "It is best studied in knee osteoarthritis; studies in ligament and tendon conditions are smaller and mixed, and the evidence for ordinary uncomplicated trigger points is very limited.",
+        "It is most worth considering when a structural problem appears to be perpetuating recurrent myofascial pain.",
+        "Prolotherapy is distinct from PRP: both are regenerative in intent, but they work through different biologic strategies.",
+        "Response is typically gradual, not immediate, and treatment usually involves a short series rather than a single injection.",
+        "Safety and procedural judgment matter because this is an invasive clinician-performed treatment, not a self-care technique."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Bottom line: Prolotherapy makes the most clinical sense when the core problem is not just pain, but a structural support issue that keeps the pain coming back. It is a selective regenerative option, not a routine first-line injection for every trigger point pattern."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Targeted needling, focal washout & tissue environment reset",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Anatomical guidancePalpation or ultrasound pinpoints the active focus safelyImage guidance helps avoid neurovascular and pleural structures when treating deep gluteal, cervical, or lumbar targets.Precision improves both safety and diagnostic clarity.",
+        "2Mechanical disruptionNeedle placement interrupts focal sarcomere contracturePhysical engagement of the taut band breaks the local spasm cycle, often producing a brief twitch.Active control trials show mechanical needling itself accounts for part of the analgesia.",
+        "3Local modulationInjectate calms nociceptors or frees tethered fascial planesDepending on indication, local anesthetic, hydrodissection fluid, or biologic agents reduce peripheral irritation.Agent selection should weigh short-term relief against tissue safety and evidence strength.",
+        "4Rehabilitation windowReduced pain opens a structured window for loadingScheduled stretching and progressive strengthening during the post-procedure window prevent rapid recurrence.Procedures serve best as catalysts inside a comprehensive care plan."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "BMC Oral Health (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBird-dog View steps & dosage",
+        "Play demoClamshells View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoBand external rotation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Comparison and ranking of interventions for temporomandibular disorders-myofascial pain syndrome: a Bayesian network metaanalysis based on randomized controlled trialsMeta-analysis · BMC Oral Health",
+        "2025Myofascial Pain Syndrome: A Comprehensive Systematic Literature Review on Diagnostic Approaches, Treatment Modalities and Recent AdvancesSystematic review · Indian Journal of Physical Medicine and Rehabilitation",
+        "2019Platelet-Rich Plasma Intramuscular Injections — Antinociceptive Therapy in Myofascial Pain Within Masseter Muscles in Temporomandibular Disorders Patients: A Pilot StudyRandomized trial · Frontiers in Neurology",
+        "2022Comparative Efficacy of Platelet-Rich Plasma and Dry Needling for Management of Trigger Points in Masseter Muscle in Myofascial Pain Syndrome Patients: A Randomized Controlled TrialRandomized trial · Journal of Oral & Facial Pain and Headache"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/prolotherapy/"
+}

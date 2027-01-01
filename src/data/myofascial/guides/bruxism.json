@@ -1,0 +1,460 @@
+{
+  "id": "bruxism",
+  "slug": "bruxism",
+  "title": "Bruxism & Orofacial Myofascial Pain",
+  "summary": "How teeth grinding and clenching may contribute to jaw, head, and neck myofascial pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Bruxism & Orofacial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Bruxism refers to repetitive jaw-muscle activity such as teeth grinding or clenching during sleep or wakefulness. It is common and varies in severity. In some people it causes little harm, while in others it contributes to jaw pain, morning tightness, tooth wear, headache, temporomandibular symptoms, and wider orofacial myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "Sustained or repetitive contraction of the jaw elevators may contribute to hypertrophy, tenderness, and trigger point formation in the masseter, temporalis, and pterygoids. These muscles can produce pain patterns that overlap with tooth pain, temple headache, ear discomfort, and deep jaw ache, which is one reason bruxism-related myofascial pain is often mistaken for other conditions."
+    },
+    {
+      "kind": "p",
+      "text": "The relationship between bruxism and temporomandibular joint dysfunction (TMD) is complex and not purely one-directional. Chronic clenching may increase joint loading, while joint irritation may also alter muscle behavior. In many patients, both muscular and articular factors are present to some degree rather than one cleanly replacing the other."
+    },
+    {
+      "kind": "p",
+      "text": "Jaw symptoms also often overlap with cervical and upper-quarter dysfunction. Forward head posture, stress-related guarding, poor sleep, and persistent neck tension may all increase jaw-muscle activity. That is why effective management often includes more than the teeth and jaw alone."
+    },
+    {
+      "kind": "p",
+      "text": "Important clinical distinction: Masseter and temporalis trigger points can mimic toothache, but tooth pain should not automatically be assumed to be muscular. Persistent dental pain, especially if the picture is unclear, deserves careful dental and myofascial assessment before further irreversible procedures are considered."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DMasseterMasseter 3 trigger points mappedTemporalisTemporalis 3 trigger points mappedMedial PterygoidMedial Pterygoid 3 trigger points mappedLateral PterygoidLateral Pterygoid 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/worn-teeth.avif",
+      "alt": "Close view of upper and lower front teeth meeting edge to edge"
+    },
+    {
+      "kind": "p",
+      "text": "Front teeth worn at the edges, a common finding in people who grind their teeth. Tooth wear can also have other causes.Owens & Mayoral, Front Behav Neurosci, 2026, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Most bruxism-related myofascial pain is benign, but jaw and facial pain can also reflect infection, structural joint disease, neuralgia, inflammatory arthritis, or other pathology. The following features deserve more urgent or more focused evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Sudden jaw lock — acute closed lockCaution Severity: 5 of 5Sudden inability to open the mouth normally, especially with marked pain and clear functional loss, may indicate acute disc displacement or another urgent TMJ problem and warrants prompt dental or oral/maxillofacial evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive facial asymmetryCaution Severity: 5 of 5Rapidly changing asymmetry, swelling, or unilateral enlargement may suggest structural, inflammatory, or less common serious pathology and should not be assumed to be simple muscle hypertrophy."
+    },
+    {
+      "kind": "p",
+      "text": "Trismus following a dental procedureCaution Severity: 5 of 5Severe limited opening after a dental injection or procedure may reflect local injury, hematoma, or infection and should be assessed promptly."
+    },
+    {
+      "kind": "p",
+      "text": "Jaw pain with fever, swelling, or trismusCaution Severity: 5 of 5Jaw or facial pain accompanied by fever, visible swelling, and restricted opening raises concern for infection and requires urgent evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Unilateral clicking with progressive opening limitationCaution Severity: 3 of 5A gradually worsening click associated with increasing opening restriction may justify more focused TMJ evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Dental pain unresponsive to dental treatmentCaution Severity: 3 of 5Persistent “tooth pain” after appropriate dental care may reflect referred pain from masticatory muscles, but ongoing dental, neuropathic, or structural causes still need careful review before assuming a myofascial source."
+    },
+    {
+      "kind": "p",
+      "text": "Ear pain without otologic causeCaution Severity: 3 of 5Ear pain, fullness, or tinnitus with a normal ear evaluation can be seen in jaw-related myofascial pain, but this should be treated as a possible overlap pattern rather than proof of a jaw-muscle diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "MixedClinical overlap is commonJaw, temple, ear, tooth, and neck symptoms often overlap in bruxism-related orofacial pain, which is why single-cause explanations are often misleading"
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Bruxism-related myofascial pain usually involves a network of jaw-closing, opening, and accessory muscles rather than one single painful structure. Understanding the common symptom patterns of each region can support better assessment and treatment planning."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MasseterPrimary jaw closer and clenching muscleTrigger points in the masseter may contribute to toothache-like pain in the upper or lower molar region, diffuse aching across the jaw, temporal headache, and sometimes ear-related symptoms such as fullness or discomfort. These patterns can overlap with dental or ear complaints, which is one reason careful differential evaluation matters.",
+        "Medial PterygoidJaw elevator working with the masseterTrigger points in the medial pterygoid may contribute to pain felt inside the mouth, throat, tongue, or deep jaw region. Patients often describe this as poorly localized discomfort or a deep ache “inside” the jaw. Because the symptoms can be diffuse, this muscle is easy to overlook in orofacial pain assessment.",
+        "Lateral PterygoidJaw protrusion and opening-related controlLateral pterygoid dysfunction may contribute to deep temporomandibular region pain, jaw deviation on opening, clicking, or difficulty opening fully. It is commonly discussed in temporomandibular dysfunction, though joint symptoms are not always purely muscular and should not be assumed to come from this muscle alone.",
+        "TemporalisTemporal fan muscle — jaw elevator and retractorTrigger points in the temporalis may contribute to temple pain, forehead pain, and upper toothache-like symptoms, especially in patients with clenching or grinding. Temporalis-related pain is one possible contributor to headache in bruxism, but it is not the only explanation for temporal headache patterns.",
+        "Digastric & SuprahyoidsFloor-of-mouth and jaw-depression musclesTrigger points in the digastric and related suprahyoid muscles may contribute to discomfort in the lower front teeth, floor of the mouth, throat, or swallowing region. These muscles are often less obvious on routine palpation and may coexist with masseter, temporalis, or pterygoid dysfunction."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Night Guard SelectionA custom-fitted occlusal splint is often more predictable than an over-the-counter guard when long-term tooth protection is the goal. Even so, the appliance should be understood as one part of care rather than a complete treatment for jaw-muscle pain."
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A major challenge in orofacial myofascial pain is that symptom referral often does not map neatly onto the structure generating it. Masseter trigger points may feel like molar pain. Temporalis pain may feel like temple headache or upper tooth pain. Pterygoid dysfunction may feel deep, difficult to localize, or “inside the joint.” These patterns are clinically useful, but they are not specific enough to stand alone as a diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Ear-related symptoms are another common source of confusion. Jaw muscles can contribute to ear fullness, non-otologic ear pain, and sometimes tinnitus-like complaints in selected patients. At the same time, ear symptoms still require appropriate ENT or dental consideration when the picture is not clear. A myofascial explanation should be treated as one possibility, not an automatic conclusion."
+    },
+    {
+      "kind": "p",
+      "text": "Jaw-muscle pain can mimic dental pain, ear pain, and temple headache — which is why careful examination matters before irreversible treatment decisions are made."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Teeth & JawMasseter and temporalis symptoms may feel like tooth or jaw pain",
+        "Temple & HeadTemporalis patterns may overlap with temporal headache",
+        "Ear & ThroatPterygoid and related muscles may contribute to ear or throat-region discomfort"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A common source of misinterpretation: When dental, ear, and jaw symptoms overlap, the best next step is usually a careful combined assessment rather than assuming the pain must come from one system alone."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/toothache.avif",
+      "alt": "A stone figure of a man with toothache, in an old print."
+    },
+    {
+      "kind": "p",
+      "text": "A stone figure of a man with toothache, in an old print. The masseter, a chewing muscle, can also send pain to the teeth.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "No single assessment is definitive for bruxism-related myofascial pain. Combining jaw range of motion, palpation findings, sleep or clenching history, and TMJ findings provides a more useful clinical picture than relying on any one sign in isolation."
+    },
+    {
+      "kind": "h",
+      "text": "Mandibular Opening Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Maximal Mouth Opening Measurement & Deviation Assessment"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueMeasure the distance between the upper and lower incisors at maximal comfortable opening. Many adults open roughly 40–55 mm, though variation exists. Note pain onset, deviation to one side during opening, and clicking or crepitus. Restricted opening or deviation may suggest muscular restriction, joint irritation, or both, and should be interpreted in the broader clinical context."
+    },
+    {
+      "kind": "h",
+      "text": "Masseter Compression Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Bilateral Masseter Palpation with Clenching"
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePlace the index and middle fingers bilaterally over the masseter bodies (cheeks, just anterior to the ear). Ask the patient to clench gently, then relax fully. Palpate for hypertrophy, asymmetry, tenderness, and whether compression reproduces familiar symptoms. Reproduction of familiar pain may support a myofascial contribution, but it is not a stand-alone diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Bruxism Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Clinical History, Partner Observation, and Dental Signs"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueRelevant clues include partner reports of grinding, morning jaw soreness or fatigue, waking temporal headache, visible tooth wear, tongue scalloping, and cheek biting. These findings can support suspicion of sleep bruxism, but none of them alone is definitive. Clinical history, dental examination, and symptom pattern should be considered together."
+    },
+    {
+      "kind": "h",
+      "text": "TMJ Auscultation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Temporomandibular Joint Clicking, Popping, and Crepitus"
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePlace fingertips lightly over both TMJs (just anterior to the tragus) while the patient slowly opens and closes the mouth. Note clicking, popping, crepitus, deviation, and pain. Clicking alone is common and may be asymptomatic; clicking combined with pain, progressive opening restriction, or functional limitation is usually more clinically relevant."
+    },
+    {
+      "kind": "p",
+      "text": "CommonIn AdultsBruxism is common and can be an important contributor to chronic jaw, temple, dental, ear, and neck-region myofascial symptoms in selected patients."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/monks-toothache-1896.avif",
+      "alt": "A monk holds a glass up to the light while another waits with a cloth tied around his jaw."
+    },
+    {
+      "kind": "p",
+      "text": "A monk holds a glass up to the light while another waits with a cloth tied around his jaw. Tight chewing muscles can also cause pain that feels like toothache.J. Gregory, 1896. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Treatment of bruxism and orofacial myofascial pain is often multidisciplinary. A night guard may protect teeth, but muscular pain, clenching habits, stress, sleep quality, and cervical factors often need attention as well. The most effective plan depends on which contributors are most active in the individual patient."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A reasonable starting point for many mild to moderate bruxism-related jaw and head pain presentations. Daily stretching, heat, and awareness work may reduce jaw muscle irritability and help reduce daytime clenching habits in some patients."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Jaw stretching: gentle passive opening within comfort, held briefly and repeated as tolerated",
+        "Heat application to the masseter and temporalis (for example a warm compress for 10–15 minutes if comfortable)",
+        "Self-massage of the masseter body with gentle circular or sustained pressure externally; intraoral work should be approached cautiously",
+        "Use of a small ball or pressure tool only if comfortable and not excessively provocative",
+        "Daytime jaw-rest awareness: lips together, teeth apart, tongue relaxed on the palate if comfortable"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Hands-on treatment may help selected patients, especially when jaw muscles are clearly tender, overactive, or restricted. Intraoral techniques require appropriate clinical training and should not be treated as routine self-care."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Extraoral masseter release: sustained pressure or soft tissue work over tender masseter regions",
+        "Intraoral masseter or pterygoid techniques only by appropriately trained clinicians",
+        "Gentle jaw opening or mobility work after soft tissue treatment when tolerated",
+        "Post-isometric or relaxation-based techniques may help some patients improve opening comfort",
+        "Manual treatment is usually most useful when paired with habit change, stress reduction, and jaw-use modification"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Dental Interventions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Dental and medical interventions may be useful in selected cases, particularly when tooth protection, severe clenching, or more refractory symptoms are part of the presentation. These approaches are tools within a broader plan, not automatic solutions."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Occlusal splint (night guard): custom appliances may help protect teeth during sleep, although a 2020 review found no trials that measured tooth wear. For jaw pain lasting three months or more, a 2023 guideline suggests against splints as a pain treatment",
+        "Occlusal adjustment should be considered cautiously and only when there is a clear dental rationale",
+        "Botulinum toxin to the masseter may be considered in selected chronic bruxism cases, but it is not a first-line treatment for everyone. For jaw pain lasting three months or more, the same guideline suggests against it",
+        "Trigger point injections may be considered in selected refractory myofascial pain cases",
+        "Dry needling of jaw-related muscles may help some patients when performed by appropriately trained clinicians"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Long-term management usually works best when it addresses behavioral, postural, sleep-related, and psychosocial perpetuating factors rather than focusing only on the jaw muscles themselves."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Jaw coordination exercises: controlled opening and closing with feedback when helpful",
+        "Daytime clenching awareness and biofeedback-based strategies in selected patients",
+        "Sleep hygiene work when sleep disturbance appears to worsen bruxism or pain",
+        "Cervical posture and upper-quarter mechanics may deserve attention when jaw and neck symptoms coexist",
+        "Cognitive behavioral approaches may help when stress, arousal, or health anxiety are clearly contributing factors"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Bruxism can contribute to sustained jaw-muscle overload, tenderness, and trigger point formation in susceptible patients.",
+        "Orofacial myofascial pain may overlap with dental pain, ear discomfort, headache, and neck symptoms, which is why careful differential assessment matters.",
+        "A night guard may help protect teeth, but it does not by itself address all muscular, behavioral, or stress-related contributors.",
+        "Jaw rest posture, stress reduction, sleep factors, and daytime clenching awareness are often important parts of long-term management.",
+        "Jaw and cervical symptoms often coexist, so some patients improve more when both regions are assessed rather than treating the jaw in isolation."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Both active arms outperformed the 29-person untreated waitlist with no statistical difference between exercises and splints, while exercises cut clinic time in half and lowered headache days.Three-arm randomized trialSource: Lindfors E, Magnusson T, Ernberg M · Journal of Oral & Facial Pain and Headache (2020) · 97 adultsRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 9 recent full-text peer-reviewed studies (60 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care30 / 60",
+        "Similar to comparator (no clear difference)26 / 60",
+        "Favors the comparator or unclear4 / 60"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Journal of Oral Rehabilitation (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Journal of Oral Rehabilitation (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoControlled mouth opening View steps & dosage",
+        "Play demoMandibular resting position training View steps & dosage",
+        "Play demoResisted isometric mouth opening View steps & dosage",
+        "Play demoCervical rotation mobilization View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "9 recent full-text studies · 60 comparisons (30 favored active care · 26 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–4 weeks · 1–3 months · 6+ months"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Biofeedback-Based Therapy in Patients With Myofascial Orofacial Pain and Bruxism: An Umbrella ReviewSystematic review · Journal of Oral Rehabilitation",
+        "2026Masseter muscle stiffness in bruxism and myofascial pain–related temporomandibular disorders: a systematic review and meta-analysis of quantitative ultrasound elastography studiesMeta-analysis · Oral Radiology",
+        "2026A prospective study on the impact of various treatment modalities on myofascial trigger points in Temporomandibular Disorder (TMD) patientsRandomized trial · BMC Oral Health",
+        "2018Assessment of the Short-Term Effectiveness of Kinesiotaping and Trigger Points Release Used in Functional Disorders of the Masticatory MusclesRandomized trial · Pain Research and Management"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Riley P et al. Oral splints for patients with temporomandibular disorders or bruxism: a systematic review and economic evaluation. Health Technol Assess. 2020.",
+        "2Busse JW et al. Management of chronic pain associated with temporomandibular disorders: a clinical practice guideline. BMJ. 2023."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/bruxism/"
+}

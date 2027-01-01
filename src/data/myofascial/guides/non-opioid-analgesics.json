@@ -1,0 +1,1052 @@
+{
+  "id": "non-opioid-analgesics",
+  "slug": "non-opioid-analgesics",
+  "title": "Non-Opioid Analgesics: Acetaminophen & Dipyrone (Metamizole)",
+  "summary": "Centrally acting pain relievers commonly used for myofascial pain — mechanisms, dosing, safety profiles, and their supporting role in multimodal trigger…",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Where these drugs fit in the analgesic ladder",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/non-opioid-overview.jpg",
+      "alt": "Non Opioid Analgesics"
+    },
+    {
+      "kind": "p",
+      "text": "Non Opioid Analgesics Mechanism of Action Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Acetaminophen (paracetamol) and dipyrone (metamizole) sit at Step 1 of the WHO analgesic ladder. They offer central pain and fever relief without NSAID gastrointestinal/cardiovascular toxicity or opioid dependence risks."
+    },
+    {
+      "kind": "p",
+      "text": "Acetaminophen is available worldwide, whereas dipyrone — banned in the US (1977), UK, Canada, Sweden, and Japan — remains widely prescribed across Latin America and parts of Europe (including Germany and Spain)."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain syndrome, non-opioid analgesics offer limited to moderate benefit as standalone agents. They do not resolve underlying mechanical overload or perpetuating factors, but can provide practical short-term symptom relief alongside active rehabilitation and targeted therapies."
+    },
+    {
+      "kind": "p",
+      "text": "The future of pain management lies not in stronger opioids, but in smarter combinations of non-opioid medications targeting different pain pathways."
+    },
+    {
+      "kind": "p",
+      "text": "Key distinction from NSAIDs: Unlike NSAIDs, acetaminophen and dipyrone lack meaningful peripheral anti-inflammatory action. They act centrally in the brain and spinal cord — gentler on the stomach and kidneys, though liver (acetaminophen) and rare hematologic (dipyrone) risks apply."
+    },
+    {
+      "kind": "h",
+      "text": "Comparing Non-Opioid Classes at a Glance",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Interactive Safety & Mechanism Matrix"
+    },
+    {
+      "kind": "p",
+      "text": "AcetaminophenDipyrone (Metamizole)Topical NSAIDsOral NSAIDs"
+    },
+    {
+      "kind": "p",
+      "text": "GI / StomachLower"
+    },
+    {
+      "kind": "p",
+      "text": "Renal / KidneyLower"
+    },
+    {
+      "kind": "p",
+      "text": "Hepatic / LiverHigher caution"
+    },
+    {
+      "kind": "p",
+      "text": "CardiovascularLower"
+    },
+    {
+      "kind": "p",
+      "text": "Primarily central pain modulation (minimal peripheral anti-inflammatory effect)"
+    },
+    {
+      "kind": "p",
+      "text": "Often considered when GI bleeding or renal disease limits oral NSAIDs, though evidence specifically for chronic myofascial pain is modest."
+    },
+    {
+      "kind": "p",
+      "text": "GI / StomachLower"
+    },
+    {
+      "kind": "p",
+      "text": "Renal / KidneyLower"
+    },
+    {
+      "kind": "p",
+      "text": "Hepatic / LiverLower"
+    },
+    {
+      "kind": "p",
+      "text": "CardiovascularLower"
+    },
+    {
+      "kind": "p",
+      "text": "Central & peripheral analgesic with spasmolytic component (availability varies by country)"
+    },
+    {
+      "kind": "p",
+      "text": "Widely used in Latin America and parts of Europe for acute musculoskeletal flares; unavailable in the US, UK, and several other countries."
+    },
+    {
+      "kind": "p",
+      "text": "GI / StomachLower"
+    },
+    {
+      "kind": "p",
+      "text": "Renal / KidneyLower"
+    },
+    {
+      "kind": "p",
+      "text": "Hepatic / LiverLower"
+    },
+    {
+      "kind": "p",
+      "text": "CardiovascularLower"
+    },
+    {
+      "kind": "p",
+      "text": "Local tissue COX inhibition with low systemic blood levels"
+    },
+    {
+      "kind": "p",
+      "text": "Diclofenac or ketoprofen gels target superficial painful muscles and tendons with substantially lower systemic exposure than oral pills."
+    },
+    {
+      "kind": "p",
+      "text": "GI / StomachHigher caution"
+    },
+    {
+      "kind": "p",
+      "text": "Renal / KidneyHigher caution"
+    },
+    {
+      "kind": "p",
+      "text": "Hepatic / LiverModerate"
+    },
+    {
+      "kind": "p",
+      "text": "CardiovascularModerate"
+    },
+    {
+      "kind": "p",
+      "text": "Systemic peripheral + central COX-1 / COX-2 inhibition"
+    },
+    {
+      "kind": "p",
+      "text": "Commonly used short term for acute myofascial flares, but sustained use carries measurable organ-system risks."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "AcetaminophenStrict total daily dose ceiling — watch hidden acetaminophen in combination cold or pain tablets and alcohol use.",
+        "Dipyrone (Metamizole)Very rare idiosyncratic agranulocytosis requires prompt evaluation of unexplained fever or sore throat.",
+        "Topical NSAIDsUseful for localized superficial areas; avoid broken skin and avoid stacking with full-dose oral NSAIDs.",
+        "Oral NSAIDsUse lowest effective dose for the shortest duration; evaluate ulcer history, CKD, anticoagulants, and hypertension."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Short-term symptom-modulating adjuncts only — pair with active rehabilitation and individual medical review."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DQuadratus LumborumQuadratus Lumborum 4 trigger points mappedTrapeziusTrapezius 6 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Key Safety Warnings",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Combining multiple NSAIDs — or an NSAID with steroids, anticoagulants, or SSRIs — raises GI bleeding risk substantially. For dipyrone, stop immediately and get an urgent CBC if fever, chills, sore throat, or mouth ulcers occur. Cap acetaminophen at ≤3,000–4,000 mg/day (≤2,000 mg/day or clinician-guided in chronic liver disease or regular alcohol use) across all combined products."
+    },
+    {
+      "kind": "p",
+      "text": "Acetaminophen Hepatotoxicity Warning"
+    },
+    {
+      "kind": "p",
+      "text": "Acetaminophen overdose is the leading cause of acute liver failure. Never exceed 3,000–4,000 mg/day total in healthy adults — and cap at ≤2,000 mg/day (or follow physician guidance) in chronic liver disease or regular alcohol use. Check all medications for hidden acetaminophen content."
+    },
+    {
+      "kind": "p",
+      "text": "4+Drug classes availableMultiple non-opioid drug classes can be combined for multimodal pain management"
+    },
+    {
+      "kind": "h",
+      "text": "Acetaminophen (Paracetamol / Tylenol)",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Despite being one of the most widely used medications in the world for over a century, the precise mechanism of acetaminophen remains incompletely understood. Current evidence supports multiple complementary mechanisms acting primarily within the central nervous system."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Central COX Peroxidase InhibitionInhibits the peroxidase (POX) site of COX enzymes (especially COX-2) in the low-peroxide CNS, lowering central prostaglandin signaling without peripheral anti-inflammatory effects. (An older \"COX-3\" hypothesis holds in dogs, not humans.)",
+        "Descending Serotonergic PathwaysActivates brainstem descending serotonergic pathways that dampen incoming pain signals at the spinal dorsal horn via 5-HT receptors, shown in experimental models where serotonin blockers blunt analgesia.",
+        "Endocannabinoid System (AM404 Metabolite)In the CNS, acetaminophen converts via FAAH into AM404, which boosts endocannabinoid signaling at CB1 and TRPV1 receptors to support central analgesia.",
+        "Nitric Oxide Pathway ModulationPreclinical data suggest central inhibition of nitric oxide synthase (NOS), which may help dampen spinal nociceptive wind-up."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "No peripheral anti-inflammatory effect:Acetaminophen does not inhibit COX-1 or COX-2 in peripheral tissues at therapeutic doses. This means it does not reduce swelling, redness, or local tissue inflammation. It also explains why it does not cause GI mucosal damage, platelet dysfunction, or renal vasoconstriction — the hallmark side effects of peripheral COX inhibition by NSAIDs."
+    },
+    {
+      "kind": "h",
+      "text": "Dosing & Pharmacokinetics",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Oral Dosing",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Single dose500–1000 mg"
+    },
+    {
+      "kind": "p",
+      "text": "FrequencyEvery 6–8 hours"
+    },
+    {
+      "kind": "p",
+      "text": "Max daily (healthy adults)4000 mg/day"
+    },
+    {
+      "kind": "p",
+      "text": "Max daily (older adults / chronic use)3,000 mg/day (≤2,000 mg/day or physician-guided in chronic liver disease or regular alcohol use)"
+    },
+    {
+      "kind": "h",
+      "text": "Pharmacokinetics",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Bioavailability>85% (oral)"
+    },
+    {
+      "kind": "p",
+      "text": "Onset of action30–60 minutes"
+    },
+    {
+      "kind": "p",
+      "text": "Peak plasma level1–2 hours"
+    },
+    {
+      "kind": "p",
+      "text": "Half-life2–3 hours"
+    },
+    {
+      "kind": "p",
+      "text": "IV formulation1g every 6 hours"
+    },
+    {
+      "kind": "h",
+      "text": "Effectiveness for Myofascial Pain Syndrome",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Limited EffectivenessAs monotherapy for myofascial pain"
+    },
+    {
+      "kind": "p",
+      "text": "Acetaminophen has limited effectiveness as a standalone treatment for myofascial pain. Because it acts centrally with no peripheral anti-inflammatory or skeletal muscle-relaxing action, it serves best as a gentle short-term adjunct to active rehab."
+    },
+    {
+      "kind": "p",
+      "text": "Where acetaminophen provides value in myofascial pain management is in mild background pain relief and as an adjunct in multimodal therapy. It is best combined with an NSAID (for additive analgesia through different mechanisms), a muscle relaxant (to address the contracture component), or used as a pre-treatment before physical therapy or dry needling sessions to improve patient comfort during these procedures."
+    },
+    {
+      "kind": "h",
+      "text": "Best Used For",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Mild acute myofascial pain episodes",
+        "Pre-treatment before PT/dry needling",
+        "Combined with NSAID (additive effect)",
+        "Combined with muscle relaxant",
+        "Patients who cannot tolerate NSAIDs",
+        "Pregnant patients (any trimester)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Not Effective For",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Moderate to severe myofascial pain (alone)",
+        "Chronic myofascial pain maintenance (monotherapy)",
+        "Pain with significant inflammation",
+        "Spasm-predominant pain presentations",
+        "Replacing NSAIDs for active trigger points",
+        "Patients already on max-dose combinations"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Hepatotoxicity — The Critical Safety Concern",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Leading cause of acute liver failure in the United StatesAcetaminophen overdose accounts for approximately 50% of all cases of acute liver failure in the US and UK. This includes both intentional overdoses (suicide attempts) and unintentional overdoses from patients taking multiple acetaminophen-containing products simultaneously or exceeding the maximum daily dose for chronic pain management."
+    },
+    {
+      "kind": "p",
+      "text": "At therapeutic doses, approximately 90% of acetaminophen is metabolized via glucuronidation and sulfation to non-toxic metabolites excreted in the urine. A small fraction (5-10%) is oxidized by cytochrome P450 enzymes (primarily CYP2E1, also CYP1A2 and CYP3A4) to the highly reactive, toxic metabolite N-acetyl-p-benzoquinone imine (NAPQI). Under normal conditions, NAPQI is immediately conjugated with glutathione and rendered harmless."
+    },
+    {
+      "kind": "p",
+      "text": "In overdose situations, glucuronidation and sulfation pathways become saturated, shunting a much larger proportion of acetaminophen through the CYP450 pathway. The resulting excess NAPQI rapidly depletes hepatic glutathione stores. Once glutathione is exhausted (below approximately 30% of normal), free NAPQI binds to hepatocyte proteins and mitochondrial structures, initiating oxidative stress, mitochondrial dysfunction, and ultimately centrilobular hepatic necrosis."
+    },
+    {
+      "kind": "list",
+      "items": [
+        ">150 mg/kgToxic Dose~10g in 70kg adult",
+        "N-AcetylcysteineAntidoteMost effective <8h post-ingestion",
+        "24–72 hoursLiver Damage OnsetAfter acute overdose"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Risk Factors for Hepatotoxicity at Lower Doses",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Chronic alcohol useInduces CYP2E1, increasing NAPQI production; depletes glutathione"
+    },
+    {
+      "kind": "p",
+      "text": "Fasting or malnutritionDepleted glutathione stores reduce NAPQI detoxification capacity"
+    },
+    {
+      "kind": "p",
+      "text": "CYP2E1 inducersIsoniazid, chronic alcohol, rifampin increase toxic metabolite production"
+    },
+    {
+      "kind": "p",
+      "text": "Multiple acetaminophen productsCold medicines, sleep aids, and opioid combos all contain acetaminophen"
+    },
+    {
+      "kind": "p",
+      "text": "Chronic liver diseasePre-existing hepatic injury reduces metabolic capacity and glutathione"
+    },
+    {
+      "kind": "p",
+      "text": "Gilbert syndromeReduced glucuronidation capacity shifts metabolism toward toxic CYP pathway"
+    },
+    {
+      "kind": "h",
+      "text": "Safety Profile & Drug Interactions",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Safety Advantages (vs NSAIDs)",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "No GI mucosal damage or bleeding risk",
+        "No cardiovascular risk (MI, stroke)",
+        "No renal vasoconstriction at therapeutic doses",
+        "No platelet dysfunction or bleeding time prolongation",
+        "Often the first option in pregnancy, at the lowest effective dose; ask the obstetric team how long to use it",
+        "Safe with aspirin for cardiovascular prophylaxis"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Drug Interactions",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Warfarin: — Increases INR at doses >2g/day; monitor INR closely",
+        "Alcohol: — Raises the risk of liver damage. The US label warns of severe damage with 3 or more alcoholic drinks a day",
+        "Isoniazid: — Potent CYP2E1 inducer; increases NAPQI production significantly",
+        "Phenytoin/Carbamazepine: — CYP inducers; may increase hepatotoxicity risk",
+        "Combination products: — Hidden acetaminophen in cold/flu meds, sleep aids, opioid combinations (Vicodin, Percocet)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Dipyrone (Metamizole / Novalgin)",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pyrazolone Derivative",
+        "INN: Metamizole",
+        "Brand: Novalgin"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Dipyrone (metamizole sodium) is a pyrazolone prodrug introduced in 1922 (Novalgin, Analgin, and regional brands). In the gut it hydrolyzes rapidly to its primary active metabolite, 4-methylaminoantipyrine (4-MAA)."
+    },
+    {
+      "kind": "p",
+      "text": "Dipyrone holds a striking regulatory divide. It is the most prescribed non-opioid analgesic in Latin America and Germany, yet remains banned in the US (since 1977), UK, Sweden, Canada, Australia, and Japan because of rare, idiosyncratic agranulocytosis."
+    },
+    {
+      "kind": "p",
+      "text": "Understanding dipyrone's pharmacology, warning signs, and country-by-country rules helps clinicians and travelers weigh its benefits and risks clearly."
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Dipyrone has a broader mechanism of action than acetaminophen, engaging multiple central analgesic pathways alongside smooth-muscle spasmolytic activity in visceral pain."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Central COX-1/COX-2 InhibitionActive metabolites (4-MAA and 4-AA) strongly inhibit central COX-1 and COX-2 with minimal peripheral anti-inflammatory action, producing effective analgesia and fever reduction.",
+        "Endocannabinoid System ActivationMetabolites modulate CB1 receptor signaling in brainstem pain-control centers (PAG and RVM), adding descending inhibition beyond central COX blockade.",
+        "Spinal Cord PGE2 InhibitionReduces prostaglandin E2 synthesis in the spinal dorsal horn, helping lower excitability of pain-transmitting neurons during repeated nociceptive input.",
+        "Opioidergic & Cannabinoidergic PathwaysEngages both endogenous opioid and endocannabinoid descending pathways in the brainstem (partially naloxone-reversible), providing broader central analgesia than acetaminophen.",
+        "Smooth-Muscle Spasmolytic ActivityExerts smooth-muscle spasmolytic effects clinically useful in visceral colic (renal or biliary). It is not established as a direct skeletal-muscle relaxant for myofascial taut bands."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Dosing & Formulations",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Dosing",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Oral single dose500–1000 mg"
+    },
+    {
+      "kind": "p",
+      "text": "FrequencyEvery 6–8 hours"
+    },
+    {
+      "kind": "p",
+      "text": "Max daily dose4000 mg/day"
+    },
+    {
+      "kind": "p",
+      "text": "IV dose1–2g slow injection"
+    },
+    {
+      "kind": "p",
+      "text": "Drops (oral solution)500 mg/mL"
+    },
+    {
+      "kind": "h",
+      "text": "Available Forms",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Tablets500mg, 1000mg"
+    },
+    {
+      "kind": "p",
+      "text": "Oral Drops500mg/mL (~20 drops/mL)"
+    },
+    {
+      "kind": "p",
+      "text": "Oral Solution50mg/mL (pediatric)"
+    },
+    {
+      "kind": "p",
+      "text": "Injectable (IV/IM)500mg/mL ampoules"
+    },
+    {
+      "kind": "p",
+      "text": "Suppository300mg, 500mg, 1000mg"
+    },
+    {
+      "kind": "h",
+      "text": "Effectiveness for Myofascial Pain Syndrome",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Moderate EffectivenessSuperior to acetaminophen for myofascial pain"
+    },
+    {
+      "kind": "p",
+      "text": "Dipyrone offers moderate effectiveness for myofascial pain syndrome, generally exceeding acetaminophen due to its stronger central analgesic potency and engagement of both opioidergic and cannabinoidergic descending pain pathways. Although dipyrone has smooth-muscle spasmolytic activity (clinically relevant in visceral colic), it is not established as a direct skeletal-muscle relaxant for myofascial taut bands; its role in myofascial pain is primarily central analgesia."
+    },
+    {
+      "kind": "p",
+      "text": "In countries where dipyrone is available, the combination product dipyrone + orphenadrine + caffeine (dipyrone 300mg + orphenadrine 35mg + caffeine 50mg) is a popular OTC treatment for muscle pain and is widely used by myofascial pain patients. This combination is pharmacologically rational: dipyrone provides central analgesia, orphenadrine provides anticholinergic muscle relaxation and mild analgesic effects, and caffeine enhances absorption and adds mild adenosine-receptor-mediated analgesia. Where it is sold, people often use this combination for acute muscle pain."
+    },
+    {
+      "kind": "h",
+      "text": "Advantages over acetaminophen for myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Stronger overall analgesic potency (particularly for moderate pain)",
+        "Smooth-muscle spasmolytic activity (useful when visceral colic overlaps, though not proven for skeletal-muscle taut bands)",
+        "Activation of opioidergic descending pathways (acetaminophen does not)",
+        "Dramatically lower hepatotoxicity risk (no NAPQI formation)",
+        "Better for visceral pain component (common in abdominal/pelvic pain overlap)",
+        "Available in drops form for rapid onset and precise dose titration"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Agranulocytosis Controversy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Dipyrone's main controversy is idiosyncratic, immune-mediated agranulocytosis (neutrophils < 500/µL), which is unpredictable and potentially fatal. Stop dipyrone immediately and seek urgent evaluation with a complete blood count (CBC) if fever, chills, sore throat, or painful mouth ulcers appear."
+    },
+    {
+      "kind": "p",
+      "text": "Reported incidence varies widely — from lower rates in Latin American cohorts (Hamerschlak / LATIN study) to much higher rates in Sweden (Hedenmalm & Spigset, 2002: ~1 in 1,439 prescriptions, preceding Sweden's 1999 suspension)."
+    },
+    {
+      "kind": "h",
+      "text": "Arguments for Ban (US/UK/Sweden position)",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Even rare fatalities are unacceptable for an analgesic",
+        "Safer alternatives exist (acetaminophen, NSAIDs)",
+        "Underreporting likely underestimates true incidence",
+        "Sweden re-approved dipyrone in 1995 but suspended it again in 1999 after higher-than-expected Swedish agranulocytosis rates (Hedenmalm & Spigset, 2002)",
+        "The 1977 US ban was precautionary and remains in effect"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Arguments against Ban (EU/Latin America position)",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Latin American surveillance cohorts (such as Hamerschlak et al. / LATIN study) reported very low incidence compared with Swedish cohorts",
+        "NSAIDs cause far more GI deaths per year than dipyrone causes agranulocytosis",
+        "Acetaminophen hepatotoxicity kills more patients annually",
+        "European regulators (EMA) focus on risk minimization: immediate discontinuation and urgent CBC if fever, chills, sore throat, or oral ulcers appear",
+        "Stronger non-opioid analgesic efficacy is valued in regions where it remains authorized"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Perspective on risk: For context, NSAID GI bleeding causes thousands of US deaths yearly and acetaminophen accounts for roughly half of US acute liver failure cases. Divergent global bans on dipyrone reflect differing regulatory risk tolerances and uneven regional incidence data."
+    },
+    {
+      "kind": "h",
+      "text": "Global Availability Map",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Dipyrone's regulatory status varies dramatically across the world, creating a patchwork of availability that has significant implications for international travelers, expatriates, and clinicians treating patients from different countries."
+    },
+    {
+      "kind": "p",
+      "text": "Available (OTC or Rx)GermanySpainRussiaTurkeyMexicoArgentinaColombiaIsraelIndiaPolandBulgariaRomaniaChilePeruVenezuelaEcuadorBoliviaParaguayUruguay"
+    },
+    {
+      "kind": "p",
+      "text": "Restricted / Prescription-only useNetherlands (restricted / prescription)"
+    },
+    {
+      "kind": "p",
+      "text": "Banned or WithdrawnUnited States (since 1977)United KingdomSweden (re-approved 1995, suspended again 1999)AustraliaJapanCanadaBangladeshNepalPakistanSaudi Arabia"
+    },
+    {
+      "kind": "h",
+      "text": "Other Adverse Effects",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Hypotension (IV administration)CommonRapid IV injection of dipyrone can cause significant hypotension through direct vasodilation and histamine release. This is the most common adverse effect of parenteral dipyrone. Prevention: administer IV dipyrone slowly (over at least 5 minutes for 1g), with the patient supine, and with blood pressure monitoring. Not a concern with oral administration."
+    },
+    {
+      "kind": "p",
+      "text": "Anaphylaxis / Anaphylactoid ReactionsRareIgE-mediated anaphylaxis or non-immune-mediated anaphylactoid reactions can occur, particularly with IV or IM administration. Cross-reactivity with other pyrazolone derivatives (phenazone, propyphenazone) and NSAIDs has been reported. Patients with NSAID-exacerbated respiratory disease (AERD/Samter triad) may be at higher risk."
+    },
+    {
+      "kind": "p",
+      "text": "Stevens-Johnson Syndrome / Toxic Epidermal NecrolysisVery rareExtremely rare cases of SJS/TEN have been reported with dipyrone use. These are severe, potentially life-threatening cutaneous adverse reactions requiring immediate hospitalization. The incidence is comparable to or lower than that reported with other common analgesics including NSAIDs and acetaminophen."
+    },
+    {
+      "kind": "p",
+      "text": "Interstitial NephritisVery rareAcute interstitial nephritis has been reported rarely with dipyrone. Unlike NSAID-induced renal injury (which involves prostaglandin-mediated renal vasoconstriction), dipyrone-related nephritis is an idiosyncratic hypersensitivity reaction that typically resolves with drug discontinuation."
+    },
+    {
+      "kind": "h",
+      "text": "Head-to-Head Comparison",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Parameter",
+        "Acetaminophen",
+        "Dipyrone"
+      ],
+      "rows": [
+        [
+          "Analgesic Potency",
+          "Moderate",
+          "Moderate to Strong"
+        ],
+        [
+          "Anti-inflammatory Effect",
+          "None",
+          "Minimal (central only)"
+        ],
+        [
+          "Antipyretic Effect",
+          "Strong",
+          "Very Strong (strongest available)"
+        ],
+        [
+          "Spasmolytic Effect",
+          "None",
+          "Smooth muscle (visceral colic); not established for skeletal-muscle taut bands"
+        ],
+        [
+          "Myofascial Pain Syndrome Effectiveness",
+          "Limited",
+          "Moderate"
+        ],
+        [
+          "Hepatotoxicity Risk",
+          "High (dose-dependent)",
+          "Very Low"
+        ],
+        [
+          "GI Bleeding Risk",
+          "None",
+          "Very Low"
+        ],
+        [
+          "Cardiovascular Risk",
+          "None",
+          "Hypotension (IV only)"
+        ],
+        [
+          "Hematologic Risk",
+          "None",
+          "Agranulocytosis (very rare)"
+        ],
+        [
+          "Renal Risk",
+          "None (therapeutic doses)",
+          "None (therapeutic doses)"
+        ],
+        [
+          "Pregnancy Safety",
+          "Often the first option; lowest effective dose, shortest time",
+          "Avoid (3rd trimester contraindicated)"
+        ],
+        [
+          "Global Availability",
+          "Universal",
+          "Restricted (banned in US/UK)"
+        ],
+        [
+          "Available Forms",
+          "Oral, IV, rectal",
+          "Oral, IV, IM, drops"
+        ],
+        [
+          "Cost",
+          "Very Low",
+          "Very Low"
+        ],
+        [
+          "OTC Availability",
+          "Yes (worldwide)",
+          "Yes (where legal)"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Green dot indicates advantage in that parameter"
+    },
+    {
+      "kind": "h",
+      "text": "Combination Products",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Combination analgesic products are popular in many countries, particularly where dipyrone is available OTC. These fixed-dose combinations provide multi-mechanism analgesia in a single product, improving convenience and often providing synergistic efficacy."
+    },
+    {
+      "kind": "h",
+      "text": "Dipyrone + Orphenadrine + Caffeine",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Popular Combination"
+    },
+    {
+      "kind": "p",
+      "text": "Dipyrone 300mg + Orphenadrine 35mg + Caffeine 50mg"
+    },
+    {
+      "kind": "p",
+      "text": "One of the most widely prescribed OTC muscle pain medications in countries where dipyrone is available. Combines the central analgesic effect of dipyrone with the muscle relaxant action of orphenadrine (an anticholinergic/antihistaminic muscle relaxant) and the analgesic-enhancing effect of caffeine. This triple combination targets pain through three distinct mechanisms: central analgesia (dipyrone), muscle relaxation (orphenadrine), and enhanced drug absorption with additive analgesia (caffeine)."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain: A common OTC choice for acute myofascial pain episodes in countries where it is available. The orphenadrine component is meant to ease muscle spasm, while dipyrone handles pain. Widely used for self-management of acute flares."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Available in: Latin America, Parts of Europe"
+    },
+    {
+      "kind": "h",
+      "text": "Tylenol Muscle Aches & Body Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Extended Release"
+    },
+    {
+      "kind": "p",
+      "text": "Acetaminophen 650mg extended-release"
+    },
+    {
+      "kind": "p",
+      "text": "An extended-release formulation of acetaminophen designed for sustained pain relief over 8 hours. Uses a bilayer tablet technology — an immediate-release layer provides rapid onset while a sustained-release layer maintains therapeutic plasma levels. This formulation reduces dosing frequency from every 4-6 hours to every 8 hours."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain: Provides sustained mild analgesia suitable for background pain management. The extended-release formulation maintains more consistent plasma levels, avoiding the peak-trough fluctuations of immediate-release acetaminophen. Limited effectiveness as monotherapy for moderate to severe myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Available in: United States, Canada, Worldwide"
+    },
+    {
+      "kind": "h",
+      "text": "Acetaminophen + Caffeine Combinations",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Enhanced Efficacy"
+    },
+    {
+      "kind": "p",
+      "text": "Acetaminophen 500-1000mg + Caffeine 65-130mg"
+    },
+    {
+      "kind": "p",
+      "text": "Adding 100 mg or more of caffeine to an analgesic gives a modest extra benefit: about 5–10% more people reach good pain relief (Cochrane review, Derry et al., 2014). Caffeine acts as an adenosine receptor antagonist (A1 and A2A subtypes) in the CNS, facilitates faster drug absorption through increased gastric blood flow, and has independent mild analgesic properties through modulation of central pain processing pathways."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain: The extra effect of caffeine is modest. A reasonable option for patients who cannot tolerate NSAIDs. The caffeine also counteracts the mild sedation some patients report with acetaminophen."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Available in: Worldwide (various brand names)"
+    },
+    {
+      "kind": "h",
+      "text": "Dipyrone Oral Drops (Novalgin)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Rapid Onset"
+    },
+    {
+      "kind": "p",
+      "text": "Dipyrone 500mg/mL oral drops"
+    },
+    {
+      "kind": "p",
+      "text": "A liquid formulation of dipyrone that allows precise dose titration and rapid absorption. Each mL (approximately 20 drops) contains 500mg of dipyrone. The liquid form provides faster onset of action compared to tablets (15-20 minutes vs 30-40 minutes) due to immediate gastric absorption without the need for tablet disintegration."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain: Particularly useful for acute, severe myofascial pain flares where rapid onset is needed. The ability to titrate doses precisely (e.g., 10 drops = 250mg for mild pain, 20 drops = 500mg for moderate pain, 40 drops = 1000mg for severe pain) gives patients flexible self-management options."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Available in: Latin America, Parts of Europe"
+    },
+    {
+      "kind": "p",
+      "text": "Caffeine as an Analgesic Adjuvant Cochrane reviews of acute pain (Derry et al., 2014) find that adding 100 mg or more of caffeine yields a modest absolute increase (about 5–10%, NNT ~14) in patients achieving meaningful pain relief, likely via central adenosine-receptor antagonism and faster absorption."
+    },
+    {
+      "kind": "h",
+      "text": "When to Use for Myofascial Pain Syndrome",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Acute Mild Pain (VAS 1-3)Either agent can be used on its ownFor mild, acute myofascial pain episodes, acetaminophen 500-1000mg or dipyrone 500-1000mg provides adequate analgesia. Dipyrone may be preferred where legally available for slightly stronger central analgesia. Duration: use as needed for 3-5 days.",
+        "Moderate Pain (VAS 4-6) — Combined with NSAIDAdd NSAID for additive effect through different mechanismsAcetaminophen/dipyrone (central analgesia) + ibuprofen or naproxen (peripheral COX inhibition + anti-inflammatory) provides additive analgesia through complementary mechanisms. This combination is superior to either class alone and allows lower doses of each, reducing side effects. Each drug keeps its own daily limit: four 1,000 mg doses of acetaminophen already add up to 4 g, the most an adult should take in 24 hours from all sources.",
+        "Spasm-Predominant Pain — Combined with Muscle RelaxantCombine with cyclobenzaprine, tizanidine, or orphenadrineWhen the pain presentation is dominated by muscle spasm, taut band tension, and restricted range of motion, combining a non-opioid analgesic with a centrally-acting muscle relaxant provides synergistic relief. The combination of dipyrone + orphenadrine + caffeine is an example of this approach in a single product. Alternatively: acetaminophen 1000mg + cyclobenzaprine 5-10mg.",
+        "Pre-Treatment Before Physical Therapy / Dry NeedlingTake 30-60 minutes before session for comfortStrategic timing of analgesic medication before physical therapy, manual therapy, or dry needling sessions reduces treatment discomfort, improves exercise tolerance, and allows more aggressive mobilization and stretching. Acetaminophen 1000mg or dipyrone 1000mg taken 30-60 minutes pre-session, with onset confirmed before the session begins.",
+        "Rescue Medication During Active TreatmentPRN use alongside ongoing PT, injections, or dry needlingWhile undergoing a course of trigger point injections, dry needling, or intensive physical therapy, non-opioid analgesics serve as rescue medication for breakthrough pain between treatment sessions. This avoids the need for opioid rescue and maintains function during the treatment course.",
+        "Chronic myofascial pain — Not Recommended as Sole Long-Term TreatmentInsufficient as monotherapy for chronic pain managementNeither acetaminophen nor dipyrone is effective as a sole long-term treatment for chronic myofascial pain. They do not address the underlying perpetuating factors (postural dysfunction, repetitive strain, central sensitization, psychosocial factors) and provide insufficient analgesia for moderate to severe chronic pain. Long-term acetaminophen use also carries cumulative hepatotoxicity risk. For chronic myofascial pain, these agents should only be part of a comprehensive multimodal program."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Comparison with Other Analgesic Classes",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Class",
+        "myofascial pain Efficacy",
+        "Anti-inflam.",
+        "Spasm.",
+        "GI Risk",
+        "Liver Risk",
+        "CV Risk",
+        "Addiction",
+        "OTC"
+      ],
+      "rows": [
+        [
+          "Acetaminophen",
+          "Limited",
+          "None",
+          "No",
+          "Low",
+          "Low at therapeutic dose; high in overdose",
+          "Low",
+          "None",
+          "Yes"
+        ],
+        [
+          "Dipyrone",
+          "Moderate",
+          "Minimal",
+          "Smooth muscle only",
+          "Very Low",
+          "Very Low",
+          "Low",
+          "None",
+          "Yes*"
+        ],
+        [
+          "NSAIDs",
+          "Moderate",
+          "Strong",
+          "No",
+          "Moderate-High",
+          "Low",
+          "Moderate",
+          "None",
+          "Yes"
+        ],
+        [
+          "Muscle Relaxants",
+          "Moderate-Good",
+          "None",
+          "Yes",
+          "Low",
+          "Low-Moderate",
+          "Low",
+          "Low-Moderate",
+          "No"
+        ],
+        [
+          "Opioids",
+          "Moderate (short-term)",
+          "None",
+          "No",
+          "Low; constipation is common",
+          "Low",
+          "Low",
+          "High",
+          "No"
+        ],
+        [
+          "Gabapentinoids",
+          "Limited-Moderate",
+          "None",
+          "No",
+          "Low",
+          "Very low (rare cases)",
+          "Low",
+          "Low",
+          "No"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "* = OTC where legally available."
+    },
+    {
+      "kind": "p",
+      "text": "Modest BenefitAcetaminophen vs PlaceboIn acute-pain trials, a meaningful minority of patients treated with acetaminophen 1,000 mg achieve substantial pain relief compared to placebo. While modest, this effect is achieved with significantly fewer gastrointestinal and cardiovascular risks than NSAIDs when used within recommended dose limits."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Supporting Role in Multimodal TherapyAcetaminophen and dipyrone are widely available analgesics that may help mild to moderate myofascial pain when taken within dose limits. However, neither is sufficient as monotherapy for moderate to severe myofascial pain. Their true value lies in multimodal protocols where they provide a baseline analgesic foundation that allows lower doses of other medications (NSAIDs, muscle relaxants) to be used, reducing the cumulative side effect burden.",
+        "Dipyrone Advantages for Myofascial PainWhere available, dipyrone offers several advantages over acetaminophen for myofascial pain: stronger central analgesic potency, activation of both opioidergic and cannabinoidergic pathways, and dramatically lower hepatotoxicity risk. When a skeletal muscle relaxant effect is needed, it is often combined with orphenadrine and caffeine in countries where legal.",
+        "Hepatotoxicity — The Critical Acetaminophen RiskAcetaminophen has an extremely narrow therapeutic index. The difference between the maximum therapeutic dose (4g/day) and the potentially lethal dose (7.5-10g) is alarmingly small. Patients with chronic myofascial pain who self-medicate with multiple OTC products often unknowingly exceed safe limits since acetaminophen is an ingredient in hundreds of combination products (cold medicines, sleep aids, opioid combinations).",
+        "Combine with Physical Therapy, Not Just Other DrugsThe most important \"combination\" for myofascial pain is analgesic medication plus active physical therapy. Acetaminophen or dipyrone taken 30-60 minutes before a physical therapy or dry needling session can reduce treatment discomfort, improve exercise tolerance, and enhance the effectiveness of manual therapies. This strategic timing of medication around therapy sessions maximizes benefit while minimizing total medication use."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "High-quality guidelines (mean AGREE II 89%) frame medications strictly as brief symptom-modulating adjuncts—weighing gastrointestinal, renal, and sedation risks—while active rehab drives recovery.Systematic review · 9 clinical guidelinesSource: Price MR, Cupler ZA, Hawk C et al. · Chiropractic & Manual Therapies (2022) · 9 clinical practice guidelines (10 drug classes)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Central & peripheral pharmacological pain modulation",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Target matchingMedication choice depends on pain mechanism and durationAcute flares, neuropathic features, and sleep-disrupted chronic pain respond to different pharmacological classes.Pure localized trigger points often respond better to physical care than systemic drugs alone.",
+        "2Receptor actionModulation of central neurotransmitters or peripheral signalsAgents act via descending serotonin-norepinephrine pathways, voltage-gated calcium channels, or central tone suppression.Neuromodulators typically require 2–6 weeks of gradual titration to judge true benefit.",
+        "3Side-effect balanceLowest effective dose minimizes sedation and systemic riskClinical trials emphasize balancing modest average pain reductions against dizziness, dry mouth, or GI effects.Avoid long-term sedatives or opioids for routine uncomplicated myofascial pain.",
+        "4Time-limited bridgeUse symptom relief to restore sleep and active conditioningReassess periodically with a clinician to taper medications once mobility, sleep, and strength stabilize.Medication works best as a temporary bridge into active recovery."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials3 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Brazilian Journal of Physical Therapy (2015)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2015Pain intensity and cervical range of motion in women with myofascial pain treated with acupuncture and electroacupuncture: a double-blinded, randomized clinical trialRandomized trial · Brazilian Journal of Physical Therapy",
+        "2014Repetitive transcranial magnetic stimulation (rTMS) increases the corticospinal inhibition and the brain-derived neurotrophic factor (BDNF) in chronic myofascial pain syndrome (MPS): an explanatory double-blinded, randomized, sham-controlled trialRandomized trial · Journal of Pain",
+        "2013Efficacy of Myofascial Trigger Point Dry Needling in the Prevention of Pain after Total Knee Arthroplasty: A Randomized, Double-Blinded, Placebo-Controlled TrialRandomized trial · Evidence-Based Complementary and Alternative Medicine",
+        "2024Acupuncture therapy on myofascial pain syndrome: a systematic review and meta-analysisMeta-analysis · Frontiers in Neurology"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/non-opioid-analgesics/"
+}

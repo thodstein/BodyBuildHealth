@@ -1,0 +1,414 @@
+{
+  "id": "cervicogenic-dizziness",
+  "slug": "cervicogenic-dizziness",
+  "title": "Cervicogenic Dizziness",
+  "summary": "Dizziness with a stiff, painful neck: what the neck contributes, the conditions that feel the same, how it is assessed and what helps.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "People describe light-headedness, a heavy or full head, or a feeling of being slightly drunk or off balance. True spinning is uncommon [1, 2]. Episodes can last minutes to hours and come with neck pain or stiffness. Headache, nausea, blurred vision or ringing in the ears may come along [1]."
+    },
+    {
+      "kind": "p",
+      "text": "The timing is the most useful clue. The dizziness rises and falls with the neck pain, and a particular movement or position of the neck brings it on. If your neck does not hurt at all, the neck is an unlikely cause [1]."
+    },
+    {
+      "kind": "p",
+      "text": "There is one trap. Almost every kind of dizziness gets worse when the head moves [3]. Turning your head moves the neck and the inner ear at the same time, so “it happens when I turn my head” does not tell the two apart."
+    },
+    {
+      "kind": "h",
+      "text": "How often the two go together",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Neck pain and dizziness share many patients. In a hospital spine clinic, 43% of 133 people with long-lasting neck pain also felt dizzy [4]. In an ear, nose and throat clinic, 58% of 237 people referred for dizziness had neck pain, and almost three in four of those still had it three years later [5]."
+    },
+    {
+      "kind": "p",
+      "text": "These figures show how common the pair is, not how often the neck is the cause. With no agreed test for cervicogenic dizziness, nobody can give that number. In both clinics, though, people whose neck limited them more also had more trouble with dizziness. The neck deserves attention even when it is not the source."
+    },
+    {
+      "kind": "h",
+      "text": "How the neck could affect balance",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Your brain keeps you steady by combining three signals: the inner ears, the eyes, and position sensors in muscles and joints. The ears report how your head moves through space. The neck reports how your head sits on your body. The brain needs both to tell a turn of the head from a turn of the whole body [1]."
+    },
+    {
+      "kind": "p",
+      "text": "The small muscles under the skull are packed with these sensors. In one anatomical study, the obliquus capitis inferior, which helps turn the head, held about 240 of them per gram of muscle. The trapezius held about 2 [1]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-three-signals.webp",
+      "alt": "Head cut down the middle, seen from the side. From the eye, the inner ear and two small muscles under the skull, three threads run and meet at the base of the brain. The inner ear is enlarged."
+    },
+    {
+      "kind": "p",
+      "text": "1Eyes: what you see2Inner ear: how your head moves3Small muscles under the skull: how your head sits on your body4The brain puts the three signals togetherIf the neck’s signal does not match the other two, you may feel unsteady. This idea is still being studied.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "p",
+      "text": "Disturbing the neck’s signal can upset balance. After an injection of local anesthetic into the neck, people became unsteady and felt they were falling or tilting. Vibration on the neck muscles makes people sway [1]. Pain, injury, stiffness and muscle fatigue may do something similar in a milder form, so that the neck’s report no longer matches the eyes and ears. This mismatch is the leading explanation."
+    },
+    {
+      "kind": "p",
+      "text": "It is still a model, and specialists disagree about it. In 2022 the Bárány Society, the international society for balance disorders, found the evidence for a direct link from the neck to spinning vertigo lacking, and declined to propose diagnostic criteria for everyday practice. It left open whether neck muscle spasm explains a vaguer sense of imbalance in some people. It also raised another route: in people prone to migraine, neck pain might set off an attack that includes dizziness [3]."
+    },
+    {
+      "kind": "h",
+      "text": "The muscles worth examining",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The examiner looks for a tender spot that brings back your familiar neck pain or headache. If pressing it also brings on the dizziness, that is worth noting, but it does not prove that the muscle is the cause."
+    },
+    {
+      "kind": "h",
+      "text": "Suboccipitals",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "These four small pairs of muscles steady and fine-tune head position. They refer pain from the back of the head toward the eye, so headache and unsteadiness can arrive together. A narrative review proposes that shortening, trigger points and their fibrous link to the covering of the spinal cord could disturb balance [6]. The idea fits the anatomy and has not been tested in trials. Suboccipitals in the Atlas"
+    },
+    {
+      "kind": "h",
+      "text": "Sternocleidomastoid",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The long muscle at the front and side of the neck refers pain to the forehead, the cheek and deep in the ear, often with little pain in the muscle itself. People describe a plugged ear, or dizziness on a quick turn of the head. The link with postural dizziness goes back to a report published in 1955 [7]. A tender sternocleidomastoid is common, though, and tenderness alone does not explain dizziness. Sternocleidomastoid in the Atlas"
+    },
+    {
+      "kind": "h",
+      "text": "Splenius, semispinalis and upper trapezius",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "These muscles hold the head up through a working day. The splenius capitis refers pain to the top of the head, and the upper trapezius up the side of the neck to the temple. They often share the same stiffness, and they belong in the examination and in the exercise plan."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several of these are common and have their own treatment. That is why they are checked first."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Benign positional vertigo",
+          "Spells of spinning when you lie down, turn over in bed or look up [8].",
+          "A position test finds it and a repositioning maneuver treats it. Dizziness pills are often used here when they are not needed [9]."
+        ],
+        [
+          "Vestibular migraine",
+          "Attacks of 5 minutes to 72 hours, linked with migraine symptoms, in someone with a history of migraine [10].",
+          "The history. The Bárány Society calls migraine by far the most common reason for neck pain and vestibular symptoms together, and migraine can stiffen the neck on its own [3]."
+        ],
+        [
+          "A drop in blood pressure",
+          "Light-headedness on standing that settles when you sit or lie down [11].",
+          "Blood pressure and pulse, lying and then standing."
+        ],
+        [
+          "Vestibular neuritis",
+          "Dizziness or spinning that starts abruptly and stays for at least a day, with nausea and unsteadiness, and no change in hearing [12].",
+          "An examination of the eye movements, which also checks that the problem is not in the brain."
+        ],
+        [
+          "Menière’s disease",
+          "Spinning for 20 minutes to 12 hours, with ringing, fullness or changing hearing in one ear [13].",
+          "A hearing test."
+        ],
+        [
+          "Persistent postural-perceptual dizziness",
+          "Swaying or unsteadiness on most days for three months or more, worse when upright, moving or surrounded by visual movement. It often follows another bout of dizziness, or a whiplash injury [14].",
+          "A characteristic history. Vestibular physiotherapy, some antidepressants and cognitive behavioral therapy are used to treat it [15]."
+        ],
+        [
+          "A medicine",
+          "Dizziness that began after a new medicine or a change of dose.",
+          "A review of everything you take, with your doctor or pharmacist."
+        ],
+        [
+          "Spinal cord compression in the neck (cervical myelopathy)",
+          "Unsteady walking with clumsy hands, or tingling in both arms [16].",
+          "Reflexes, hand function and gait, then an MRI of the neck. It is easily missed: in one study the diagnosis took 2.2 years on average [16]."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Two of these can be true at once, and each can feed the other. Dizzy people hold their heads still, which stiffens the neck. A stiff neck has in turn been linked to positional vertigo that returns, and to repositioning maneuvers that fail [17]."
+    },
+    {
+      "kind": "h",
+      "text": "When to get emergency care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Call emergency services for sudden dizziness with double vision, a drooping eyelid or face, trouble speaking or swallowing, weakness, numbness or inability to walk, or with new, severe pain on one side of the neck or head. These can be signs of a stroke or a tear in a neck artery [3, 18]. Do not have your neck treated first."
+    },
+    {
+      "kind": "h",
+      "text": "After whiplash or a blow to the head",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A whiplash injury throws the head as well as the neck, so the inner ear and the brain can be involved too [3]. Dizziness after an accident deserves its own assessment, even when the neck is clearly sore."
+    },
+    {
+      "kind": "p",
+      "text": "It can last. Among 172 people with persistent whiplash symptoms, 63% still reported dizziness a year after starting an exercise program. Those whose neck function and endurance had improved least were more likely to be among them [19]."
+    },
+    {
+      "kind": "p",
+      "text": "Specific exercise helps some people. In a trial of 140 people with long-standing whiplash and dizziness, neck exercises guided by a physiotherapist, combined with a behavioral approach, reduced dizziness more than advice to be generally active. Many still had some dizziness at the end [20]. In a small trial of 29 people, vestibular rehabilitation improved balance and made dizziness less of a handicap within six weeks [21]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "No single test confirms cervicogenic dizziness. A 2026 review of 28 studies and 6,153 participants found no validated reference standard and advised starting with the nervous system and the inner ear [22]. A sensible visit covers:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "what sets the dizziness off, how long it lasts, and whether it follows the neck pain;",
+        "position tests for benign positional vertigo, eye movements, hearing, gait and balance;",
+        "blood pressure lying and standing, and a look at your medicines;",
+        "strength, reflexes and hand function;",
+        "neck movement, muscle tenderness and the joints of the upper neck."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Some clinics add two tests of the neck’s signal. In one, you close your eyes, turn your head and try to come back to the center. A clear miss, of more than about 4.5 degrees, suggests poor position sense. In the other, your head is held still while your body turns beneath it on a swivel chair, which moves the neck without moving the inner ear. Both separated 25 people thought to have cervicogenic dizziness from 25 with positional vertigo [2]. That is encouraging, but the study was small, and an abnormal result supports the diagnosis without settling it."
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Treat first whatever else was found: a maneuver for positional vertigo, a plan for migraine, a change of medicine. When the neck still seems involved, the treatment is that of neck pain: movement, exercise and, for some people, hands-on care."
+    },
+    {
+      "kind": "h",
+      "text": "Manual therapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The best trial compared two gentle joint techniques with a switched-off laser in 86 people, whose average age was 62. Both techniques made dizziness less intense and less frequent at 12 weeks [23]. At 12 months, episodes were still less frequent and interfered less with daily life, but their intensity no longer differed from placebo [24]. People felt better without doing better on tests of balance and head position, so how the treatment works remains open [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Pooled results point the same way with less certainty. One analysis of 13 trials with 898 patients found moderate-quality evidence that manual therapy eases the dizziness [25]. A later review judged 10 of its 13 studies to be at high risk of bias [26]."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise for the neck and for balance",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A typical plan starts with comfortable movement, adds endurance for the deep muscles at the front of the neck and strength around the shoulder blades, and then challenges balance. When unsteadiness persists, a physiotherapist trained in balance disorders can add exercises that coordinate eyes, head and body. There is some evidence that programs tailored in this way reduce symptoms and recurrences [17]. Adding exercise to manual therapy looks better than manual therapy alone, although the certainty is very low [25]."
+    },
+    {
+      "kind": "h",
+      "text": "Trigger point care with exercise",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "One trial looked at our subject directly. It enrolled 61 women with dizziness and trigger points in the neck muscles. Exercise alone helped, and adding dry needling helped somewhat more, over four months [27]. There was no sham needling, so part of the added benefit may reflect expectation, and a later review rated the difference as small [26]. Needling is an extra that can make exercise easier."
+    },
+    {
+      "kind": "h",
+      "text": "How to judge progress",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The neck pain and the dizziness should improve together. If the neck gets better and the dizziness does not, the neck was probably not the main cause. That is the moment to look again, above all for migraine and persistent postural-perceptual dizziness."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/dizziness-exercise-1513.avif",
+      "alt": "Seated with crossed legs, a man clasps his head with both hands."
+    },
+    {
+      "kind": "p",
+      "text": "Seated with crossed legs, a man clasps his head with both hands. The Chinese woodcut is labelled as an exercise for dizziness, one of 49 exercises in the same book.1513. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Once other causes have been checked, keep the neck moving within comfort. Start seated, move slowly, and choose one or two:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Active cervical rotation, to regain an easy turn of the head;",
+        "Deep neck flexor activation, for the muscles that support the head from the front;",
+        "Suboccipital gentle stretch, when the tightness sits under the skull;",
+        "Scapular retraction, to share the work with the shoulder blades."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "When these feel easy, add tandem stance beside a counter you can hold. Stop if a movement brings on dizziness, and mention it at your next visit."
+    },
+    {
+      "kind": "p",
+      "text": "During the day, change position before the neck tightens. Holding the head still for hours, out of habit or out of caution, adds to the stiffness."
+    },
+    {
+      "kind": "p",
+      "text": "A short diary helps more than memory. For a week or two, note when the dizziness came, how long it lasted, what your neck was doing, whether you were lying, sitting or standing, and whether you had a headache. Those five details separate most of the possibilities in the table."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Could it be a trapped artery?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Very rarely. Dizziness from an artery pinched by turning the head is considered exceedingly rare [3]. A tear in the wall of an artery is a different problem, and an urgent one."
+    },
+    {
+      "kind": "h",
+      "text": "Will a neck scan show it?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "No. Worn discs and joints on a scan cannot establish a neck cause by themselves [22]. A scan is useful when the examination suggests pressure on the spinal cord or a nerve."
+    },
+    {
+      "kind": "h",
+      "text": "How long does it last?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "There is no dependable figure. In the main trial, treated patients improved within 12 weeks [23]. In people seen at a specialist clinic, neck pain and dizziness often stayed side by side for three years [5]. If yours lasts, have the diagnosis reviewed."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The neck can contribute to unsteadiness, but how, and how often, is still debated.",
+        "Positional vertigo, migraine and blood pressure come first because they are common and have their own treatments.",
+        "Neck exercise and gentle manual therapy are reasonable when dizziness and neck pain clearly move together.",
+        "If the neck improves and the dizziness stays, look again for another cause."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Cervicogenic headache, Tension headache, Neck pain patterns"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDeep neck flexor activation View steps & dosage",
+        "Play demoActive cervical rotation View steps & dosage",
+        "Play demoScapular retraction View steps & dosage",
+        "Play demoTandem stance View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Li Y et al. Proprioceptive Cervicogenic Dizziness: A Narrative Review of Pathogenesis, Diagnosis, and Treatment. J Clin Med. 2022.",
+        "2L'Heureux-Lebeau B et al. Evaluation of paraclinical tests in the diagnosis of cervicogenic dizziness. Otol Neurotol. 2014.",
+        "3Seemungal BM et al. The Bárány Society position on 'Cervical Dizziness'. J Vestib Res. 2022.",
+        "4Knapstad MK et al. Prevalence and consequences of concurrent dizziness on disability and quality of life in patients with long-lasting neck pain. Physiother Theory Pract. 2023.",
+        "5Knapstad MK et al. Trajectories of neck pain and dizziness-related disability: insights from a three-year prospective longitudinal cohort study. BMC Musculoskelet Disord. 2026.",
+        "6Sung YH. Suboccipital Muscles, Forward Head Posture, and Cervicogenic Dizziness. Medicina (Kaunas). 2022.",
+        "7WEEKS VD et al. Postural vertigo due to trigger areas in the sternocleidomastoid muscle. J Pediatr. 1955.",
+        "8von Brevern M et al. Benign paroxysmal positional vertigo: Diagnostic criteria. J Vestib Res. 2015.",
+        "9Bhattacharyya N et al. Clinical Practice Guideline: Benign Paroxysmal Positional Vertigo (Update) Executive Summary. Otolaryngol Head Neck Surg. 2017.",
+        "10Lempert T et al. Vestibular migraine: diagnostic criteria. J Vestib Res. 2012.",
+        "11Kim HA et al. Hemodynamic orthostatic dizziness/vertigo: Diagnostic criteria. J Vestib Res. 2019.",
+        "12Strupp M et al. Acute unilateral vestibulopathy/vestibular neuritis: Diagnostic criteria. J Vestib Res. 2022.",
+        "13Lopez-Escamez JA et al. Diagnostic criteria for Menière's disease. J Vestib Res. 2015.",
+        "14Staab JP et al. Diagnostic criteria for persistent postural-perceptual dizziness (PPPD): Consensus document of the committee for the Classification of Vestibular Disorders of the Bárány Society. J Vestib Res. 2017.",
+        "15Popkirov S et al. Persistent postural-perceptual dizziness (PPPD): a common, characteristic and treatable cause of chronic dizziness. Pract Neurol. 2018.",
+        "16Jiang Z et al. The value of Clinical signs in the diagnosis of Degenerative Cervical Myelopathy - A Systematic review and Meta-analysis. Global Spine J. 2024.",
+        "17De Hertogh W et al. Dizziness and neck pain: a perspective on cervicogenic dizziness exploring pathophysiology, diagnostic challenges, and therapeutic implications. Front Neurol. 2025.",
+        "18Yaghi S et al. Treatment and Outcomes of Cervical Artery Dissection in Adults: A Scientific Statement From the American Heart Association. Stroke. 2024.",
+        "19Treleaven J et al. Cervical musculoskeletal, physical and psychological factors associated with ongoing dizziness in patients with whiplash associated disorder, 12 months after undertaking a neck specific or general exercise intervention. BMC Musculoskelet Disord. 2022.",
+        "20Treleaven J et al. Balance, dizziness and proprioception in patients with chronic whiplash associated disorders complaining of dizziness: A prospective randomized study comparing three exercise programs. Man Ther. 2016.",
+        "21Ekvall Hansson E et al. Dizziness among patients with whiplash-associated disorder: a randomized controlled trial. J Rehabil Med. 2006.",
+        "22Poncelet T et al. Clinical decision-making in cervical dizziness: A systematic review of diagnostic tests and symptoms. J Vestib Res. 2026.",
+        "23Reid SA et al. Comparison of mulligan sustained natural apophyseal glides and maitland mobilizations for treatment of cervicogenic dizziness: a randomized controlled trial. Phys Ther. 2014.",
+        "24Reid SA et al. Manual therapy for cervicogenic dizziness: Long-term outcomes of a randomised trial. Man Ther. 2015.",
+        "25De Vestel C et al. Systematic review and meta-analysis of the therapeutic management of patients with cervicogenic dizziness. J Man Manip Ther. 2022.",
+        "26Canlı K et al. The effects of physiotherapy on neck pain with associated symptoms, ıncludıng cervicogenic dizziness and tinnitus: a systematic review. BMC Musculoskelet Disord. 2026.",
+        "27Aydin T et al. The Effectiveness of Dry Needling and Exercise Therapy in Patients with Dizziness Caused By Cervical Myofascial Pain Syndrome; Prospective Randomized Clinical Study. Pain Med. 2019."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/cervicogenic-dizziness/"
+}

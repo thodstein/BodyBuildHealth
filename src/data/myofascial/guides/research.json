@@ -1,0 +1,2896 @@
+{
+  "id": "research",
+  "slug": "research",
+  "title": "Research Library",
+  "summary": "547 studies on myofascial pain, summarized in plain language — each with its study type and an evidence-strength score.",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/body-spine-desktop-720-36793d23350a.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Research Library",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "547 peer-reviewed studies on trigger points and myofascial pain, ranked by relevance."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin PaiMD, PhD · Physical Medicine & Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "ORCID 0000-0001-8821-7711Updated Dec 24, 2026Editorial standards"
+    },
+    {
+      "kind": "p",
+      "text": "Start with a questionSearch the library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "547Studies indexedStudies published 2000–2026",
+        "15Topics",
+        "221Journals"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Start with a question",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Each question opens the studies on its topic."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "What causes trigger points?54 studies on Causes & Mechanisms",
+        "Why does the pain last?68 studies on Pain Science",
+        "How is it diagnosed?70 studies on Diagnosis & Assessment",
+        "Does dry needling help?128 studies on Dry Needling",
+        "Can exercise help?68 studies on Exercise & Movement",
+        "Do injections help?39 studies on Trigger Point Injection"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Live Evidence Intelligence Matrix",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Computed live from 547 peer-reviewed studies. Click any cell to filter the library below."
+    },
+    {
+      "kind": "p",
+      "text": "Condition × Treatment1-vs-1 Comparator"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Click cell to filter",
+        "Exercise & Rehab",
+        "Needling & Acup.",
+        "Manual Therapy",
+        "Shockwave, laser and other device therapy",
+        "Injections & Meds"
+      ],
+      "rows": [
+        [
+          "Neck & Cervical",
+          "28",
+          "46",
+          "27",
+          "41",
+          "16"
+        ],
+        [
+          "Shoulder",
+          "17",
+          "14",
+          "6",
+          "5",
+          "4"
+        ],
+        [
+          "Low Back & Hip",
+          "24",
+          "15",
+          "12",
+          "14",
+          "15"
+        ],
+        [
+          "Headache & TMJ",
+          "7",
+          "29",
+          "15",
+          "10",
+          "27"
+        ],
+        [
+          "Knee & Leg",
+          "17",
+          "26",
+          "10",
+          "7",
+          "3"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Search"
+    },
+    {
+      "kind": "p",
+      "text": "Showing 547 of 547 studies"
+    },
+    {
+      "kind": "p",
+      "text": "RelevanceAll547High505Medium38Low4TypeAllAll (547)Systematic Review (116)Scoping Review (14)Meta-analysis (77)RCT (163)Non-Randomized Study (3)Cohort Study (17)Cross-Sectional Study (35)Case Series (6)Narrative Review (94)Pilot Study (6)Expert Consensus (4)Laboratory Study (7)TopicAllAll (547)Dry Needling (128)Reviews & Meta-analyses (128)Clinical Trials (98)Manual Therapy (90)Diagnosis & Assessment (70)Exercise & Movement (68)Pain Science (68)Physical Modalities (67)Causes & Mechanisms (54)Trigger Point Injection (39)Medication (26)Acupuncture (24)Guidelines & Best Practice (24)TENS & Electrical Stim. (23)Related Conditions (22)SortMost relevantNewestShow all 547"
+    },
+    {
+      "kind": "p",
+      "text": "15 topics, largest first · the first 6 studies of each"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/dn-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "128 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Dry Needling",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Platelet-Rich Plasma Versus Polydeoxyribonucleotide for Myofascial Pain Syndrome and Musculoskeletal Disorders: A Narrative Review of Mechanisms, Clinical Evidence, and Translational Considerations",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Platelet-rich plasma (PRP) is an autologous, polypharmacological concentrate that delivers a supraphysiological bolus of platelet alpha-granule growth factors and leukocyte-dependent immunomodulators. Polydeoxyribonucleotide (PDRN) is a standardized, allogeneic-source low-molecular-weight deoxyribonucleotide mixture that acts through a single defined molecular target, the adenosine A2A receptor."
+    },
+    {
+      "kind": "p",
+      "text": "Jeon et al. Bioengineering"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Effects on deep dry needling of the TIBIALIS posterior muscle on plantar pressure distribution: A single-blinded randomized controlled baropodometric trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A single session of DDN applied to a latent myofascial trigger point in the tibialis posterior muscle produces transient changes in plantar pressure distribution, reducing foot pronation and ankle valgus. These effects peak immediately and at 24 hours but are not sustained at 72 hours."
+    },
+    {
+      "kind": "p",
+      "text": "Martínez-González et al. PLoS One"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "The effectiveness of dry needling at myofascial trigger points for knee disorders: A quantitative synthesis of randomized controlled trials",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In a meta-analysis of 20 RCTs (1,234 participants), dry needling targeting trigger points significantly reduced knee pain and improved function in knee disorders, supported by moderate-certainty evidence."
+    },
+    {
+      "kind": "p",
+      "text": "Hu et al. PLoS One"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Effects of Spinal Manipulation and Dry Needling on Headache and Migraine: A Systematic Review of Randomized Controlled Trials",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This systematic review of 13 randomized trials (791 participants) found that most reported short-term improvements in headache pain and disability with dry needling or spinal manipulation; results were not pooled, and the trials and follow-up varied."
+    },
+    {
+      "kind": "p",
+      "text": "Maroto-García et al. Journal of Clinical Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical effect of kinesio taping combined with dry needling to myofascial trigger point on shoulder-hand syndrome in hemiplegia patients: a randomized controlled trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Combining dry needling and Kinesio taping significantly improved pain, edema, and upper limb function in post-stroke shoulder-hand syndrome compared to either monotherapy, though long-term follow-up was not reported."
+    },
+    {
+      "kind": "p",
+      "text": "Lv et al. European Journal of Physical and Rehabilitation Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparative effects of low-level laser acupuncture and dry needling on clinical and functional outcomes in patients with chronic cervical myofascial pain syndrome: a randomized controlled trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In an assessor-blind randomized trial of 100 adults with chronic cervical myofascial pain, both low-level laser acupuncture and dry needling added to routine physical therapy improved pain, disability, neck mobility, and quality of life over 6 weeks. At session 18, the laser acupuncture group had lower median pain and disability scores, while axial neck movements and overall quality of life largely converged or showed baseline imbalances."
+    },
+    {
+      "kind": "p",
+      "text": "Zaidi et al. Lasers in Medical Science"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling frequency and its effect on pain and disability in acute cervical myofascial pain: a multicenter study",
+        "Ultrasonographic and Electromyographic Evaluation of the Effects of Deep Versus Superficial Dry Needling on Myofascial Trigger Points in Patients with Neck Pain: A Triple-Blind Randomized Clinical Trial",
+        "The effect of auricular vagus nerve stimulation in women with temporomandibular joint disorders: a randomized controlled study",
+        "Comparison of the Efficacy of Corticosteroid Injection and Dry Needling in Treating Lateral Epicondylitis: An Observational Study",
+        "Effectiveness of intra-oral botulinum toxin injection in comparison to the extra-oral approach on pain and quality of life in patients with myofascial pain: a randomized clinical trial",
+        "Effects of dry needling and kinesio taping in temporomandibular dysfunction: a randomized trial",
+        "Dry needling of the gluteus-medius muscle, combined with standard care, for chronic low back pain – a pilot randomized sham-controlled trial",
+        "Efficacy of Dry Needling Combined with Eccentric Exercise Versus Oral and Topical NSAID Treatment in Patients with Tennis Elbow: A Randomized Controlled Trial",
+        "Effects of dry needling combined with exercise on knee osteoarthritis at 6 month follow up a randomized clinical trial",
+        "Deep Versus Superficial Dry Needling for Neck Pain: A Systematic Review of Randomised Clinical Trials",
+        "Dry needling as an adjunct treatment to multimodal rehabilitation protocol following rotator cuff repair surgery: a preliminary, randomized sham-controlled trial",
+        "Adverse Reactions to Dry Needling Therapy: Insights from Practice in Poland",
+        "Comparison of the effects of dry needling and spinal manipulative therapy versus spinal manipulative therapy alone on functional disability and endurance in patients with nonspecific chronic low back pain: An experimental study",
+        "Dry needling for orofacial pain: a systematic review and meta-analysis of randomized clinical trials",
+        "Evaluation of the effect of dextrose prolotherapy versus deep dry needling therapy for the treatment of temporomandibular joint anterior disc displacement with reduction: (a randomized controlled trial)",
+        "Evaluation of the effects of occlusal splint and masseter muscle injection in patients with myofascial pain: a randomised controlled trial",
+        "Pain, function and peritendinous effusion improvement after dry needling in patients with long head of biceps brachii tendinopathy: a single-blind randomized clinical trial",
+        "Percutaneous tendon dry needling and thrust manipulation as an adjunct to multimodal physical therapy in patients with lateral elbow tendinopathy: A multicenter randomized clinical trial",
+        "Ultrasound‑guided dry needling of masticatory muscles in trigeminal neuralgia – A case series of 35 patients",
+        "Dry needling on latent and active myofascial trigger points versus oral diclofenac in patients with knee osteoarthritis: a randomized controlled trial",
+        "Improvement of Hip Pain After Total Hip Arthroplasty With Dry Needling as an Adjunct to Conventional Physiotherapy: A Case Series",
+        "Dry Needling and Antithrombotic Drugs",
+        "Dry needling for the treatment of acute myofascial pain syndrome in general practitioners’ clinics: a cohort study",
+        "Clinical efficacy of magnesium sulfate injection in the treatment of masseter muscle trigger points: a randomized clinical study",
+        "Effect of Dry Needling Treatment on Tibial Musculature in Combination with Neurorehabilitation Treatment in Stroke Patients: Randomized Clinical Study",
+        "Dry Needling of the Popliteus Muscle Validation by Ultrasound Imaging: A Cross-Sectional Observational Study",
+        "Dry Needling Alone or in Combination with Exercise Therapy versus Other Interventions for Reducing Pain and Disability in Subacromial Pain Syndrome: A Systematic Review and Meta-Analysis",
+        "Comparative Study of the Efficacy of Hyaluronic Acid, Dry Needling and Combined Treatment in Patellar Osteoarthritis—Single-Blind Randomized Clinical Trial",
+        "The Effectiveness of Dry Needling in Patients with Hip or Knee Osteoarthritis: A Systematic Review and Meta-Analysis",
+        "Effectiveness of Dry Needling and Ischemic Trigger Point Compression in the Gluteus Medius in Patients with Non-Specific Low Back Pain: A Randomized Short-Term Clinical Trial",
+        "Ultrasound-guided dry needling versus traditional dry needling for patients with knee osteoarthritis: A double-blind randomized controlled trial",
+        "Is Dry Needling Effective for the Management of Plantar Heel Pain or Plantar Fasciitis? An Updated Systematic Review and Meta-Analysis",
+        "Comparison of the effects between lasers applied to myofascial trigger points and to classical acupoints for patients with cervical myofascial pain syndrome",
+        "Botulinum toxin type A and acupuncture for masticatory myofascial pain: a randomized clinical trial",
+        "Effects of pain neuroscience education and dry needling for the management of patients with chronic myofascial neck pain: a randomized clinical trial",
+        "Effects of Trigger Point Dry Needling for Nontraumatic Shoulder Pain of Musculoskeletal Origin: A Systematic Review and Meta-Analysis",
+        "Intramuscular stimulation vs sham needling for the treatment of chronic midportion Achilles tendinopathy: A randomized controlled clinical trial",
+        "Effectiveness of Dry Needling for Myofascial Trigger Points Associated with Neck Pain Symptoms: An Updated Systematic Review and Meta-Analysis",
+        "A randomized trial of trigger point dry needling versus sham needling for chronic tension-type headache",
+        "Improvement in clinical outcomes after dry needling versus myofascial release on pain pressure thresholds, quality of life, fatigue, pain intensity, quality of sleep, anxiety, and depression in patients with fibromyalgia syndrome",
+        "Assessment of the Short-Term Effectiveness of Kinesiotaping and Trigger Points Release Used in Functional Disorders of the Masticatory Muscles",
+        "Effects of dry needling in an exercise program for older adults with knee osteoarthritis: A pilot clinical trial",
+        "Randomized, double-blind study comparing percutaneous electrolysis and dry needling for the management of temporomandibular myofascial pain",
+        "Periosteal Electrical Dry Needling as an Adjunct to Exercise and Manual Therapy for Knee Osteoarthritis: A Multicenter Randomized Clinical Trial",
+        "Dry Needling on the Infraspinatus Latent and Active Myofascial Trigger Points in Older Adults With Nonspecific Shoulder Pain: A Randomized Clinical Trial",
+        "Electrical dry needling as an adjunct to exercise, manual therapy and ultrasound for plantar fasciitis: A multi-center randomized clinical trial",
+        "Efficacy of Deep Dry Needling on Latent Myofascial Trigger Points in Older Adults With Nonspecific Shoulder Pain: A Randomized, Controlled Clinical Trial Pilot Study",
+        "Immediate and short-term effects of the combination of dry needling and percutaneous TENS on post-needling soreness in patients with chronic myofascial neck pain",
+        "Dry needling of the trapezius muscle in office workers with neck pain: a randomized clinical trial",
+        "Impact of Needle Diameter on Long-Term Dry Needling Treatment of Chronic Lumbar Myofascial Pain Syndrome",
+        "Anaesthetic injection versus ischemic compression for the pain relief of abdominal wall trigger points in women with chronic pelvic pain",
+        "Deep dry needling of trigger points located in the lateral pterygoid muscle: Efficacy and safety of treatment for management of myofascial pain and temporomandibular dysfunction",
+        "Trigger Point Dry Needling and Proprioceptive Exercises for the Management of Chronic Ankle Instability: A Randomized Clinical Trial",
+        "Repeated tender point injections of granisetron alleviate chronic myofascial pain - a randomized, controlled, double-blinded trial",
+        "Comparison of Dry Needling versus Orthopedic Manual Therapy in Patients with Myofascial Chronic Neck Pain: A Single-Blind, Randomized Pilot Study",
+        "Adverse events following trigger point dry needling: a prospective survey",
+        "Efficacy of Myofascial Trigger Point Dry Needling in the Prevention of Pain after Total Knee Arthroplasty: A Randomized, Double-Blinded, Placebo-Controlled Trial",
+        "Comparative effects of static, classical, and sham dry needling on muscle properties and autonomic nervous system activity in cervical myofascial pain syndrome",
+        "Correlation Analyses between Functional and Clinical Outcomes after Low-Level Laser Acupuncture and Dry Needling in Chronic Cervical Myofascial Pain Syndrome: A secondary exploratory analysis of RCT",
+        "Optimizing Performance and Recovery: Dry Needling of Myofascial Trigger Points in Sports Medicine",
+        "Physiological correlates and predictors of vasovagal responses following dry needling in myofascial pain syndrome: a controlled observational study",
+        "Ultrasound-guided percutaneous electrolysis versus dry needling in patients with chronic low back pain a double-blind randomized clinical trial",
+        "Patient-Perceived Benefits and Adverse Events of Dry Needling",
+        "Comparing the Functional Outcomes of Hyaluronic Acid Injection and Dry Needling in Lateral Epicondylitis: A Retrospective Study",
+        "Comparing Multiple Versus Sustained Insertion Dry Needling Therapy for Myofascial Neck Pain: A Randomized Controlled Trial",
+        "Current State of Dry Needling Practices: A Comprehensive Analysis on Use, Training, and Safety",
+        "Dry Needling in Overhead Athletes with Myofascial Shoulder Pain: A Systematic Review",
+        "Dry needling techniques as a treatment for improving disability and pain in patients with different types of headache: A systematic review and meta-analysis",
+        "Spinal manipulation and electrical dry needling as an adjunct to conventional physical therapy in patients with lumbar spinal stenosis: a multi-center randomized clinical trial",
+        "Periosteal Dry Needling for Carpometacarpal Osteoarthritis: A Prospective Case Series",
+        "Effectiveness of Dry Needling in Improving Pain and Function in Comparison with Other Techniques in Patients with Chronic Neck Pain: A Systematic Review and Meta-Analysis",
+        "Treating myofascial pain with dry needling: a systematic review for the best evidence-based practices in low back pain",
+        "Comparative Efficacy of Platelet-Rich Plasma and Dry Needling for Management of Trigger Points in Masseter Muscle in Myofascial Pain Syndrome Patients: A Randomized Controlled Trial",
+        "Dry Needling for Chronic Neck Pain: Systematic Review",
+        "Dry Needling: A Clinical Commentary",
+        "Dry needling in active or latent trigger point in patients with neck pain: a randomized clinical trial",
+        "Effectiveness of Dry Needling of Myofascial Trigger Points in the Triceps Surae Muscles: Systematic Review",
+        "Evaluation of the Effectiveness of Dry Needling in the Treatment of Myogenous Temporomandibular Joint Disorders",
+        "The Influence of Verbal Suggestion on Post-Needling Soreness and Pain Processing after Dry Needling Treatment: An Experimental Study",
+        "Electromyographic Assessment of the Efficacy of Deep Dry Needling versus the Ischemic Compression Technique in Gastrocnemius of Medium-Distance Triathletes",
+        "Ultrasound-Guided Dry Needling As a Treatment For Postmastectomy Pain Syndrome – A Case Series of Twenty Patients",
+        "Added Value of Gluteus Medius and Quadratus Lumborum Dry Needling in Improving Knee Pain and Function in Female Athletes With Patellofemoral Pain Syndrome: A Randomized Clinical Trial",
+        "Post-needling soreness after myofascial trigger point dry needling: Current status and future research",
+        "Effectiveness of Inclusion of Dry Needling in a Multimodal Therapy Program for Patellofemoral Pain: A Randomized Parallel-Group Trial",
+        "Dry Needling Alters Trigger Points in the Upper Trapezius Muscle and Reduces Pain in Subjects With Chronic Myofascial Pain",
+        "Short-Term Changes in Neck Pain, Widespread Pressure Pain Sensitivity, and Cervical Range of Motion After the Application of Trigger Point Dry Needling in Patients With Acute Mechanical Neck Pain: A Randomized Clinical Trial",
+        "The effect of dry needling on pain, pressure pain threshold and disability in patients with a myofascial trigger point in the upper trapezius muscle",
+        "The effect of dry needling in the treatment of myofascial pain syndrome: a randomized double-blinded placebo-controlled trial",
+        "Dry Needling in the Management of Musculoskeletal Pain",
+        "Effects of dry needling on recovery, neuromuscular function, and injury outcomes in sports athletes: a systematic review targeting the neck and related regions",
+        "Neurophysiological and Structural–Mechanical Changes Associated with Dry Needling in Post-Stroke Spasticity: A Systematic Review",
+        "Dry Needling for Tension-Type Headache: A Scoping Review on Intervention Procedures, Muscle Targets, and Outcomes",
+        "Dry Needling in Treatment of Temporomandibular Joint Disorders: A Systematic Review",
+        "Safety of dry needling in stroke patients: a scoping review",
+        "Dry Needling and Acupuncture for Scars—A Systematic Review",
+        "Acupuncture and dry needling for scars: a systematic review",
+        "The effectiveness of dry needling for plantar fasciitis: a systematic review and meta-analysis",
+        "A systematic review: impact of dry needling, isometric, and eccentric exercises on pain and function in individuals with patellar tendinopathy",
+        "Trigger Point Therapy Techniques as an Effective Unconventional Method of Treating Tension Headaches: A Systematic Review",
+        "Pictorial Essay on Ultrasound and Magnetic Resonance Imaging of Paraspinal Muscles for Myofascial Pain Syndrome",
+        "Trigger point dry needling increases masseter muscle oxygenation in patients with temporomandibular disorder",
+        "Effectiveness of deep dry needling versus manual therapy in the treatment of myofascial temporomandibular disorders: a systematic review and network meta-analysis",
+        "Effectiveness of dry needling for headache: A systematic review",
+        "A Systematic Review of the Effectiveness of Dry Needling in Subacromial Syndrome",
+        "Ultrasound-Guided Dry Needling for Trigger Point Inactivation in the Treatment of Postherpetic Neuralgia Mixed with Myofascial Pain Syndrome: A Prospective and Controlled Clinical Study",
+        "Ultrasound Confirmation of the Multiple Loci Hypothesis of the Myofascial Trigger Point and the Diagnostic Importance of Specificity in the Elicitation of the Local Twitch Response",
+        "Corticosteroid injection or dry needling for musculoskeletal pain and disability? A systematic review and GRADE evidence synthesis",
+        "Is Dry Needling Effective When Combined with Other Therapies for Myofascial Trigger Points Associated with Neck Pain Symptoms? A Systematic Review and Meta-Analysis",
+        "Ultrasound-guided interventional procedures for myofascial trigger points: a systematic review",
+        "Needling therapies in the management of myofascial pain of the masticatory muscles: a network meta-analysis of randomized clinical trials",
+        "Effects of Trigger Point Dry Needling for the Management of Knee Pain Syndromes: A Systematic Review and Meta-Analysis",
+        "Is dry needling effective for low back pain? A systematic review and PRISMA-compliant meta-analysis",
+        "Effectiveness of trigger point dry needling for plantar heel pain: a meta-analysis of seven randomized controlled trials",
+        "Myofascial Pain of the Jaw Muscles: Comparison of Short-Term Effectiveness of Botulinum Toxin Injections and Fascial Manipulation Technique",
+        "Effectiveness of dry needling and injections of myofascial trigger points associated with plantar heel pain: a systematic review",
+        "Electromyographic Activity of Cervical Muscles in Patients with Neck Pain and Changes After Dry Needling: A Narrative Review",
+        "Structural and Functional Changes in the Coupling of Fascial Tissue, Skeletal Muscle, and Nerves During Aging",
+        "Management of myofascial pain: a systematic review"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/srma-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "128 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Reviews & Meta-analyses",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Effect of photobiomodulation on pain and quality of life in fibromyalgia syndrome: a systematic review",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "PBMT has shown promise as a safe, non-pharmacological adjunct therapy that may provide short-term improvements in pain levels and QoL, but substantial heterogeneity limits generalizability."
+    },
+    {
+      "kind": "p",
+      "text": "Swathi et al. Lasers in Medical Science"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Effects of Physical Exercise on Anxiety and Depression of People with Fibromyalgia: Umbrella Review of Systematic Reviews and Meta-Analyses",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Physical exercise, especially aerobic and aquatic modalities, may support the reduction of symptoms of anxiety and depression in people with fibromyalgia."
+    },
+    {
+      "kind": "p",
+      "text": "Pérez-Romero et al. Journal of Functional Morphology and Kinesiology"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Structural and Functional Neuroimaging Findings in Fibromyalgia: A Systematic Review",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Morphometry most consistently showed reduced grey matter volume or cortical thickness in anterior cingulate, insular and prefrontal/orbitofrontal cortices, with recurrent reductions in temporal cortex, posterior cingulate, amygdala and hippocampus."
+    },
+    {
+      "kind": "p",
+      "text": "Flutt et al. European Journal of Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Differences in the Thoracolumbar Fascia Between Low Back Pain Patients and Healthy Individuals: A Systematic Review with Meta-Analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Relative to asymptomatic controls, the LBP patients displayed a higher thickness (SMD: 0.64, 95% CI 0.41 to 0.88, p = < .001, 12 studies), stiffness (SMD: 0.82, 95% CI 0.34 to 1.31, p = .018, 3 studies), and echogenicity (SMD 0.43, 95% CI 0.16 to 0.70, p = .02, 3 studies) of the TLF."
+    },
+    {
+      "kind": "p",
+      "text": "Wilke et al. Sports Medicine - Open"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Western medical acupuncture techniques for pain management in athletes: a systematic review and meta-analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Our findings suggest that WMA techniques alone or combined with physiotherapy and/or exercise may reduce pain among athletes. However, the current evidence base remains preliminary, and additional well-controlled trials are required to establish its efficacy with greater confidence."
+    },
+    {
+      "kind": "p",
+      "text": "Chaabna et al. Frontiers in Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Cohort Study"
+    },
+    {
+      "kind": "h",
+      "text": "Dry Needling Versus Manual Therapy for Mechanical Neck Pain: A Target Trial Emulation Using Electronic Health Records",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Manual therapy was associated with greater improvement in disability than dry needling, consistent with the index trial. The unadjusted analysis overstated the association, underlining the value of confounding adjustment."
+    },
+    {
+      "kind": "p",
+      "text": "Zhang et al. Pain Research and Management"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Current status and research gaps of neuromodulation in the rehabilitation of knee osteoarthritis: a scoping review",
+        "Diagnostic Utility of Surface Electromyography for Identifying Muscles Affected by Myofascial Trigger Points: A Scoping Review",
+        "Biofeedback-Based Therapy in Patients With Myofascial Orofacial Pain and Bruxism: An Umbrella Review",
+        "Comparison and ranking of interventions for temporomandibular disorders-myofascial pain syndrome: a Bayesian network metaanalysis based on randomized controlled trials",
+        "Conservative management of piriformis syndrome: a systematic review of rehabilitation approaches and clinical outcomes",
+        "Effectiveness of Percutaneous Needle Electrolysis (PNE) and Intramuscular Electrical Stimulation (IMES) in the Management of Myofascial Pain Syndrome and Tendinopathies: A Systematic Review",
+        "Injectable Therapies for Orofacial Myofascial Pain: A Rapid Review of Randomized Controlled Trials",
+        "Clinical, neurophysiological and neurochemical effects of non-invasive electrical brain stimulation in fibromyalgia syndrome—a systematic review and meta-analysis",
+        "The Role of Myofascial Release Techniques as an Adjunct to Other Therapies in Knee Osteoarthritis: A Systematic Review",
+        "Dry Needling in Sports and Sport Recovery: A Systematic Review with an Evidence Gap Map",
+        "Effect of myofascial release and muscle energy technique on patients with chronic neck pain: a scoping review",
+        "Effects of Myofascial Release Techniques on Joint Range of Motion of Athletes: A Systematic Review and Meta-Analysis of Randomized Controlled Trials",
+        "Comparative effectiveness of noninvasive therapeutic interventions for myofascial pain syndrome: a network meta-analysis of randomized controlled trials",
+        "Effects of Isolated Myofascial Release Therapy in Patients with Chronic Low Back Pain—A Systematic Review",
+        "Is Exercise Rehabilitation an Effective Adjuvant to Clinical Treatment for Myofascial Trigger Points? A Systematic Review and Meta-Analysis",
+        "Effectiveness of Manual Trigger Point Therapy in Patients with Myofascial Trigger Points in the Orofacial Region—A Systematic Review",
+        "Clinical Effectiveness of Dry Needling in Patients with Musculoskeletal Pain—An Umbrella Review",
+        "A systematic review of diagnostic tests to detect pelvic floor myofascial pain",
+        "Pressure Pain Threshold of the Upper Trapezius Trigger Point: A Systematic Review with Meta-Analysis of Baseline Values and Their Modification after Physical Therapy",
+        "Evidence-Based Guidelines and Secondary Meta-Analysis for the Use of Transcranial Direct Current Stimulation in Neurological and Psychiatric Disorders",
+        "Photobiomodulation and myofascial temporomandibular disorder: Systematic review and meta-analysis followed by cost-effectiveness analysis",
+        "Effectiveness of low-level gallium aluminium arsenide laser therapy for temporomandibular disorder with myofascial pain: A systemic review and meta-analysis",
+        "Effect of Myofascial Therapy on Pain and Functionality of the Upper Extremities in Breast Cancer Survivors: A Systematic Review and Meta-Analysis",
+        "Does TENS Reduce the Intensity of Acute and Chronic Pain? A Comprehensive Appraisal of the Characteristics and Outcomes of 169 Reviews and 49 Meta-Analyses",
+        "Efficacy of Extracorporeal Shock Wave Therapy on pain, function in Myofascial Pain Syndrome of the Trapezius: a systematic review and meta-analysis",
+        "Meta-Analysis on the Effect of Physical Therapy Methods on Myofascial Pain Syndrome: The Cases of Domestic Research",
+        "Effectiveness of Botulinum Toxin for Treatment of Symptomatic Pelvic Floor Myofascial Pain in Women: A Systematic Review and Meta-analysis",
+        "Efficacy of manual lymph drainage and myofascial therapy in patients with fibromyalgia. A systematic review",
+        "Effect of Physical Exercise Programs on Myofascial Trigger Points–Related Dysfunctions: A Systematic Review and Meta-analysis",
+        "Exercise-induced hypoalgesia: A meta-analysis of exercise dosing for the treatment of chronic pain",
+        "Effect of Local Anesthetic Versus Botulinum Toxin-A Injections for Myofascial Pain Disorders: A Systematic Review and Meta-Analysis",
+        "The prevalence of myofascial trigger points in neck and shoulder-related disorders: a systematic review of the literature",
+        "Effectiveness of myofascial release in treatment of chronic musculoskeletal pain: a systematic review",
+        "Acupuncture for Myofascial Pain Syndrome: A Network Meta-Analysis of 33 Randomized Controlled Trials",
+        "Examination of overall treatment effect and the proportion attributable to contextual effect in osteoarthritis: meta-analysis of randomised controlled trials",
+        "Myofascial Pain: Mechanisms to Management",
+        "Effectiveness of Dry Needling for Upper-Quarter Myofascial Pain: A Systematic Review and Meta-analysis",
+        "Acupuncture and dry needling in the management of myofascial trigger point pain: A systematic review and meta-analysis of randomised controlled trials",
+        "The Effect of Dry Needling on Sleep Quality in Individuals With Musculoskeletal Pain Disorders",
+        "Acupuncture combined therapy for the treatment of nape dorsal myofascial pain syndrome: meta-analysis, systematic evaluation, and GRADE evaluation",
+        "Comparative safety and efficacy of manual therapy interventions for cervicogenic headache: a systematic review and network meta-analysis",
+        "Myofascial Pain Syndrome: A Comprehensive Systematic Literature Review on Diagnostic Approaches, Treatment Modalities and Recent Advances",
+        "Analysis of Research Trends in Ultrasound-Guided Acupuncture and Dry-Needling: A Scoping Review",
+        "Botulinum toxin in the rehabilitation of painful syndromes: multiperspective literature analysis, lexical analysis and systematic review of randomized controlled trials",
+        "Efficacy of Pilates on Pain, Functional Disorders and Quality of Life in Patients with Chronic Low Back Pain: A Systematic Review and Meta-Analysis",
+        "Effect of ischemic compression on myofascial pain syndrome: a systematic review and meta-analysis",
+        "Efficacy of Dry Needling and Acupuncture in Patients with Fibromyalgia: A Systematic Review and Meta-Analysis",
+        "The effectiveness of manual and exercise therapy on headache intensity and frequency among patients with cervicogenic headache: a systematic review and meta‑analysis",
+        "Comparison of dry needling and trigger point manual therapy in patients with neck and upper back myofascial pain syndrome: a systematic review and meta-analysis",
+        "Intramuscular Injections and Dry Needling within Masticatory Muscles in Management of Myofascial Pain. Systematic Review of Clinical Trials",
+        "A systematic review of manual therapy techniques, dry cupping and dry needling in the reduction of myofascial pain and myofascial trigger points",
+        "Myofascial Pain Syndrome: A Treatment Review",
+        "Myofascial Pain Syndrome and Its Suggested Role in the Pathogenesis and Treatment of Fibromyalgia Syndrome",
+        "Comparative effectiveness of exercise types and doses for improving pain intensity in women with fibromyalgia syndrome: a systematic review and dose–response meta-analysis",
+        "Comparison of laser therapy and extracorporeal shock wave therapy in the treatment of patients with plantar fasciitis: a systematic review and meta-analysis of prospective studies",
+        "Comparison of the Effects of Three Types of Exercise (Aerobic Exercise, Resistance Training, and Mind-Body Exercise) on Fibromyalgia: A Systematic Review and Network Meta-Analysis of Randomized Controlled Trials",
+        "Exercise interventions for rotator cuff-related shoulder pain in middle-aged and older adults: a systematic review and meta-analysis",
+        "Is yoga more beneficial than exercise-based interventions for patients with chronic low back pain? A systematic review and meta-analysis",
+        "Photobiomodulation associated with physical exercise in shoulder impingement syndrome. Systematic review with meta-analysis",
+        "The Effect of Behavioral Interventions That Include Goal Setting on Pain, Disability, and Physical Activity in People With Chronic Musculoskeletal Pain A Systematic Review and Meta-Analysis",
+        "The effectiveness of virtual reality-based rehabilitation in patients with neck pain: a systematic review and meta-analysis with trial sequential analysis of randomized controlled trials",
+        "Extracorporeal Shock Wave Therapy versus laser therapy in treating musculoskeletal disorders: a systematic review and meta-analysis",
+        "Network meta-analysis of tuina or acupuncture in combination with adjunctive therapy for cervical spondylotic radiculopathy",
+        "The impact of contextual effects in exercise therapy for low back pain: a systematic review and meta‑analysis",
+        "A systematic review and meta-analysis of the efficacy of exercise therapy for the rehabilitation of rotator cuff-related shoulder pain: a subgroup analysis of racquet sport athletes",
+        "The effect of friction massage on pain intensity, PPT, and ROM in individuals with myofascial trigger points: a systematic review",
+        "Peripheral muscle oxygenation, pain, and disability indices in individuals with and without nonspecific neck pain, before and after myofascial reorganization®: A double-blind randomized controlled trial",
+        "The Role of Hyaluronic Acid for Soft Tissue Indications: A Systematic Review and Meta-Analysis",
+        "Myofascial Pain Syndrome: A Nociceptive Condition Comorbid with Neuropathic or Nociplastic Pain",
+        "Can Myofascial Trigger Points Involve Nociplastic Pain? A Scoping Review on Animal Models",
+        "Utilizing an ultrasound guided 5-in-1 trigger point and hydrodissection technique for interscapular mid-thoracic myofascial pain: A retrospective review",
+        "Trigger point injection therapies for chronic myofascial neck and back pain: A systematic review",
+        "Intramuscular Electrical Stimulation to Trigger Points: Insights into Mechanisms and Clinical Applications—A Scoping Review",
+        "Acupuncturing of myofascial pain trigger points for the treatment of knee osteoarthritis: A systematic review and meta-analysis",
+        "Interventional treatment for myofascial pelvic floor pain in women: systematic review with meta-analysis",
+        "Potential Role of MRI Imaging for Myofascial Pain: A Scoping Review for the Clinicians and Theoretical Considerations",
+        "Effects of Ischemic Compression on Trigger Points in the First Dorsal Interosseous Muscle in Patients with Thumb Carpometacarpal Osteoarthritis",
+        "The effectiveness of acupuncture in the management of persistent regional myofascial head and neck pain: A systematic review and meta-analysis",
+        "Acupuncture for pain, mandibular function and oral health-related quality of life in patients with masticatory myofascial pain: A randomized controlled trial",
+        "Short-Term Effects of Kinesio Taping in the Treatment of Latent and Active Upper Trapezius Trigger Points: two Prospective, Randomized, Sham-Controlled Trials",
+        "Effectiveness of Trigger Point Manual Treatment on the Frequency, Intensity, and Duration of Attacks in Primary Headaches: A Systematic Review and Meta-Analysis of Randomized Controlled Trials",
+        "Effectiveness of ultrasound therapy for myofascial pain syndrome: a systematic review and meta-analysis"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/rct-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "98 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Trials",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparison of Treatment Outcomes From 6 Weeks of Home-Based Kinesio Taping and Transcutaneous Electrical Nerve Stimulation Combined With Self-Applied Myofascial Stretching in Adults With Carpal Tunnel Syndrome",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "KT and TENS treatment both improved hand function and dexterity, decreased symptom severity and pain, with KT showing slightly greater benefits in grip strength, dexterity, symptom severity, and pain."
+    },
+    {
+      "kind": "p",
+      "text": "Hong et al. Medical Science Monitor"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparing the effects of ischemic compression and kinesiology taping techniques in patients with chronic low back pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A randomized controlled trial of 102 patients found that adding ischemic compression to conservative treatment for chronic low back pain produced superior pain relief and mobility gains compared to kinesiology taping or conservative treatment alone."
+    },
+    {
+      "kind": "p",
+      "text": "Demir et al. Scientific Reports"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Pilot Study"
+    },
+    {
+      "kind": "h",
+      "text": "The Impact of a Novel Methodological Process for Needling Scars, Fascia, and Muscles in the Management of Myofascial Dysfunction and Chronic Pain in a Population Living With Social and Health Inequities: Quantitative Findings From a Longitudinal Observational Pilot Study",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "There were 35 participants with a median (interquartile range) baseline PEG score of 7.7/10 (6.7–8.7/10). PEG scores improved at each follow-up, with a mean difference from baseline of −2.5 (95% CI −3.4 to −1.5, p < 0.001) at Week 24, which corresponds to a clinically significant (>30%) and lasting improvement."
+    },
+    {
+      "kind": "p",
+      "text": "Nguyen et al. Pain Research and Management"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "A comparative study of sonographic and clinical parameters in patient with upper trapezius muscle trigger point following dry needling and intramuscular electrical stimulation: a randomized control trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The results of this study show that both IMES and DN treatments can have positive and promising effects for improving UT TrP. Intramuscular electrical stimulation is more effective for some clinical symptoms and ultrasound parameters compared to DN with more permanent effects."
+    },
+    {
+      "kind": "p",
+      "text": "Hadizadeh et al. Chiropractic & Manual Therapies"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparison of the effectiveness of botulinum toxin, dry needling, pharmacological treatment, and manual therapy for bruxism-induced myalgia: a prospective randomized study",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The results indicated that both objective and subjective clinical outcomes were similar across all treatment groups."
+    },
+    {
+      "kind": "p",
+      "text": "Şahin et al. J Oral Facial Pain Headache"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2023 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparison of the effectiveness of instrument-assisted soft tissue mobilization and extracorporeal shock wave therapy in myofascial pain syndrome",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The CT+IASTM group was more successful than the other groups in terms of pain intensity, PPT, and improvements in the ROM parameters (p < 0.05)."
+    },
+    {
+      "kind": "p",
+      "text": "Candeniz et al. Turkish Journal of Medical Sciences"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Alleviation of migraine symptoms by application of repetitive peripheral magnetic stimulation to myofascial trigger points of neck and shoulder muscles – A randomized trial",
+        "Comparison of efficacy of corticosteroid injection versus extracorporeal shock wave therapy on inferior trigger points in the quadratus lumborum muscle: a randomized clinical trial",
+        "Patients With Chronic Spinal Pain Benefit From Pain Neuroscience Education Regardless the Self-Reported Signs of Central Sensitization: Secondary Analysis of a Randomized Controlled Multicenter Trial",
+        "Open-label placebo treatment in chronic low back pain: a randomized controlled trial",
+        "Pain intensity and cervical range of motion in women with myofascial pain treated with acupuncture and electroacupuncture: a double-blinded, randomized clinical trial",
+        "Efficacy of myofascial trigger point deactivation for tinnitus control",
+        "A prospective study on the impact of various treatment modalities on myofascial trigger points in Temporomandibular Disorder (TMD) patients",
+        "The effectiveness of dry needling in patients with chronic low back pain: a prospective, randomized, single‑blinded study",
+        "Optimal duration of stretching exercise in patients with chronic myofascial pain syndrome: a randomized controlled trial",
+        "Effect of high-intensity laser therapy in the management of myofascial pain syndrome of the trapezius: a double-blind, placebo-controlled study",
+        "Pain pressure threshold of a muscle tender spot increases following local and non-local rolling massage",
+        "Ultrasonography in myofascial neck pain: randomized clinical trial for diagnosis and follow-up",
+        "Effect of myofascial release therapy applied to selective muscles on mobility and function in patients with temporomandibular dysfunction and co-occurring chronic low back pain: A randomized controlled trial",
+        "Assessing muscle energy technique and foam roller self‑myofascial release for low back pain management in two‑wheeler riders",
+        "Acute Effects of Percussive Massage Therapy on Thoracolumbar Fascia Thickness and Ultrasound Echo Intensity in Healthy Male Individuals: A Randomized Controlled Trial",
+        "Efficacy of cervical mobilization with post-isometric relaxation in managing mechanical neck pain, ROM, and functional limitations associated with myofascial trigger points",
+        "Instrument–assisted soft tissue mobilization versus myofascial release therapy in treatment of chronic neck pain: a randomized clinical trial",
+        "Effects of Myofascial Release Using Finding-Oriented Manual Therapy Combined with Foam Roller on Physical Performance in University Athletes. A Randomized Controlled Study",
+        "Analysis of Postural Stability Following the Application of Myofascial Release Techniques for Low Back Pain—A Randomized-Controlled Trial",
+        "Long-Term Effects of a Single Application of Botulinum Toxin Type A in Temporomandibular Myofascial Pain Patients: A Controlled Clinical Trial",
+        "Combining Ozonated Autohemotherapy with Pharmacological Therapy for Comorbid Insomnia and Myofascial Pain Syndrome: A Prospective Randomized Controlled Study",
+        "Therapeutic ultrasound versus injection of local anesthetic in the treatment of women with chronic pelvic pain secondary to abdominal myofascial syndrome: a randomized clinical trial",
+        "Effects of Repeated Injection of 1% Lidocaine vs. Radial Extracorporeal Shock Wave Therapy for Treating Myofascial Trigger Points: A Randomized Controlled Trial",
+        "Myofascial Pain Syndrome Focused on the Upper Trapezius Muscle: A Comparative Randomized Controlled Trial of the Court-Type Traditional Thai Massage versus the Thai Hermit",
+        "Dry Cupping, Ischemic Compression, or Their Combination for the Treatment of Trigger Points: A Pilot Randomized Trial",
+        "Efficacy of Combination Therapies on Neck Pain and Muscle Tenderness in Male Patients with Upper Trapezius Active Myofascial Trigger Points",
+        "Platelet-Rich Plasma Intramuscular Injections — Antinociceptive Therapy in Myofascial Pain Within Masseter Muscles in Temporomandibular Disorders Patients: A Pilot Study",
+        "Does improvement towards a normal cervical sagittal configuration aid in the management of cervical myofascial pain syndrome: a 1- year randomized controlled trial",
+        "Comparison between ultrasound-guided interfascial pulsed radiofrequency and ultrasound-guided interfascial block with local anesthetic in myofascial pain syndrome of trapezius muscle",
+        "Efficacy of kinesio tape application on pain and muscle strength in patients with myofascial pain syndrome: a placebo-controlled trial",
+        "Effectiveness of myofascial release in the management of plantar heel pain: A randomized controlled trial",
+        "Repetitive transcranial magnetic stimulation (rTMS) increases the corticospinal inhibition and the brain-derived neurotrophic factor (BDNF) in chronic myofascial pain syndrome (MPS): an explanatory double-blinded, randomized, sham-controlled trial",
+        "Lidocaine injection of pericranial myofascial trigger points in the treatment of frequent episodic tension-type headache",
+        "Effects of myofascial release techniques on pain, physical function, and postural stability in patients with fibromyalgia: a randomized controlled trial",
+        "Treatment of myofascial trigger points in patients with chronic shoulder pain: a randomized, controlled trial",
+        "Benefits of Massage-Myofascial Release Therapy on Pain, Anxiety, Quality of Sleep, Depression, and Quality of Life in Patients with Fibromyalgia",
+        "Contextual and placebo effects of suboccipital myofascial release: evaluating its influence on pain threshold, cervical range of motion, and proprioception",
+        "Plantar pressures and stabilometry effects of ischemic compression in Flexor digitorum brevis muscle Myofascial Trigger Point: A prepost study",
+        "Acute self‑myofascial release modulates cardiac autonomic function and hemodynamic parameters at rest and reduces cardiovascular stress reaction",
+        "Clinical effectiveness of trigger point acupuncture on chronic neck and shoulder pain (katakori) with work productivity loss in office workers: a randomized clinical trial",
+        "Comparative effects of Bowen therapy and tennis ball technique on pain and functional disability in patients with thoracic myofascial pain syndrome",
+        "Evaluation of the Combination of Muscle Energy Technique and Trigger Point Therapy in Asymptomatic Individuals with a Latent Trigger Point",
+        "The Effects Of Myofascial Release Technique Combined With Core Stabilization Exercise In Elderly With Non-Speciﬁc Low Back Pain: A Randomized Controlled, Single-Blind Study",
+        "Effects of sternocleidomastoid muscle and suboccipital muscle soft tissue release on muscle hardness and pressure pain of the sternocleidomastoid muscle and upper trapezius muscle in smartphone users with latent trigger points",
+        "The Distinction of Hot Herbal Compress, Hot Compress, and Topical Diclofenac as Myofascial Pain Syndrome Treatment"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/man-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "90 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Quantitative ultrasound evaluation of the thoracolumbar fascia after manual and acupuncture therapies: an exploratory mechanistic randomized controlled trial with a sequential within-subject phase",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Three weekly sessions of chiropractic care or massage therapy, unlike acupuncture, elicited detectable biomechanical changes in the TLF in individuals with NSLBP. No microstructural changes were observed."
+    },
+    {
+      "kind": "p",
+      "text": "Tomita et al. European Radiology Experimental"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial release and fascial-targeted mechanical interventions in musculoskeletal rehabilitation: mechanisms, modalities, and integrative physiology",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Fascia is a continuous connective tissue network that surrounds and integrates muscles, bones, nerves, and organs, contributing to force transmission, postural organization, movement coordination, and sensory processing within the musculoskeletal system."
+    },
+    {
+      "kind": "p",
+      "text": "Gao & Gao Frontiers in Physiology"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Efficacy of Myofascial Release Therapy and Related Soft-Tissue Techniques for Pain in Temporomandibular Disorders: A Systematic Review of Randomized Controlled Trials",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This systematic review of 7 RCTs found that myofascial release therapy reduces pain and improves mouth function in myogenous temporomandibular disorders, though supported by low certainty evidence."
+    },
+    {
+      "kind": "p",
+      "text": "Ferrillo et al. Journal of Oral Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Trigger Point–Focused Interventions: Combined Deep Transverse Friction Massage and Ischemic Compression Versus Acupuncture for Upper Trapezius Myofascial Pain: A Randomized Controlled Trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In an assessor-blinded RCT of 82 young adults with chronic upper trapezius myofascial pain, combined deep friction massage and ischemic compression (DMIS) and reducing-technique acupuncture produced comparable improvements in pain intensity, muscle tension, and cervical flexion over 7 weeks. DMIS yielded significantly higher pressure pain thresholds than acupuncture at Week 3 and Week 7, though the between-group difference fell below the minimal detectable change threshold by Week 7."
+    },
+    {
+      "kind": "p",
+      "text": "Buttagat et al. The Scientific World Journal"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Effectiveness of Myofascial Release Compared to Manual Lymphatic Drainage in Reducing Post-Treatment Shoulder Pain and Stiffness Among Patients Who Underwent Breast Cancer Surgery and Adjuvant Radiotherapy: Randomised controlled trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Compared to the MLD group, the MRT group experienced significant reduction in pain (7-3 versus 6-4; P < 0.001), improvement in the shoulder range of movement (ROM) (1000-1320 to 1140-1400 with P < 0.001), reduction in shoulder dysfunction (52-40; P < 0.001 versus 45-40; P < 0.001) and improved QOL (22 and 83.5-26 and 92; P < 0.001 versus 24 and 79-24 and 83; P > 0.05)."
+    },
+    {
+      "kind": "p",
+      "text": "Vijayakumar et al. Sultan Qaboos University Medical Journal"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "Manipulative Treatment of Myofascial Pain Syndrome: A Network Meta-Analysis Based on Randomized Controlled Trials",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Fourteen studies involving 588 patients overall were included. The interventions included pain-point compression, massage, and ischemic compression. The outcomes demonstrated that manipulation had a notable effect, although not statistically significant, as compared with conventional treatment and placebo."
+    },
+    {
+      "kind": "p",
+      "text": "Chen et al. Journal of Pain Research"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Kinesio Taping as a Therapeutic Tool for Masticatory Myofascial Pain Syndrome—An Insight View",
+        "Effect of post-isometric relaxation versus myofascial release therapy on pain, functional disability, rom and qol in the management of non-specific neck pain: a randomized controlled trial",
+        "Effects of Myofascial Release on Pressure Pain Thresholds in Patients With Neck Pain: A Single-Blind Randomized Controlled Trial",
+        "Myofascial Release Therapy in the Treatment of Occupational Mechanical Neck Pain: A Randomized Parallel Group Study",
+        "Myofascial Release for Chronic Low Back Pain: A Systematic Review and Meta-Analysis",
+        "Manual Therapy in the Treatment of Myofascial Pain Related to Temporomandibular Disorders: A Systematic Review",
+        "Do Self-Myofascial Release Devices Release Myofascia? Rolling Mechanisms: A Narrative Review",
+        "Compression at Myofascial Trigger Point on Chronic Neck Pain Provides Pain Relief through the Prefrontal Cortex and Autonomic Nervous System: A Pilot Study",
+        "Effects of Self-Myofascial Release on Athletes' Physical Performance: A Systematic Review",
+        "Effects of manual therapy in addition to stretching and strengthening exercises to improve scapular range of motion, functional capacity and pain in patients with shoulder impingement syndrome: a randomized controlled trial",
+        "Effectiveness of Ultrasound Therapy, TheraBite Device, Masticatory Muscle Exercises, and Stabilization Splint for the Treatment of Masticatory Myofascial Pain: A Randomized Controlled Trial",
+        "Effects of adding electro-massage to manual therapy for the treatment of individuals with myofascial temporomandibular pain: a randomized controlled trial",
+        "Chronic Facial Pain: Trigeminal Neuralgia, Persistent Idiopathic Facial Pain, and Myofascial Pain Syndrome—An Evidence-Based Narrative Review and Etiological Hypothesis",
+        "Intra-oral myofascial therapy versus education and self-care in the treatment of chronic, myogenous temporomandibular disorder: a randomised, clinical trial",
+        "Fascia’s role in the mind-body continuum: a novel target for integrative treatments in psychiatry"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diag-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "70 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Diagnosis & Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 Cross-Sectional Study"
+    },
+    {
+      "kind": "h",
+      "text": "Ultrasonographic identification of pelvic floor myofascial trigger points and their correlation with clinical symptoms in patients with pelvic floor myofascial pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The aim of this study was to assess the correlation between ultrasonographically identified MTrPs and clinical manifestations of pelvic floor MFP."
+    },
+    {
+      "kind": "p",
+      "text": "Gong et al. Quantitative Imaging in Medicine and Surgery"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Cross-Sectional Study"
+    },
+    {
+      "kind": "h",
+      "text": "Multidimensional Analysis of the Clinical Spectrum and Symptom Burden of Unexplained Myofascial Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In this cross-sectional study of 84 adults, multidimensional physical function, psychosocial, hypermobility, and sensory measures explained 75% of the variance in pain intensity and interference across unexplained neck/shoulder myofascial pain phenotypes. Network analysis showed dense symptom interconnections in active myofascial pain (14 median edges) compared with latent myofascial pain (4 edges) and referents (0 edges), while palpable trigger point findings were widespread across all groups."
+    },
+    {
+      "kind": "p",
+      "text": "Sikdar et al. Archives of Physical Medicine and Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Cross-Sectional Study"
+    },
+    {
+      "kind": "h",
+      "text": "Unveiling dysfunction of the innervation zone in myofascial pain syndrome: high-density surface electromyography evidence of muscle activation heterogeneity",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In 36 patients with unilateral lumbar myofascial pain syndrome and 35 asymptomatic controls, high-density surface EMG showed that low-energy centroids (putative innervation zones) neighbored palpated trigger points (11.3 ± 5.2 mm) without significant spatial correlation or shape agreement. During sustained trunk extension, patients with myofascial pain had shorter endurance and markedly reduced shifting of high-energy muscle activation compared with controls."
+    },
+    {
+      "kind": "p",
+      "text": "Li et al. BMC Musculoskeletal Disorders"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Cohort Study"
+    },
+    {
+      "kind": "h",
+      "text": "Toward Validation of Clinical Measures to Discriminate Between Nociceptive, Neuropathic, and Nociplastic Pain: Cluster Analysis of a Cohort With Chronic Musculoskeletal Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This study evaluated the validity of subjective and physical features to discriminate between nociceptive, neuropathic, and nociplastic pain in 350 individuals with chronic musculoskeletal pain, confirming three distinct clusters that aligned with clinician designation with 82% accuracy."
+    },
+    {
+      "kind": "p",
+      "text": "Hodges et al. Clin J Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 Case-Control"
+    },
+    {
+      "kind": "h",
+      "text": "The difference in the upper trapezius deep fascia slides between individuals with and without myofascial pain syndrome: A case-control study",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The study examined 3800 ultrasound videos but found no significant difference in deep fascia slides across cervical movements between MPS and non-MPS groups (Pillai's Trace = 0.004, p = 0.94). Minor differences in deep fascia displacement were observed, with small effect sizes (g = 0.02–0.08)."
+    },
+    {
+      "kind": "p",
+      "text": "Dones et al. Journal of Bodywork & Movement Therapies"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2022 Cohort Study"
+    },
+    {
+      "kind": "h",
+      "text": "Bladder pain syndrome/interstitial cystitis response to nerve blocks and trigger point injections",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A retrospective chart review of 84 patients referred to an outpatient pelvic rehabilitation centre with a diagnosis of BPS/IC given to them by a urologist. All 84 patients failed to progress after completing 6 weeks of pelvic floor physical therapy and underwent an institutional review board approved protocol."
+    },
+    {
+      "kind": "p",
+      "text": "Patil et al. BJUI Compass"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Myofascial Pelvic Pain: An Overlooked and Treatable Cause of Chronic Pelvic Pain",
+        "Widespread myofascial dysfunction and sensitization in women with endometriosis-associated chronic pelvic pain: A cross-sectional study",
+        "Criteria Used for the Diagnosis of Myofascial Trigger Points in Clinical Trials on Physical Therapy: Updated Systematic Review",
+        "Diagnostic Criteria for Fibromyalgia: Critical Review and Future Perspectives",
+        "Signs and Symptoms of Myofascial Pain: An International Survey of Pain Management Providers and Proposed Preliminary Set of Diagnostic Criteria",
+        "Diagnosis of Myofascial Pain Syndrome",
+        "High prevalence of shoulder girdle muscles with myofascial trigger points in patients with shoulder pain",
+        "Myofascial pain syndromes and their evaluation",
+        "Masseter muscle stiffness in bruxism and myofascial pain–related temporomandibular disorders: a systematic review and meta-analysis of quantitative ultrasound elastography studies",
+        "Shoulder kinematic and muscle recruitment pattern changes in upper trapezius myofascial trigger points: a controlled observational study",
+        "Determining Pain Pressure Thresholds and Muscle Stiffness Cut-Offs to Discriminate Latent Myofascial Trigger Points and Asymptomatic Infraspinatus Muscle Locations: A Diagnostic Accuracy Study",
+        "Prevalence of Myofascial Trigger Points in Patients with Radiating and Non-Radiating Low Back Pain: A Systematic Review",
+        "Advancing musculoskeletal diagnosis and therapy: a comprehensive review of trigger point theory and muscle pain patterns",
+        "Characteristics of patients with myofascial pain syndrome of the low back",
+        "Musculoskeletal mimics of lumbosacral radiculopathy",
+        "Myofascial trigger point (MTrP) size and elasticity properties can be used to differentiate characteristics of MTrPs in lower back skeletal muscle",
+        "Role of non-invasive objective markers for the rehabilitative diagnosis of central sensitization in patients with fibromyalgia: A systematic review",
+        "The Use and Benefits of Focused Shockwaves for the Diagnosis of Myofascial Pain Syndrome by Examining Myofascial Trigger Points in Low Back Pain",
+        "Ultrasound imaging and guidance in the management of myofascial pain syndrome: a narrative review",
+        "Phenotyping nociceptive, neuropathic, and nociplastic pain: who, how, & why?",
+        "Proposal of a diagnostic algorithm for myofascial trigger points based on a multiple correspondence analysis of cross-sectional data",
+        "Ultrasound Imaging and Guidance for Cervical Myofascial Pain: A Narrative Review",
+        "Assessment of Myofascial Trigger Points via Imaging: A Systematic Review",
+        "Myofascial pain syndrome and its relation to trigger points, facial form, muscular hypertrophy, deflection, joint loading, body mass index, age and educational status",
+        "Corticospinal excitability as a biomarker of myofascial pain syndrome",
+        "Validity and Reliability of Clinical Examination in the Diagnosis of Myofascial Pain Syndrome and Myofascial Trigger Points in Upper Quarter Muscles",
+        "A narrative review of new trends in the diagnosis of myofascial trigger points: diagnostic ultrasound imaging and biomarkers",
+        "Ultrasound Elastography: The New Frontier in Direct Measurement of Muscle Stiffness",
+        "Objective Sonographic Measures for Characterizing Myofascial Trigger Points Associated With Cervical Pain",
+        "Reliability and Usefulness of the Pressure Pain Threshold Measurement in Patients with Myofascial Pain",
+        "Shear wave elastography based analysis of changes in fascial and muscle stiffness in patients with chronic non-specific low back pain",
+        "Nociplastic pain: controversy of the concept",
+        "Descending Pain Modulation in Fibromyalgia: A Short Review of Mechanisms and Biomarkers",
+        "Ultrasound-guided trigger point injection for piriformis syndrome in the emergency department",
+        "Myofascial trigger points in migraine and tension-type headache",
+        "Anodal transcranial direct current stimulation over the left dorsolateral prefrontal cortex modulates attention and pain in fibromyalgia: randomized clinical trial",
+        "A Framework for Understanding the Relationship between Descending Pain Modulation, Motor Corticospinal, and Neuroplasticity Regulation Systems in Chronic Myofascial Pain"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ex-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "68 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Exercise & Movement",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Effect of foot and ankle training combined with traditional Chinese medicine massage and self-myofascial release are effective in postoperative rehabilitation of calcaneal fractures",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "By means of foot and ankle training combined with plantar fascia stress training, it can effectively alleviate the pain of patients with heel fracture and exercise the function of the ankle joint."
+    },
+    {
+      "kind": "p",
+      "text": "Su & Li Journal of Orthopaedic Surgery and Research"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "Exercise prescription for improving chronic low back pain in adults: a network meta-analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This network meta-analysis of 26 randomized controlled trials (1,507 adults) evaluated exercise type, session duration, weekly frequency, and program length for non-specific chronic low back pain. Yoga and core stability training achieved statistically significant pain reductions over usual care, while SUCRA rankings favored Tai Chi, 15–30 minute sessions, three times per week, and programs lasting >=16 weeks."
+    },
+    {
+      "kind": "p",
+      "text": "Zhao et al. Frontiers in Public Health"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2023 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Summarizing the effects of different exercise types in chronic neck pain – a systematic review and meta-analysis of systematic reviews",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "An umbrella review of 25 systematic reviews found low-to-high certainty evidence that several exercise types ease chronic neck pain short-term versus non-exercise controls, with no clear winner among them."
+    },
+    {
+      "kind": "p",
+      "text": "Rasmussen-Barr et al. BMC Musculoskeletal Disorders"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2023 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "The effect and mechanism of motor control exercise on low back pain: a narrative review",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A narrative review concluding that motor control exercise may reduce pain and disability in low back pain, with proposed mechanisms spanning brain remapping, exercise-induced hypoalgesia, anti-inflammatory effects, and restored neuromuscular control."
+    },
+    {
+      "kind": "p",
+      "text": "Xu et al. EFORT Open Reviews"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2022 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "On the superiority of a combination of aerobic and resistance exercise for fibromyalgia syndrome: A network meta-analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A network meta-analysis of 45 RCTs found that combined aerobic-plus-resistance exercise ranked first for improving quality of life, pain, and physical function in fibromyalgia syndrome."
+    },
+    {
+      "kind": "p",
+      "text": "Chen et al. Frontiers in Psychology"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2017 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "Effectiveness of Therapeutic Exercise in Fibromyalgia Syndrome: A Systematic Review and Meta-Analysis of Randomized Clinical Trials",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A meta-analysis of 14 RCTs (715 mostly female patients) found that pain, FMS severity, and depressive symptoms fell and quality of life improved from before to after therapeutic exercise in fibromyalgia, though small, heterogeneous studies limit firm conclusions about the best exercise type."
+    },
+    {
+      "kind": "p",
+      "text": "Sosa-Reina et al. BioMed Research International"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Should exercises be painful in the management of chronic musculoskeletal pain? A systematic review and meta-analysis",
+        "Blood flow restriction training in musculoskeletal rehabilitation: a comprehensive scoping review of randomised controlled trials",
+        "Effectiveness of Telerehabilitation in Individuals With Myofascial Pain and Temporomandibular Joint Dysfunction: A Randomized Controlled Trial",
+        "Effects of Tai Chi on pain, functional dysfunction, and sleep in patients with chronic nonspecific low back pain: a systematic review and meta-analysis",
+        "Efficacy of Ergonomic Interventions on Work-Related Musculoskeletal Pain: A Systematic Review and Meta-Analysis",
+        "Exercise therapy versus manual therapy for the management of pain intensity, disability, and physical function in people with chronic low back pain: a systematic review with meta-analysis and meta-regression",
+        "Optimal aerobic exercise dose for pain relief in fibromyalgia syndrome: a systematic review and meta-analysis",
+        "Self-management interventions for chronic widespread pain including fibromyalgia: a systematic review and qualitative evidence synthesis",
+        "Traditional Chinese Rehabilitation Exercise (TCRE) for Myofascial Pain: Current Evidence and Further Challenges",
+        "The effects of exercise on neuromuscular function in people with chronic neck pain: A systematic review and meta-analysis",
+        "Effect of different types of exercise in adult subjects with fibromyalgia: a systematic review and meta‑analysis of randomised clinical trials",
+        "Effectiveness of workplace exercise interventions in the treatment of musculoskeletal disorders in office workers: a systematic review",
+        "Posterior-Chain Resistance Training Compared to General Exercise and Walking Programmes for the Treatment of Chronic Low Back Pain in the General Population: A Systematic Review and Meta-Analysis",
+        "Effect of Therapeutic Jaw Exercises in the Treatment of Masticatory Myofascial Pain: A Randomized Controlled Study",
+        "Effects of exercise therapy in patients with acute low back pain: a systematic review of systematic reviews",
+        "Which specific modes of exercise training are most effective for treating low back pain? Network meta-analysis",
+        "Exercise, especially combined stretching and strengthening exercise, reduces myofascial pain: a systematic review",
+        "Myofascial Pain Syndrome in the Elderly and Self-Exercise: A Single-Blind, Randomized, Controlled Trial",
+        "Comparative effects of exercise modalities and dose parameters on chronic low back pain in adults: a systematic review and network meta-analysis",
+        "Effectiveness of exercise interventions for chronic low back pain among office workers: a systematic review and meta-analysis",
+        "Effects of blood flow restriction training in adult upper-limb musculoskeletal rehabilitation: A systematic review",
+        "Effects of exercise on pain, fatigue, and quality of life in people with fibromyalgia: a systematic review and meta-analysis of randomized controlled trials",
+        "Effect of home exercise programs in patients with non-tears rotator cuff-related shoulder pain: a systematic review and meta-analysis",
+        "Effects of seven types of exercise in the treatment of rotator cuff-related shoulder pain (RCRSP): a systematic review and Bayesian network meta-analysis",
+        "Efficacy of modified posterior shoulder stretching exercises on shoulder function in subacromial impingement syndrome: A comprehensive meta-analysis",
+        "Specific modes of exercise to improve rotator cuff-related shoulder pain: systematic review and meta-analysis",
+        "The potential impact of exercise on affect and neuroinflammation in older adults living with fibromyalgia: a scoping review",
+        "Effects of traditional Chinese exercise therapy on pain scores, sleep quality, and anxiety‑depression symptoms in fibromyalgia patients: a systematic review and meta‑analysis",
+        "Exercise intervention for patients with chronic low back pain: a systematic review and network meta-analysis",
+        "Yoga compared to non-exercise or physical therapy exercise on pain, disability, and quality of life for patients with chronic low back pain: A systematic review and meta-analysis of randomized controlled trials",
+        "Effect of aerobic exercise in the treatment of myofascial pain: a systematic review",
+        "Shoulder-Focused Exercise for External-Rotator Capacity and Rotator-Cuff Strength Balance in Overhead Athletes: A Systematic Review and Meta-Analysis",
+        "Efficacy of combined strategies of physical activity, diet and sleep disorders as treatment in patients with chronic shoulder pain. A systematic review",
+        "Myofascial System and Physical Exercise: A Narrative Review on Stiffening (Part II)"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pain-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "68 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Pain Science",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Sensory Blurring in Nociplastic Pain: The Role of Descending Inhibitory Dysfunction and Gut–Brain Axis Alterations in Older Adults",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In chronic and nociplastic pain, this refinement process is impaired, leading to “sensory blurring.”…"
+    },
+    {
+      "kind": "p",
+      "text": "Nagamine Geriatrics"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Lateral Epicondylalgia as a Nociceptive/Nociplastic Pain Condition According to the International Association for the Study of Pain (IASP) Taxonomy: A Theoretical Hypothesis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Lateral epicondylalgia (LE) is a chronic musculoskeletal pain condition characterized by treatment effect heterogeneity. The identification of specific pain phenotypes may help in subgrouping LE patients based on their predominant pain mechanism."
+    },
+    {
+      "kind": "p",
+      "text": "Cigarán-Mendez et al. Journal of Clinical Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Pain Mechanisms in Fibromyalgia: An Integrative Narrative Review of Central, Peripheral, Neuroimmune, and Psychobiological Factors",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Fibromyalgia is best understood as a heterogeneous nociplastic pain syndrome arising from partially overlapping central, peripheral, neuroimmune, autonomic, and psychobiological mechanisms whose relative contribution varies across patients."
+    },
+    {
+      "kind": "p",
+      "text": "Martins-Alves & Almeida Biomedicines"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Nociplastic Pain: A Contemporary Narrative Review of Mechanisms, Clinical Assessment, Controversies, and Management",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Nociplastic pain was introduced by the International Association for the Study of Pain (IASP) in 2017 as a third mechanistic descriptor alongside nociceptive and neuropathic pain, denoting pain from altered nociception without unambiguous tissue damage or somatosensory lesion."
+    },
+    {
+      "kind": "p",
+      "text": "Chu et al. Journal of Pain Research"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "A review of the synergistic mechanisms of Yijinjing, meridian sinew therapy, dry needling, and Fascial Manipulation in chronic cervical myofascial pain based on the fascia–meridian sinew continuum",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Chronic cervical myofascial pain is a common and disabling musculoskeletal pain condition, yet its persistence is unlikely to be explained by a single local lesion."
+    },
+    {
+      "kind": "p",
+      "text": "Liu et al. Frontiers in Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "Efficacy of cognitive behavioral therapy for musculoskeletal pain: a systematic review and meta-analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A meta-analysis of 14 RCTs found that CBT-based interventions produce small-to-moderate reductions in pain intensity and the largest, most consistent reductions in pain catastrophizing for chronic musculoskeletal pain."
+    },
+    {
+      "kind": "p",
+      "text": "Liu et al. Frontiers in Psychology"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Effectiveness of Pain Neuroscience Education in Reducing Pain, Disability, Kinesiophobia, and Catastrophizing in Patients with Chronic Low Back Pain: A Systematic Review and Meta-Analysis",
+        "Pain neuroscience education in patients with chronic musculoskeletal pain: an umbrella review",
+        "Chronic primary musculoskeletal pain: a new concept of nonstructural regional pain",
+        "The Path to Discovery of Windup and Central Sensitization",
+        "Pain Neuroscience Education Combined with Therapeutic Exercises Provides Added Benefit in the Treatment of Chronic Neck Pain",
+        "Multidisciplinary biopsychosocial rehabilitation for chronic low back pain: Cochrane systematic review and meta-analysis",
+        "From acute musculoskeletal pain to chronic widespread pain and fibromyalgia: Application of pain neurophysiology in manual therapy practice",
+        "Central Sensitization and Nociplastic Pain: Shared Mechanisms in Fibromyalgia, Osteoarthritis, and Inflammatory Arthritis",
+        "Acceptance and commitment therapy for patients with chronic pain: A systematic review and meta-analysis on psychological outcomes and quality of life",
+        "Influence of pain neuroscience education and exercises for the management of neck pain: A meta-analysis of randomized controlled trials",
+        "Musculoskeletal disorders and orofacial pain: a narrative review",
+        "A study based on functional near-infrared spectroscopy: Cortical responses to music interventions in patients with myofascial pain syndrome",
+        "The efficacy, acceptability and safety of acceptance and commitment therapy for fibromyalgia – a systematic review and meta-analysis",
+        "Pain Management and Rehabilitation for Central Sensitization in Temporomandibular Disorders: A Comprehensive Review",
+        "Central Sensitization in Musculoskeletal Pain: Lost in Translation?",
+        "Sensitivity of the Fasciae to the Endocannabinoid System: Production of Hyaluronan-Rich Vesicles and Potential Peripheral Effects of Cannabinoids in Fascial Tissue",
+        "Central Sensitization Is Modulated Following Trigger Point Anesthetization in Patients with Chronic Pain from Whiplash Trauma. A Double-Blind, Placebo-Controlled, Crossover Study",
+        "Microstructural Abnormalities Were Found in Brain Gray Matter from Patients with Chronic Myofascial Pain",
+        "The Relationship Between Cortical Excitability and Pain Catastrophizing in Myofascial Pain",
+        "Dry needling — peripheral and central considerations",
+        "Recognition of central sensitization in patients with musculoskeletal pain: Application of pain neurophysiology in manual therapy practice",
+        "Sustained Nociceptive Mechanical Stimulation of Latent Myofascial Trigger Point Induces Central Sensitization in Healthy Subjects",
+        "Bilateral Widespread Mechanical Pain Sensitivity in Women With Myofascial Temporomandibular Disorder: Evidence of Impairment in Central Nociceptive Processing",
+        "A meta-analysis of the associations of elements of the fear-avoidance model of chronic pain with negative affect, depression, anxiety, pain-related disability and pain intensity",
+        "From fibrositis to fibromyalgia to nociplastic pain: how rheumatology helped get us here and where do we go from here?",
+        "A nociceptive-nociplastic spectrum of myofascial orofacial pain: insights from neuronal ion channel studies",
+        "Motor Cortex Excitability and BDNF Levels in Chronic Musculoskeletal Pain According to Structural Pathology"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/mod-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "67 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Physical Modalities",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 Cohort Study"
+    },
+    {
+      "kind": "h",
+      "text": "Effects of extracorporeal shockwave therapy on pain and pelvic floor function in women with pelvic floor myofascial pain: a retrospective cohort analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "ESWT is associated with decreased pain intensity and reduced pelvic floor dysfunction scores in patients with PFMP. However, short-term, within-patient change remains the dominant interpretative frame."
+    },
+    {
+      "kind": "p",
+      "text": "Wu & Ding BMC Women's Health"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Effect of photobiomodulation on trapezius myofascial pain: a randomized, sham-controlled, double-blind clinical trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In a randomized trial of 52 adults with trapezius myofascial pain, low-level laser therapy (808 nm, 16 J per trigger point) was not superior to sham for pain relief, but significantly improved cervical function."
+    },
+    {
+      "kind": "p",
+      "text": "do Nascimento Silva et al. Lasers in Medical Science"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparative efficacy of repetitive peripheral magnetic stimulation and transcutaneous electrical nerve stimulation in upper trapezius myofascial pain syndrome",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In a randomized trial of 75 female patients with upper trapezius myofascial pain, both rPMS and TENS reduced pain and improved function, with rPMS demonstrating superior pressure pain threshold and quality of life improvements."
+    },
+    {
+      "kind": "p",
+      "text": "Kalbiyev et al. Turkish Journal of Medical Sciences"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparison of Outcomes From Radial Extracorporeal Shock Wave Therapy Combined With Physical Therapy Versus Infrared Therapy Combined With Physical Therapy Among Patients With Myofascial Low Back Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In this 6-week single-blind RCT of 112 completers with chronic myofascial low back pain, adding radial shock wave therapy to physical therapy improved pain, disability, and global impression of change more than infrared therapy plus physical therapy. Average between-group pain difference (0.55 NRS points) was modest and below typical 1.5-2.0 point clinical importance thresholds, with no post-treatment follow-up beyond 6 weeks."
+    },
+    {
+      "kind": "p",
+      "text": "Hu et al. Med Sci Monit"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparison of two repetitive peripheral magnetic stimulation protocols for upper trapezius myofascial pain syndrome: A randomized trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In 66 adults with chronic upper trapezius myofascial pain syndrome, a 15-minute rPMS protocol was not superior to a 10-minute protocol over 4 weeks when paired with daily stretching. Both groups showed similar short-term improvements in pain, pressure pain threshold, and neck disability, with no serious adverse events."
+    },
+    {
+      "kind": "p",
+      "text": "Jongutchariya et al. PLoS One"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "A Systematic Review and Meta-Analysis of the Efficacy of Kinesio Taping for Pain Management and Pressure Pain Threshold in Myofascial Pain Syndrome",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A systematic review and meta-analysis of 15 RCTs found that Kinesio taping significantly reduced pain intensity and increased pressure pain threshold in myofascial pain syndrome in the short term, but effects diminished after 4-6 weeks."
+    },
+    {
+      "kind": "p",
+      "text": "Kandeel et al. Pain Research and Management"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The State of Extracorporeal Shockwave Therapy for Myofascial Pain Syndrome—A Scoping Review and a Call for Standardized Protocols",
+        "Effectiveness of Photobiomodulation Therapy in the Treatment of Myofascial Pain Syndrome of the Upper Trapezius Muscle: A Systematic Review and Meta-Analysis",
+        "Efficacy of extracorporeal shock waves in the treatment of myofascial pain syndrome: a systematic review and meta-analysis of controlled clinical studies",
+        "Comparison of extracorporeal shock wave therapy targeting the posterior myofascial chain and plantar tenderness points versus plantar tenderness points alone in patients with plantar fasciitis: a randomized controlled trial",
+        "Pain Unraveled: Kinesio Taping as a Novel Approach to Myofascial Pain Management",
+        "Comparison of extracorporeal shock wave therapy and manual therapy on active trigger points of the sternocleidomastoid muscle in cervicogenic headache: A randomized controlled trial",
+        "Immediate efficacy of low-intensity focused ultrasound versus planar ultrasound in patients with myofascial pain syndrome of upper trapezius: a randomized controlled clinical trial",
+        "The effectiveness of radial shockwave therapy on myofascial pain syndrome: a two-armed, randomized double-blind placebo-controlled trial",
+        "Therapeutic effect of focused-extracorporeal shockwave therapy on muscular and adjacent tissue stiffness and pain changes in myofascial pain syndrome: A randomized controlled trial study",
+        "Efficacy and safety of low-intensity ultrasound therapy for myofascial pain syndrome: a systematic review and meta-analysis",
+        "The effect of therapeutic physical modalities on pain, function, and quality of life in patients with myofascial pain syndrome: a systematic review",
+        "Efficacy and Effectiveness of Extracorporeal Shockwave Therapy in Patients with Myofascial Pain or Fibromyalgia: A Scoping Review",
+        "Molecular Mechanisms Underlying the Pain-Relieving Effects of Extracorporeal Shock Wave Therapy: A Focus on Fascia Nociceptors",
+        "Meta-Analysis of the Effects of Physical Modality Therapy and Exercise Therapy on Neck and Shoulder Myofascial Pain Syndrome",
+        "The Beneficial Effects of High-Intensity Laser Therapy and Co-Interventions on Musculoskeletal Pain Management: A Systematic Review",
+        "The effect of focused extracorporeal shock wave therapy on myofascial pain syndrome of trapezius: A systematic review and meta-analysis",
+        "Efficacy of Low-Level Laser Therapy in the Treatment of Temporomandibular Myofascial Pain: A Systematic Review and Meta-Analysis",
+        "Immediate effects of high-intensity laser therapy for nonspecific neck pain: a double-blind randomized controlled trial",
+        "The efficacy of ultrasound for plantar fasciitis, a systematic review and meta-analysis",
+        "Comparison of the Efficacy of Laser and Extracorporeal Shockwave Therapy in Patients with Myofascial Pain Syndrome",
+        "Importance of heat therapy in the treatment of pain in the daily clinical practice",
+        "High- versus low-energy extracorporeal shock-wave therapy for myofascial pain syndrome of upper trapezius: A prospective randomized single blinded pilot study",
+        "The effectiveness of radial extracorporeal shock wave therapy (rESWT) in plantar fasciitis: a 12 months randomised controlled trial in a Tunisian rehabilitation department"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/mech-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "54 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Causes & Mechanisms",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Fascia as a Functional System in Health and Disease: From Fundamental Biology to Assessment and Targeted Interventions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Fascia is increasingly recognized as a dynamic functional system that actively senses, transmits, and regulates mechanical, sensory, and metabolic signals."
+    },
+    {
+      "kind": "p",
+      "text": "Huang et al. International Journal of Molecular Sciences"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Nociplastic pain: the prominent role of non-neuronal cells in central and peripheral sensitization",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Emerging evidence now emphasizes the role of complex neuron–non-neuronal cell interactions, highlighting non-neuronal cells (e.g., circulating immune cells and glial cells) in NPP pathogenesis."
+    },
+    {
+      "kind": "p",
+      "text": "Lai et al. Frontiers in Immunology"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Pelvic Floor Myofascial Dysfunction and Lower Urinary Tract Symptoms: A Mechanism-Based Narrative Review and Proposed Neuro-Musculoskeletal Model",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Reviewed evidence supports a pathway in which active myofascial trigger points generate sustained nociceptive afferent inputs that converge with bladder afferents in the sacral spinal cord, potentially facilitating cross- and central sensitization, lowering the threshold for bladder sensation, and altering micturition reflex processing."
+    },
+    {
+      "kind": "p",
+      "text": "Barber & Biancaniello Medicina"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Reframing myofascial pain syndrome: pathological disorder or adaptive protective response?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This narrative review proposes reframing myofascial pain syndrome and the trigger point–taut band complex as an adaptive protective response to mechanical overload rather than a primary muscle disorder. It outlines hypothetical neurobiomechanical mechanisms and a three-stage clinical framework, noting that direct empirical validation of the model is still needed."
+    },
+    {
+      "kind": "p",
+      "text": "Guzzardo & Nakazato-Nakamine Therapeutic Advances in Musculoskeletal Disease"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "The stress-fascia-pain axis in myofascial pain syndrome: a mechanistic integrative review and conceptual synthesis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This mechanistic integrative review of 57 studies proposes the Stress-Fascia-Pain axis to connect trigger-point biochemistry, fascial stiffness, neuroendocrine-autonomic dysregulation, and central pain amplification in persistent myofascial pain syndrome. While local trigger-point chemistry has relatively strong direct human support, sympathetic-fascial remodeling, HPA-axis persistence, and vagal modulation remain hypothesis-generating and largely derived from indirect or temporomandibular pain evidence."
+    },
+    {
+      "kind": "p",
+      "text": "Gür Frontiers in Pain Research"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Microglial Activation in Nociplastic Pain: From Preclinical Models to PET Neuroimaging and Implications for Targeted Therapeutic Strategies",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The present review will provide an overview on the role of neuroinflammation in nociplastic pain, focusing on preclinical evidence of microglia activation and advances in PET neuroimaging."
+    },
+    {
+      "kind": "p",
+      "text": "Coluzzi et al. International Journal of Molecular Sciences"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Nociplastic Pain: A Critical Paradigm for Multidisciplinary Recognition and Management",
+        "Myofascial Trigger Points Then and Now: A Historical and Scientific Perspective",
+        "Fascial Components of the Myofascial Pain Syndrome",
+        "Hyaluronan within fascia in the etiology of myofascial pain",
+        "Myofascial trigger points: spontaneous electrical activity and its consequences for pain induction and propagation",
+        "Uncovering the biochemical milieu of myofascial trigger points using in vivo microdialysis: An application of muscle pain concepts to myofascial pain syndrome",
+        "Central sensitization in tension-type headache—possible pathophysiological mechanisms",
+        "Anatomical Investigation of the Gluteus Medius Muscle Innervation and Its Topographical Correspondence With Myofascial Trigger Points",
+        "Exploring fascia in myofascial pain syndrome: an integrative model of mechanisms",
+        "Anatomical Bases of the Temporal Muscle Trigger Points",
+        "A model for personalized diagnostics for non-specific low back pain: the role of the myofascial unit",
+        "Evidence for an association of serum microanalytes and myofascial pain syndrome",
+        "Trapezius Muscle and the Cutaneous Branches of Spinal Nerves: Sonographic/Anatomic Discussion of Myofascial Pain and Superficial Injections",
+        "Pathophysiological and Therapeutic Roles of Fascial Hyaluronan in Obesity-Related Myofascial Disease",
+        "Scoping review and interpretation of myofascial pain/fibromyalgia syndrome: An attempt to assemble a medical puzzle",
+        "Deep fascia as a potential source of pain: A narrative review",
+        "Fascia Mobility, Proprioception, and Myofascial Pain",
+        "Temporomandibular Myofascial Pain Syndrome—Aetiology and Biopsychosocial Modulation. A Narrative Review",
+        "Serum inflammatory and oxidative stress biomarkers levels are associated with pain intensity, pressure pain threshold and quality of life in myofascial pain syndrome",
+        "Etiology of Myofascial Trigger Points",
+        "Probable Mechanisms of Needling Therapies for Myofascial Pain Control",
+        "Biochemical markers in chronic pain and peripheral nerve entrapment: potential mechanistic links to ultrasound-guided nerve hydrodissection: a structured narrative review"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tpi-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "39 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Trigger Point Injection",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Intraosseous Lidocaine Trigger Point Injection for Vertebrogenic Pain: From Molecular Principles to Clinical Applications: A Narrative Review",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Intraosseous lidocaine trigger point injection (LTPI) has been utilized for an extended period in the management of chronic vertebrogenic pain; yet, its molecular mechanisms and clinical efficacy require critical appraisal."
+    },
+    {
+      "kind": "p",
+      "text": "Al-Zamil et al. Int. J. Mol. Sci."
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Cohort Study"
+    },
+    {
+      "kind": "h",
+      "text": "A machine learning approach to predict treatment response in myofascial pain patients receiving masseter trigger point injections",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Pooling 1,181 patients from six trials of masseter trigger point injections, 43.1% achieved 3-month composite improvement in pain, mouth opening, and quality of life, with Random Forest and XGBoost models reaching external ROC-AUC values of 0.771 and 0.787. Because pooled arms had major baseline imbalances in prior injection history and omitted dosing, psychosocial, and safety data, prospective validation is still needed."
+    },
+    {
+      "kind": "p",
+      "text": "Shabaan et al. BMC Oral Health"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Cohort Study"
+    },
+    {
+      "kind": "h",
+      "text": "Comparison of interfascial plane injection and trigger point injection for upper trapezius myofascial pain syndrome in young women: a prospective cohort study",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In a prospective cohort study of 50 young women with upper trapezius myofascial pain syndrome, three weekly ultrasound-guided interfascial plane injections and trigger point injections of 0.2% ropivacaine produced comparable 12-week improvements in pain, disability, and muscle stiffness. Interfascial plane injection had a lower incidence of minor adverse events (1.3% vs. 10.7%) and higher satisfaction with procedural comfort and pain tolerance."
+    },
+    {
+      "kind": "p",
+      "text": "Jiang et al. Frontiers in Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Dry needling, lidocaine, and mepivacaine for myofascial pain and associated temporomandibular disorder and depressive symptoms: a randomized clinical trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In a 75-patient randomized trial of bilateral masseter and temporalis trigger points, three weekly sessions of mepivacaine, lidocaine, or dry needling all reduced pain, TMD symptoms, and depressive scores at one week. Mepivacaine achieved greater pain reduction than dry needling (5.36 vs 2.10 cm on VAS), while differences between mepivacaine and lidocaine or between groups on mood and TMD scores were not statistically significant."
+    },
+    {
+      "kind": "p",
+      "text": "Münevveroğlu et al. BMC Oral Health"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Short-Term Pain Outcomes of Trigger Point Injection Versus Dry Needling for Acute Myofascial Low Back Pain in the Emergency Department: A Prospective Randomized Comparative Study",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In an open-label randomized trial of 49 analyzed emergency department patients with acute myofascial low back pain, 2% lidocaine trigger point injection reduced pain by 86.85% at 30 minutes versus 32.98% with dry needling and reduced rescue fentanyl use (0% vs 65.2%). Outcomes were measured only through 60 minutes without a saline control arm, leaving post-discharge durability unestablished."
+    },
+    {
+      "kind": "p",
+      "text": "Şengün & Akgöl Gür Med Sci Monit"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Efficacy of ultrasound-guided myofascial hydrodissection technique in myofascial pain syndrome of upper trapezius: a randomized controlled trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Both UMHT and TPI demonstrate comparable efficacy and safety profiles in managing MPS of upper trapezius."
+    },
+    {
+      "kind": "p",
+      "text": "Chen et al. Scientific Reports"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Local Anesthetic Injections for the Short-Term Treatment of Head and Neck Myofascial Pain Syndrome: A Systematic Review with Meta-Analysis",
+        "Treatment of Myofascial Pain Syndrome",
+        "Integrating Ultrasound-Guided Injections and Peripheral Magnetic Stimulation in Chronic Myofascial/Lumbar Pain",
+        "The paravertebral fascial plane block: A novel, ultrasound-guided technique for paraspinal neck and back pain",
+        "Trigger Point Injection for Myofascial Pain Syndrome of the Low Back: A Partially Blinded Three-Arm Randomized Controlled Trial",
+        "Ultrasound-guided 10% dextrose interfascial hydrodissection for patients with myofascial pain syndrome: A retrospective observational study",
+        "Current advances in the treatment of myofascial pain syndrome with trigger point injections: A review",
+        "Effects of platelet-rich plasma injection on electrical activity and biomechanics of the erector spinae muscles in lumbar myofascial pain syndrome",
+        "Effectiveness of ultrasound guided interfascial hydrodissection with the use of saline anesthetic solution for myofascial pain syndrome of the upper trapezius: a single blind randomized controlled trial",
+        "Guidance to trigger point injection for treating myofascial pain syndrome: Intramuscular neural distribution of the quadratus lumborum",
+        "Comparison of the Efficacy of Botulinum Toxin, Local Anesthesia, and Platelet-Rich Plasma Injections in Patients With Myofascial Trigger Points in the Masseter Muscle",
+        "Comparative Effectiveness of Botulinum Toxin Injection for Chronic Shoulder Pain: A Meta-Analysis of Randomized Controlled Trials",
+        "Comparison between Collagen and Lidocaine Intramuscular Injections in Terms of Their Efficiency in Decreasing Myofascial Pain within Masseter Muscles: A Randomized, Single-Blind Controlled Trial",
+        "Botulinum toxin type A for the treatment of head and neck chronic myofascial pain syndrome: A systematic review and meta-analysis",
+        "Treatment of myofascial pain syndrome with lidocaine injection and physical therapy, alone or in combination: a single blind, randomized, controlled clinical trial",
+        "Ultrasound-Guided Myofascial Hydrodissection for Myofascial Pain Syndrome: A Retrospective Study on Pain Relief and Functional Improvement",
+        "An overview of myofascial pain syndrome with a focus on trigger point injection"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/med-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "26 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Medication",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2025 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparative evaluation of the effects of diclofenac sodium and vitamin D supplementation on symptoms in individuals with myofascial pain and vitamin D deficiency: a randomized controlled clinical trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The aim of this study is to comparatively evaluate the effectiveness of nonsteroidal anti-inflammatory drug treatment and vitamin D supplementation on symptoms in individuals with myofascial pain and vitamin D deficiency."
+    },
+    {
+      "kind": "p",
+      "text": "Kahraman & Tunç BMC Oral Health"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Pharmacologic treatment of fibromyalgia: an update",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A 2025 narrative review concluding that current fibromyalgia drugs help only a minority of patients and should be used as part of an individualized, multimodal plan alongside exercise, education, and psychological support."
+    },
+    {
+      "kind": "p",
+      "text": "Li et al. Frontiers in Pharmacology"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Botulinum toxin-A effects on pain, somatosensory and psychosocial features of patients with refractory masticatory myofascial pain: a randomized double-blind clinical trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A single injection session of 80 U of botulinum toxin type A significantly reduced pain intensity, increased pressure pain thresholds, and improved psychosocial features in patients with refractory masticatory myofascial pain compared to placebo."
+    },
+    {
+      "kind": "p",
+      "text": "De la Torre Canales et al. Scientific Reports"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Pharmacological Treatment of Fibromyalgia Syndrome: A Practice-Based Review",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A practice-based narrative review of the drugs used to treat fibromyalgia, concluding that current pharmacological options offer limited benefit and are best applied within a personalized, multidisciplinary approach."
+    },
+    {
+      "kind": "p",
+      "text": "Giorgi et al. Current Pain and Headache Reports"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2020 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment of Localized and Referred Masticatory Myofascial Pain with Botulinum Toxin Injection",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A signiﬁcant reduction in pain and improvement of mandibular movements was found in the BTA group compared to the SS and LD groups. The response lasted until day 180 and was more intense in patients with localized myalgia and focused myofascial pain than in referred remote pain."
+    },
+    {
+      "kind": "p",
+      "text": "Montes-Carmona et al. Toxins"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2020 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Efficacy and Safety of Botulinum Toxin Type A on Persistent Myofascial Pain: A Randomized Clinical Trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "BoNT-A reduced pain intensity (p < 0.0001) and increased pressure pain threshold (p < 0.0001) for up to 24 weeks compared to the placebo. No differences were found between BoNT-A and OA at the last follow-up. A transient decline in masticatory performance (p < 0.05) and muscle contraction (p < 0.0001), and a decrease in muscle thickness (p < 0.05) and coronoid and condylar process bone volume (p < 0.05) were found as dose-related adverse effects of BoNT-A."
+    },
+    {
+      "kind": "p",
+      "text": "Canales et al. Toxins"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Myofascial Pain Disorders: Theory to Therapy",
+        "Effect of Δ9-tetrahydrocannabinol and cannabidiol on myofascial pain modulation in patients with temporomandibular disorder: a prospective crossover study",
+        "Oral Cannabidiol in the Treatment of Myofascial Pain Disorder of the Temporomandibular Region: A Placebo-Controlled Randomized Clinical Trial",
+        "Long-Term Use of Muscle Relaxant Medications for Chronic Pain: A Systematic Review",
+        "Management of Fibromyalgia: An Update",
+        "Cannabinoids versus placebo for pain: A systematic review with meta-analysis and Trial Sequential Analysis",
+        "Does opioid therapy enhance quality of life in patients suffering from chronic non-malignant pain? A systematic review and meta-analysis",
+        "Pregabalin and gabapentin for chronic low back pain without radiculopathy: a systematic review",
+        "Systematic review of guideline-recommended medications prescribed for treatment of low back pain",
+        "Botulinum Toxin for the Treatment of Myofascial Pain Syndromes Involving the Neck and Back: A Review from a Clinical Perspective"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/acu-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "24 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Acupuncture",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2026 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Analgesic Efficacy of Electroacupuncture at Trigger Points in Patients with Chronic Low Back Pain: A Randomized Controlled Trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In this 60-participant randomized controlled trial of chronic non-radiating low back pain, 10 sessions of 100 Hz electroacupuncture at myofascial trigger points outperformed traditional meridian-point electroacupuncture for short-term pain, BPI function, and trigger point reduction. Outcomes were only assessed through week 4 (10 sessions), so long-term durability remains unknown."
+    },
+    {
+      "kind": "p",
+      "text": "Pham Bui et al. Integrative Medicine Research"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Integrated Management of Myofascial Pain Syndrome with Acupuncture, Tuina, and Rehabilitation: A Narrative Review",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This narrative review examines proposed myofascial pain mechanisms and outlines how acupuncture, Tuina manual therapy, and active rehabilitation could be organized by dominant clinical problems. The authors explicitly note that their proposed \"analgesia–release–retraining–maintenance\" framework has not been prospectively validated and its superiority over single or alternative treatments remains unestablished."
+    },
+    {
+      "kind": "p",
+      "text": "Yu et al. Journal of Pain Research"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "Different Acupuncture Treatments for Myofascial Pain Syndrome in Neck or Shoulder: A Network Meta-Analysis Based on Randomized Controlled Trials",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This network meta-analysis of 29 RCTs (2,424 patients) compared 13 acupuncture modalities and combinations against conventional acupuncture for neck or shoulder myofascial pain syndrome. Internal heat acupuncture and moxibustion-based approaches ranked highest on pain reduction and overall efficacy, though CINeMA evidence certainty was low and most trials came from Chinese clinical settings with medium-to-high risk of bias."
+    },
+    {
+      "kind": "p",
+      "text": "Wang et al. Journal of Pain Research"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "Efficacy of Acupuncture in Treating Nape Back Myofascial Pain Syndrome: a Comprehensive Systematic Review and Meta-Analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Meta-analysis of 10 small RCTs of generally low quality: acupuncture improved the clinical response rate, neck function and some range-of-motion measures in nape back myofascial pain syndrome more than control treatments. It reduced pain more than non-drug therapies, with no clear advantage over NSAIDs, and few adverse events were reported."
+    },
+    {
+      "kind": "p",
+      "text": "Zhang et al. Journal of Pain Research"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "Acupuncture therapy on myofascial pain syndrome: a systematic review and meta-analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This meta-analysis of 10 RCTs (852 patients) found that adding acupuncture to standard medications or physical therapies lowered VAS, PRI, and PPI pain scores in neck/shoulder and low back myofascial pain syndrome. Interpretation is tempered by lack of blinding and sham controls, high statistical heterogeneity (95%–99% for pain scores), and non-systematic adverse-event reporting."
+    },
+    {
+      "kind": "p",
+      "text": "Xiong et al. Frontiers in Neurology"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Dry needling, trigger point electroacupuncture and motor point electroacupuncture for the treatment of myofascial pain syndrome involving the trapezius: a randomised clinical trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In this 90-patient randomised clinical trial of upper trapezius myofascial pain syndrome, seven weekly sessions of dry needling, trigger point electroacupuncture, and motor point/spinal accessory nerve electroacupuncture all reduced pain over time. Motor point electroacupuncture averaged 0.98 VAS points lower pain than dry needling (p = 0.012), with no differences in SF-12 quality of life at the end of treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Moro et al. Acupuncture in Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Manual acupuncture for myofascial pain syndrome: a systematic review and meta-analysis",
+        "Clinical application of acupuncture myofascial trigger points in the treatment of postherpetic neuralgia and analysis of influencing factors",
+        "Ultrasound-Guided Stellate Ganglion Block with Cervicotemporal Myofascial Trigger Point Acupuncture for Insomnia with Comorbid Anxiety and Depression: A Retrospective Observational Study"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/guide-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "24 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Guidelines & Best Practice",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2025 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Pain Syndrome: An Update on Clinical Characteristics, Etiopathogenesis, Diagnosis, and Treatment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This comprehensive narrative review synthesizes current evidence on myofascial pain syndrome, finding sufficient support only for local anesthetic injections while highlighting that many common treatments lack adequate evidence."
+    },
+    {
+      "kind": "p",
+      "text": "Steen et al. Muscle & Nerve"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial pain – A major player in musculoskeletal pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Comprehensive review of myofascial pain syndrome, reported in 20-95% of patients seen in general medicine and pain clinics. Emphasizes multimodal treatment approaches and need for early recognition."
+    },
+    {
+      "kind": "p",
+      "text": "Lam et al. Best Practice & Research Clinical Rheumatology"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2020 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment and management of myofascial pain syndrome",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This narrative review examines treatment options for myofascial pain syndrome and suggests that multimodal approaches combining different therapies may be most effective. Despite a reported prevalence of 30-93% among patients presenting to clinics with pain, standardized diagnostic criteria and treatment guidelines are still lacking."
+    },
+    {
+      "kind": "p",
+      "text": "Urits et al. Best Practice & Research Clinical Anaesthesiology"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2019 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Trigger point dry needling for the treatment of myofascial pain syndrome: current perspectives within a pain neuroscience paradigm",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This narrative review proposes integrating trigger point dry needling with pain neuroscience education rather than using it alone. Mostly experimental evidence suggests it may act through peripheral and central nervous system mechanisms; clinical effects are small to moderate and mainly short-term."
+    },
+    {
+      "kind": "p",
+      "text": "Fernández-de-Las-Peñas & Nijs Journal of Pain Research"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2016 Case-Control"
+    },
+    {
+      "kind": "h",
+      "text": "Circulating biomarkers in acute myofascial pain – A case control study",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Blood tests showed higher levels of inflammatory markers and growth factors in 37 patients with acute myofascial pain than in 21 healthy controls. In this case-control study, MPS was associated with signs of systemic inflammation that might one day help diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Grosman-Rimon et al. Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2014 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Pain Syndrome Treatments",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Narrative review of treatments for myofascial pain syndrome, emphasizing multimodal approach with exercise and education as foundational treatments. Provides practical guidance on pharmacotherapy, dry needling, injections, and physical modalities for managing trigger points and associated symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Borg-Stein & Iaccarino Physical Medicine and Rehabilitation Clinics of North America"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A Narrative Review of Effects and Underlying Mechanisms of Needling Therapy for Treating Myofascial Pain and Musculoskeletal Disorders",
+        "Recent clinical practice guidelines for the management of low back pain: a global comparison",
+        "Myofascial Pelvic Pain: Best Orientation and Clinical Practice. Position of the European Association of Urology Guidelines Panel on Chronic Pelvic Pain",
+        "Expert consensus on the diagnosis and treatment of myofascial pain syndrome",
+        "The Immediate Effect of Trigger Point Injection With Local Anesthetic Affects the Subsequent Course of Pain in Myofascial Pain Syndrome in Patients With Incurable Cancer by Setting Expectations as a Mediator",
+        "Myofascial Pain Syndrome: A Concise Update on Clinical, Diagnostic and Integrative and Alternative Therapeutic Perspectives",
+        "Myofascial Pain",
+        "Advances in the diagnosis and management of neck pain",
+        "Dry needling: a literature review with implications for clinical practice guidelines",
+        "Surface electromyography of jaw muscles and kinesiographic recordings: diagnostic accuracy for myofascial pain"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tens-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "23 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "TENS & Electrical Stim.",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2025 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "A Comparison Study Between Electrical Muscle Stimulation and Transcutaneous Electrical Nerve Stimulation on Treatment of Myofascial Pain Syndrome",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "EMS + AS showed significant improvements in PI and PPT (t(40) = −6.01 and t(40) = 5.38, p < 0.001, respectively). Compared to SS + AS and TENS, EMS + AS significantly increased PPT changes (F(2,120) = 13.442, p < 0.001)."
+    },
+    {
+      "kind": "p",
+      "text": "Churproong et al. Artificial Organs"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Neuro desensitization of trigger points using interferential current with different amplitude modulated frequencies: A randomized controlled trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Adding interferential current to manual techniques significantly improved pain, range of motion, function, and sleep quality in subjects with upper trapezius trigger points, with 4 Hz AMF showing superior effects on pain and sleep."
+    },
+    {
+      "kind": "p",
+      "text": "Hussein et al. Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2023 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Effect of Transcutaneous Electrical Nerve Stimulation on Pain-related Quantitative Sensory Tests in Chronic Musculoskeletal Pain and Acute Experimental Pain: Systematic Review and Meta-analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This systematic review of 58 studies found evidence, mostly of moderate quality, that TENS, compared with placebo TENS, reduces primary and secondary hyperalgesia (signs of peripheral and central sensitization) and pain intensity in chronic musculoskeletal pain and experimental pain. High-frequency TENS applied at sensory intensity for >30 minutes appeared most effective in subgroup analyses."
+    },
+    {
+      "kind": "p",
+      "text": "DeJesus et al. The Journal of Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "Comparative Effects of Low-Frequency High-Intensity and High-Frequency Low-Intensity TENS on Neuromuscular Activation in Myofascial Pain Syndrome: A Randomized Controlled Trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In 30 adults with upper trapezius myofascial pain, pain and neck mobility improved significantly after 5 days of low- or high-frequency TENS (no sham group). The deltoid-to-upper trapezius activation ratio rose significantly only within the high-frequency group; the groups were not compared on it."
+    },
+    {
+      "kind": "p",
+      "text": "Bae et al. International Journal of Precision Engineering and Manufacturing"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "Effectiveness of transcutaneous electrical nerve stimulation (TENS) modality for treating myofascial pain syndrome: A systematic review and meta-analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This systematic review and meta-analysis found lower VAS pain scores with TENS than with exercise for myofascial pain syndrome, across trials with high heterogeneity, but no clear benefit of TENS over sham treatment and no clear improvement in pain pressure threshold."
+    },
+    {
+      "kind": "p",
+      "text": "Toopchizadeh et al. J Res Clin Med"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 RCT"
+    },
+    {
+      "kind": "h",
+      "text": "The effects of photobiomodulation and transcutaneous electrical nerve stimulation on chronic neck pain: A double-blind, randomized, sham-controlled trial",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Study of 144 people with chronic neck pain found that combining laser therapy and electrical stimulation reduced movement-related pain more than sham or laser alone, but not clearly more than electrical stimulation alone. No treatment, alone or combined, significantly reduced resting pain (the main outcome) compared to sham."
+    },
+    {
+      "kind": "p",
+      "text": "Rampazo et al. Brazilian Journal of Physical Therapy"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Efficacy and safety of transcutaneous electrical nerve stimulation (TENS) for acute and chronic pain in adults: a systematic review and meta-analysis of 381 studies (the meta-TENS study)",
+        "Efficacy of TENS in Cervical Pain Syndromes: An Umbrella Review of Systematic Reviews",
+        "The efficacy of intramuscular electrical stimulation in the management of patients with myofascial pain syndrome: a systematic review",
+        "The Effect of Electric Stimulation Techniques on Pain and Tenderness at the Myofascial Trigger Point: A Systematic Review",
+        "Meta-analysis of transcutaneous electrical nerve stimulation for relief of spinal pain",
+        "Effect of Deep Intramuscular Stimulation and Transcranial Magnetic Stimulation on Neurophysiological Biomarkers in Chronic Myofascial Pain Syndrome",
+        "Effect of Different Transcutaneous Electrical Stimulation Modalities on Cervical Myofascial Pain Syndrome",
+        "Characterising the Features of 381 Clinical Studies Evaluating Transcutaneous Electrical Nerve Stimulation (TENS) for Pain Relief: A Secondary Analysis of the Meta-TENS Study to Improve Future Research"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/como-800.jpg",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "22 Studies indexed"
+    },
+    {
+      "kind": "h",
+      "text": "Related Conditions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "2025 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "Treatments for enhancing sleep quality in fibromyalgia: a systematic review and meta-analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A meta-analysis of randomized trials in fibromyalgia found that CBT for insomnia moderately improved sleep quality, though in 7 small trials with a high overall risk of bias; most common drugs showed no clear benefit, and pregabalin and sodium oxybate helped modestly but carried risks."
+    },
+    {
+      "kind": "p",
+      "text": "Pathak et al. Rheumatology (Oxford)"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2024 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Relationship Between Sleep Disturbances and Chronic Pain: A Narrative Review",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A narrative review concluding that sleep disturbances and chronic pain share a bidirectional relationship, with current evidence suggesting that poor sleep predicts pain more strongly than pain predicts poor sleep."
+    },
+    {
+      "kind": "p",
+      "text": "Jain et al. Clinics and Practice (Clin Pract)"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2022 Systematic Review"
+    },
+    {
+      "kind": "h",
+      "text": "The effectiveness of non-pharmacological sleep interventions for people with chronic pain: a systematic review and meta-analysis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In 42 randomised trials of people with chronic pain, cognitive behavioural therapy for insomnia improved sleep quality post-treatment, though long-term and pain benefits were limited."
+    },
+    {
+      "kind": "p",
+      "text": "Whale et al. BMC Musculoskeletal Disorders"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Case-Control"
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial pain and dysfunction as predictors of tinnitus in adults: a case-control study",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In an age- and gender-matched case-control study of 240 Colombian adults (80 with tinnitus, 160 controls), tense face-and-neck muscles without teeth clenching, plugged ear canals, loud noise exposure, and depressive symptoms were independently associated with tinnitus. Because exposures were self-reported at one timepoint without clinical exams, the study shows association rather than cause and effect."
+    },
+    {
+      "kind": "p",
+      "text": "Mafla et al. Head & Face Medicine"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2026 Narrative Review"
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial pain in older adults: a geroscience-informed framework integrating precision geriatrics and digital therapeutics",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This narrative review proposes a biopsychosocial framework for myofascial pain in older adults that integrates geroscience mechanisms, precision geriatric assessment, structured deprescribing, and digital therapeutics. While it provides a practical non-pharmacological-first clinical roadmap, the authors emphasize that key proposed components still lack randomized trials specifically in geriatric MPS."
+    },
+    {
+      "kind": "p",
+      "text": "Zhu et al. Frontiers in Aging Neuroscience"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "p",
+      "text": "2025 Meta-analysis"
+    },
+    {
+      "kind": "h",
+      "text": "Effects of Pharmacologic and Nonpharmacologic Interventions for the Management of Sleep Problems in People With Fibromyalgia: Systematic Review and Network Meta-Analysis of Randomized Controlled Trials",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A network meta-analysis of RCTs found that some forms of exercise training may improve sleep quality in people with fibromyalgia, but overall certainty of evidence is low."
+    },
+    {
+      "kind": "p",
+      "text": "Hudson et al. Arthritis Care & Research (Hoboken)"
+    },
+    {
+      "kind": "p",
+      "text": "Relevance: HighDOI"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Relationship of myofascial trigger points with related disability, anxiety, and depression in patients with migraine headaches",
+        "Prevalence and risk factors of vitamin D deficiency among patients with chronic myofascial pain syndrome: a cross-sectional study",
+        "The Case for Comorbid Myofascial Pain—A Qualitative Review",
+        "Evaluation of Orofacial and General Pain Location in Patients With Temporomandibular Joint Disorder—Myofascial Pain With Referral",
+        "Central poststroke pain: somatosensory abnormalities and the presence of associated myofascial pain syndrome",
+        "Prevalence and sensitivity of trigger points in lumbo-pelvic-hip muscles in patients with patellofemoral pain syndrome"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Explore the 3D muscles studied across our research library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Move from peer-reviewed trial findings straight to interactive 3D muscle geometry and clinical profiles."
+    },
+    {
+      "kind": "p",
+      "text": "Head & NeckShoulder & Upper BackLow Back & HipLeg & Foot"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trapezius6 trigger pointsRotate in 3DMuscle guide",
+        "Suboccipital Group3 trigger pointsRotate in 3DMuscle guide",
+        "Masseter3 trigger pointsRotate in 3DMuscle guide"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "BodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "The library in numbers",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "What the studies in this library look like when you count them. Every number was checked against the PubMed abstract or the full text of the paper; what could not be confirmed was left out."
+    },
+    {
+      "kind": "p",
+      "text": "Source. Number of participants in 123 randomized trials in this library.How we checked. Each number was found in the trial’s PubMed abstract, including numbers written as words. Trials whose abstract does not state it were left out."
+    },
+    {
+      "kind": "p",
+      "text": "Source. GRADE ratings in 19 systematic reviews of this library.How we checked. A rating counts only where the paper itself states it. A review can rate several comparisons, and each one counts here."
+    },
+    {
+      "kind": "p",
+      "text": "Source. The last time point reported in 35 trials of this library.How we checked. Every value in these tables was found in the full text of the paper."
+    },
+    {
+      "kind": "p",
+      "text": "Source. Year and design of 547 studies in this library; the 8 published before 2010 are not drawn.How we checked. Years were compared with PubMed for every study that has a PubMed record."
+    },
+    {
+      "kind": "p",
+      "text": "Source. Treatment and design of the studies in this library. A study about two treatments counts in both rows.How we checked. Counted from each study’s record in this library."
+    },
+    {
+      "kind": "p",
+      "text": "Source. Titles and abstracts of 530 studies in this library, on PubMed.How we checked. We searched each abstract for the name of each of the atlas’s muscles; a study counts once per muscle. This shows what authors name, not how often each muscle hurts."
+    },
+    {
+      "kind": "h",
+      "text": "How to read this library",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Relevance scale",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "High4–5 / 5",
+        "Medium3 / 5",
+        "Low1–2 / 5"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How studies are scored",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Strongabove 70.",
+        "Moderate40 to 70.",
+        "Limitedbelow 40."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The score combines three ratings of the study: its design, its sample size and whether the finding has been replicated. It rates one study, not a whole treatment, and guide articles elsewhere on the site do not carry it. The library index is sorted by a separate relevance score (1 to 5): how closely a study bears on myofascial pain."
+    },
+    {
+      "kind": "h",
+      "text": "What we don’t do",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "We do not provide medical advice.",
+        "We do not rank specific clinicians or clinics.",
+        "We do not accept pharmaceutical or device industry funding.",
+        "We do not publish primary research — we synthesize and contextualize the existing literature for patients and clinicians."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Read the State of Myofascial Pain Research 2026 data reportAnnual Evidence Report · 2026",
+        "Controversies in Myofascial PainContrary views and their sources"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/research/"
+}

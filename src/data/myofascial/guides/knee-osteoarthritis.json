@@ -1,0 +1,550 @@
+{
+  "id": "knee-osteoarthritis",
+  "slug": "knee-osteoarthritis",
+  "title": "Knee Osteoarthritis & Knee Myofascial Pain — Differential Diagnosis",
+  "summary": "Differentiating tibiofemoral joint degeneration from quadriceps, hamstring, and gastrocnemius trigger points that mimic and perpetuate knee OA pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Clinical Picture",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Knee osteoarthritis (OA) is a highly prevalent, progressive condition characterized by the degradation of articular cartilage, subchondral bone remodeling, and osteophyte formation. It most commonly affects the medial tibiofemoral compartment due to natural varus alignment tendencies during the gait cycle, though the lateral and patellofemoral compartments are also frequently involved. Clinical guidelines consistently note a significant dissociation between radiographic severity and patient-reported pain intensity. Many patients with severe radiographic changes remain asymptomatic, while others with mild structural changes experience debilitating pain. This discrepancy highlights the complex, multifactorial nature of knee pain, where structural joint damage is only one component of the nociceptive experience."
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome (MPS) frequently coexists with, and is often secondary to, knee osteoarthritis. As joint pain alters gait mechanics and reduces range of motion, the surrounding musculature—particularly the quadriceps, hamstrings, and gastrocnemius—is subjected to abnormal loading patterns. This chronic mechanical stress promotes the development of active trigger points. Notably, trigger points in the vastus medialis can refer pain directly to the anteromedial knee, creating a symptom profile that is virtually indistinguishable from medial compartment OA. Furthermore, chronic nociceptive input from the degenerating joint can lead to central sensitization, which lowers the threshold for trigger point activation and amplifies the overall pain experience."
+    },
+    {
+      "kind": "p",
+      "text": "Radiographic evidence of knee osteoarthritis does not preclude the presence of clinically significant, treatable myofascial pain generators."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating primary articular pain from myofascial pain requires careful clinical examination. Palpation is a critical tool; exquisite tenderness strictly localized to the joint line suggests intra-articular pathology, whereas reproduction of the patient's familiar knee pain upon palpation of the proximal muscle bellies strongly implicates a myofascial source. Diagnostic intra-articular injections (using local anesthetic under fluoroscopic or ultrasound guidance) can be highly informative. If a patient experiences minimal relief following a confirmed intra-articular block, extra-articular pain generators, such as myofascial trigger points or anserine bursitis, must be thoroughly investigated. Treating these muscles can relieve pain, without postponing a knee replacement that is already indicated (2023 ACR/AAHKS guideline [1])."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: When a patient presents with knee pain that seems disproportionate to their radiographic findings, a thorough examination of the vastus medialis and rectus femoris is imperative. Treating active trigger points in these muscles often yields significant pain reduction, even in the presence of established joint degeneration."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DVastus MedialisVastus Medialis 2 trigger points mappedVastus LateralisVastus Lateralis 5 trigger points mappedRectus FemorisRectus Femoris 5 trigger points mappedGastrocnemiusGastrocnemius 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/knee-xrays.avif",
+      "alt": "X-rays of two knees side by side, marked A and B"
+    },
+    {
+      "kind": "p",
+      "text": "X-rays of two knees taken standing. In A, minimal changes, with the space between the bones preserved (grade 1). In B, that space is clearly narrower (grade 3).Kulpinski et al., Front Surg, 2026, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While chronic knee pain is common and typically managed conservatively, certain signs and symptoms indicate potentially severe pathology that requires urgent medical investigation."
+    },
+    {
+      "kind": "p",
+      "text": "Acute Massive EffusionEmergency Severity: 5 of 5Rapid onset of severe swelling in the knee joint, especially without a clear mechanism of injury. This requires evaluation for septic arthritis, crystalline arthropathy (gout/pseudogout), or acute structural failure."
+    },
+    {
+      "kind": "p",
+      "text": "True Mechanical LockingUrgent Severity: 4 of 5Inability to fully extend or flex the knee due to a physical block, rather than pain or stiffness. This suggests a loose body or a bucket-handle meniscal tear requiring orthopedic assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Erythema and Significant WarmthEmergency Severity: 5 of 5A knee that is red, hot to the touch, and swollen, particularly if accompanied by systemic symptoms like fever or chills. This is highly suspicious for joint infection."
+    },
+    {
+      "kind": "p",
+      "text": "Inability to Bear WeightUrgent Severity: 4 of 5Sudden inability to put any weight on the affected leg. While severe OA flares can be painful, complete inability to bear weight warrants imaging to rule out insufficiency fractures."
+    },
+    {
+      "kind": "p",
+      "text": "Unremitting Night PainInvestigate Severity: 3 of 5Severe pain that wakes the patient from sleep and is not relieved by positional changes or standard analgesics. This may indicate severe bone marrow lesions, avascular necrosis, or rarely, malignancy."
+    },
+    {
+      "kind": "p",
+      "text": "Radiographic vs. Symptomatic DiscordanceAcross studies, the proportion of people with radiographic knee OA who also report knee pain ranges widely (roughly 15–80%), so a substantial share of radiographic OA is asymptomatic and a substantial share of knee pain has no matching imaging — underscoring the importance of identifying extra-articular pain generators."
+    },
+    {
+      "kind": "h",
+      "text": "True Knee OA vs Myofascial Mimic",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Knee Osteoarthritis",
+        "Myofascial Pain"
+      ],
+      "rows": [
+        [
+          "Pain location",
+          "Localized to the joint line — most often the medial compartment, sometimes lateral or patellofemoral.",
+          "Referred from the quadriceps, hamstrings, popliteus, or gastrocnemius. Frequently overlies the same joint regions."
+        ],
+        [
+          "Pain behavior",
+          "Load-dependent. Worsens with walking, stairs, and prolonged standing; morning stiffness usually resolves within 30 minutes.",
+          "Reproducible from sustained postures and direct pressure on taut bands. Often persists at rest when joint pain quiets."
+        ],
+        [
+          "Hallmark exam finding",
+          "Tenderness strictly localized to the joint line; crepitus on patellofemoral compression; reduced terminal extension.",
+          "Reproduction of familiar knee pain on palpation of proximal muscle bellies (vastus medialis, popliteus, proximal gastrocnemius)."
+        ],
+        [
+          "Imaging correlation",
+          "Joint-space narrowing, osteophytes, subchondral changes — though radiographic severity correlates poorly with reported pain.",
+          "Imaging is unremarkable for the muscular component. Typically coexists with mild-to-moderate radiographic OA."
+        ],
+        [
+          "Diagnostic reference standard",
+          "Symptom relief from a guided intra-articular anesthetic block.",
+          "Limited or no relief from intra-articular block, with reproduction of pain from muscle palpation."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscular Contributors",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The knee joint relies heavily on dynamic muscular stabilization. Dysfunction in the following muscles frequently contributes to, or mimics, the pain associated with knee osteoarthritis."
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Vastus Medialis",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/vastus-medialis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep, aching pain in the anteromedial knee joint, often extending slightly proximal to the patella."
+    },
+    {
+      "kind": "p",
+      "text": "The vastus medialis is a primary dynamic stabilizer of the patella. Trigger points in this muscle frequently develop secondary to the altered gait mechanics associated with knee osteoarthritis. Clinically, these trigger points refer pain directly to the anteromedial aspect of the knee, closely mimicking the pain profile of medial compartment tibiofemoral osteoarthritis."
+    },
+    {
+      "kind": "h",
+      "text": "Vastus Lateralis",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Pain distributed along the lateral thigh and lateral aspect of the knee joint, occasionally extending to the lateral calf."
+    },
+    {
+      "kind": "p",
+      "text": "As the largest component of the quadriceps, the vastus lateralis is susceptible to overload when patients adopt compensatory movement strategies to offload a painful medial knee compartment. Myofascial pain here can mimic lateral compartment osteoarthritis or iliotibial band syndrome. Palpation often reveals taut bands along the lateral thigh that reproduce lateral knee pain."
+    },
+    {
+      "kind": "h",
+      "text": "Rectus Femoris",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/rectus-femoris.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep anterior knee pain, often described as being \"inside\" or directly beneath the kneecap."
+    },
+    {
+      "kind": "p",
+      "text": "The rectus femoris crosses both the hip and the knee, making it vulnerable to dysfunction from altered biomechanics at either joint. Trigger points in the distal rectus femoris refer pain directly to the patella and deep anterior knee. This referral pattern is frequently misdiagnosed as isolated patellofemoral osteoarthritis or chondromalacia patellae."
+    },
+    {
+      "kind": "h",
+      "text": "Biceps Femoris",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Aching pain in the posterolateral knee, sometimes extending down the proximal lateral fibula."
+    },
+    {
+      "kind": "p",
+      "text": "The lateral hamstring muscle often develops increased resting tone in patients with chronic knee pain as a protective guarding mechanism. Trigger points in the biceps femoris can restrict terminal knee extension, a common finding in advanced knee osteoarthritis. The referred pain typically presents in the posterolateral knee compartment."
+    },
+    {
+      "kind": "h",
+      "text": "Gastrocnemius",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gastrocnemius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Pain localized to the posterior knee crease, occasionally radiating down the posterior calf or up to the distal posterior thigh."
+    },
+    {
+      "kind": "p",
+      "text": "The gastrocnemius crosses the posterior knee joint and helps stabilize the knee during the stance phase of gait. Trigger points in the medial or lateral heads can cause significant posterior knee pain. This presentation is frequently confused with posterior capsular pain from osteoarthritis or a symptomatic popliteal (Baker's) cyst."
+    },
+    {
+      "kind": "h",
+      "text": "Popliteus",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Deep, localized pain in the posterior aspect of the knee joint, particularly during activities requiring knee flexion from a fully extended position."
+    },
+    {
+      "kind": "p",
+      "text": "The popliteus is a small but critical muscle responsible for \"unlocking\" the knee from terminal extension. It is frequently overloaded in the presence of knee joint effusion or instability. Popliteus trigger points produce deep posterior knee pain that is often indistinguishable from intra-articular pathology during initial clinical evaluation."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/knee-ligaments.avif",
+      "alt": "Two chalk drawings show the bones and ligaments of the knee, one from the front and one from behind."
+    },
+    {
+      "kind": "p",
+      "text": "Two chalk drawings show the bones and ligaments of the knee, one from the front and one from behind. The kneecap and its strong tendon stand out in the first.1840–80. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Knee Pain",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Articular DegenerationLoss of cartilage, subchondral bone marrow lesions, and capsular inflammation directly stimulate intra-articular nociceptors.",
+        "Myofascial ReferralActive trigger points in the quadriceps and calf refer pain into the joint space, mimicking structural pathology.",
+        "Central SensitizationChronic peripheral nociception leads to amplified pain signaling in the central nervous system, expanding receptive fields.",
+        "Biomechanical AlterationPain-induced gait changes and muscle guarding increase joint contact pressures, accelerating structural wear and muscular overload."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Common Pain Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points in the lower extremity can project pain directly into the knee joint. Recognizing these patterns is crucial for accurate differential diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Vastus MedialisReferred pain concentrates heavily on the anteromedial joint line, perfectly overlapping with the typical pain distribution of medial compartment knee osteoarthritis.",
+        "Rectus FemorisPain is projected deep into the anterior knee and patella, often exacerbated by descending stairs, mimicking patellofemoral joint degeneration.",
+        "GastrocnemiusReferred pain focuses on the posterior knee crease and proximal calf, frequently mimicking the symptoms of a Baker's cyst or posterior capsular distension.",
+        "Vastus LateralisPain radiates along the lateral joint line and lateral thigh, which can complicate the diagnosis of lateral compartment osteoarthritis or lateral meniscal pathology."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Differentiation",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical differentiation between intra-articular osteoarthritis and extra-articular myofascial pain relies on specific physical examination maneuvers. These assessments help isolate the primary pain generator."
+    },
+    {
+      "kind": "h",
+      "text": "Joint Line Tenderness Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWith the knee flexed to 90 degrees, firmly palpate the medial and lateral joint lines (the space between the femur and tibia). Compare the tenderness here to palpation of the muscle bellies proximal to the knee.Positive SignExquisite tenderness strictly localized to the joint line suggests intra-articular pathology (OA or meniscal), whereas tenderness predominantly in the proximal muscle bellies suggests a myofascial component."
+    },
+    {
+      "kind": "h",
+      "text": "Vastus Medialis Pincer Grasp",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSit with the leg relaxed and slightly extended. Use a pincer grasp (thumb and fingers) to gently squeeze the teardrop-shaped muscle just above and inside the kneecap (vastus medialis).Positive SignReproduction of the patient's familiar medial knee pain during muscle compression strongly suggests active trigger points contributing to the symptom profile."
+    },
+    {
+      "kind": "h",
+      "text": "Patellar Compression Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWith the leg fully extended and relaxed, gently press the kneecap downward against the femur and move it slightly side to side or superiorly/inferiorly.Positive SignCrepitus (grinding) accompanied by deep anterior pain suggests patellofemoral osteoarthritis, though this must be differentiated from rectus femoris referral."
+    },
+    {
+      "kind": "h",
+      "text": "Resisted Knee Extension",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSit on the edge of a chair. Attempt to straighten the knee against manual resistance applied to the lower shin by a clinician or partner.Positive SignPain provoked by resisted muscle contraction (without joint movement) often points toward a musculotendinous or myofascial source rather than purely articular degeneration."
+    },
+    {
+      "kind": "p",
+      "text": "Important:These clinical assessments are intended to guide diagnostic reasoning. A definitive diagnosis often requires a combination of physical examination, imaging correlation, and sometimes diagnostic injections."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Management",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "First-line knee-OA care centers on quadriceps and hip strengthening, weight and activity pacing, and addressing surrounding myofascial guarding that amplifies joint stiffness. In two trials of people with a body mass index of 27 or more and painful knee osteoarthritis, a weekly weight-loss injection still under study, retatrutide, reduced knee pain more than placebo. Serious adverse events were more common with the drug, and its manufacturer funded the trials [2]."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Weight management to reduce joint loading",
+        "Activity modification (e.g., cycling instead of running)",
+        "Application of thermal modalities (ice for acute flares, heat for stiffness)",
+        "Gentle, pain-free range of motion exercises",
+        "Use of shock-absorbing footwear or insoles"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of quadriceps and calf trigger points",
+        "Patellar mobilization to improve tracking and reduce capsular restriction",
+        "Tibiofemoral joint mobilization to modulate pain",
+        "Soft tissue mobilization of the iliotibial band and hamstrings",
+        "Myofascial release techniques for the lower extremity kinetic chain"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Diagnostic intra-articular anesthetic blocks",
+        "Intra-articular corticosteroid injections for acute inflammatory flares",
+        "Hyaluronic acid (viscosupplementation) injections",
+        "Trigger point dry needling for the vastus medialis and lateralis",
+        "Genicular nerve radiofrequency ablation for refractory cases"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Progressive quadriceps strengthening (especially closed-chain)",
+        "Aquatic therapy to allow unloaded joint movement",
+        "Proprioceptive and balance training",
+        "Hamstring and gastrocnemius flexibility protocols",
+        "Gait retraining to optimize lower extremity biomechanics"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolEngage in low-impact aerobic exercise (e.g., cycling, swimming) to nourish cartilage and maintain mobility.Implement a weight management plan; even modest weight loss significantly reduces knee joint loading forces.Perform daily, gentle stretching of the quadriceps, hamstrings, and calf muscles to reduce resting muscle tension.Apply heat to the surrounding musculature to reduce stiffness, or ice to the joint following acute activity-related flares.Avoid prolonged periods of deep knee flexion or repetitive kneeling, which increase patellofemoral compressive forces."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Radiographic severity of knee osteoarthritis often correlates poorly with the patient's actual clinical pain intensity.",
+        "Trigger points in the vastus medialis frequently mimic the exact pain distribution of medial compartment knee osteoarthritis.",
+        "Addressing myofascial pain generators can significantly improve functional outcomes and reduce pain, even when advanced structural osteoarthritis is present.",
+        "Central sensitization plays a major role in chronic knee osteoarthritis, amplifying both articular and myofascial pain signals.",
+        "Diagnostic intra-articular injections can be a valuable tool to differentiate true intra-articular pain from extra-articular myofascial pain.",
+        "Optimal management of chronic knee pain requires a comprehensive approach that addresses both joint degeneration and secondary neuromuscular dysfunction."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Knee Osteoarthritis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises build quadriceps and calf strength around the knee joint, improve articular loading tolerance, and maintain range of motion without high-impact stress. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/calf-raises-e5c2f963399c.jpg",
+      "alt": "Calf raises"
+    },
+    {
+      "kind": "h",
+      "text": "Calf raises",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hamstring-curls-fb6be8c98464.jpg",
+      "alt": "Hamstring curls"
+    },
+    {
+      "kind": "h",
+      "text": "Hamstring curls",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/mini-squats-17954ba24d35.jpg",
+      "alt": "Mini-squats"
+    },
+    {
+      "kind": "h",
+      "text": "Mini-squats",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/seated-knee-extensions-d19d7b355dc3.jpg",
+      "alt": "Seated knee extensions"
+    },
+    {
+      "kind": "h",
+      "text": "Seated knee extensions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/stationary-cycling-c2c2cbb0d75e.jpg",
+      "alt": "Stationary cycling"
+    },
+    {
+      "kind": "h",
+      "text": "Stationary cycling",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Source. Mayoral and colleagues, Evidence-Based Complementary and Alternative Medicine, 2013; 40 participants.How we checked. The eight pain values were found in the full text; the statement about one, three and six months is in the PubMed abstract.Read the study"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoChair squat View steps & dosage",
+        "Play demoSeated knee extensions View steps & dosage",
+        "Play demoStationary cycling View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Effects of dry needling combined with exercise on knee osteoarthritis at 6 month follow up a randomized clinical trialRandomized trial · Scientific Reports",
+        "2025The Role of Myofascial Release Techniques as an Adjunct to Other Therapies in Knee Osteoarthritis: A Systematic ReviewSystematic review · Health Science Reports",
+        "2018Periosteal Electrical Dry Needling as an Adjunct to Exercise and Manual Therapy for Knee Osteoarthritis: A Multicenter Randomized Clinical TrialRandomized trial · Clinical Journal of Pain",
+        "2026The effectiveness of dry needling at myofascial trigger points for knee disorders: A quantitative synthesis of randomized controlled trialsMeta-analysis · PLoS One"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Hannon CP et al. 2023 American College of Rheumatology and American Association of Hip and Knee Surgeons Clinical Practice Guideline for the Optimal Timing of Elective Hip or Knee Arthroplasty for Patients With Symptomatic Moderate-to-Severe Osteoarthritis or Advanced Symptomatic Osteonecrosis With Secondary Arthritis for Whom Nonoperative Therapy Is Ineffective. Arthritis Care Res (Hoboken). 2023.",
+        "2Schnitzer TJ et al. Retatrutide Once Weekly in Adults with Knee Osteoarthritis Pain and Obesity. N Engl J Med. 2026."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/knee-osteoarthritis/"
+}

@@ -1,0 +1,517 @@
+{
+  "id": "shockwave",
+  "slug": "shockwave",
+  "title": "Extracorporeal Shockwave Therapy",
+  "summary": "A non-invasive acoustic pressure-wave treatment used in selected myofascial and soft-tissue pain presentations",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Extracorporeal Shockwave Therapy?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Extracorporeal shockwave therapy delivers acoustic pressure pulses through the skin. Musculoskeletal studies assess whether these exposures improve pain and function in a defined condition."
+    },
+    {
+      "kind": "p",
+      "text": "Evidence includes tendon-related diagnoses such as chronic GTPS and separate myofascial trials involving the upper trapezius, QL or piriformis syndrome. The treatment target and comparison differ across those studies."
+    },
+    {
+      "kind": "p",
+      "text": "Measure whether the treatment improves a specific painful activity, alongside the rehabilitation program."
+    },
+    {
+      "kind": "p",
+      "text": "Focused devices concentrate energy in a selected region; radial pressure waves disperse from the applicator. Anatomy, device characteristics and condition-specific evidence guide the choice."
+    },
+    {
+      "kind": "p",
+      "text": "Key principle: Shockwave selection starts with a diagnosis and a treatment field. Focused and radial devices use different pressure distributions and protocols."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedGastrocnemiusGastrocnemius 1 trigger point mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/shockwave-session.avif",
+      "alt": "Hand holding a shockwave handpiece against a forearm"
+    },
+    {
+      "kind": "p",
+      "text": "Shockwave applied to the forearm. The handpiece is held against the skin over the area being treated.Omodani, Cureus, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications & Side Effects",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "ISMST guidance on treatment fields and contraindications"
+    },
+    {
+      "kind": "h",
+      "text": "When Treatment Must Be Avoided",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Excluded Treatment FieldsCaution Severity: 5 of 5ISMST lists a malignant tumor, fetus, pacemaker or defibrillator within the treatment field as contraindications for radial and low-energy focused treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Additional Restrictions for High-Energy Focused ESWTCaution Severity: 5 of 5For high-energy focused sources, ISMST adds lung tissue, brain/CNS, vertebral bodies, skull bones or ribs in the treatment field, and significant coagulation disorders."
+    },
+    {
+      "kind": "h",
+      "text": "Assessment Before Treatment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Anatomical Field and Device SelectionCaution Severity: 3 of 5Check the entire treatment field and device instructions, including nerves, vessels and implanted devices near the intended target."
+    },
+    {
+      "kind": "p",
+      "text": "Anticoagulant MedicationCaution Severity: 3 of 5Review bleeding history, medication and the intended energy with the treating clinician. Do not stop anticoagulation without its prescriber; significant coagulation disorders preclude high-energy focused treatment."
+    },
+    {
+      "kind": "p",
+      "text": "An Unassessed InjuryCaution Severity: 3 of 5New trauma, marked weakness or suspected tendon rupture calls for diagnosis before a routine pain-treatment course."
+    },
+    {
+      "kind": "p",
+      "text": "A Growing SkeletonCaution Severity: 3 of 5Open growth plates require a specialist assessment and an appropriate pediatric protocol; adult myofascial trials do not establish treatment for children."
+    },
+    {
+      "kind": "p",
+      "text": "Active Infection in the Treatment AreaCaution Severity: 3 of 5Assess and treat acute local infection before applying a routine musculoskeletal shockwave protocol."
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Monitor comfort and the treatment field"
+    },
+    {
+      "kind": "p",
+      "text": "Trials report local pain, redness and bruising. Small efficacy studies do not establish a precise rate of uncommon complications; the device and anatomical field determine the relevant precautions."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Temporary Skin RednessMild local redness is common and usually settles quickly.",
+        "Mild SwellingSome soft-tissue swelling or post-treatment reactivity can occur for a short time afterward.",
+        "Petechiae or Small Surface BruisingSmall pinpoint bruising can happen, especially at higher energies or in sensitive skin.",
+        "Pain During TreatmentDiscomfort during the session is common, which is why energy is usually adjusted to a tolerable level.",
+        "Post-Treatment SorenessLocal soreness may persist into the following days. Review substantial, persistent or worsening pain before continuing treatment."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "3 weekly sessionsStudied in chronic GTPSRamon 2020 tested focused shockwave plus exercise against low-energy sham plus the same exercise program in 103 patients. [3]"
+    },
+    {
+      "kind": "h",
+      "text": "Types of Shockwave Therapy",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Focused ESWT (fESWT)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Electromagnetic, electrohydraulic, or piezoelectric sources"
+    },
+    {
+      "kind": "p",
+      "text": "Energy fieldEnergy concentrated at a selected focal region"
+    },
+    {
+      "kind": "p",
+      "text": "PressureHigher peak pressure than radial systems"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Electromagnetic, electrohydraulic or piezoelectric generation",
+        "The focal region and energy distribution depend on the device and applicator",
+        "Target depth is selected from anatomy and imaging when indicated",
+        "A chronic-GTPS trial treated gluteal tendon insertions with ultrasound localization",
+        "Evidence for a tendon diagnosis does not establish treatment of an isolated muscle point"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Application: An assessed target matched to a focused-device protocol"
+    },
+    {
+      "kind": "h",
+      "text": "Radial Pressure Wave (rPWT / rESWT)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Ballistic applicator driven by compressed air or electromagnetic coils"
+    },
+    {
+      "kind": "p",
+      "text": "Energy fieldMaximum pressure near the applicator; disperses into tissue"
+    },
+    {
+      "kind": "p",
+      "text": "PressureDifferent pressure field and parameter definitions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pressure waves spread from the skin-contact applicator",
+        "Applicator shape and settings influence the exposed region",
+        "Radial studies include upper-trapezius pain and assessed piriformis syndrome",
+        "Radial and focused settings are not interchangeable",
+        "Clinical selection depends on the diagnosis, anatomy and relevant study"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Application: A condition studied with the selected radial protocol"
+    },
+    {
+      "kind": "h",
+      "text": "Proposed Mechanisms",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cell and animal studies describe possible signaling and vascular effects. Myofascial clinical trials primarily assess pain, tenderness and function; they do not establish structural repair as the cause of improvement."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MechanotransductionMechanical pressure can initiate cellular signaling. Experimental evidence describes potential biological responses; clinical benefit must be established for the treated condition.",
+        "Local Pain SensitivityMyofascial trials measure pain and pressure sensitivity after treatment. These outcomes show symptom response, without demonstrating destruction or removal of a trigger point.",
+        "Blood-Vessel Responses in Animal ResearchA rabbit Achilles-insertion study found new blood vessels and angiogenesis-related markers after shockwave exposure. It did not test repair of painful human muscle. [1]",
+        "Nitric Oxide and Vascular SignalingShockwaves increased endothelial nitric-oxide-synthase activity in cultured human vascular cells. This laboratory finding is a proposed mechanism, not a demonstrated explanation for pain relief in patients. [2]",
+        "Pain-Modulation EffectsMechanical stimulation may alter nociceptor activity and pain processing. Current clinical trials do not establish one dominant pathway or show that immediate pain relief predicts lasting benefit.",
+        "Clinical OutcomesMyofascial studies mainly track pain and pressure sensitivity; GTPS trials also assess hip function and daily activity. These endpoints describe what treatment changed.",
+        "Response Over a Treatment CourseTrack the same painful activity over the studied follow-up period. Changes in tenderness alone do not establish recovery of strength or daily function."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What a Treatment Course Should Track",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Clinical TargetName the diagnosis and tissue region before selecting the device.",
+        "Delivered ProtocolRecord device, energy, impulse count, repetition rate and visits.",
+        "Activity ResponseRepeat the same movement or task to assess useful benefit.",
+        "Follow-UpReview pain and function at an agreed interval after the course."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Studied Parameters and Dose Selection",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Energy Flux Density0.20 mJ/mm² in one focused-GTPS trialRamon 2020 used this energy flux density with a Duolith SD1 Ultra focused device; sham received 0.01 mJ/mm². These are study settings for chronic GTPS, not a general muscle dose. [3]",
+        "Pulse Count2,000 impulses per session in that trialThe same GTPS study targeted the gluteal tendon insertion with ultrasound localization. Pulse count needs to be interpreted with the device, energy and treated field.",
+        "Pulse Repetition Rate5 Hz in the focused-GTPS trialFrequency is the number of impulses delivered each second. It is distinct from energy flux density and does not by itself describe treatment intensity.",
+        "Number of Sessions3 weekly visits in the focused-GTPS trialThe piriformis comparison also used three weekly visits, with a radial device; the 2025 upper-trapezius trial used four sessions. These are separate condition-specific courses.",
+        "Session IntervalDetermined by the studied protocolDocument spacing with the device and treatment target. The cited trials do not establish one optimal interval for all myofascial presentations.",
+        "Session DurationApplication time follows pulse count and rateAssessment and setup add to exposure time. A longer appointment does not necessarily mean a larger delivered dose.",
+        "AnesthesiaNo local anesthesia in the focused-GTPS trialAnesthesia use depends on the indication and protocol. Tolerance is monitored throughout; treatment settings are adjusted within the selected protocol."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Condition-specific trials"
+    },
+    {
+      "kind": "p",
+      "text": "Population, device and follow-up vary"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hong et al. (2017) — quadratus lumborum [4]A retrospective comparison of 30 patients found greater pain improvement with ESWT than trigger-point injection, with no clear disability difference. Nonrandom allocation limits the conclusion.",
+        "Eftekharsadat et al. (2020) — QL [5]A 54-person trial compared radial ESWT with corticosteroid/lidocaine injection. Injection favored early pain and disability at two weeks; ESWT favored disability and quality of life at four weeks. The short comparison had no sham, and inconsistent schedule descriptions prevent extracting a reliable treatment course.",
+        "Şenlikci et al. (2025) — upper trapezius [6]A 57-person radial/focused/sham trial used four sessions and assessed outcomes through six months. Authors report greater pain improvement with both devices; small groups, unequal symptom duration and inconsistent abstract VAS wording limit certainty. General-function scores did not differ between groups.",
+        "Dede et al. (2026) — piriformis syndrome [7]48 randomized, 44 completed; three weekly ultrasound-assisted radial ESWT or ultrasound-guided DN sessions, with stretching in both arms. Pain, disability and lower-limb function improved at 1 and 3 months without a clear between-group difference. There was no sham or equivalence design.",
+        "Ramon et al. (2020) — chronic GTPS [3]103 patients received three weekly focused ESWT or low-energy sham sessions with the same exercises. At 2 months pain averaged 2.0 versus 4.7/10, from 6.3 in both arms; functional benefit generally persisted through six months. This concerns lateral-hip tendon/GTPS care, not isolated gluteal muscle points.",
+        "Song et al. (2024) — TMD [8]26 patients received three sessions of shockwave or sham added to routine treatment. Pain and opening favored active treatment after two weeks, with reassessment four weeks later. This preliminary study does not establish durable masseter/temporalis-specific efficacy or a standard device protocol."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain ReductionPain results differ across diagnoses and comparison groups",
+        "Pressure Pain ThresholdA pressure-sensitivity change is distinct from recovery of function",
+        "Range of MotionTrack the movement that was limited before treatment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Treatment Session",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Assessment and Target SelectionIdentify the diagnosis and a painful activity to follow. Examine the target region and nearby structures before choosing the device and treatment field.",
+        "2Application of Coupling GelGel is applied so the acoustic energy transmits effectively from the applicator to the skin and underlying tissues.",
+        "3Applicator PositioningPosition the applicator for the diagnosed tissue target. Use anatomical landmarks and imaging when the selected protocol requires localization.",
+        "4Protocol and ToleranceSet the device, energy, impulse count and repetition rate for the selected protocol. Monitor comfort and stop or adjust the application if it becomes intolerable.",
+        "5Feedback-Guided TreatmentAsk about the sensation during treatment while maintaining the planned anatomical field. Pain reproduction alone is not a reason to move onto a nerve, vessel or other excluded structure.",
+        "6Movement and ExerciseContinue the exercise or loading plan selected for the diagnosis. The GTPS trial combined treatment with the same daily exercise program in both groups.",
+        "7Activity GuidanceAgree on activity advice for the treated condition and any post-treatment soreness. Review persistent worsening before the next session."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When Shockwave May Be Considered",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Assessed Myofascial PainConsider a procedure when the painful region and activity limitation match a studied myofascial presentation, such as upper-trapezius pain. Palpable tenderness alone does not identify the diagnosis.",
+        "Needle-Avoidant PatientsA patient who prefers to avoid needling may discuss shockwave when it has evidence for the assessed condition. The piriformis comparison found no clear difference between the two procedures at one and three months.",
+        "Assessed Upper-Trapezius Myofascial PainThe radial/focused/sham trial studied upper-trapezius myofascial pain. Pain findings were favorable, while general-function scores did not differ between groups.",
+        "Persistent Gluteal Tendon Pain / GTPSFocused shockwave can be considered for diagnosed persistent lateral-hip tendon pain alongside loading care. GTPS trials do not establish the same benefit for isolated medius or minimus muscle tenderness.",
+        "Mixed Myofascial + Tendinopathy PresentationsWhen tendon pain and muscle tenderness coexist, identify the intended target. Evidence differs by condition: the 2025 JOSPT rotator-cuff guideline (Desmeules et al. [9]) supports considering ESWT for calcific tendinopathy but not for noncalcific cuff tendinopathy.",
+        "A Defined Rehabilitation GoalAgree on an activity to review, such as side-lying comfort or walking in GTPS. Keep the loading program appropriate to the diagnosis throughout the course."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "103 patientsChronic-GTPS sham-controlled trialAt two months, pain averaged 2.0/10 with focused shockwave plus exercise versus 4.7/10 with sham plus exercise, from 6.3/10 in both groups. [3]"
+    },
+    {
+      "kind": "h",
+      "text": "ESWT vs Other Treatments",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Comparison",
+        "Practical Difference",
+        "Clinical Interpretation"
+      ],
+      "rows": [
+        [
+          "vs Dry Needling",
+          "Shockwave is non-invasive and avoids skin penetration",
+          "Neither procedure has a universal advantage; compare trials for the same diagnosis"
+        ],
+        [
+          "vs Therapeutic Ultrasound",
+          "Shockwave delivers discrete pressure pulses; therapeutic ultrasound delivers a different acoustic exposure",
+          "Benefit cannot be ranked from the strength of the mechanical stimulus"
+        ],
+        [
+          "vs TENS",
+          "Shockwave uses acoustic pulses; TENS applies electrical stimulation through skin electrodes",
+          "Different mechanisms do not establish longer-lasting benefit from shockwave"
+        ],
+        [
+          "vs Manual Therapy",
+          "An applicator delivers a defined pulse protocol; manual care uses clinician-applied contact",
+          "Their relative value depends on the diagnosis, comparator and patient preference"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: In the chronic-GTPS trial, both groups performed the same exercises. The comparison estimates the added effect of focused shockwave within that program."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment and Reassessment",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "3 weeklyTreatment SessionsThree weekly focused sessions were tested for chronic GTPS; other conditions used different courses.",
+        "ActivityBetween SessionsContinue the agreed activity plan and record soreness, pain during a chosen task and useful change between visits.",
+        "2–6 monthsFollow-Up AssessmentThe GTPS trial assessed pain at two months and followed participants through six months. Review pain during the same chosen activity at each follow-up."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Shockwave is an option for specific assessed conditions, including chronic GTPS and selected myofascial presentations.",
+        "Focused and radial devices have different pressure fields; their settings and indications should be matched to the evidence.",
+        "Three weekly focused sessions plus exercise improved chronic-GTPS outcomes in a sham-controlled trial.",
+        "Upper-trapezius, QL, piriformis and jaw studies have different comparisons and follow-up periods.",
+        "Use pain during a chosen activity and daily function to decide whether further treatment is useful.",
+        "High-energy focused treatment has specific anatomical and bleeding-related contraindications."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Neither passive option beat the other, and improvements held at 4-week follow-up. Choice can rest on patient comfort, access, and integration with neck rehabilitation.Randomized clinical trialSource: Xia C, Zhao Y, Lin L et al. · Turkish Journal of Physical Medicine and Rehabilitation (2025) · 42 adultsRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "How biophysical modalities modulate tissue stiffness & pain",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Energy deliveryMechanical or photonic energy reaches the taut muscle zoneAcoustic pressure waves, laser photons, or thermal gradients transfer calibrated energy into target myofascial tissue.Dosimetry—energy flux, wavelength, and session interval—directly shapes clinical response.",
+        "2Microvascular shiftLocal blood flow and metabolic clearance increaseProposed microvascular effects include improved local perfusion and reduced nociceptor irritability in sensitized muscle regions.Patients often notice reduced morning stiffness before peak pain scores drop.",
+        "3NeuromodulationPeripheral nociceptor excitability declinesBiophysical stimulation dampens C-fiber firing and raises pressure pain thresholds in sensitized trigger points.Short-term analgesia is best used as a window for active movement.",
+        "4Load consolidationPairing with progressive exercise sustains functional gainsRandomized trials consistently show stronger medium-term durability when modalities complement graded strengthening.Passive modalities rarely resolve perpetuating weakness on their own."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 7 recent full-text peer-reviewed studies (43 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care10 / 43",
+        "Similar to comparator (no clear difference)27 / 43",
+        "Favors the comparator or unclear6 / 43"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Medicine (2018)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies1 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Medicine (2018)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoIsometric side-lying hip abduction View steps & dosage",
+        "Play demoClamshells View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoBand external rotation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "7 recent full-text studies · 43 comparisons (10 favored active care · 27 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–3 months · 1–4 weeks · Immediate · 6+ months"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2018High- versus low-energy extracorporeal shock-wave therapy for myofascial pain syndrome of upper trapezius: A prospective randomized single blinded pilot studyClinical study · Medicine",
+        "2022Efficacy of extracorporeal shock waves in the treatment of myofascial pain syndrome: a systematic review and meta-analysis of controlled clinical studiesMeta-analysis · Annals of Translational Medicine",
+        "2023Comparison of the effectiveness of instrument-assisted soft tissue mobilization and extracorporeal shock wave therapy in myofascial pain syndromeRandomized trial · Turkish Journal of Medical Sciences",
+        "2020Efficacy of Extracorporeal Shock Wave Therapy on pain, function in Myofascial Pain Syndrome of the Trapezius: a systematic review and meta-analysisMeta-analysis · Archives of Physical Medicine and Rehabilitation"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Wang CJ et al. Shock wave therapy induces neovascularization at the tendon-bone junction. A study in rabbits. J Orthop Res. 2003.",
+        "2Mariotto S et al. Extracorporeal shock waves: from lithotripsy to anti-inflammatory action by NO production. Nitric Oxide. 2005.",
+        "3Ramon S et al. Focused Shockwave Treatment for Greater Trochanteric Pain Syndrome: A Multicenter, Randomized, Controlled Clinical Trial. J Bone Joint Surg Am. 2020.",
+        "4Hong JO et al. Extracorporeal Shock Wave Therapy Versus Trigger Point Injection in the Treatment of Myofascial Pain Syndrome in the Quadratus Lumborum. Ann Rehabil Med. 2017.",
+        "5Eftekharsadat B et al. Comparison of efficacy of corticosteroid injection versus extracorporeal shock wave therapy on inferior trigger points in the quadratus lumborum muscle: a randomized clinical trial. BMC Musculoskelet Disord. 2020.",
+        "6Şenlikci HB et al. Comparison of the efficacy of radial and focused extracorporeal shock-wave therapy (ESWT) in myofascial pain syndrome: a randomized, sham-controlled study. Lasers Med Sci. 2025.",
+        "7Dede BT et al. Extracorporeal shock wave therapy versus dry needling for piriformis syndrome: A randomized clinical trial. Turk J Phys Med Rehabil. 2026.",
+        "8Song Y et al. The application of extracorporeal shock wave therapy in the treatment of temporomandibular joint disorders in a preliminary, small sample study. J Oral Rehabil. 2024.",
+        "9Desmeules F et al. Rotator Cuff Tendinopathy Diagnosis, Nonsurgical Medical Care, and Rehabilitation: A Clinical Practice Guideline. J Orthop Sports Phys Ther. 2025."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/shockwave/"
+}

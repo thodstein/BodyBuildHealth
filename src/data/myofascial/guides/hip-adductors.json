@@ -1,0 +1,329 @@
+{
+  "id": "hip-adductors",
+  "slug": "hip-adductors",
+  "title": "Hip adductors: inner-thigh and groin pain",
+  "summary": "Adductor longus, brevis and magnus, gracilis and pectineus — with a clinical approach to squeezing, side-stepping and groin symptoms.",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/body-hip-adductors-desktop-720-2917457e8fd8.png",
+      "alt": "Hip Adductors"
+    },
+    {
+      "kind": "h",
+      "text": "Hip adductors: inner-thigh and groin pain",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "Adductor longus, brevis and magnus, gracilis and pectineus — with a clinical approach to squeezing, side-stepping and groin symptoms."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/carlos.jpg",
+      "alt": "Dr. Carlos Roberto Babá"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Carlos Roberto BabáMD · Orthopedics & Medical Acupuncture"
+    },
+    {
+      "kind": "p",
+      "text": "CRM-SP 47.825 · RQE 12.910 / 19.925Updated Nov 28, 2026Editorial standards"
+    },
+    {
+      "kind": "p",
+      "text": "When to seek assessment"
+    },
+    {
+      "kind": "h",
+      "text": "At a glance",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A painful squeeze does not isolate an individual adductor.",
+        "Adductor-related groin pain is a clinical category; hip, inguinal, pubic and other causes can coexist.",
+        "Acute injury, persistent athletic groin pain and pelvic or abdominal symptoms need different assessment pathways."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to seek assessment",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Prompt medical assessment: inability to bear weight, a major acute injury or progressively worsening unexplained groin pain.",
+        "Urgent assessment: sudden severe testicular or abdominal pain, a painful groin lump, fever or systemic illness."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy and image context",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The adductors occupy the medial thigh and contribute to bringing the leg toward the midline. Longus runs from the pubis to the femur; brevis lies deeper, while magnus forms a broad deeper layer with an extension role in its hamstring portion. Gracilis crosses the knee and pectineus lies more proximally. The groin also contains important vessels, nerves and non-muscular structures. [1][2]"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/adductor-longus-front-94f949b99bbc.jpg",
+      "alt": "Hip Adductors: 3D model seen from the front."
+    },
+    {
+      "kind": "p",
+      "text": "3D modelBodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 InternationalModel simplified and recoloured."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gracilis.webp",
+      "alt": "Gracilis — Anatomy"
+    },
+    {
+      "kind": "p",
+      "text": "Gracilis — AnatomyBodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Smooth matte studio material restyled from open-license 3D anatomy"
+    },
+    {
+      "kind": "h",
+      "text": "Gracilis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "MusclesGracilisAdductor LongusAdductor BrevisAdductor MagnusPectineus"
+    },
+    {
+      "kind": "p",
+      "text": "Read more — Gracilis"
+    },
+    {
+      "kind": "p",
+      "text": "Atlas"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/adductors-anatomy-poster.jpg",
+      "alt": "Poster “ADDUCTORS”: 3D anatomy with the muscles in colour and their names: pectineus, adductor longus, gracilis, adductor brevis, adductor magnus."
+    },
+    {
+      "kind": "h",
+      "text": "Adductor Muscles Anatomy: Inner Thigh Muscles with Names",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The muscles of the inner thigh pull the legs together and steady the pelvis."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "PectineusSee pectineus",
+        "Adductor longusSee adductor longus",
+        "GracilisSee gracilis",
+        "Adductor brevisSee adductor brevis",
+        "Adductor magnusSee adductor magnus"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/inner-thigh-1746.avif",
+      "alt": "Twelve drawings place single thigh muscles on the outline of the bones."
+    },
+    {
+      "kind": "p",
+      "text": "Twelve drawings place single thigh muscles on the outline of the bones. The first four show the adductor longus and the adductor brevis, on the inner side of the thigh.Jan Wandelaar, 1746. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/legs-wide-1593.avif",
+      "alt": "A man sits on the floor with his legs spread wide and a hand on each foot."
+    },
+    {
+      "kind": "p",
+      "text": "A man sits on the floor with his legs spread wide and a hand on each foot. This old Chinese exercise stretches the inner thighs, where the adductors are.1593. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/jockey-1887.avif",
+      "alt": "A jockey rides a walking horse, photographed step by step from the side and from the front."
+    },
+    {
+      "kind": "p",
+      "text": "A jockey rides a walking horse, photographed step by step from the side and from the front. The adductors help the thighs hold on to the saddle.Eadweard Muybridge, 1887. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/blue-horse.avif",
+      "alt": "A prince sits firmly on a rearing blue horse while a servant waves a fly-whisk behind him."
+    },
+    {
+      "kind": "p",
+      "text": "A prince sits firmly on a rearing blue horse while a servant waves a fly-whisk behind him. The inner thighs help a rider stay in the saddle.Cleveland Museum of Art"
+    },
+    {
+      "kind": "h",
+      "text": "What the examination can tell you",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These are clinician-led observations. The interpretation and its limits belong together."
+    },
+    {
+      "kind": "h",
+      "text": "History and a consented regional examination",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "AssessmentClarify whether pain began with a kick, change of direction or a gradual training increase. Ask about hip catching, coughing, abdominal or pelvic symptoms. Explain the examination, use appropriate draping and obtain consent before groin palpation."
+    },
+    {
+      "kind": "p",
+      "text": "What it addsThe history determines which regions need assessment and prevents a muscle-only explanation."
+    },
+    {
+      "kind": "p",
+      "text": "LimitTenderness near the pubis does not exclude hernia, bone, hip or organ-related disease. [2]"
+    },
+    {
+      "kind": "h",
+      "text": "Tenderness plus resisted adduction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "AssessmentA clinician compares familiar adductor-region tenderness with pain during a graded leg-squeeze or resisted adduction effort. Record the precise symptom location, not just whether the test hurts."
+    },
+    {
+      "kind": "p",
+      "text": "What it addsTogether, these findings can fit the Doha adductor-related category in an athlete."
+    },
+    {
+      "kind": "p",
+      "text": "LimitThe category does not identify one muscle, prove a trigger point or exclude another coexisting groin-pain category. [2]"
+    },
+    {
+      "kind": "h",
+      "text": "Function and adjacent regions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "AssessmentAssess a tolerated side step and hip movement; compare force when an acute major injury is not suspected. Include the hip, inguinal or pubic examination when the history warrants it."
+    },
+    {
+      "kind": "p",
+      "text": "What it addsThe combined findings help choose the loading task and determine whether referral is needed."
+    },
+    {
+      "kind": "p",
+      "text": "LimitA squeeze performed at one angle is not a complete groin assessment. [2][3]"
+    },
+    {
+      "kind": "h",
+      "text": "Other causes to consider",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Acute adductor injury",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A sudden kicking or cutting injury, focal pain, bruising and reduced force."
+    },
+    {
+      "kind": "p",
+      "text": "Next step: Assess severity before aggressive stretching, maximal testing or return to sport. [2]"
+    },
+    {
+      "kind": "h",
+      "text": "Other athletic groin-pain categories",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Inguinal symptoms with coughing or abdominal effort, pubic tenderness, hip-related restriction or iliopsoas-region findings."
+    },
+    {
+      "kind": "p",
+      "text": "Next step: Use the relevant examination; more than one clinical category may be present. [2]"
+    },
+    {
+      "kind": "h",
+      "text": "Bone, abdominal, pelvic or urological cause",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Severe weight-bearing pain, a groin lump, systemic symptoms or symptoms unrelated to muscular loading."
+    },
+    {
+      "kind": "p",
+      "text": "Next step: Arrange medical assessment rather than using a trigger-point map to explain the complaint. [2]"
+    },
+    {
+      "kind": "h",
+      "text": "A practical management pathway",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Reduce the provoking demand temporarilyAdjust hard cutting, wide lunges or forceful kicks while keeping a tolerable amount of ordinary activity. Strong end-range stretching is not required to begin recovery.Progression: Restore easy movement before repeatedly testing the most provocative sporting action. [3]",
+        "2Build adduction strength and coordinationFor an assessed loading problem, a gentle supported squeeze or short-lever adduction task can be a practical starting point. Progress resistance and coordination as tolerated.Progression: Long-lever and Copenhagen variations belong later when the person has sufficient capacity; no single starting dose suits every injury. [3]Adaptable exercise examplesIsometric adductor squeezeBrowse matching exercises",
+        "3Return to the direction and speed requiredConnect strength work to side steps, controlled direction changes and eventually sport-specific speed. A field athlete and someone limited by walking need different progressions.Progression: Track familiar pain and function after each increase. Persistent symptoms require reassessment of the diagnosis and load plan. [3][2]"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to track",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Compare the same adduction task and pain location.",
+        "Record side-step or cutting exposure separately from stretching range.",
+        "Revisit hip, inguinal and other symptoms when the pattern changes."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Evidence and limits",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The exercise trial supports active rehabilitation in a selected group with long-standing athletic adductor-related pain. It does not establish that a tender adductor causes pelvic-organ symptoms or that treating one point resolves every groin complaint."
+    },
+    {
+      "kind": "h",
+      "text": "Sources",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "University of Washington Muscle Atlas: Adductor LongusUniversity anatomical reference. Used for muscle attachments and actions, not to validate trigger-point locations or treatment efficacy. No source illustration is reproduced here.",
+        "Weir et al. Doha Agreement on Terminology and Definitions in Groin Pain in Athletes (2015)Clinical consensus. Clinical categories can coexist. Adductor-related groin pain requires adductor tenderness and familiar pain on resisted adduction; it is not a trigger-point diagnosis.",
+        "Hölmich et al. Active Physical Training for Long-standing Adductor-related Groin Pain (1999)Randomized trial. Active strength and coordination training outperformed the comparison physiotherapy program in 68 athletes. Findings concern a selected athletic groin-pain population, not individual tender points."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/hip-adductors/"
+}

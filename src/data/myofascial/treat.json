@@ -1,0 +1,743 @@
+{
+  "pages": [
+    {
+      "id": "exercise-traffic-light",
+      "slug": "exercise-traffic-light",
+      "title": "Exercise traffic light",
+      "summary": "Exercising with pain today? Five questions give green, yellow or red and how much of your plan to do, with a 24 to 72 hour flare plan.",
+      "blocks": [
+        {
+          "kind": "img",
+          "src": "/myofascial/figures/object-wobble-board-desktop-720-5eb56a3d3bcc.png",
+          "alt": ""
+        },
+        {
+          "kind": "h",
+          "text": "Exercise traffic light",
+          "level": 1
+        },
+        {
+          "kind": "p",
+          "text": "Five questions about your day show how much of your workout to do today, with a plan for a flare."
+        },
+        {
+          "kind": "h",
+          "text": "Before the dose, any new symptom?",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "If one of these has just appeared or is getting worse, exercise waits."
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Chest pain, shortness of breath or fainting",
+            "New weakness, trouble speaking or a sudden change in vision",
+            "Numbness around the genitals or anus, or loss of bladder or bowel control",
+            "Fever, a hot swollen joint, or a fall or hard blow",
+            "Pain very different from the one you know"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "I have noneYes, I have one of these"
+        },
+        {
+          "kind": "p",
+          "text": "See all warning signs"
+        },
+        {
+          "kind": "p",
+          "text": "Today is not a day to prove your strength. It is a day to choose a dose you can repeat. Compare your answers with your own normal, not with anyone else's."
+        },
+        {
+          "kind": "p",
+          "text": "Pain right now, compared with your usual painMuch lessThe same or a little lessMoreMuch more"
+        },
+        {
+          "kind": "p",
+          "text": "Last night's sleepAs usual, or betterWorseMuch worse"
+        },
+        {
+          "kind": "p",
+          "text": "Today's energyGood or fairLowExhausted"
+        },
+        {
+          "kind": "p",
+          "text": "The day's tasksI do them as usualI do them with difficultyI can hardly do them"
+        },
+        {
+          "kind": "p",
+          "text": "The day after your last workoutI was back to normalI was a little worseI was much worse"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Green. Keep the same doseYour body is close to normal. Do what is in your plan and finish feeling that you could repeat it tomorrow.",
+            "Yellow. Reduce and splitToday is already a hard day. A smaller dose still counts, and doing it this way today is what lets you repeat it tomorrow.",
+            "Red. Recover by movingThis looks like a flare day. The hard workout can wait, but staying in bed all day usually stiffens you more. Light movement, in short pieces, already helps."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "The percentages are a rule of thumb, not a test. If you get much worse, and only the next day, after small efforts, do not increase your load by this page: agree on the pace with your doctor."
+        },
+        {
+          "kind": "h",
+          "text": "During exercise",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Go onThe discomfort is the usual one, stays steady and the movement is well done."
+        },
+        {
+          "kind": "p",
+          "text": "AdaptPain rises or the movement loses its form. Take off load, shorten the movement, take a break."
+        },
+        {
+          "kind": "p",
+          "text": "StopChest pain, shortness of breath, dizziness, new sharp pain, or shock-like pain with weakness: any one of these."
+        },
+        {
+          "kind": "h",
+          "text": "The next day decides",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Just one question: are you back to your normal?"
+        },
+        {
+          "kind": "p",
+          "text": "I am backThe dose was right. Repeat it."
+        },
+        {
+          "kind": "p",
+          "text": "Still worse, but improvingRepeat the same or take a little off. Today is not a day to increase."
+        },
+        {
+          "kind": "p",
+          "text": "Much worseCut the next dose by a third or a half. If this happens two or three times, the plan needs to be reviewed."
+        },
+        {
+          "kind": "h",
+          "text": "Flare plan, from 24 to 72 hours",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "A flare is your usual pain with the volume up. It is frightening, but it does not prove a new injury."
+        },
+        {
+          "kind": "steps",
+          "items": [
+            "First hourCancel today's hard workout, not the whole day.Find a comfortable position and breathe slowly. Use heat if it usually helps.Do not press hard on the spot to release it all at once. No new medicine without advice.",
+            "Up to 24 hoursGet up and walk a little, several times. Stay at 10% to 30% of what you usually do.Split your tasks and stop before it gets worse.Check how you are once a day, not every hour.",
+            "24 to 48 hoursSteady or better? Go back to 30% to 50% of your usual, in blocks.If it gets worse and does not settle within a day, go down one step. Going down a step is part of it.",
+            "48 to 72 hoursGo up one step at a time, only when the day after is like your usual one.A great day along the way does not let you skip a step."
+          ]
+        },
+        {
+          "kind": "h",
+          "text": "The way back, step by step",
+          "level": 3
+        },
+        {
+          "kind": "p",
+          "text": "Part of your usual plan at each step."
+        },
+        {
+          "kind": "steps",
+          "items": [
+            "25%",
+            "50%",
+            "70%",
+            "90%",
+            "100%"
+          ]
+        },
+        {
+          "kind": "h",
+          "text": "Past 72 hours and nothing has changed?",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Book a reassessment. Do the same if flares are becoming more frequent or longer. Bring what you did each day and what helped."
+        },
+        {
+          "kind": "p",
+          "text": "What to do in a pain flareExercise guideTrack your pain"
+        }
+      ],
+      "sourceUrl": "https://myofascialpain.com/en/treat/exercise-traffic-light/"
+    },
+    {
+      "id": "index",
+      "slug": "index",
+      "title": "Find the Right Treatment",
+      "summary": "Treatment library for myofascial pain — manual therapy, medications, injections, exercises, and self-care.",
+      "blocks": [
+        {
+          "kind": "h",
+          "text": "Find the Right Treatment",
+          "level": 1
+        },
+        {
+          "kind": "p",
+          "text": "Therapies, medications and self-care for myofascial pain and trigger-point syndromes, with what the evidence does and does not show."
+        },
+        {
+          "kind": "p",
+          "text": "Treatment pathways6"
+        },
+        {
+          "kind": "p",
+          "text": "Therapeutic exercises258"
+        },
+        {
+          "kind": "p",
+          "text": "Articles246"
+        },
+        {
+          "kind": "p",
+          "text": "Build a Treatment PlanOpen 3D"
+        },
+        {
+          "kind": "h",
+          "text": "Build a Treatment Plan",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Answer a short set of questions and receive a personalized, evidence-based protocol."
+        },
+        {
+          "kind": "p",
+          "text": "Explore"
+        },
+        {
+          "kind": "h",
+          "text": "Start with active care before escalating",
+          "level": 2
+        },
+        {
+          "kind": "steps",
+          "items": [
+            "1Self-care & load pacing First lineHeat, sleep, ergonomics, and gentle release to calm active flares.",
+            "2Graded exercise (231 clips) Core rehabMobility and progressive strengthening for lasting myofascial resilience.",
+            "3Manual & physical therapy Hands-onTrigger-point release, dry needling, laser, and shockwave options.",
+            "4Medications & injections RefractoryTargeted pharmacology or image-guided injections when conservative care plateaus."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Read the 2026 evidence synthesis (547 studies)"
+        },
+        {
+          "kind": "p",
+          "text": "Evidence context · Active foundation first Graded active exercise, load management, sleep, and pain neuroscience education drive durable improvement, while manual, needle, and device options serve as optional short-term symptom modulators. Contextual responses and sham-controlled evidence matter when weighing any passive care.Controversies in Myofascial Pain"
+        },
+        {
+          "kind": "h",
+          "text": "Understand your pain, step by step",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Knowing what pain means makes it easier to move again. In studies, pain education works better together with exercise than on its own."
+        },
+        {
+          "kind": "steps",
+          "items": [
+            "1New pain protects youAfter a strain or a sprain, pain warns you and usually eases as the tissue recovers.",
+            "2It can be felt away from its sourceA tender point in the neck can be felt as a headache. The place that hurts is a clue, not always the origin.",
+            "3When it lasts, the alarm becomes more sensitiveSmaller loads set it off. The pain is real, but it no longer measures damage well.",
+            "4Stress and poor sleep turn it upThey tighten muscles and make pain easier to feel. They are also among the things that can change.",
+            "5Moving again, little by littleFear of moving tends to keep pain going. Start with what you tolerate and add a little at a time."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Pain education, the full guide"
+        },
+        {
+          "kind": "h",
+          "text": "Treatment categories",
+          "level": 2
+        },
+        {
+          "kind": "steps",
+          "items": [
+            "Manual & Physical TherapiesManual therapy, dry needling, stretching, and exercise-based interventions.Non-Pharmacological13 articles",
+            "MedicationsWhat the evidence does and does not support — NSAIDs, muscle relaxants, topicals, and beyond.Pharmacological23 articles",
+            "Injections & ProceduresTrigger-point injections, botulinum toxin, PRP, hydrodissection, and other procedural options.Interventional21 articles",
+            "Therapeutic ExercisesFilterable catalog of exercises organized by region, muscle, and condition.Exercise Library258 exercises",
+            "At-Home ProtocolsStrategies you can start today — heat, compression, mobility, and more.Self-Care17 articles"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Counts overlap: some articles appear in more than one category."
+        },
+        {
+          "kind": "p",
+          "text": "The physical therapist examines the kneeExercise with an elastic band, beside the wall barsOne-to-one Pilates sessionPhotographs of the team at Clínica Dr. Hong Jin Pai, São Paulo."
+        },
+        {
+          "kind": "h",
+          "text": "See which muscles can refer pain to your area",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Explore 3D anatomy and referred pain patterns to connect active exercises, manual care, and medical options."
+        },
+        {
+          "kind": "p",
+          "text": "Head & NeckShoulder & Upper BackLow Back & HipLeg & Foot"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Trapezius6 trigger pointsRotate in 3DMuscle guide",
+            "Suboccipital Group3 trigger pointsRotate in 3DMuscle guide",
+            "Masseter3 trigger pointsRotate in 3DMuscle guide"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "BodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+        },
+        {
+          "kind": "h",
+          "text": "More Resources",
+          "level": 2
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Treatment Decision GuideSide-by-side comparison of every treatment modality — efficacy, safety, cost, and access.Read the guide",
+            "Browse All ArticlesThe full library of articles on pain science, conditions, and therapy.246 articlesExplore the library"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Medical DisclaimerThe information on this site is for educational purposes only and does not constitute medical advice. Always consult a qualified healthcare professional before starting, stopping, or changing any treatment."
+        }
+      ],
+      "sourceUrl": "https://myofascialpain.com/en/treat/"
+    },
+    {
+      "id": "interventional",
+      "slug": "interventional",
+      "title": "Interventional",
+      "summary": "Interventional treatments for myofascial pain — trigger-point injections, dry needling, botulinum toxin, and procedural options.",
+      "blocks": [
+        {
+          "kind": "h",
+          "text": "Interventional",
+          "level": 1
+        },
+        {
+          "kind": "p",
+          "text": "Trigger-point injections, botulinum toxin, and other procedural options."
+        },
+        {
+          "kind": "h",
+          "text": "In this category",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Clinical context · Multimodal care Hands-on, device-based, and needle procedures can ease regional muscle pain and open a window for movement, while lasting recovery usually centers on progressive exercise, load pacing, sleep, and pain neuroscience education. Tender spots are also common in pain-free adults, and the right mix is individualized after clinical assessment.Browse active exercisesPain neuroscience educationControversies in Myofascial Pain"
+        },
+        {
+          "kind": "p",
+          "text": "Filter guides in this category…"
+        },
+        {
+          "kind": "p",
+          "text": "21 / 21 articles"
+        },
+        {
+          "kind": "p",
+          "text": "GridTable"
+        },
+        {
+          "kind": "img",
+          "src": "/myofascial/figures/dry-needling-mechanism-768.jpg",
+          "alt": "Dry Needling"
+        },
+        {
+          "kind": "h",
+          "text": "Dry Needling",
+          "level": 3
+        },
+        {
+          "kind": "p",
+          "text": "How filiform needles target trigger points to elicit local twitch responses. Techniques, mechanisms, evidence, and what to expect."
+        },
+        {
+          "kind": "p",
+          "text": "Read guide"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Acupuncture for Myofascial PainTraditional and Western medical acupuncture for myofascial pain. Mechanisms, point selection, evidence from clinical trials.",
+            "Trigger Point InjectionsLidocaine, procaine, and saline injections directly into trigger points. Protocols, comparisons, and clinical outcomes.",
+            "BOTOX for Trigger PointsBotulinum toxin for chronic, refractory myofascial pain. Mechanism, dosing, evidence, who may be a candidate, and cost considerations.",
+            "Shockwave Therapy (ESWT)Focused and radial shockwave therapy for selected myofascial and soft-tissue pain. Non-invasive; trial results vary by condition and protocol.",
+            "PENS — Deep Electrical StimulationPercutaneous electrical nerve stimulation — needle electrodes delivering current past skin impedance — a specialist option for selected deeper or refractory pain.",
+            "ElectroacupunctureElectrical stimulation through acupuncture needles. Frequency-dependent opioid release, standardized dosing, and whether it adds pain relief in myofascial pain.",
+            "PRP (Platelet-Rich Plasma)Autologous platelet-rich plasma injections for trigger points — growth factors, the regeneration rationale, and emerging evidence in refractory myofascial pain.",
+            "MesotherapyFrench intradermal microinjection technique. Multi-agent cocktails (procaine, piroxicam, B12) placed over the painful area — \"little, rarely, in the right place.\"",
+            "ProlotherapyRegenerative injection therapy with hypertonic dextrose, based on the idea that controlled inflammation prompts collagen synthesis, fibroblast proliferation and tissue repair.",
+            "HydrodissectionLiquid that opens space around a nerve or between muscle layers",
+            "Cupping Therapy (Ventosa)Negative-pressure cupping — wet, dry and sliding techniques, and how they are used on trigger points.Popular",
+            "Ketamine for Refractory MPSNMDA receptor blockade and its proposed effect on central sensitization — sub-anesthetic IV, intranasal and oral ketamine protocols for treatment-resistant myofascial pain.Refractory",
+            "IASTM: Instrument-Assisted Soft Tissue MobilizationGraston, HawkGrips and FAKTR protocols — the fibroblast-activation theory, region-specific applications, and a comparison with manual soft tissue therapy.Clinical Guide",
+            "Intramuscular Stimulation (IMS)Chan Gunn's neuropathic model for treating chronic myofascial pain through deep intramuscular needle stimulation — with comparison to dry needling approaches.Specialist Topic",
+            "Regenerative Injection TherapiesProlotherapy, platelet-rich plasma (PRP), and stem cell therapies compared — current evidence, appropriate patient selection, cost realities, and where research is heading.Emerging, Advanced",
+            "High-Intensity Laser Therapy (HILT)Clinician-applied Class IV Nd:YAG laser (1064 nm) for selected pain conditions, with the most direct myofascial evidence from a small upper-trapezius trial.Emerging",
+            "Fascial Plane BlocksUltrasound-guided regional anesthesia targeting fascial compartments — ESP blocks, Pecs I/II, serratus anterior plane, and QL blocks for refractory myofascial pain.Advanced",
+            "Erector Spinae Plane BlockOne injection under the back muscles, and what the trials foundAdvanced",
+            "Nerve and Plane BlocksWhy relief can outlast the numbness, and what trials found by regionSpecialist",
+            "TECAR TherapyCapacitive and resistive electric transfer (448 kHz) that heats deep tissue from within — the reported depth and temperature rise, and its use on trigger points.Sports Medicine"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Mild soreness or bruising occurred in roughly 1 in 5 sessions. Zero serious events occurred in this cohort, though strict anatomical landmarks remain essential near the ribcage and neck.Prospective clinical cohortSource: Brady S, McEvoy J, Dommerholt J, Doody C · Journal of Manual and Manipulative Therapy (2014) · 7,629 sessions (39 clinicians)Read study summary Replay animation"
+        },
+        {
+          "kind": "h",
+          "text": "More treatment approaches",
+          "level": 2
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Non-Pharmacological13Therapy, devices & behavioral approaches",
+            "Medications23Complete pharmacology guide for MPS",
+            "Exercises & Movement26Exercise protocols for pain recovery",
+            "Self-Care & Lifestyle17Ergonomics, sleep, stress & home tools"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Counts overlap: some articles appear in more than one category."
+        },
+        {
+          "kind": "p",
+          "text": "Treat Plan"
+        }
+      ],
+      "sourceUrl": "https://myofascialpain.com/en/treat/interventional/"
+    },
+    {
+      "id": "medications",
+      "slug": "medications",
+      "title": "Medications",
+      "summary": "Medications for myofascial pain — evidence-based review of NSAIDs, muscle relaxants, antidepressants, and topical agents.",
+      "blocks": [
+        {
+          "kind": "h",
+          "text": "Medications",
+          "level": 1
+        },
+        {
+          "kind": "p",
+          "text": "Pharmacologic options for myofascial pain — what the evidence does and does not support."
+        },
+        {
+          "kind": "h",
+          "text": "In this category",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Filter guides in this category…"
+        },
+        {
+          "kind": "p",
+          "text": "23 / 23 articles"
+        },
+        {
+          "kind": "p",
+          "text": "GridTable"
+        },
+        {
+          "kind": "h",
+          "text": "Medications & Pharmacology",
+          "level": 3
+        },
+        {
+          "kind": "p",
+          "text": "An overview of OTC, prescription, adjuvant and injection therapies. A pharmacological hierarchy, and why opioids are usually a poor fit."
+        },
+        {
+          "kind": "p",
+          "text": "Read guide"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Supplements & NutritionA cautious look at supplements — magnesium, vitamin D, CoQ10, omega-3s — anti-inflammatory diets, and nutritional strategies for myofascial pain.",
+            "Treatment Errors to AvoidCommon mistakes patients and practitioners make that can aggravate trigger points or slow recovery.",
+            "NSAIDsIbuprofen, naproxen, diclofenac, celecoxib — COX inhibition, topical vs oral, GI/CV/renal risks, and practical prescribing for myofascial pain.",
+            "Non-Opioid AnalgesicsAcetaminophen and Dipyrone (Metamizole). Mechanisms, dosing, hepatotoxicity, agranulocytosis debate, and combination products.",
+            "Muscle RelaxantsCyclobenzaprine, tizanidine, methocarbamol, orphenadrine, baclofen. Central mechanisms, individual profiles, and short-term use guidelines.",
+            "Capsaicin (Topical)TRPV1 receptor desensitization, substance P depletion, OTC creams vs the Qutenza 8% patch, and how it is used on trigger points.",
+            "Topical LidocaineLidoderm 5% patch, creams, EMLA. Sodium channel blockade, clinical evidence, and application guide for myofascial trigger points.",
+            "TCAs (Amitriptyline-like)Amitriptyline, nortriptyline, desipramine. Dual neurotransmitter reuptake, sodium channel blockade, NMDA antagonism — a long-established low-dose adjuvant.",
+            "SNRIs (Duloxetine-like)Duloxetine, venlafaxine, milnacipran. Approval status differs by drug and indication. Central sensitization targeting and descending inhibition enhancement.",
+            "GabapentinoidsGabapentin and pregabalin. Alpha-2-delta calcium channel ligands. Wind-up reduction, central sensitization, and when it may be considered for myofascial pain.",
+            "Opioids: Why They FailWhy opioids are usually a poor fit for myofascial pain and carry real risks. Mechanism, hyperalgesia, what guidelines say, and non-opioid options.Caution",
+            "CBD (Cannabidiol)A non-intoxicating cannabinoid with proposed actions on FAAH, TRPV1, adenosine reuptake and inflammatory pathways. Topical, sublingual and oral forms.",
+            "CorticosteroidsInjected anti-inflammatory steroids — triamcinolone, dexamethasone, methylprednisolone: PLA2 inhibition, NF-κB suppression, and protocols that limit repeat use.",
+            "Low-Dose Naltrexone (LDN)Naltrexone used off-label at low doses (1–4.5 mg) — the proposed mechanisms: TLR4 antagonism, a microglial M1→M2 shift and endogenous opioid rebound.Off-Label",
+            "Vitamin B Complex for Neuropathic PainB1, B6, and B12 in nerve repair and pain modulation — mechanisms, modest trial evidence, and when to check B12 levels.",
+            "Topical Compounding FormulationsCustom transdermal medications — ketoprofen, baclofen, gabapentin, cyclobenzaprine in PLO gel — meant to deliver drugs locally and limit whole-body side effects.",
+            "Tizanidine vs. Muscle RelaxantsPractical comparison guide — why tizanidine is often chosen at night, cyclobenzaprine's 18h half-life problem, and why carisoprodol should be avoided.",
+            "Medical Cannabis for Myofascial PainBeyond CBD — THC:CBD ratios, endocannabinoid system, routes of administration, what studies show on opioid sparing, and a practical clinical guide.",
+            "Benzodiazepines — Why Not RecommendedGABA-A modulators that can dull symptoms without treating trigger points. High dependence risk, effects on motor learning, and why other options are usually preferred.Caution",
+            "Sleep Architecture ModulatorsTrazodone, Z-drugs (zolpidem, eszopiclone) and suvorexant — and improving deep sleep as one strategy in chronic MPS.",
+            "Alpha-2 Adrenergic AgonistsClonidine, tizanidine and dexmedetomidine — central sympatholytic drugs, and the idea that sympathetic overactivity helps maintain trigger points.",
+            "Magnesium for Myofascial PainGlycinate, malate and threonate forms, often discussed for muscle relaxation, sleep and pain modulation — a possible adjunct in selected patients, not a guaranteed fix."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "High-quality guidelines (mean AGREE II 89%) frame medications strictly as brief symptom-modulating adjuncts—weighing gastrointestinal, renal, and sedation risks—while active rehab drives recovery.Systematic review · 9 clinical guidelinesSource: Price MR, Cupler ZA, Hawk C et al. · Chiropractic & Manual Therapies (2022) · 9 clinical practice guidelines (10 drug classes)Read study summary Replay animation"
+        },
+        {
+          "kind": "h",
+          "text": "More treatment approaches",
+          "level": 2
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Non-Pharmacological13Therapy, devices & behavioral approaches",
+            "Interventional21Injections, needling & device therapies",
+            "Exercises & Movement26Exercise protocols for pain recovery",
+            "Self-Care & Lifestyle17Ergonomics, sleep, stress & home tools"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Counts overlap: some articles appear in more than one category."
+        },
+        {
+          "kind": "p",
+          "text": "Treat Plan"
+        }
+      ],
+      "sourceUrl": "https://myofascialpain.com/en/treat/medications/"
+    },
+    {
+      "id": "non-pharm",
+      "slug": "non-pharm",
+      "title": "Non-Pharmacological",
+      "summary": "Non-pharmacological treatments for myofascial pain — manual therapy, dry needling, stretching, and graded exercise protocols.",
+      "blocks": [
+        {
+          "kind": "h",
+          "text": "Non-Pharmacological",
+          "level": 1
+        },
+        {
+          "kind": "p",
+          "text": "Manual therapy, dry needling, stretching, and exercise-based interventions."
+        },
+        {
+          "kind": "h",
+          "text": "In this category",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Clinical context · Multimodal care Hands-on, device-based, and needle procedures can ease regional muscle pain and open a window for movement, while lasting recovery usually centers on progressive exercise, load pacing, sleep, and pain neuroscience education. Tender spots are also common in pain-free adults, and the right mix is individualized after clinical assessment.Browse active exercisesPain neuroscience educationControversies in Myofascial Pain"
+        },
+        {
+          "kind": "p",
+          "text": "Filter guides in this category…"
+        },
+        {
+          "kind": "p",
+          "text": "13 / 13 articles"
+        },
+        {
+          "kind": "p",
+          "text": "GridTable"
+        },
+        {
+          "kind": "img",
+          "src": "/myofascial/figures/non-pharm-overview-768.jpg",
+          "alt": "Non-Pharmacological Treatments"
+        },
+        {
+          "kind": "h",
+          "text": "Non-Pharmacological Treatments",
+          "level": 3
+        },
+        {
+          "kind": "p",
+          "text": "18 physical therapies, from well-supported to limited-evidence: acupuncture, dry needling, shockwave, laser, cupping, TENS, fascial manipulation, and more."
+        },
+        {
+          "kind": "p",
+          "text": "Read guide"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Manual TherapyIschemic compression, myofascial release, deep tissue, spray-and-stretch, strain-counterstrain, and muscle energy techniques.",
+            "TENSTranscutaneous electrical nerve stimulation for self-administered pain relief. Modes, electrode placement, home use guide.",
+            "Vagus Nerve StimulationAutonomic neuromodulation via the vagus nerve. Anti-inflammatory reflex, tVNS devices, and practical self-stimulation techniques.",
+            "tDCS & TMSTranscranial direct current stimulation and transcranial magnetic stimulation — brain-level neuromodulation for central sensitization.",
+            "Pain Neuroscience EducationUnderstanding how pain works in the nervous system. Small-to-moderate benefits for catastrophizing, fear-avoidance, and disability, especially alongside active care.",
+            "CBT StrategiesCognitive behavioral strategies for chronic pain — restructuring thoughts, graded exposure, relaxation training, and acceptance.",
+            "Sleep OptimizationA common perpetuating factor in myofascial pain. Sleep hygiene, positions, CBT-I, medications for sleep, and the pain-sleep vicious cycle.",
+            "Mindfulness & Meditation for PainTrain your brain to change its relationship with pain — MBSR, body scan techniques, guided exercises, and what brain-imaging studies show.",
+            "Physical Therapy for MPSActive and passive treatments — manual release, dry needling, ultrasound, therapeutic exercise, neuromuscular re-education, and progressive loading protocols.",
+            "Building Your Care TeamWhich practitioners do what, how to evaluate if they understand myofascial pain, questions to ask, red flags, and sample care team configurations.",
+            "Kinesiology Taping for MPSKT Tape, RockTape, and Kinesio techniques — specific application patterns for trapezius, lumbar, and patellar MPS, with honest appraisal of what the evidence supports.Practical Tool",
+            "Bracing & SupportsWhen supports help and when they harm — cervical collars, lumbar belts, wrist splints, proper wear schedules, and a structured protocol for weaning off bracing.Practical Tool, Safety Info"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Physical therapist Diene Oliveira Cruz moves the hip and kneeLeg exercise with the Pilates ringAssessment of the upper backPhotographs of the team at Clínica Dr. Hong Jin Pai, São Paulo."
+        },
+        {
+          "kind": "h",
+          "text": "More treatment approaches",
+          "level": 2
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Medications23Complete pharmacology guide for MPS",
+            "Interventional21Injections, needling & device therapies",
+            "Exercises & Movement26Exercise protocols for pain recovery",
+            "Self-Care & Lifestyle17Ergonomics, sleep, stress & home tools"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Counts overlap: some articles appear in more than one category."
+        },
+        {
+          "kind": "p",
+          "text": "Treat Plan"
+        }
+      ],
+      "sourceUrl": "https://myofascialpain.com/en/treat/non-pharm/"
+    },
+    {
+      "id": "self-care",
+      "slug": "self-care",
+      "title": "Self-Care",
+      "summary": "Evidence-based self-care protocols for myofascial pain — heat, stretching, foam rolling, self-massage, and when to seek help.",
+      "blocks": [
+        {
+          "kind": "h",
+          "text": "Self-Care",
+          "level": 1
+        },
+        {
+          "kind": "p",
+          "text": "At-home protocols — what works, what is safe, and when to seek professional care."
+        },
+        {
+          "kind": "h",
+          "text": "In this category",
+          "level": 2
+        },
+        {
+          "kind": "p",
+          "text": "Filter guides in this category…"
+        },
+        {
+          "kind": "p",
+          "text": "17 / 17 articles"
+        },
+        {
+          "kind": "p",
+          "text": "GridTable"
+        },
+        {
+          "kind": "img",
+          "src": "/myofascial/figures/self-care-toolkit-768.jpg",
+          "alt": "At-Home Management & Self-Care"
+        },
+        {
+          "kind": "h",
+          "text": "At-Home Management & Self-Care",
+          "level": 3
+        },
+        {
+          "kind": "p",
+          "text": "Self-massage techniques, foam rolling, heat/cold therapy, stretching, ergonomics, sleep hygiene, and lifestyle modifications."
+        },
+        {
+          "kind": "p",
+          "text": "Read guide"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Self-Assessment ToolInteractive guided questionnaire: Does your pain travel? Does pressing reproduce it? See which muscles may be involved and when to seek professional care.Interactive",
+            "Home Protocol GeneratorSelect your trigger point and get a customized home plan — specific stretches, strengthening exercises, self-release techniques, and heat vs cold guidance per muscle.",
+            "Ergonomics & Posture GuideWorkstation setup, driving ergonomics, phone use, sleep positions, and movement breaks — with trigger points in mind.",
+            "Flare-Up Survival GuideStep-by-step protocol for the first 24, 48, and 72 hours of a pain flare-up — what to do, what NOT to do, and when to call for help.Emergency",
+            "Stress & Pain ConnectionHow stress may contribute to trigger points — the autonomic loop, where your body holds stress, and practical techniques to break the cycle.",
+            "Nutrition & Anti-Inflammatory DietFoods linked to lower inflammation, nutrients for muscle health, the gut-pain axis, an anti-inflammatory plate builder, and sample meal plans.",
+            "Foam Rolling & Self-Massage ToolsA guide to foam rollers, massage balls, massage guns, and hook tools — choosing the right tool, techniques by body region, and common mistakes.",
+            "When to See a DoctorRed flags vs. typical myofascial pain symptoms — know the difference between what's normal and what needs urgent medical attention.",
+            "Talking to Your DoctorHow to describe your symptoms clearly, ask the right questions, advocate for trigger point assessment, and handle dismissal.",
+            "History of Trigger PointsFrom ancient Chinese \"Ah Shi\" points to Travell & Simons, JFK's physician, and modern elastography imaging.",
+            "Sleep Position OptimizationBeyond generic sleep hygiene — pillow height formulas by pain location, cervical roll specifications, body pillow configurations, and position strategies for common MPS presentations.Practical Tool, Self-Directed",
+            "Driving Ergonomics for MPSSeat, headrest, and pedal configuration for lumbar, gluteal, and cervical MPS — long-drive break strategies, and how vehicle setup may help after whiplash.Practical Tool, Self-Directed",
+            "Palpation Skills for PatientsLearn to locate your own trigger points — taut band identification, pressure algometry concepts, referred pain mapping, and safe self-palpation techniques by body region.Practical Tool, Self-Directed",
+            "CBT StrategiesCognitive behavioral strategies for chronic pain — restructuring thoughts, graded exposure, relaxation training, and acceptance.",
+            "Sleep OptimizationA common perpetuating factor in myofascial pain. Sleep hygiene, positions, CBT-I, medications for sleep, and the pain-sleep vicious cycle.",
+            "Mindfulness & Meditation for PainTrain your brain to change its relationship with pain — MBSR, body scan techniques, guided exercises, and what brain-imaging studies show."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Measures in-the-moment relief during or right after stimulation (106 of 241 vs 28 of 219). TENS serves as a low-risk self-management adjunct alongside active movement. Low-certainty evidence.Systematic review & pooled trialsSource: Johnson MI, Paley CA, Jones G et al. · BMJ Open (2022) · 460 adults in 9 trials (381-trial review)Read study summary Replay animation"
+        },
+        {
+          "kind": "h",
+          "text": "More treatment approaches",
+          "level": 2
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Non-Pharmacological13Therapy, devices & behavioral approaches",
+            "Medications23Complete pharmacology guide for MPS",
+            "Interventional21Injections, needling & device therapies",
+            "Exercises & Movement26Exercise protocols for pain recovery"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Counts overlap: some articles appear in more than one category."
+        },
+        {
+          "kind": "p",
+          "text": "Treat Plan"
+        }
+      ],
+      "sourceUrl": "https://myofascialpain.com/en/treat/self-care/"
+    }
+  ]
+}

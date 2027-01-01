@@ -1,0 +1,560 @@
+{
+  "id": "corticosteroids",
+  "slug": "corticosteroids",
+  "title": "Corticosteroids Injectable Anti-Inflammatory Therapy",
+  "summary": "A local anti-inflammatory option sometimes used in selected trigger point presentations",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Are Corticosteroids?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/corticosteroids-overview.jpg",
+      "alt": "Corticosteroids Treatment"
+    },
+    {
+      "kind": "p",
+      "text": "Corticosteroids Treatment Overview Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Corticosteroids — also referred to as glucocorticoids in this therapeutic context — are synthetic analogues of cortisol, the endogenous steroid hormone produced by the adrenal cortex. Cortisol is the body’s main endogenous anti-inflammatory and immunomodulatory hormone. Synthetic corticosteroids have been engineered to amplify the glucocorticoid effect while minimizing mineralocorticoid activity, which is the part more associated with salt retention and blood-pressure effects."
+    },
+    {
+      "kind": "p",
+      "text": "The distinction between glucocorticoid and mineralocorticoid activity is relevant to drug selection. Glucocorticoid activity mediates anti-inflammatory and immunomodulatory effects through the glucocorticoid receptor. Mineralocorticoid activity is generally less desirable in most soft-tissue injection settings. Modern injectables such as triamcinolone, dexamethasone, and betamethasone are therefore chosen primarily for glucocorticoid potency with relatively little mineralocorticoid activity."
+    },
+    {
+      "kind": "p",
+      "text": "In myofascial pain syndrome, corticosteroids are injected directly into or adjacent to selected trigger points when the clinician believes local inflammatory activity is meaningfully contributing to pain. The goal is targeted local anti-inflammatory treatment rather than systemic therapy. In practice, this approach makes the most sense when a trigger point seems especially reactive or inflamed rather than when the pain appears purely mechanical, motor-endplate-driven, or centrally amplified."
+    },
+    {
+      "kind": "p",
+      "text": "Corticosteroids are powerful anti-inflammatory tools, but their role in myofascial pain is more selective and limited than in some other conditions."
+    },
+    {
+      "kind": "p",
+      "text": "Corticosteroid trigger point injection is not appropriate for every trigger point. Repeat injections at the same site can cause cumulative local tissue damage including subcutaneous atrophy, fat necrosis, skin depigmentation, and tendon weakening. For that reason, this is usually a selective and use-limited tool rather than a routine repeat strategy."
+    },
+    {
+      "kind": "p",
+      "text": "Key distinction: Corticosteroid trigger point injection is best considered when the trigger point appears to have a meaningful inflammatory component. If the trigger point is driven primarily by motor endplate dysfunction, sarcomere shortening, or central sensitization without much local inflammation, other interventions may be more appropriate."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSupraspinatusSupraspinatus 3 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedPiriformisPiriformis 4 trigger points mappedTrapeziusTrapezius 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Ideal Candidates & Contraindications",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Ideal Candidates",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger Points with Apparent Local Inflammatory Features — Patients whose trigger points show more obvious local inflammatory features — such as warmth, tenderness with local tissue irritability, or reactive swelling — may be the best candidates for corticosteroid trigger point injection. In these cases the anti-inflammatory mechanism has the clearest rationale.",
+        "Subacute Myofascial Pain Syndrome Unresponsive to Initial Conservative Care — Patients with myofascial pain lasting several weeks to a few months who have not responded adequately to physical therapy, stretching, NSAIDs, and other conservative treatment may be reasonable candidates for a steroid-based injection, especially if pain is limiting participation in rehabilitation.",
+        "Trigger Points Contributing to Limited Range of Motion — When trigger point activity is contributing to significant motion loss because of pain and guarding, corticosteroid injection may help create a window in which mobility work and rehabilitation become easier to tolerate.",
+        "Patients Who Responded Previously to Corticosteroid Trigger Point Injection — A clearly positive response to a previous corticosteroid trigger point injection suggests that repeat treatment may help again, provided frequency limits and tissue risks are respected.",
+        "Patients with an Apparently Inflammatory Phenotype — Some patients seem to show a stronger inflammatory component — for example, more pronounced local flare response followed by meaningful relief. These cases may represent a better fit for corticosteroid use than non-inflammatory trigger points."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Absolute Contraindications",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Active Infection at the Injection SiteCaution Severity: 5 of 5Injection into or through infected tissue risks spreading infection and creating an abscess in a locally immunosuppressed environment. Active cellulitis, abscess, or nearby septic process is an absolute contraindication."
+    },
+    {
+      "kind": "p",
+      "text": "Known Hypersensitivity to Corticosteroid or VehicleCaution Severity: 5 of 5True allergy to corticosteroid preparations is uncommon but possible. Some patients react to preservatives or vehicles rather than the steroid molecule itself. A documented severe allergic reaction is an absolute contraindication."
+    },
+    {
+      "kind": "p",
+      "text": "Systemic Fungal InfectionCaution Severity: 5 of 5Active systemic fungal infection is a classic contraindication to corticosteroid exposure because immunosuppression can worsen fungal disease. Even local injection may not be appropriate in this setting."
+    },
+    {
+      "kind": "h",
+      "text": "Relative Contraindications",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Diabetes MellitusCaution Severity: 3 of 5Corticosteroid injection can cause transient hyperglycemia for several days. Diabetic patients may still receive injection, but they should be warned and may need closer glucose monitoring and medication adjustment."
+    },
+    {
+      "kind": "p",
+      "text": "Anticoagulant TherapyCaution Severity: 3 of 5Patients on anticoagulants or antiplatelet agents have a higher risk of hematoma. Corticosteroid trigger point injection is not automatically contraindicated, but it requires careful technique and clinical judgment."
+    },
+    {
+      "kind": "p",
+      "text": "Proximity to TendonsCaution Severity: 3 of 5Trigger points near musculotendinous junctions require extra caution because inadvertent steroid deposition near a tendon can increase tissue risk. Ultrasound guidance and lower-risk formulations may be preferred in such settings."
+    },
+    {
+      "kind": "p",
+      "text": "Multiple Recent Corticosteroid InjectionsCaution Severity: 3 of 5Patients who have had other corticosteroid injections recently may have cumulative systemic exposure that matters. Total steroid load across all sites should be considered rather than viewing each injection in isolation."
+    },
+    {
+      "kind": "p",
+      "text": "PregnancyCaution Severity: 3 of 5Local corticosteroid injection has not been studied exhaustively in pregnancy. Because systemic exposure from a single local injection is usually limited, it may still be considered in selected cases, but the decision should weigh symptom severity, gestational timing, and alternatives."
+    },
+    {
+      "kind": "p",
+      "text": "Immunocompromised PatientsCaution Severity: 3 of 5Patients on systemic immunosuppression, chemotherapy, or with significant immune compromise may carry higher infection risk. The benefit-risk ratio needs careful consideration, and sterile technique becomes especially important."
+    },
+    {
+      "kind": "h",
+      "text": "Risks & Limitations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Critical Section"
+    },
+    {
+      "kind": "p",
+      "text": "Cumulative tissue damage limits repeat use"
+    },
+    {
+      "kind": "p",
+      "text": "Injection Frequency LimitsCorticosteroid injections at the same trigger point site are commonly limited to about 3–4 times per year. More frequent use may increase the risk of local tissue atrophy, fat necrosis, skin depigmentation, and tendon weakening. Injection sites, dates, and cumulative steroid exposure should be documented carefully."
+    },
+    {
+      "kind": "p",
+      "text": "Local Tissue AtrophySignificant Severity: 3 of 5Corticosteroids can inhibit fibroblast proliferation and collagen synthesis, contributing to thinning and atrophy of local subcutaneous fat or muscle tissue. This is one of the most clinically important local adverse effects and is more often associated with insoluble depot preparations. Atrophy may appear as a visible depression and can persist for a long time, sometimes permanently."
+    },
+    {
+      "kind": "p",
+      "text": "Skin DepigmentationModerate Severity: 3 of 5Hypopigmentation or depigmentation of the overlying skin can occur, particularly in patients with darker skin tones. This is more common with depot formulations and is usually reversible over months, though not always quickly."
+    },
+    {
+      "kind": "p",
+      "text": "Subcutaneous Fat NecrosisModerate Severity: 3 of 5Localized fat necrosis can occur when depot corticosteroid is deposited too superficially rather than within the intended muscle. This may present as a firm, tender nodule at the injection site that lasts for weeks to months."
+    },
+    {
+      "kind": "p",
+      "text": "Repeat Injection Limitation (3–4 per Year per Site)Critical Severity: 3 of 5Because corticosteroids can impair local collagen synthesis and tissue repair, most clinicians limit repeat injections at the same site. A commonly cited practice limit is no more than 3 to 4 corticosteroid injections per site per year, with meaningful spacing between sessions. This is a practical safety principle rather than a perfectly universal rule, but exceeding it likely increases risk of local tissue damage."
+    },
+    {
+      "kind": "p",
+      "text": "Tendon Weakening & Rupture RiskSignificant Severity: 3 of 5Corticosteroids may weaken collagenous structures, especially when injected near or into a tendon. If a trigger point lies near a musculotendinous junction, careful needle placement is essential. Direct intratendinous injection should be avoided."
+    },
+    {
+      "kind": "p",
+      "text": "Systemic HPA Axis SuppressionModerate Severity: 3 of 5Even local corticosteroid injections produce some systemic absorption. Depot preparations may suppress the hypothalamic-pituitary-adrenal axis transiently, especially when multiple sites are injected or when other corticosteroid exposure is already present."
+    },
+    {
+      "kind": "p",
+      "text": "Blood Glucose ElevationModerate Severity: 3 of 5Corticosteroids can raise blood glucose temporarily for several days after injection. In non-diabetic patients this is often clinically minor, but in patients with diabetes it may be significant enough to require closer glucose monitoring and temporary medication adjustment."
+    },
+    {
+      "kind": "p",
+      "text": "Post-Injection FlareCommon Severity: 3 of 5A transient increase in pain at the injection site for 24 to 48 hours is relatively common, especially with crystalline depot preparations. This self-limited flare usually settles before the anti-inflammatory effect becomes clinically apparent."
+    },
+    {
+      "kind": "p",
+      "text": "Infection RiskRare but Serious Severity: 3 of 5Because corticosteroids suppress local immune activity, infection is a serious although uncommon complication. Strict aseptic technique is essential, and increasing warmth, redness, swelling, or fever after injection requires prompt evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Corticosteroid Injection Limits"
+    },
+    {
+      "kind": "p",
+      "text": "Corticosteroid injections at the same trigger point site are usually limited because more frequent use raises the risk of atrophy, tendon weakening, skin change, and other local complications. Careful documentation of sites and dates matters."
+    },
+    {
+      "kind": "p",
+      "text": "Track every dose: Clinicians should document corticosteroid type, dose, site, and date for every injection. The cumulative steroid exposure across all body sites matters, not only the one site being treated today."
+    },
+    {
+      "kind": "p",
+      "text": "3-4x/yearCommon practical injection limitMany clinicians limit corticosteroid injections to about 3-4 times per year per site because of cumulative local tissue risk"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Action",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Phospholipase A2 InhibitionCorticosteroids induce synthesis of lipocortin-1 (annexin A1), a protein that inhibits phospholipase A2. This is an upstream anti-inflammatory effect — phospholipase A2 is the enzyme that cleaves arachidonic acid from membrane phospholipids. By suppressing this step, corticosteroids reduce downstream synthesis of both prostaglandins (via the COX pathway) and leukotrienes (via the LOX pathway). This broader pathway effect is one reason corticosteroids are often described as more wide-ranging anti-inflammatory agents than NSAIDs, which primarily affect the COX pathway.",
+        "NF-kB Pathway SuppressionNuclear factor kappa-B (NF-kB) is a major transcription factor involved in the expression of many pro-inflammatory genes. Corticosteroids suppress NF-kB through multiple mechanisms, including upregulating IkB-alpha, interfering with NF-kB DNA binding, and competing for transcriptional coactivators. This is generally considered one of the core genomic anti-inflammatory mechanisms behind corticosteroid action.",
+        "Pro-Inflammatory Cytokine DownregulationCorticosteroids reduce production of key pro-inflammatory cytokines including TNF-alpha, IL-1beta, and IL-6. In trigger point practice, this mechanism is most relevant when there appears to be a meaningful inflammatory component around an active pain generator. Reducing local cytokine signaling may help lessen nociceptor sensitization and local tissue irritability in selected cases.",
+        "Leukocyte Migration InhibitionCorticosteroids reduce expression of adhesion molecules on vascular endothelial cells and suppress chemokine signaling, thereby limiting migration of inflammatory cells into tissue. In practical terms, this is part of how they reduce local inflammatory activity, edema, and immune-cell recruitment at an irritated site.",
+        "Peripheral Nociceptor DesensitizationBeyond broad anti-inflammatory effects, corticosteroids may also influence peripheral nociceptor sensitivity. They are discussed as reducing expression of pronociceptive ion channels and lowering levels of local mediators such as NGF, BDNF, and substance P. The clinical relevance of this likely varies, but it helps explain why corticosteroid injections may sometimes reduce pain beyond simple anti-inflammatory suppression alone.",
+        "Genomic vs Non-Genomic EffectsCorticosteroid effects are often divided into genomic and non-genomic mechanisms. Genomic effects involve glucocorticoid receptor signaling and altered gene transcription, which helps explain why some benefits develop over hours rather than instantly. Non-genomic effects may occur more quickly through membrane-level and vascular effects. Both pathways likely contribute to the overall clinical response."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Drug Profiles",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Triamcinolone Acetonide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Common Trigger Point Steroid"
+    },
+    {
+      "kind": "p",
+      "text": "Kenalog"
+    },
+    {
+      "kind": "p",
+      "text": "Concentration10 mg/mL or 40 mg/mLOnset24–48 hoursDuration2–6 weeksAtrophy RiskModerate to HighOne of the most commonly used corticosteroids for trigger point injection. Triamcinolone acetonide is a fluorinated synthetic glucocorticoid formulated as an aqueous microcrystalline suspension. Its depot characteristics result in slower local absorption and potentially longer local effect. Lower concentrations are often preferred for more superficial sites to reduce atrophy risk, while higher concentrations may be considered in deeper muscular injections. It has negligible mineralocorticoid activity."
+    },
+    {
+      "kind": "h",
+      "text": "Methylprednisolone Acetate",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Widely Available"
+    },
+    {
+      "kind": "p",
+      "text": "Depo-Medrol"
+    },
+    {
+      "kind": "p",
+      "text": "Concentration20 mg/mL, 40 mg/mL, or 80 mg/mLOnset24–48 hoursDuration2–4 weeksAtrophy RiskModerateMethylprednisolone acetate is a non-fluorinated synthetic glucocorticoid depot preparation with anti-inflammatory potency broadly comparable to triamcinolone. It is widely used for soft-tissue and joint injections. Some clinicians prefer it over triamcinolone in certain superficial areas because it may carry a somewhat lower risk of visible atrophy or depigmentation, though comparative data are limited."
+    },
+    {
+      "kind": "h",
+      "text": "Dexamethasone Sodium Phosphate",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Lower Atrophy Risk"
+    },
+    {
+      "kind": "p",
+      "text": "Decadron"
+    },
+    {
+      "kind": "p",
+      "text": "Concentration4 mg/mLOnset1–3 hours (rapid)Duration3–7 daysAtrophy RiskLowDexamethasone sodium phosphate is a highly potent, soluble corticosteroid that is more rapidly absorbed from the injection site. Because it does not form the same crystal depot as triamcinolone or methylprednisolone, it is often considered when lower local atrophy risk is desired, especially in more superficial or cosmetically sensitive areas. The tradeoff is a potentially shorter local duration of effect."
+    },
+    {
+      "kind": "h",
+      "text": "Betamethasone (Celestone Soluspan)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Dual-Phase Action"
+    },
+    {
+      "kind": "p",
+      "text": "Celestone Soluspan"
+    },
+    {
+      "kind": "p",
+      "text": "Concentration6 mg/mL (3 mg acetate + 3 mg sodium phosphate)Onset1–3 hours (soluble fraction); 24–48 hours (depot fraction)Duration2–4 weeksAtrophy RiskLow to ModerateCelestone Soluspan contains both a rapidly soluble fraction and a more slowly absorbed depot fraction. This creates a dual-phase profile with relatively fast onset and sustained local effect. Some clinicians like this profile when both early relief and longer persistence are desired, though it is not universally necessary."
+    },
+    {
+      "kind": "h",
+      "text": "Corticosteroid Comparison at a Glance",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Triamcinolone",
+        "Methylpred.",
+        "Dexamethasone",
+        "Betamethasone"
+      ],
+      "rows": [
+        [
+          "Relative Potency",
+          "5x",
+          "5x",
+          "25x",
+          "25x"
+        ],
+        [
+          "Formulation",
+          "Insoluble depot",
+          "Insoluble depot",
+          "Soluble",
+          "Dual (soluble + depot)"
+        ],
+        [
+          "Onset",
+          "24–48 hrs",
+          "24–48 hrs",
+          "1–3 hrs",
+          "1–3 hrs (fast fraction)"
+        ],
+        [
+          "Duration",
+          "2–6 weeks",
+          "2–4 weeks",
+          "3–7 days",
+          "2–4 weeks"
+        ],
+        [
+          "Atrophy Risk",
+          "Moderate–High",
+          "Moderate",
+          "Low",
+          "Low–Moderate"
+        ],
+        [
+          "Best Use Case",
+          "Deep muscle trigger point, standard corticosteroid trigger point injection",
+          "General trigger point injection, alternative to triamcinolone",
+          "Superficial or cosmetic areas",
+          "When rapid onset plus longer local effect is desired"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Injection Technique",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Patient Assessment & Trigger Point IdentificationThe clinician performs systematic palpation to identify active myofascial trigger points within taut bands. Each target is localized by finding the most tender nodule, looking for a local twitch response when present, and determining whether palpation reproduces the patient’s familiar referred pain pattern. The number of points to inject is then decided based on the clinical picture and the total steroid dose being considered.",
+        "2Drug Selection & PreparationThe corticosteroid is selected based on trigger point depth, proximity to skin, local atrophy concerns, and desired duration of effect. Many practitioners dilute the steroid with 1% lidocaine (without epinephrine) to increase volume and provide immediate anesthetic relief. A common mixture is a small volume of corticosteroid combined with 1 to 2 mL of lidocaine, though exact practice varies.",
+        "3Needle Selection & Skin PreparationA 25 to 27 gauge needle is often selected. Needle length depends on muscle depth: shorter for superficial muscles and longer for deeper muscles. The site is prepared with chlorhexidine or alcohol using sterile technique. Some clinicians use topical anesthetic spray or topical lidocaine to reduce insertion discomfort.",
+        "4Injection TechniqueThe trigger point is stabilized with pincer or flat palpation. The needle is advanced into the target area, and a local twitch response may help confirm contact with the trigger point when it occurs. After aspiration to reduce intravascular risk, the solution is injected slowly into the target. Some clinicians use a fanning technique to distribute the injectate across the taut band.",
+        "5Ultrasound Guidance (When Indicated)For deep trigger points, difficult anatomy, or muscles near important neurovascular structures, ultrasound guidance may be useful. It can improve confidence in needle placement and help avoid nearby critical structures. This is particularly relevant for deeper muscles or patients with more complex body habitus.",
+        "6Post-Injection CareFirm pressure is applied to the site for hemostasis. The patient is then observed briefly for immediate reaction. Post-procedure instructions usually include avoiding strenuous use of the injected region for 24 to 48 hours, using ice if soreness develops, and beginning gentle stretching afterward if appropriate. Patients should also be warned that a transient post-injection flare may occur before the anti-inflammatory effect becomes noticeable."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Volume and concentration: Many practitioners use a lower steroid concentration combined with a larger diluent volume so the solution distributes across the trigger point more evenly while reducing the risk of a concentrated crystal deposit near the skin. Exact mixture depends on the site, depth, and chosen steroid."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Moderate Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "Mixed results vs lidocaine alone"
+    },
+    {
+      "kind": "p",
+      "text": "The evidence base for corticosteroid trigger point injection is moderate but mixed. Several randomized trials have compared steroid-containing injections with lidocaine alone and with dry needling, with inconsistent results regarding the added value of the corticosteroid component. A common interpretation is that the mechanical disruption of the trigger point may be very important, while corticosteroids may add value in more inflammatory presentations."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Frost et al. (1980)A randomized double-blind trial in The Lancet compared mepivacaine injection with saline injection for myofascial pain. Both groups improved, and the saline group tended to have somewhat more pain relief after the first injection. This early result is often cited to suggest that the mechanical effect of needle insertion at the trigger point may matter at least as much as the specific injectate.",
+        "Hopwood & Abram (1994)A prospective analysis of trigger point injection outcomes in chronic myofascial pain identified factors associated with treatment failure — including longer pain duration, higher pain intensity at baseline, and unemployment due to pain. The study highlighted that injection response is multifactorial rather than driven by injectate alone.",
+        "Trigger point injection literature (general)Comparative studies of corticosteroid-containing versus anesthetic-only trigger point injections have produced mixed results. Some studies suggest a modest additional benefit when an inflammatory component is present, while others find no clear advantage over local anesthetic or dry needling alone. Sample sizes and study design limitations should be considered when interpreting these findings.",
+        "Borg-Stein & Simons (2002) — ReviewThis review concluded that adding corticosteroid to trigger point injection may provide modest additional benefit over anesthetic alone in selected cases, but that the evidence does not support routine steroid use in all trigger point injections because local tissue risks accumulate with repetition."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Corticosteroid Trigger Point Injection vs Other Interventions",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Corticosteroid",
+        "Lidocaine Trigger Point Injection",
+        "Dry Needling",
+        "PRP",
+        "BOTOX"
+      ],
+      "rows": [
+        [
+          "Mechanism",
+          "Anti-inflammatory + mechanical disruption of trigger point",
+          "Sodium channel blockade + mechanical disruption",
+          "Mechanical disruption + neurophysiological modulation",
+          "Growth factor-mediated tissue response",
+          "Chemical denervation via ACh blockade"
+        ],
+        [
+          "Onset of Action",
+          "1–3 days",
+          "Immediate (1–2 minutes)",
+          "Immediate to 24–48 hours",
+          "2–4 weeks",
+          "2–7 days"
+        ],
+        [
+          "Duration of Relief",
+          "2–6 weeks",
+          "Hours (anesthetic); sometimes longer therapeutic benefit",
+          "Days to weeks per session",
+          "3–6 months",
+          "3–6 months"
+        ],
+        [
+          "Evidence Level",
+          "Moderate (mixed vs lidocaine alone)",
+          "Moderate to Strong clinical use base",
+          "Moderate to Strong",
+          "Emerging (limited RCTs)",
+          "Moderate (off-label)"
+        ],
+        [
+          "Retreatment Limit",
+          "Often limited to 3–4x per year per site",
+          "No strict universal limit",
+          "No strict universal limit",
+          "No strict universal limit",
+          "Every 3 months minimum"
+        ],
+        [
+          "Best For",
+          "Trigger points with possible inflammatory features",
+          "Pain requiring immediate local anesthetic relief",
+          "Common first-line interventional approach",
+          "Selected chronic refractory cases with tissue degeneration concerns",
+          "Selected chronic refractory cases with suspected motor endplate dysfunction"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "2–6 WeeksTypical Local Relief WindowCorticosteroid trigger point injections often provide their main anti-inflammatory benefit over the following several weeks — ideally creating a window for rehabilitation and stretching"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Corticosteroids are synthetic glucocorticoid analogues with broad anti-inflammatory effects upstream of both the COX and LOX pathways.",
+        "Their use in trigger point injection is best understood as targeted and selective, not as a universal first-line injectate for every trigger point.",
+        "Triamcinolone acetonide is one of the most commonly used preparations, while dexamethasone may be preferred when lower atrophy risk matters more than depot duration.",
+        "The usual practical limit of 3 to 4 injections per site per year reflects concern about cumulative local tissue risk rather than a purely arbitrary rule.",
+        "Clinical evidence suggests corticosteroids may provide somewhat longer relief than anesthetic alone in selected trigger points with inflammatory features, but they are not clearly superior in every case.",
+        "Risks include local tissue atrophy, skin depigmentation, tendon weakening, blood glucose elevation, HPA axis suppression, and post-injection flare.",
+        "Ideal candidates are usually patients with selected inflamed or reactive trigger points that have not responded adequately to conservative treatment.",
+        "Corticosteroid trigger point injection is often best viewed as a bridge treatment — useful for reducing inflammation and pain enough to allow rehabilitation, while the broader perpetuating factors are addressed."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Bottom Line",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Corticosteroid trigger point injection is a potent but selective intervention within myofascial pain management. It is most useful when a trigger point appears to have a meaningful inflammatory component that is driving pain and dysfunction. The anti-inflammatory effect is broader than that of NSAIDs because corticosteroids act upstream of both the COX and LOX pathways. However, cumulative local tissue risk — including atrophy, fat necrosis, tendon weakening, and skin change — limits how often the treatment should be repeated. For that reason, corticosteroid trigger point injection is usually best viewed as a bridge therapy: a way to reduce pain and inflammation enough to create a rehabilitation window, while stretching, physical therapy, and correction of perpetuating factors are pursued."
+    },
+    {
+      "kind": "h",
+      "text": "Explore related deep dives:",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Trigger Point InjectionsBOTOX for Trigger PointsDry Needling"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "High-quality guidelines (mean AGREE II 89%) frame medications strictly as brief symptom-modulating adjuncts—weighing gastrointestinal, renal, and sedation risks—while active rehab drives recovery.Systematic review · 9 clinical guidelinesSource: Price MR, Cupler ZA, Hawk C et al. · Chiropractic & Manual Therapies (2022) · 9 clinical practice guidelines (10 drug classes)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Targeted needling, focal washout & tissue environment reset",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Anatomical guidancePalpation or ultrasound pinpoints the active focus safelyImage guidance helps avoid neurovascular and pleural structures when treating deep gluteal, cervical, or lumbar targets.Precision improves both safety and diagnostic clarity.",
+        "2Mechanical disruptionNeedle placement interrupts focal sarcomere contracturePhysical engagement of the taut band breaks the local spasm cycle, often producing a brief twitch.Active control trials show mechanical needling itself accounts for part of the analgesia.",
+        "3Local modulationInjectate calms nociceptors or frees tethered fascial planesDepending on indication, local anesthetic, hydrodissection fluid, or biologic agents reduce peripheral irritation.Agent selection should weigh short-term relief against tissue safety and evidence strength.",
+        "4Rehabilitation windowReduced pain opens a structured window for loadingScheduled stretching and progressive strengthening during the post-procedure window prevent rapid recurrence.Procedures serve best as catalysts inside a comprehensive care plan."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Interventional Pain Medicine (2022)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2022Trigger point injection therapies for chronic myofascial neck and back pain: A systematic reviewSystematic review · Interventional Pain Medicine",
+        "2025Trigger Point Injection for Myofascial Pain Syndrome of the Low Back: A Partially Blinded Three-Arm Randomized Controlled TrialRandomized trial · Annals of Emergency Medicine",
+        "2019Local Anesthetic Injections for the Short-Term Treatment of Head and Neck Myofascial Pain Syndrome: A Systematic Review with Meta-AnalysisMeta-analysis · Journal of Oral & Facial Pain and Headache",
+        "2026Dry needling, lidocaine, and mepivacaine for myofascial pain and associated temporomandibular disorder and depressive symptoms: a randomized clinical trialRandomized trial · BMC Oral Health"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/corticosteroids/"
+}

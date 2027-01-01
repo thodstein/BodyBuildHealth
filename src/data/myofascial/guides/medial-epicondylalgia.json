@@ -1,0 +1,560 @@
+{
+  "id": "medial-epicondylalgia",
+  "slug": "medial-epicondylalgia",
+  "title": "Medial Epicondylalgia & Medial Elbow Myofascial Pain — Differential Diagnosis",
+  "summary": "Assessing flexor-pronator tendon pain alongside muscle, ulnar nerve, ligament and referred symptoms",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Medial Elbow Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Medial epicondylalgia describes load-related pain around the common flexor-pronator origin on the inside of the elbow. Gripping, turning a tool and repeated wrist flexion may reproduce it. A recent increase in force, repetitions or throwing volume is useful context, but pain intensity does not reveal the amount of tendon damage."
+    },
+    {
+      "kind": "p",
+      "text": "Tendon and muscle tenderness can coexist. Pressing a sore forearm may reproduce familiar pain without establishing a separate trigger-point disorder. Symptoms extending from the neck or shoulder, finger tingling, loss of hand strength or pain during the throwing arc broaden the examination beyond the tendon."
+    },
+    {
+      "kind": "p",
+      "text": "A useful examination connects familiar pain with a task and checks competing explanations."
+    },
+    {
+      "kind": "p",
+      "text": "Start with onset, trauma, work or sport demands, symptom distribution and changes in function. Compare active elbow and wrist movement, grip, resisted wrist flexion and pronation, and gentle palpation. Add sensory and motor testing when neural symptoms occur; a throwing history may require a trained ligament examination. Imaging is selected when suspected injury or persistent uncertainty would change care."
+    },
+    {
+      "kind": "p",
+      "text": "When progress stalls Review the working diagnosis, actual loading exposure and next-day response before adding more treatment. Recheck hand weakness, sensation, joint movement and throwing-related instability. A sore shoulder muscle is not proof that it maintains the elbow pain."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DPronator TeresPronator Teres 2 trigger points mappedFlexor Carpi RadialisFlexor Carpi Radialis 2 trigger points mappedFlexor Carpi UlnarisFlexor Carpi Ulnaris 2 trigger points mappedPalmaris LongusPalmaris Longus 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "When Further Assessment Matters",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Stop provocative exercise after a new injury or neurological deterioration. A hot swollen joint with fever needs urgent care; persistent mechanical symptoms also need examination."
+    },
+    {
+      "kind": "p",
+      "text": "Pop, bruising or instability after a throw or liftUrgent Severity: 4 of 5Stop loading and arrange prompt assessment for tendon, ligament or bony injury. Marked deformity, inability to use the arm or circulation changes requires urgent care."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive hand weakness or clumsinessUrgent Severity: 4 of 5New loss of grip, finger-spreading weakness, persistent numbness or visible muscle wasting warrants prompt neurological assessment rather than more stretching."
+    },
+    {
+      "kind": "p",
+      "text": "Symptoms extending from the neckInvestigate Severity: 3 of 5Neck-related arm pain, altered sensation or weakness needs a broader neurological examination; a painful elbow test does not exclude a cervical contributor."
+    },
+    {
+      "kind": "p",
+      "text": "Persistent night or rest painInvestigate Severity: 3 of 5Pain that becomes unremitting, progressive or poorly related to movement needs review, particularly with systemic illness or unexplained weight loss."
+    },
+    {
+      "kind": "p",
+      "text": "Hot, red swelling with feverEmergency Severity: 5 of 5Seek urgent assessment for infection or another acute inflammatory problem. Do not massage or exercise through a hot swollen elbow."
+    },
+    {
+      "kind": "p",
+      "text": "Screen according to symptomsRing- and little-finger tingling, reduced finger-spreading strength or hand clumsiness deserves a nerve examination. Coexisting neuropathy is possible; it should not be assumed in every tendon presentation."
+    },
+    {
+      "kind": "h",
+      "text": "Overlapping Findings, Different Next Steps",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Flexor-pronator loading pattern",
+        "Findings that broaden the assessment"
+      ],
+      "rows": [
+        [
+          "Pain and provocation",
+          "Familiar medial pain during grip, resisted wrist flexion or pronation may fit tendon-related pain.",
+          "Muscle tenderness can coexist. Tingling, posterior pain or throwing instability requires more than local tendon testing."
+        ],
+        [
+          "What palpation tells you",
+          "Origin tenderness helps locate symptoms; it does not measure tendon damage.",
+          "Reproducing pain in a muscle does not prove a causal trigger point or exclude tendon, nerve or ligament injury."
+        ],
+        [
+          "Initial direction",
+          "Adjust provoking loads and rebuild tolerable wrist, forearm and grip capacity.",
+          "Examine the relevant nerve, ligament, joint, neck or shoulder findings before choosing treatment."
+        ],
+        [
+          "When to reconsider",
+          "Review exposure, exercise tolerance and next-day response if function is not improving.",
+          "New weakness, numbness, an acute pop or instability calls for reassessment, not routine release or nerve gliding."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Muscles and Nearby Structures",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The flexor-pronator origin lies close to the ulnar collateral ligament and ulnar nerve. Their functions overlap during gripping and throwing, so a painful movement seldom isolates one structure."
+    },
+    {
+      "kind": "h",
+      "text": "Key muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Pronator Teres",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pronator-teres.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Proximal anterior forearm discomfort can accompany medial elbow pain; distribution alone cannot identify a trigger point."
+    },
+    {
+      "kind": "p",
+      "text": "Turns the forearm palm-down and contributes to the flexor-pronator origin. Resisted pronation loads more than this one muscle. Compare local tenderness with wrist-flexion pain, grip tolerance and sensory findings; forearm aching alone does not establish median nerve entrapment."
+    },
+    {
+      "kind": "h",
+      "text": "Flexor Carpi Radialis",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/flexor-carpi-radialis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Wrist or forearm symptoms should be examined locally as well as at the elbow."
+    },
+    {
+      "kind": "p",
+      "text": "Flexes and radially deviates the wrist from a shared medial origin. Pain with wrist flexion may fit common flexor tendinopathy, but neither resistance testing nor tendon tenderness isolates this muscle or measures tendon damage."
+    },
+    {
+      "kind": "h",
+      "text": "Flexor Carpi Ulnaris",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/flexor-carpi-ulnaris.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Ulnar-sided wrist ache and ring- or little-finger tingling require different examinations."
+    },
+    {
+      "kind": "p",
+      "text": "Flexes and ulnarly deviates the wrist. The ulnar nerve passes between its proximal heads; this relationship matters when tingling or hand weakness accompanies pain. Tender muscle does not prove nerve compression or justify nerve gliding."
+    },
+    {
+      "kind": "h",
+      "text": "Palmaris Longus",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Palm discomfort is not a specific marker of palmaris longus referral."
+    },
+    {
+      "kind": "p",
+      "text": "A variable superficial wrist flexor that may be absent. Its presence, absence or tenderness does not diagnose medial epicondylalgia; assess the whole flexor-pronator task rather than assigning symptoms to a single tender strand."
+    },
+    {
+      "kind": "h",
+      "text": "Subscapularis",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/subscapularis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "A shoulder-to-arm complaint warrants a shoulder and cervical screen; there is no diagnostic elbow referral contour."
+    },
+    {
+      "kind": "p",
+      "text": "A shoulder internal rotator. Examine shoulder motion and strength when the history includes shoulder pain, restricted rotation or throwing difficulty. Persistent elbow pain is not evidence that this deep muscle is the hidden cause or requires release."
+    },
+    {
+      "kind": "h",
+      "text": "Triceps Brachii (Medial Head)",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/triceps-brachii.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Posterior and medial elbow symptoms can overlap without identifying a single muscle source."
+    },
+    {
+      "kind": "p",
+      "text": "The triceps extends the elbow. Posterior pain, extension weakness or a snapping sensation prompts assessment of the posterior elbow and ulnar nerve. Palpation cannot establish highly specific medial-head referral or exclude flexor-pronator injury."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/forearm-flexors-anatomy-poster.jpg",
+      "alt": "Poster “FOREARM FLEXORS”: 3D anatomy with the muscles in colour and their names: pronator teres, flexor carpi radialis, palmaris longus, flexor carpi ulnaris, flexor digitorum superficialis, flexor pollicis longus."
+    },
+    {
+      "kind": "h",
+      "text": "Forearm Flexor Muscles with Names: Anatomy Poster",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The forearm flexors bend the wrist and the fingers. Most start at the inner side of the elbow."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pronator teresSee pronator teres",
+        "Flexor carpi radialisSee flexor carpi radialis",
+        "Palmaris longusSee palmaris longus",
+        "Flexor carpi ulnarisSee flexor carpi ulnaris",
+        "Flexor digitorum superficialisSee flexor digitorum superficialis",
+        "Flexor pollicis longusSee flexor pollicis longus"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/forearm-palm-drawing.avif",
+      "alt": "A shaded drawing follows the muscles on the palm side of the forearm down to the fingers."
+    },
+    {
+      "kind": "p",
+      "text": "A shaded drawing follows the muscles on the palm side of the forearm down to the fingers. Several of them begin at the inner side of the elbow, where this pain is felt.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "What the Examination Needs to Distinguish",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Flexor-pronator loadingFamiliar medial pain during gripping, wrist flexion or pronation may fit a tendon presentation; it does not quantify degeneration.",
+        "Regional muscle painMuscle tenderness can accompany the same loading problem. Reproduction by pressure does not prove a distinct causal trigger point.",
+        "Neural symptomsFinger tingling or hand weakness needs a sensory and motor examination, with the neck and other nerve sites considered when appropriate.",
+        "Valgus loadingPain during throwing, a pop or instability raises the possibility of ligament injury and changes the rehabilitation decision."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interpreting Pain Distribution",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Use the distribution to choose what to examine. Local tenderness and familiar pain reproduction are observations, not validated maps of a pain generator."
+    },
+    {
+      "kind": "h",
+      "text": "Pain distribution",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Flexor-pronator regionMedial elbow pain with proximal forearm aching can occur during grip and pronation. A tender tendon origin and tender muscle belly may coexist; pressing either does not establish which tissue drives the whole complaint.",
+        "Shoulder and cervical regionAssess these areas when shoulder or neck movement changes the arm symptoms, or when the history includes proximal pain. Do not infer subscapularis referral from an elbow location alone.",
+        "Posterior and medial elbowExtension pain, snapping or ulnar-distribution tingling warrants a posterior-elbow and nerve assessment. A medial triceps referral pattern is not a specific diagnostic sign."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/arm-muscles-plate.avif",
+      "alt": "Seven engraved figures show the muscles of the shoulder, the arm, the forearm and the hand."
+    },
+    {
+      "kind": "p",
+      "text": "Seven engraved figures show the muscles of the shoulder, the arm, the forearm and the hand. Long tendons run from the forearm across the wrist to the fingers.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment and Test Limits",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These are descriptions of clinical examination, not a home challenge to reproduce maximum pain. Record location, strength and familiar symptom reproduction, then interpret the findings together."
+    },
+    {
+      "kind": "h",
+      "text": "Resisted wrist flexion",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSupport the forearm palm-up. Begin with a comfortable elbow position and light resistance to wrist flexion; a clinician can compare a straighter elbow if tolerated. Note location, familiar pain and strength.InterpretationMedial-origin pain supports a flexor-pronator loading hypothesis. Forearm pain or weakness requires context; this does not distinguish tendon from muscle or exclude a tear."
+    },
+    {
+      "kind": "h",
+      "text": "Resisted forearm pronation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWith the elbow supported and bent, turn the palm downward against modest resistance without gripping maximally. Compare sides and note whether symptoms are at the elbow or farther down the forearm.InterpretationThis loads the pronators and shared origin rather than isolating pronator teres. Familiar pain helps select a starting load; it is not proof of one damaged muscle."
+    },
+    {
+      "kind": "h",
+      "text": "Ulnar nerve examination",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueA clinician checks ring- and little-finger sensation, finger spreading and hand strength, and may gently tap behind the medial epicondyle. Avoid repeated self-tapping or pressure over the nerve.InterpretationRadiating tingling supports nerve irritability but a Tinel response alone neither confirms nor excludes neuropathy. Progressive weakness needs prompt review."
+    },
+    {
+      "kind": "h",
+      "text": "Moving valgus stress test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueA trained examiner applies controlled valgus stress while moving the elbow from flexion toward extension, correlating symptoms with the throwing history. Do not reproduce this manoeuvre yourself after an injury.InterpretationFamiliar medial ligament-region pain, classically through roughly 120–70 degrees of flexion, raises suspicion for UCL injury. It does not grade a tear or independently clear return to throwing."
+    },
+    {
+      "kind": "h",
+      "text": "Palpation and functional baseline",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCompare gentle pressure near the common origin with the proximal muscle bellies, avoiding sustained pressure over the ulnar nerve. Record a repeatable grip or carrying task using the same position and load.InterpretationTenderness distribution helps organize the exam but does not isolate the pain generator. Repeatable task tolerance and strength are more useful for reassessment than chasing every tender spot."
+    },
+    {
+      "kind": "p",
+      "text": "Ligament testing needs contextThe moving valgus stress test was studied in only 21 selected surgical patients. Its reported accuracy should not be applied to an unselected clinic or used to rule out injury at home. An acute pop, instability or declining throwing ability warrants assessment before further loading."
+    },
+    {
+      "kind": "p",
+      "text": "Assessment source and limitsO’Driscoll et al. (2005): moving valgus stress testDiagnostic study of 21 selected surgical patients. Sensitivity was 17/17 and specificity 3/4 against surgical or arthroscopic assessment. The tiny negative group and selected population limit generalization; this is not a validated self-test."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment and Reassessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "After traumatic, neural and ligament problems have been considered, agree on a tolerable loading plan and a functional target such as carrying a bag or completing a work task. The progression below is a clinical framework, not a trial-validated fixed dose. Medial-elbow exercise research is limited; an uncontrolled eccentric-exercise study cannot establish that eccentrics outperform other loading."
+    },
+    {
+      "kind": "h",
+      "text": "Self-care and load adjustment",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Temporarily reduce forceful gripping, wrist flexion or pronation; change tool grip or split long tasks into shorter bouts.",
+        "Keep comfortable elbow and wrist movement instead of stopping all arm use.",
+        "A support or brace is an optional comfort trial, not a tendon-healing treatment; stop if it causes tingling or pressure behind the elbow.",
+        "Avoid hard massage at the bony origin or ulnar nerve. Short-lived comfort does not establish a diagnosis.",
+        "Record one functional task and the next-morning response to work and exercise."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Adjuncts guided by findings",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Manual treatment may be tried for comfort or a measured motion restriction; retain it only if useful function improves.",
+        "Do not prescribe deep subscapularis release as a prerequisite for elbow recovery.",
+        "Nerve glides are not routine tendon care. Neural symptoms first require examination, and any selected movement must not increase tingling or weakness.",
+        "Dry needling is an optional clinician-delivered adjunct with procedure-specific risks, not a substitute for a loading plan or nerve assessment.",
+        "Recheck the same task after an adjunct rather than treating a change in tenderness as proof of tissue repair."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Procedures and further assessment",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Consider ultrasound or MRI when a suspected tear, ligament lesion or unresolved diagnostic question would alter management.",
+        "Discuss steroid injection cautiously: a medial-elbow randomized trial found no sustained advantage over saline at three months or one year.",
+        "That injection study does not demonstrate tendon repair or justify repeated injections.",
+        "The sources used here do not establish PRP, shockwave or tendon procedures as next steps; discuss condition-specific evidence, costs and risks with a specialist.",
+        "Persistent disability despite an appropriately adjusted programme calls for diagnostic reassessment before an invasive escalation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Progressive rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Start with supported low-resistance wrist flexion and pronation, using a hold or short movement range that is tolerable. Isometrics are an option, not guaranteed pain relief.",
+        "Progress controlled lifting and lowering through a comfortable range; adjust resistance, repetitions or range one variable at a time.",
+        "Add grip endurance and longer task exposure once the current load is stable without a sustained later-day or next-morning flare.",
+        "For sport, rebuild shoulder and whole-arm capacity where deficits are measured, then reintroduce throwing or swing volume before maximal speed and force.",
+        "If the next morning is consistently worse, reduce the last load change. Reassess declining strength, new tingling or a plateau rather than pushing through."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Treatment sources and limitsTyler et al. (2014): eccentric exercise added to medial-elbow rehabilitationTwenty adults with persistent medial epicondylosis improved in DASH scores over an average 6.1 weeks of eccentric exercise plus other physical therapy. No comparison group: the study cannot isolate the exercise effect, establish superiority or supply a universal dose.Stahl and Kaufman (1997): steroid versus saline injectionRandomized double-blind trial: 58 patients, 60 elbows; both groups also received physical therapy and NSAIDs. One grading measure favored steroid at six weeks, but pain did not differ at three months or one year; visual-analogue pain did not differ at six weeks or one year. No durable treatment advantage was demonstrated."
+    },
+    {
+      "kind": "p",
+      "text": "Track a Useful Starting PointChoose one repeatable grip or carrying task and record its symptoms and tolerance.Reduce the force or duration of aggravating work while keeping comfortable daily movement.Try supported low-load wrist flexion or pronation only if it does not produce sharp pain, tingling or loss of control.Check symptoms later that day and the following morning before increasing resistance.Seek reassessment if function declines, symptoms spread or a tolerable programme produces no improving trend."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Points",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use history, loading response, strength and sensory findings together; no single palpation or resistance test isolates the painful tissue.",
+        "Flexor-pronator tendon and regional muscle symptoms can coexist without requiring separate passive-treatment pathways.",
+        "Shoulder examination is relevant when the presentation supports it; subscapularis treatment is not a prerequisite for recovery.",
+        "Tingling and hand weakness change the assessment and should not be treated automatically with nerve glides.",
+        "Throwing-related instability or an acute pop needs a ligament and injury assessment before progressive loading.",
+        "Judge progress by repeatable grip or task tolerance and next-day response. Eccentric-only superiority and fixed-dose protocols are not established by the cited medial-elbow cohort."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Medial Epicondylalgia",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement options"
+    },
+    {
+      "kind": "p",
+      "text": "These are adaptable examples after injury and nerve concerns have been assessed. Begin with a tolerable resistance and range; compare the next-day response before progressing. The reverse Tyler twist was studied within a combined programme without a comparison group, so it is an option rather than a required or superior method."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pronator-strengthening-60009b180330.jpg",
+      "alt": "Pronator strengthening"
+    },
+    {
+      "kind": "h",
+      "text": "Pronator strengthening",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/reverse-tyler-twist-018c3d03ca98.jpg",
+      "alt": "Reverse Tyler Twist"
+    },
+    {
+      "kind": "h",
+      "text": "Reverse Tyler Twist",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/wrist-flexor-stretch-4e34424325b9.jpg",
+      "alt": "Wrist flexor stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Wrist flexor stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoWrist curls View steps & dosage",
+        "Play demoPronator strengthening View steps & dosage",
+        "Play demoReverse Tyler Twist View steps & dosage",
+        "Play demoWrist flexor stretch View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Effects of blood flow restriction training in adult upper-limb musculoskeletal rehabilitation: A systematic reviewSystematic review · Medicine",
+        "2025Efficacy of Dry Needling Combined with Eccentric Exercise Versus Oral and Topical NSAID Treatment in Patients with Tennis Elbow: A Randomized Controlled TrialRandomized trial · Journal of Evidence-Based Integrative Medicine",
+        "2023The Role of Hyaluronic Acid for Soft Tissue Indications: A Systematic Review and Meta-AnalysisMeta-analysis · Sports Health",
+        "2025Comparing the Functional Outcomes of Hyaluronic Acid Injection and Dry Needling in Lateral Epicondylitis: A Retrospective StudyClinical study · Cureus"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/medial-epicondylalgia/"
+}

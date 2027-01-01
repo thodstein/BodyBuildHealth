@@ -1,0 +1,481 @@
+{
+  "id": "cervical-dystonia",
+  "slug": "cervical-dystonia",
+  "title": "Cervical Dystonia & Neck Myofascial Pain — Differential Diagnosis",
+  "summary": "Understanding cervical dystonia (spasmodic torticollis), its relationship to sternocleidomastoid and scalene trigger points, and the clinical boundaries",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Clinical Overlap",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cervical dystonia (CD), historically referred to as spasmodic torticollis, is a focal dystonia characterized by involuntary muscle contractions in the neck. These contractions cause abnormal movements and postures of the head and neck, most commonly rotational (torticollis), but also lateral tilt (laterocollis), forward flexion (anterocollis), or backward extension (retrocollis). Current pathophysiological models suggest CD originates from dysfunction within the basal ganglia and its sensorimotor network connections. Unlike many other movement disorders, CD is highly associated with pain, with epidemiological data indicating that most patients experience significant cervical discomfort. Differentiating the central motor drive of CD from peripheral musculoskeletal conditions is a critical first step in clinical management."
+    },
+    {
+      "kind": "p",
+      "text": "The relationship between cervical dystonia and myofascial pain syndrome (MPS) is complex and frequently bidirectional. The chronic, involuntary contractions inherent to CD place immense biomechanical strain on both the primary dystonic muscles and the antagonist muscles attempting to stabilize the cervical spine. This sustained metabolic demand and localized ischemia create an ideal environment for the development of secondary myofascial trigger points. Consequently, a patient with CD often presents with a superimposed MPS. The pain experienced by the patient is frequently a composite of the deep, aching cramp of the dystonic spasm and the sharp, referred pain characteristic of active myofascial trigger points in muscles like the upper trapezius, levator scapulae, and splenii."
+    },
+    {
+      "kind": "p",
+      "text": "While myofascial pain syndrome primarily involves peripheral muscle sensitization, cervical dystonia is fundamentally a disorder of central motor control, though the two frequently coexist and amplify one another."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating primary MPS from CD, or identifying their coexistence, requires careful clinical observation. A hallmark of CD is the \"geste antagoniste\" or sensory trick, where light tactile stimulation temporarily alleviates the dystonic posturing; this phenomenon is absent in pure MPS. Furthermore, while MPS is characterized by discrete taut bands and localized twitch responses upon palpation, CD often presents with global muscle hypertrophy and continuous or tremulous rigidity. Current clinical consensus suggests that while botulinum toxin remains the first-line treatment for the dystonic component, targeted manual therapy and rehabilitation addressing the secondary myofascial pain can significantly improve overall patient outcomes. Recognizing this dual pathology prevents the common clinical error of treating a central motor disorder solely with peripheral soft tissue techniques."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Even when the central dystonic drive is refractory to treatment, aggressively managing the secondary myofascial pain in compensatory muscles can yield substantial improvements in a patient's daily pain scores and functional tolerance."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSternocleidomastoidSternocleidomastoid 3 trigger points mappedTrapeziusTrapezius 6 trigger points mappedSplenius CapitisSplenius Capitis 1 trigger point mappedLevator ScapulaeLevator Scapulae 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/head-postures.avif",
+      "alt": "Four drawings of the head and shoulders with arrows showing the direction of the head"
+    },
+    {
+      "kind": "p",
+      "text": "Four head postures of cervical dystonia: turned (torticollis), tilted to the side (laterocollis), bent forward (anterocollis) and bent back (retrocollis).Al-Dabet et al., Front Digit Health, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While cervical dystonia is typically a chronic, idiopathic condition, acute onset or the presence of specific neurological signs may indicate a severe underlying pathology requiring immediate medical investigation."
+    },
+    {
+      "kind": "p",
+      "text": "Acute Onset with Medication ChangeUrgent Severity: 4 of 5Rapid development of dystonic posturing following the introduction of neuroleptic, antiemetic, or dopaminergic medications. This may indicate an acute dystonic reaction or tardive dystonia."
+    },
+    {
+      "kind": "p",
+      "text": "Associated Neurological DeficitsEmergency Severity: 5 of 5Presence of limb weakness, numbness, gait disturbances, or pathological reflexes alongside cervical posturing. This suggests a potential structural lesion in the central nervous system."
+    },
+    {
+      "kind": "p",
+      "text": "History of Significant Cervical TraumaEmergency Severity: 5 of 5Torticollis presenting immediately or shortly after trauma (e.g., whiplash, fall). This requires imaging to rule out atlantoaxial subluxation or cervical fracture."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive Dysphagia or DysarthriaUrgent Severity: 4 of 5Increasing difficulty swallowing or speaking. While mild dysphagia can occur with severe CD or post-botulinum toxin, progressive symptoms warrant immediate investigation for broader neurological disorders."
+    },
+    {
+      "kind": "p",
+      "text": "Onset in Childhood or AdolescenceInvestigate Severity: 3 of 5Cervical dystonia presenting in pediatric populations is atypical and carries a higher suspicion for generalized genetic dystonias (e.g., DYT1) or metabolic disorders."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic DelaySystematic reviews note that patients with cervical dystonia often experience a diagnostic delay of 1 to 5 years, frequently being misdiagnosed with primary cervical strain or isolated myofascial pain syndrome before the central neurological component is recognized."
+    },
+    {
+      "kind": "h",
+      "text": "Key Musculature in Dystonia and MPS",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The clinical presentation of cervical dystonia depends on which specific muscles are receiving abnormal central motor drive. Understanding the primary actors versus the secondary compensatory muscles is essential for both diagnosis and targeted intervention."
+    },
+    {
+      "kind": "h",
+      "text": "Sternocleidomastoid (SCM)",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sternocleidomastoid.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain to the face, forehead, ear, and vertex, frequently accompanied by autonomic symptoms such as dizziness or tinnitus."
+    },
+    {
+      "kind": "p",
+      "text": "The SCM is frequently the primary driver of rotational torticollis in cervical dystonia, often exhibiting visible hypertrophy due to chronic involuntary contraction. In myofascial pain syndrome (MPS), the SCM develops discrete taut bands and trigger points without the continuous dystonic drive. Differentiating between dystonic contraction and myofascial taut bands in this muscle is critical for appropriate intervention. Coexisting MPS in a dystonic SCM can significantly amplify the patient's pain burden."
+    },
+    {
+      "kind": "h",
+      "text": "Splenius Capitis & Cervicis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/splenius-capitis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain to the vertex of the head (capitis) and the occiput, occasionally radiating to the ipsilateral eye or posterior neck (cervicis)."
+    },
+    {
+      "kind": "p",
+      "text": "These posterior cervical muscles act as primary ipsilateral rotators and extensors. In cervical dystonia, they frequently act synergistically with the contralateral SCM to produce complex rotational and extension posturing (torticollis and retrocollis). Secondary myofascial trigger points routinely develop in the splenii due to the constant biomechanical strain of opposing the dystonic pull. Clinical assessment often reveals significant tenderness and referred pain originating from these overloaded tissues."
+    },
+    {
+      "kind": "h",
+      "text": "Levator Scapulae",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/levator-scapulae.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain to the angle of the neck and along the medial border of the scapula, often described as a deep, aching tightness."
+    },
+    {
+      "kind": "p",
+      "text": "The levator scapulae is commonly involved in laterocollis (side-bending) and retrocollis presentations of cervical dystonia. Because it elevates the scapula and rotates the cervical spine, it is highly susceptible to secondary myofascial overload when compensating for abnormal head postures. Patients frequently report a \"stiff neck\" sensation that may be primarily myofascial in origin, even if the underlying driver is dystonic. Manual assessment must distinguish between dystonic rigidity and myofascial shortening."
+    },
+    {
+      "kind": "h",
+      "text": "Scalene Group",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scalenes.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain broadly down the anterior and lateral arm, occasionally reaching the radial digits, and into the medial scapular border."
+    },
+    {
+      "kind": "p",
+      "text": "While less commonly the primary drivers of cervical dystonia compared to the SCM or splenii, the scalenes are frequently recruited in laterocollis or anterior shift postures. Chronic dystonic posturing can lead to secondary scalene shortening and subsequent myofascial trigger point formation. This secondary involvement is clinically significant as it may contribute to thoracic outlet-like symptoms or complex regional pain presentations. Careful palpation is required to identify scalene involvement beneath the hypertrophied SCM."
+    },
+    {
+      "kind": "h",
+      "text": "Upper Trapezius",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trapezius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain in a \"question mark\" pattern along the posterolateral neck, behind the ear, and into the temporal region."
+    },
+    {
+      "kind": "p",
+      "text": "Shoulder elevation is a common compensatory or primary dystonic movement accompanying cervical dystonia. The upper trapezius frequently develops severe myofascial pain syndrome as a secondary consequence of this chronic elevation and altered cervical biomechanics. Treating the myofascial component in the upper trapezius often provides meaningful symptomatic relief, even when the central dystonic drive remains active. It serves as a prime example of the intersection between central motor disorders and peripheral pain syndromes."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/neck-muscles-1777.avif",
+      "alt": "Twenty-seven small figures show the muscles of the neck, drawn over outlined bones."
+    },
+    {
+      "kind": "p",
+      "text": "Twenty-seven small figures show the muscles of the neck, drawn over outlined bones. The sternocleidomastoid and the splenius, often involved in this condition, are among them.Andrew Bell, 1777. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Pain in Cervical Dystonia",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Basal Ganglia DysfunctionAltered sensorimotor integration in the central nervous system leads to continuous, involuntary efferent drive to cervical musculature, causing painful cramping.",
+        "Secondary Myofascial SensitizationSustained contraction leads to localized ischemia, ATP depletion, and the formation of active myofascial trigger points in both dystonic and compensatory muscles.",
+        "Biomechanical OverloadAbnormal head postures alter the normal axis of the cervical spine, placing severe mechanical stress on facet joints, ligaments, and antagonist muscle groups.",
+        "Central SensitizationChronic nociceptive input from sustained muscle contraction and trigger points can lead to upregulation of the central nervous system, lowering pain thresholds globally."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pain Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain in cervical dystonia is rarely confined to the actively contracting muscles. Secondary myofascial trigger points generate predictable referral patterns that can mimic primary headache disorders or cervical radiculopathy."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sternocleidomastoid (SCM)Pain referral typically manifests in the cheek, forehead, deep within the ear, and occasionally the throat. Autonomic phenomena, including proprioceptive disturbances (dizziness) and auditory symptoms (tinnitus), are frequently reported alongside the pain.",
+        "Splenius CervicisPain is generally referred to the occiput and can radiate anteriorly through the head to the ipsilateral eye. This pattern is often mischaracterized as a primary tension-type or cervicogenic headache.",
+        "Upper TrapeziusReferral patterns classically trace up the posterolateral aspect of the neck, hooking around the ear to terminate in the temporal region. This is a dominant contributor to secondary headaches in patients with cervical dystonia.",
+        "Levator ScapulaePain concentrates at the cervicothoracic junction and the superior angle of the scapula. Patients typically describe an intense, localized ache that restricts cervical rotation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Differentiation Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical differentiation between cervical dystonia and primary myofascial pain relies on specific observational and physical examination techniques. These assessments help distinguish central motor dysfunction from peripheral tissue sensitization."
+    },
+    {
+      "kind": "h",
+      "text": "Sensory Trick (Geste Antagoniste) Evaluation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient applies a light tactile stimulus—such as touching the chin, cheek, or back of the head with one or two fingers—on the side of the dystonic pull. This is a clinical hallmark used to differentiate dystonia from pure myofascial pain or structural torticollis.Positive SignA temporary, often dramatic reduction in the involuntary muscle contraction and an improvement in head posture, which is highly suggestive of a central dystonic mechanism rather than peripheral myofascial pain."
+    },
+    {
+      "kind": "h",
+      "text": "Active Range of Motion (AROM) and Null Point Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueObserve the patient attempting to maintain the head in a neutral, midline position without physical support. Note any involuntary drifting, jerky movements, or the presence of a \"null point\" (a specific angle where dystonic spasms and tremors are minimized).Positive SignInability to maintain a neutral posture without active, continuous effort, or the presence of a distinct null point, suggesting cervical dystonia. Pure MPS typically presents with restricted ROM due to pain, but lacks involuntary directional pulling."
+    },
+    {
+      "kind": "h",
+      "text": "Palpation for Hypertrophy vs. Taut Bands",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCarefully palpate the SCM, splenii, and trapezius bilaterally. Assess for global muscle hypertrophy (increased bulk) versus the presence of discrete, localized taut bands and hypersensitive nodules characteristic of trigger points.Positive SignAsymmetric, global hypertrophy of a muscle (e.g., one SCM significantly larger than the other) strongly suggests chronic dystonic contraction. The presence of discrete nodules within a non-hypertrophied muscle leans toward primary MPS, though both frequently coexist."
+    },
+    {
+      "kind": "h",
+      "text": "Dystonic Tremor Observation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueObserve the patient's head for tremulous movement, particularly when they attempt to turn their head away from the direction of the dystonic pull or when they resist the involuntary movement.Positive SignAn irregular, jerky tremor that worsens when the patient attempts to maintain a posture opposing the dystonic pull, which is characteristic of dystonic tremor and rarely seen in isolated myofascial pain syndrome."
+    },
+    {
+      "kind": "p",
+      "text": "Important:The presence of a sensory trick is highly specific to dystonia. However, its absence does not definitively rule out the condition. Neurological consultation is recommended for any persistent, involuntary cervical posturing."
+    },
+    {
+      "kind": "h",
+      "text": "Comprehensive Management Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Management of cervical dystonia with comorbid myofascial pain requires a multimodal approach. Current guidelines generally recommend medical intervention for the central motor drive, paired with rehabilitation for the peripheral tissue adaptations."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Identification and utilization of effective sensory tricks (geste antagoniste)",
+        "Ergonomic modifications to support the head and reduce sustained muscular effort",
+        "Stress management and relaxation techniques to modulate central nervous system arousal",
+        "Gentle, pain-free active range of motion exercises within tolerated limits",
+        "Application of localized heat to manage secondary muscle aching and stiffness"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Targeted trigger point release for secondary myofascial pain in compensatory muscles",
+        "Gentle soft tissue mobilization to maintain tissue extensibility",
+        "Avoidance of forceful manipulation or aggressive stretching of dystonic muscles",
+        "Myofascial release techniques focused on the upper trapezius and levator scapulae",
+        "Proprioceptive neuromuscular facilitation (PNF) adapted for dystonia tolerance"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Botulinum toxin injections (generally considered the first-line medical treatment)",
+        "Electromyography (EMG) or ultrasound guidance to ensure precise toxin placement",
+        "Trigger point injections for severe, localized secondary myofascial pain",
+        "Oral pharmacological management (e.g., anticholinergics, muscle relaxants) as adjuncts",
+        "Neurology consultation for consideration of deep brain stimulation (DBS) in refractory cases"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Neuromuscular re-education to improve motor control and proprioception",
+        "Biofeedback therapy to assist in recognizing and reducing involuntary contractions",
+        "Postural adaptation strategies to minimize biomechanical strain",
+        "Strengthening of antagonist muscles to provide better cervical stability",
+        "Coordination with neurology for optimal timing of therapy post-botulinum toxin injection"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolIdentify and practice effective sensory tricks (e.g., light touch to the chin or cheek)Utilize high-backed chairs with head support to reduce the muscular effort required to maintain postureApply localized heat therapy to secondary muscles (like the upper trapezius) to manage myofascial achingEngage in gentle, pain-free active range of motion exercises, avoiding forceful stretchingImplement stress reduction techniques, as emotional stress frequently exacerbates dystonic spasmsMaintain a symptom diary to track the efficacy of botulinum toxin cycles and identify pain triggers"
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cervical dystonia is a central nervous system disorder of motor control, whereas myofascial pain syndrome is a peripheral neuromuscular condition, though the two frequently coexist.",
+        "The presence of a sensory trick (geste antagoniste) is highly specific to dystonia and is a critical clinical feature for differentiating it from pure myofascial or structural torticollis.",
+        "Secondary myofascial trigger points routinely develop in muscles compensating for dystonic posturing, significantly contributing to the patient's overall pain burden.",
+        "Current neurological guidelines generally recommend botulinum toxin injections as the first-line evidence-based intervention for primary cervical dystonia.",
+        "Physical therapy for cervical dystonia should prioritize neuromuscular re-education and management of secondary myofascial pain rather than aggressive stretching of dystonic muscles.",
+        "Treating the secondary myofascial component can provide meaningful symptomatic relief and improve quality of life, even if the underlying dystonic drive remains active."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Cervical Dystonia",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises work with the aberrant motor drive of dystonia rather than against it — antagonistic isometrics and sensory-trick training help recalibrate cervical motor output, while gentle suboccipital release reduces the secondary compression that amplifies the sustained posture. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gentle-arom-away-from-pull-19bef88aa89a.jpg",
+      "alt": "Gentle AROM away from pull"
+    },
+    {
+      "kind": "h",
+      "text": "Gentle AROM away from pull",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/prone-i-raises-9b218938ce19.jpg",
+      "alt": "Prone I-raises"
+    },
+    {
+      "kind": "h",
+      "text": "Prone I-raises",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sensory-trick-motor-training-3f4343d2e7b1.jpg",
+      "alt": "Sensory trick motor training"
+    },
+    {
+      "kind": "h",
+      "text": "Sensory trick motor training",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/suboccipital-gentle-stretch-32919d9ecd73.jpg",
+      "alt": "Suboccipital gentle stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Suboccipital gentle stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/targeted-antagonistic-isometrics-d183d5b8f6a2.jpg",
+      "alt": "Targeted antagonistic isometrics"
+    },
+    {
+      "kind": "h",
+      "text": "Targeted antagonistic isometrics",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoGentle AROM away from pull View steps & dosage",
+        "Play demoSensory trick motor training View steps & dosage",
+        "Play demoTargeted antagonistic isometrics View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2020Effectiveness of Dry Needling for Myofascial Trigger Points Associated with Neck Pain Symptoms: An Updated Systematic Review and Meta-AnalysisMeta-analysis · Journal of Clinical Medicine",
+        "2026Correlation Analyses between Functional and Clinical Outcomes after Low-Level Laser Acupuncture and Dry Needling in Chronic Cervical Myofascial Pain Syndrome: A secondary exploratory analysis of RCTRandomized trial · Journal of Bodywork & Movement Therapies",
+        "2025Comparing Multiple Versus Sustained Insertion Dry Needling Therapy for Myofascial Neck Pain: A Randomized Controlled TrialRandomized trial · Annals of Rehabilitation Medicine",
+        "2021Is Dry Needling Effective When Combined with Other Therapies for Myofascial Trigger Points Associated with Neck Pain Symptoms? A Systematic Review and Meta-AnalysisMeta-analysis · Pain Research and Management"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/cervical-dystonia/"
+}

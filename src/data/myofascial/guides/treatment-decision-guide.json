@@ -1,0 +1,371 @@
+{
+  "id": "treatment-decision-guide",
+  "slug": "treatment-decision-guide",
+  "title": "Treatment Decision Guide",
+  "summary": "With many treatment options available, choosing where to start can feel overwhelming. This guide helps narrow the conversation based on your situation.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Quick Assessment",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "How long have you had pain?",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "How many areas are affected?",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "How severe is your pain on most days?",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "What treatments have you tried?",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "How do you feel about needles?",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "What’s your budget / insurance situation?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Less than 4 weeks1–6 months6+ monthsYears"
+    },
+    {
+      "kind": "p",
+      "text": "Just one main area2–3 regionsMany areas throughout the body"
+    },
+    {
+      "kind": "p",
+      "text": "Mild — I can still function fairly wellModerate — it limits some activitiesSevere — it significantly affects daily life"
+    },
+    {
+      "kind": "p",
+      "text": "Nothing yetSelf-care only (heat, stretching, OTC meds)Some professional treatmentMany treatments with limited success"
+    },
+    {
+      "kind": "p",
+      "text": "Fine with needlesPrefer to avoid, but open if neededAbsolutely not"
+    },
+    {
+      "kind": "p",
+      "text": "Good insurance coverageLimited insuranceSelf-pay only"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/treat-decision-overview.jpg",
+      "alt": "Treatment Decision Guide"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Decision Guide Flowchart Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "p",
+      "text": "3-5Treatment options to discussThe goal is not to find the one “perfect” option immediately, but to narrow the conversation to a manageable set of reasonable choices."
+    },
+    {
+      "kind": "h",
+      "text": "The Treatment Ladder",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain treatment often works best when approached step by step. Many patients improve with foundational care and never need higher-complexity options."
+    },
+    {
+      "kind": "p",
+      "text": "The best treatment plan is one you understand, can follow consistently, and can adjust over time with your clinician."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "FoundationSelf-care: heat, self-massage, stretchingErgonomic improvementsSleep optimisationStress and recovery awarenessA reasonable starting point for almost everyone",
+        "Professional TreatmentManual therapy / Physical therapyExercise programmeDry needling (if open to needles)Pain educationOften the next step when foundation work is not enough",
+        "Escalated InterventionsTrigger point injectionsShockwave therapyMedications (topical or oral)CBT / Pain psychologyUsually for persistent, more severe, or more complex cases",
+        "Comprehensive ApproachMultidisciplinary pain programmeAdvanced interventions in selected casesCombined pharmacological support when appropriateCoordinated rehabilitation and behavioral careUsually reserved for more treatment-resistant or highly complex presentations"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sick-goose.avif",
+      "alt": "A sick goose sits in an armchair while bottles, pill boxes and a water pump each recommend a cure."
+    },
+    {
+      "kind": "p",
+      "text": "A sick goose sits in an armchair while bottles, pill boxes and a water pump each recommend a cure. The cartoon plays with a familiar situation, many remedies on offer for one patient.George Cruikshank, 1830–39. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Comparison",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Treatment",
+        "Cost",
+        "Needles?",
+        "Self-Use",
+        "Speed"
+      ],
+      "rows": [
+        [
+          "Self-Care (heat, self-massage, stretching)",
+          "$",
+          "No",
+          "Yes",
+          "Days–Weeks"
+        ],
+        [
+          "Manual Therapy",
+          "$$",
+          "No",
+          "No",
+          "Days–Weeks"
+        ],
+        [
+          "Dry Needling",
+          "$$",
+          "Yes",
+          "No",
+          "Immediate–Days"
+        ],
+        [
+          "Trigger Point Injections",
+          "$$$",
+          "Yes",
+          "No",
+          "Immediate"
+        ],
+        [
+          "TENS",
+          "$",
+          "No",
+          "Yes",
+          "Immediate"
+        ],
+        [
+          "Shockwave Therapy",
+          "$$$",
+          "No",
+          "No",
+          "Weeks"
+        ],
+        [
+          "Acupuncture",
+          "$$",
+          "Yes",
+          "No",
+          "Weeks"
+        ],
+        [
+          "Exercise Therapy",
+          "$",
+          "No",
+          "Yes",
+          "Weeks"
+        ],
+        [
+          "Pain Neuroscience Education",
+          "$",
+          "No",
+          "Partially",
+          "Weeks"
+        ],
+        [
+          "CBT / Pain Psychology",
+          "$$",
+          "No",
+          "Partially",
+          "Weeks–Months"
+        ],
+        [
+          "Sleep Optimisation",
+          "$",
+          "No",
+          "Yes",
+          "Weeks"
+        ],
+        [
+          "Medications (topical / oral)",
+          "$–$$",
+          "No",
+          "Yes",
+          "Days"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Common Treatment Mistakes",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Skipping the FoundationJumping immediately to advanced interventions without addressing sleep, posture, movement, and self-care often leads to unstable results.",
+        "Passive-Only TreatmentRelying only on treatments done to the patient — without enough active rehabilitation — often leads to symptom relief without lasting resilience.",
+        "Ignoring Perpetuating FactorsTrigger points often return if the workload, posture, sleep deficit, stress load, or movement pattern creating them remains unchanged.",
+        "Stopping Too EarlyMany patients stop once they feel somewhat better, even though the system has not yet rebuilt enough capacity to prevent recurrence.",
+        "Treating Symptoms Without a Working ModelMedication and symptom relief can be useful, but they work best when linked to an actual plan for the source and perpetuating factors.",
+        "One-Size-Fits-All ThinkingThe best plan depends on pain duration, distribution, irritability, prior treatment response, patient preference, and practical constraints."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/leeches-1824.avif",
+      "alt": "Four physicians confer at a bedside, and one of them tears up a prescription."
+    },
+    {
+      "kind": "p",
+      "text": "Four physicians confer at a bedside, and one of them tears up a prescription. The paper listed other treatments, and he wants leeches.Edme-Jean Pigal, 1824. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Next Steps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Start with the foundation, then build the plan step by step with your clinician."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Heat, self-massage, and stretching techniques to start at home."
+    },
+    {
+      "kind": "h",
+      "text": "Find Your Team",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Choose the clinicians most relevant to your situation"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Framework",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "See how the broader clinical plan fits together"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-eswt-acoustic-wave-plate.webp",
+      "alt": "Studio anatomical model of a focused acoustic shockwave probe directing concentric ripples toward a knotted slate-blue myofascial band inside frosted glass."
+    },
+    {
+      "kind": "p",
+      "text": "Noninvasive mechanical and optical modalities target the same taut myofascial band."
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses0 / 4",
+        "Randomized clinical trials4 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Biomedical Journal (2021)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBird-dog View steps & dosage",
+        "Play demoBand external rotation View steps & dosage",
+        "Play demoCervical retractions View steps & dosage",
+        "Play demoCalf raises View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2021Comparison of the effects between lasers applied to myofascial trigger points and to classical acupoints for patients with cervical myofascial pain syndromeRandomized trial · Biomedical Journal",
+        "2019A randomized trial of trigger point dry needling versus sham needling for chronic tension-type headacheRandomized trial · Medicine",
+        "2024Evaluation of the effect of dextrose prolotherapy versus deep dry needling therapy for the treatment of temporomandibular joint anterior disc displacement with reduction: (a randomized controlled trial)Randomized trial · Clinical Oral Investigations",
+        "2023Trigger point dry needling increases masseter muscle oxygenation in patients with temporomandibular disorderRandomized trial · Journal of Applied Oral Science"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/treatment-decision-guide/"
+}

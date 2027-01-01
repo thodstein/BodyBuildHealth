@@ -1,0 +1,655 @@
+{
+  "id": "phenotype-classification",
+  "slug": "phenotype-classification",
+  "title": "What Type of Myofascial Pain Is This?",
+  "summary": "A phenotype-based framework for thinking about different dominant drivers of myofascial pain — and why not every trigger point presentation behaves the…",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "The Phenotype Classification Framework",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/phenotype-mps-overview.jpg",
+      "alt": "Phenotype M P S"
+    },
+    {
+      "kind": "p",
+      "text": "Phenotype M P S Overview Illustration"
+    },
+    {
+      "kind": "p",
+      "text": "Not all myofascial pain looks or behaves the same. Two patients can both have trigger points in the same region and still need very different treatment because the dominant mechanism driving their pain is different."
+    },
+    {
+      "kind": "p",
+      "text": "Not all myofascial pain is driven by the same mechanism. Classifying the dominant driver can make treatment more rational and more targeted."
+    },
+    {
+      "kind": "p",
+      "text": "A phenotype-based approach is useful because it shifts the question from “Where is the trigger point?” to “What is actually driving this trigger point pattern right now?” That often makes treatment more precise and more realistic."
+    },
+    {
+      "kind": "p",
+      "text": "5useful working phenotypesThis framework is best used as a clinical organizing tool, not as a claim that every patient fits neatly into one rigid category"
+    },
+    {
+      "kind": "h",
+      "text": "Five Useful Myofascial Pain Phenotypes",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/phenotype-mps-types.jpg",
+      "alt": "Myofascial Pain Phenotypes"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial Pain Phenotypes Comparison Chart"
+    },
+    {
+      "kind": "p",
+      "text": "Phenotype B: Central Sensitization DominantAggressive local treatment may worsen symptoms if central amplification is the dominant driver."
+    },
+    {
+      "kind": "h",
+      "text": "Phenotype A: Local Contracture / Classic Trigger Point",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Presentation",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "This is the closest match to the classic Travell-and-Simons-style trigger point presentation: a focal, mechanically irritable spot within a taut band that produces recognizable local or referred pain. Symptoms are usually relatively regional rather than widespread, and the pain behavior is more proportional to palpation or movement than in more sensitized presentations."
+    },
+    {
+      "kind": "h",
+      "text": "Key Differentiators",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Palpable taut band with a focal tender area",
+        "Referred pain pattern feels reasonably consistent and clinically meaningful",
+        "Symptoms are usually more regional than widespread",
+        "Pain provocation is relatively proportional to pressure or movement",
+        "Less evidence of marked central amplification",
+        "Often responds reasonably well to local mechanical treatment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Patients Report",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "“I can point right to the main spot.”"
+    },
+    {
+      "kind": "p",
+      "text": "“When you press there, it sends pain to the same place every time.”"
+    },
+    {
+      "kind": "h",
+      "text": "Diagnostic Clues",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Palpation reproduces the familiar pain pattern",
+        "Tissue findings are clearer locally than systemically",
+        "Pain outside the region is limited or absent",
+        "No strong allodynia or generalized touch sensitivity",
+        "The symptom pattern makes sense mechanically"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "First-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Targeted local treatment such as dry needling or manual trigger point work in the right clinical context"
+    },
+    {
+      "kind": "p",
+      "text": "Dry Needling"
+    },
+    {
+      "kind": "h",
+      "text": "Second-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Trigger point injection or other local symptom-modulating interventions when indicated"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger Point Injections"
+    },
+    {
+      "kind": "h",
+      "text": "Why This Matters",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "This phenotype usually tolerates local treatment better than the more centrally amplified or neuropathic phenotypes. If it is mistaken for a more generalized pain state, treatment may become unnecessarily diffuse or over-medicalized."
+    },
+    {
+      "kind": "h",
+      "text": "Phenotype B: Central Sensitization Dominant",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Presentation",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "In this phenotype, the nervous system appears to be a major pain amplifier. Pain is more widespread, more reactive, and less proportional to local tissue findings. Sleep disruption, fatigue, sensory amplification, and distress often matter as much as local trigger point palpation."
+    },
+    {
+      "kind": "h",
+      "text": "Key Differentiators",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain extends beyond expected local referral zones",
+        "Touch sensitivity may be exaggerated",
+        "Sleep, fatigue, and cognitive load often influence symptoms",
+        "Pain feels more widespread or diffuse than a simple local trigger point pattern",
+        "Repeated aggressive local treatment is often poorly tolerated",
+        "Fear, catastrophizing, and hypervigilance may be prominent"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Patients Report",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "“Everything feels sensitive.”"
+    },
+    {
+      "kind": "p",
+      "text": "“Even small things seem to set me off.”"
+    },
+    {
+      "kind": "p",
+      "text": "“I feel wiped out and the pain spreads easily.”"
+    },
+    {
+      "kind": "h",
+      "text": "Diagnostic Clues",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain distribution is broader than the local tissue findings would predict",
+        "Multiple areas are irritable rather than one dominant region alone",
+        "Light touch or repeated pressure may escalate symptoms quickly",
+        "History includes poor tolerance of aggressive local interventions",
+        "Questionnaires on central sensitization, fear, or catastrophizing may be elevated"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "First-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Pain education, graded exposure, nervous-system calming strategies, and gentle movement-based rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "Pain Education"
+    },
+    {
+      "kind": "h",
+      "text": "Second-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Medication and behavioral support may be considered when sleep, mood, or central amplification are major barriers"
+    },
+    {
+      "kind": "p",
+      "text": "DuloxetineAmitriptyline"
+    },
+    {
+      "kind": "h",
+      "text": "Why This Matters",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "This phenotype is often mismanaged when clinicians keep escalating local treatment intensity despite signs that the nervous system, not the trigger point alone, is driving the pain experience."
+    },
+    {
+      "kind": "h",
+      "text": "Phenotype C: Peripheral Nerve Sensitization",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Presentation",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Here the pain has a more clearly neural flavor: burning, stinging, electric, or paresthetic symptoms are more prominent than a simple deep muscle ache. The distribution may follow a peripheral nerve course more than a classic myofascial map."
+    },
+    {
+      "kind": "h",
+      "text": "Key Differentiators",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Burning, stinging, tingling, or electric quality",
+        "Symptoms track a nerve territory more than a classic trigger point map",
+        "Tinel-like responses or sensory change may be present",
+        "Light touch can feel unusually sharp or irritating",
+        "Standard trigger point treatment may underperform if used alone",
+        "The pain description sounds more neuropathic than muscular"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Patients Report",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "“It burns or zings.”"
+    },
+    {
+      "kind": "p",
+      "text": "“It feels electrical.”"
+    },
+    {
+      "kind": "p",
+      "text": "“The skin or nerve pathway feels irritated, not just the muscle.”"
+    },
+    {
+      "kind": "h",
+      "text": "Diagnostic Clues",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain quality is neuropathic rather than purely aching",
+        "Sensory findings make a neural component plausible",
+        "The pain path does not fit a simple myofascial referral pattern",
+        "Palpation of a nerve region may be more provocative than palpation of the muscle alone",
+        "Imaging or ultrasound may sometimes support peripheral nerve involvement"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "First-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Treat the neural component directly and reduce mechanical irritation around the nerve pathway"
+    },
+    {
+      "kind": "p",
+      "text": "Hydrodissection & Perineural Therapy"
+    },
+    {
+      "kind": "h",
+      "text": "Second-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Consider more targeted nerve-focused interventions or neuropathic-pain medication when appropriate"
+    },
+    {
+      "kind": "p",
+      "text": "HydrodissectionGabapentin"
+    },
+    {
+      "kind": "h",
+      "text": "Why This Matters",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "This phenotype is easy to miss because nerve pain and trigger point pain can overlap anatomically. When the neural component is ignored, repeated local muscle treatment may fail even though the clinician keeps targeting the “right area.”"
+    },
+    {
+      "kind": "h",
+      "text": "Phenotype D: Fascial Dysfunction Dominant",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Presentation",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "In this phenotype, the dominant complaint feels less like a focal trigger point and more like restriction, stiffness, pulling, or tissue that does not glide well. Pain is often provoked by stretch, sustained movement, or tissue tension rather than only by pressing one precise point."
+    },
+    {
+      "kind": "h",
+      "text": "Key Differentiators",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The area feels restricted, stuck, or bound rather than sharply focal",
+        "Stretch or passive movement may provoke symptoms more than direct point pressure",
+        "There may be a history of surgery, immobilization, or longstanding postural restriction",
+        "Palpation may reveal broad density or poor tissue glide rather than a clear discrete nodule",
+        "Standard focal trigger point treatment may not fully explain or resolve the problem",
+        "Movement quality can look globally restricted rather than locally painful only"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Patients Report",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "“It feels stuck.”"
+    },
+    {
+      "kind": "p",
+      "text": "“I hit a wall when I try to move or stretch it.”"
+    },
+    {
+      "kind": "p",
+      "text": "“It doesn't feel like one knot — it feels like the whole area is restricted.”"
+    },
+    {
+      "kind": "h",
+      "text": "Diagnostic Clues",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Reduced glide or broader tissue restriction on examination",
+        "Stretch-sensitive rather than only point-sensitive pain",
+        "History fits scarring, guarding, immobilization, or chronic stiffness",
+        "Focal needling alone has not fully helped",
+        "Imaging or ultrasound may sometimes show fascial thickening, though this is not always necessary"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "First-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Techniques aimed at improving tissue glide and movement quality, often combined with graded mobility work"
+    },
+    {
+      "kind": "p",
+      "text": "HydrodissectionShockwave Therapy"
+    },
+    {
+      "kind": "h",
+      "text": "Second-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Manual fascial work and movement-based restoration of the restricted region"
+    },
+    {
+      "kind": "p",
+      "text": "Manual Therapy"
+    },
+    {
+      "kind": "h",
+      "text": "Why This Matters",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "This phenotype is often missed when clinicians only look for classic trigger point nodules. Patients then get told their exam is “negative” even though the main problem is broader tissue restriction rather than a discrete knot."
+    },
+    {
+      "kind": "h",
+      "text": "Phenotype E: Biomechanical Overload / Recurrence Dominant",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Presentation",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "This phenotype is defined by recurrence. Local treatment seems to help, but symptoms keep returning because the muscle is being repeatedly overloaded by the same biomechanical problem, movement pattern, instability, or structural stressor."
+    },
+    {
+      "kind": "h",
+      "text": "Key Differentiators",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The same region keeps reactivating after apparently successful treatment",
+        "The patient often says treatment works, but only temporarily",
+        "There is usually a load-related, movement-related, or structural perpetuating factor",
+        "The recurrent muscles are often stabilizers or compensators",
+        "Past treatment history is full of temporary wins without durable change",
+        "The relapse pattern is highly consistent"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Patients Report",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "“It always comes back.”"
+    },
+    {
+      "kind": "p",
+      "text": "“Treatment helps, but only for a little while.”"
+    },
+    {
+      "kind": "p",
+      "text": "“I've had this treated many times and it never stays gone.”"
+    },
+    {
+      "kind": "h",
+      "text": "Diagnostic Clues",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Repeated short-term improvement followed by recurrence",
+        "Clear postural, movement, or loading contributors",
+        "The same muscle groups re-irritate over and over",
+        "Local treatment is not enough by itself",
+        "Biomechanical screening reveals likely perpetuating factors"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "First-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Address the biomechanical driver first and pair local treatment with motor control or movement correction"
+    },
+    {
+      "kind": "h",
+      "text": "Second-Line Treatment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Consider more structural or stability-focused strategies when laxity or instability is clearly part of the recurrence pattern"
+    },
+    {
+      "kind": "p",
+      "text": "Prolotherapy"
+    },
+    {
+      "kind": "h",
+      "text": "Why This Matters",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "This is one of the most frustrating phenotypes because treatment may look successful in the short term while still failing in the long term. The mistake is often not the technique — it is treating the trigger point without correcting why the trigger point keeps returning."
+    },
+    {
+      "kind": "h",
+      "text": "\"Which Phenotype Fits Best?\" Quick Guide",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Use these screening questions to think about which phenotype may be most dominant. This is a rough guide, not a diagnostic tool. Many patients show features of more than one phenotype, and mixed presentations are common. dominant pain driver."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Can you point to one main painful spot or a fairly clear local pattern?YesPossibly Phenotype ANoNext question",
+        "2Does the pain burn, sting, tingle, or feel electrical?YesPossibly Phenotype CNoNext question",
+        "3Does light touch or repeated input feel exaggerated or overly threatening?YesPossibly Phenotype BNoNext question",
+        "4Does the area feel more restricted or “stuck” than sharply focal?YesPossibly Phenotype DNoNext question",
+        "5Does treatment help, but the same pain keeps returning?YesPossibly Phenotype ENoMixed presentation"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Why This Classification Matters",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/phenotype-mps-why.jpg",
+      "alt": "Why This Classification Matters"
+    },
+    {
+      "kind": "p",
+      "text": "Why This Classification Matters Mechanism Diagram"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The One-Size-Fits-All ProblemOne of the biggest reasons myofascial pain treatment feels inconsistent is that different pain mechanisms are often treated as though they are the same problem. A local trigger point, a sensitized nervous system, a nerve-related pain pattern, a fascial restriction, and a recurrence driven by overload may all need different priorities.",
+        "Misclassification Drives Treatment FrustrationWhen the dominant phenotype is missed, treatment often underperforms. The issue is not always that the chosen therapy is “wrong” in itself — it may simply be aimed at the wrong layer of the problem.",
+        "A Better Use of Clinical ReasoningThis framework can improve treatment planning by helping clinicians decide when to emphasize local treatment, nervous-system desensitization, nerve-focused care, fascial restoration, or correction of recurrent overload."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Explore Strategic Clinical Insights"
+    },
+    {
+      "kind": "h",
+      "text": "Related Treatment Pages",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Dry NeedlingTrigger Point InjectionsPain Neuroscience EducationDuloxetineAmitriptylineHydrodissectionGabapentinShockwave TherapyManual TherapyProlotherapyStrategic Clinical Insights"
+    },
+    {
+      "kind": "h",
+      "text": "MPS Phenotype Categories",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Local Mechanical Trigger PointA more focal, classic trigger point presentation with relatively proportional local pain behavior.",
+        "Central Sensitization DominantA broader pain-amplification state in which local treatment alone is often not enough.",
+        "Peripheral Nerve SensitizationA more clearly neuropathic pattern where the nerve pathway may matter as much as the muscle.",
+        "Fascial or Biomechanical DominancePatterns driven more by tissue restriction, recurrence, overload, instability, or compensation than by one simple local knot."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Phenotype-Specific TreatmentThe value of this framework is not in memorizing letters. It is in asking the right question: what is the main driver right now, and what treatment priority follows from that answer?"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-central-sensitization-plate.webp",
+      "alt": "Frosted-glass brainstem ascending into a matte-alabaster cerebral silhouette on dark obsidian stone with cobalt pathways converging on a glowing vermilion central gain node"
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization & nociplastic gain — clinical mechanism clustering across 350 chronic-pain patients."
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBird-dog View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoAquatic walking View steps & dosage",
+        "Play demoBanded rows View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2015Pain pressure threshold of a muscle tender spot increases following local and non-local rolling massageRandomized trial · BMC Musculoskeletal Disorders",
+        "2026Myofascial release and fascial-targeted mechanical interventions in musculoskeletal rehabilitation: mechanisms, modalities, and integrative physiologyReview · Frontiers in Physiology",
+        "2026Platelet-Rich Plasma Versus Polydeoxyribonucleotide for Myofascial Pain Syndrome and Musculoskeletal Disorders: A Narrative Review of Mechanisms, Clinical Evidence, and Translational ConsiderationsReview · Bioengineering",
+        "2026Reframing myofascial pain syndrome: pathological disorder or adaptive protective response?Review · Therapeutic Advances in Musculoskeletal Disease"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/phenotype-classification/"
+}

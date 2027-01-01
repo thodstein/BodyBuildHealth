@@ -1,0 +1,461 @@
+{
+  "id": "axial-spondyloarthritis",
+  "slug": "axial-spondyloarthritis",
+  "title": "Axial Spondyloarthritis",
+  "summary": "Back or buttock pain that began before 45 and wakes you at night can be inflammatory. Signs, tests, treatment and where trigger points fit.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The pain sits low in the back or deep in the buttocks. It builds slowly, often without a clear starting point, and lasts for more than three months. Rest does little for it, while moving helps [1]. Many people wake in the second half of the night and feel better once they are up [2]. Morning stiffness tends to last [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Sometimes the pain changes sides, one buttock for a while and then the other. Many people with the disease never have this, and on its own it is a modest clue [2, 4]. Clear relief within 48 hours of starting an anti-inflammatory drug is another [2]."
+    },
+    {
+      "kind": "h",
+      "text": "How well the pattern separates it from ordinary back pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Common mechanical back pain usually hurts with load and settles with rest, but the two overlap. Among 403 people sent to rheumatologists for long-lasting back pain, 74% to 81% of those with axial spondyloarthritis had the inflammatory pattern. So did more than half of those who turned out not to have it [4]. The pattern is a reason to look further, and no single clue decides it [2]."
+    },
+    {
+      "kind": "h",
+      "text": "Who gets it",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "About 1% of adults in the United States have axial spondyloarthritis [3], as do about 5% of people with chronic back pain [5]."
+    },
+    {
+      "kind": "p",
+      "text": "Ankylosing spondylitis is diagnosed about three times as often in men, a gap that has narrowed over the years, and the form without X-ray changes is equally common in both sexes. Women tend to have more tendon pain and more widespread pain, and they wait longer for the diagnosis, 8.8 years against 6.5 in one analysis [6]."
+    },
+    {
+      "kind": "h",
+      "text": "What an HLA-B27 test means",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "HLA-B27 is an inherited variant of an immune gene. Depending on the study, half to nearly 80% of people with the disease carry it [3, 7], against less than 10% of the general population [1]. Most carriers stay free of the disease [8]. Estimates of how many develop ankylosing spondylitis run from about 1% to 5% [1, 9]."
+    },
+    {
+      "kind": "p",
+      "text": "In someone with chronic back pain, a positive test raises the probability of axial spondyloarthritis from about 5% to 18% [5], so most people with a positive test still have another cause for their pain. A negative test makes it less likely without ruling it out [1]."
+    },
+    {
+      "kind": "h",
+      "text": "What happens in the joints and tendons",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The disease centers on the sacroiliac joints, which join the spine to the pelvis, and on the entheses, the points where tendons, ligaments and joint capsules attach to bone. Genes, gut bacteria and mechanical strain at these attachments may all take part [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Early on, an MRI can show swelling inside the bone beside the joint. Later the joint surface may develop small erosions, and new bone may bridge the joint [1]. In some people bone also grows between the vertebrae, and the spine stiffens [10]. The bone itself can also thin. Osteoporosis was found in 19% to 50% across studies, mostly in long-standing disease [6]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-sacroiliac.webp",
+      "alt": "The pelvis and lower spine seen from the front. Two reddish bands mark the joints between the sacrum and the pelvic bones. Paler bands mark the edges of the vertebrae."
+    },
+    {
+      "kind": "p",
+      "text": "1Sacroiliac joint, one on each side: this is where the disease centers2Sacrum, the base of the spine3Pelvic bone4Edges of the vertebrae: in some people bone grows here, and the spine stiffensThe pain is usually felt in the low back or deep in the buttocks.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "h",
+      "text": "Signs outside the back",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The same process can show up elsewhere:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Eye. Uveitis, an inflammation inside the eye, affected 23% of people with ankylosing spondylitis and 16% of those without X-ray changes [7].",
+        "Tendon insertions. Pain where a tendon meets bone, at the heel for example, affected roughly three in ten, though studies vary widely [7].",
+        "Joints. About 30% had swollen joints outside the spine, and 6% a whole swollen finger or toe [7].",
+        "Skin and bowel. Psoriasis affected about 10%, and Crohn’s disease or ulcerative colitis 4% to 6% [7]."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Why the diagnosis takes years",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Across 64 studies, the average gap between the first symptoms and the diagnosis was 6.7 years, and it had not shortened over time. It was longer in people whose symptoms began young and in those without eye, skin or bowel signs [11]. The examination can be normal [1], and some women are first told that they have fibromyalgia [6]."
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several muscles refer pain to the same places. The piriformis and quadratus lumborum can send it to the sacroiliac area and the buttock. The gluteus medius and gluteus maximus reach the low back, sacrum and buttock. The erector spinae and multifidus cover the low back, the sacroiliac area and part of the buttock. A tender band in one of them can sit beside an inflamed joint, so it does not settle where the pain comes from."
+    },
+    {
+      "kind": "h",
+      "text": "What studies have found",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "No study seems to have counted trigger points in this disease, and how often the two occur together is not known. The nearest evidence is an MRI study of 100 patients. Signs linked with piriformis syndrome appeared in 10%, and those people had more active disease and more trouble with daily tasks [12]. Which came first is unknown."
+    },
+    {
+      "kind": "p",
+      "text": "In 526 patients, sore tendon insertions and fibromyalgia tender points largely overlapped, even in people without fibromyalgia [13]. Fibromyalgia is present in about one in six [14], and it is the factor most strongly linked with disease that stays hard to control [15]. When pain persists although the inflammation is under control, the muscles and fibromyalgia are worth a separate look."
+    },
+    {
+      "kind": "h",
+      "text": "What treating the muscle can change",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Easing a sore muscle may bring short-term relief and make exercise easier. Whether it alters the course of the disease has not been tested. If each treatment helps for a few days and the pain still wakes you before dawn, ask whether joint inflammation has been checked."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Two of these can be present at once."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Mechanical low back pain",
+          "Pain that follows load and settles with rest, at any age.",
+          "The pattern over days. Worn discs on a scan are common in young adults with and without the disease [1]."
+        ],
+        [
+          "Sacroiliac joint dysfunction",
+          "Pain at the top of one buttock that changes with load on the pelvis.",
+          "The history, and MRI when inflammation is suspected. Examination alone does not reliably identify an inflamed joint [1]."
+        ],
+        [
+          "Gluteal trigger points",
+          "A tender band that brings back your pain when pressed.",
+          "Muscle examination, and relief that lasts once the load changes."
+        ],
+        [
+          "Deep gluteal syndrome",
+          "Buttock pain that builds after 20 to 30 minutes of sitting and may spread down the thigh [16].",
+          "Hip and nerve tests, with imaging of the buttock in some cases."
+        ],
+        [
+          "Lumbar radiculopathy, often from a disc",
+          "Pain or tingling along the skin band of one nerve, or pain that worsens when you bend the back [16].",
+          "Strength, sensation and reflexes. MRI when the result would change the plan."
+        ],
+        [
+          "Fibromyalgia",
+          "Pain in many regions, with little relief from anti-inflammatory drugs [1].",
+          "The history and examination. The two can coexist [14]."
+        ],
+        [
+          "Diffuse idiopathic skeletal hyperostosis",
+          "A stiff back, most often in a man over 50. Often painless [1].",
+          "X-ray: bone flowing along four or more vertebrae [1]."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to get emergency care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A painful red eye, often with blurred vision or sensitivity to light, needs an eye specialist within 24 hours [8, 17]. Go to an emergency department for weakness in the arms or legs that comes on over hours or days, new numbness between the legs, or new trouble passing or holding urine or stool [18, 19]. If your spine is already stiff from this disease, go as well for new, severe back or neck pain after a fall or a knock, even a small one, and say that your spine is stiff. A CT scan is the first step, because these fractures are often found late [20]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "No single test confirms or excludes the disease. A rheumatologist weighs the history, the examination, blood tests and imaging together [1]. A 2026 North American score for deciding whom to refer gives blood tests and imaging more weight than the pain pattern [5]."
+    },
+    {
+      "kind": "h",
+      "text": "Blood tests",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "C-reactive protein (CRP), a blood marker of inflammation, is raised in only about 35% of patients [3]."
+    },
+    {
+      "kind": "h",
+      "text": "X-ray and MRI",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "An X-ray of the pelvis is the usual first image, and it can stay normal for several years after symptoms begin [1]. MRI shows inflammation earlier. It detects about 78% of cases, and about 12% of people without the disease also have a positive result [3], so an MRI alone does not settle the question."
+    },
+    {
+      "kind": "p",
+      "text": "Load leaves similar marks in the bone. The MRI met the usual definition of sacroiliac inflammation in 11 of 47 healthy people without back pain and 3 of 24 frequent runners [21]. Among 103 first-time mothers, 41% still met it a year after giving birth [22]."
+    },
+    {
+      "kind": "p",
+      "text": "Deep, extensive swelling and erosions point more strongly to the disease [21, 22]. If you gave birth in the past year or train hard, tell the person who orders the scan."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sacroiliac-mri.avif",
+      "alt": "MRI of the sacroiliac joints from the front"
+    },
+    {
+      "kind": "p",
+      "text": "MRI of the sacroiliac joints. The brighter areas in the bone beside the joints are edema, a sign of inflammation.Azuaga et al., Clin Rheumatol, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "International recommendations from 2022, a Korean guideline from 2026 and the June 2026 American College of Rheumatology update share the same base: exercise and physiotherapy, usually anti-inflammatory drugs first, and targeted drugs when these are not enough [23, 24, 25]."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise and physiotherapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A Cochrane review pooled 14 trials with 1,579 people with ankylosing spondylitis. Compared with no program, exercise may reduce pain by about 2 points on a 10-point scale, with a smaller gain in daily function. The gain over usual care, which could include physiotherapy, was small or absent [26]. A 2026 review of 59 trials found no type of exercise clearly best [27]."
+    },
+    {
+      "kind": "p",
+      "text": "In a trial of 100 people with axial spondyloarthritis and no coronary heart disease, three months of high-intensity endurance and strength work, three times a week, lowered disease activity [28] and eased fatigue. The effect on fatigue had faded by 12 months, when 40% of those who answered still trained regularly [29]."
+    },
+    {
+      "kind": "p",
+      "text": "The best dose is not known. Two or three sessions a week that mix endurance and strength are a workable aim, starting below your limit, and gentle stretching can be done daily if it does not bring on pain [30]. Supervised programs have the stronger evidence, and exercise in water suits people who cannot tolerate it on land [8]."
+    },
+    {
+      "kind": "h",
+      "text": "Anti-inflammatory drugs",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Anti-inflammatory drugs help many people, although fewer than one in four get complete relief [3]. The choice depends on your stomach, kidneys and heart [24]. Long-term cortisone treatment is discouraged when the disease is limited to the spine [23]."
+    },
+    {
+      "kind": "h",
+      "text": "Biologic drugs and JAK inhibitors",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "These are considered when the disease stays active after at least two anti-inflammatory drugs, and when CRP, MRI or an X-ray supports the diagnosis. Most people start with a drug that blocks TNF or interleukin-17, two signals that drive the inflammation [23]. The American update rates the two as equal, places JAK inhibitors, which are tablets, after them, and allows a targeted drug from the start when CRP is high or bone has grown between the vertebrae [25]."
+    },
+    {
+      "kind": "p",
+      "text": "In trials, 58% to 64% of people on TNF blockers met the standard mark of improvement, compared with 19% to 38% on placebo. The other two groups had similar results [3]. Tests for tuberculosis and other infections come first, and check-ups continue during treatment [24]."
+    },
+    {
+      "kind": "p",
+      "text": "Signs outside the back guide the choice. Repeated uveitis or bowel disease favors certain TNF blockers, and marked psoriasis favors interleukin-17 blockers [23]. The effect is reviewed after three to four months. If nothing has changed, the diagnosis itself is checked again [8]."
+    },
+    {
+      "kind": "h",
+      "text": "Massage, manual therapy and needling",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A 2026 review of 17 trials found less spinal pain and better daily function with massage and related treatments than in the control groups. The trials were small and unblinded, and none followed people after treatment ended [31]. A review of 35 acupuncture trials also found less pain, but results varied widely and only one trial had a low risk of bias [32]. The American update supports both conditionally and puts supervised exercise ahead of passive treatment [25]. No study seems to have tested dry needling in this disease."
+    },
+    {
+      "kind": "p",
+      "text": "The same update advises strongly against forceful spinal manipulation [25]. An earlier American guideline found no study of its effects, only reports of broken vertebrae and spinal cord injuries, above all in fused or badly thinned spines [33]. If your spine is stiff, say so before any hands-on treatment."
+    },
+    {
+      "kind": "h",
+      "text": "Smoking",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Changes in the spine advanced faster in smokers, above all in heavy smokers [34]. The Korean guideline strongly recommends quitting, although its effect on the spine has not been tested directly [24]."
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Break up long spells of sitting and move early in the day. Good starting points:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cat-cow, for morning stiffness;",
+        "Open book rotation, for turning the upper back;",
+        "Glute bridge, for hip and buttock strength;",
+        "a walking program or stationary cycling, for endurance."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "During a flare, keep to short, easy sessions. If part of your spine has fused or you have osteoporosis, let a physiotherapist choose the exercises [30]."
+    },
+    {
+      "kind": "p",
+      "text": "Before a first visit, note when the pain wakes you, how long the morning stiffness lasts, which buttock hurts, how fast an anti-inflammatory drug worked, and any past eye, skin, bowel or heel trouble. Mention any close relative with the disease [1]."
+    },
+    {
+      "kind": "h",
+      "text": "What to expect over the years",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "In a cohort of people with symptoms for less than three years, a net 5.8% moved from normal to abnormal X-rays over 10 years. Swelling on the first MRI made this more likely, as did male sex and, in HLA-B27 carriers, smoking [35]. About one person in ten has disease that stays hard to control after trying different targeted drugs [15]."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Will my children have it?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Most likely not, though their risk is higher than average. In a small family study, 21% of the 24 relatives aged 45 or older with HLA-B27 had ankylosing spondylitis. None of those without the gene did [9]. Testing a healthy child says little, because most carriers stay well [8], and the American update advises against it [25]."
+    },
+    {
+      "kind": "h",
+      "text": "Can I stop the targeted drug once I feel well?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Stopping completely often brings the disease back. In one trial, 80% of the people who stopped had a flare, and not all of them regained control. After at least six months of calm, doses can often be spaced further apart with your rheumatologist [8]."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Back or buttock pain that began before 45, disturbs the second half of the night and eases with movement deserves a check for inflammation.",
+        "Trigger points can hurt in the same places, so a tender muscle does not close the question.",
+        "A normal CRP, X-ray or MRI, or a negative HLA-B27 test, does not rule the disease out, and a positive HLA-B27 or MRI does not prove it.",
+        "Exercise is the base of treatment, with targeted drugs when anti-inflammatory drugs fall short."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Sacroiliac joint dysfunction, Low back pain patterns, Medical causes of muscle pain"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoCat-cow View steps & dosage",
+        "Play demoOpen book rotation View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Walsh JA et al. Clinical Manifestations and Diagnosis of Axial Spondyloarthritis. J Clin Rheumatol. 2021.",
+        "2Braun A et al. Identifying patients with axial spondyloarthritis in primary care: how useful are items indicative of inflammatory back pain? Ann Rheum Dis. 2011.",
+        "3Bittar M et al. Axial Spondyloarthritis: A Review. JAMA. 2025.",
+        "4Poddubnyy D et al. Diagnostic accuracy of inflammatory back pain for axial spondyloarthritis in rheumatological care. RMD Open. 2018.",
+        "5Dubreuil M et al. Spondyloarthritis Research and Treatment Network Recommendations for the Referral of Adults With Chronic Back Pain and Suspected Axial Spondyloarthritis to a Rheumatologist. ACR Open Rheumatol. 2026.",
+        "6Rusman T et al. Sex and gender differences in axial spondyloarthritis: myths and truths. Rheumatology (Oxford). 2020.",
+        "7de Winter JJ et al. Prevalence of peripheral and extra-articular disease in ankylosing spondylitis versus non-radiographic axial spondyloarthritis: a meta-analysis. Arthritis Res Ther. 2016.",
+        "8Zhao SS et al. The 2025 British Society for Rheumatology guideline for the treatment of axial spondyloarthritis with biologic and targeted synthetic DMARDs. Rheumatology (Oxford). 2025.",
+        "9van der Linden SM et al. The risk of developing ankylosing spondylitis in HLA-B27 positive individuals. A comparison of relatives of spondylitis patients with the general population. Arthritis Rheum. 1984.",
+        "10Perrotta FM et al. To move or not to move: the paradoxical effect of physical exercise in axial spondyloarthritis. RMD Open. 2021.",
+        "11Zhao SS et al. Diagnostic delay in axial spondyloarthritis: a systematic review and meta-analysis. Rheumatology (Oxford). 2021.",
+        "12Erol K et al. Piriformis muscle abnormalities in sacroiliac MRI of patients with axial spondyloarthritis. Acta Radiol. 2025.",
+        "13Hamitouche F et al. Evaluation of the agreement between the ACR 1990 fibromyalgia tender points and an enthesitis score in patients with axial spondyloarthritis. Rheumatology (Oxford). 2023.",
+        "14Jones GT et al. The prevalence of fibromyalgia in axial spondyloarthritis. Rheumatol Int. 2020.",
+        "15Rana S et al. Difficult-to- manage and treatment refractory axial Spondyloarthritis: Systematic review and meta-analysis of prevalence and determinants. Autoimmun Rev. 2026.",
+        "16Yoon YH et al. Beyond Nerve Entrapment: A Narrative Review of Muscle-Tendon Pathologies in Deep Gluteal Syndrome. Diagnostics (Basel). 2025.",
+        "17Toufik H et al. Spondyloarthritis Associated with Uveitis: A Review. Middle East Afr J Ophthalmol. 2023.",
+        "18Westerveld LA et al. Spinal fractures in patients with ankylosing spinal disorders: a systematic review of the literature on treatment, neurological status and complications. Eur Spine J. 2009.",
+        "19Nava-Bringas TI et al. Deep Gluteal Syndrome: A Narrative Review of Diagnostic Uncertainty and Management. Cureus. 2026.",
+        "20Shah NG et al. Injuries to the Rigid Spine: What the Spine Surgeon Wants to Know. Radiographics. 2019.",
+        "21de Winter J et al. Magnetic Resonance Imaging of the Sacroiliac Joints Indicating Sacroiliitis According to the Assessment of SpondyloArthritis international Society Definition in Healthy Individuals, Runners, and Women With Postpartum Back Pain. Arthritis Rheumatol. 2018.",
+        "22Kiil RM et al. Evolution of Magnetic Resonance Imaging Lesions at the Sacroiliac Joints During and After Pregnancy by Serial Magnetic Resonance Imaging From Gestational Week Twenty to Twelve Months Postpartum. Arthritis Rheumatol. 2023.",
+        "23Ramiro S et al. ASAS-EULAR recommendations for the management of axial spondyloarthritis: 2022 update. Ann Rheum Dis. 2023.",
+        "24Min HK et al. Korean College of Rheumatology treatment recommendations for patients with axial spondyloarthritis: 2026 update. J Rheum Dis. 2026.",
+        "25American College of Rheumatology et al. 2026 update of the recommendations for the treatment of axial spondyloarthritis: guideline summary. 2026.",
+        "26Regnaux JP et al. Exercise programmes for ankylosing spondylitis. Cochrane Database Syst Rev. 2019.",
+        "27Huo R et al. Comparative effectiveness of exercise interventions for axial spondyloarthritis: a systematic review and network meta-analysis. Ann Phys Rehabil Med. 2026.",
+        "28Sveaas SH et al. High intensity exercise for 3 months reduces disease activity in axial spondyloarthritis (axSpA): a multicentre randomised trial of 100 patients. Br J Sports Med. 2020.",
+        "29Sveaas SH et al. High-Intensity Exercise Improves Fatigue, Sleep, and Mood in Patients With Axial Spondyloarthritis: Secondary Analysis of a Randomized Controlled Trial. Phys Ther. 2020.",
+        "30Huang L et al. Home-Based Rehabilitation Exercise Self-Management in Adults with Axial Spondyloarthritis, Including Ankylosing Spondylitis: An Evidence Summary. J Multidiscip Healthc. 2026.",
+        "31Yao S et al. Short-term efficacy of massage and related treatments for ankylosing spondylitis: A systematic review and meta analysis. Complement Ther Med. 2026.",
+        "32Zhang J et al. Efficacy of acupuncture in the management of ankylosing spondylitis: a systematic review and meta-analysis with insights. Front Neurol. 2025.",
+        "33Ward MM et al. American College of Rheumatology/Spondylitis Association of America/Spondyloarthritis Research and Treatment Network 2015 Recommendations for the Treatment of Ankylosing Spondylitis and Nonradiographic Axial Spondyloarthritis. Arthritis Rheumatol. 2016.",
+        "34Villaverde-García V et al. The effect of smoking on clinical and structural damage in patients with axial spondyloarthritis: A systematic literature review. Semin Arthritis Rheum. 2017.",
+        "35Molto A et al. Sacroiliac radiographic progression over 10 years in axSpA: data from the DESIR inception cohort. Ann Rheum Dis. 2024."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/axial-spondyloarthritis/"
+}

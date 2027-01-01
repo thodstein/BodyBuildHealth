@@ -1,0 +1,471 @@
+{
+  "id": "women-pain",
+  "slug": "women-pain",
+  "title": "Women & Myofascial Pain",
+  "summary": "How hormonal change, pelvic pain, headache, TMJ symptoms, and diagnostic bias can complicate the way myofascial pain presents in women",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "The Women’s Pain Gap",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/women-pain-overview.jpg",
+      "alt": "Women Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Women Pain Anatomy and Pain Pattern Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Women with chronic pain are more likely to experience diagnostic delay, overlapping labels, and under-recognition of musculoskeletal contributors. This is not because women’s pain is less real — it is because it often presents in ways that are more complex, more diffuse, and more entangled with other conditions."
+    },
+    {
+      "kind": "p",
+      "text": "In myofascial pain specifically, this often shows up as confusion with fibromyalgia, migraine, pelvic pain syndromes, TMJ disorders, or “stress-related” pain. Sometimes those conditions are misdiagnoses; often they are coexisting realities that need to be separated carefully rather than collapsed into one label."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "LongerDiagnostic DelayWomen with chronic pain often experience longer diagnostic delays than men, especially when the pain is complex, fluctuating, or overlaps with fatigue, sleep disruption, pelvic pain, or headache.",
+        "More OftenPsychologized EarlyWomen with persistent pain are more likely to have stress, mood, or emotional explanations emphasized early in care — even when a physical pain generator is present and treatable.",
+        "FrequentDiagnostic OverlapMyofascial pain in women is often confused with, layered onto, or overshadowed by conditions such as fibromyalgia, migraine, endometriosis, pelvic floor dysfunction, and TMJ disorders.",
+        "HigherChronic Pain BurdenWomen carry a higher overall burden of many chronic pain conditions. The reasons are likely multifactorial and include biology, hormone-related changes, care bias, and the tendency for several pain conditions to coexist."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The emotional burden of not being understood When pain is repeatedly dismissed, minimized, or over-attributed to stress, the result is often not only delayed treatment but also self-doubt, fear, and withdrawal from care. Good care starts by taking the pattern seriously without oversimplifying it."
+    },
+    {
+      "kind": "p",
+      "text": "ComplexOften multi-layered presentationsWomen with pain often present with overlapping musculoskeletal, hormonal, pelvic, sleep, and central-sensitization features rather than one isolated pain mechanism"
+    },
+    {
+      "kind": "h",
+      "text": "Why Myofascial Pain Can Present Differently in Women",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain in women is not simply “the same condition in a female body.” Hormones, connective tissue behavior, reproductive health, trauma prevalence, pelvic floor factors, and differences in how pain is interpreted by the healthcare system can all shape the presentation."
+    },
+    {
+      "kind": "p",
+      "text": "Hormonal state, sleep quality, stress load, and coexisting conditions can all change how myofascial pain feels and how it responds to treatment."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hormonal Fluctuation & Pain SensitivityPain sensitivity in many women changes across the menstrual cycle, postpartum period, and menopausal transition. The important clinical point is not that hormones “cause” all pain, but that hormonal shifts can change symptom intensity, flare frequency, and treatment tolerance.",
+        "Progesterone, Sleep, and RecoveryCycle-related shifts in progesterone and sleep quality may influence how well muscles recover, how reactive trigger points feel, and how well a patient tolerates load or treatment. These effects are real but vary significantly between individuals.",
+        "Susceptibility to Wider Pain PatternsWomen are more likely to present with mixed or widespread pain patterns, where local trigger points coexist with sleep disruption, stress amplification, pelvic pain, headache, or central sensitization. This is one reason diagnosis can be more complex.",
+        "Connective Tissue & Load DistributionDifferences in connective tissue behavior, joint laxity, and force distribution may influence how certain muscles are loaded and how compensation patterns develop. These differences do not explain every case, but they are clinically relevant in some patients.",
+        "Regional Pain Becoming Multi-RegionalWomen with myofascial pain more often describe symptoms that spread across several body regions over time. This does not automatically mean fibromyalgia, but it does mean the clinician should think beyond a purely local pain model.",
+        "Relative Loading DifferencesThe same daily task may represent a different relative load depending on body size, muscle capacity, fatigue, sleep, caregiving demands, and recovery status. This matters clinically because trigger points often reflect cumulative load rather than one dramatic injury."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Fibromyalgia Overlap",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Fibromyalgia and myofascial pain syndrome often overlap in women, but they are not the same. Fibromyalgia is primarily a widespread pain-amplification syndrome, while MPS is built more around regional trigger point activity and musculoskeletal pain patterns."
+    },
+    {
+      "kind": "p",
+      "text": "The most clinically useful question is often not “Which one is it?” but “How much of this picture looks like trigger point pain, and how much looks like widespread amplification?” Both may matter, and treatment planning improves when both are acknowledged."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Myofascial Pain Syndrome",
+        "Fibromyalgia"
+      ],
+      "rows": [
+        [
+          "Pain Location",
+          "Often more regional or linked to recognizable muscular referral patterns, even when several regions are involved.",
+          "Usually more widespread, diffuse, and less tied to one or two clearly reproducible muscular referral maps."
+        ],
+        [
+          "Physical Findings",
+          "May involve taut bands, focal tenderness, and pain reproduction on palpation of specific muscles.",
+          "Usually involves broader tenderness and pain amplification without the same trigger point structure or referred-pain behavior."
+        ],
+        [
+          "Pain Quality",
+          "Often described as a deep muscular ache, pressure, tightness, or referred pain pattern.",
+          "Often described as widespread aching, burning, sensitivity, exhaustion, and pain from normally non-painful input."
+        ],
+        [
+          "Sleep",
+          "Sleep disruption is often secondary to pain, position, and tension, though it can become a major perpetuating factor over time.",
+          "Non-restorative sleep is often a primary clinical feature and may remain a major issue even when pain improves somewhat."
+        ],
+        [
+          "Fatigue",
+          "Fatigue is common, especially when pain is persistent or sleep is poor, but it is often more proportional to the overall pain burden.",
+          "Fatigue is often profound and central to the syndrome rather than simply secondary to painful sleep disruption."
+        ],
+        [
+          "Treatment Response",
+          "Often responds better to targeted physical treatment, movement-based rehabilitation, and treatment of perpetuating factors.",
+          "Usually needs a broader multimodal approach including pacing, sleep work, exercise progression, and sometimes medication or psychological support."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Tender points vs trigger pointsCaution Severity: 3 of 5Tender points are generalized areas of pain sensitivity. Trigger points are focal muscular findings that may reproduce a recognizable local or referred pain pattern. Confusing the two can lead to major diagnostic drift."
+    },
+    {
+      "kind": "h",
+      "text": "Coexisting Conditions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "In women, myofascial pain frequently coexists with gynecologic, pelvic floor, headache, jaw, and hormonal conditions. That overlap does not make MPS less important — it usually makes careful musculoskeletal assessment more important."
+    },
+    {
+      "kind": "h",
+      "text": "Endometriosis & MPSViscerosomatic overlap and abdominal / pelvic wall trigger points",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Pelvic Floor Trigger PointsWomen with endometriosis often develop secondary pelvic floor guarding and trigger points, which may continue to contribute to pain even when the endometriosis itself has been medically or surgically addressed."
+    },
+    {
+      "kind": "p",
+      "text": "Viscerosomatic ReferralPelvic visceral pain can sensitize nearby muscles through shared spinal segments, which helps explain why abdominal-wall and pelvic-floor pain may persist alongside the gynecologic condition."
+    },
+    {
+      "kind": "p",
+      "text": "Abdominal Wall InvolvementTrigger points in the abdominal wall can contribute significantly to lower-abdominal pain and may be under-recognized when the clinical focus stays only on pelvic organs."
+    },
+    {
+      "kind": "p",
+      "text": "Treatment ImplicationsWhen a myofascial component is present, pelvic floor therapy and abdominal-wall treatment can meaningfully reduce total pain burden — even if the gynecologic diagnosis remains relevant."
+    },
+    {
+      "kind": "h",
+      "text": "Chronic Pelvic PainPelvic floor dysfunction and myofascial overlap",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Pelvic Floor Myofascial PainThe pelvic floor can become chronically tense, painful, and trigger-point-irritable, producing pressure, heaviness, dyspareunia, rectal pain, or deep pelvic aching."
+    },
+    {
+      "kind": "p",
+      "text": "Pudendal / Nerve-Like SymptomsWhen the pelvic floor is highly irritable, patients may describe burning, tingling, or positional pain that feels neuropathic, even when the whole picture is mixed rather than purely nerve-based."
+    },
+    {
+      "kind": "p",
+      "text": "DyspareuniaPainful intercourse is a common presentation of pelvic floor myofascial dysfunction and often needs to be considered alongside gynecologic diagnoses rather than after they have all “failed.”"
+    },
+    {
+      "kind": "p",
+      "text": "Pelvic Floor Physical TherapyPelvic floor physical therapy is often a central treatment option when myofascial pelvic pain is suspected. In many women it is more useful than repeated diagnostic cycling without hands-on musculoskeletal evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Migraine & MPSCervical trigger points and headache overlap",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Cervicogenic ContributionsSuboccipital, SCM, upper trapezius, and jaw-muscle trigger points can contribute to headache patterns that overlap with migraine, tension-type headache, and mixed headache states."
+    },
+    {
+      "kind": "p",
+      "text": "SCM & Upper TrapeziusThese muscles can produce temple, eye, ear, forehead, and facial symptoms that feel highly neurological or migraine-like, even when a strong myofascial component is present."
+    },
+    {
+      "kind": "p",
+      "text": "Reducing Headache BurdenIn selected patients, treating cervical and jaw trigger points can reduce total headache burden, even if the person still has a true migraine diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Hormonal Migraine InteractionCycle-related hormonal shifts may lower migraine threshold while also making cervical and jaw trigger points more irritable. That can create a compounded flare rather than two separate problems."
+    },
+    {
+      "kind": "h",
+      "text": "TMJ / TMDJaw, neck, and shoulder trigger point overlap",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Masseter & Temporalis Trigger PointsThese are among the most common trigger point sites in women with jaw pain, clenching, and temple headache, and they often coexist with TMJ dysfunction rather than replacing it."
+    },
+    {
+      "kind": "p",
+      "text": "Pterygoid InvolvementDeep jaw muscles may contribute to pain with opening, chewing, ear pressure, or jaw locking sensations, especially in more complex TMD presentations."
+    },
+    {
+      "kind": "p",
+      "text": "Stress-Related ClenchingBruxism and daytime clenching are common perpetuating factors. Stress, sleep quality, and trauma history can all influence how much the jaw muscles stay chronically activated."
+    },
+    {
+      "kind": "p",
+      "text": "Jaw–Neck–Shoulder ChainJaw pain often coexists with neck and shoulder trigger points, and treatment works best when the whole upper-quarter chain is examined rather than only the TMJ."
+    },
+    {
+      "kind": "h",
+      "text": "Pregnancy & PostpartumTrigger point patterns through pregnancy, birth, and early caregiving",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy Load ChangesPregnancy changes load distribution through the trunk, pelvis, thoracic spine, and shoulder girdle. Those shifts often increase the likelihood of trigger points in already vulnerable regions."
+    },
+    {
+      "kind": "p",
+      "text": "Relaxin & Joint LaxityLigamentous laxity means muscles may need to stabilize more actively during pregnancy, especially around the pelvis and low back. That can increase muscular overload in some women."
+    },
+    {
+      "kind": "p",
+      "text": "Postpartum ImbalancesPostpartum recovery is shaped by sleep deprivation, feeding positions, lifting, carrying, abdominal-wall change, and pelvic floor healing — all of which can perpetuate myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "Breastfeeding-Related PainFeeding posture commonly overloads the neck, shoulders, thoracic spine, wrists, and upper chest. Those pain patterns are often muscular before they are anything else."
+    },
+    {
+      "kind": "p",
+      "text": "Treatment SafetyMany manual and movement-based treatments remain possible during pregnancy and postpartum, but they need to be adapted thoughtfully to the stage of pregnancy, delivery history, and overall medical context."
+    },
+    {
+      "kind": "h",
+      "text": "Perimenopause & MenopauseHormonal transition and changing pain tolerance",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Estrogen Decline & Pain SensitivityThe menopausal transition can reduce pain resilience and make previously manageable trigger point patterns feel more persistent or more widespread."
+    },
+    {
+      "kind": "p",
+      "text": "Muscle and Connective Tissue ChangesAge-related muscle loss, connective tissue changes, and reduced recovery capacity may all make recurrent myofascial pain more likely or harder to settle."
+    },
+    {
+      "kind": "p",
+      "text": "Sleep DisruptionHot flashes, night sweats, and fragmented sleep can strongly amplify trigger point irritability and recovery problems during the menopausal transition."
+    },
+    {
+      "kind": "p",
+      "text": "Hormone Therapy ConsiderationsHormone therapy may change the broader symptom environment for some women, but it is not a stand-alone treatment for myofascial pain. It belongs in a broader clinical discussion rather than a trigger point protocol."
+    },
+    {
+      "kind": "h",
+      "text": "Hormonal Cycle & Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Many women notice that pain intensity, trigger point sensitivity, headache burden, and treatment tolerance shift across the menstrual cycle. These shifts are often clinically meaningful even when they are not identical from one person to another."
+    },
+    {
+      "kind": "p",
+      "text": "Tracking symptoms against cycle phase can help distinguish whether a flare reflects true progression, a predictable hormonal window, or a combination of both. That can make treatment timing and expectation-setting much more effective."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hormonal-cycle-and-pain-connection.jpg",
+      "alt": "Hormonal Cycle and Pain Connection"
+    },
+    {
+      "kind": "p",
+      "text": "Hormonal Cycle and Pain Connection"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MenstruationEstrogen and progesterone are relatively lowPain EffectSome women report higher pain sensitivity, greater trigger point irritability, and poorer tolerance for aggressive treatment during this phase.Management StrategyUse a lighter, more symptom-guided approach if this is consistently your most sensitive phase. Heat, pacing, gentler self-care, and lower-intensity treatment may be more realistic here.",
+        "Follicular PhaseEstrogen gradually risesPain EffectFor some women this is the phase with better energy, lower pain sensitivity, and better tolerance for active rehabilitation or more direct trigger point work.Management StrategyIf your symptoms reliably improve here, it may be a good window for more challenging exercise, stronger manual work, or other higher-tolerance treatment steps.",
+        "Ovulation WindowEstrogen peaks and then shiftsPain EffectSome women feel relatively good here; others notice a brief flare around ovulation. The pattern is highly individual.Management StrategyTrack your own response rather than assuming a universal pattern. Use the cycle as a guide, not a rigid rule.",
+        "Luteal / Premenstrual PhaseProgesterone is initially higher, then both hormones decline latePain EffectMany women notice more body-wide sensitivity, sleep disruption, fluid retention, or trigger point flares as the cycle approaches menstruation.Management StrategyThis is often a useful phase for maintenance, pacing, sleep support, and symptom management rather than expecting peak physical performance or the highest-intensity treatment response."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Track your pattern A simple log of cycle day, pain level, sleep quality, key symptoms, and treatments tried can reveal patterns that are very hard to see from memory alone."
+    },
+    {
+      "kind": "h",
+      "text": "Women-Specific Treatment Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Treatment works best when it accounts for the hormonal, pelvic, headache, sleep, and trauma-related context that may be shaping the pain pattern. A generic one-size-fits-all plan is often not enough."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/women-specific-treatment-approach.jpg",
+      "alt": "Women-Specific Treatment Approach"
+    },
+    {
+      "kind": "p",
+      "text": "Women-Specific Treatment Approach"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pelvic Floor Physical TherapyPelvic floor therapy is often essential when symptoms involve pelvic pain, bladder symptoms, dyspareunia, postpartum recovery, or deep hip / abdominal overlap. It deserves early consideration rather than being treated as a last resort.Practical considerationsSeek a pelvic-health clinician when pelvic floor involvement is suspectedInternal examination may be appropriate, but consent and pacing matterTreatment often includes both relaxation and strengthening, not just one or the otherHome exercises and breath work are usually part of the plan",
+        "Hormone-Aware Treatment PlanningTreatment tolerance may change across the menstrual cycle, perinatal period, and menopausal transition. Matching treatment timing to symptom patterns can make care more effective and less discouraging.Practical considerationsTrack cycle phase and symptom intensity over timeSchedule more demanding treatment when you usually tolerate it bestUse more supportive care during predictable flare windowsShare hormonal context with your clinician if it clearly affects your pain",
+        "Medication ConsiderationsMedication planning in women often intersects with reproductive status, hormonal treatment, breastfeeding, sleep quality, and coexisting pelvic or headache disorders. This usually requires individualized review rather than generic pain prescribing.Practical considerationsReview pregnancy and breastfeeding status explicitlyDiscuss the role of topical vs systemic options when relevantDo not assume all “routine” pain medications fit all reproductive contextsUse clinician guidance rather than pain-page generalization",
+        "Trauma-Informed CareMany women with chronic pain have a trauma history, and trauma can shape breathing, muscle guarding, pelvic floor reactivity, sleep, and treatment tolerance. Good care must account for this without reducing all pain to trauma.Practical considerationsChoose clinicians who understand trauma-informed practiceConsent, pacing, and patient control matter in every sessionGrounding and breath work can improve treatment tolerancePsychological support may be an important parallel treatment, not a sign that the pain is “psychological only”"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ladies-dumbbells.avif",
+      "alt": "Dumbbell exercises from “Gymnastics for Ladies”."
+    },
+    {
+      "kind": "p",
+      "text": "Dumbbell exercises from “Gymnastics for Ladies”. Strength training for women is not a new idea.Madame Brenner, 1870. Wellcome Collection, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Advocating for Yourself",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Self-advocacy matters because women with pain are often asked to simplify symptoms that are not simple. Bringing a clear pattern description, tracking data, and specific questions can help appointments become more productive and less dismissive."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Communicating with Dismissive ProvidersClear, specific symptom descriptions are often more effective than broad labels. Describe where the pain is, what reproduces it, whether it spreads, what makes it worse, and what has or has not helped so far.",
+        "Finding Specialized PractitionersIt can help to look for clinicians with stronger musculoskeletal, pelvic-health, headache, jaw, or pain-rehabilitation experience depending on the body region involved. The right clinician often matters as much as the diagnosis label.",
+        "Documentation StrategiesTracking symptom location, cycle phase, sleep quality, aggravating factors, and treatment response can make patterns much clearer over time and help appointments become more productive.",
+        "Building a Support NetworkChronic pain is harder to manage in isolation. Practical help, emotional support, and one clinician who takes the pattern seriously can make a major difference."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Your pain is real A pain pattern can be influenced by stress, sleep, hormones, trauma, and central sensitization — and still be physically real, clinically important, and deserving of proper treatment."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The Women’s Pain Gap Is Clinically ImportantWomen’s pain is more likely to be delayed, complicated, or interpreted through overlapping labels. That makes careful assessment even more important.",
+        "Hormones Can Shape Symptom IntensityHormonal shifts do not explain everything, but they often change pain sensitivity, treatment tolerance, and the timing of flares.",
+        "MPS and Fibromyalgia Are Not the SameThey can overlap, but they are not interchangeable diagnoses. Distinguishing regional trigger point pain from more generalized pain amplification matters.",
+        "Pelvic Pain Often Has a Myofascial ComponentPelvic floor dysfunction, abdominal-wall trigger points, and hip / gluteal contributors are common and often under-assessed in women with pelvic pain.",
+        "Central Sensitization Still MattersWhen pain becomes widespread, flares easily, or disrupts sleep and function, central amplification may be part of the picture — even if trigger points are still present.",
+        "Good Self-Advocacy Improves CareTracking symptoms, naming patterns clearly, and seeking clinicians who understand pain complexity can substantially improve the chances of getting useful care."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "MixedCommon clinical pictureFor many women, myofascial pain is not isolated — it exists within a larger context of sleep, hormones, pelvic symptoms, headache, stress, or sensitization."
+    },
+    {
+      "kind": "p",
+      "text": "Cycle-aware treatment planningTracking symptoms across the menstrual cycle can help identify better windows for heavier treatment, exercise progression, or gentler symptom-management phases. The goal is not perfection — it is better timing and fewer surprises."
+    },
+    {
+      "kind": "h",
+      "text": "Continue Learning",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Connected Conditions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A closer look at overlap with fibromyalgia, central sensitization, and other chronic pain patterns."
+    },
+    {
+      "kind": "h",
+      "text": "The Emotional Side of Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How chronic pain affects mood, identity, fear, and coping over time."
+    },
+    {
+      "kind": "h",
+      "text": "The Stress-Pain Connection",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How stress can intensify pain, muscle tension, and symptom persistence."
+    },
+    {
+      "kind": "h",
+      "text": "Physical Therapy Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Manual therapy, exercise, pacing, pelvic floor work, and how rehabilitation is often organized."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment Tool",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A guided symptom-organizing tool to help you prepare for evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoClamshells View steps & dosage",
+        "Play demoBird-dog View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025The effect of auricular vagus nerve stimulation in women with temporomandibular joint disorders: a randomized controlled studyRandomized trial · Revista da Associação Médica Brasileira",
+        "2020Acupuncture for pain, mandibular function and oral health-related quality of life in patients with masticatory myofascial pain: A randomized controlled trialRandomized trial · Journal of Oral Rehabilitation",
+        "2020Meta-Analysis of the Effects of Physical Modality Therapy and Exercise Therapy on Neck and Shoulder Myofascial Pain SyndromeMeta-analysis · Osong Public Health and Research Perspectives",
+        "2026Comparative efficacy of repetitive peripheral magnetic stimulation and transcutaneous electrical nerve stimulation in upper trapezius myofascial pain syndromeRandomized trial · Turkish Journal of Medical Sciences"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/women-pain/"
+}

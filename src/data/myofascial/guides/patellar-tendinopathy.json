@@ -1,0 +1,515 @@
+{
+  "id": "patellar-tendinopathy",
+  "slug": "patellar-tendinopathy",
+  "title": "Patellar Tendinopathy & Anterior Knee Myofascial Pain — Differential Diagnosis",
+  "summary": "Distinguishing patellar tendon pain from quadriceps-related myofascial contributors in anterior knee pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Anterior Knee Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Patellar tendinopathy, often called jumper's knee, is a clinical pain syndrome centered around the patellar tendon, usually at or near the inferior pole of the patella. It is especially common in sports that involve repeated jumping, deceleration, and forceful knee extension. Current models describe it as a load-related tendon disorder rather than a simple inflammatory condition."
+    },
+    {
+      "kind": "p",
+      "text": "Anterior knee pain often has more than one contributor. In some patients, quadriceps trigger points or proximal tissue tension amplify anterior knee symptoms or alter mechanics enough to increase tendon stress. That does not mean every tendon diagnosis is really myofascial pain, but it does mean the two often overlap."
+    },
+    {
+      "kind": "p",
+      "text": "Localized inferior pole pain points toward tendon involvement, but proximal quadriceps and hip contributors often shape how severe and persistent the problem becomes."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical differentiation depends on pain location, symptom behavior, tendon-loading tests, palpation, and broader biomechanical assessment. Imaging can help in selected cases, but imaging findings must still match the patient’s actual presentation."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: A warm-up response can support tendinopathy, while more diffuse or inconsistent anterior knee pain may prompt closer evaluation of myofascial, patellofemoral, or intra-articular contributors."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DRectus FemorisRectus Femoris 5 trigger points mappedVastus IntermediusVastus Intermedius 4 trigger points mappedVastus MedialisVastus Medialis 2 trigger points mappedVastus LateralisVastus Lateralis 5 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Most anterior knee pain is mechanical, but some findings require urgent medical review before a tendon-based or myofascial explanation is assumed."
+    },
+    {
+      "kind": "p",
+      "text": "Inability to Actively Extend the KneeEmergency Severity: 5 of 5An inability to perform or maintain active knee extension, especially after an acute event, raises concern for extensor mechanism disruption and requires urgent medical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Acute Joint Effusion and ErythemaEmergency Severity: 5 of 5Rapid swelling, warmth, redness, and severe pain — especially with fever or systemic symptoms — raises concern for infection or inflammatory joint pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Unremitting Night PainInvestigate Severity: 3 of 5Progressive pain that is not mechanically reproducible and regularly disturbs sleep warrants further evaluation for non-mechanical pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Atraumatic Knee Pain in AdolescentsUrgent Severity: 4 of 5Knee pain in a growing adolescent can occasionally reflect hip pathology such as slipped capital femoral epiphysis and should not be assumed to be a simple tendon problem."
+    },
+    {
+      "kind": "p",
+      "text": "Mechanical Locking or CatchingInvestigate Severity: 3 of 5A true mechanical block to motion suggests intra-articular pathology rather than isolated tendinopathy."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic overlapAnterior knee pain often reflects overlapping tendon, myofascial, and patellofemoral contributors rather than one isolated pain generator"
+    },
+    {
+      "kind": "h",
+      "text": "Patellar Tendinopathy vs Myofascial Mimic",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Patellar Tendinopathy",
+        "Quadriceps Myofascial Pain"
+      ],
+      "rows": [
+        [
+          "Pain behavior",
+          "Load-dependent. A \"warm-up\" pattern is common — pain eases during activity, then worsens hours later or the following day after jumping or deceleration.",
+          "Often more diffuse and posture-related; provoked by sustained sitting, kneeling, or direct pressure on quadriceps taut bands rather than a specific load."
+        ],
+        [
+          "Pain location",
+          "Sharply localized to the inferior pole of the patella and the proximal patellar tendon.",
+          "Diffuse anterior-thigh ache that projects toward the knee — rectus femoris and vastus intermedius trigger points refer pain into the patellar zone."
+        ],
+        [
+          "Palpation finding",
+          "Tender, often thickened proximal tendon at the inferior pole. Pain reproduced with single-leg decline squat.",
+          "Taut bands and tender nodules in the rectus femoris, vastus intermedius, or vastus medialis that reproduce the patient's familiar anterior knee pain."
+        ],
+        [
+          "First-line treatment",
+          "Progressive tendon loading (heavy slow resistance, isometrics for pain modulation, eccentric decline squats).",
+          "Trigger point release, dry needling, and soft-tissue mobilization of the quadriceps and hip flexor complex."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The extensor mechanism depends on coordination among the quadriceps, patella, patellar tendon, and the way the hip and trunk control load. Problems in one part of the system often affect the rest."
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Rectus Femoris",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/rectus-femoris.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep anterior knee, patella, and lower anterior thigh."
+    },
+    {
+      "kind": "p",
+      "text": "A biarticular quadriceps muscle that crosses both the hip and the knee. Trigger points or increased resting tone here can contribute to deep anterior knee discomfort and may increase extensor mechanism load during jumping, running, and stair descent."
+    },
+    {
+      "kind": "h",
+      "text": "Vastus Intermedius",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Anterior mid-thigh extending distally toward the superior patellar region."
+    },
+    {
+      "kind": "p",
+      "text": "A deep quadriceps muscle lying beneath the rectus femoris. Pain from this region may feel diffuse and deep in the anterior thigh or superior patellar region, which can complicate clinical differentiation from tendon-related pain."
+    },
+    {
+      "kind": "h",
+      "text": "Vastus Medialis",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/vastus-medialis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anteromedial knee, medial joint line, and medial border of the patella."
+    },
+    {
+      "kind": "p",
+      "text": "An important medial quadriceps component involved in knee extension and patellar control. Distal myofascial irritation here may contribute to medial patellar or anteromedial knee pain and may coexist with patellofemoral tracking problems."
+    },
+    {
+      "kind": "h",
+      "text": "Vastus Lateralis",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/vastus-lateralis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral thigh, lateral knee, and sometimes the lateral patellar region."
+    },
+    {
+      "kind": "p",
+      "text": "A large lateral quadriceps muscle that can contribute to lateral thigh tension and altered patellofemoral loading when stiff, overactive, or myofascially irritated."
+    },
+    {
+      "kind": "h",
+      "text": "Iliopsoas",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/iliopsoas.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anterior hip, groin, and sometimes ipsilateral lumbar region."
+    },
+    {
+      "kind": "p",
+      "text": "A primary hip flexor complex. Although it does not typically refer pain directly into the patellar tendon, iliopsoas restriction or poor hip extension can change landing and gait mechanics, increasing quadriceps demand and anterior knee load."
+    },
+    {
+      "kind": "h",
+      "text": "Adductor Longus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/adductor-longus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Medial thigh, groin, and occasionally the distal medial thigh."
+    },
+    {
+      "kind": "p",
+      "text": "An important hip adductor involved in frontal-plane control and pelvic stability. Dysfunction here may contribute to altered femoral mechanics, which can indirectly change patellofemoral and tendon loading during sport or repetitive activity."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/thigh-muscles-1749.avif",
+      "alt": "Eight drawings place single muscles of the thigh and knee on the outline of the bones."
+    },
+    {
+      "kind": "p",
+      "text": "Eight drawings place single muscles of the thigh and knee on the outline of the bones. At the upper right, the rectus femoris runs down over the kneecap to the shin bone.G. Scotin, 1749. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Anterior Knee Pain",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tensile LoadRepeated forceful loading through the patellar tendon during jumping, landing, and deceleration.",
+        "Compressive LoadDeep knee flexion and certain movement positions may increase compressive stress around the tendon origin.",
+        "Myofascial TensionQuadriceps and hip muscle tension may increase baseline load across the extensor mechanism.",
+        "Biomechanical ContributionHip, trunk, ankle, and landing mechanics can all influence how much load the tendon repeatedly absorbs."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tendon-vessels.avif",
+      "alt": "Ultrasound of the patellar tendon with patches of color beside the kneecap"
+    },
+    {
+      "kind": "p",
+      "text": "Ultrasound with color Doppler of a painful patellar tendon, just below the kneecap. The tendon is thicker there (double arrow), and the colors show increased blood flow inside and around it.Abat et al., J Exp Orthop, 2025, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Quadriceps trigger points can project pain toward the knee and may complicate the clinical picture. Recognizing this helps avoid under-treating proximal contributors in a patient whose pain feels “purely patellar.”"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Rectus FemorisPain may feel like a deep ache in or around the patella, especially during stairs, running, or prolonged sitting. This can overlap with patellofemoral and tendon-related complaints.",
+        "Vastus IntermediusCan produce a diffuse anterior-thigh ache that extends toward the superior patellar area, sometimes creating the impression of quadriceps tendon or superior patellar irritation.",
+        "Vastus MedialisPain may concentrate along the anteromedial knee and medial patellar border and can overlap with patellofemoral irritation or medial soft-tissue overload."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Provocative loading and targeted palpation are often more clinically useful than vague symptom description alone. The goal is to reproduce the familiar pattern safely, not to push through severe pain."
+    },
+    {
+      "kind": "h",
+      "text": "Single-Leg Decline Squat",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueStand on a decline surface or sloped board on the symptomatic leg and perform a controlled single-leg squat as tolerated. The goal is not to reach a specific depth at all costs, but to see whether tendon-loading reproduces the familiar symptom pattern.Positive SignReproduction of well-localized pain at the inferior pole of the patella supports patellar tendon involvement."
+    },
+    {
+      "kind": "h",
+      "text": "Inferior Pole Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWith the knee relaxed, palpate the inferior pole of the patella and the proximal patellar tendon gently but specifically.Positive SignLocalized tenderness at the tendon origin is more supportive of patellar tendinopathy than diffuse anterior knee pain alone."
+    },
+    {
+      "kind": "h",
+      "text": "Rectus Femoris Tension Test (Modified Thomas Test)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueUse a modified Thomas position to assess whether the rectus femoris appears shortened or highly tension-dominant. This is best interpreted as one contributing factor rather than a stand-alone diagnostic finding.Positive SignRelative rectus femoris tightness may suggest extensor mechanism overload risk and may support the presence of a quadriceps contribution."
+    },
+    {
+      "kind": "h",
+      "text": "Hoffa's Fat Pad Compression",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCompression around the infrapatellar fat pad during knee movement can help screen for fat pad irritation in selected cases.Positive SignPain provocation during this maneuver may suggest fat pad involvement rather than primary tendon pain alone."
+    },
+    {
+      "kind": "p",
+      "text": "Important:If there is severe acute pain, extensor lag, major swelling, or suspicion of structural failure, loading tests should be deferred until medical evaluation is completed."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Management",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Current management favors progressive loading rather than prolonged rest. When proximal myofascial tension or poor movement mechanics are also present, treatment often needs to address both the tendon and the surrounding system."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Modify jumping, sprinting, or deep-loading activities during high irritability phases",
+        "Use isometric quadriceps work in selected cases for short-term pain modulation",
+        "Use gentle self-treatment of proximal quadriceps tissues rather than pressing repeatedly on the painful tendon itself",
+        "Apply ice after clearly provocative activity if it helps calm a flare",
+        "Use a patellar strap only if it subjectively helps and does not replace load management"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Treat relevant quadriceps trigger points or myofascial restriction when present",
+        "Use soft-tissue treatment to improve quadriceps and anterior-hip tissue tolerance",
+        "Address patellofemoral and tibiofemoral mobility when clinically relevant",
+        "Use friction-based tendon techniques cautiously, since evidence and tolerance vary",
+        "Integrate manual therapy with loading progression rather than using it alone"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Shockwave therapy may be considered in selected chronic tendon cases",
+        "PRP may be discussed in refractory cases, though evidence remains mixed",
+        "Dry needling or trigger point injection may help when quadriceps myofascial pain is clearly part of the picture",
+        "Image-guided procedures may be considered in specialist settings for selected chronic cases",
+        "Corticosteroid injection into the patellar tendon is generally avoided because of tissue-risk concerns"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Heavy slow resistance training is one of the most established tendon-loading strategies",
+        "Progressive tendon loading usually matters more than passive treatment alone",
+        "Hip and trunk strengthening often helps reduce recurring knee overload",
+        "Plyometric and energy-storage work belong later in rehabilitation, not early",
+        "Biomechanical review of sport or landing strategy can be useful when recurrence is persistent"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolReduce the most provocative jumping or high-load activities temporarilyUse isometric quadriceps work if it helps calm painTreat proximal quadriceps tension rather than repeatedly irritating the tendon itselfIce after clearly provocative sessions if it helpsKeep hip and trunk strength work going where possible"
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Patellar tendinopathy usually presents with localized pain at the inferior pole of the patella, especially with energy-storage or tendon-loading activities.",
+        "Quadriceps trigger points — especially in the rectus femoris and vastus intermedius — can mimic or coexist with patellar tendon pain.",
+        "One clinically useful feature of tendinopathy is the warm-up pattern, where pain improves during activity and worsens later or the following day.",
+        "The single-leg decline squat and localized inferior-pole palpation are helpful tendon-loading tests, but they should be interpreted alongside the rest of the examination.",
+        "Progressive tendon loading remains a first-line treatment principle in patellar tendinopathy.",
+        "Addressing proximal quadriceps and hip-related contributors often improves tendon rehabilitation outcomes.",
+        "Corticosteroid injection directly into the patellar tendon is generally avoided because of tissue-risk concerns."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Patellar Tendinopathy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises target loading tolerance, quadriceps function, and supporting movement patterns. Start with 2-3 and progress based on symptom response."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/decline-eccentric-squats-4bab0cd8aa2e.jpg",
+      "alt": "Decline eccentric squats"
+    },
+    {
+      "kind": "h",
+      "text": "Decline eccentric squats",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hsr-leg-press-0c29ba4a4a7f.jpg",
+      "alt": "HSR leg press"
+    },
+    {
+      "kind": "h",
+      "text": "HSR leg press",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "h",
+      "text": "Standing quad stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/wall-sit-isometric-dd5ffe191dd7.jpg",
+      "alt": "Wall sit isometric"
+    },
+    {
+      "kind": "h",
+      "text": "Wall sit isometric",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoMini-squats View steps & dosage",
+        "Play demoHSR leg press View steps & dosage",
+        "Play demoQuadriceps stretch View steps & dosage",
+        "Play demoTerminal knee extensions View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Current status and research gaps of neuromodulation in the rehabilitation of knee osteoarthritis: a scoping reviewReview · Frontiers in Neurology",
+        "2025Effects of dry needling combined with exercise on knee osteoarthritis at 6 month follow up a randomized clinical trialRandomized trial · Scientific Reports",
+        "2025The Role of Myofascial Release Techniques as an Adjunct to Other Therapies in Knee Osteoarthritis: A Systematic ReviewSystematic review · Health Science Reports",
+        "2019Added Value of Gluteus Medius and Quadratus Lumborum Dry Needling in Improving Knee Pain and Function in Female Athletes With Patellofemoral Pain Syndrome: A Randomized Clinical TrialRandomized trial · Archives of Physical Medicine and Rehabilitation"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/patellar-tendinopathy/"
+}

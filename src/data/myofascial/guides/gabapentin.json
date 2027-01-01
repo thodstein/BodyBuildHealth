@@ -1,0 +1,686 @@
+{
+  "id": "gabapentin",
+  "slug": "gabapentin",
+  "title": "Gabapentinoids Gabapentin (Neurontin) & Pregabalin (Lyrica)",
+  "summary": "Alpha-2-delta calcium channel ligands for central sensitization and chronic myofascial pain management",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Overview",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gabapentin-overview.jpg",
+      "alt": "Gabapentin"
+    },
+    {
+      "kind": "p",
+      "text": "Gabapentin Mechanism of Action Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Gabapentinoids are a class of anticonvulsant medications that have become major players in chronic pain management over the past two decades. Despite the name, they do not act on GABA receptors. Their mechanism is entirely through binding to the alpha-2-delta (α2δ) subunit of voltage-gated calcium channels, which reduces the release of excitatory neurotransmitters at synapses in the spinal dorsal horn."
+    },
+    {
+      "kind": "p",
+      "text": "Pregabalin (Lyrica) is FDA-approved for fibromyalgia, diabetic peripheral neuropathy, post-herpetic neuralgia, and neuropathic pain associated with spinal cord injury. Gabapentin (Neurontin) is FDA-approved for post-herpetic neuralgia and as adjunctive therapy for epilepsy. Both are used extensively off-label for various chronic pain conditions."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain syndrome specifically, gabapentinoids are most useful when central sensitization is present — a state of amplified pain processing in the spinal cord and brain that makes trigger points more painful, more widespread, and more resistant to peripheral treatments alone. When central sensitization develops, treating trigger points locally is necessary but often insufficient; a centrally-acting medication like a gabapentinoid can address the amplified processing that maintains the pain state."
+    },
+    {
+      "kind": "p",
+      "text": "Key distinction:Gabapentinoids target the central component of chronic myofascial pain (spinal cord amplification), not the peripheral trigger point itself. They work best as part of a multimodal strategy that includes direct trigger point treatment (injections, dry needling, manual therapy) alongside centrally-acting medication."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DPiriformisPiriformis 4 trigger points mappedGluteus MinimusGluteus Minimus 5 trigger points mappedScalenesScalenes 3 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects & Safety",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "FDA Warning — Respiratory DepressionFDA Severity: 5 of 5In 2019, the FDA required new warnings about serious breathing difficulties when gabapentinoids are taken with CNS depressants (opioids, benzodiazepines, other sedatives) or in patients with respiratory risk factors (COPD, elderly, sleep apnea). Fatal cases have been reported."
+    },
+    {
+      "kind": "p",
+      "text": "Central Nervous SystemCaution Severity: 3 of 5Dizziness (most common — 20 to 38%) — usually dose-related and improves with continued useSomnolence (16 to 25%) — often beneficial for sleep but can impair daytime functioningCognitive impairment — difficulty concentrating, word-finding problems, mental slowingAtaxia and gait instability — particularly concerning in elderly patients (fall risk)Visual disturbances — blurred vision, diplopia (especially pregabalin)"
+    },
+    {
+      "kind": "p",
+      "text": "MetabolicCaution Severity: 3 of 5Weight gain — average 2 to 5 kg over 6 to 12 months, dose-relatedPeripheral edema — non-pitting, dose-dependent, more common with pregabalin (6 to 16%)Mechanism of weight gain: possibly increased appetite, fluid retention, and decreased physical activity from sedation"
+    },
+    {
+      "kind": "p",
+      "text": "Psychiatric and AbuseCaution Severity: 3 of 5Euphoria — reported in 1 to 12% (more with pregabalin); contributes to misuse potentialMood changes — anxiety, irritability, emotional lability in some patientsPregabalin is Schedule V (DEA). Gabapentin is increasingly being scheduled at the state levelMisuse often involves supratherapeutic doses (2,000+ mg) combined with opioids or benzodiazepines for potentiationSuicidality — FDA class warning for all anticonvulsants (small absolute risk increase)"
+    },
+    {
+      "kind": "p",
+      "text": "RespiratoryCaution Severity: 3 of 5FDA warning (2019): serious breathing problems when combined with opioids or other CNS depressants, in older adults and in people with lung diseaseRisk of respiratory depression when co-prescribed with opioids, benzodiazepines, or in patients with COPD or sleep apneaCases of death reported with gabapentinoid-opioid combinationsLowest effective dose should be used when combining with any CNS depressant"
+    },
+    {
+      "kind": "p",
+      "text": "Withdrawal and DiscontinuationCaution Severity: 3 of 5Taper over at least 1 week — do not stop abruptlyAbrupt discontinuation of anticonvulsant drugs can provoke seizures (even in non-epileptic patients)Withdrawal symptoms: anxiety, insomnia, nausea, sweating, pain reboundRecommended taper: reduce dose by no more than 25 to 33% per weekPregabalin withdrawal may be more pronounced due to shorter time to peak effect"
+    },
+    {
+      "kind": "p",
+      "text": "Renal ConsiderationsCaution Severity: 3 of 5Both gabapentin and pregabalin are excreted unchanged by the kidneysDose reduction required in chronic kidney disease (CKD) — use creatinine clearance to guideBoth are removed by hemodialysis — supplemental doses needed after dialysis sessionsNo hepatic metabolism — liver disease does not affect dosing"
+    },
+    {
+      "kind": "p",
+      "text": "Important Side Effect WarningDizziness (20-38%), somnolence (16-25%), and weight gain (2-5 kg) are the most common side effects. Never combine gabapentinoids with opioids or benzodiazepines without medical supervision due to respiratory depression risk. Do not stop abruptly — taper gradually to avoid seizures."
+    },
+    {
+      "kind": "p",
+      "text": "Gabapentinoid Tapering Required"
+    },
+    {
+      "kind": "p",
+      "text": "Never discontinue gabapentinoids abruptly. Sudden withdrawal can cause seizures, anxiety, insomnia, and rebound pain. Taper gradually over a minimum of 1-2 weeks. Pregabalin carries Schedule V controlled substance classification due to abuse potential."
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Gabapentinoids produce their analgesic effects through a well-characterized molecular mechanism centered on the alpha-2-delta subunit of voltage-gated calcium channels. Understanding each step explains why these drugs are particularly effective for central sensitization but not for acute, localized pain."
+    },
+    {
+      "kind": "p",
+      "text": "Gabapentin works best for the neuropathic component of myofascial pain — the burning, tingling, and electric sensations that suggest nerve involvement."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Alpha-2-Delta (α2δ) Subunit BindingThe primary mechanism. Gabapentinoids bind with high affinity to the alpha-2-delta (α2δ) auxiliary subunit of voltage-gated calcium channels, specifically the CaV2.1 (P/Q-type) and CaV2.2 (N-type) channels. This binding reduces trafficking of the calcium channel complex to the presynaptic membrane and decreases calcium influx at presynaptic terminals in the spinal dorsal horn, particularly in laminae I and II where nociceptive afferents terminate.",
+        "Reduced Excitatory Neurotransmitter ReleaseBy decreasing presynaptic calcium influx, gabapentinoids reduce the release of multiple excitatory neurotransmitters from primary afferent terminals: glutamate (the principal excitatory neurotransmitter in pain pathways), substance P (a key nociceptive neuropeptide), norepinephrine, and calcitonin gene-related peptide (CGRP). This dampens pain signal transmission at the first central synapse in the dorsal horn.",
+        "Anti-Allodynic & Anti-Hyperalgesic EffectsGabapentinoids reduce both hyperalgesia (an exaggerated pain response to mildly painful stimuli) and allodynia (pain elicited by normally non-painful stimuli such as light touch or clothing contact). These phenomena are hallmarks of central sensitization and are the primary targets of gabapentinoid therapy in chronic myofascial pain.",
+        "Wind-Up ReductionGabapentinoids prevent wind-up — the progressive amplification of pain signals that occurs in wide-dynamic-range (WDR) neurons of the spinal dorsal horn when C-fiber nociceptors are stimulated repeatedly. Wind-up is a key mechanism of temporal summation and contributes to the escalating pain experienced with chronic trigger points.",
+        "Descending Facilitation ModulationEmerging evidence suggests gabapentinoids may reduce descending facilitatory drive from the brainstem, specifically from rostral ventromedial medulla (RVM) ON-cells. In chronic pain states, these descending pathways shift from predominantly inhibitory to facilitatory, amplifying spinal pain processing. Gabapentinoids may help rebalance this system.",
+        "Not GABAergicDespite the name \"gabapentin,\" these drugs do not bind to GABA-A or GABA-B receptors, are not functional GABA analogues, and do not affect GABA synthesis, release, or reuptake at clinically relevant doses. The name reflects the original (incorrect) hypothesis during drug development. Their mechanism is entirely through alpha-2-delta calcium channel subunit binding.",
+        "Why Useful for Myofascial Pain SyndromeWhen trigger points have been present for months or years, central sensitization develops — spinal cord neurons become hyperexcitable, receptive fields expand, and pain processing is amplified. Even after successful trigger point treatment (injections, dry needling, manual therapy), residual central sensitization can maintain widespread pain and tenderness. Gabapentinoids specifically target this central amplification component."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "300-1200mgTypical daily dosageEffective dosing range for myofascial pain, started low and titrated gradually"
+    },
+    {
+      "kind": "h",
+      "text": "Individual Drug Profiles",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Gabapentin (Neurontin)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "First-Line Generic"
+    },
+    {
+      "kind": "p",
+      "text": "Half-Life5 to 7 hours (requires TID dosing for consistent plasma levels)"
+    },
+    {
+      "kind": "p",
+      "text": "Onset of Effect1 to 2 weeks for initial benefit (often sleep improvement first), 4 to 8 weeks for full analgesic effect."
+    },
+    {
+      "kind": "h",
+      "text": "Pain Dosing",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Start 100 to 300 mg at bedtime. Titrate by 100 to 300 mg every 3 to 7 days. Target: 900 to 3,600 mg/day in three divided doses (TID)."
+    },
+    {
+      "kind": "h",
+      "text": "Bioavailability (Critical Limitation)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Non-linear and dose-dependent — a critical pharmacokinetic limitation. Bioavailability is approximately 60% at 300 mg, drops to 35% at 1,600 mg, and further to 27% at 3,600 mg. This occurs because gabapentin absorption depends on a saturable L-amino acid transporter in the proximal small intestine. At higher doses, the transporter becomes saturated and a larger fraction of the drug passes unabsorbed."
+    },
+    {
+      "kind": "h",
+      "text": "FDA Approvals",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Post-herpetic neuralgia (PHN). Epilepsy (adjunctive)."
+    },
+    {
+      "kind": "h",
+      "text": "Key Studies",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Backonja et al. (1998) — pivotal trial for neuropathic pain. Limited Myofascial Pain Syndrome-specific randomized controlled trials. Evidence largely extrapolated from neuropathic pain and fibromyalgia literature."
+    },
+    {
+      "kind": "h",
+      "text": "Common Side Effects",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Dizziness (20 to 28%), somnolence (20%), peripheral edema (8%), weight gain (average 2 to 3 kg), ataxia, cognitive slowing."
+    },
+    {
+      "kind": "h",
+      "text": "Best for:",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Budget-conscious patients, patients on multiple medications where drug interactions are a concern, initial trial of gabapentinoid therapy."
+    },
+    {
+      "kind": "p",
+      "text": "Advantages"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "No hepatic metabolism — excreted unchanged by kidneys",
+        "No significant drug-drug interactions (not a CYP substrate or inhibitor)",
+        "Inexpensive — widely available as generic",
+        "Long clinical track record with extensive safety data",
+        "Not a controlled substance in most states (though increasingly monitored)"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Disadvantages"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TID dosing reduces adherence (three times daily)",
+        "Non-linear absorption limits dose predictability at higher doses",
+        "Slow titration required — 4 to 8 weeks to reach therapeutic dose",
+        "High doses needed for some patients (up to 3,600 mg/day)",
+        "Somnolence and dizziness can be dose-limiting"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pregabalin (Lyrica)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "FDA-Approved for Fibromyalgia"
+    },
+    {
+      "kind": "p",
+      "text": "Half-Life6 hours (BID dosing provides consistent plasma levels)"
+    },
+    {
+      "kind": "p",
+      "text": "Onset of EffectSome benefit within 1 week. Optimal analgesic effect at 4 to 6 weeks."
+    },
+    {
+      "kind": "h",
+      "text": "Pain Dosing",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Start 25 to 75 mg twice daily (BID). Titrate by 75 to 150 mg/day every 3 to 7 days. Target: 150 to 300 mg BID (300 to 600 mg/day total)."
+    },
+    {
+      "kind": "h",
+      "text": "Bioavailability (Major Advantage)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Linear (dose-proportional) at 90% or greater across the entire dose range — a major pharmacokinetic advantage over gabapentin. Absorption does not depend on a saturable transporter. Doubling the dose reliably doubles the plasma concentration."
+    },
+    {
+      "kind": "h",
+      "text": "FDA Approvals",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Fibromyalgia. Diabetic peripheral neuropathy. Post-herpetic neuralgia. Neuropathic pain associated with spinal cord injury. Epilepsy (adjunctive)."
+    },
+    {
+      "kind": "h",
+      "text": "Key Studies",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Arnold et al. (2008) — 14-week RCT (J Pain) showing pregabalin 300, 450, and 600 mg/day significantly reduced pain compared with placebo in fibromyalgia. Crofford et al. (2005, Arthritis & Rheumatism) — at 450 mg/day, 29% of patients achieved at least 50% pain reduction versus 13% on placebo, with sustained effect through follow-up. Specific NNT figures vary across systematic reviews."
+    },
+    {
+      "kind": "h",
+      "text": "Common Side Effects",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Dizziness (29 to 38%), somnolence (16 to 25%), weight gain (average 3 to 5 kg), peripheral edema (6 to 16%), blurred vision, dry mouth, cognitive impairment."
+    },
+    {
+      "kind": "h",
+      "text": "Best for:",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Fibromyalgia-myofascial pain overlap syndromes, patients needing predictable dose-response, patients who failed gabapentin titration, patients wanting BID dosing convenience."
+    },
+    {
+      "kind": "p",
+      "text": "Advantages"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Linear absorption — predictable, dose-proportional pharmacokinetics",
+        "BID dosing improves adherence versus gabapentin TID",
+        "Faster titration to therapeutic dose (1 to 2 weeks vs. 4 to 8 weeks)",
+        "FDA-approved for fibromyalgia and multiple neuropathic pain conditions",
+        "Stronger clinical evidence base for central pain conditions",
+        "Schedule V classification reflects lower (but real) abuse potential"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Disadvantages"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "More expensive — above all the brand (Lyrica); generic pregabalin costs less",
+        "Schedule V controlled substance — DEA monitoring, potential for misuse",
+        "Weight gain may be more pronounced than gabapentin",
+        "Peripheral edema can be significant, especially in combination with thiazolidinediones",
+        "Euphoria reported by some patients contributes to abuse potential"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Gabapentin Enacarbil (Horizant)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Extended-Release Prodrug"
+    },
+    {
+      "kind": "p",
+      "text": "An extended-release prodrug of gabapentin that is actively absorbed via high-capacity nutrient transporters (MCT-1 and SMVT) in the GI tract, bypassing the saturable L-amino acid transporter limitation of immediate-release gabapentin. This results in dose-proportional absorption similar to pregabalin."
+    },
+    {
+      "kind": "p",
+      "text": "Dosing600 mg once daily for restless legs syndrome, 600 mg BID for post-herpetic neuralgia.Better bioavailability than standard gabapentin but less studied for musculoskeletal pain. Not interchangeable with gabapentin on a mg-per-mg basis."
+    },
+    {
+      "kind": "h",
+      "text": "Mirogabalin (Tarlige)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Next-Generation α2δ Ligand"
+    },
+    {
+      "kind": "p",
+      "text": "A newer-generation alpha-2-delta ligand with higher binding selectivity for the α2δ-1 subunit over α2δ-2. Developed and marketed primarily in Japan by Daiichi Sankyo. Approved for peripheral neuropathic pain in Japan, South Korea, and several Asian countries."
+    },
+    {
+      "kind": "p",
+      "text": "Dosing5 to 15 mg BID (approved dosing in Japan).Not currently available in the United States or Europe. Limited data for myofascial pain syndrome. The α2δ-1 selectivity may theoretically offer a more targeted analgesic profile with fewer cerebellar side effects (mediated by α2δ-2)."
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Direct clinical trial evidence for gabapentinoids specifically in myofascial pain syndrome is limited. Most of the supporting evidence comes from neuropathic pain and fibromyalgia trials, with clinical application to myofascial pain based on the significant pathophysiological overlap — particularly central sensitization — between these conditions."
+    },
+    {
+      "kind": "h",
+      "text": "Fibromyalgia Evidence (Significant Overlap with Chronic myofascial pain)",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pregabalin at 450 mg/day produced at least 50% pain reduction in 29% of patients versus 13% on placebo (Crofford et al., 2005, Arthritis & Rheumatism). Mean pain scores improved across the 300, 450, and 600 mg/day arms in Arnold et al. (2008, J Pain).",
+        "A meaningful proportion of patients achieves clinically relevant relief, but the effect is modest at the population level — many patients see partial or no benefit.",
+        "Gabapentin data for fibromyalgia is more limited, with fewer large-scale RCTs"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Expert Consensus and Clinical Practice",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Expert opinion supports gabapentinoids when central sensitization is clinically evident",
+        "Best evidence in patients with myofascial pain plus features of central sensitization: widespread tenderness, allodynia, temporal summation, and non-restorative sleep",
+        "Limited evidence for acute or strictly localized myofascial pain without central sensitization features"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Evidence gap:The lack of large, well-designed RCTs specifically studying gabapentinoids in Myofascial Pain Syndrome is a significant limitation. Current use is based on mechanistic rationale, fibromyalgia data, neuropathic pain data, and expert clinical experience. More research is needed."
+    },
+    {
+      "kind": "p",
+      "text": "29% vs 13%≥50% Pain Reduction (Pregabalin 450 mg/day)In a pivotal fibromyalgia trial (Crofford et al., 2005), 29% of pregabalin patients at 450 mg/day achieved at least 50% pain reduction, compared with 13% on placebo. The effect is modest but statistically significant."
+    },
+    {
+      "kind": "h",
+      "text": "Central Sensitization — When to Suspect It",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization is the primary indication for adding a gabapentinoid to a myofascial pain treatment plan. Recognizing its clinical features is essential for appropriate patient selection."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Widespread pain beyond expected referred patternsPain extends beyond the known trigger point referred pain maps. A patient with upper trapezius trigger points should not have pain in their feet.",
+        "AllodyniaPain from normally non-painful stimuli. Light touch, clothing pressure, or a gentle breeze causes pain. Test by lightly stroking skin with a cotton wisp.",
+        "HyperalgesiaExaggerated pain from mildly painful stimuli. A pinprick that should rate 2/10 is reported as 7/10. Pain is disproportionate to the stimulus.",
+        "Temporal summation (wind-up)Repeated identical stimuli produce progressively increasing pain. Tap the same spot 10 times with the same force — if each tap hurts more than the last, temporal summation is present.",
+        "Expanding receptive fieldsThe area of pain has gradually spread over weeks to months, involving more body regions than the original complaint. New areas become tender without new injury.",
+        "Sleep disruption, cognitive fog, fatigueCentral sensitization is associated with non-restorative sleep, difficulty concentrating (\"fibro fog\"), and persistent fatigue — features shared with fibromyalgia.",
+        "Central Sensitization Inventory (CSI) score of 40 or aboveThe CSI is a validated 25-item self-report questionnaire. Scores of 40 or above (out of 100) indicate clinically relevant central sensitization and predict better response to centrally-acting medications."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical tip: If a patient has three or more of the above features, central sensitization is likely contributing to their pain. This is the patient population most likely to benefit from a gabapentinoid trial."
+    },
+    {
+      "kind": "h",
+      "text": "Gabapentin vs Pregabalin — Head to Head",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Gabapentin",
+        "Pregabalin"
+      ],
+      "rows": [
+        [
+          "Absorption",
+          "Non-linear, saturable (60% at 300 mg, 27% at 3,600 mg)",
+          "Linear, dose-proportional (≥90% at all doses)"
+        ],
+        [
+          "Dosing Frequency",
+          "Three times daily (TID)",
+          "Twice daily (BID)"
+        ],
+        [
+          "Time to Therapeutic Dose",
+          "4 to 8 weeks",
+          "1 to 2 weeks"
+        ],
+        [
+          "Typical Target Dose",
+          "900 to 3,600 mg/day",
+          "300 to 600 mg/day"
+        ],
+        [
+          "FDA for Fibromyalgia",
+          "No",
+          "Yes"
+        ],
+        [
+          "Cost",
+          "Usually lower; generic",
+          "Usually higher, above all the brand (Lyrica)"
+        ],
+        [
+          "DEA Schedule",
+          "Not scheduled (federally); some states schedule",
+          "Schedule V (all states)"
+        ],
+        [
+          "Drug Interactions",
+          "Minimal — no CYP metabolism",
+          "Minimal — no CYP metabolism"
+        ],
+        [
+          "Weight Gain (Average)",
+          "2 to 3 kg",
+          "3 to 5 kg"
+        ],
+        [
+          "Abuse Potential",
+          "Low but increasing reports",
+          "Moderate (euphoria more common)"
+        ],
+        [
+          "Renal Dosing",
+          "Required — dose reduce in CKD",
+          "Required — dose reduce in CKD"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Gabapentinoids vs TCAs vs SNRIs",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Three major centrally-acting drug classes are used for chronic myofascial pain with central sensitization. The choice depends on the patient's specific symptom profile, comorbidities, and tolerability."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Gabapentinoids",
+        "TCAs",
+        "SNRIs"
+      ],
+      "rows": [
+        [
+          "Primary Mechanism",
+          "α2δ calcium channel subunit binding → reduced excitatory neurotransmitter release",
+          "Serotonin and norepinephrine reuptake inhibition + sodium channel blockade + NMDA antagonism",
+          "Serotonin and norepinephrine reuptake inhibition (selective)"
+        ],
+        [
+          "Best When",
+          "Central sensitization present, neuropathic features, sleep disrupted",
+          "Widespread pain, poor sleep, tension headache overlap, depression",
+          "Depression comorbidity, fatigue, fibromyalgia overlap, moderate pain"
+        ],
+        [
+          "Prototype Drug",
+          "Pregabalin 300 to 450 mg/day or Gabapentin 1,800 to 3,600 mg/day",
+          "Amitriptyline 10 to 75 mg at bedtime or Nortriptyline 25 to 75 mg at bedtime",
+          "Duloxetine 60 to 120 mg/day or Milnacipran 50 mg BID"
+        ],
+        [
+          "Sleep Benefit",
+          "Moderate — improves sleep architecture, reduces arousals",
+          "Strong — sedating, increases slow-wave sleep",
+          "Minimal to moderate — some may cause insomnia"
+        ],
+        [
+          "Weight Effect",
+          "Gain (2 to 5 kg average)",
+          "Gain (often more than gabapentinoids)",
+          "Neutral to mild loss (duloxetine) or gain (milnacipran neutral)"
+        ],
+        [
+          "Cardiac Safety",
+          "Little effect on heart rhythm; pregabalin with caution in heart failure",
+          "QT prolongation risk, contraindicated in cardiac conduction disease",
+          "Mild blood pressure elevation possible"
+        ],
+        [
+          "Drug Interactions",
+          "Minimal",
+          "Numerous — CYP2D6 substrate, many interactions",
+          "Moderate — serotonin syndrome risk, CYP interactions"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "When to choose gabapentinoids: Central sensitization features are prominent, patient has cardiac issues (TCAs contraindicated), patient is on multiple medications (gabapentinoids have fewer interactions), or neuropathic pain features coexist with myofascial trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Practical Prescribing for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "When to Consider Gabapentinoids for myofascial painCentral sensitization features are present (allodynia, widespread tenderness, temporal summation)Sleep is significantly disrupted by pain (gabapentinoids improve sleep architecture)TCAs are not tolerated (cardiac issues, anticholinergic side effects, excessive sedation)SNRIs are insufficient or contraindicatedNeuropathic pain features coexist with myofascial trigger pointsPatient has fibromyalgia-myofascial pain overlap syndrome",
+        "Choosing Between Gabapentin and PregabalinStart with gabapentin if: cost is a concern, patient prefers non-scheduled medication, initial trialStart with pregabalin if: fibromyalgia is comorbid, need predictable dosing, gabapentin failed or was poorly tolerated, patient adherence is a concern (BID vs TID)Switch from gabapentin to pregabalin if: inadequate response at 1,800+ mg/day, non-linear absorption is suspected of limiting efficacy, TID dosing is problematic",
+        "Titration PrinciplesStart low: gabapentin 100 to 300 mg at bedtime, pregabalin 25 to 75 mg at bedtimeTitrate slowly: increase every 3 to 7 days as toleratedTarget sleep first: initial bedtime dosing often improves sleep before painIn elderly patients: start at half the usual starting dose and titrate even more slowlyAllow 4 to 8 weeks at therapeutic dose before judging efficacy",
+        "Combination StrategiesGabapentinoids + physical therapy: gabapentinoids reduce central sensitization, facilitating participation in manual therapy and exercise programsGabapentinoids + trigger point injections: address both central (gabapentinoid) and peripheral (injection) pain generatorsGabapentinoids + SNRI: combination may provide additive benefit via different mechanisms (use caution, more side effects)Avoid gabapentinoid + opioid combinations when possible (respiratory depression risk)Do not combine gabapentin and pregabalin — same mechanism, no additive benefit, more side effects",
+        "Duration and ReassessmentPlan for a 3 to 6 month trial at therapeutic doseReassess at regular intervals — is central sensitization improving?If trigger points resolve with treatment, begin slow taper of gabapentinoidSome patients require long-term maintenance (especially chronic widespread pain or fibromyalgia overlap)Taper by 25 to 33% per week when discontinuing — never stop abruptly"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gabapentinoids (gabapentin and pregabalin) act by binding the alpha-2-delta subunit of voltage-gated calcium channels — they are not GABAergic despite the name.",
+        "Their primary role in myofascial pain is treating central sensitization — the amplified spinal cord pain processing that develops with chronic trigger points.",
+        "Pregabalin has linear absorption and BID dosing, making it pharmacokinetically superior to gabapentin, but it is more expensive and is a Schedule V controlled substance.",
+        "Gabapentin has non-linear, saturable absorption that limits bioavailability at higher doses, but it is inexpensive, widely available, and has minimal drug interactions.",
+        "Direct evidence for gabapentinoids specifically in myofascial pain is limited — most evidence is extrapolated from fibromyalgia and neuropathic pain trials.",
+        "Best candidates are patients with myofascial pain plus features of central sensitization: widespread tenderness, allodynia, temporal summation, sleep disruption, and CSI scores of 40 or above.",
+        "Start low and titrate slow — allow 4 to 8 weeks at therapeutic dose before assessing efficacy.",
+        "Combine with physical therapy and trigger point treatments for a multimodal approach addressing both peripheral and central pain mechanisms.",
+        "FDA warning: respiratory depression risk when combined with opioids or other CNS depressants. Never stop abruptly — taper over at least 1 week to avoid seizures.",
+        "Plan a finite trial (3 to 6 months), then reassess. Taper if trigger points have resolved and central sensitization has improved."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "High-quality guidelines (mean AGREE II 89%) frame medications strictly as brief symptom-modulating adjuncts—weighing gastrointestinal, renal, and sedation risks—while active rehab drives recovery.Systematic review · 9 clinical guidelinesSource: Price MR, Cupler ZA, Hawk C et al. · Chiropractic & Manual Therapies (2022) · 9 clinical practice guidelines (10 drug classes)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Central & peripheral pharmacological pain modulation",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Target matchingMedication choice depends on pain mechanism and durationAcute flares, neuropathic features, and sleep-disrupted chronic pain respond to different pharmacological classes.Pure localized trigger points often respond better to physical care than systemic drugs alone.",
+        "2Receptor actionModulation of central neurotransmitters or peripheral signalsAgents act via descending serotonin-norepinephrine pathways, voltage-gated calcium channels, or central tone suppression.Neuromodulators typically require 2–6 weeks of gradual titration to judge true benefit.",
+        "3Side-effect balanceLowest effective dose minimizes sedation and systemic riskClinical trials emphasize balancing modest average pain reductions against dizziness, dry mouth, or GI effects.Avoid long-term sedatives or opioids for routine uncomplicated myofascial pain.",
+        "4Time-limited bridgeUse symptom relief to restore sleep and active conditioningReassess periodically with a clinician to taper medications once mobility, sleep, and strength stabilize.Medication works best as a temporary bridge into active recovery."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses0 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies2 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Medicine (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Clinical application of acupuncture myofascial trigger points in the treatment of postherpetic neuralgia and analysis of influencing factorsClinical study · Medicine",
+        "2025The Impact of a Novel Methodological Process for Needling Scars, Fascia, and Muscles in the Management of Myofascial Dysfunction and Chronic Pain in a Population Living With Social and Health Inequities: Quantitative Findings From a Longitudinal Observational Pilot StudyClinical study · Pain Research and Management",
+        "2020Efficacy and Safety of Botulinum Toxin Type A on Persistent Myofascial Pain: A Randomized Clinical TrialRandomized trial · Toxins",
+        "2020Treatment of Localized and Referred Masticatory Myofascial Pain with Botulinum Toxin InjectionRandomized trial · Toxins"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/gabapentin/"
+}

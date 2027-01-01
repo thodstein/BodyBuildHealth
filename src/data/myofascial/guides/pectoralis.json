@@ -1,0 +1,534 @@
+{
+  "id": "pectoralis",
+  "slug": "pectoralis",
+  "title": "Pectoralis Major & Minor: Chest Pain & Thoracic Outlet-Type Symptoms",
+  "summary": "How pectoral muscle trigger points can contribute to chest wall pain, shoulder discomfort, and upper-extremity symptoms",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Pectoralis Muscles",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The pectoralis major is the large chest-wall muscle that helps with shoulder adduction, internal rotation, and pressing movements. The pectoralis minor lies deeper and attaches from the ribs to the coracoid process, influencing scapular position and upper-quarter mechanics."
+    },
+    {
+      "kind": "p",
+      "text": "Pectoral trigger points can develop with prolonged forward-shoulder posture, repetitive pressing movements, stress-related chest guarding, or sudden overload. In some patients, they contribute to pain that feels alarming because of its chest location."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical importance of the pectoral muscles is not only local pain. They can also contribute to altered scapular mechanics, thoracic outlet-type symptoms, and persistent upper-quarter overload when they remain shortened or irritable."
+    },
+    {
+      "kind": "p",
+      "text": "Because chest pain always carries important medical differentials, pectoral pain should be diagnosed thoughtfully. The clinician’s job is not to assume it is muscular — it is to rule out more urgent causes first and then examine the chest wall appropriately."
+    },
+    {
+      "kind": "p",
+      "text": "Critical rule: Any new, severe, or medically concerning chest pain requires appropriate medical evaluation before it is treated as a pectoral or trigger-point problem."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DPectoralis MajorPectoralis Major 1 trigger point mappedPectoralis MinorPectoralis Minor 3 trigger points mappedSerratus AnteriorSerratus Anterior 1 trigger point mappedSubscapularisSubscapularis 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Because this region overlaps with cardiac, vascular, pulmonary, neurological, and breast/chest-wall pathology, red-flag screening is essential before self-management continues."
+    },
+    {
+      "kind": "p",
+      "text": "Acute chest pain with shortness of breath, sweating, nausea, or classic cardiac-type radiationCaution Severity: 5 of 5This requires emergency medical evaluation first. Chest wall or trigger point explanations should never be used to bypass appropriate cardiac or emergency assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Chest pain that is clearly exertional and relieved by restCaution Severity: 5 of 5This pattern raises concern for cardiac ischemia and should be medically evaluated before musculoskeletal explanations are considered."
+    },
+    {
+      "kind": "p",
+      "text": "Arm symptoms with color change, coldness, or marked weaknessCaution Severity: 5 of 5These findings raise concern for significant neurovascular compromise and require prompt medical assessment rather than routine self-care."
+    },
+    {
+      "kind": "p",
+      "text": "Chest wall pain with a palpable mass, skin changes, or enlarged nodesCaution Severity: 5 of 5This requires medical evaluation and appropriate imaging rather than a default myofascial assumption."
+    },
+    {
+      "kind": "p",
+      "text": "Bilateral arm numbness with gait change, marked neck stiffness, or myelopathic featuresCaution Severity: 3 of 5This pattern raises concern for cervical cord pathology rather than a simple chest-wall or thoracic outlet-type presentation."
+    },
+    {
+      "kind": "p",
+      "text": "Chest Wall OverlapClinical challengePectoral pain is important because it can mimic more serious conditions, which is why proper medical triage comes before musculoskeletal treatment"
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis major, pectoralis minor, subclavius, serratus anterior, and the scalenes can all contribute to overlapping chest, shoulder, and arm symptom patterns. In practice, these structures often need to be assessed together."
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis Major",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pectoralis-major.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Primary chest wall muscle"
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis major trigger points can contribute to anterior chest pain, chest wall tightness, and shoulder-region referral. In some patients, this pain can feel alarming and may be mistaken for cardiac pain, which is why acute chest pain always requires appropriate medical assessment first."
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis Minor",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pectoralis-minor.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anterior shoulder and neurovascular region contributor"
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis minor dysfunction may contribute to anterior shoulder pain, chest tightness, and symptoms that overlap with thoracic outlet-type presentations, including numbness, tingling, heaviness, or arm fatigue in certain positions. It should be assessed as one possible contributor, not assumed to be the only cause."
+    },
+    {
+      "kind": "h",
+      "text": "Subclavius",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/subclavius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Clavicular stabilizer"
+    },
+    {
+      "kind": "p",
+      "text": "Subclavius-related pain may radiate into the anterior shoulder, upper chest, or arm. Because of its depth and location beneath the clavicle, it is easy to overlook in upper-quarter pain and thoracic outlet-type symptom patterns."
+    },
+    {
+      "kind": "h",
+      "text": "Sternalis (when present)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Possible sternal pain contributor"
+    },
+    {
+      "kind": "p",
+      "text": "The sternalis is an anatomic variant muscle present in some people. When present and symptomatic, it may contribute to focal sternal discomfort or chest wall pain, though it should never be used to dismiss a necessary cardiac or medical workup."
+    },
+    {
+      "kind": "h",
+      "text": "Serratus Anterior",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/serratus-anterior.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Scapular stabilizer"
+    },
+    {
+      "kind": "p",
+      "text": "Serratus anterior dysfunction may contribute to lateral chest wall pain, scapular instability, and compensation through the pectoral muscles. It is an important perpetuating factor when chest, shoulder, and scapular pain coexist."
+    },
+    {
+      "kind": "h",
+      "text": "Scalenes",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scalenes.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Upper-quarter neurovascular contributor"
+    },
+    {
+      "kind": "p",
+      "text": "The scalenes can contribute to neck, upper chest, arm, and hand symptoms that overlap with pectoralis minor-related thoracic outlet-type complaints. In many patients, both regions need to be examined together rather than treated as isolated problems."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/leonardo-shoulder-1796.avif",
+      "alt": "Six studies of the shoulder, neck and chest are surrounded by mirror writing."
+    },
+    {
+      "kind": "p",
+      "text": "Six studies of the shoulder, neck and chest are surrounded by mirror writing. They were engraved from drawings by Leonardo da Vinci, and the chest muscle spreads like a fan.Francesco Bartolozzi, 1796. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns: Chest Pain & Arm Symptoms",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis major may contribute to chest wall pain that feels pressure-like, aching, or tight. Although this can mimic angina subjectively, clinical evaluation must still rule out cardiac causes before a muscular explanation is accepted."
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis minor may contribute to anterior shoulder pain and thoracic outlet-type symptoms, especially when arm position, chest posture, or prolonged overhead activity influences numbness, tingling, or heaviness."
+    },
+    {
+      "kind": "p",
+      "text": "The pectoral region matters clinically because it sits at the intersection of chest pain, shoulder mechanics, and upper-extremity neurovascular symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Referral signature",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Chest WallPain can feel medically alarming",
+        "Arm SymptomsCan overlap with TOS-type patterns",
+        "PostureA major perpetuating factor"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Thoracic outlet context: Thoracic outlet-type symptoms should not be pinned on the pec minor alone without broader upper-quarter assessment. Scalenes, clavicular region, posture, and neural sensitivity may all be involved."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/chest-muscles-anatomy-poster.jpg",
+      "alt": "Poster “CHEST MUSCLES”: 3D anatomy with the muscles in colour and their names: pectoralis major, pectoralis minor, serratus anterior, intercostals."
+    },
+    {
+      "kind": "h",
+      "text": "Chest Muscles Anatomy: Pectoralis Major and Minor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The chest in two layers: the surface muscle on one side, the deep ones on the other."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pectoralis majorSee pectoralis major",
+        "Pectoralis minorSee pectoralis minor",
+        "Serratus anteriorSee serratus anterior",
+        "IntercostalsSee intercostals"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Self-assessment can help patients notice patterns, but it should stay conservative. Chest pain and neurovascular symptoms require more caution than ordinary muscle self-testing elsewhere."
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis Major Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Chest Wall Trigger Point Assessment"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueAfter serious causes of chest pain have been ruled out, careful palpation of the pectoralis major can help identify muscular contributors to chest wall symptoms. The goal is to determine whether pressing the muscle reproduces the patient’s familiar pain pattern, not simply whether the area is tender."
+    },
+    {
+      "kind": "h",
+      "text": "Pec Minor Compression / Length Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis Minor Contribution Screen"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueA clinician may assess pectoralis minor tenderness, shortening, and symptom reproduction around the coracoid region. This can help determine whether pec minor involvement is contributing to anterior shoulder pain or thoracic outlet-type symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Roos Test (EAST)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Elevated Arm Stress Test"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe Roos test is sometimes used when thoracic outlet-type symptoms are suspected. It is provocative and not highly specific on its own, so it should always be interpreted in the context of the full examination rather than used as a stand-alone diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Doorway Stretch Response",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis Length and Symptom Response"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueA simple doorway stretch can provide useful information about pectoralis tightness and whether upper-quarter symptoms seem to worsen or ease with chest-wall opening. It is a symptom-response test, not a definitive diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The most effective pectoral treatment plans usually combine symptom reduction, improved chest-wall length, thoracic mobility, and better scapular and postural control."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pectoralis-treatment.jpg",
+      "alt": "Pectoralis Stretching and Chest-Opening Strategies"
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis Stretching and Chest-Opening Strategies"
+    },
+    {
+      "kind": "h",
+      "text": "Stretching & Chest Opening",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Gentle chest-opening stretches are often a foundational conservative treatment, especially for people who spend long hours with the shoulders forward."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use tolerable doorway or corner stretches rather than forcing range",
+        "Focus on regular brief practice rather than aggressive intensity",
+        "Pair stretching with breathing and posture reset work",
+        "Stop if stretching reproduces vascular or neurological warning symptoms",
+        "Use stretching as part of a broader plan, not as the only treatment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Chest Wall Self-Management",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Simple self-management may help selected patients with pectoral tightness, but chest-wall self-release should stay conservative. The goal is to reduce guarding, not to probe deeply around sensitive structures."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use gentle rather than forceful pressure",
+        "Avoid pressing into areas with clear pulsation or strong nerve-like symptoms",
+        "Follow self-treatment with stretching or posture correction",
+        "Stop if you provoke spreading numbness, marked worsening, or chest symptoms that feel medically concerning",
+        "Use clinician guidance if the area feels anatomically uncertain or too sensitive"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Needling / Interventional Options",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Needling or injection approaches may be considered in selected refractory cases, but the chest wall is an anatomically sensitive region and should be treated only by appropriately trained clinicians."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling can be useful in selected cases when performed by a skilled clinician",
+        "Trigger point injections may be considered when clearly indicated",
+        "Procedural technique matters greatly because of nearby lung and neurovascular structures",
+        "Needling is not first-line care for every pectoral pain pattern",
+        "Conservative management usually remains the starting point"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Posture, Scapular Control & Thoracic Mobility",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Long hours with the shoulders forward, a stiff upper back, and poor scapular control may add to pectoral pain and thoracic outlet-type symptoms. Working on them can help alongside treatment of the muscle."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Improve thoracic extension and upper-back mobility",
+        "Work on scapular control and posterior shoulder endurance",
+        "Reduce prolonged forward-rounded positioning during desk work",
+        "Use frequent resets rather than chasing a rigid “perfect posture”",
+        "Build a movement strategy that is sustainable across the workday"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis Pain Patterns",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pec MajorMay contribute to anterior chest wall pain and shoulder referral.",
+        "Pec MinorMay contribute to anterior shoulder pain and thoracic outlet-type symptoms.",
+        "SubclaviusCan overlap with clavicular, shoulder, or arm symptoms.",
+        "Scalenes + PecsOften coexist in upper-quarter neurovascular symptom patterns."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-ManagementKeep chest-wall self-treatment gentle and conservative. If a movement or stretch consistently eases tightness without provoking numbness, vascular symptoms, or medically concerning chest pain, that is more useful than pressing hard into sensitive structures."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pectoralis major trigger points can contribute to chest wall pain, but acute chest pain always requires appropriate medical evaluation first.",
+        "Pectoralis minor dysfunction can contribute to anterior shoulder pain and thoracic outlet-type arm symptoms in some patients.",
+        "Upper-quarter neurovascular symptoms often involve more than one region, including the scalenes, clavicular region, and pec minor area.",
+        "Long hours with the shoulders forward, as at a desk, may add to pectoral pain.",
+        "Stretching, posture correction, thoracic mobility, and scapular control are often core conservative treatments.",
+        "Invasive chest-wall treatments should only be performed by clinicians with appropriate anatomical skill and training."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanical shear, fascial glide & tone down-regulation",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Palpation mappingHands-on exam locates taut bands and symptom reproductionGradual compression identifies hyperirritable nodules whose referred pain matches the patient’s complaint.Clear symptom reproduction guides targeted treatment over broad nonspecific massage.",
+        "2Tissue glideSustained pressure or decompression restores fascial mobilityControlled mechanical load improves relative glide between muscle layers and lowers protective guarding.Excessive bruising or high pain provocation is unnecessary for effective release.",
+        "3Reflex relaxationMechanoreceptor input quiets local motor neuron driveSlow graded pressure stimulates Ruffini and interstitial receptors, easing resting muscle tone.Combining gentle breathwork enhances parasympathetic down-regulation.",
+        "4Movement integrationImmediate range-of-motion drills lock in new lengthFollowing manual release with active end-range control and strengthening improves medium-term outcomes.Self-release tools work best as brief warm-ups before exercise."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials3 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Physical Therapy (2020)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoPectoralis corner stretch View steps & dosage",
+        "Play demoPectoralis major doorway stretch View steps & dosage",
+        "Play demoPectoralis doorway stretch View steps & dosage",
+        "Play demoChest wall mobility View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2020Effects of Trigger Point Dry Needling for Nontraumatic Shoulder Pain of Musculoskeletal Origin: A Systematic Review and Meta-AnalysisMeta-analysis · Physical Therapy",
+        "2026Clinical effect of kinesio taping combined with dry needling to myofascial trigger point on shoulder-hand syndrome in hemiplegia patients: a randomized controlled trialRandomized trial · European Journal of Physical and Rehabilitation Medicine",
+        "2020Alleviation of migraine symptoms by application of repetitive peripheral magnetic stimulation to myofascial trigger points of neck and shoulder muscles – A randomized trialRandomized trial · Scientific Reports",
+        "2017Efficacy of Deep Dry Needling on Latent Myofascial Trigger Points in Older Adults With Nonspecific Shoulder Pain: A Randomized, Controlled Clinical Trial Pilot StudyRandomized trial · Journal of Geriatric Physical Therapy"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/pectoralis/"
+}

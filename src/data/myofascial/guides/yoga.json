@@ -1,0 +1,521 @@
+{
+  "id": "yoga",
+  "slug": "yoga",
+  "title": "Yoga for Myofascial Pain",
+  "summary": "Gentle poses, breathing, and mindful movement — one possible support tool for persistent trigger point patterns",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Is This for Me?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Yoga is often most useful once the goal has shifted from acute flare control toward restoring movement, reducing guarding, and building sustainable self-management. It is not always the right tool during every phase."
+    },
+    {
+      "kind": "h",
+      "text": "Who May Benefit Most",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "People with Persistent Trigger Points in the Back or NeckYoga may be helpful when neck and back trigger points are aggravated by stiffness, shallow breathing, poor movement variability, and stress-related guarding. The key benefit is usually gentle, repeatable movement plus downregulation — not “stretching out the knot” in one session.",
+        "Those with Stress-Driven Myofascial PainWhen stress clearly worsens muscle guarding, jaw tension, breath-holding, and flare frequency, yoga can be useful because it combines movement with breathing and nervous-system regulation. That makes it particularly helpful for some people whose pain is strongly stress-responsive.",
+        "Anyone Seeking a Mind-Body ApproachYoga can suit patients who want a movement practice that addresses physical tension, body awareness, pacing, and breathing at the same time. It often works best as one part of a broader treatment plan rather than as a stand-alone cure."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Who Should Be More Cautious",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hypermobility (Avoid Overstretching)People with hypermobility often need more attention to control, strength, and mid-range stability than to deep flexibility work. A yoga class that rewards “going deeper” can make symptoms worse if that distinction is not understood.",
+        "Acute Flares (Modify Heavily)During a clear flare-up, active yoga sequences can be too much. Restorative positions, gentle breathing, and low-load movement are often a better fit until symptoms settle again."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DIliopsoasIliopsoas 3 trigger points mappedPiriformisPiriformis 4 trigger points mappedTrapeziusTrapezius 6 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Safety Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Yoga is often safe when adapted well, but there are situations where certain poses, ranges, or class styles are a poor fit."
+    },
+    {
+      "kind": "p",
+      "text": "When to Stop or ModifyCaution Severity: 4 of 5Sharp, electric, or shooting pain during a poseNumbness or tingling that increases during practiceDizziness, nausea, or feeling unwell during the sessionA flare that clearly lingers after practiceA position that feels threatening rather than therapeutic"
+    },
+    {
+      "kind": "p",
+      "text": "Yoga SafetyAvoid treating yoga like a test of flexibility. If a pose increases guarding, sharp pain, or lingering flare-ups, reduce it, support it, or skip it."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hypermobility CautionIf you are hypermobile, prioritize control and strength over depth. Pain patients with hypermobility often do worse when stretching is treated as the main goal.",
+        "Use Caution with Aggressive BackbendsDeep backbends may aggravate lumbar and thoracic trigger point patterns in some patients. Gentler extension is usually the better starting point.",
+        "Do Not Force Range of MotionTrying to force a stiff or sensitized muscle into a large range often triggers more guarding instead of less.",
+        "Monitor Pain During PracticeA mild increase in muscular effort may be acceptable. Sharp pain, radiating pain, lingering flare-ups, or worsening symptoms after the practice suggest the session was too intense.",
+        "Props Are a Safety ToolBlocks, bolsters, blankets, straps, and wall support can reduce effort, decrease guarding, and help the pose fit your body more safely.",
+        "Use Extra Care with the Cervical SpineNeck-heavy positions and unsupported inversions are often poor choices for patients with active upper-trapezius, suboccipital, or cervicogenic headache patterns."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Long-termPractical expectationYoga is best understood as a supportive long-term practice rather than a quick single-technique solution"
+    },
+    {
+      "kind": "h",
+      "text": "What the Evidence Suggests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Yoga has supportive evidence across chronic musculoskeletal pain conditions, especially for pain intensity, disability, stress reduction, and quality of life. That does not mean every yoga style works equally well for every patient."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain specifically, yoga is a low- to moderate-intensity movement option that may help through mobility, breathing, body awareness, pacing, and reduced guarding."
+    },
+    {
+      "kind": "p",
+      "text": "Yoga can be useful when it makes the body feel safer, looser, and more tolerant of movement — not when it becomes another way to chase pain or force flexibility."
+    },
+    {
+      "kind": "h",
+      "text": "How yoga may help",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gentle Sustained StretchingLonger, lower-threat positions may help some muscles feel less guarded and may improve tolerance to movement over time.",
+        "Breathing and DownregulationSlow breathing can reduce threat, increase calm, and make pain-sensitive muscles easier to move without bracing.",
+        "Body AwarenessMindful movement may help improve the way the brain maps and interprets painful body regions, especially when pain has been present for a long time.",
+        "Movement and CirculationGentle repeated movement may improve circulation and reduce the “stuck and guarded” feeling many pain patients describe."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/yoga-pain-overview.jpg",
+      "alt": "Yoga Mechanisms of Action for Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Yoga Mechanisms of Action for Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Choosing the Right Yoga Style",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Different yoga styles create very different physical and nervous-system demands. The right style depends on the person, the pain phase, and how reactive the body is."
+    },
+    {
+      "kind": "h",
+      "text": "Hatha YogaOften a Good Starting Point",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Hatha yoga is usually slower and more alignment-focused than fast flow classes. That makes it easier for pain patients to monitor breathing, adjust range of motion, and avoid moving faster than the nervous system tolerates."
+    },
+    {
+      "kind": "h",
+      "text": "Key Features",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Slower pace with time to notice pain response",
+        "Usually easier to modify than faster classes",
+        "Can be accessible to beginners",
+        "Often better for learning basic pose mechanics"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Relevance for Myofascial Pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Often a reasonable entry point for myofascial pain patients because it allows pacing, breathing, and symptom monitoring without a strong pressure to keep up with a flow sequence."
+    },
+    {
+      "kind": "h",
+      "text": "Yin YogaCan Help Some Patients",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Yin yoga uses long-held, relatively passive positions. Some patients find this useful for stiffness and downregulation, while others find long holds too provocative if they are very irritable or hypermobile."
+    },
+    {
+      "kind": "h",
+      "text": "Key Features",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Longer, quieter holds",
+        "Less cardiovascular demand",
+        "Often more meditative in pace",
+        "Can be restorative for some and too much for others"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Relevance for Myofascial Pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Potentially useful for patients who respond well to low-load sustained stretching and nervous-system calming, but not automatically the best choice for everyone with trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Restorative YogaBest During Sensitive Phases",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Restorative yoga uses props and supported positions to reduce effort and encourage relaxation. It is often the best fit during flares, high stress, poor sleep, or when more active movement is clearly not tolerated."
+    },
+    {
+      "kind": "h",
+      "text": "Key Features",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Prop-supported positions",
+        "Very low muscular demand",
+        "Focus on calming and recovery",
+        "Good entry point during flares or high irritability"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Relevance for Myofascial Pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Often the safest style when the nervous system is overloaded and the body is reacting badly to more active exercise."
+    },
+    {
+      "kind": "h",
+      "text": "Vinyasa / FlowUse with Care",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Flow-style yoga can be enjoyable and useful for some patients once symptoms are more stable, but the pace can make it harder to notice compensations, breath-holding, or symptom escalation in real time."
+    },
+    {
+      "kind": "h",
+      "text": "Key Features",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Continuous movement linked to breath",
+        "Often faster and more physically demanding",
+        "Higher coordination and endurance demands",
+        "Can encourage compensation if pain control is poor"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Relevance for Myofascial Pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Usually better suited to later phases, when trigger points are less irritable and the person already tolerates basic yoga well."
+    },
+    {
+      "kind": "h",
+      "text": "Hot YogaUsually Not the Best Place to Start",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Heat may make some people feel looser, but hot classes can also make it harder to notice early warning signs, increase fatigue, and encourage overreaching in sensitized tissues."
+    },
+    {
+      "kind": "h",
+      "text": "Key Features",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Heated environment",
+        "May increase perceived flexibility",
+        "Can worsen fatigue or dehydration in some people",
+        "May reduce the usefulness of normal pain feedback"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Relevance for Myofascial Pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Usually not the best choice during active trigger point phases, high irritability, or when the patient tends to overdo things."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/bow-pose.avif",
+      "alt": "A man in the bow pose of yoga, dhanurasana, in an old Indian painting."
+    },
+    {
+      "kind": "p",
+      "text": "A man in the bow pose of yoga, dhanurasana, in an old Indian painting.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Key Poses for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These poses are common examples. The point is not to master them all — it is to choose the ones that fit your current symptoms and tolerate them well."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cat-CowMarjaryasana-BitilakasanaSpinal musclesabdominalsrib cage / breathing patternPotential BenefitA gentle mobility drill for the spine that can reduce stiffness, improve body awareness, and encourage coordinated breathing without heavy loading.Use Caution / ContraindicationsModify with severe wrist painReduce range if spinal flexion or extension clearly aggravates symptomsUse clinical guidance in acute disc-related pain or recent surgeryForm CuesMove slowly rather than using momentumLet the breath guide the paceStay in a comfortable rangeDo not force end-range flexion or extensionStop if symptoms clearly spread or sharpenPain Day ModificationUse a smaller range and slow the pace. On irritable days, the breath pattern matters more than the size of the movement.",
+        "Half Moon / Standing Side StretchArdha Chandrasana (modified concept)Lateral trunkQLintercostalslat regionPotential BenefitA side-bending pattern that may help when the lateral trunk feels shortened or guarded, especially in patients who sit for long periods or have one-sided low back or side-body stiffness.Use Caution / ContraindicationsUse caution with balance problemsModify if acute rib, side-body, or lumbar pain is flaredReduce range if scoliosis or asymmetry makes the pose feel unstableForm CuesKeep the movement smooth and controlledDo not chase the biggest stretchUse support if balance is limitedLet the side body lengthen graduallyBreathe into the stretch rather than bracing against itPain Day ModificationUse a wall, chair, or simple standing side stretch rather than a full balance pose.",
+        "Modified Sun SalutationSurya Namaskar (modified)Whole-body movement patternPotential BenefitCan work as a gentle warm-up sequence that increases circulation and movement confidence when symptoms are already reasonably controlled.Use Caution / ContraindicationsAvoid or heavily modify during significant flaresUse caution with wrist, shoulder, or low back irritabilityNot always the best first sequence for deconditioned or pain-sensitive patientsForm CuesMove slower than in a regular classStep rather than jumpUse bent knees when neededKeep breathing easyTreat it as mobility, not conditioningPain Day ModificationUse a chair-supported or reduced version, or skip this entirely during more reactive phases.",
+        "Seated TwistArdha Matsyendrasana (modified)Thoracic paraspinalsobliquesgluteal regionPotential BenefitA controlled rotation that may help thoracic stiffness and side-body tension when performed gently and without forcing the lumbar spine.Use Caution / ContraindicationsAvoid strong twisting in acute lumbar or disc-irritated statesUse caution after recent spinal surgeryKeep range modest if SIJ pain is activeForm CuesLengthen first, then rotate lightlyDo not wrench yourself deeper with leverageKeep the breath calmUse a chair if floor sitting is uncomfortableBack off if rotation clearly increases painPain Day ModificationA supported chair twist is often better tolerated than a full floor version.",
+        "Child's PoseBalasanaPosterior chainthoracic regionbreathing musclesPotential BenefitA low-load resting position that often helps downregulate the nervous system while gently lengthening parts of the back body.Use Caution / ContraindicationsModify with significant knee painAdjust during pregnancySkip if deep flexion clearly worsens symptomsForm CuesUse props freelyLet the torso rest rather than actively hold it upWiden the knees if neededFocus on easy breathing into the back bodyCome out if the position creates compression or numbnessPain Day ModificationSupport the torso fully with pillows or a bolster if needed.",
+        "Downward DogAdho Mukha SvanasanaPosterior chainshoulder girdlecalvesPotential BenefitUseful for some people as a whole-body lengthening and shoulder-girdle loading pattern, but it is often too demanding in more irritable phases.Use Caution / ContraindicationsUse caution with wrist pain, shoulder irritability, or strong upper-trapezius guardingMay be too much during acute flare phasesNot ideal for some headache or neck-sensitive patientsForm CuesBend the knees if neededPrioritize spinal length over straight legsDo not force the heels downUse a wall or chair version if symptoms are highWatch for shoulder shrugging or breath-holdingPain Day ModificationUse a wall or countertop version to reduce wrist and shoulder load.",
+        "Pigeon Pose / Figure-Four AlternativeEka Pada Rajakapotasana (modified)Piriformisglutealsdeep hip rotatorsPotential BenefitCan help selected buttock and hip trigger point patterns, especially when gluteal or piriformis tension is clearly part of the pain picture.Use Caution / ContraindicationsUse caution with knee pathologyModify with hip impingement or labral symptomsReduce range with SIJ irritabilityForm CuesUse props to support the front hipDo not collapse into the poseA supine figure-four is often sufficientRespect knee comfort at all timesUse breath and time rather than forcePain Day ModificationUse the supine figure-four stretch instead of full pigeon when symptoms are active or hip range is limited.",
+        "Supine TwistSupta MatsyendrasanaLumbar / thoracic regionobliquesgluteal chainPotential BenefitA low-load rotational position that can help some patients feel less stiff and more relaxed, especially when paired with slow breathing.Use Caution / ContraindicationsUse caution in acute disc-related or strongly nerve-irritable statesModify with recent spinal surgeryKeep range limited with unstable SIJ patternsForm CuesUse pillows to reduce the rangeKeep shoulders comfortable rather than pinned aggressively downLet the twist be passiveStay with breathing more than depthCome out if nerve-like symptoms increasePain Day ModificationPlace pillows under the knees so the twist is very small and supported.",
+        "Legs Up the WallViparita KaraniGeneral relaxation / posterior chain unloadingPotential BenefitUseful as a low-demand restorative position that can support relaxation, decompression, and a sense of recovery after more active movement.Use Caution / ContraindicationsUse caution with positions that aggravate blood-pressure, eye, or reflux issuesModify or avoid during later pregnancy if supine positioning is not toleratedStop if the position creates numbness or discomfort rather than reliefForm CuesMove away from the wall if the hamstrings pull too muchSupport the pelvis only if it clearly helpsKeep the neck comfortableTreat the position as restorative, not as a stretch testStay only as long as it feels calmingPain Day ModificationMove further away from the wall and keep the knees bent if needed.",
+        "SavasanaSavasanaWhole-body downregulationPotential BenefitA simple resting position that allows the practice to end in nervous-system settling rather than in effort. For many pain patients, this is one of the most important parts of the session.Use Caution / ContraindicationsModify when lying flat worsens symptomsUse support if stillness itself feels threatening or uncomfortableShorten duration if it increases distress rather than calming youForm CuesUse supports under knees or head if neededChoose comfort over formal appearanceKeep the breath naturalLet the body settle rather than “trying to relax” too hardA shorter version still countsPain Day ModificationUse a reclined supported position if lying flat is uncomfortable."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Pain Day ModificationsOn high-pain days, use more props, shorter holds, and simpler poses. A brief restorative session is often more useful than trying to force a full practice."
+    },
+    {
+      "kind": "h",
+      "text": "Practice Guidelines",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "How you practice matters as much as which poses you choose. A slower, more tolerable practice usually works better than a more advanced-looking one."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Breathing Is the FoundationComfortable diaphragmatic breathing is often one of the biggest reasons yoga helps pain patients. If the pose disrupts the breath, it may be too much for today.",
+        "Start SmallShort sessions are often better than long ambitious ones. A repeatable 10-20 minute practice is often more therapeutic than a demanding 60-minute class that causes a flare.",
+        "Consistency Matters More Than IntensityGentle regular practice tends to be more helpful than occasional intense sessions. The body responds best to what it can repeat safely.",
+        "Do Not Push Into Sharp PainStretching discomfort and effort are one thing. Sharp, electric, burning, or escalating pain are reasons to reduce, modify, or stop.",
+        "Use Props GenerouslyProps are not a fallback — they are often the reason yoga becomes therapeutic rather than irritating.",
+        "Finish CalmlyEnding with a brief restorative or resting pose often matters more than squeezing in one extra stretch at the end."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Frequency Matters Regular practice is usually more important than long sessions. For many people, several short sessions each week are enough to notice benefit if the practice is well matched to the pain pattern."
+    },
+    {
+      "kind": "h",
+      "text": "Sample 4-Week Beginner Program",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "This is a gentle example progression, not a mandatory protocol. Move more slowly if you need to, and repeat earlier weeks if they fit your body better."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Week 1: Foundation & AwarenessSeveral short sessions10-20 minutesFocusBreath, comfort, and gentle movement toleranceSuggested SequenceCat-CowChild's PoseSupine TwistLegs Up the WallSavasanaIn the first week, the goal is not flexibility. The goal is finding positions that feel safe, tolerable, and worth repeating.",
+        "2Week 2: Add a Little Range and Variety3-4 sessions15-25 minutesFocusSlightly more movement variety with the same low-pressure approachSuggested SequenceCat-CowDownward Dog (modified if needed)Seated TwistFigure-Four or gentle Pigeon variationSupine TwistSavasanaKeep modifications. Do not remove supports just because you “should be better by now.”",
+        "3Week 3: Build a More Complete Practice3-4 sessions20-30 minutesFocusMore confidence with transitions and a slightly fuller sequenceSuggested SequenceModified Sun SalutationHalf Moon / standing side stretchDownward Dog (or wall version)Figure-Four / Pigeon variationSeated TwistChild’s PoseSavasanaThis is the point to notice which poses actually help your body. Keep those and let the rest stay optional.",
+        "4Week 4: Personalize the Practice3-4 sessions or shorter daily practice20-30 minutesFocusRefine the sequence into something sustainableSuggested SequenceYour most useful 4-6 posesA short transition or warm-up sequenceOne restorative ending poseBy week 4, the goal is not a perfect yoga routine. It is a realistic personal routine you can actually continue."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Yoga Can Help Through More Than StretchingIts main value often comes from combining movement, breathing, pacing, downregulation, and body awareness — not from flexibility alone.",
+        "Consistency Beats IntensityShort, repeatable sessions usually work better than infrequent, demanding classes.",
+        "Gentle Usually Works Better Than AggressiveTrigger-point-irritable muscles often respond better to low-threat movement than to forceful stretching.",
+        "Breathing MattersIf the practice improves your breathing and lowers guarding, it is usually moving in the right direction.",
+        "Choose the Right Style for the Right PhaseRestorative or slower forms are often best early; faster flow styles usually fit better later, if at all.",
+        "Personalization MattersThe most useful yoga practice is the one that matches your symptoms, tolerance, and recovery goals — not the one that looks most advanced."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Continue Learning",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Tai Chi for Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A slower movement practice that overlaps with yoga in regulation and body awareness but often places less emphasis on stretching."
+    },
+    {
+      "kind": "h",
+      "text": "Pilates for Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A useful complement to yoga when trunk control, stability, and strength need more emphasis."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A broader overview of movement options for myofascial pain."
+    },
+    {
+      "kind": "h",
+      "text": "Mindfulness & Meditation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Practices that overlap with yoga’s nervous-system and attention-regulation benefits."
+    },
+    {
+      "kind": "h",
+      "text": "Stress-Pain Connection",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Why stress can amplify trigger points and why downregulation matters."
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses4 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Medicine (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "Network meta-analysis (Frontiers in Public Health 2025): 3 exercise sessions/week ranked highest (87%) for chronic low back pain, outperforming both 1–2/week (38%) and 5–7/week (64%–57%).Pooled studies · 2025Zhao et al., Front Public Health, 2025."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Is yoga more beneficial than exercise-based interventions for patients with chronic low back pain? A systematic review and meta-analysisMeta-analysis · Frontiers in Medicine",
+        "2023Summarizing the effects of different exercise types in chronic neck pain – a systematic review and meta-analysis of systematic reviewsSystematic review · BMC Musculoskeletal Disorders",
+        "2020Yoga compared to non-exercise or physical therapy exercise on pain, disability, and quality of life for patients with chronic low back pain: A systematic review and meta-analysis of randomized controlled trialsMeta-analysis · PLOS ONE",
+        "2023Exercise intervention for patients with chronic low back pain: a systematic review and network meta-analysisMeta-analysis · Frontiers in Public Health"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/yoga/"
+}

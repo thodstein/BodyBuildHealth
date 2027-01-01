@@ -1,0 +1,484 @@
+{
+  "id": "lipedema",
+  "slug": "lipedema",
+  "title": "Lipedema",
+  "summary": "Lipedema is painful, symmetrical fat in the legs or arms. How it differs from lymphedema, obesity and trigger point pain, and what the studies show helps.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A dull ache or pressure in the thighs and calves, worse after long standing or walking [1].",
+        "Soreness when the tissue is pressed or bumped. For some people light touch is enough [2].",
+        "Heavy legs that feel swollen [1], above all in hot weather [2].",
+        "Bruises that appear easily.",
+        "Both sides enlarged, out of proportion to the waist, often with a fold or \"cuff\" at the ankle where the slim foot begins [1]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The arms are involved in 30% to 80% of people, depending on the study [1]. About one in four women in a US survey described some unevenness between the calves [2]."
+    },
+    {
+      "kind": "p",
+      "text": "Pain on pressure and the typical shape are the best documented of these signs [1, 3]. Most women with lipedema report easy bruising, which has many other causes [1], and many describe legs that swell during the day. Studies that compared women with and without the condition could confirm neither the bruising nor the swelling, and the German guideline treats the sensation of swelling as part of the pain [4]."
+    },
+    {
+      "kind": "p",
+      "text": "Muscle pain behaves differently. Trigger point pain usually comes from one muscle, often on one side, and pressing the spot can bring on pain somewhere else. Lipedema tenderness is spread through the fat itself, in both legs, and a gentle pinch of the skin and fat is often enough to feel it."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/lipedema-legs.avif",
+      "alt": "Legs with lipedema from the front, the side and the back"
+    },
+    {
+      "kind": "p",
+      "text": "Legs with lipedema from the front, the side and the back. The volume is similar on both sides and ends at the ankles; the feet are spared.Kameh Khosh et al., Obes Sci Pract, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Who gets it",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Nearly everyone with lipedema is a woman. How many women have it is unknown. Estimates run from under 1% to 12%, on weak evidence [1]. German insurance records from 2021 suggest that about 1 woman in 100 has the diagnosis, a number that had more than doubled in four years [5]. The often repeated figure of 11% goes back to a textbook estimate that was later withdrawn [4]."
+    },
+    {
+      "kind": "p",
+      "text": "In a US survey of 707 women, 48% said symptoms had worsened at puberty, 41% at pregnancy and 33% at menopause [2]. Whether hormones are the cause is uncertain. Between 30% and 90% report an affected relative, depending on the study [1]."
+    },
+    {
+      "kind": "p",
+      "text": "Lipedema and obesity are separate conditions. Neither causes the other [4], though they often occur together, and each then needs its own care [1]. Many women have been blamed for the shape of their legs, and many have come to blame themselves [6]. The pattern of the fat is part of the disease and says nothing about effort."
+    },
+    {
+      "kind": "h",
+      "text": "What happens in the body",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Samples of thigh fat from 32 women with lipedema showed larger fat cells and more collagen, the material of scar tissue, than samples from 14 people of similar age and weight [7]. Signs of inflammation are often found, and it is unclear whether they start the disease or follow from it [1]."
+    },
+    {
+      "kind": "p",
+      "text": "The name refers to edema, or fluid swelling, but the lymph vessels do not seem to be the main fault. In a review of seven studies with 311 patients, lymph scans were normal in 61%, and the changes in the others suggested extra load more than failing vessels [8]."
+    },
+    {
+      "kind": "p",
+      "text": "Expert groups still disagree on several points:"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Question",
+        "One view",
+        "Another view"
+      ],
+      "rows": [
+        [
+          "Is pain required?",
+          "Yes. The same shape without pain is called lipohypertrophy (Germany, 2024) [4].",
+          "It is frequent, but not an absolute requirement (United States, 2021) [6]."
+        ],
+        [
+          "Is fluid part of it?",
+          "No (Germany) [4].",
+          "Yes, bound within the tissue (United States) [6]. The 2026 international group says fluid might be raised and asks for more research [1]."
+        ],
+        [
+          "Do lumps under the skin count for the diagnosis?",
+          "No (Germany) [4].",
+          "Yes (United States) [6]."
+        ],
+        [
+          "Does it get worse with time?",
+          "Not as a rule (Germany and the 2026 international group) [1, 4].",
+          "Yes. It is described as progressive (Brazil, 2025) [9]."
+        ],
+        [
+          "When is surgery considered?",
+          "When pain resists conservative care (Germany) [4].",
+          "After at least one year of conservative care as a general rule, sooner if walking is badly limited (Brazil) [9]."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "No study seems to have looked for trigger points in people with lipedema, so how often the two occur together is unknown. These muscles refer pain to the areas where lipedema hurts:"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Muscle",
+        "Where the pain is felt"
+      ],
+      "rows": [
+        [
+          "Tensor fasciae latae and vastus lateralis",
+          "Outer thigh, from the hip to the outer knee."
+        ],
+        [
+          "Gluteus minimus",
+          "Outer thigh and outer lower leg as far as the ankle, or the back of the thigh and upper calf."
+        ],
+        [
+          "Adductor magnus",
+          "Inner thigh, groin and inner knee."
+        ],
+        [
+          "Gastrocnemius and soleus",
+          "Calf, and sometimes the sole or heel, where lipedema fat is usually absent."
+        ],
+        [
+          "Triceps brachii",
+          "Back of the arm and elbow."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "By expert agreement, a trigger point is a very tender spot in a taut band of muscle that refers pain elsewhere [10]. Under thick, sore tissue the band is hard to feel, and the fat over it is tender too. A better clue is whether using, stretching or pressing one muscle brings back your familiar pain. Treating that muscle can ease its share of the pain, but would not be expected to change the fat or its tenderness."
+    },
+    {
+      "kind": "p",
+      "text": "The muscles do seem to be affected. Compared with 20 women of similar age and weight, 24 women with lipedema had weaker legs, stood up from a chair fewer times in 30 seconds and walked less far in six minutes [3]. Extra sensitivity to pressure was limited to the thigh in 20 women without obesity [11], but reached the forearm in a later study of 61 women [12]."
+    },
+    {
+      "kind": "p",
+      "text": "In an online survey of 354 women from a lipedema patient community, 35% met the criteria for fibromyalgia [13]. Very flexible joints were found in more than half of the women in one clinic series [14]. A 2026 review advises assessing joint, tendon and muscle pain separately from lipedema [15]."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Two of these can be present together."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Obesity without lipedema",
+          "Fat spread in proportion over trunk and limbs [4], without marked tenderness.",
+          "Waist, hip and height measurements, and pressing the tissue."
+        ],
+        [
+          "Lymphedema",
+          "Firm swelling of one or both legs [16] that includes the foot and toes.",
+          "The Stemmer sign, described below, and a lymph scan if doubt remains."
+        ],
+        [
+          "Chronic venous disease",
+          "Varicose veins. Swelling that is worse with the legs down, with brown discoloration of the skin [16].",
+          "Ultrasound of the leg veins."
+        ],
+        [
+          "Fluid from a thyroid, kidney or heart problem",
+          "Swelling that often keeps a dent when pressed. In lipedema the dent is usually absent [1].",
+          "Examination, with blood and urine tests [4]."
+        ],
+        [
+          "Fibromyalgia",
+          "Pain in many regions, with poor sleep and fatigue [15].",
+          "The history and a map of the painful areas."
+        ],
+        [
+          "Trigger points in the thigh or calf",
+          "Pain in one region, often on one side, that changes with use of a muscle.",
+          "Pressing the spot in the muscle brings back the pain."
+        ],
+        [
+          "Dercum disease",
+          "Painful fatty lumps, with more daily pain and more abdominal pain than in lipedema [14].",
+          "Where the fat lies, and examination of the lumps. Some people have both conditions [14]."
+        ]
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-ankle-ring-a.webp",
+      "alt": "Two pairs of legs, from the knee down. On the left, both legs are equally thick, with a fold just above the ankle, and the feet are slim. On the right, one leg is swollen all the way to the foot and toes."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-ankle-ring-b.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Notice where the change ends. Some people have both together.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "h",
+      "text": "When to get emergency care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "One leg that suddenly swells and aches needs to be checked the same day for a blood clot [17]. Call emergency services for sudden chest pain, shortness of breath or fainting [18]. Skin that turns red, hot and tender, with the redness spreading and sometimes a fever, can be cellulitis, a skin infection, and needs care the same day [19, 20]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "No blood test, scan or gene test confirms lipedema. The diagnosis rests on your history, an examination and ruling out other causes [1]. The examiner looks for symmetrical fat out of proportion to the trunk, feet and hands that are spared, and pain in the affected tissue [4]."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Waist-to-height ratio. Body mass index reads heavy legs as obesity. Waist divided by height gives a fairer picture [1]. The German guideline counts 0.40 to 0.50 as normal up to age 39, and up to 0.60 from age 50 [4].",
+        "Stemmer sign. The examiner tries to lift a fold of skin at the base of the second toe. If it cannot be lifted, that points to lymphedema. In lipedema it usually lifts, but the sign can turn positive when both conditions are present [1].",
+        "Ultrasound. It is useful for checking the veins, but has not reliably separated lipedema from ordinary fat [4]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Doctors may mention a stage, which describes how the skin and fat look. Someone in stage 1 can hurt more than someone in stage 3, because the stage does not reflect how severe the symptoms are [1, 4]."
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Most of the studies behind this advice are small."
+    },
+    {
+      "kind": "h",
+      "text": "Movement and strength",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A 2026 review found six studies of exercise, with 115 women. Pain, daily function and quality of life seemed to improve, and more so when compression was worn [21]. Walking, yoga and exercise in water are the usual suggestions [1]. Strength training was part of the program in both trials below [22, 23]."
+    },
+    {
+      "kind": "h",
+      "text": "Compression",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Compression garments are worn to ease pain and heaviness. They do not reduce the fat and have not been shown to stop it from increasing, and the German guideline advises the lightest class that gives relief [4]. In an eight-week exercise trial of 24 women, those who also wore compression leggings reported less heaviness and swelling, but the change in pain was too small to be certain [23]. Compression is not suitable when the leg arteries are severely narrowed [6]."
+    },
+    {
+      "kind": "h",
+      "text": "Lymph drainage and pumps",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Manual lymphatic drainage has no good evidence as a treatment on its own [1, 4]. In a six-week trial that 31 women with severe lipedema completed, drainage, compression and exercise together reduced pain and leg size more than exercise alone [22]. The trial cannot tell which part did it. An air pump that squeezes the legs is another option for pain, backed by few data. Diuretics (water pills) are not advised for lipedema itself, although some people need them for another condition [4]."
+    },
+    {
+      "kind": "h",
+      "text": "Weight and food",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Weight loss is worth discussing when obesity is also present, because obesity can add to the symptoms [1]. In women with both conditions, losing about 9% of body weight reduced leg fat about as much as abdominal fat and improved metabolism [24]. After weight-loss surgery, lipedema symptoms often persist [1, 25]."
+    },
+    {
+      "kind": "p",
+      "text": "In a trial of 70 women who had both conditions, a low-carbohydrate diet eased pain by about one point out of 10 more than a control diet with the same calories, after eight weeks. The relief did not follow the amount of weight lost [26]. No diet or supplement has been shown to make lipedema go away [27]."
+    },
+    {
+      "kind": "h",
+      "text": "GLP-1 medicines",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Semaglutide, tirzepatide and similar medicines are used for obesity and diabetes. In a 2026 online survey of 2,719 people with lipedema, those taking one reported less pain and swelling than those who never had [28]. A survey cannot tell what explains this, and no randomized trial seems to have been published. The 2026 consensus found no evidence that any medicine treats lipedema itself [1]."
+    },
+    {
+      "kind": "h",
+      "text": "Pain relief and emotional support",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In the experience of the German experts, painkillers usually help little, and no study has shown one that works for this pain [4]."
+    },
+    {
+      "kind": "p",
+      "text": "Depression, anxiety and eating disorders are reported often [6]. The 2026 consensus sees this distress as a possible result of the symptoms, and not as their cause. It counts support with coping and body image as part of care [1]."
+    },
+    {
+      "kind": "h",
+      "text": "Liposuction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Liposuction removes part of the painful fat. It does not cure lipedema, and conservative care continues afterward as symptoms require [4]."
+    },
+    {
+      "kind": "p",
+      "text": "A German trial enrolled women whose legs hurt at least 4 points out of 10 although they had already tried conservative care [29]. After up to seven more months of it, 410 were assigned by chance to liposuction or to further conservative care. After 12 months, pain had dropped by at least 2 points in 68% after liposuction and in 8% with conservative care. Adverse events were recorded in 47% and 21%, and serious ones in 8% and 3% [30]. Per 100 women, that is about 60 more with relief and 4 or 5 more with a serious event."
+    },
+    {
+      "kind": "p",
+      "text": "The women knew which treatment they had received, which can influence pain scores, and a missing 12-month assessment counted as no relief [30]. Some expert groups say surgery is the only treatment that slows lipedema [1, 6]. The trial did not measure that [31]."
+    },
+    {
+      "kind": "p",
+      "text": "In an older series without a comparison group, 60 people still had less pain and bruising 12 years after surgery [32]. The German guideline advises treating obesity first, because liposuction does not. Reported complications include infection, anemia, blood clots, lymphedema, loose skin and uneven contours [4]."
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Move often and in short bouts, for example with water walking, a walking program or a stationary bike.",
+        "Build leg strength with the chair squat. Start with a few comfortable repetitions and add more slowly.",
+        "If you wear compression, have it measured. A garment that digs in or adds pain is the wrong fit.",
+        "Before an appointment, write down what hurts: a light pinch of the fat, pressure on one muscle, or a joint in motion.",
+        "Follow your waist, your walking distance and your pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Can it turn into lymphedema?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Some people have both. The US group says the risk rises with the stage [6], while the German guideline links the lymphedema to obesity [4]. Swelling that reaches the feet is a reason to be examined."
+    },
+    {
+      "kind": "h",
+      "text": "Is massage good for it?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Gentle massage can feel good for a while and may ease sore muscles. Deep pressure on tender tissue that bruises easily can leave you worse, so ask for a lighter touch. There is no good evidence that massage reduces the fat [4]."
+    },
+    {
+      "kind": "h",
+      "text": "Will it get worse with time?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Often it does not. In 100 patients followed for 4.6 years on average, leg volume was stable in 62%, rose in 28% and fell in 10%. The increase went along with a growing waist, not with age [33]."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Lipedema is painful, symmetrical fat in the legs or arms, with the feet and hands spared.",
+        "It is diagnosed by examination. No scan or blood test confirms it, and the stage does not tell how much it hurts.",
+        "Trigger points in the hip, thigh and calf can hurt in the same places and are worth checking for.",
+        "Exercise and compression come first for pain. When pain persisted, liposuction relieved it in about two of three women in one large trial, with more serious events than conservative care."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Hip and outer thigh pain patterns, Fibromyalgia and myofascial pain, Medical causes of muscle pain"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoAquatic walking View steps & dosage",
+        "Play demoWalking program View steps & dosage",
+        "Play demoStationary cycling View steps & dosage",
+        "Play demoChair squat View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Kruppa P et al. Lipedema World Alliance Delphi Consensus-Based Position Paper on the Definition and Management of Lipedema: Results from the 2023 Lipedema World Congress in Potsdam. Nat Commun. 2026.",
+        "2Aday AW et al. National survey of patient symptoms and therapies among 707 women with a lipedema phenotype in the United States. Vasc Med. 2024.",
+        "3Haspolat M et al. Effects of lipedema on lower limb muscle strength, muscle endurance, functionality, functional exercise capacity, pressure pain threshold and edema: A case-control study. Physiother Theory Pract. 2026.",
+        "4Faerber G et al. S2k guideline lipedema. J Dtsch Dermatol Ges. 2024.",
+        "5Aitzetmüller-Klietz ML et al. Lipödem – eine verborgene Erkrankung mit einer Prävalenz von 0,95% – basierend auf 8,7 Millionen Versicherten. Handchir Mikrochir Plast Chir. 2026.",
+        "6Herbst KL et al. Standard of care for lipedema in the United States. Phlebology. 2021.",
+        "7Kruppa P et al. Lipedema stage affects adipocyte hypertrophy, subcutaneous adipose tissue inflammation and interstitial fibrosis. Front Immunol. 2023.",
+        "8Mortada H et al. Lymphoscintigraphic Findings in Patients With Lipedema: A Systematic Review. Plast Reconstr Surg Glob Open. 2026.",
+        "9Amato ACM et al. Brazilian Consensus Statement on Lipedema using the Delphi methodology. J Vasc Bras. 2025.",
+        "10Fernández-de-Las-Peñas C et al. International Consensus on Diagnostic Criteria and Clinical Considerations of Myofascial Trigger Points: A Delphi Study. Pain Med. 2018.",
+        "11Dinnendahl R et al. Non-obese lipedema patients show a distinctly altered quantitative sensory testing profile with high diagnostic potential. Pain Rep. 2024.",
+        "12Yücel FN et al. Central sensitization and pressure pain threshold in lipedema: Associations with clinical features, sonographic fat thickness, and body composition. Phlebology. 2026.",
+        "13Cagliyan Turk A et al. Prevalence of Fibromyalgia Syndrome in Women with Lipedema and Its Effect on Anxiety, Depression, and Quality of Life. Lymphat Res Biol. 2024.",
+        "14Beltran K et al. Differentiating lipedema and Dercum's disease. Int J Obes (Lond). 2017.",
+        "15Fiengo E et al. Recognizing fibromyalgia-like pain phenotypes in lipedema: A narrative review. Phlebology. 2026.",
+        "16Trayes KP et al. Edema: diagnosis and management. Am Fam Physician. 2013.",
+        "17Chopard R et al. Diagnosis and Treatment of Lower Extremity Venous Thromboembolism: A Review. JAMA. 2020.",
+        "18Freund Y et al. Acute Pulmonary Embolism: A Review. JAMA. 2022.",
+        "19Raff AB et al. Cellulitis: A Review. JAMA. 2016.",
+        "20Lazzarini L et al. Erysipelas and cellulitis: clinical and microbiological spectrum in an Italian tertiary care hospital. J Infect. 2005.",
+        "21Lanzi S et al. Exercise training in women with lipedema - A systematic review. Vasa. 2026.",
+        "22Atan T et al. The Effects of Complete Decongestive Therapy or Intermittent Pneumatic Compression Therapy or Exercise Only in the Treatment of Severe Lipedema: A Randomized Controlled Trial. Lymphat Res Biol. 2021.",
+        "23Czerwińska M et al. Evaluation of the Effectiveness of Compression Therapy Combined with Exercises Versus Exercises Only Among Lipedema Patients Using Various Outcome Measures. Life (Basel). 2024.",
+        "24Cifarelli V et al. Adipose Tissue Biology and Effect of Weight Loss in Women With Lipedema. Diabetes. 2025.",
+        "25Pajaziti Q et al. Lipoedema and Bariatric and Metabolic Surgery: A Systematic Review. Clin Obes. 2026.",
+        "26Lundanes J et al. Effect of a low-carbohydrate diet on pain and quality of life in female patients with lipedema: a randomized controlled trial. Obesity (Silver Spring). 2024.",
+        "27Atabilen Pınar B et al. Current Evidence-Based Clinical Nutritional Approaches in Lipedema: A Scoping Review. Nutr Rev. 2026.",
+        "28Srinivasan A et al. GLP-1 and GLP-1/GIP receptor agonist medication use and self-reported outcomes in individuals with lipedema: Results from a large online survey. Obes Pillars. 2026.",
+        "29Podda M et al. A randomised controlled multicentre investigator-blinded clinical trial comparing efficacy and safety of surgery versus complex physical decongestive therapy for lipedema (LIPLEG). Trials. 2021.",
+        "30Podda M et al. Liposuction versus conservative therapy for patients with lipoedema in Germany: a multicentre, randomised controlled clinical trial. Lancet. 2026.",
+        "31Amato ACM. Agreement Is not Evidence: What Is Known, What Is Uncertain and What Is Hypothesised About Lipedema Reduction Surgery. J Eval Clin Pract. 2026.",
+        "32Baumgartner A et al. Improvements in patients with lipedema 4, 8 and 12 years after liposuction. Phlebology. 2021.",
+        "33Forner-Cordero I et al. Is lipedema a progressive disease? Vasc Med. 2025."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/lipedema/"
+}

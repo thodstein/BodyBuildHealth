@@ -1,0 +1,513 @@
+{
+  "id": "dysautonomia",
+  "slug": "dysautonomia",
+  "title": "Dysautonomia",
+  "summary": "Neck and shoulder ache on standing that fades when you lie down? How POTS and low blood pressure differ from trigger points, and what tests and care help.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The word covers any malfunction of the autonomic nerves, so on its own it is not a diagnosis [1]. Four forms matter most here: postural orthostatic tachycardia syndrome (POTS), orthostatic hypotension, vasovagal syncope (the common faint) and autonomic neuropathy."
+    },
+    {
+      "kind": "p",
+      "text": "Light-headedness, a pounding heart and fatigue build up while you stand and ease when you lie down. In a survey of 4,835 people diagnosed with POTS, 99% had light-headedness, 97% a fast heartbeat and 94% headache. Brain fog was as common as headache, and 84% had muscle pain. Most had nausea or bloating, and only 36% had ever fainted [2]. Heat, meals and hard exercise can set off a bad spell [3]."
+    },
+    {
+      "kind": "h",
+      "text": "The coat-hanger ache",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "When blood pressure falls on standing, some people get an ache at the back of the head, down the neck and across both shoulders, in the shape of a coat hanger. In a group of 22 with severe autonomic nerve damage, it affected 13. It came three to five minutes after standing up, and cleared within 5 to 20 minutes of lying down [4]. In a 2026 survey, 59% of people with pain and multiple system atrophy, a rare brain disease, had it [5]."
+    },
+    {
+      "kind": "p",
+      "text": "Neck pain alone says little. In one study, 93% of people with pure autonomic failure reported it, but so did 38% to 47% of people with other neurological diseases and no falls in pressure. Relief on sitting or lying flat set the first group apart [6]. No study seems to have counted this ache in POTS."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Coat-hanger ache",
+        "Trapezius or neck trigger points"
+      ],
+      "rows": [
+        [
+          "Where it hurts",
+          "Back of the head, neck and both shoulders [6].",
+          "Often more on one side."
+        ],
+        [
+          "What brings it on",
+          "Standing, or sitting for a long time [4]. Often worse in the morning and after meals [7].",
+          "Usually load, such as desk work or a heavy bag."
+        ],
+        [
+          "What eases it",
+          "Lying flat, within minutes [4].",
+          "Rest, heat or movement, usually more slowly."
+        ],
+        [
+          "Pressing the muscle",
+          "May be tender too.",
+          "One spot in a taut band hurts and can send pain elsewhere [8]."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Chest pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In the POTS survey, 79% had chest pain [2]. Most of 16 women interviewed called it sharp and on the left. Effort and heat could bring it on [9]."
+    },
+    {
+      "kind": "h",
+      "text": "What happens in the body",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "When you stand, blood sinks toward the belly and legs. Autonomic nerves narrow the vessels, and the pulse normally rises by only 10 to 20 beats per minute [7]. This can fail in different ways:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "POTS. The pulse climbs too far while blood pressure holds. Low blood volume, weak narrowing of the leg vessels and an overactive stress response can contribute [3].",
+        "Orthostatic hypotension. Blood pressure falls on standing. Fluid loss, medicines, heart disease or damaged nerves can do this [7].",
+        "Vasovagal syncope. A reflex drops the blood pressure and slows the heart, typically while standing, in pain or in medical settings. Warmth, sweating and nausea give a warning [10].",
+        "Autonomic neuropathy. The nerve fibers are damaged. About 20% of people with diabetes have this in the nerves of the heart [11]. See also small fiber neuropathy."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Why the shoulders would ache",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The usual explanation is that muscles which work whenever you are upright get too little blood [7]. Two findings fit. Neck pain was more frequent where the pressure fell more [6]. And when eight people with coat-hanger pain were tilted upright for ten minutes, their trapezius fibers changed as they do when blood runs short, while those of eight healthy people did not [12]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-standing-blood.webp",
+      "alt": "The same person twice. Standing, seen from behind, the belly and legs are flushed and a red area shaped like a coat hanger covers the back of the head, the neck and the shoulders. Lying on a bed, the color is even over the whole body."
+    },
+    {
+      "kind": "p",
+      "text": "1Coat-hanger ache: back of the head, neck and both shoulders2Standing, blood sinks toward the belly and legs3Lying down, the ache usually clears within minutesThe usual explanation is that, when you are upright, the neck and shoulder muscles get too little blood. It is not settled yet.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "p",
+      "text": "Two other findings leave room for doubt. In the group of 22, only four got the ache during a tilt test, and the authors questioned a direct link [4]. In the 2026 survey, the ache also went with abnormal posture [5]. So the cause is likely, but not settled."
+    },
+    {
+      "kind": "h",
+      "text": "How common it is and who gets it",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "POTS affects an estimated 0.1% to 1% of people in the United States. About 90% are women, and it most often begins between the ages of 13 and 29. In 30% to 40% it starts within three months of an infection such as COVID-19 or mononucleosis [13]. In the survey, half had waited two years or more for the diagnosis, and 77% had been told the cause was psychological [2]."
+    },
+    {
+      "kind": "p",
+      "text": "Orthostatic hypotension affects about one in five people over 60 [14]. Parkinson disease, nerve damage from diabetes and tricyclic antidepressants, the family of amitriptyline, can cause or worsen it [7]. By 60, about 42% of women and 32% of men have had a common faint [10]."
+    },
+    {
+      "kind": "p",
+      "text": "About 20% to 30% of people with POTS meet the criteria for hypermobile Ehlers-Danlos syndrome, and 40% have migraine [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several muscles refer pain to the same places:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trapezius: the shoulder and the side of the neck, up to the temple.",
+        "Levator scapulae: the angle of the neck and the inner border of the shoulder blade.",
+        "Suboccipitals: the back of the head, spreading like a band toward the eye.",
+        "Sternocleidomastoid: the forehead, the ear and the cheek.",
+        "Pectoralis major and pectoralis minor: the front of the chest and shoulder, sometimes down the arm."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "In 1955 Weeks and Travell linked postural vertigo to trigger areas in the sternocleidomastoid [15]. No study seems to have looked for trigger points in people with POTS or orthostatic hypotension, or to show that a trigger point causes either."
+    },
+    {
+      "kind": "p",
+      "text": "In 84 people with neck and shoulder myofascial pain and autonomic symptoms, the attacks were related to where the active trigger points were. All had both problems, so the study cannot say which came first [16]. In a tilt test study, about one in three women with myofascial pelvic pain, most of whom also had bladder pain, felt unwell upright with normal pulse and pressure. None of 39 healthy women did [17]."
+    },
+    {
+      "kind": "p",
+      "text": "In the POTS survey, 20% had also been diagnosed with fibromyalgia, in which many muscles are tender [2]."
+    },
+    {
+      "kind": "h",
+      "text": "What treating the muscle can change",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "If pressing a taut band in the trapezius brings back your usual pain, massage or needling may ease that part for a while, beside exercise. Neither will steady your pulse."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These are the usual patterns, and two can overlap."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Cervicogenic dizziness",
+          "Unsteadiness with neck pain and neck movement, more than with standing up.",
+          "Examination, once other causes are ruled out."
+        ],
+        [
+          "A leak of spinal fluid (spontaneous intracranial hypotension)",
+          "Headache when upright that eases on lying flat, sometimes with pain in the back of the neck, dizziness or muffled hearing [18].",
+          "MRI of the brain with contrast and of the whole spine [18]."
+        ],
+        [
+          "Inner ear (vestibular) disease",
+          "Spinning when you turn in bed or move the head, also while lying down.",
+          "Position tests and a check of eye movements."
+        ],
+        [
+          "Anxiety or panic",
+          "Surges of fear with a racing heart, in any position. Anxiety is common with POTS too.",
+          "The stand test. Anxiety does not account for the pulse rise of POTS [10]."
+        ],
+        [
+          "Heart rhythm problem",
+          "Racing that often starts and stops suddenly, even at rest.",
+          "An electrocardiogram (ECG) and a portable monitor [10]."
+        ],
+        [
+          "Anemia or an overactive thyroid",
+          "Breathlessness and pallor, or weight loss with a fast pulse at rest.",
+          "A blood count and a thyroid test [3]."
+        ],
+        [
+          "Dehydration or a medicine",
+          "A recent stomach illness, or a new drug or dose.",
+          "A review of what you take, diuretics and stimulants included [13]."
+        ],
+        [
+          "Adrenal insufficiency",
+          "Weight loss, nausea and fatigue, or symptoms after stopping long-term steroids.",
+          "Hormone tests, before POTS is diagnosed [13]."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to get emergency care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Call emergency services after a faint during exertion or while lying down, or one that comes with chest pain or shortness of breath. Do the same if your heart suddenly raced just before the faint and that is new for you, and after any faint if you have heart disease [19]. If you have POTS, have chest pain checked when it is stronger or different from your usual pain [9]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "The stand test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Pressure and pulse are taken after five minutes lying down, then after one and three minutes of standing [7]. When POTS is suspected, the test goes on for ten minutes [3]."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "POTS: the pulse rises by at least 30 beats per minute, or 40 between the ages of 12 and 19, within 10 minutes and stays up. Blood pressure does not fall as in orthostatic hypotension, symptoms on standing have lasted at least 3 months, and nothing else explains them [3, 13].",
+        "Orthostatic hypotension: the upper pressure falls by at least 20 mmHg, or the lower by at least 10, within 3 minutes. If the pulse rises by less than 15 beats despite the fall, a nerve problem is likely [7]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The pulse rise in POTS is larger in the morning [10], so an afternoon test may miss it. Beta-blockers hold the pulse down, meals and fluids change the result, and in some people the pressure falls only after the third minute [7]."
+    },
+    {
+      "kind": "h",
+      "text": "Other tests",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "An ECG, a blood count, electrolytes and thyroid tests are the minimum when POTS is suspected. A tilt table test helps when you cannot stand for 10 minutes, or when faints or a neuropathy are suspected [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Readings at home",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "For a week, write down pressure and pulse lying and after three minutes of standing: on waking before any medicine, at bedtime, and when symptoms come [7]. Have someone beside you if you tend to faint, and sit down as soon as you feel unwell. Fever, pain and dehydration raise the pulse too [3]. A watch that shows only the pulse cannot tell POTS from orthostatic hypotension."
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "The medicines you already take",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "These are reviewed first. Drugs that block norepinephrine reuptake can worsen the fast pulse of POTS [3], and duloxetine, often prescribed for pain, is one of them. Do not stop it on your own."
+    },
+    {
+      "kind": "h",
+      "text": "Fluids and salt",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "More fluid and salt is first-line advice for POTS [13]. In 14 women, six days of a high-salt diet raised blood volume and lowered the standing pulse compared with a very low-salt diet. Symptom scores were also lower, but that may be chance [20]."
+    },
+    {
+      "kind": "p",
+      "text": "Ask your doctor first. The advice is meant for people whose heart and kidneys work normally [21], and extra salt can raise blood pressure and worsen heart failure and swelling [7]."
+    },
+    {
+      "kind": "h",
+      "text": "Compression",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In 30 people with POTS on a tilt table, the pulse averaged 109 beats per minute without compression, 97 with belly and thighs covered, and 92 with the lower legs covered too. Symptoms improved as well [22]. For orthostatic hypotension, knee-high stockings do little, and an abdominal binder is a good first choice [7]."
+    },
+    {
+      "kind": "h",
+      "text": "Counter-maneuvers",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Crossing your legs and squeezing thighs and buttocks pushes blood back toward the heart [21]. In a trial of 223 people with repeated vasovagal faints and warning signs, 32% of those trained fainted again over 14 months, against 51% of the others [23]."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Programs start with rowing, a recumbent bike or swimming [10], and later move upright. In a registry, 251 people with POTS enrolled and 103 completed three months. Of those, 71% no longer met the criteria [24]. That is three in ten of all who enrolled, and there was no comparison group."
+    },
+    {
+      "kind": "p",
+      "text": "Two randomized trials disagree. In 49 people, 12 weeks of partly supervised training improved fitness, symptoms on standing and pain more than usual care did [25]. In 60 people whose POTS followed COVID-19, 16 weeks of tailored exercise, mostly reclined, did not improve quality of life more than standard care, and the exercise group spent about half an hour less a day upright. Symptoms and physical capacity got better in both groups [26]."
+    },
+    {
+      "kind": "h",
+      "text": "Medicines for the symptoms",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "No drug is approved for POTS in the United States [3, 27]. In a 2026 trial, 28 women took ivabradine, propranolol and placebo for four weeks each. The upright pulse peaked at about 100 with either drug and 118 with placebo. Ivabradine eased symptoms on standing, propranolol improved scores for pain and physical health, and neither was better overall [27]. The evidence for midodrine, pyridostigmine and fludrocortisone in POTS is limited [3]."
+    },
+    {
+      "kind": "p",
+      "text": "For orthostatic hypotension, midodrine is approved in the United States, and droxidopa when the nerves are the cause. Both can push blood pressure too high when you lie down, so they are taken by day [7]."
+    },
+    {
+      "kind": "h",
+      "text": "Pain rehabilitation when standing is the problem",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Work for a painful neck or back can be done lying, seated or in water. One published approach begins in whatever position you tolerate, at very light effort, with short bouts and rests, and moves on once 20 minutes cause little change in symptoms. Tell the therapist if you feel much worse the day after activity (post-exertional malaise). The plan then starts lower and spreads tasks and rests over the day, which is called pacing [28]."
+    },
+    {
+      "kind": "h",
+      "text": "Before needling or injections",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Tell the clinician if you faint easily. In a 2026 study of 100 adults who had dry needling of the trapezius while seated, 14 had a vasovagal reaction, near-faints included. Earlier reports reached 7% at most. The authors suggest treating people at risk lying down [8]."
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sit on the edge of the bed and tense your legs before you rise.",
+        "Shower sitting down, and skip hot tubs and long hot showers [7].",
+        "If you feel worse after eating, try smaller meals without alcohol [7].",
+        "When the shoulders ache in a line, cross and tense your legs, or sit. If the ache fades, tell your doctor."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Begin with one or two exercises done lying or seated:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep neck flexor activation;",
+        "Supine marches, for the trunk;",
+        "Glute bridge, for the hips;",
+        "Seated knee extensions, for the thighs."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "My stand test was normal. What now?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Ask to repeat it on a bad morning. A tilt table test follows pulse and pressure for longer [10]. Some people have symptoms without meeting any set of criteria [1]."
+    },
+    {
+      "kind": "h",
+      "text": "Does POTS go away?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Some people recover, but most report lasting symptoms with better and worse spells [3]. In 2015, an expert group knew of no deaths from POTS itself [10]."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "When neck and shoulder ache comes with standing and clears on lying down, measure pulse and blood pressure in both positions.",
+        "Trigger points may add to the pain, but no study seems to show that they cause POTS.",
+        "Fluids, compression and counter-maneuvers come first. Exercise begins lying or seated, and its benefit varies."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Ehlers-Danlos syndrome, Muscle pain after a viral infection"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDeep neck flexor activation View steps & dosage",
+        "Play demoSupine marches View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoSeated knee extensions View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Physiological correlates and predictors of vasovagal responses following dry needling in myofascial pain syndrome: a controlled observational studyClinical study · Therapeutic Advances in Musculoskeletal Disease"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Blitshteyn S. Dysautonomia: a common comorbidity of systemic disease. Immunol Res. 2025.",
+        "2Shaw BH et al. The face of postural tachycardia syndrome - insights from a large cross-sectional online community-based survey. J Intern Med. 2019.",
+        "3Vernino S et al. Postural orthostatic tachycardia syndrome (POTS): State of the science and clinical care from a 2019 National Institutes of Health Expert Consensus Meeting - Part 1. Auton Neurosci. 2021.",
+        "4Khurana RK. Coat-hanger ache in orthostatic hypotension. Cephalalgia. 2012.",
+        "5Campese N et al. Types of Pain in Multiple System Atrophy. Mov Disord. 2026.",
+        "6Bleasdale-Barr KM et al. Neck and other muscle pains in autonomic failure: their association with orthostatic hypotension. J R Soc Med. 1998.",
+        "7Gibbons CH et al. The recommendations of a consensus panel for the screening, diagnosis, and treatment of neurogenic orthostatic hypotension and associated supine hypertension. J Neurol. 2017.",
+        "8Trybulski R et al. Physiological correlates and predictors of vasovagal responses following dry needling in myofascial pain syndrome: a controlled observational study. Ther Adv Musculoskelet Dis. 2026.",
+        "9Karalasingham K et al. Understanding the Nature and Impact of Chest Pain in Postural Orthostatic Tachycardia Syndrome. CJC Open. 2026.",
+        "10Sheldon RS et al. 2015 heart rhythm society expert consensus statement on the diagnosis and treatment of postural tachycardia syndrome, inappropriate sinus tachycardia, and vasovagal syncope. Heart Rhythm. 2015.",
+        "11Eleftheriadou A et al. Cardiovascular autonomic neuropathy in diabetes: an update with a focus on management. Diabetologia. 2024.",
+        "12Humm AM et al. Muscle ischaemia in patients with orthostatic hypotension assessed by velocity recovery cycles. J Neurol Neurosurg Psychiatry. 2011.",
+        "13Chung TH et al. Postural Orthostatic Tachycardia Syndrome (POTS): A Review. JAMA. 2026.",
+        "14Saedon NI et al. The Prevalence of Orthostatic Hypotension: A Systematic Review and Meta-Analysis. J Gerontol A Biol Sci Med Sci. 2020.",
+        "15WEEKS VD et al. Postural vertigo due to trigger areas in the sternocleidomastoid muscle. J Pediatr. 1955.",
+        "16Морозова ОГ et al. [Features of autonomic dysfunction in myofascial pain syndromes cervicobrachial localization]. Wiad Lek. 2015.",
+        "17Chelimsky G et al. Autonomic Testing in Women with Chronic Pelvic Pain. J Urol. 2016.",
+        "18Cheema S et al. Multidisciplinary consensus guideline for the diagnosis and management of spontaneous intracranial hypotension. J Neurol Neurosurg Psychiatry. 2023.",
+        "19Sandhu RK et al. Syncope in the Emergency Department. Front Cardiovasc Med. 2019.",
+        "20Garland EM et al. Effect of High Dietary Sodium Intake in Patients With Postural Tachycardia Syndrome. J Am Coll Cardiol. 2021.",
+        "21Fu Q et al. Exercise and non-pharmacological treatment of POTS. Auton Neurosci. 2018.",
+        "22Bourne KM et al. Compression Garment Reduces Orthostatic Tachycardia and Symptoms in Patients With Postural Orthostatic Tachycardia Syndrome. J Am Coll Cardiol. 2021.",
+        "23van Dijk N et al. Effectiveness of physical counterpressure maneuvers in preventing vasovagal syncope: the Physical Counterpressure Manoeuvres Trial (PC-Trial). J Am Coll Cardiol. 2006.",
+        "24George SA et al. The international POTS registry: Evaluating the efficacy of an exercise training intervention in a community setting. Heart Rhythm. 2016.",
+        "25Wheatley-Guy CM et al. Semi-supervised exercise training program more effective for individuals with postural orthostatic tachycardia syndrome in randomized controlled trial. Clin Auton Res. 2023.",
+        "26Svensson AM et al. Effectiveness of Individualized Physical Exercise in COVID-19-Induced Postural Orthostatic Tachycardia Syndrome. JACC Adv. 2026.",
+        "27Uppal J et al. Ivabradine, Propranolol, and Placebo for Postural Orthostatic Tachycardia Syndrome (POTS): A Randomized Crossover Trial. J Am Coll Cardiol. 2026.",
+        "28Ziaks L et al. Adaptive Approaches to Exercise Rehabilitation for Postural Tachycardia Syndrome and Related Autonomic Disorders. Arch Rehabil Res Clin Transl. 2024."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/dysautonomia/"
+}

@@ -1,0 +1,525 @@
+{
+  "id": "occipital-neuralgia",
+  "slug": "occipital-neuralgia",
+  "title": "Occipital Neuralgia",
+  "summary": "How shooting pain at the back of the head differs from migraine and trigger points, what a nerve block can and cannot show, and what the trials found.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The pain comes in shooting, stabbing or sharp bursts that last from a few seconds to minutes [1]. It follows the nerve, from the base of the skull up the back of the head or toward the skin behind the ear. In clinic studies it was on one side in 81% of people and severe in 54% [2]. Some also have a dull ache [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Brushing or touching the hair can hurt or feel strange, and part of the scalp may be numb. The pain can also reach the forehead or the eye, because upper neck and face nerves share a relay [1]."
+    },
+    {
+      "kind": "p",
+      "text": "These signs usually separate it from muscle pain:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Quality. An irritated nerve jabs. A sore muscle aches, presses or tightens.",
+        "Time. A jab is soon over. Muscle pain tends to build over hours.",
+        "Skin. Pain or tingling on light touch of the scalp, or a numb patch, suggests the nerve, although migraine can also make the scalp sore.",
+        "Pressure. Tapping over the nerve may send a jolt up the scalp. Steady pressure on a trigger point brings on a spreading ache."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How it is defined",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The international headache classification asks for all of the following [1]:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "pain in the territory of one or more of the occipital nerves (greater, lesser or third), on one or both sides;",
+        "at least two of these three features: bursts of a few seconds to minutes, severe pain, and a shooting, stabbing or sharp quality;",
+        "pain or an unpleasant feeling when the scalp or hair is lightly touched, plus tenderness over the nerve, or trigger points where it emerges or in its area;",
+        "temporary relief when the nerve is numbed with a local anesthetic;",
+        "no better explanation."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "It must be told apart from pain referred by the upper neck joints or by trigger points in the neck muscles [1]."
+    },
+    {
+      "kind": "h",
+      "text": "How common it is",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "It is rarely recorded in general practice, and headache clinics report it more often. A search of 800,000 Dutch records turned up 30 cases, roughly 3 new ones a year for every 100,000 people [4, 5]. In three clinics, between 0.6% and 24.4% of adults seen for headache or facial pain had the diagnosis [2]."
+    },
+    {
+      "kind": "p",
+      "text": "In the clinic with the highest share, only about 15% of those diagnosed had no other kind of headache [6]. Most people with it are women (73%), it usually appears in the forties, and about 30% had injured their neck before [2]."
+    },
+    {
+      "kind": "h",
+      "text": "The nerve and the muscles it crosses",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The greater occipital nerve is affected in almost all cases [2]. It leaves the spine near the top of the neck and crosses several layers of muscle before it spreads under the scalp [7]. The lesser occipital nerve climbs along the back edge of the sternocleidomastoid to the skin behind the ear. The third occipital nerve can also cause neck pain [7]."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Muscle",
+        "What the greater occipital nerve does there",
+        "What has been found"
+      ],
+      "rows": [
+        [
+          "Obliquus capitis inferior, one of the suboccipitals",
+          "Curves around its lower edge [8].",
+          "In 144 nerves examined after death, 4 ran through the muscle, and all 4 had tissue changes that fit long-standing pressure [9]."
+        ],
+        [
+          "Semispinalis capitis",
+          "Passes through the muscle in about 90% of cases [10].",
+          "The muscle looked normal in all 92 people in a study of nerve surgery [11]."
+        ],
+        [
+          "Trapezius, where it attaches to the skull",
+          "Passes through the muscle, its tendon sheet or the tissue just beside it [8].",
+          "Its covering was thick and scar-like in 86 of the same 92 people. The nerve looked abnormal in 29 [11]."
+        ]
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-occipital.webp",
+      "alt": "Head and neck seen from behind. On the right, the upper muscles have been removed: the nerve curves around a small muscle, passes through a thicker one and spreads over the back of the head. On the left, it appears near the skull, and a thinner nerve climbs the side of the neck to behind the ear."
+    },
+    {
+      "kind": "p",
+      "text": "1The greater occipital nerve curves around a small muscle at the top of the neck2It passes through a thick muscle of the neck3It comes out near the skull, where the trapezius attaches4It spreads under the scalp5The lesser occipital nerve climbs the side of the neck to the skin behind the earPassing through muscle is the nerve’s normal route. Pressure at one of these points may explain the pain in some people.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "p",
+      "text": "Pressure at one of these points may explain the pain in some people. Crossing muscle is the normal route, though, and in 20 people examined after death who had no known headache problem, 27.5% of the nerves also showed signs of possible compression [10]. Anatomists disagree on whether a tight trapezius would squeeze the nerve or pull its tendon away from it [8], and no study seems to have shown that a trigger point traps it."
+    },
+    {
+      "kind": "p",
+      "text": "An injury, wear in the upper neck joints or, rarely, a tumor can irritate the nerve too. Often no cause is found [7]."
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several muscles refer pain to the back of the head, or near it, with no nerve being squeezed:"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Muscle",
+        "Where the pain is felt"
+      ],
+      "rows": [
+        [
+          "Suboccipitals",
+          "From the back of the head toward the eye, sometimes like a band."
+        ],
+        [
+          "Semispinalis capitis",
+          "Back of the head on the same side, up to the top of the head."
+        ],
+        [
+          "Splenius capitis",
+          "Back and top of the head."
+        ],
+        [
+          "Splenius cervicis, upper part",
+          "Upper neck and back of the head, and through to behind the eye."
+        ],
+        [
+          "Occipitalis",
+          "Back of the head and behind the ear."
+        ],
+        [
+          "Upper trapezius",
+          "Up the side of the neck to the temple, sometimes behind the ear or the eye."
+        ],
+        [
+          "Sternocleidomastoid",
+          "Forehead, around the eye, cheek and deep in the ear."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A 1986 report described three people whose apparent occipital neuralgia came from trigger points. Its authors advised checking the muscles before making the diagnosis [12]. In 13 women with chronic tension-type headache, 12 had suboccipital trigger points that brought back at least part of their headache [13]. No study seems to have counted trigger points in people with confirmed occipital neuralgia."
+    },
+    {
+      "kind": "p",
+      "text": "When both are present, treating the muscles can ease the ache and the stiffness. Whether it also calms the electric jabs seems not to have been tested in a trial."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "More than one can be present. In clinic studies 46% of people with occipital neuralgia also had migraine [2], and each problem needs its own plan."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Migraine",
+          "Attacks of 4 hours to 3 days, often throbbing and worse with activity, with nausea or sensitivity to light and sound [14].",
+          "The history and a headache diary."
+        ],
+        [
+          "Cervicogenic headache",
+          "A nagging pain, usually on one side, that starts in the neck and lasts hours to days. The neck turns less, and moving it brings the pain on [7].",
+          "Examination of the neck, and sometimes a test injection at a neck joint."
+        ],
+        [
+          "Tension-type headache",
+          "Pressing or tight pain on both sides, mild to moderate, that activity does not worsen [14].",
+          "The history, with no electric jabs."
+        ],
+        [
+          "Upper neck joint pain",
+          "In an older person, one-sided pain under the skull and a neck that barely turns to that side [15]. After whiplash, the joint between the second and third vertebrae is a common source [16].",
+          "An open-mouth X-ray or CT shows arthritis of the top joint. The lower joint needs test injections [16]."
+        ],
+        [
+          "Giant cell arteritis",
+          "A new headache after 50 with a sore scalp or pain in the jaw on chewing [17]. The arteries at the back of the head can be inflamed as well [18]. Some people also have polymyalgia rheumatica.",
+          "Prompt blood tests, and ultrasound or a biopsy of the artery. Early treatment protects sight [17]."
+        ],
+        [
+          "Shingles",
+          "New stabbing pain on one side that wakes you at night. It often comes about three days before the rash [19].",
+          "Blisters in the hair or behind the ear over the next days. Antiviral medicine works best when started within three days of the blisters appearing, and the sooner the better. Already past that? Get care anyway: it can still help if new blisters are forming, if they are near the eye or if your immune system is weak [20, 21]."
+        ],
+        [
+          "A problem at the base of the skull, such as a Chiari malformation or a tumor [7]",
+          "Headache brought on by coughing or straining, or new weakness, clumsiness or unsteady walking [22].",
+          "A neurological examination and MRI [14]."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to get emergency care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Call emergency services for a sudden, worst-ever headache, a headache with fever and a stiff neck, or a headache with new weakness, confusion or loss of vision [14, 17]. Do the same for sudden pain on one side of the neck or head that does not let up and is unlike any you have had before. It can come from a tear in a neck artery [23]. Do not have your neck treated first."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The history covers where the pain starts, how long each jab lasts, and whether there is a second kind of headache. The examination covers:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Light touch on both sides of the scalp. Reduced feeling was found in 73% of people [2].",
+        "Pressing and tapping. The greater occipital nerve is often sought within about 3 cm of the bony bump at the back of the head, just beside the midline [7]. Tapping set off the pain or tingling in about 75% of people with the diagnosis at one clinic [6].",
+        "Neck and muscles. Movement, the upper joints, and whether steady pressure on a muscle brings on your familiar pain.",
+        "Strength, reflexes, balance and eye movements, which should be normal."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The nerve block as a test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Clear relief after local anesthetic beside the nerve supports the diagnosis without settling it. False positives are common, because expectation plays a part and the fluid can spread [7]. The same block eases about half of people with migraine and most people with cluster headache [5]."
+    },
+    {
+      "kind": "h",
+      "text": "Scans",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A scan cannot confirm occipital neuralgia. Depending on age, worn discs and joints show up in more than half of people without pain [7]. MRI is useful when the history or examination suggests another disease, or before an invasive procedure. Ultrasound can show an enlarged nerve, but its role is still being studied [7]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/galvanic-band.avif",
+      "alt": "A headband with zinc and copper discs, sold for neuralgia."
+    },
+    {
+      "kind": "p",
+      "text": "A headband with zinc and copper discs, sold for neuralgia. The sweat was supposed to produce a weak electric current.Wellcome Collection, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Treatment starts with the least invasive step. Most studies are small and lack a placebo group."
+    },
+    {
+      "kind": "h",
+      "text": "Neck care and exercise",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Reviews recommend conservative care first, but research in occipital neuralgia itself is limited to very low-quality evidence for TENS, a mild electrical stimulation through the skin [24]. The case for exercise comes from neck pain. In a 2025 Cochrane review of nine trials with 694 people, manual therapy with exercise eased pain more than no treatment did over about four weeks. Against placebo, function improved but pain changed little. The certainty was low [25]. A physiotherapist can also help a sore scalp get used to touch again [24]."
+    },
+    {
+      "kind": "h",
+      "text": "Needling and acupuncture",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In 69 people with cervicogenic headache and active trigger points, dry needling added to physiotherapy reduced pain more than sham needling for six months, although the gain was small in practice [26]. No such trial seems to exist for occipital neuralgia. Fifteen small acupuncture trials with 916 people favored it over medicines for this condition, but all were judged to be of poor quality [27]. Either can be a short-term help beside exercise."
+    },
+    {
+      "kind": "h",
+      "text": "Medicines",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Doctors borrow the medicines used for nerve pain in general. The 2025 international recommendations put three groups first: tricyclic antidepressants such as amitriptyline, gabapentin or pregabalin, and antidepressants such as duloxetine. The average benefit is modest, and some people stop because of side effects [28]. No placebo-controlled drug trial seems to exist for occipital neuralgia itself."
+    },
+    {
+      "kind": "p",
+      "text": "Opioids have little or no place, and pain medicine on too many days can add a headache of its own [7]."
+    },
+    {
+      "kind": "h",
+      "text": "Nerve blocks, with or without steroid",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A nerve block can treat as well as test. In small series, relief lasted from less than a week to more than two months [7]. In one group of 44 people given anesthetic with steroid, 42 were still better at six months, but there was no comparison group [29]."
+    },
+    {
+      "kind": "p",
+      "text": "Steroid is often added. In migraine, five trials with 261 people found no clear extra benefit from it, on very weak evidence [30], and in occipital neuralgia the question seems untested. Repeated steroid injections can thin the skin and cause hair loss at the spot [7]."
+    },
+    {
+      "kind": "h",
+      "text": "Pulsed radiofrequency",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Short bursts of current are delivered beside the nerve to calm it without destroying it. A trial compared this with a steroid injection in 81 people helped by a test block, who had occipital neuralgia or migraine with a tender occipital nerve. At six weeks average pain had dropped by 2.7 points out of 10, against 1.4 with steroid. At three months, 34% and 14% still had a good result. The 36 people with occipital neuralgia alone did about as well with either, but were too few for a firm answer [5]."
+    },
+    {
+      "kind": "h",
+      "text": "Botulinum toxin",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In 29 people, average pain fell from 9.8 to 3.7 out of 10 twelve weeks after the injection, with no comparison group [31]. In a series of six, the sharp pain eased and the dull ache did not [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Nerve stimulation and surgery",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "These are for severe pain that has not responded to the rest. A 2026 North American guideline accepts an implanted stimulator, which sends a mild current to the nerve, after at least three months of other care, although the certainty is limited [32]. In a 2024 review covering several kinds of headache, the wires moved or broke in 13% [33]."
+    },
+    {
+      "kind": "p",
+      "text": "Decompression surgery frees the nerve where it passes through tendon and muscle. Across 12 observational studies with 838 people, pain days fell by about 20 a month, but results varied widely [34]. Possible harms include numbness, an oversensitive scalp and a painful scar on the nerve [7]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/occipital-nerve.avif",
+      "alt": "Ultrasound of the back of the neck with labels for the nerve, the needle and the artery"
+    },
+    {
+      "kind": "p",
+      "text": "Block of the greater occipital nerve guided by ultrasound. The image shows the nerve (GON), the needle and the occipital artery, between two muscles of the back of the neck: the semispinalis capitis (SCM) and the obliquus capitis inferior (OCIM).Carteiro et al., Cureus, 2025, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Keep the neck moving. Choose one or two, and stay below the point where a jab starts:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Active cervical rotation, for a stiff neck;",
+        "Deep neck flexor activation, for the muscles at the front of the neck;",
+        "Scapular retraction, for tired upper shoulders;",
+        "Suboccipital gentle stretch, unless it sends a jolt or tingling up the scalp."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Take pressure off the nerve. Helmets, tight hats, headbands and goggle straps can press on its branches, and that pain settles once the pressure is gone [35]. A hard ball, massage gun or deep thumb under the skull presses there too."
+    },
+    {
+      "kind": "p",
+      "text": "Write down the pattern for two weeks. Note the jabs and what set them off, any longer headache with nausea or light sensitivity, and the days you took medicine."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Can it damage the brain or sight?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "These nerves carry feeling from the scalp, so irritating them hurts without harming the brain or eyes. Weakness, double vision or unsteady walking needs another explanation, and soon."
+    },
+    {
+      "kind": "h",
+      "text": "How long does it last?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "There is no dependable figure. Some people have months of relief after one block, and others need it repeated [29]."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Short, electric jabs with a sensitive or numb scalp point to the nerve. A pressing ache that lasts for hours points to muscle or another kind of headache.",
+        "The nerve normally runs through neck muscles, and pressure there is one possible cause among several.",
+        "Relief from a nerve block supports the diagnosis, but other headaches can improve too.",
+        "Neck care, medicines for nerve pain and nerve blocks come before surgery or implants."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Cervicogenic headache, Tension headache, Neck pain patterns"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/nape-rise.avif",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "The pain climbs from the nape. Who sent it?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Read the story"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoActive cervical rotation View steps & dosage",
+        "Play demoDeep neck flexor activation View steps & dosage",
+        "Play demoScapular retraction View steps & dosage",
+        "Play demoSuboccipital gentle stretch View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Headache Classification Committee of the International Headache Society (IHS) The International Classification of Headache Disorders, 3rd edition. Cephalalgia. 2018.",
+        "2Melchior AG et al. Epidemiology and clinical features of occipital neuralgia: A systematic review and meta-analysis. Cephalalgia. 2025.",
+        "3Taylor M et al. Botulinum toxin type-A (BOTOX) in the treatment of occipital neuralgia: a pilot study. Headache. 2008.",
+        "4Koopman JS et al. Incidence of facial pain in the general population. Pain. 2009.",
+        "5Cohen SP et al. Randomized, double-blind, comparative-effectiveness study comparing pulsed radiofrequency to steroid injections for occipital neuralgia or migraine with occipital nerve tenderness. Pain. 2015.",
+        "6Mathew PG et al. Prevalence of Occipital Neuralgia at a Community Hospital-based Headache Clinic. Neurol Clin Pract. 2021.",
+        "7Lefel N et al. 11. Cervicogenic headache and occipital neuralgia. Pain Pract. 2025.",
+        "8Saglam L et al. Morphological features of the greater occipital nerve and its possible importance for interventional procedures. J Anat. 2024.",
+        "9Lesser ER et al. Trans-obliquus inferior capitis course of the greater occipital nerve: A potential cause of occipital neuralgia? Clin Anat. 2025.",
+        "10Bovim G et al. Topographic variations in the peripheral course of the greater occipital nerve. Autopsy study with clinical correlations. Spine (Phila Pa 1976). 1991.",
+        "11Gfrerer L et al. Muscle Fascia Changes in Patients with Occipital Neuralgia, Headache, or Migraine. Plast Reconstr Surg. 2021.",
+        "12Graff-Radford SB et al. Myofascial pain may present clinically as occipital neuralgia. Neurosurgery. 1986.",
+        "13Fernández-de-Las-Peñas C et al. Referred pain areas of active myofascial trigger points in head, neck, and shoulder muscles, in chronic tension type headache. J Bodyw Mov Ther. 2010.",
+        "14Eigenbrodt AK et al. Diagnosis and management of migraine in ten steps. Nat Rev Neurol. 2021.",
+        "15Star MJ et al. Atlantoaxial lateral mass osteoarthritis. A frequently overlooked cause of severe occipitocervical pain. Spine (Phila Pa 1976). 1992.",
+        "16Lord SM et al. Third occipital nerve headache: a prevalence study. J Neurol Neurosurg Psychiatry. 1994.",
+        "17de Boysson H et al. French protocol for the diagnosis and management of giant cell arteritis. Rev Med Interne. 2025.",
+        "18Pfadenhauer K et al. Giant cell arteritis of the occipital arteries--a prospective color coded duplex sonography study in 78 patients. J Neurol. 2003.",
+        "19Lee HL et al. Clinical characteristics of headache or facial pain prior to the development of acute herpes zoster of the head. Clin Neurol Neurosurg. 2017.",
+        "20Saguil A et al. Herpes Zoster and Postherpetic Neuralgia: Prevention and Management. Am Fam Physician. 2017.",
+        "21Adriaansen EJM et al. 8. Herpes zoster and post herpetic neuralgia. Pain Pract. 2024.",
+        "22Do TP et al. Red and orange flags for secondary headaches in clinical practice: SNNOOP10 list. Neurology. 2019.",
+        "23Mayer-Suess L et al. Head/neck pain characteristics after spontaneous cervical artery dissection in the acute phase and on a long-run. Cephalalgia. 2022.",
+        "24Deuel D et al. Conservative Management of Occipital Neuralgia Supported by Physical Therapy: A Review of Available Research and Mechanistic Rationale to Guide Treatment. Curr Pain Headache Rep. 2024.",
+        "25Chacko N et al. Manual therapy with exercise for neck pain. Cochrane Database Syst Rev. 2025.",
+        "26Mousavi-Khatir SR et al. The Effect of Adding Dry Needling to Physical Therapy in the Treatment of Cervicogenic Headache: A Randomized Controlled Trial. Pain Med. 2022.",
+        "27Zheng H et al. Effects of acupuncture in the treatment of occipital neuralgia: A systematic review and meta-analysis. Medicine (Baltimore). 2022.",
+        "28Soliman N et al. Pharmacotherapy and non-invasive neuromodulation for neuropathic pain: a systematic review and meta-analysis. Lancet Neurol. 2025.",
+        "29Juškys R et al. Effectiveness of treatment of occipital neuralgia using the nerve block technique: a prospective analysis of 44 patients. Acta Med Litu. 2018.",
+        "30Botta Martins VJ et al. Greater occipital nerve block with local anesthetics alone or combined with steroids to treat migraine: a meta-analysis. Arq Neuropsiquiatr. 2026.",
+        "31Marcolla IMG et al. Treatment of occipital neuralgia using onabotulinum toxin A. Acta Neurol Scand. 2022.",
+        "32D'Souza RS et al. Evidence-Based Clinical Practice Guidelines on Implantable Peripheral Nerve Stimulation for Chronic Pain: A Consensus Report From a Multispecialty Working Group of the North American Neuromodulation Society. Neuromodulation. 2026.",
+        "33Kollenburg L et al. Four Decades of Occipital Nerve Stimulation for Headache Disorders: A Systematic Review. Curr Pain Headache Rep. 2024.",
+        "34Nguyen AT et al. Nerve Decompression in Occipital Neuralgia: A Systematic Review and Meta-analysis. J Craniofac Surg. 2025.",
+        "35Krymchantowski AV. Headaches due to external compression. Curr Pain Headache Rep. 2010."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/occipital-neuralgia/"
+}

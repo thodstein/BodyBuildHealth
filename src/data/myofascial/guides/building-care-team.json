@@ -1,0 +1,589 @@
+{
+  "id": "building-care-team",
+  "slug": "building-care-team",
+  "title": "Building Your Care Team",
+  "summary": "How to find clinicians who can evaluate and treat myofascial pain thoughtfully and collaboratively",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Why Your Team Matters",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain is often managed best when the right people are involved — but that does not mean everyone needs a large team. For some people, a skilled PT and a consistent self-care plan may be enough. Others may benefit from additional medical, procedural, or psychological support. The goal is not to collect specialists. It is to find clinicians who listen well, assess carefully, communicate clearly, and support your ability to manage your condition over time."
+    },
+    {
+      "kind": "p",
+      "text": "A good care team is not defined by size. It is defined by fit, communication, and whether it helps you function better over time."
+    },
+    {
+      "kind": "p",
+      "text": "1-3Core Clinicians Often EnoughMany people do not need a large team. A smaller group of well-matched clinicians is often more useful than many disconnected providers"
+    },
+    {
+      "kind": "p",
+      "text": "Care Team Assembly StepsStart with the clinician who seems most relevant to your current problem and goalsAsk trusted providers whether they know colleagues who work well with chronic musculoskeletal painAdd a physician or specialist if symptoms are more persistent, complex, or not improving as expectedConsider supportive care only when it clearly adds value rather than simply adding appointmentsIf stress, sleep, fear, or distress are clearly amplifying the problem, consider whether pain-focused psychological support would helpKeep a simple summary of your condition, current treatments, and goals to share across visits"
+    },
+    {
+      "kind": "h",
+      "text": "Meet the Practitioners",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Physical Therapist (PT / DPT)Often a Core Team MemberCommon Starting Point",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Best for: Often a reasonable starting point for many patients with myofascial pain."
+    },
+    {
+      "kind": "h",
+      "text": "What They Do",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Manual therapy — soft tissue treatment, trigger point work, and mobility-focused care when appropriate",
+        "Exercise prescription — individualized strengthening, mobility, and movement retraining",
+        "Patient education — understanding symptom patterns, pacing, and self-management",
+        "Postural, ergonomic, and functional movement assessment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to Look For",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Experience specifically with trigger points, chronic musculoskeletal pain, or myofascial pain",
+        "Performs a hands-on assessment when relevant, not just a generic exercise handout",
+        "Asks about your daily habits, work, posture, sleep, stress, and symptom pattern",
+        "Reassesses progress and adjusts treatment rather than repeating the same visit every time",
+        "Can explain both in-clinic care and what you should be doing between visits"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "TrainingDoctorate in Physical Therapy (DPT). Some clinicians pursue added training such as OCS (Orthopedic Certified Specialist), manual therapy, pain science, or myofascial treatment approaches."
+    },
+    {
+      "kind": "p",
+      "text": "VisitsOften 1–2 times per week early on, then less often as you improve"
+    },
+    {
+      "kind": "p",
+      "text": "CostVaries by region and provider; ask when you book"
+    },
+    {
+      "kind": "p",
+      "text": "InsuranceOften covered with a physician referral, though rules vary by plan and state."
+    },
+    {
+      "kind": "h",
+      "text": "Massage Therapist (LMT / RMT)Supportive Muscle-Focused Care",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Best for: Can be helpful as supportive care or maintenance, especially when combined with more active rehabilitation."
+    },
+    {
+      "kind": "h",
+      "text": "What They Do",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Soft tissue mobilization and massage-based symptom relief",
+        "Myofascial or neuromuscular techniques, depending on training",
+        "General reduction of muscle tension and stress-related guarding",
+        "Supportive care between more active rehabilitation sessions",
+        "Observation of tenderness and muscle reactivity over time"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to Look For",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Experience treating chronic pain rather than only relaxation-focused care",
+        "Asks about your pain pattern and relevant medical history",
+        "Adjusts pressure and technique based on your response",
+        "Understands that “deeper” is not always better",
+        "Willing to work as part of a broader care plan rather than as a standalone solution"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "TrainingTraining varies widely by region and provider. Additional education in neuromuscular therapy (NMT), myofascial treatment, or medical massage may be helpful."
+    },
+    {
+      "kind": "p",
+      "text": "VisitsVaries widely; some people use it occasionally, others more regularly for symptom support"
+    },
+    {
+      "kind": "p",
+      "text": "CostVaries by region and provider; ask when you book"
+    },
+    {
+      "kind": "p",
+      "text": "InsuranceSometimes covered with a prescription, but often paid out of pocket."
+    },
+    {
+      "kind": "h",
+      "text": "Physiatrist (PM&R Physician)Diagnosis, Medical Oversight, and Coordination",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Best for: Often useful in more persistent, complex, or medically layered cases."
+    },
+    {
+      "kind": "h",
+      "text": "What They Do",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Evaluate musculoskeletal pain patterns and consider myofascial pain in the differential diagnosis",
+        "Coordinate treatment plans across therapies and specialties",
+        "Perform selected procedures such as trigger point injections when appropriate",
+        "Order tests when needed to evaluate overlapping or alternative conditions",
+        "Prescribe or adjust medications when indicated"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to Look For",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Performs a hands-on musculoskeletal examination rather than relying only on tests or imaging",
+        "Comfortable discussing both non-pharmacological and medical options",
+        "Recognizes trigger points and referred pain as one possible part of the pain picture",
+        "Coordinates with PT and other providers rather than working in isolation",
+        "Explains the diagnosis and plan clearly"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "TrainingMD or DO with residency in Physical Medicine and Rehabilitation. Training usually includes musculoskeletal diagnosis, rehabilitation, and functional restoration."
+    },
+    {
+      "kind": "p",
+      "text": "VisitsLonger initial evaluation, then follow-up as needed based on complexity"
+    },
+    {
+      "kind": "p",
+      "text": "CostSpecialist copay or specialist visit rate depending on insurance"
+    },
+    {
+      "kind": "p",
+      "text": "InsuranceOften covered with referral requirements depending on the plan."
+    },
+    {
+      "kind": "h",
+      "text": "Pain SpecialistAdvanced Evaluation and Interventions",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Best for: May be useful in severe, refractory, or diagnostically complex cases."
+    },
+    {
+      "kind": "h",
+      "text": "What They Do",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Perform interventional procedures when appropriate",
+        "Help with complex pain medication decisions",
+        "Use image guidance for selected procedures",
+        "Assess more refractory or diagnostically complicated pain presentations",
+        "Coordinate with rehabilitation and other medical specialists"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to Look For",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Experience with myofascial pain as well as other pain generators",
+        "Willingness to discuss conservative care alongside procedures",
+        "Uses image guidance when it meaningfully improves safety or accuracy",
+        "Sets realistic expectations for procedures",
+        "Board certification in pain medicine when relevant"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "TrainingMD/DO with fellowship training in pain medicine, often from anaesthesiology, PM&R, neurology, or related backgrounds."
+    },
+    {
+      "kind": "p",
+      "text": "VisitsEvaluation plus procedure-focused appointments when indicated"
+    },
+    {
+      "kind": "p",
+      "text": "CostHigher specialist costs; procedures vary widely in price"
+    },
+    {
+      "kind": "p",
+      "text": "InsuranceOften covered for medically necessary evaluation or procedures, depending on the plan."
+    },
+    {
+      "kind": "h",
+      "text": "Chiropractor (DC)Joint and Movement-Focused Support",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Best for: May help when joint restriction or movement-related factors are part of the picture, especially as part of a broader plan."
+    },
+    {
+      "kind": "h",
+      "text": "What They Do",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Spinal or joint manipulation / mobilization when clinically appropriate",
+        "Some soft tissue techniques such as Active Release Technique or instrument-assisted work",
+        "Postural and movement assessment",
+        "Exercise or home-care recommendations"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to Look For",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Includes soft tissue and exercise-based care rather than adjustments alone",
+        "Understands myofascial pain and referred pain as one possible contributor",
+        "Sets a treatment plan with goals rather than open-ended visits",
+        "Encourages self-care and knows when to refer out",
+        "Works well within a broader team when needed"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "TrainingDoctor of Chiropractic (DC). Approach and scope vary substantially by practitioner; some emphasize rehabilitation and soft tissue work more than others."
+    },
+    {
+      "kind": "p",
+      "text": "VisitsVaries substantially depending on the clinician and treatment plan"
+    },
+    {
+      "kind": "p",
+      "text": "CostVaries by region and provider; ask when you book"
+    },
+    {
+      "kind": "p",
+      "text": "InsuranceCoverage varies by plan."
+    },
+    {
+      "kind": "h",
+      "text": "Acupuncturist (LAc)Needle-Based Complementary Care",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Best for: Can be a useful complementary option for some patients who prefer or respond to needle-based care."
+    },
+    {
+      "kind": "h",
+      "text": "What They Do",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Traditional acupuncture or more anatomy-based needling approaches",
+        "Electroacupuncture in selected cases",
+        "Some adjunctive approaches such as cupping or heat-based therapies",
+        "Symptom-focused supportive care"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to Look For",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Able to explain how the treatment relates to your actual symptom pattern",
+        "Comfortable individualizing treatment rather than using the same plan for everyone",
+        "Asks detailed questions about pain, function, daily habits, and response to prior care",
+        "Realistic about what acupuncture can and cannot do",
+        "Willing to communicate with your broader care team"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "TrainingMaster’s or Doctorate-level training in acupuncture or Oriental medicine. Style varies by region."
+    },
+    {
+      "kind": "p",
+      "text": "VisitsOften weekly early on, then less frequently depending on response"
+    },
+    {
+      "kind": "p",
+      "text": "CostVaries by region and provider; ask when you book"
+    },
+    {
+      "kind": "p",
+      "text": "InsuranceCoverage is increasing in some plans but remains variable."
+    },
+    {
+      "kind": "h",
+      "text": "Psychologist / CounsellorPain-Coping and Stress-Related Support",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Best for: Often helpful when stress, fear, sleep disruption, mood, or pain-related distress are clearly part of the larger picture."
+    },
+    {
+      "kind": "h",
+      "text": "What They Do",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cognitive Behavioral Therapy (CBT), ACT, or other evidence-based pain coping approaches",
+        "Pain neuroscience education and stress-management work",
+        "Support for anxiety, depression, health anxiety, or avoidance related to pain",
+        "Practical coping strategies for living with persistent pain",
+        "Help with sleep, fear of movement, and distress amplification when relevant"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to Look For",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Experience with chronic pain or health psychology",
+        "Uses evidence-based approaches such as CBT, ACT, or mindfulness-based strategies",
+        "Understands that persistent pain is real and not “just psychological”",
+        "Works collaboratively with the rest of your care team",
+        "Teaches practical skills rather than only offering general support"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "TrainingPhD, PsyD, LCSW, LPC, or equivalent depending on discipline and region. Pain-specific experience matters more than title alone."
+    },
+    {
+      "kind": "p",
+      "text": "VisitsOften weekly or biweekly for a period of focused work, then reassessed as needed"
+    },
+    {
+      "kind": "p",
+      "text": "CostVaries by region and provider; ask when you book"
+    },
+    {
+      "kind": "p",
+      "text": "InsuranceOften covered under mental health benefits, depending on the plan."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Physical Therapist (PT / DPT)No meaningful assessment beyond a generic exercise sheetSame protocol for every patient regardless of symptomsNo reassessment or treatment adjustment over timeVery brief visits with little explanation or supervisionMost of the session is unsupervised exercise with little clinical input",
+        "Massage Therapist (LMT / RMT)Same routine every session regardless of symptomsNo meaningful intake or symptom reviewAggressive pressure from the start despite poor toleranceClaims to “cure” chronic pain quicklyDiscourages you from addressing exercise, sleep, stress, or other contributing factors",
+        "Physiatrist (PM&R Physician)Only offers medication without broader discussionMinimal physical examinationDismisses your symptoms without considering the musculoskeletal contextVery rushed visits with little explanationNo discussion of active rehabilitation or self-management",
+        "Pain SpecialistJumps immediately to high-risk medication or proceduresNo discussion of exercise, rehabilitation, or preventionAssembly-line model with very little time spent assessing youNo interest in what happens between proceduresFrames procedures as the whole solution",
+        "Chiropractor (DC)Indefinite visits with no clear goals or reassessmentOnly performs adjustments with no broader planRoutine imaging without a clear reasonClaims to treat unrelated systemic disease through spinal care aloneDiscourages consultation with other healthcare providers",
+        "Acupuncturist (LAc)Claims to cure very broad unrelated conditions in one frameworkLittle interest in your specific symptom pattern or medical historyNo effort to individualize treatmentDiscourages conventional evaluation when it is clearly needed",
+        "Psychologist / CounsellorImplies your pain is not real or is purely psychologicalProvides only supportive conversation without practical toolsNo experience with chronic pain populationsNo willingness to coordinate with your medical team when appropriate"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Provider CommunicationCare usually works better when clinicians understand what others are doing. Bringing a short summary of your symptoms, current treatments, and goals can help reduce confusion and repetition. If advice conflicts, it is often more useful to ask for clarification and shared reasoning than to feel forced to choose sides immediately."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hospital-ward-team.avif",
+      "alt": "Hospital staff in white coats stand around the bed of a patient, in a ward with painted walls."
+    },
+    {
+      "kind": "p",
+      "text": "Hospital staff in white coats stand around the bed of a patient, in a ward with painted walls. Many people take part in the care of one person.Seeberger Frères. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Questions to Ask Any Practitioner",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Good Sign",
+        "Concerning Sign"
+      ],
+      "rows": [
+        [
+          "\"Are you familiar with trigger points, referred pain, or myofascial pain?\"",
+          "Can explain the concept clearly and place it in a broader musculoskeletal context.",
+          "Dismisses the topic outright or cannot explain how they assess it."
+        ],
+        [
+          "\"How do you assess my symptoms?\"",
+          "Describes a hands-on, history-based, and function-based assessment when relevant.",
+          "Relies only on imaging, a checklist, or a generic protocol."
+        ],
+        [
+          "\"What role do home exercises, pacing, or self-care play?\"",
+          "Emphasizes patient education and a personalized home plan.",
+          "Focuses only on in-office treatment with no plan between visits."
+        ],
+        [
+          "\"How will we know if treatment is helping?\"",
+          "Uses clear goals such as pain reduction, function, sleep, range of motion, or activity tolerance and reassesses over time.",
+          "Gives vague answers or suggests indefinite treatment with no measurable plan."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Sample Care Teams",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Mild Myofascial Pain SyndromePhysical Therapist or other movement-focused clinicianSelf-care routine",
+        "Moderate myofascial painPhysical TherapistSupportive clinician such as massage therapist or acupuncturist if helpful",
+        "Chronic myofascial painPhysical TherapistPhysiatrist or other musculoskeletal physicianAdditional support based on specific needs",
+        "Complex / WidespreadPhysical TherapistMedical specialist as neededPsychological or behavioral support if clearly helpfulOther supportive care depending on response"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to Change Providers",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "No meaningful improvement after a reasonable trial of care",
+        "Provider does not listen to your concerns or adjust the plan",
+        "Treatment feels generic and not tailored to your actual pattern",
+        "You consistently worsen without a clear explanation or plan",
+        "Provider cannot explain what they are doing or why",
+        "No home plan, education, or self-management strategy is offered when appropriate",
+        "You feel dismissed, rushed, or not taken seriously"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Tip: Changing providers is not a failure. Sometimes it is simply part of finding a better fit."
+    },
+    {
+      "kind": "h",
+      "text": "Build Your Team",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Start with the clinician who seems most relevant to your current needs, then add support only if it clearly improves your care."
+    },
+    {
+      "kind": "h",
+      "text": "Talk to Your Doctor",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Ways to discuss referrals and next steps"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Decision Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How different treatment types may fit different situations"
+    },
+    {
+      "kind": "h",
+      "text": "Getting a Diagnosis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "What to expect during a musculoskeletal evaluation"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBird-dog View steps & dosage",
+        "Play demoCervical retractions View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2024Dry needling as an adjunct treatment to multimodal rehabilitation protocol following rotator cuff repair surgery: a preliminary, randomized sham-controlled trialRandomized trial · Chiropractic & Manual Therapies",
+        "2023Is Exercise Rehabilitation an Effective Adjuvant to Clinical Treatment for Myofascial Trigger Points? A Systematic Review and Meta-AnalysisSystematic review · Journal of Pain Research",
+        "2026Effectiveness of Telerehabilitation in Individuals With Myofascial Pain and Temporomandibular Joint Dysfunction: A Randomized Controlled TrialRandomized trial · Journal of Oral Rehabilitation",
+        "2026Efficacy of Myofascial Release Therapy and Related Soft-Tissue Techniques for Pain in Temporomandibular Disorders: A Systematic Review of Randomized Controlled TrialsSystematic review · Journal of Oral Rehabilitation"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/building-care-team/"
+}

@@ -1,0 +1,649 @@
+{
+  "id": "central-sensitization",
+  "slug": "central-sensitization",
+  "title": "Central Sensitization Explained",
+  "summary": "When the nervous system becomes more sensitive to pain — why pain can feel amplified, and what may help.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Central Sensitization?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/central-sensitization-dial.webp",
+      "alt": "What Is Central Sensitization?"
+    },
+    {
+      "kind": "p",
+      "text": "Imagine your nervous system has a volume knob for pain. Under normal conditions, the knob is set at a reasonable level — you feel pain when something is genuinely harmful, and the intensity broadly matches the situation. A paper cut produces a small sting. A stubbed toe produces a brief, sharp pain. The system is calibrated fairly well."
+    },
+    {
+      "kind": "p",
+      "text": "When the nervous system turns up its gain, even ordinary sensations can begin to feel painful — this is central sensitization."
+    },
+    {
+      "kind": "p",
+      "text": "In central sensitization, someone has turned that volume knob too high — so signals that should produce mild discomfort may produce severe pain, and signals that should not produce pain at all may become painful. The key issue is not necessarily ongoing tissue damage everywhere, but a change in how the central nervous system is processing information."
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral Sensitization",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Occurs mainly at the site of injury. Damaged tissues release inflammatory chemicals that lower the firing threshold of local nociceptors. This is usually a normal protective response and often settles as the tissue heals."
+    },
+    {
+      "kind": "h",
+      "text": "Central Sensitization",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Occurs in the spinal cord and brain. Persistent nociceptive input can make neurons in the central nervous system more excitable. They may fire more easily, respond more strongly, and begin to amplify incoming signals even after the original tissue problem has partly improved."
+    },
+    {
+      "kind": "p",
+      "text": "A commonly cited formal definition: central sensitization is an increase in the excitability of neurons within the central nervous system, such that normal inputs begin to produce abnormal responses. The concept became especially influential through the work of Clifford Woolf and others and is now central to modern pain science. It helps explain why chronic pain often behaves differently from acute injury — and why treating only peripheral tissues may not be enough in more persistent cases."
+    },
+    {
+      "kind": "p",
+      "text": "The Volume Knob Analogy Think of turning up the volume on a sound system: the recording itself has not changed, yet a whisper suddenly sounds loud. In central sensitization, ordinary mechanical inputs are amplified by a more reactive nervous system — so treatment focuses on gradually turning that gain back down."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/central-sens-overview.jpg",
+      "alt": "Central Sensitization Volume Knob Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Central Sensitization Volume Knob Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedSuboccipital GroupSuboccipital Group 3 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "p",
+      "text": "ManyOf chronic pain patientsMany develop at least some features of central sensitization over time"
+    },
+    {
+      "kind": "h",
+      "text": "The Science Behind It",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization likely involves several interconnected mechanisms operating at molecular, cellular, and systems levels. Understanding them helps explain why different kinds of treatments can matter — from education and exercise to sleep, medication, and peripheral symptom control."
+    },
+    {
+      "kind": "h",
+      "text": "NMDA Receptor ActivationOne of the key excitability mechanisms discussed in sensitization",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "NMDA receptors on dorsal horn neurons are often described as important \"gain\" mechanisms in persistent pain. Repeated nociceptive input can reduce the normal magnesium block and allow greater calcium entry into the neuron, which contributes to increased excitability. This is one major biological explanation for why repeated pain input can start to feel amplified."
+    },
+    {
+      "kind": "h",
+      "text": "Wind-Up PhenomenonRepeated pain input can make the next input feel stronger",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Wind-up refers to the progressive increase in dorsal horn neuron response during repeated C-fiber stimulation. Clinically, this can show up as temporal summation: a mildly painful repeated stimulus becomes more painful with each repetition. It is considered one useful sign that central sensitization mechanisms may be developing."
+    },
+    {
+      "kind": "h",
+      "text": "Glial Cell ActivationThe central nervous system’s support cells may become part of the pain process",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Microglia and astrocytes can become activated in persistent pain states and release inflammatory signaling molecules that may further sensitize nearby neurons. This glial contribution is an important research theme in central sensitization, although the exact role varies by condition and is still being clarified."
+    },
+    {
+      "kind": "h",
+      "text": "NeuroinflammationInflammatory signaling inside the nervous system",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Unlike peripheral inflammation at an injury site, neuroinflammation refers to inflammatory signaling within the central nervous system. Changes in glial activity, cytokines, and excitatory neurotransmission may contribute to ongoing hypersensitivity. This is one proposed reason pain can remain amplified even after the original tissue injury improves."
+    },
+    {
+      "kind": "h",
+      "text": "Descending Inhibition FailureThe brain’s natural pain-dampening systems may become less effective",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "The brainstem normally sends descending signals that help regulate pain transmission in the spinal cord. In central sensitization, this inhibitory system may become less effective, and in some situations descending control may even become facilitatory. This is one reason treatments that affect serotonin and norepinephrine are often discussed in chronic pain care."
+    },
+    {
+      "kind": "h",
+      "text": "Substance P & CGRPChemical messengers involved in pain signaling and sensitization",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Substance P and CGRP are neuropeptides involved in nociceptive transmission and sensitization. Increased levels have been reported in several chronic pain conditions. They may contribute to expanded receptive fields, neurogenic inflammation, and the persistence of heightened pain responsiveness."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/brain-spine-nerves.avif",
+      "alt": "One long figure shows the brain, the spinal cord and their branching nerves, with four views of the brain around it."
+    },
+    {
+      "kind": "p",
+      "text": "One long figure shows the brain, the spinal cord and their branching nerves, with four views of the brain around it. Central sensitization is a change in how this system handles signals.Andrew Bell, 1771–83. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Key Sensitization Mechanisms",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "NMDA Receptor ActivationPersistent pain input may increase dorsal horn excitability through NMDA-related calcium signaling",
+        "Glial Cell ActivationMicroglia and astrocytes may release inflammatory signals that help maintain sensitization",
+        "Descending Inhibition FailureThe brain’s natural pain-dampening systems may become less effective in persistent pain states",
+        "Wind-Up PhenomenonRepeated stimulation can progressively increase dorsal horn neuron firing — each signal can make the next feel stronger"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How Central Sensitization Develops",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization usually does not appear overnight. It develops through a gradual series of neuroplastic changes driven by persistent nociceptive input, stress, poor recovery, and repeated threat signaling. Understanding this timeline helps explain why early treatment matters and why recovery usually takes time."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Acute Injury or OnsetPhase 1Days to weeksAn injury, repetitive strain, or sustained posture activates nociceptors in muscle and soft tissue. Trigger points may form as taut, irritable bands. At this stage, pain is usually more localized and more proportional to the original stimulus.",
+        "2Persistent Nociceptive InputPhase 2Weeks to monthsIf trigger points and other peripheral drivers persist, the spinal cord receives repeated nociceptive input. Over time, this can increase dorsal horn excitability and contribute to heightened sensitivity. NMDA-related mechanisms are often discussed as part of this transition.",
+        "3Neuroplastic ChangesPhase 3MonthsThe spinal cord and brain may undergo functional reorganization. Changes in glial activation, descending modulation, expectation, threat learning, and movement behavior can all contribute. The threshold for pain may drop, and symptoms may become less tied to the original tissue problem.",
+        "4Amplified Central ProcessingPhase 4OngoingThe central nervous system now responds more strongly to incoming signals. Normal touch may become painful, mildly painful stimuli may feel much stronger than expected, and symptoms may spread or become accompanied by fatigue, cognitive symptoms, and broader sensory sensitivity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Role of Trigger Points",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Active myofascial trigger points may serve as one of several ongoing peripheral pain generators that help maintain sensitization. Continued nociceptive input from trigger points can keep the system more reactive, which is one reason treating them early may matter — and why addressing them can still be useful even after central sensitization features are established."
+    },
+    {
+      "kind": "h",
+      "text": "Signs & Symptoms",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization can produce a recognizable cluster of symptoms that extends beyond one local pain complaint. No single symptom proves the diagnosis, but the pattern can be clinically informative."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "AllodyniaHallmarkPain from normally non-painful stimuliLight touch, gentle pressure, the brush of clothing, or a warm breeze against the skin can feel genuinely painful. The nervous system has lowered the threshold enough that previously harmless stimuli may now activate pain responses.",
+        "HyperalgesiaHallmarkExaggerated pain from mildly painful stimuliA stimulus that would normally produce mild discomfort — such as firm pressure on a muscle or bumping an arm — instead produces severe, disproportionate pain. This reflects amplification rather than imagination.",
+        "Temporal SummationClinical SignPain builds with repeated stimulationWhen the same mildly painful stimulus is applied repeatedly at short intervals, each tap may hurt more than the last. It occurs physiologically too, so exaggerated wind-up is a quantitative sensory sign rather than a standalone diagnostic test.",
+        "Expanded Receptive FieldsCommonPain spreads beyond the original sitePain gradually migrates to areas away from the original trigger point or injury. A problem that started in one region may later involve a broader body area because the nervous system has become more responsive and less anatomically precise.",
+        "Diffuse, Widespread PainCommonPain that is hard to localizeRather than pointing to one specific spot, the pain may feel deep, widespread, and difficult to describe. Patients often say it is \"everywhere\" or \"moves around.\" This pattern is common in more centrally amplified pain states.",
+        "Persistent FatigueCommonExhaustion that rest does not fully resolvePersistent pain can consume physical and mental resources. Sleep may become less restorative, and the nervous system may remain on high alert. The result can be fatigue that feels disproportionate to activity level.",
+        "Cognitive DysfunctionCommon\"Brain fog\" — difficulty thinking clearlyDifficulty concentrating, poorer short-term memory, word-finding problems, and reduced processing speed are common complaints in sensitized pain states. Pain, fatigue, poor sleep, and medication effects may all contribute.",
+        "Multi-Sensory SensitivityCharacteristicHypersensitivity to light, sound, and smellCentral sensitization is not limited to pain pathways. Some patients also become more sensitive to bright light, ordinary sounds, or strong odors, reflecting a generally more reactive sensory system."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Self-Check: Could You Have Central Sensitization?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Important DisclaimerThis checklist is an educational screening tool, not a diagnostic instrument. It is designed to help you recognize patterns that may suggest central sensitization and to support informed conversations with your healthcare provider. It does not replace professional evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Answer each question based on your experience over the past three months. Select \"Yes\" if the symptom is present most of the time or often enough to be clearly noticeable."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Does light touch on your skin feel painful or unusually unpleasant?For example, clothing brushing against your skin, a light pat, or gentle pressure.YesNo",
+        "Do you have pain in areas that were never clearly injured?Pain that has spread beyond the original site of your problem.YesNo",
+        "Are you more sensitive to bright lights than you used to be?Fluorescent lights, sunlight, or screens seem harsher than before.YesNo",
+        "Are you more sensitive to sounds than you used to be?Normal conversations, traffic noise, or music feel uncomfortably loud.YesNo",
+        "Does mild pressure cause significantly more pain than expected?For instance, a blood pressure cuff, a massage, or someone squeezing your arm feels disproportionately painful.YesNo",
+        "Do you experience persistent fatigue even after what should be enough rest?Waking unrefreshed or feeling exhausted by activities that did not previously tire you.YesNo",
+        "Do you have difficulty concentrating or experience \"brain fog\"?Trouble finding words, poor short-term memory, or difficulty following conversations.YesNo",
+        "Does repeating a mildly painful stimulus make the pain grow progressively worse?For example, repeated tapping on your skin becomes increasingly painful with each tap.YesNo",
+        "Are you sensitive to certain smells or chemical odors?Perfumes, cleaning products, or exhaust fumes feel overwhelming.YesNo",
+        "Does your pain persist long after the apparent cause should have settled?An injury improved weeks or months ago, but the pain continues or has become more widespread.YesNo"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "0 / 10"
+    },
+    {
+      "kind": "h",
+      "text": "The Trigger Point Connection",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points and central sensitization are not separate problems. In many patients they interact in a bidirectional way: trigger points can feed the sensitized system, and a sensitized system can make trigger point pain feel wider, louder, and more persistent."
+    },
+    {
+      "kind": "h",
+      "text": "Trigger Points as Peripheral Pain Generators",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Persistent nociceptive input from irritable muscle regions — along with local neurogenic mediators reported in small sampling studies — is one proposed pathway through which regional myofascial pain may contribute to central amplification."
+    },
+    {
+      "kind": "h",
+      "text": "The Vicious Cycle",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization can amplify the pain from trigger points, which may increase guarding, fear, poor movement quality, and sympathetic activation. Those changes can then contribute to additional trigger point formation or persistence. This feedback loop helps explain why chronic myofascial pain can spread and become harder to calm over time."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Active Trigger Points",
+        "2Persistent Pain Signals",
+        "3Central Sensitization"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Why Treating Trigger Points Can Help",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "If trigger points are contributing meaningful peripheral nociceptive input, reducing them may lower one source of ongoing central drive. Some studies suggest that successful trigger point treatment can reduce not only local pain but broader pain sensitivity in selected patients."
+    },
+    {
+      "kind": "p",
+      "text": "This is why trigger point treatment can still matter in patients with established central sensitization. Central strategies may help turn the volume down, while peripheral strategies may help reduce the incoming noise. In many patients, both matter."
+    },
+    {
+      "kind": "h",
+      "text": "Conditions Associated with Central Sensitization",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization is increasingly recognized as a shared mechanism across several chronic pain conditions. These conditions often overlap in symptoms such as fatigue, cognitive dysfunction, widespread pain, and increased sensory sensitivity."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "FibromyalgiaVery High overlap with MPSWidespread pain, fatigue, and cognitive difficulties. Central sensitization is widely considered an important mechanism in fibromyalgia. Fibromyalgia and myofascial pain syndrome can overlap, and some patients appear to have features of both.",
+        "Chronic MigraineHigh overlap with MPSA recurrent headache disorder involving progressive sensitization within trigeminal pain pathways. Cervical and cranial trigger points may act as peripheral contributors in some patients, especially when headache becomes more frequent over time.",
+        "Irritable Bowel Syndrome (IBS)Moderate overlap with MPSIBS is often discussed in terms of altered gut-brain signaling and visceral hypersensitivity. Abdominal wall trigger points can coexist and may sometimes mimic or aggravate abdominal symptoms.",
+        "Temporomandibular Disorders (TMD)High overlap with MPSJaw pain, clicking, and limited opening. Masticatory muscle trigger points may contribute to TMD symptoms, and central sensitization may help explain why pain can spread from the jaw into the head and neck in some patients.",
+        "Chronic Fatigue SyndromeModerate overlap with MPSSevere fatigue, post-exertional symptom worsening, and cognitive dysfunction. There is some mechanistic overlap with central sensitization models, and myofascial trigger points are also common in this population.",
+        "Chronic Low Back PainVery High overlap with MPSOne of the most common chronic pain conditions worldwide. In some patients, persistent lumbar and gluteal trigger points may contribute ongoing nociceptive input that helps maintain heightened central pain sensitivity."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The Overlap Matters If you have been diagnosed with one or more of these conditions alongside myofascial pain, central sensitization may be playing a role. A treatment plan that addresses both peripheral drivers and central amplification may work better than one focused on only one side of the problem."
+    },
+    {
+      "kind": "p",
+      "text": "Desensitization Is PossibleCentral sensitization is not necessarily permanent. The same neuroplasticity that contributed to amplified pain can also support recovery. Combining education, graded movement, aerobic exercise, sleep work, and treatment of active peripheral pain generators may gradually help turn the volume back down. Progress is usually measured in months, not days, so consistency matters."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Strategies",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Effective treatment of central sensitization usually requires a multi-modal approach that addresses multiple mechanisms at once. No single intervention is enough for every patient. The best outcomes often come from combining education, movement, symptom-directed peripheral treatment, lifestyle work, and — when appropriate — medication support."
+    },
+    {
+      "kind": "h",
+      "text": "Pain Neuroscience EducationEducationEvidence: Strong",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Learning how pain works helps reframe persistent pain as heightened nervous-system sensitivity rather than ongoing tissue damage. It reduces fear and distress best when paired with graded movement and active rehabilitation."
+    },
+    {
+      "kind": "h",
+      "text": "Graded Motor ImageryNeurorehabilitationEvidence: Condition-Specific",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A staged brain-focused approach (laterality training, imagined movement, and mirror work) studied mainly in CRPS and complex limb pain. It may help selected patients with marked cortical protection, though it is not routine for general sensitization."
+    },
+    {
+      "kind": "h",
+      "text": "Graded Exposure to MovementRehabilitationEvidence: Strong",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Systematic, progressive re-engagement with feared movements and activities. Starting below a threatening level and gradually increasing load, speed, and complexity can help the nervous system relearn that movement is not always dangerous. This is particularly relevant when fear-avoidance has become part of the pain problem."
+    },
+    {
+      "kind": "h",
+      "text": "Aerobic ExerciseExerciseEvidence: Strong",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Regular moderate-intensity aerobic exercise such as walking, cycling, or swimming may improve pain modulation, conditioning, sleep, mood, and overall function. It is one of the more consistently supported non-pharmacological strategies in chronic pain care, although the dose must be individualized to avoid repeated flare-ups."
+    },
+    {
+      "kind": "h",
+      "text": "Sleep OptimizationLifestyleEvidence: Strong",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Poor sleep can worsen pain sensitivity, fatigue, mood, and recovery. Improving sleep quality through behavioral approaches, sleep scheduling, CBT-I principles, and — when appropriate — medication support can be an important part of reducing central amplification over time."
+    },
+    {
+      "kind": "h",
+      "text": "Pharmacological ApproachesMedicationEvidence: Moderate (SNRIs) / Exploratory (LDN)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "SNRIs (such as duloxetine) and gabapentinoids have moderate-to-strong trial evidence in fibromyalgia and neuropathic pain, though benefits are modest and side effects matter. Low-dose naltrexone remains exploratory — a 2024 placebo-controlled fibromyalgia trial (Bruun et al.) found no superiority over placebo."
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Trigger Point TreatmentManual TherapyEvidence: Low / Adjunctive",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Manual therapy, dry needling, or injections may briefly ease local nociceptive input from active trigger points as a short-term adjunct. Direct trial evidence that local procedures reverse central sensitization is low, so they work best alongside active rehab."
+    },
+    {
+      "kind": "h",
+      "text": "Mindfulness-Based Stress ReductionMind-BodyEvidence: Moderate",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Mindfulness-based approaches may reduce pain rumination, stress reactivity, and emotional amplification of symptoms. They are not a cure for pain, but they can help some patients relate to pain differently and reduce the secondary suffering that keeps the nervous system on high alert."
+    },
+    {
+      "kind": "h",
+      "text": "Vagus Nerve StimulationNeuromodulationEvidence: Emerging",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Vagus nerve stimulation is an emerging area of interest in chronic pain research. Transcutaneous auricular vagus nerve stimulation (taVNS) is being studied for its possible effects on autonomic regulation, inflammation, and pain modulation. At present, it is better understood as a developing option rather than an established frontline treatment."
+    },
+    {
+      "kind": "p",
+      "text": "The Dual Strategy Principle A useful way to think about treatment is this: turn down the volume with central strategies such as education, exercise, sleep, and stress regulation, and reduce the noise with peripheral strategies such as trigger point treatment, manual therapy, and other local interventions when indicated. Addressing both often works better than addressing either one alone."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain Amplification, Not ImaginationCentral sensitization is a well-described pain-processing phenomenon in which the central nervous system becomes more reactive. The pain is real — the nervous system has genuinely changed how it processes sensory information.",
+        "Reversible NeuroplasticityThe same nervous system plasticity that contributes to sensitization can also support improvement. The goal is usually gradual recalibration rather than instant reversal.",
+        "Trigger Points as Peripheral DriversMyofascial trigger points can act as ongoing peripheral pain generators in some patients and may help maintain a sensitized system. That is one reason local treatment can still matter even when pain has become more centrally amplified.",
+        "Multi-Modal Treatment is Often BestNo single treatment addresses every mechanism. Many patients do best with a combination of education, movement, symptom-directed peripheral treatment, sleep work, stress regulation, and sometimes medication.",
+        "Understanding Can Reduce ThreatPain neuroscience education can reduce fear, catastrophizing, and confusion. For some patients, that alone begins to lower the threat value of symptoms and improve function.",
+        "Recovery Takes Time and ConsistencyCentral sensitization usually develops gradually and often improves gradually. Progress is more often measured in weeks to months than in days, so consistency matters more than intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Continue Learning",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Pain Neuroscience Education",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Comprehensive guide to understanding how pain works — often a useful foundation for reducing fear and overprotection."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "h",
+      "text": "Why Does My Pain Spread?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Learn about referred pain patterns and why trigger point pain may appear in unexpected locations."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "h",
+      "text": "Vagus Nerve & Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How the vagus nerve may influence autonomic regulation and why it is being studied in chronic pain."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Optimization",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Evidence-based strategies for improving sleep quality — an important factor in nervous system recovery."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "h",
+      "text": "Stress-Pain Connection",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How chronic stress may fuel central amplification and practical strategies for breaking the cycle."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Interactive tools to evaluate whether trigger points and central sensitization may be contributing to your pain."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "h",
+      "text": "Your Pain Is Real. Improvement Is Possible.",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization is not a life sentence. It is a real and understandable change in nervous system processing that often responds to targeted treatment. The nervous system that learned to amplify pain can often learn a more regulated pattern again. Improvement usually takes time, repetition, and consistency — but it is possible."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-central-sensitization-plate.webp",
+      "alt": "Frosted-glass brainstem ascending into a matte-alabaster cerebral silhouette on dark obsidian stone with cobalt pathways converging on a glowing vermilion central gain node"
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization & nociplastic gain — clinical mechanism clustering across 350 chronic-pain patients."
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 9 recent full-text peer-reviewed studies (77 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care50 / 77",
+        "Similar to comparator (no clear difference)18 / 77",
+        "Favors the comparator or unclear9 / 77"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Manual Therapy (2010)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies2 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Manual Therapy (2010)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "tDCS, rTMS & taVNS evidenceBrowse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "9 recent full-text studies · 77 comparisons (50 favored active care · 18 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–3 months · Immediate · 1–4 weeks"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2010Recognition of central sensitization in patients with musculoskeletal pain: Application of pain neurophysiology in manual therapy practiceClinical study · Manual Therapy",
+        "2026Structural and Functional Neuroimaging Findings in Fibromyalgia: A Systematic ReviewSystematic review · European Journal of Pain",
+        "2025Microglial Activation in Nociplastic Pain: From Preclinical Models to PET Neuroimaging and Implications for Targeted Therapeutic StrategiesSystematic review · International Journal of Molecular Sciences",
+        "2026A review of the synergistic mechanisms of Yijinjing, meridian sinew therapy, dry needling, and Fascial Manipulation in chronic cervical myofascial pain based on the fascia–meridian sinew continuumReview · Frontiers in Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/central-sensitization/"
+}

@@ -1,0 +1,401 @@
+{
+  "id": "pttd",
+  "slug": "pttd",
+  "title": "Posterior Tibial Tendon Dysfunction & Medial Ankle Myofascial Pain — Differential Diagnosis",
+  "summary": "Understanding tibialis posterior tendon failure, progressive flatfoot deformity, and how tibialis posterior and flexor hallucis longus trigger points…",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding PTTD & Medial Ankle Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Posterior tibial tendon dysfunction (PTTD), often conceptualized within the broader spectrum of adult-acquired flatfoot deformity, represents a progressive failure of the primary dynamic stabilizer of the medial longitudinal arch. Epidemiological data suggest this condition predominantly affects middle-aged to older adults, with a higher reported prevalence in women, though it can occur in any demographic subject to chronic medial column overload. The Johnson and Strom staging system, later extended to include ankle joint involvement, remains a widely used framework — categorizing pathology from early tenosynovitis without deformity (Stage I), to flexible flatfoot (Stage II), rigid deformity (Stage III), and eventual ankle joint involvement (Stage IV). Differentiating early-stage PTTD from other sources of medial ankle pain is critical, as timely intervention may help prevent further structural collapse. A high index of suspicion is reasonable in any patient presenting with insidious onset of medial hindfoot swelling and pain along the tendon's course."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical presentation of early PTTD frequently overlaps with, or is complicated by, myofascial pain syndrome (MPS) affecting the deep posterior compartment of the leg. Trigger points within the tibialis posterior muscle belly can refer pain distally to the medial malleolus, Achilles region, and plantar midfoot, closely mimicking the nociceptive pattern of intrinsic tendinopathy. Furthermore, the flexor hallucis longus (FHL) and flexor digitorum longus (FDL) share the retromalleolar anatomical space; myofascial dysfunction in these synergists often contributes to posteromedial ankle pain and may be misidentified as isolated PTTD. A critical biomechanical link exists between gastrocnemius equinus (calf tightness) and arch collapse, as restricted ankle dorsiflexion forces compensatory midfoot pronation, thereby increasing tensile loads on the tibialis posterior tendon. Consequently, myofascial restrictions in the triceps surae complex are frequently observed as significant contributing factors to the progression of flatfoot deformity."
+    },
+    {
+      "kind": "p",
+      "text": "Accurate diagnosis requires distinguishing the structural failure of the tibialis posterior tendon from the referred pain of deep calf myofascial trigger points, as both present with remarkably similar medial ankle symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating myofascial pain from structural tendon failure requires a systematic clinical approach, emphasizing both dynamic functional testing and precise palpation. The single-leg heel rise test is a cornerstone of physical examination; an inability to perform this maneuver strongly suggests Stage II PTTD, whereas patients with isolated myofascial pain typically retain this functional capacity, albeit with potential discomfort. Clinicians should carefully distinguish between focal swelling posterior to the medial malleolus—characteristic of tenosynovitis—and the proximal, deep calf tenderness indicative of tibialis posterior trigger points. Diagnostic ultrasound and magnetic resonance imaging (MRI) are often utilized to assess tendon integrity, fluid accumulation, and spring ligament involvement, providing objective data when clinical findings are equivocal. Recognizing the potential coexistence of tarsal tunnel syndrome, driven by localized edema or structural narrowing, is also essential for comprehensive patient management."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Always assess ankle dorsiflexion with the knee extended. Gastrocnemius equinus is a primary biomechanical driver of midfoot collapse; failing to address calf tightness often leads to recurrent medial column overload and poor treatment outcomes."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation Certain signs and symptoms suggest acute structural failure, severe neurological compromise, or systemic conditions that require prompt medical investigation beyond routine conservative care."
+    },
+    {
+      "kind": "p",
+      "text": "Acute Inability to Bear WeightEmergency Severity: 5 of 5Sudden, severe medial ankle pain accompanied by an immediate inability to walk or bear weight may indicate an acute rupture of the tibialis posterior tendon."
+    },
+    {
+      "kind": "p",
+      "text": "Rapidly Progressive DeformityUrgent Severity: 4 of 5A noticeable and rapid flattening of the arch over weeks rather than months suggests aggressive tendon failure or potential spring ligament rupture."
+    },
+    {
+      "kind": "p",
+      "text": "Fixed, Rigid FlatfootInvestigate Severity: 3 of 5An arch that remains completely flat even when non-weight-bearing, and cannot be manually corrected, indicates Stage III PTTD or arthritic changes requiring specialized orthopedic management."
+    },
+    {
+      "kind": "p",
+      "text": "Radiating Numbness or TinglingInvestigate Severity: 3 of 5Neurological symptoms radiating into the plantar aspect of the foot suggest secondary tibial nerve compression (Tarsal Tunnel Syndrome), which may complicate PTTD."
+    },
+    {
+      "kind": "p",
+      "text": "Erythema and Systemic SymptomsUrgent Severity: 4 of 5Significant redness, warmth, and swelling accompanied by fever or systemic malaise may indicate an infectious process or inflammatory arthropathy rather than mechanical PTTD."
+    },
+    {
+      "kind": "p",
+      "text": "Single-Leg Heel RiseInability to perform this test is a primary clinical indicator of Stage II PTTD, signifying tendon incompetence."
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical & Myofascial Contributors",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The medial ankle is a complex anatomical junction where the tendons of the deep posterior compartment navigate behind the medial malleolus. Dysfunction in these structures, whether structural or myofascial, profoundly impacts foot biomechanics."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTibialis PosteriorTibialis Posterior 1 trigger point mappedFlexor Hallucis LongusFlexor Hallucis Longus 1 trigger point mappedFlexor Digitorum LongusFlexor Digitorum Longus 4 trigger points mappedGastrocnemiusGastrocnemius 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tibialis PosteriorThe primary dynamic stabilizer of the medial longitudinal arch. In Posterior Tibial Tendon Dysfunction (PTTD), this tendon undergoes progressive degeneration and elongation. Myofascial trigger points within the proximal muscle belly can refer pain distally, closely mimicking the symptoms of early-stage tendinopathy.Refers pain primarily to the Achilles tendon region, the medial malleolus, and the plantar aspect of the midfoot.",
+        "Flexor Hallucis Longus (FHL)A deep posterior compartment muscle whose tendon courses posterior to the medial malleolus alongside the tibialis posterior. FHL tenosynovitis or myofascial dysfunction frequently coexists with PTTD. Trigger points here are a common, often overlooked source of posteromedial ankle pain.Refers pain to the plantar aspect of the great toe, the first metatarsal head, and the posteromedial ankle.",
+        "Flexor Digitorum Longus (FDL)Situated medially in the deep posterior compartment, the FDL assists in plantar flexion and inversion. While less commonly the primary source of pathology than the tibialis posterior, it often develops compensatory myofascial overload as the medial arch begins to fail.Refers pain to the plantar aspect of the lesser toes and the medial forefoot.",
+        "GastrocnemiusThe superficial biarticular calf muscle. Gastrocnemius tightness (equinus) restricts ankle dorsiflexion, forcing compensatory pronation through the midfoot during gait. This biomechanical fault is widely considered a primary driver of increased tensile stress on the tibialis posterior tendon.Refers pain locally to the calf, posterior knee, and occasionally to the instep of the foot.",
+        "SoleusThe deep, monoarticular calf muscle responsible for postural control and plantar flexion. Soleal trigger points can contribute to overall triceps surae tension, exacerbating the equinus forces that accelerate medial arch collapse in PTTD.Refers pain to the posterior heel, Achilles region, and the plantar surface of the heel.",
+        "Peroneus Longus and BrevisLateral compartment muscles that act as evertors of the foot. In later stages of PTTD (Stage II and beyond), as the foot falls into a valgus (pronated) position, the peroneals often undergo adaptive shortening and may develop secondary myofascial pain due to chronic contracture.Refers pain to the lateral malleolus, the lateral aspect of the foot, and the middle third of the lateral leg."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/leg-and-foot-1747.avif",
+      "alt": "Eighteen drawings show single muscles of the lower leg and foot on the outlines of the bones."
+    },
+    {
+      "kind": "p",
+      "text": "Eighteen drawings show single muscles of the lower leg and foot on the outlines of the bones. Some of their tendons pass behind the inner ankle, the region of this article.Jan Wandelaar, 1747. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Medial Ankle Pain",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tendon DegenerationChronic tensile overload leads to microtearing, tenosynovitis, and eventual elongation of the tibialis posterior tendon.",
+        "Myofascial OverloadTrigger points in the tibialis posterior and FHL refer pain distally, mimicking or exacerbating the symptoms of tendinopathy.",
+        "Biomechanical CollapseGastrocnemius equinus forces compensatory midfoot pronation, increasing stress on the medial longitudinal arch and spring ligament.",
+        "Nerve EntrapmentSwelling from tenosynovitis or structural deformity can compress the tibial nerve in the tarsal tunnel, causing neuropathic pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pain Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain perceived at the medial ankle and arch may originate locally from tendon pathology or be referred from proximal myofascial trigger points in the deep calf musculature."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tibialis PosteriorPain is typically perceived deep within the calf, radiating distally along the tendon's course behind the medial malleolus and inserting into the plantar midfoot. This pattern is frequently indistinguishable from the nociceptive pain of tenosynovitis.",
+        "Flexor Hallucis LongusPain concentrates around the posteromedial ankle and extends along the plantar surface of the foot toward the great toe. It may be exacerbated by resisted great toe plantar flexion.",
+        "GastrocnemiusPain generally localizes to the posterior calf and popliteal space, but distal referral to the instep of the foot can occur, complicating the clinical picture of medial arch pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical & Self-Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical evaluation of medial ankle pain involves assessing tendon integrity, dynamic foot posture, and the presence of proximal myofascial restrictions. These tests help differentiate structural failure from functional overload."
+    },
+    {
+      "kind": "h",
+      "text": "Single-Leg Heel Rise Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWhile standing unsupported on the affected leg, attempt to rise onto the ball of the foot. Observe the heel from behind; normally, the heel should invert (turn inward) as you rise.PositiveInability to perform a single heel rise, or failure of the heel to invert during the rise, strongly suggests Stage II PTTD (tendon incompetence)."
+    },
+    {
+      "kind": "h",
+      "text": "Too-Many-Toes Sign",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueStand naturally while an observer looks at your feet from directly behind. The observer notes how many toes are visible on the lateral (outside) aspect of the foot.PositiveSeeing more toes on the affected side compared to the unaffected side indicates forefoot abduction, a hallmark of progressive flatfoot deformity."
+    },
+    {
+      "kind": "h",
+      "text": "Palpation of the Tibialis Posterior Tendon",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueGently press along the course of the tendon, starting just behind the medial malleolus (inner ankle bone) and following it down to its attachment on the navicular bone in the midfoot.PositiveLocalized tenderness, warmth, or palpable swelling along the tendon sheath suggests tenosynovitis or tendinosis."
+    },
+    {
+      "kind": "h",
+      "text": "Deep Calf Trigger Point Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSit with the knee bent. Press deeply into the posterior calf musculature, specifically targeting the medial aspect beneath the gastrocnemius, to locate taut bands in the tibialis posterior muscle belly.PositiveReproduction of familiar medial ankle or arch pain upon deep calf compression suggests a significant myofascial component."
+    },
+    {
+      "kind": "p",
+      "text": "Important:While self-assessment can provide clues, the progressive nature of PTTD necessitates professional evaluation. Early stages often respond well to conservative care, whereas delayed diagnosis can allow progression to a fixed deformity that is less amenable to non-surgical management."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/heel-raise.avif",
+      "alt": "Calves and heels of a person standing on tiptoe, seen from behind"
+    },
+    {
+      "kind": "p",
+      "text": "The heel-raise test seen from behind. As the heels go up they normally turn inward. When the posterior tibial tendon is weak, the movement is difficult or the heel does not turn.Liu et al., Front Surg, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Management of PTTD and associated myofascial pain is stage-dependent. Early intervention focuses on offloading the tendon, addressing biomechanical faults, and resolving myofascial restrictions, while advanced stages may require surgical reconstruction."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Activity modification to reduce impact loading on the medial column",
+        "Use of supportive footwear with a firm heel counter and medial arch support",
+        "Over-the-counter orthotics to provide temporary arch support",
+        "Gentle, sustained calf stretching (gastrocnemius and soleus) to address equinus",
+        "Ice application to the medial ankle following weight-bearing activities"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of tibialis posterior and FHL trigger points",
+        "Myofascial release targeting the triceps surae to improve ankle dorsiflexion",
+        "Joint mobilization of the talocrural and subtalar joints to restore kinematics",
+        "Cross-friction massage along the tibialis posterior tendon sheath (if tolerated)",
+        "Instrument-assisted soft tissue mobilization (IASTM) for the plantar fascia and medial arch"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Custom University of California Biomechanics Laboratory (UCBL) orthoses or articulated ankle-foot orthoses (AFOs)",
+        "Ultrasound-guided corticosteroid injections into the tendon sheath (used cautiously due to rupture risk)",
+        "Trigger point injections into the deep posterior compartment musculature",
+        "Extracorporeal shockwave therapy (ESWT) for chronic tendinopathy",
+        "Surgical consultation for tendon transfer or osteotomy in progressive Stage II-IV disease"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Progressive eccentric strengthening of the tibialis posterior and foot invertors",
+        "Intrinsic foot muscle strengthening (e.g., short foot exercises)",
+        "Proprioceptive and balance training on unstable surfaces",
+        "Gradual reloading protocols guided by pain tolerance",
+        "Gait retraining to address compensatory pronation strategies"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolAvoid barefoot walking and high-impact activities that stress the medial arch.Wear supportive footwear with a rigid heel counter and appropriate arch support.Perform daily, sustained calf stretches (with both straight and bent knees) to address equinus.Apply ice to the medial ankle for 15-20 minutes after periods of prolonged standing or walking.Engage in gentle, pain-free active range of motion exercises for the ankle and toes."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Posterior Tibial Tendon Dysfunction (PTTD) is a progressive condition that typically begins with tenosynovitis and can advance to rigid flatfoot deformity.",
+        "Myofascial trigger points in the tibialis posterior and flexor hallucis longus can closely mimic the medial ankle pain of early-stage PTTD.",
+        "The single-leg heel rise test is a critical clinical tool; inability to perform it suggests structural tendon incompetence rather than isolated myofascial pain.",
+        "Gastrocnemius tightness (equinus) is a major biomechanical contributor to PTTD, forcing compensatory midfoot pronation and increasing tendon stress.",
+        "Early intervention with orthoses, targeted strengthening, and myofascial release may halt the progression of the deformity.",
+        "Surgical intervention is often considered when conservative management fails or when the deformity progresses to a rigid state."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Pttd",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "PTTD management centers on restoring posterior tibialis strength and rebuilding arch support before structural deformity becomes fixed — these exercises address both tendon loading and single-leg stability. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/calf-stretching-60b0f66b25d6.jpg",
+      "alt": "Calf stretching"
+    },
+    {
+      "kind": "h",
+      "text": "Calf stretching",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/resisted-inversion-band-91e5bc675c94.jpg",
+      "alt": "Resisted inversion band"
+    },
+    {
+      "kind": "h",
+      "text": "Resisted inversion band",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/short-foot-exercise-d7b58fcec1ce.jpg",
+      "alt": "Short foot exercise"
+    },
+    {
+      "kind": "h",
+      "text": "Short foot exercise",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/single-leg-heel-raise-with-ball-13b65f4cc726.jpg",
+      "alt": "Single-leg heel raise with ball"
+    },
+    {
+      "kind": "h",
+      "text": "Single-leg heel raise with ball",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tandem-stance-6412b5291d95.jpg",
+      "alt": "Tandem stance"
+    },
+    {
+      "kind": "h",
+      "text": "Tandem stance",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoResisted inversion band View steps & dosage",
+        "Play demoShort foot exercise View steps & dosage",
+        "Play demoCalf stretching View steps & dosage",
+        "Play demoTandem stance View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Effect of foot and ankle training combined with traditional Chinese medicine massage and self-myofascial release are effective in postoperative rehabilitation of calcaneal fracturesRandomized trial · Journal of Orthopaedic Surgery and Research",
+        "2018Electrical dry needling as an adjunct to exercise, manual therapy and ultrasound for plantar fasciitis: A multi-center randomized clinical trialRandomized trial · PLOS ONE",
+        "2025The efficacy of ultrasound for plantar fasciitis, a systematic review and meta-analysisMeta-analysis · Annals of Medicine",
+        "2015Trigger Point Dry Needling and Proprioceptive Exercises for the Management of Chronic Ankle Instability: A Randomized Clinical TrialRandomized trial · Evidence-Based Complementary and Alternative Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/pttd/"
+}

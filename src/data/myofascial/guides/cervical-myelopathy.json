@@ -1,0 +1,476 @@
+{
+  "id": "cervical-myelopathy",
+  "slug": "cervical-myelopathy",
+  "title": "Cervical Myelopathy",
+  "summary": "Clumsy hands, unsteady legs, often a sore neck: how cord compression in the neck feels, how it differs from muscle pain, and what helps.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The change usually creeps in over months. Shirt buttons take longer, keys are awkward, handwriting gets untidy, and typing on a phone becomes slow [1]. Objects slip out of the hand, and the fingers may tingle or feel numb. Neck pain is common and can be the first symptom [2], but some people have none [1]."
+    },
+    {
+      "kind": "p",
+      "text": "The legs may feel heavy or stiff, and stairs call for the handrail. In an online survey of 171 people with the condition, poor balance was the most common complaint (84%), then clumsiness (81%), a stiff neck (78%) and numb hands (75%) [2]. Difficulty with urination usually appears later [3]."
+    },
+    {
+      "kind": "p",
+      "text": "About one person in four has Lhermitte’s sign, a brief electric shock that runs down the spine or into the limbs when the neck bends [3]. Multiple sclerosis can cause it as well [4]."
+    },
+    {
+      "kind": "p",
+      "text": "Symptoms may be stronger on one side and vary from day to day [1]. Quiet spells can last months or longer [3], so a good month does not mean it has gone."
+    },
+    {
+      "kind": "h",
+      "text": "How it differs from muscle pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Trigger point pain in the neck and shoulder is an ache. Pressing the muscle brings it back, and it changes with posture, load and rest. It can spread down the arm, but it does not explain a hand that fumbles with buttons or legs that stiffen. Tell the doctor about new clumsiness or unsteadiness first, even if the pain bothers you more."
+    },
+    {
+      "kind": "h",
+      "text": "Who gets it",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Most people are diagnosed in their fifties, and it is uncommon before 40 [1]. A canal that is narrow from birth adds to the risk, as does a ligament behind the vertebrae that turns to bone [3]. Around 2% of adults may have it, an estimate that rests on few studies [5]."
+    },
+    {
+      "kind": "p",
+      "text": "A squeezed cord on a scan is far more common than the disease. Among people without symptoms, studies found it in about 7% when the average age was below 60, and in 35% above that age [5]. When doctors followed 199 people with this finding and no clear signs of myelopathy, 45 of them (23%) developed it over 2 to 12 years. Those with symptoms from a pinched neck nerve were more likely to develop it early [6]."
+    },
+    {
+      "kind": "h",
+      "text": "What happens in the body",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The cord runs through a bony canal, surrounded by fluid. With age, discs bulge, small spurs grow at their edges and ligaments thicken. The space narrows, the cord is pressed, and each bend of the neck adds a little stretch and friction. Lasting pressure also reduces the cord’s own blood supply [3]."
+    },
+    {
+      "kind": "p",
+      "text": "The nerve fibers that pass through the neck serve everything below it, so a problem in the neck can show up as a clumsy hand or a stiff leg. The cord repairs itself poorly and damage is often permanent, which makes early diagnosis valuable [1]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-neck-cord-a.webp",
+      "alt": "On the left, the neck cut down the middle: discs in front and ligaments behind squeeze the spinal cord in two places, where it becomes thinner. On the right, the body seen from behind: the cord runs down from the neck and its branches go on to the hands and legs, which are shaded."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-neck-cord-b.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "That is why a problem in the neck can show up as a clumsy hand or a stiff leg.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "h",
+      "text": "Why it is often found late",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Across five studies with 897 people, the diagnosis came about 15 months after the first symptoms, though the studies differed widely [7]. In an older series of 42 people who had surgery it took 2.2 years and about five consultations, and 43% were first thought to have carpal tunnel syndrome [1]."
+    },
+    {
+      "kind": "p",
+      "text": "The early signs are mild, come and go, and have more common explanations. Mentioning hands and legs at the same visit helps connect them. If surgery for carpal tunnel syndrome has not helped, the neck is worth examining."
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The neck is often sore as well. Among 1,047 people about to have surgery for myelopathy, about four in five had neck pain [8]. Worn joints and discs can hurt, and the muscles around them may tighten."
+    },
+    {
+      "kind": "p",
+      "text": "No study seems to have counted trigger points in myelopathy itself. The closest evidence is from people with a pinched neck nerve. Of 244 such patients, 51% had at least one active trigger point (one that reproduces the person’s own pain) in the neck or upper back, compared with none of 122 healthy people. The levator scapulae, splenius capitis, rhomboids and upper trapezius were affected most often. Latent points, which hurt only when pressed, were as common in the healthy group [9]."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Muscle",
+        "Where its pain is felt"
+      ],
+      "rows": [
+        [
+          "Trapezius",
+          "Up the side of the neck to the temple, across the top of the shoulder, between the shoulder blades"
+        ],
+        [
+          "Levator scapulae",
+          "The angle of the neck and the inner edge of the shoulder blade"
+        ],
+        [
+          "Scalenes",
+          "Chest, shoulder and arm, down to the thumb and index finger"
+        ],
+        [
+          "Splenius cervicis and splenius capitis",
+          "The neck and upper back, the base of the skull, behind the eye, the top of the head"
+        ],
+        [
+          "Suboccipitals",
+          "From the back of the head toward the eye and forehead"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Treating these muscles may ease soreness and make it easier to move. In one small series, 34 people with myelopathy of mixed causes reported less pain after myofascial release around the shoulder blades, though follow-up was short [10]. Such care does not make more room for the cord. If the shoulder loosens and buttons are still difficult, the hands need another explanation."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Any of these can exist alongside myelopathy, and treating one leaves the other."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Carpal tunnel syndrome",
+          "Tingling that wakes you at night or builds with hand use. Before surgery, 84% of people with carpal tunnel syndrome had night tingling, against 10% with a worn neck [11].",
+          "Nerve conduction studies. With signs from the cord, a neck MRI is advised even when these tests suggest carpal tunnel syndrome on both sides [3]."
+        ],
+        [
+          "Cubital tunnel syndrome",
+          "Numb ring and little fingers, a clumsy hand, tenderness at the inner elbow [12].",
+          "Tapping and bending tests at the elbow, nerve conduction studies or ultrasound [12]."
+        ],
+        [
+          "Cervical radiculopathy",
+          "Weakness that follows a single nerve in one arm [3], often with pain or numbness. The legs are normal.",
+          "Strength, feeling and reflexes in arms and legs. MRI shows whether the cord is also pressed."
+        ],
+        [
+          "Neck and shoulder trigger points",
+          "An ache that pressing the muscle reproduces, with good dexterity and steady walking.",
+          "Examination of the muscles after reflexes, strength and gait have been found normal."
+        ],
+        [
+          "Peripheral neuropathy",
+          "Numbness that starts in the toes of both feet and climbs over time. Diabetes is the most common cause [13].",
+          "Blood tests for glucose, vitamin B12 and abnormal proteins [13]."
+        ],
+        [
+          "Vitamin B12 deficiency",
+          "Numbness and unsteadiness, sometimes with fatigue or low mood. It is more likely in older age, on a diet low in B12, or with metformin or acid-lowering medicines [14].",
+          "A blood level of B12, with a second test when the result is borderline [14]."
+        ],
+        [
+          "Multiple sclerosis or motor neuron disease",
+          "Painful vision changes in one eye or double vision suggest the first. Trouble with speech or swallowing and twitching muscles, without numbness, suggest the second [4].",
+          "A neurologist’s examination, MRI of the brain and spine, and electrical tests of the muscles [4]."
+        ],
+        [
+          "Lumbar spinal stenosis",
+          "Back and leg pain brought on by standing or walking and relieved by bending forward [15]. The hands are normal.",
+          "MRI of the lower back. If the hands are clumsy too, the neck is examined as well."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to get emergency care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Go to an emergency department the same day if walking or hand use gets worse over hours or days, or if you newly cannot control or empty your bladder or bowel [3]. If weakness or numbness follows a fall or a blow to the neck, keep the neck still and call an ambulance [16]."
+    },
+    {
+      "kind": "p",
+      "text": "Changes that build up over months call for a prompt appointment [1]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "The examination",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The visit starts with what has become difficult for your hands and legs. Then come strength, feeling, walking, how fast you can open and close your fists, and reflexes, which become brisk below the squeezed level [3, 17]."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Test",
+        "What is done",
+        "What studies found"
+      ],
+      "rows": [
+        [
+          "Hoffmann and Tromner signs",
+          "The tip of the middle finger is flicked or tapped. The thumb or index finger bends by itself.",
+          "Each was present in almost half of 139 patients and in few healthy people [18]. Other studies vary widely [17]."
+        ],
+        [
+          "Brisk reflexes",
+          "Tendons at the elbow, wrist, knee and ankle are tapped.",
+          "Present in about four in five patients when studies are pooled [17]."
+        ],
+        [
+          "Tandem gait",
+          "You walk heel to toe along a line.",
+          "Difficult for 87% of patients, but also for almost half of healthy people of similar age [18]."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Studies that compare known patients with healthy people make tests look better than they are in everyday practice [19]. No single sign decides. In one study of 39 people who needed surgery, 21% had none of the signs of cord compression [17]."
+    },
+    {
+      "kind": "h",
+      "text": "MRI",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "An MRI of the neck shows whether, where and by what the cord is pressed. It is read together with the examination, because the amount of pressure matches symptoms poorly [1]. Worn discs are common in people who feel well (see imaging findings)."
+    },
+    {
+      "kind": "h",
+      "text": "How severity is graded",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The usual scale, the mJOA, covers hand use, walking, feeling in the hands and bladder control. The best score is 18; 15 to 17 is mild, 12 to 14 moderate and 11 or less severe [20]."
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The main guideline, from AO Spine and the Cervical Spine Research Society, dates from 2017 [20]. AO Spine added advice on mild disease in 2026 [21]."
+    },
+    {
+      "kind": "h",
+      "text": "Moderate and severe disease",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Surgery is recommended. It makes room for the cord, from the front or the back of the neck, and its first purpose is to stop the decline [3, 20]. Many people also regain function, though few recover completely [3]. Among 757 patients in two studies, between half and three quarters improved clearly over two years. The others changed little, and some got worse [22]."
+    },
+    {
+      "kind": "p",
+      "text": "Most recovery happens in the first 6 to 12 months [1]. Results tend to be better when symptoms have been present for a shorter time [20, 23]. Neck pain often remains: a year after surgery, 36% reported none [8]."
+    },
+    {
+      "kind": "p",
+      "text": "In pooled studies, about 14% of patients had a complication, such as trouble swallowing, a weak shoulder or an infection, and 0.3% died [20]."
+    },
+    {
+      "kind": "h",
+      "text": "Mild disease",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The guideline offers a choice between surgery and supervised rehabilitation with follow-up. It recommends surgery if the condition worsens and suggests it if there is no improvement, on very weak evidence [20]. A randomized trial of 64 people with mild or moderate disease found similar results after 10 years with and without surgery, but was too small to settle the question [24]."
+    },
+    {
+      "kind": "p",
+      "text": "The 2026 advice suggests offering surgery to selected people with much pain and disability. Numbness in the arms or hands often persists: in one series, 61% of those who had it still did two years after surgery [21]."
+    },
+    {
+      "kind": "p",
+      "text": "How often mild disease worsens without surgery depends on how it is measured. In pooled data, about 91% were stable after one year and 75% (plausibly 54% to 90%) after five [25]. Finer tests give a less favorable picture. Among 117 people, more than a third of them with moderate or severe disease, 57% of the newly diagnosed had worsened after about 2.5 years. Grip strength and finger dexterity each caught 60% of those getting worse, the mJOA 33% and a repeat MRI 28%. Follow-up should therefore measure grip, finger skill, balance and walking [26]."
+    },
+    {
+      "kind": "h",
+      "text": "Physiotherapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Programs work on neck movement, the deep neck muscles, gentle strengthening and balance [3]. There is no good evidence that they restore lost function [10]. After surgery, programs that add behavioral and social support look promising, but seven of the 10 studies in a 2026 review were at high risk of bias [27]."
+    },
+    {
+      "kind": "h",
+      "text": "Neck manipulation and traction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Quick, forceful movements of the neck are avoided when the cord is compressed [1, 3]. The size of the risk is unknown, because the caution rests mainly on case reports, such as four people with cord injuries seen at one hospital over ten years. The same authors call manipulation generally safe for other neck complaints and recommend checking for myelopathy first [28]."
+    },
+    {
+      "kind": "p",
+      "text": "Traction was studied together with collars, bed rest and medicines, so its own effect is unknown [10, 20]. If you have clumsy hands or unsteady legs, tell the therapist before any hands-on treatment."
+    },
+    {
+      "kind": "h",
+      "text": "Care for sore muscles",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Gentle massage and other hands-on care may ease pain, without a demonstrated effect on function [10]. It fits beside exercise once the cord has been assessed. Medicines for nerve pain or stiff limbs may also be offered [1]."
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These suit mild, stable disease, once the specialist agrees. They resemble the programs used in practice [3], but no trial seems to have tested them in this disease. Keep the movements slow and in the comfortable middle range."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep neck flexor activation, for support from the front of the neck;",
+        "Scapular retraction, for the muscles that steady the shoulder blades;",
+        "Tandem stance beside a counter you can hold, with your eyes open, for balance;",
+        "A walking program on even ground."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Stop any exercise that sends a shock down the spine or brings tingling into the hands or legs, and mention it at the next visit."
+    },
+    {
+      "kind": "p",
+      "text": "A fall can harm a cord that has little spare room [3]. Good light on the stairs, a handrail and a shower mat are easy first steps."
+    },
+    {
+      "kind": "p",
+      "text": "Once a month, write the same sentence, time yourself buttoning the same shirt, and keep the notes. If either gets clearly slower or untidier, ask for an earlier visit."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "My scan shows pressure on the cord but I feel fine. Do I need surgery?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Usually not. The guideline suggests learning which symptoms to watch for and having regular check-ups. If a pinched nerve is also causing arm symptoms, the risk is higher, and either surgery or close follow-up is offered [20]."
+    },
+    {
+      "kind": "h",
+      "text": "Can I keep doing sport?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Contact sports are generally discouraged [3]. An accident can bring on sudden worsening, but this is uncommon, and fear of one is not considered a reason to operate on mild disease [16]."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Clumsy hands and unsteady legs are the clues that separate myelopathy from muscle pain.",
+        "Treating sore neck muscles can ease pain but leaves the pressure on the cord unchanged.",
+        "Pressure on a scan without symptoms is common and is usually followed up without surgery.",
+        "Surgery is advised for moderate and severe disease. In mild disease, supervised follow-up is also an option."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Cervical radiculopathy, Thoracic outlet syndrome, Cervicogenic dizziness, Medical causes of muscle pain"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoWalking program View steps & dosage",
+        "Play demoTandem stance View steps & dosage",
+        "Play demoDeep neck flexor activation View steps & dosage",
+        "Play demoScapular retraction View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Davies BM et al. Degenerative cervical myelopathy. BMJ. 2018.",
+        "2Munro CF et al. Targeting earlier diagnosis: What symptoms come first in Degenerative Cervical Myelopathy? PLoS One. 2023.",
+        "3Cervellini M et al. Understanding degenerative cervical myelopathy in musculoskeletal practice. J Man Manip Ther. 2025.",
+        "4Klumb S et al. Degenerative Cervical Myelopathy Diagnosis and Its Differentiation from Neurological Mimics, MS and ALS: A Literature Review. J Clin Med. 2025.",
+        "5Smith SS et al. The Prevalence of Asymptomatic and Symptomatic Spinal Cord Compression on Magnetic Resonance Imaging: A Systematic Review and Meta-analysis. Global Spine J. 2021.",
+        "6Bednarik J et al. Presymptomatic spondylotic cervical myelopathy: an updated predictive model. Eur Spine J. 2008.",
+        "7Malone A et al. Duration of symptoms before diagnosis in degenerative cervical myelopathy: A systematic review and meta-analysis. Brain Spine. 2025.",
+        "8Pedro KM et al. Neck Pain Is a Key Determinant of Health-Related Quality-of-Life Outcome in Degenerative Cervical Myelopathy. Neurosurgery. 2026.",
+        "9Sari H et al. Active myofascial trigger points might be more frequent in patients with cervical radiculopathy. Eur J Phys Rehabil Med. 2012.",
+        "10Ede O et al. Conservative and newer drug treatment for degenerative cervical myelopathy. J Clin Orthop Trauma. 2025.",
+        "11Hara Y et al. Diagnostic Dilemmas in Carpal Tunnel Syndrome and Cervical Spine Disorders: A Comprehensive Review. Diagnostics (Basel). 2025.",
+        "12Anderson D et al. A Comprehensive Review of Cubital Tunnel Syndrome. Orthop Rev (Pavia). 2022.",
+        "13Mauermann ML et al. Peripheral Neuropathy: A Review. JAMA. 2026.",
+        "14Patel H et al. Vitamin B12 Deficiency: Common Questions and Answers. Am Fam Physician. 2025.",
+        "15Katz JN et al. Diagnosis and Management of Lumbar Spinal Stenosis: A Review. JAMA. 2022.",
+        "16Fasinella MR et al. Degenerative cervical myelopathy: timing of surgery. EFORT Open Rev. 2025.",
+        "17Jiang Z et al. The value of Clinical signs in the diagnosis of Degenerative Cervical Myelopathy - A Systematic review and Meta-analysis. Global Spine J. 2024.",
+        "18Soufi K et al. Assessing the diagnostic accuracy of symptoms and signs of degenerative cervical myelopathy: A prospective study. Sci Rep. 2025.",
+        "19Inzerillo S et al. Optimising early detection of degenerative cervical myelopathy: a systematic review of quantitative screening tools for primary care. BMJ Neurol Open. 2025.",
+        "20Fehlings MG et al. A Clinical Practice Guideline for the Management of Patients With Degenerative Cervical Myelopathy: Recommendations for Patients With Mild, Moderate, and Severe Disease and Nonmyelopathic Patients With Evidence of Cord Compression. Global Spine J. 2017.",
+        "21Neal CJ et al. AO Spine Clinical Practice Recommendations for Mild Degenerative Cervical Myelopathy: Contemporary Concepts. Global Spine J. 2026.",
+        "22Jaja BNR et al. Analysis of recovery trajectories in degenerative cervical myelopathy to facilitate improved patient counseling and individualized treatment recommendations. J Neurosurg Spine. 2023.",
+        "23Najjar E et al. One- to two-year outcomes after surgery for cervical myelopathy: a systematic review of symptom duration and baseline severity. Eur Spine J. 2026.",
+        "24Kadaňka Z et al. Cervical spondylotic myelopathy: conservative versus surgical treatment after 10 years. Eur Spine J. 2011.",
+        "25Sarraj M et al. Natural history of degenerative cervical myelopathy: a meta-analysis and neurologic deterioration survival curve synthesis. Spine J. 2024.",
+        "26Martin AR et al. Clinical outcomes of nonoperatively managed degenerative cervical myelopathy: an ambispective longitudinal cohort study in 117 patients. J Neurosurg Spine. 2021.",
+        "27Montpetit C et al. The effect of postoperative rehabilitation on outcomes in patients with degenerative cervical myelopathy (DCM): A systematic review. Brain Spine. 2026.",
+        "28Salame K et al. Acute Presentation of Cervical Myelopathy Following Manipulation Therapy. Isr Med Assoc J. 2019."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/cervical-myelopathy/"
+}

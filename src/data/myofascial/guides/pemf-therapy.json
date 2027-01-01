@@ -1,0 +1,445 @@
+{
+  "id": "pemf-therapy",
+  "slug": "pemf-therapy",
+  "title": "Pulsed electromagnetic field therapy (PEMF) for pain",
+  "summary": "PEMF for low back, neck, knee and myofascial pain: what a session is like, what the studies show and what to ask before you pay.",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/body-low-back-pain-desktop-720-523874ab6c03.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Pulsed electromagnetic field therapy (PEMF) for pain",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "In chronic low back pain, the pooled studies show less pain; on whether people can do more, the reviews disagree. In myofascial pain there are only two trials, with different devices: one saw relief and the other, a small one, saw no difference."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin PaiMD, PhD · Physical Medicine & Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "ORCID 0000-0001-8821-7711Updated Dec 31, 2026Editorial standards"
+    },
+    {
+      "kind": "h",
+      "text": "What a session is like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A pad, a belt or a mat with coils creates a magnetic field that switches on and off many times per second. The person lies down or sits, with the painful part close to the coil. The treatment is also called magnetotherapy."
+    },
+    {
+      "kind": "p",
+      "text": "In the low back pain studies, each session lasted 10 to 30 minutes, 2 to 7 times a week, for 2 to 13 weeks.⁠5"
+    },
+    {
+      "kind": "h",
+      "text": "Who should not use it",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Anyone with a pacemaker, defibrillator, insulin pump, neurostimulator, cochlear implant or other electronic device in the body. The magnetic field can change how it works. This also goes for a necklace, bracelet or other magnet near the device.⁠12, 13, 14",
+        "Pregnant women and people with epilepsy.⁠12",
+        "Anyone who uses medication in a skin patch: do not use PEMF without first talking to whoever prescribed the patch.⁠12, 13",
+        "A tumor in the spine, infection, a tendency to bleed, high blood pressure or serious heart disease: talk to your doctor first. People with these conditions were left out of the trial on myofascial pain in the lower back.⁠1"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Low back pain with weakness that is getting worse, numbness between the legs, trouble urinating, or loss of bladder or bowel control needs the emergency room right away."
+    },
+    {
+      "kind": "h",
+      "text": "Four things with similar names",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pulsed electromagnetic field (PEMF)A weaker field: 1 to 35 millitesla in the low back pain studies that reported the strength.⁠5 Pad, belt or mat. It is the subject of this page.",
+        "Magnetotransduction (EMTT)A version used in clinics, with much faster pulses. In the two trials on this page, it was eight sessions of 20 minutes.⁠2, 7",
+        "Peripheral magnetic stimulation (rPMS)Much stronger pulses, which make the muscle contract. It is another treatment, with its own studies.",
+        "Static magnetA bracelet, necklace or insole with a magnet. The field does not pulse."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The studies at a glance",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The longer the bar, the more people took part."
+    },
+    {
+      "kind": "h",
+      "text": "In favor",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Low back pain, 14 trials618 people",
+        "Knee, shoulder or spine, with EMTT126 people",
+        "Myofascial pain in the lower back120 people"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mixed",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Knee osteoarthritis, 9 trials457 people",
+        "Fibromyalgia, 2 studies164 people"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "No difference",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Chronic neck pain63 people",
+        "Chronic myofascial pain, with EMTT40 people",
+        "Static magnet, 9 trialstotal not given in the abstract"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What the studies show",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial pain in the lower back",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In favor"
+    },
+    {
+      "kind": "p",
+      "text": "Who took part120 people started and 113 were counted in the analysis. Two weeks. All of them also received a heated herbal paste."
+    },
+    {
+      "kind": "p",
+      "text": "What happenedPain was 5 out of 10 in both groups. Four weeks after the end, it was 2 with the device on and 4 with it off (medians).⁠1"
+    },
+    {
+      "kind": "p",
+      "text": "How to read itA single hospital. The device was tested together with heat and the paste."
+    },
+    {
+      "kind": "h",
+      "text": "Chronic myofascial pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "No difference"
+    },
+    {
+      "kind": "p",
+      "text": "Who took part40 people, eight sessions of EMTT over four weeks."
+    },
+    {
+      "kind": "p",
+      "text": "What happenedPain, mood and daily tasks changed in a similar way with the real device and the sham one, for up to six months.⁠2"
+    },
+    {
+      "kind": "p",
+      "text": "How to read itA pilot study, too small for a final answer."
+    },
+    {
+      "kind": "h",
+      "text": "Chronic neck pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "No difference"
+    },
+    {
+      "kind": "p",
+      "text": "Who took part63 people, three weeks of physical therapy for all of them."
+    },
+    {
+      "kind": "p",
+      "text": "What happenedThose who received PEMF improved as much as those whose device was switched off. No one was followed after the three weeks.⁠3"
+    },
+    {
+      "kind": "p",
+      "text": "How to read itA 2013 Cochrane review had seen an advantage, with very low certainty.⁠11"
+    },
+    {
+      "kind": "h",
+      "text": "Low back pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In favor, for the pain"
+    },
+    {
+      "kind": "p",
+      "text": "Who took part14 trials, 618 people."
+    },
+    {
+      "kind": "p",
+      "text": "What happenedLess pain than with placebo. In chronic pain the gain was clear; in recent pain, it was not possible to be sure. For function, one review found no clear gain⁠4 and another saw improvement in 5 of 9 trials.⁠5"
+    },
+    {
+      "kind": "p",
+      "text": "How to read itSmall studies, with very different devices and doses, and without long follow-up.⁠5"
+    },
+    {
+      "kind": "h",
+      "text": "Knee osteoarthritis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Mixed"
+    },
+    {
+      "kind": "p",
+      "text": "Who took part9 trials, 457 people."
+    },
+    {
+      "kind": "p",
+      "text": "What happenedPain improved a little in the first three weeks, but at one month the difference was not clear. Stiffness and daily tasks improved a little.⁠6"
+    },
+    {
+      "kind": "p",
+      "text": "How to read itThe authors point to a high risk of bias and a gain that may be too small to notice."
+    },
+    {
+      "kind": "h",
+      "text": "Knee, shoulder or spine, with EMTT",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In favor"
+    },
+    {
+      "kind": "p",
+      "text": "Who took part126 people, one session a week, eight weeks."
+    },
+    {
+      "kind": "p",
+      "text": "What happenedTwelve weeks later, pain had dropped from 5.1 to 2.2 with the real device and from 5.2 to 4.2 with the sham one.⁠7"
+    },
+    {
+      "kind": "p",
+      "text": "How to read itA single center, not registered in advance, with devices provided by the manufacturer. Pain was the secondary measure."
+    },
+    {
+      "kind": "h",
+      "text": "Fibromyalgia",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Mixed"
+    },
+    {
+      "kind": "p",
+      "text": "Who took partOne study with 108 women and another with 56."
+    },
+    {
+      "kind": "p",
+      "text": "What happenedIn the larger one, the device gave the same relief switched on or off.⁠8 In the smaller one, pain was still lower at week 12 only in the group with the device switched on.⁠9"
+    },
+    {
+      "kind": "p",
+      "text": "How to read itThe larger study weighs more. The abstract of the smaller one does not show the direct comparison between the groups."
+    },
+    {
+      "kind": "h",
+      "text": "Static magnet, several kinds of pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "No difference"
+    },
+    {
+      "kind": "p",
+      "text": "Who took part9 placebo-controlled trials."
+    },
+    {
+      "kind": "p",
+      "text": "What happenedThe difference between the magnet and the placebo was 2 points on a scale of 100.⁠10"
+    },
+    {
+      "kind": "p",
+      "text": "How to read itIn osteoarthritis, the authors say that more research is needed to settle the question. In the neck, a magnetic necklace tested in 52 people did not help.⁠11"
+    },
+    {
+      "kind": "h",
+      "text": "The muscles in these pains",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The magnetic field was tested on regions, without aiming at a muscle. These are the ones this site describes in each region."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MultifidusLower back",
+        "Quadratus LumborumLower back",
+        "Gluteus MediusLower back",
+        "TrapeziusNeck",
+        "Levator ScapulaeNeck",
+        "Vastus MedialisKnee"
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The muscle",
+        "Main pain area",
+        "Where the pain may spread",
+        "Trigger point"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · modified with referred-pain & trigger-point overlays"
+    },
+    {
+      "kind": "h",
+      "text": "Why it might bring relief",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The mechanism is still a hypothesis. The ideas are that it relaxes the muscle where it meets the nerve, calms the fibers that carry pain and, in animals, reduces inflammation.⁠5 In some trials, relief also came with the device switched off.⁠3, 8 Rest, expectation and time count."
+    },
+    {
+      "kind": "h",
+      "text": "When it makes sense to try",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "As an addition in chronic low back painExercise continues. The magnetic field can come in as help for the pain.",
+        "With an agreed deadlineGive the pain a score from 0 to 10 during the same task, such as sitting for an hour, and set the date of the decision. If nothing has changed, stop.",
+        "In myofascial pain, after what has been studied moreExercise and treatment of the point come first."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "None of the nine low back pain trials in one review reported a serious side effect.⁠5 In the trial of 126 people with EMTT, the skin turned red in 49 of every 100 and the session hurt in 43 of every 100. With the sham device, it was 10 and 18.⁠7"
+    },
+    {
+      "kind": "h",
+      "text": "A device to use at home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The mats and belts on sale have very different strengths. An ad only helps if it states the strength, the frequency and the kind of pain in which that device was tested. In a review of one brand (BEMER), the device did better than the sham one in one of four trials.⁠15"
+    },
+    {
+      "kind": "h",
+      "text": "Before you pay, ask",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Was this device tested for my pain?",
+        "How many sessions are there, and on what date do we decide whether it was worth it?",
+        "What do I keep doing at home at the same time?",
+        "Do I have any implant, medication or condition that rules it out?"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Compare with other treatments",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TENS at homeA weak electrical current on the skin, from a small device.",
+        "ShockwavePulses of pressure applied over the point or the tendon.",
+        "High-intensity laserLight that warms the tissue, in sessions at a clinic.",
+        "Heat or iceWhat to use at home, and when."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Continue on this site",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain LocatorTap where it hurts and see which muscles send pain there.",
+        "3D AtlasTurn the body and see the muscle under the skin.",
+        "Exercise LibrarySee the movement in pictures and on video before you do it.",
+        "Companion AppThe atlas on your phone, even without internet."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "For clinicians",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "In the trial on myofascial pain in the lower back: 50 Hz, 3 mT, 20 minutes, five times a week, two weeks.⁠1 In the trial of 126 people with EMTT: 80 mT, 8 Hz, 10,000 pulses per session, once a week, eight weeks.⁠7 The 2013 Cochrane review calls for attention to the funding of PEMF studies.⁠11"
+    },
+    {
+      "kind": "h",
+      "text": "Sources",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Xiao J et al. World J Clin Cases, 2022. Trial with the device switched off, 120 people with myofascial pain in the lower back. PMID 36405282",
+        "2Yau DKW et al. Electromagn Biol Med, 2025. Pilot trial of EMTT with a sham device, 40 people with chronic myofascial pain. PMID 39991844",
+        "3Karakaş M and Gök H. Turk J Phys Med Rehabil, 2020. Trial with the device switched off, 63 people with neck pain. PMID 32760890",
+        "4Sun X et al. Clin Rehabil, 2022. Review with meta-analysis, 14 trials of low back pain. PMID 35077249",
+        "5Kull P et al. Wien Med Wochenschr, 2025. Review, 9 trials of low back pain. PMID 37999784",
+        "6Chang YS et al. Medicina (Kaunas), 2026. Review with meta-analysis, 9 trials of knee osteoarthritis. PMID 42075549",
+        "7Hollander K et al. J Back Musculoskelet Rehabil, 2026. Trial of EMTT with a sham device, 126 people. PMID 41313312",
+        "8Multanen J et al. Bioelectromagnetics, 2018. Crossover study with the device switched off, 108 women with fibromyalgia. PMID 29709070",
+        "9Sutbeyaz ST et al. Clin J Pain, 2009. Trial with a sham device, 56 women with fibromyalgia. PMID 19920724",
+        "10Pittler MH et al. CMAJ, 2007. Review with meta-analysis of static magnets. PMID 17893349",
+        "11Kroeling P et al. Cochrane, 2013. Review of electrotherapy for neck pain. PMID 23979926",
+        "12Cleveland Clinic. Page on PEMF and who should avoid it",
+        "13MSD Manual. Magnets: possible contraindications",
+        "14UK government (MHRA). Magnets and implanted devices",
+        "15Karcı M et al. Bioelectromagnetics, 2026. Review of one brand of device, 7 trials. PMID 42227300"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/pemf-therapy/"
+}

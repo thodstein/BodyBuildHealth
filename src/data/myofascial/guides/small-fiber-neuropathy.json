@@ -1,0 +1,521 @@
+{
+  "id": "small-fiber-neuropathy",
+  "slug": "small-fiber-neuropathy",
+  "title": "Small Fiber Neuropathy",
+  "summary": "How burning, prickling pain from small nerve fibers differs from trigger point pain, how it is tested, what causes it, and what trials found for treatment.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Much of the pain is felt in the skin. It burns, prickles, tingles or comes as electric shocks, often in the feet first [1, 2]. Other signs:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "It is there at rest, without movement or effort.",
+        "Light contact hurts: a bedsheet, a sock, a shoe, or warm or cold water [3].",
+        "In the sore area, a pinprick, heat or cold feels dull or distorted [3]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "It does not have to be even. In an Italian series of 149 patients, 46% said it had begun on one side [3]. In about a quarter of people it is patchy or starts higher up, for example on the face, trunk or thighs [1]."
+    },
+    {
+      "kind": "p",
+      "text": "Muscle pain behaves differently. It is an ache deep in the calf or foot that changes with effort and position, and pressing one spot brings it back. A bedsheet does not set it off, and the skin feels heat and cold normally."
+    },
+    {
+      "kind": "h",
+      "text": "Symptoms that seem unrelated",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Thin fibers of the same kind control sweat glands, tear and saliva glands, blood vessels, gut and bladder. When they are affected, people notice dry eyes or mouth, changes in sweating, constipation or diarrhea, bladder trouble, a racing heart or dizziness on standing [4, 5]. See Dysautonomia."
+    },
+    {
+      "kind": "h",
+      "text": "Who gets it",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "About 70 in every 100,000 adults in the Netherlands were estimated to have it in 2024 [6]. A study in Minnesota found 13 in every 100,000 [7]. Awareness among doctors and the way cases were counted probably explain much of the gap [6]. In Minnesota it began at 54 on average, and 67% of the patients were women [7]."
+    },
+    {
+      "kind": "h",
+      "text": "What happens in the body",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Small fibers carry pain, heat, cold and itch. They have little or no insulation, and some are more than a meter long, which makes them hard to keep supplied and easy to damage [1]. A damaged fiber can send pain signals with nothing there to cause them."
+    },
+    {
+      "kind": "p",
+      "text": "Strength, reflexes and the sense of vibration depend on thicker fibers. The common nerve conduction test measures only those, so it can be normal while the small fibers are failing [1]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-thin-fibers-a.webp",
+      "alt": "Two blocks of skin cut open. On the left, eight thin threads rise into the top layer of the skin. On the right, only two reach it and the others stopped on the way. In both blocks, one thick, wrapped fiber is intact."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-thin-fibers-b.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "The usual nerve test measures only the thick fibers, so it can come back normal.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "h",
+      "text": "Causes",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A Dutch referral center ran the same set of tests on 921 people with the condition. In 53% no cause was found [8]. The main findings in the others were:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Immune conditions, such as sarcoidosis, Sjögren disease and celiac disease: 12.9% [8].",
+        "Diabetes: 7.7%. Of the 493 people who had a glucose tolerance test, 9.7% had an abnormal result short of diabetes. Diabetes counts for more than this suggests, because burning feet in someone with diabetes are seldom sent to such a center [8]. In Minnesota, 51% of the patients had it [7].",
+        "Variants in the genes for sodium channels, which can make pain fibers fire too easily: about 12% in recent counts [2].",
+        "Low vitamin B12, 4.7%; heavy drinking, 3.0%; chemotherapy, 2.2% [8]. Metformin and stomach-acid medicines can lower B12 [9]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "An underactive thyroid, hepatitis C, HIV and COVID-19 are linked to it too [2, 3]. Amyloidosis, a disease of protein deposits, is rare but gets worse faster [7], and the inherited form now has medicines that act on the disease itself [10]. The part played by prediabetes is disputed. Pooled results from 26 studies link it to nerve damage [11], while a 2019 review judged that it is seldom the cause [1]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/nerves-back-view.avif",
+      "alt": "The brain, the spinal cord and the nerves of the body, seen from behind, down to the hands and feet."
+    },
+    {
+      "kind": "p",
+      "text": "The brain, the spinal cord and the nerves of the body, seen from behind, down to the hands and feet. The small fibers of this article are far too thin to show in such a drawing.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Muscle symptoms are part of the condition for many people. At a clinic in St. Louis, 203 patients with an abnormal skin biopsy rated their symptoms. Cramps and muscle ache were as strong as the burning, and fatigue was stronger. In about 60%, tiredness, aching muscles and a feeling of weakness outweighed the burning [5]. The authors suspect damage to the small fibers inside the muscles, which is still a hypothesis."
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points can also hurt in the same places:"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Muscle",
+        "Where the pain is felt"
+      ],
+      "rows": [
+        [
+          "Gastrocnemius",
+          "Calf, back of the knee, ankle and foot."
+        ],
+        [
+          "Soleus",
+          "Sole of the heel and lower Achilles tendon, or the back of the calf."
+        ],
+        [
+          "Flexor digitorum longus",
+          "Calf, sole of the foot and toes."
+        ],
+        [
+          "Tibialis anterior",
+          "Front of the shin, ankle and big toe."
+        ],
+        [
+          "Extensor digitorum longus",
+          "Outer ankle, top of the foot and toes."
+        ],
+        [
+          "Abductor hallucis",
+          "Inner heel and arch."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "No study seems to have counted trigger points in small fiber neuropathy itself. In other nerve problems the two are often found together. Among 271 people with an irritated nerve root in the low back, 76.4% had trigger points in the buttock, against 1.9% of healthy volunteers [12]. The study cannot show which came first."
+    },
+    {
+      "kind": "p",
+      "text": "When both are present, releasing a trigger point can ease the ache that pressing brings back. It is not expected to regrow nerve fibers or to calm skin that burns under a sheet. The nearest evidence is a small trial in 54 people with both trigger points and nerve pain after shingles. Four weekly needling sessions eased the pain in 26 of 28, and a starting dose of pregabalin with a B12 vitamin in 10 of 26 [13]. Everyone could tell which treatment they had, which can favor needling, and shingles pain is a different condition."
+    },
+    {
+      "kind": "h",
+      "text": "Fibromyalgia and small fibers",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "About half of people with fibromyalgia have fewer small fibers than expected in a skin biopsy: 50% when 11 studies with 591 patients were pooled, with single results from 30% to 85% [14]. Small fiber neuropathy also shows on examination, as lost feeling for pinprick and temperature, and its fiber loss is usually heavier [15]."
+    },
+    {
+      "kind": "p",
+      "text": "In a 2025 study, 46 women with fibromyalgia had the full set of tests. One met the definition of the neuropathy, and one other had a low fiber count [16]. The authors think different criteria explain most of the gap with earlier studies. What fiber loss means for the pain is still open [17]. Testing makes most sense when widespread pain comes with burning skin and a lost feeling for pinprick or cold. See Fibromyalgia and myofascial pain."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Large-fiber polyneuropathy",
+          "Numbness, unsteady walking or weak toes. The two types often occur together.",
+          "Vibration sense, ankle reflexes and nerve conduction tests, which are abnormal [3]."
+        ],
+        [
+          "Lumbar radiculopathy or spinal stenosis",
+          "Pain down one leg in a band, or leg pain on standing and walking that eases on sitting.",
+          "The history and examination. MRI when the result would change the plan."
+        ],
+        [
+          "Plantar heel pain",
+          "Pain under the heel with the first steps of the day.",
+          "A tender spot under the heel, with normal feeling in the skin."
+        ],
+        [
+          "Tarsal tunnel syndrome",
+          "Burning, tingling or numbness in the sole and inner ankle [18], usually in one foot.",
+          "Tapping the nerve behind the inner ankle bone brings on the tingling [18]."
+        ],
+        [
+          "Peripheral artery disease",
+          "Leg pain on walking that settles with rest, or a wound that will not heal.",
+          "Foot pulses, and blood pressure at the ankle compared with the arm [19]."
+        ],
+        [
+          "Restless legs",
+          "An urge to move the legs in the evening, eased by moving. It can occur together with small fiber neuropathy [2].",
+          "The history, and a blood test for iron."
+        ],
+        [
+          "Erythromelalgia",
+          "Attacks of red, swollen, burning feet that cooling soothes [1].",
+          "Seeing an attack, or a photo of one."
+        ],
+        [
+          "Complex regional pain syndrome",
+          "Severe pain in one limb after an injury or surgery, with changes in color, temperature, sweating or swelling.",
+          "A set list of signs, checked on examination."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to get emergency care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Weakness that climbs from the feet up the legs and keeps getting worse needs emergency care, above all with trouble breathing, swallowing or moving the face. It can be Guillain-Barré syndrome [20]. Burning pain that spreads over days or weeks calls for a prompt visit to a neurologist, because sudden forms may be driven by the immune system [2]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "No single test settles it [21]. Widely used criteria ask for at least two of three findings: less feeling for pinprick and temperature on examination, abnormal warm and cold thresholds, and too few nerve fibers in a skin biopsy. Signs of large-fiber damage must be absent [3]."
+    },
+    {
+      "kind": "p",
+      "text": "The examination carries a lot of weight. Of 38 people who had symptoms but a normal examination, 34 also had normal tests. About 18 months later, 19 of those 34 had recovered completely, many after another cause was found, such as arthritis of the foot [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Skin biopsy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A 3-millimeter piece of skin is taken above the ankle under local anesthetic. The laboratory counts the nerve fibers that reach the outer layer and compares the count with that of healthy people of similar age and sex [1]. A 2026 American review found that it picks up 74% to 78% of cases and is normal in 65% to 80% of people without the condition [21]. In a Danish study of 680 people with suspected nerve damage, the figures were 43% and 99% [22]. With results this far apart, a normal biopsy does not rule the condition out, and it is read beside the examination."
+    },
+    {
+      "kind": "h",
+      "text": "Other tests",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Warm and cold thresholds (quantitative sensory testing) show how much a probe must heat or cool before you notice. The result depends on your answers [1].",
+        "Sweat and heart rate tests help when sweating, dizziness or gut symptoms stand out [2].",
+        "Corneal microscopy photographs the fine nerves at the front of the eye. It has not been validated in pure small fiber neuropathy [21].",
+        "Blood tests look for a cause: glucose with a tolerance test, vitamin B12, thyroid function, abnormal proteins, and antibodies for autoimmune and celiac disease [3, 8]. Gene tests can follow if these explain nothing."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Repeating the blood tests can pay off. Among 54 people with no explanation at first, a cause was found later in 12, mostly glucose intolerance, a thyroid problem or celiac disease [3]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/skin-biopsy.avif",
+      "alt": "Hand holding a small round cutting tool against the skin above the ankle"
+    },
+    {
+      "kind": "p",
+      "text": "Where the skin sample is taken: a piece 3 mm wide, from the lower leg.Furia et al., Brain Sci, 2025, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/skin-nerve-fibres.avif",
+      "alt": "Two microscope images of skin with the nerve fibers in red and other structures in green"
+    },
+    {
+      "kind": "p",
+      "text": "Skin under the microscope, from a person with small fiber neuropathy (left) and a person with fibromyalgia and fewer small fibers (right). The nerve fibers are red. The arrowheads mark the ones that cross into the surface layer: these are the fibers that are counted.Falco et al., Biomedicines, 2025, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Treating the cause",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Low vitamin B12 can usually be corrected with tablets, and injections are considered when nerves are affected [9]. In 32 people with impaired glucose tolerance and neuropathy, a year of diet and exercise advice was followed by more nerve fibers in the skin of the thigh, and pain fell along with it [23]. There was no comparison group."
+    },
+    {
+      "kind": "h",
+      "text": "Medicines for nerve pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The 2025 international recommendations rest on 313 trials in nerve pain of many kinds. They put three groups first [24]. The benefit over placebo is modest in all three:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tricyclic antidepressants, such as amitriptyline, had the largest average benefit [24]. They are often avoided in older people and in heart disease [25].",
+        "SNRI antidepressants, such as duloxetine, came next [24].",
+        "Gabapentin and pregabalin had a somewhat smaller benefit, but were stopped least often because of side effects [24]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Fewer than half of people with small fiber neuropathy get worthwhile relief [2]. If one group fails or is badly tolerated, another can be tried [26]. The recommendations place opioids third [24], and American neurologists advise against them for painful diabetic neuropathy [26]."
+    },
+    {
+      "kind": "h",
+      "text": "Patches and creams",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "When the sore area is small, treating the skin is an option. The 8% capsaicin patch and the 5% lidocaine patch come second in the recommendations. The average benefit is smaller, and few people stop because of side effects [24]."
+    },
+    {
+      "kind": "h",
+      "text": "Immunoglobulin",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This infusion of antibodies was tested in 60 people with no known cause. Pain fell by at least one point out of ten in 40% with the infusion and 30% with placebo, a difference that chance can explain [27]. A 2026 review found no support for routine use, and whether some people with autoimmune disease benefit is unsettled [28]."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise and rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Most trials were in diabetic neuropathy. A review of 18, with 1,121 people, found less pain after programs that combined several kinds of exercise [29]. In another trial, 12 weeks of strength training made people stronger and let them walk farther, but the number of nerve fibers did not change [30]. In small fiber neuropathy itself the evidence is thin, and physical therapy is used to keep people moving [2]."
+    },
+    {
+      "kind": "h",
+      "text": "Acupuncture",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In diabetic neuropathy, acupuncture reduced pain more than sham treatment did, by 1.44 points out of 10, just under the 1.5 that counts as a noticeable change. The review pooled 14 trials with 1,169 people and rated its certainty as low [31]. It can be a short-term help beside exercise and medicine."
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Keep moving, in small portions. Try a walking program. When walking hurts the soles, stationary cycling and seated knee extensions spare them. Calf stretching suits a tight, crampy calf."
+    },
+    {
+      "kind": "p",
+      "text": "Look after your feet. In Minnesota, 17 of 94 patients had a foot ulcer at some point, most of them people with diabetes [7]. The international advice for diabetes is sensible for anyone with reduced feeling: do not walk without suitable shoes, wear ones that fit well, and have blisters and calluses treated early [32]. Test bath water with your elbow."
+    },
+    {
+      "kind": "p",
+      "text": "Protect your sleep. Insomnia affected 86% of the Minnesota patients and 54% of similar people without the condition [7]. A frame that keeps the sheet off your feet can help. See Sleep optimization."
+    },
+    {
+      "kind": "p",
+      "text": "Be careful with supplements. High levels of vitamin B6 can damage nerves [1]. Check the labels if you take several products."
+    },
+    {
+      "kind": "h",
+      "text": "Living with it",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "In a Dutch study, 15 people with marked pain talked about daily life. Thirteen had met with disbelief or a lack of understanding, since they looked healthy, and eleven had changed or stopped work. Twelve planned their days around rest, and nine found relief in a hobby or household task [4]."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Will I lose the use of my legs?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Many people fear this [4]. It is not the usual course. In Minnesota, most patients had no major disability after six years on average. Larger nerve fibers became involved in 36%, about five years after the start [7]. Fast worsening is a reason to look again for a cause."
+    },
+    {
+      "kind": "h",
+      "text": "Can the nerves grow back?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "To some extent. Small fibers keep growing throughout life, so removing the cause may let them recover. Younger patients have the greatest potential for recovery [1]."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Burning skin that a bedsheet can set off, with normal strength and reflexes, suggests small fiber neuropathy.",
+        "Aching, cramping and tired muscles can be part of it, and trigger points can be present too.",
+        "The diagnosis combines the examination with a skin biopsy or temperature testing. A normal nerve conduction test does not rule it out.",
+        "Look for a cause first. Medicines for nerve pain, exercise, foot care and good sleep make up the rest of the plan."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Medical causes of muscle pain, Central sensitization"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoWalking program View steps & dosage",
+        "Play demoStationary cycling View steps & dosage",
+        "Play demoSeated knee extensions View steps & dosage",
+        "Play demoCalf stretching View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2023Myofascial Pain Syndrome: A Nociceptive Condition Comorbid with Neuropathic or Nociplastic PainClinical study · Life",
+        "2023Phenotyping nociceptive, neuropathic, and nociplastic pain: who, how, & why?Review · Brazilian Journal of Physical Therapy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Oaklander AL et al. Scientific Advances in and Clinical Approaches to Small-Fiber Polyneuropathy: A Review. JAMA Neurol. 2019.",
+        "2Devigili G et al. Small fiber neuropathy: expanding diagnosis with unsettled etiology. Curr Opin Neurol. 2025.",
+        "3Devigili G et al. Diagnostic criteria for small fibre neuropathy in clinical practice and research. Brain. 2019.",
+        "4Damci A et al. Living with small fiber neuropathy: insights from qualitative focus group interviews. J Int Med Res. 2022.",
+        "5Murin PJ et al. Uncovering Hidden Profiles: From Pain-Centric to Multi-Symptom Small Fiber Neuropathy. Eur J Neurol. 2025.",
+        "6Kool D et al. Incidence and prevalence of small fibre neuropathy in the Netherlands: a multiple system estimation study. J Neurol Neurosurg Psychiatry. 2026.",
+        "7Johnson SA et al. Small Fiber Neuropathy Incidence, Prevalence, Longitudinal Impairments, and Disability. Neurology. 2021.",
+        "8de Greef BTA et al. Associated conditions in small fiber neuropathy - a large cohort study and review of the literature. Eur J Neurol. 2018.",
+        "9Patel H et al. Vitamin B12 Deficiency: Common Questions and Answers. Am Fam Physician. 2025.",
+        "10Yuba T et al. Peripheral Neuropathy: A Phenotype-Driven Review for Diagnosis and Management. Rev Neurol. 2026.",
+        "11Riahi R et al. The Relationship Between Prediabetes and Peripheral Neuropathy-A Systematic Review and Meta-Analysis. Eur J Neurol. 2025.",
+        "12Adelmanesh F et al. Is There an Association Between Lumbosacral Radiculopathy and Painful Gluteal Trigger Points?: A Cross-sectional Study. Am J Phys Med Rehabil. 2015.",
+        "13Huang Y et al. Ultrasound-Guided Dry Needling for Trigger Point Inactivation in the Treatment of Postherpetic Neuralgia Mixed with Myofascial Pain Syndrome: A Prospective and Controlled Clinical Study. Pain Res Manag. 2022.",
+        "14Galosi E et al. A Systematic Review and Meta-Analysis of the Prevalence of Small Fibre Impairment in Patients with Fibromyalgia. Diagnostics (Basel). 2022.",
+        "15Falco P et al. Comparative Analysis of Small Nerve Fiber Density in Fibromyalgia Syndrome and Small Fiber Neuropathy. Biomedicines. 2025.",
+        "16Bay-Smidt CN et al. Structured Symptom Assessment to Identify Patients With Small Fiber or Autonomic Neuropathy in Fibromyalgia. Eur J Neurol. 2025.",
+        "17Ranathunga N et al. Small nerve fibre pathology in non-neuropathic chronic pain conditions: a systematic review and meta-analysis. Pain. 2026.",
+        "18Fortier LM et al. An Update on Posterior Tarsal Tunnel Syndrome. Orthop Rev (Pavia). 2022.",
+        "19Gornik HL et al. 2024 ACC/AHA/AACVPR/APMA/ABC/SCAI/SVM/SVN/SVS/SIR/VESS Guideline for the Management of Lower Extremity Peripheral Artery Disease: A Report of the American College of Cardiology/American Heart Association Joint Committee on Clinical Practice Guidelines. Circulation. 2024.",
+        "20Madden J et al. High risk and low prevalence diseases: Guillain-Barré syndrome. Am J Emerg Med. 2024.",
+        "21Katzberg HD et al. Diagnostic and Screening Laboratory Tests in the Assessment of Patients With Small Fiber Neuropathy: An Evidence-Based Review-Report of the American Association of Neuromuscular and Electrodiagnostic Medicine Small Fiber Neuropathy Task Force. Muscle Nerve. 2026.",
+        "22Bjørnkaer A et al. Corneal confocal microscopy in small and mixed fiber neuropathy-Comparison with skin biopsy and cold detection in a large prospective cohort. J Peripher Nerv Syst. 2023.",
+        "23Smith AG et al. Lifestyle intervention for pre-diabetic neuropathy. Diabetes Care. 2006.",
+        "24Soliman N et al. Pharmacotherapy and non-invasive neuromodulation for neuropathic pain: a systematic review and meta-analysis. Lancet Neurol. 2025.",
+        "25Chu CC et al. Reconciling Mechanistic Heterogeneity with Guideline Divergence in Neuropathic Pain Management: An Explanatory Narrative Review. J Pain Res. 2026.",
+        "26Price R et al. Oral and Topical Treatment of Painful Diabetic Polyneuropathy: Practice Guideline Update Summary: Report of the AAN Guideline Subcommittee. Neurology. 2022.",
+        "27Geerts M et al. Intravenous Immunoglobulin Therapy in Patients With Painful Idiopathic Small Fiber Neuropathy. Neurology. 2021.",
+        "28Ng QX et al. Use of Intravenous Immunoglobulin Therapy for Small Fiber Neuropathy: A Systematic Review of Current Clinical Evidence. J Peripher Nerv Syst. 2026.",
+        "29Shen MD et al. Efficacy of Exercise for Pain Management in Diabetic Peripheral Neuropathy: Network Meta-analysis. Pain Manag Nurs. 2026.",
+        "30Khan KS et al. Effects of progressive resistance training in individuals with type 2 diabetic polyneuropathy: a randomised assessor-blinded controlled trial. Diabetologia. 2022.",
+        "31Lan L et al. Acupuncture for the Management of Chronic Diabetic Peripheral Neuropathy: A Systematic Review and Meta-Analysis of Randomized Controlled Trials. Curr Pain Headache Rep. 2025.",
+        "32Bus SA et al. Guidelines on the prevention of foot ulcers in persons with diabetes (IWGDF 2023 update). Diabetes Metab Res Rev. 2024."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/small-fiber-neuropathy/"
+}

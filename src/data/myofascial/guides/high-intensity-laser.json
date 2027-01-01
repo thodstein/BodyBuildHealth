@@ -1,0 +1,524 @@
+{
+  "id": "high-intensity-laser",
+  "slug": "high-intensity-laser",
+  "title": "High-Intensity Laser Therapy (HILT)",
+  "summary": "Clinician-applied laser treatment for selected pain conditions, with the most direct myofascial evidence in the upper trapezius",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is High-Intensity Laser Therapy?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "High-intensity laser therapy (HILT) applies laser energy through the skin as a clinician-delivered pain treatment. Published protocols include 1064 nm systems and high-power devices using 810/980 nm. HILT should be distinguished from low-level laser therapy and from laser acupuncture."
+    },
+    {
+      "kind": "p",
+      "text": "For muscle pain, the most directly relevant studies involve the trapezius. Some trials report an added benefit for pain and neck-related disability when laser accompanies rehabilitation. Studies of myogenic TMD, subacromial pain and chronic low-back pain support discussion of those specific regional applications."
+    },
+    {
+      "kind": "p",
+      "text": "A useful laser treatment helps a person move or perform a limited activity more comfortably. That improvement should be measured alongside the exercise program."
+    },
+    {
+      "kind": "p",
+      "text": "Choose treatment around a defined clinical problem and an activity goal, such as turning the head or reaching. A trained clinician documents the device protocol, protects the eyes and monitors the skin while following the rehabilitation response."
+    },
+    {
+      "kind": "p",
+      "text": "Key principle: Evidence is condition-specific: direct trapezius trials and regional jaw, shoulder and back studies. These trials do not validate fixed treatment depths, special deep-muscle indications or tissue-repair claims."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedLevator ScapulaeLevator Scapulae 2 trigger points mappedSupraspinatusSupraspinatus 3 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications & Side Effects",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Reasons to Defer Treatment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "An Unassessed Mass or Skin LesionCaution Severity: 5 of 5A new mass, unexplained skin lesion or suspected malignancy in the field needs diagnosis before selecting a local pain treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy: Abdominal, Pelvic or Lumbar TreatmentCaution Severity: 5 of 5Defer treatment over these regions during pregnancy. The reviewed musculoskeletal trials do not establish fetal safety."
+    },
+    {
+      "kind": "p",
+      "text": "Unprotected Eye ExposureCaution Severity: 5 of 5Do not proceed without appropriate beam control and laser-rated eye protection. High-power laser exposure can injure the eyes, including through reflections."
+    },
+    {
+      "kind": "p",
+      "text": "Active Bleeding or an Unassessed Acute InjuryCaution Severity: 5 of 5Control bleeding and assess the injury before selecting a local pain procedure."
+    },
+    {
+      "kind": "h",
+      "text": "Checks Before Treatment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Medications and Light SensitivityCaution Severity: 3 of 5Review medications and previous reactions to light against the instructions for the actual device and wavelength."
+    },
+    {
+      "kind": "p",
+      "text": "Pigment, Tattoos and Skin ConditionCaution Severity: 3 of 5Inspect the treatment field and follow the device-specific skin precautions. Tattoos and damaged skin may need exclusion from the beam."
+    },
+    {
+      "kind": "p",
+      "text": "Reduced Sensation or Difficulty Reporting HeatCaution Severity: 3 of 5Skin sensation and the ability to report discomfort affect how the clinician can monitor treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Infection or Unexplained RednessCaution Severity: 3 of 5Identify and treat a suspected infection before applying a routine musculoskeletal laser protocol to the area."
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "High-power lasers can injure the eyes and skin. A trained operator follows the device safety protocol and responds promptly to discomfort. Small efficacy trials cannot establish a precise rate of uncommon harms."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "WarmthWarmth may be felt during exposure. Report increasing heat so the operator can check the application.",
+        "Skin RednessThe operator checks a skin reaction before continuing. Persistent or painful redness needs assessment.",
+        "Pain FlareWorsening symptoms prompt reassessment of the application and diagnosis. A flare is not evidence of a healing response.",
+        "Skin BurnsExcessive exposure can burn skin. Stop for burning discomfort; blistering or persistent skin pain requires medical review."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "10Sessions in the 2025 upper-trapezius trialForty participants received physiotherapy with or without added high-power laser. Treatment lasted two weeks; pain and neck disability improved more with laser, while side-bending did not."
+    },
+    {
+      "kind": "h",
+      "text": "Laser Delivery and Protocols",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Continuous Emission",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Wavelength:Device-specific"
+    },
+    {
+      "kind": "p",
+      "text": "Power:Report average power, in watts"
+    },
+    {
+      "kind": "p",
+      "text": "Targeting:Clinical region defined by assessment"
+    },
+    {
+      "kind": "p",
+      "text": "Application:Protocols specifying continuous emission for the assessed condition"
+    },
+    {
+      "kind": "p",
+      "text": "Pros"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Energy is emitted continuously while the beam is activated.",
+        "Power, exposure time and treated area together describe the applied dose.",
+        "Treatment selection starts with the clinical condition and the region examined.",
+        "The operator follows the device protocol for handpiece movement and skin monitoring.",
+        "The operator records the treated area and exposure time alongside power."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pulsed Emission",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Wavelength:Examples include 810/980 nm and 1064 nm"
+    },
+    {
+      "kind": "p",
+      "text": "Power:Peak and average power are different measurements"
+    },
+    {
+      "kind": "p",
+      "text": "Targeting:Upper-trapezius scanning in the 2025 trial"
+    },
+    {
+      "kind": "p",
+      "text": "Application:Protocols specifying pulse frequency, duration and duty cycle"
+    },
+    {
+      "kind": "p",
+      "text": "Pros"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Energy is delivered in pulses, with off-periods between them.",
+        "Record peak power, average power and pulse timing separately.",
+        "The 2025 upper-trapezius study reported a 15 W device, 30 kHz and a 20–50% duty cycle.",
+        "That protocol used 810/980 nm wavelengths and scanning over the upper trapezius.",
+        "The clinician matches the delivery settings to the selected device and indication."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What the Treatment Does",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The treatment delivers light with defined physical settings. Clinical assessment then tracks pain, disability and movement; the contribution of individual biological mechanisms remains uncertain."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Light DeliveryHILT applies near-infrared laser energy to a defined body region. Wavelength, tissue absorption and scattering affect light delivery. Clinical protocols describe where and how the handpiece is applied.",
+        "Thermal EffectsAbsorbed laser energy can heat skin and tissue. Exposure depends on power, pulse timing, treated area and handpiece movement. The operator monitors the skin and pauses for burning or sharply localized heat.",
+        "PhotobiomodulationPhotobiomodulation describes light-related changes in cellular activity. Its contribution to clinical HILT outcomes remains uncertain; pain relief and functional improvement are the outcomes used to judge treatment.",
+        "Pain and FunctionTrials measure pain ratings, activity limitation and movement. For an individual course, repeat the same painful movement or daily task to assess whether the added procedure is useful."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to Assess During a HILT Course",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Defined TargetName the assessed condition and painful region before selecting a laser protocol.",
+        "Documented DoseRecord the device, wavelength, power, exposure and treated area.",
+        "Activity OutcomeRepeat the same movement or task to judge whether the added treatment is useful.",
+        "Follow-UpUse pain and function over the course to guide rehabilitation and further sessions."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study Parameters and Dose Selection",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Wavelength810/980 nm in one upper-trapezius trialThe 2025 upper-trapezius study used a dual-wavelength high-power device. Other HILT trials use 1064 nm. The wavelength is recorded with the device and emission settings.",
+        "Power Output15 W device in the 2025 upper-trapezius trialThe publication also reports pulse frequency and duty cycle. Average power, peak power and treatment time should be distinguished when documenting a protocol.",
+        "Energy Density (Fluence)No universal myofascial dose establishedEnergy density is reported in joules per square centimeter. Interpret it alongside total energy, beam area, movement and the clinical condition being treated.",
+        "Total Energy per SessionTotal joules plus treated areaDocument the cumulative energy delivered and the area scanned. This allows the next session to follow a defined protocol and makes dose changes traceable.",
+        "Number of Sessions10 sessions over two weeks in one trialThe 2025 upper-trapezius study delivered five sessions weekly alongside the same physiotherapy used by controls. Pain, neck disability and side-bending were measured before and after that course.",
+        "Session DurationDepends on the verified device protocolTreatment time is recorded together with applied power, pulse settings and scanning area."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trapezius myofascial pain [1, 2]A 2015 sham-controlled study in women favored HILT plus exercise for pain and neck disability at weeks 4 and 12. A 2025 trial of 40 participants also favored laser added to physiotherapy after two weeks, without an added side-bending benefit. That newer trial had no sham or later follow-up.",
+        "Myogenic TMD [3]; online 2021, print 2022In a 76-patient sham-controlled trial, pain favored HILT at week 4 and maximum mouth opening at week 12. The trial studied myogenic TMD as a condition, without isolating the masseter or temporalis response.",
+        "Shoulder and low-back conditions [4, 5]A 63-patient subacromial-pain trial favored HILT plus exercise over sham plus exercise at weeks 3 and 12. A separate trial in 72 men with chronic low-back pain favored combined HILT and exercise. These are regional diagnosis studies, not proof of treatment for individual muscle trigger points.",
+        "Soreness after dry needling [6]; 2026In 64 participants, HILT after upper-trapezius dry needling did not improve immediate soreness, time to resolution or analgesic use compared with sham over seven days. This trial does not support adding HILT routinely for post-needling soreness."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain ReductionSome trapezius trials favor HILT added to rehabilitation",
+        "Activity LimitationNeck disability is a measured outcome in trapezius trials",
+        "Range of MotionAn additional movement benefit is not consistent across studies"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Treatment Session",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Confirm the Clinical TargetThe clinician assesses the painful region and identifies a movement or activity to follow. Trapezius myofascial pain, myogenic jaw pain and subacromial shoulder pain have different examination and rehabilitation needs.",
+        "2Inspect the Skin and Protect the EyesThe clinician checks the treatment field and equipment. Everyone within the laser hazard area uses protection matched to the actual wavelength and exposure; the beam and reflective surfaces are controlled.",
+        "3Choose a Documented ProtocolRecord the device, wavelength, emission mode, power, area, energy and planned course. Select settings for the assessed condition and the actual device.",
+        "4Apply the LaserThe trained operator positions and moves the handpiece according to the protocol. In the 2025 upper-trapezius study, the beam scanned longitudinally and across the symptomatic muscle region.",
+        "5Respond to DiscomfortReport burning, sharply localized heat or increasing pain immediately. The operator pauses and checks the skin and settings. Pain during exposure is not a targeting test.",
+        "6Recheck Movement and Continue RehabilitationRepeat the selected movement or activity and continue tolerable exercise. Use the response to guide loading and the need for further sessions."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When HILT May Be Considered",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Persistent Trapezius Myofascial PainThis is the clearest direct muscle application among the reviewed studies. Consider a course when an assessed trapezius pain pattern continues to limit neck-related activity and exercise.",
+        "Myogenic Jaw PainAn orofacial clinician may discuss HILT for persistent chewing pain or restricted opening after active and manual care. The relevant trial enrolled people with myogenic TMD.",
+        "Subacromial Shoulder PainHILT may accompany cuff and shoulder exercise after a clinical assessment. Pain during elevation and everyday shoulder function provide useful follow-up measures.",
+        "Chronic Low-Back PainA clinician may discuss regional HILT alongside exercise for continuing activity limitation. The supporting trial was small and enrolled men, so the evidence is limited.",
+        "Preference for a Treatment Without NeedlesHILT does not use a needle. A preference for this approach can help choose among options that fit the assessed condition.",
+        "A Clear Activity GoalAgree on a specific goal, such as turning the head, chewing, reaching or walking more comfortably. Reassessment determines whether the added procedure is helping the rehabilitation plan."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "10Sessions in one upper-trapezius studyThe 2025 trial tested a two-week course alongside physiotherapy, with pain and neck disability assessed before and after treatment."
+    },
+    {
+      "kind": "h",
+      "text": "HILT vs Other Treatments",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Comparison",
+        "Practical Difference",
+        "Evidence Limit"
+      ],
+      "rows": [
+        [
+          "vs Low-Level Laser (LLLT)",
+          "Higher-power delivery, with different pulse and exposure settings",
+          "Trial findings and doses must be matched to the actual laser protocol"
+        ],
+        [
+          "vs Shockwave (ESWT)",
+          "Laser uses light; shockwave uses acoustic pressure pulses",
+          "The appropriate choice depends on the diagnosis and comparative evidence"
+        ],
+        [
+          "vs Dry Needling",
+          "No needle enters the skin",
+          "Choose according to the assessed condition and treatment preference"
+        ],
+        [
+          "vs Therapeutic Ultrasound",
+          "Uses a different form of energy and a different application protocol",
+          "Active-comparator findings cannot be applied to every muscle or device"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: The directly relevant trapezius studies used HILT alongside exercise or physiotherapy. Follow one limited activity through the course and use the response to guide rehabilitation."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment and Reassessment",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "10 visitsTreatment SessionsThe 2025 upper-trapezius trial used ten visits over two weeks",
+        "ExerciseDuring the CourseContinue the agreed movement program and track one limited activity",
+        "Week 12Trial ReassessmentSeveral sham-controlled studies reassessed pain and function at week 12 to examine whether improvement persisted"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The clearest direct muscle evidence reviewed here concerns trapezius myofascial pain treated with HILT alongside exercise or physiotherapy.",
+        "HILT protocols vary in wavelength, power, pulse settings and scanned area. Record these variables together.",
+        "Pain during movement and tolerance of daily activity are practical measures of benefit.",
+        "Jaw, shoulder and low-back studies support regional, condition-specific discussion; direct muscle evidence is clearest for the trapezius.",
+        "One upper-trapezius trial used ten sessions over two weeks, with pain and function reassessed at the end of treatment.",
+        "HILT is a possible adjunct when the diagnosis, evidence and activity goal fit. Active rehabilitation remains part of the plan.",
+        "Eye protection and skin monitoring are essential. Burning or increasing pain calls for a pause and review, not a higher dose."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Both groups performed stretching and isometric exercises and improved; adding HILT gave larger short-term relief through 12 weeks without reported side effects.Randomized clinical trialSource: Dundar U, Turkmen U, Toktas H et al. · Lasers in Medical Science (2015) · 76 womenRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "How biophysical modalities modulate tissue stiffness & pain",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Energy deliveryMechanical or photonic energy reaches the taut muscle zoneAcoustic pressure waves, laser photons, or thermal gradients transfer calibrated energy into target myofascial tissue.Dosimetry—energy flux, wavelength, and session interval—directly shapes clinical response.",
+        "2Microvascular shiftLocal blood flow and metabolic clearance increaseProposed microvascular effects include improved local perfusion and reduced nociceptor irritability in sensitized muscle regions.Patients often notice reduced morning stiffness before peak pain scores drop.",
+        "3NeuromodulationPeripheral nociceptor excitability declinesBiophysical stimulation dampens C-fiber firing and raises pressure pain thresholds in sensitized trigger points.Short-term analgesia is best used as a window for active movement.",
+        "4Load consolidationPairing with progressive exercise sustains functional gainsRandomized trials consistently show stronger medium-term durability when modalities complement graded strengthening.Passive modalities rarely resolve perpetuating weakness on their own."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 7 recent full-text peer-reviewed studies (33 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care14 / 33",
+        "Similar to comparator (no clear difference)17 / 33",
+        "Favors the comparator or unclear2 / 33"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Journal of Lasers in Medical Sciences (2020)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Journal of Lasers in Medical Sciences (2020)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Compare treatmentsBrowse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "7 recent full-text studies · 33 comparisons (14 favored active care · 17 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–4 weeks · 1–3 months"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2020The Beneficial Effects of High-Intensity Laser Therapy and Co-Interventions on Musculoskeletal Pain Management: A Systematic ReviewSystematic review · Journal of Lasers in Medical Sciences",
+        "2026Effect of photobiomodulation on trapezius myofascial pain: a randomized, sham-controlled, double-blind clinical trialRandomized trial · Lasers in Medical Science",
+        "2024Comparative effectiveness of noninvasive therapeutic interventions for myofascial pain syndrome: a network meta-analysis of randomized controlled trialsMeta-analysis · International Journal of Surgery",
+        "2022Effectiveness of Photobiomodulation Therapy in the Treatment of Myofascial Pain Syndrome of the Upper Trapezius Muscle: A Systematic Review and Meta-AnalysisSystematic review · Photobiomodulation, Photomedicine, and Laser Surgery"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Observed clinical protocol ranges in our library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A field stays blank when the study does not give the value."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-dosimetry-instruments-plate.webp",
+      "alt": "Overhead precision arrangement of dry-needling filament, shockwave handpiece, laser probe, and neuromodulation disc on stone"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Parameter",
+        "Observed range",
+        "Studies"
+      ],
+      "rows": [
+        [
+          "Near-infrared wavelength",
+          "808–905 nm (808, 810, 820, 830, 904, 905 nm)",
+          "7 (17%)"
+        ],
+        [
+          "Low-level (LLLT) vs high-intensity (HILT)",
+          "Low-level (LLLT) vs high-intensity (HILT)",
+          "23 (56%)"
+        ],
+        [
+          "Fluence / total energy",
+          "3–5 J/cm² (LLLT) up to 150 J/cm² / 1,060 J (HILT)",
+          "8 (20%)"
+        ],
+        [
+          "Output power",
+          "78.5–500 mW (LLLT) · up to 25 W (HILT)",
+          "5 (12%)"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "n = 41 (33 RCT / SR / MA)Full dosimetry atlas"
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Dundar U et al. Effect of high-intensity laser therapy in the management of myofascial pain syndrome of the trapezius: a double-blind, placebo-controlled study. Lasers Med Sci. 2015.",
+        "2Rahbar S et al. The Effects of High-Power Laser Therapy on the Treatment of Patients with Myofascial Trigger Points in the Upper Trapezius Muscle: A Randomized Controlled Trial. J Lasers Med Sci. 2025.",
+        "3Ekici Ö et al. Effectiveness of high-intensity laser therapy in patients with myogenic temporomandibular joint disorder: A double-blind, placebo-controlled study. J Stomatol Oral Maxillofac Surg. 2022.",
+        "4Yılmaz M et al. The effectiveness of high-intensity laser therapy on pain, range of motion, functional capacity, quality of life, and muscle strength in subacromial impingement syndrome: a 3-month follow-up, double-blinded, randomized, placebo-controlled trial. Lasers Med Sci. 2022.",
+        "5Alayat MS et al. Long-term effect of high-intensity laser therapy in the treatment of patients with chronic low back pain: a randomized blinded placebo-controlled trial. Lasers Med Sci. 2014.",
+        "6U-Anantrakool N et al. Effectiveness of high-intensity laser therapy on post-needling soreness in the trigger point of the upper trapezius muscle: A randomized double-blinded sham-controlled trial. J Back Musculoskelet Rehabil. 2026."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/high-intensity-laser/"
+}

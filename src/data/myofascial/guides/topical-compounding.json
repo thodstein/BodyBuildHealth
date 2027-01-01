@@ -1,0 +1,355 @@
+{
+  "id": "topical-compounding",
+  "slug": "topical-compounding",
+  "title": "Topical Compounding for Myofascial Pain",
+  "summary": "Custom topical formulations — when standard commercial topicals are not enough",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Topical Compounding",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/topical-comp-overview.jpg",
+      "alt": "Topical Compounding"
+    },
+    {
+      "kind": "p",
+      "text": "Topical Compounding Overview of Bases and Active Ingredients"
+    },
+    {
+      "kind": "p",
+      "text": "Compounded topical medications are custom-made by a licensed compounding pharmacy based on a clinician’s prescription. Their main attraction is flexibility: different active ingredients and carrier bases can be selected for a specific pain pattern."
+    },
+    {
+      "kind": "p",
+      "text": "The practical rationale is simple. For focal musculoskeletal pain, a local preparation may provide useful symptom relief while reducing reliance on systemic medication. That does not mean the topical is “stronger” than oral care overall — only that it may be better matched to certain localized situations."
+    },
+    {
+      "kind": "p",
+      "text": "Different carrier bases affect texture, penetration, tolerance, and practicality. The base matters, but it does not automatically guarantee deep or superior delivery."
+    },
+    {
+      "kind": "p",
+      "text": "Compounding standards, regulation, and cost differ substantially across countries and pharmacies. That practical variation matters as much as the pharmacology itself."
+    },
+    {
+      "kind": "p",
+      "text": "Important distinction: Compounded topicals are not just “stronger over-the-counter creams.” They are customized prescriptions and should be treated with the same respect given to any other prescribed medication strategy."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Safety Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Compounded topicals are often well tolerated, but they still require medication-style thinking. Skin safety, systemic absorption, quality control, and drug interactions all matter."
+    },
+    {
+      "kind": "p",
+      "text": "Skin reaction, blistering, or marked irritationCaution Severity: 5 of 5Stop the product and reassess before reuse. A compounded topical can still cause contact dermatitis, irritant reaction, or vehicle intolerance."
+    },
+    {
+      "kind": "p",
+      "text": "Symptoms suggesting unexpected systemic absorptionCaution Severity: 5 of 5Dizziness, sedation, cognitive change, unusual taste / odor, or other systemic effects suggest the topical is not acting purely locally and needs review."
+    },
+    {
+      "kind": "p",
+      "text": "Poor-quality or unverified compounding sourceCaution Severity: 3 of 5The safety and consistency of compounded medications depend heavily on the pharmacy. Quality-control concerns should always be taken seriously."
+    },
+    {
+      "kind": "p",
+      "text": "Application over broken skin or near mucosal surfacesCaution Severity: 3 of 5This can significantly change absorption and increase risk. Intact skin and proper application boundaries matter."
+    },
+    {
+      "kind": "p",
+      "text": "Medication interaction risk not reviewedCaution Severity: 3 of 5Topical does not mean zero systemic effect. The full medication list should still be reviewed before prescribing or escalating compounded therapy."
+    },
+    {
+      "kind": "p",
+      "text": "Focal painBest use caseCompounded topicals make the most sense in focal, well-localized pain patterns where local symptom control is a realistic goal."
+    },
+    {
+      "kind": "h",
+      "text": "Key Active Ingredient Categories",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Different active ingredients are chosen for different goals: anti-inflammatory support, local analgesia, neuropathic-feature support, or local reduction of muscular irritability. The key is not using more ingredients — it is choosing ingredients that actually fit the case."
+    },
+    {
+      "kind": "h",
+      "text": "Topical NSAID Component",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Anti-inflammatory / analgesic base ingredient"
+    },
+    {
+      "kind": "p",
+      "text": "Topical NSAID-based compounding is often considered when localized musculoskeletal pain has not responded sufficiently to commercial topicals or when oral NSAIDs are poorly tolerated. In practice, these formulas are usually most relevant for focal rather than widespread pain."
+    },
+    {
+      "kind": "h",
+      "text": "Topical Muscle-Relaxant Component",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Tone-reduction support"
+    },
+    {
+      "kind": "p",
+      "text": "Some compounded topicals include a muscle-relaxant ingredient when local spasm, guarding, or trigger point irritability appears to be a major part of the presentation. Evidence is still limited and use varies significantly by clinician and region."
+    },
+    {
+      "kind": "h",
+      "text": "Topical Neuropathic-Pain Component",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Neuropathic-feature support"
+    },
+    {
+      "kind": "p",
+      "text": "Topical neuropathic-pain ingredients are sometimes considered when the pain has burning, allodynic, or hypersensitive qualities, but they are selective adjuncts rather than routine first-line options."
+    },
+    {
+      "kind": "h",
+      "text": "Topical Local Anesthetic Component",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Local analgesic support"
+    },
+    {
+      "kind": "p",
+      "text": "Local-anesthetic components are often used when short-term surface analgesia is the main goal, especially in smaller focal pain regions or before selected procedures under clinician direction."
+    },
+    {
+      "kind": "h",
+      "text": "Topical Muscle-Relaxant Add-On",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Adjunctive compounding ingredient"
+    },
+    {
+      "kind": "p",
+      "text": "Some compounding practices use a topical muscle-relaxant add-on when the main aim is to calm a small, very irritable region without relying on systemic medication. Evidence remains more pragmatic than definitive."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/apothecary.avif",
+      "alt": "An old pharmacy in Amsterdam."
+    },
+    {
+      "kind": "p",
+      "text": "An old pharmacy in Amsterdam. Medicines were prepared one by one at the counter.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Evidence & Mechanisms",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The evidence base for compounded topical analgesics is uneven. Some individual ingredients have a reasonable topical literature behind them, while custom multi-agent blends often rely more on pharmacologic logic and clinical experience than on direct high-quality trial data."
+    },
+    {
+      "kind": "p",
+      "text": "That does not make compounding useless. It means these products are selective, potentially useful, and clinician-guided."
+    },
+    {
+      "kind": "p",
+      "text": "The best compounded topical is not the most complicated one. It is the one that matches the symptom pattern, is made reliably, and fits into a larger treatment plan."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Selective UseWhat the evidence supports",
+        "Variable QualityPharmacy and formula both matter",
+        "Adjunctive ToolNot a stand-alone solution"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Evidence grading: Evidence is usually stronger for certain individual topical ingredients than for complex multi-agent compounded blends. Combination formulas are pragmatic or selective options, not definitively proven ones."
+    },
+    {
+      "kind": "h",
+      "text": "When to Consider Compounding",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Compounding is most reasonable when the pain is localized, previous simpler options have not been enough, and the patient or clinician has a clear reason to avoid or minimize systemic medication."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Failed Commercial TopicalsPrior treatment assessment — Compounding is most reasonable when standard topicals have been tried and found inadequate, not as the first automatic step.",
+        "Oral Medication IntoleranceSystemic side-effect profile — Topical compounding may be worth discussing when oral medication side effects have limited otherwise reasonable treatments, especially in focal pain states.",
+        "Focal Trigger Point PatternPain pattern characterization — Compounded topicals are usually most plausible when the pain is focal and reproducible rather than widely diffuse. They are better suited to localized application than to generalized pain syndromes.",
+        "Cost-Benefit AssessmentInsurance, regulation, and access — Compounded topicals vary widely in cost, availability, insurance coverage, and regulatory oversight. Those practical issues should be reviewed before prescribing or relying on them long term."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/camphor-tree.avif",
+      "alt": "A flowering branch of the camphor tree, with its small yellow flowers and dark fruits."
+    },
+    {
+      "kind": "p",
+      "text": "A flowering branch of the camphor tree, with its small yellow flowers and dark fruits. Camphor is distilled from the wood and has been used in liniments.Walther Müller. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The pathways below show how compounded topicals are usually approached conceptually. Exact ingredient choice, base, and instructions should remain under clinician and pharmacy control rather than being treated as generic recipes."
+    },
+    {
+      "kind": "h",
+      "text": "Simple Anti-Inflammatory / Analgesic Compound",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A clinician may choose a compounded topical centered on an anti-inflammatory or local-analgesic strategy when commercial preparations have not been adequate and the pain is truly focal."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Usually chosen for localized pain rather than widespread pain",
+        "Often intended to reduce local symptoms without relying on systemic medication",
+        "Selection of base and ingredient type varies by country and pharmacy",
+        "Best viewed as adjunctive rather than definitive treatment",
+        "Should be prescribed and reviewed by a qualified clinician"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Neuropathic-Feature Compound",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In some patients with burning, hypersensitive, or allodynic features, a compounded topical may be designed to address that component more directly. These are more selective use cases, not universal trigger-point formulas."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Most relevant when the clinician believes a local neuropathic-like component is present",
+        "Not standard treatment for ordinary trigger points",
+        "Evidence is more limited and case-selection matters greatly",
+        "Helpful response should be judged by practical symptom change, not just theory",
+        "Still usually works best inside a broader rehab plan"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Procedure-Support Topical",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Some compounded topicals are used under clinician direction to improve tolerance of examination or selected procedures. This is a specialized use case and should remain under professional supervision."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Not a self-directed substitute for procedural planning",
+        "May be considered when local discomfort is a barrier to examination or treatment",
+        "Should be matched to the procedure and the patient’s safety profile",
+        "Not all compounding pharmacies offer the same quality or consistency",
+        "Requires clear clinician oversight"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Finding a Compounding Pharmacy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "If compounding is being considered, the clinician and patient should review pharmacy standards, licensing, turnaround, cost, and formulation quality rather than assuming all compounding pharmacies are equivalent."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Look for regulated, reputable compounding services",
+        "Confirm that the pharmacy can produce the requested formulation safely and consistently",
+        "Clarify whether insurance coverage exists before relying on the treatment",
+        "Review local regulations and quality standards",
+        "Use clinician-pharmacy communication when the formula is complex"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Common Compounding Goals",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Local AnalgesiaUsed when the main aim is to reduce pain in a small, clearly localized area.",
+        "Anti-Inflammatory SupportUsed when local inflammatory or tendon-adjacent symptoms are part of the presentation.",
+        "Neuropathic-Feature SupportConsidered when burning, hypersensitivity, or allodynia are clinically important.",
+        "Adjunctive Muscle CalmingUsed when local muscle irritability is a major part of the pain pattern."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Application PrincipleThe best use of a compounded topical is usually simple and focused: a clearly defined target area, a clear reason for the formulation, and honest reassessment of whether it is helping enough to stay in the plan."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Compounded topicals may be useful when pain is focal, standard topicals have failed, and oral medication is limited by side effects or risk.",
+        "Their strongest use case is localized symptom management, not broad treatment of widespread pain.",
+        "Evidence is stronger for some individual topical ingredients than for multi-agent combination formulas.",
+        "The base, pharmacy quality, and patient selection all matter as much as the ingredient list.",
+        "Compounded topicals are best viewed as adjuncts, not substitutes for diagnosis, rehabilitation, or management of the perpetuating factors behind myofascial pain."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Analgesic Efficacy of Electroacupuncture at Trigger Points in Patients with Chronic Low Back Pain: A Randomized Controlled TrialRandomized trial · Integrative Medicine Research",
+        "2024Acupuncture therapy on myofascial pain syndrome: a systematic review and meta-analysisMeta-analysis · Frontiers in Neurology",
+        "2020Treatment of Localized and Referred Masticatory Myofascial Pain with Botulinum Toxin InjectionRandomized trial · Toxins",
+        "2015Anaesthetic injection versus ischemic compression for the pain relief of abdominal wall trigger points in women with chronic pelvic painRandomized trial · BMC Anesthesiology"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/topical-compounding/"
+}

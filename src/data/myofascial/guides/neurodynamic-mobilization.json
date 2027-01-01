@@ -1,0 +1,344 @@
+{
+  "id": "neurodynamic-mobilization",
+  "slug": "neurodynamic-mobilization",
+  "title": "Neurodynamic Mobilization",
+  "summary": "Nerve flossing, nerve glides, and neurodynamic assessment for myofascial pain presentations with possible neural involvement",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Neurodynamic Mobilization",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/neurodynamic-overview.jpg",
+      "alt": "Neurodynamic Mobilization"
+    },
+    {
+      "kind": "p",
+      "text": "Neurodynamic Mobilization Overview and Nerve Pathway Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Neurodynamic mobilization — also called nerve flossing or nerve gliding — is used to improve how neural tissue moves relative to the surrounding tissues. Unlike ordinary muscle stretching, the aim is not to lengthen the nerve aggressively, but to improve its tolerance to movement and reduce sensitivity."
+    },
+    {
+      "kind": "p",
+      "text": "In myofascial pain syndrome, trigger points and surrounding tissue tightness can contribute to local pain while also increasing stress on nearby nerves. This can create a mixed clinical picture in which the pain feels partly muscular and partly neural."
+    },
+    {
+      "kind": "p",
+      "text": "The practical difference between sliders and tensioners matters. Sliders generally move the nerve at one end while reducing load at the other, making them more tolerable for irritable cases. Tensioners increase neural load more directly and are usually reserved for later progression when symptoms are calmer."
+    },
+    {
+      "kind": "p",
+      "text": "Neurodynamic tests are most useful when they help answer a clinical question: is the pain behaving like a neural problem, a muscular problem, or both? The answer usually comes from the symptom response pattern, not from the test position alone."
+    },
+    {
+      "kind": "p",
+      "text": "Slider vs. Tensioner: In most irritable cases, start with a slider. Only progress toward stronger loading if symptoms remain stable and recovery after exercise is acceptable."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DScalenesScalenes 3 trigger points mappedPiriformisPiriformis 4 trigger points mappedBrachioradialisBrachioradialis 2 trigger points mappedSubscapularisSubscapularis 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Neurodynamic exercise is not appropriate for every pain presentation. Serious neurological signs, progressive deficits, or uncontrolled irritability require medical review rather than self-directed loading."
+    },
+    {
+      "kind": "p",
+      "text": "Signs of myelopathy (gait change, bilateral symptoms, upper motor neuron findings, or Lhermitte-type symptoms)Caution Severity: 5 of 5Neurodynamic exercise is not appropriate as self-management in this situation. Urgent neurological evaluation is required."
+    },
+    {
+      "kind": "p",
+      "text": "Acute severe radiculopathy with progressive neurological deficitCaution Severity: 5 of 5Major weakness, progressive numbness, or rapidly worsening neurological signs require medical assessment before self-directed neural loading is attempted."
+    },
+    {
+      "kind": "p",
+      "text": "Marked worsening lasting beyond the expected short post-exercise windowCaution Severity: 3 of 5This suggests the current dosage or progression is too aggressive. Reduce range, reduce frequency, or stop and reassess clinically."
+    },
+    {
+      "kind": "p",
+      "text": "Possible double crush presentationCaution Severity: 3 of 5When proximal and distal entrapment are both present, treating only one site may leave symptoms largely unchanged. Broader evaluation is usually required."
+    },
+    {
+      "kind": "p",
+      "text": "Neurodynamic Mobilization PrecautionsDo not force neurodynamic exercises into severe pain, progressive neurological deficit, or major post-exercise worsening. Reduce range, reduce frequency, or stop entirely when symptom behavior suggests the current load is too much."
+    },
+    {
+      "kind": "p",
+      "text": "MixedClinical realityMany persistent limb pain cases are mixed muscle-neural presentations rather than purely one or the other"
+    },
+    {
+      "kind": "h",
+      "text": "Key Nerve Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Peripheral nerves travel through regions full of muscles, fascia, and connective tissue. When those nearby tissues become irritable, neural movement can also become more sensitive."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Median Nerve — Upper Limb Tension Test 1Carpal tunnel and pronator-teres overlapULNT1 is commonly used to assess median nerve mechanosensitivity. Median nerve symptoms can overlap with pronator teres, flexor forearm, or carpal tunnel presentations, which is why muscle and nerve findings often need to be assessed together rather than separately.",
+        "Ulnar Nerve — Upper Limb Tension Test 4Cubital tunnel and lower-cervical overlapULNT4 is commonly used to assess ulnar nerve mechanosensitivity. Ulnar nerve symptoms can overlap with flexor forearm pain, medial elbow pain, lower-cervical referral, and thoracic outlet-type patterns.",
+        "Radial Nerve — Upper Limb Tension Test 3Radial tunnel and extensor overlapULNT3 is commonly used to assess radial nerve mechanosensitivity. Radial nerve symptoms often overlap with extensor muscle trigger points and lateral elbow pain, which is one reason resistant “tennis elbow” cases sometimes have a neural component.",
+        "Sciatic Nerve — Slump Test / SLRPiriformis and lumbar overlapThe Slump test and straight leg raise are often used when sciatic-type symptoms are present. In practice, sciatic neural sensitivity can coexist with piriformis trigger points, lumbar myofascial pain, or other local contributors rather than representing a purely discogenic pattern in every case.",
+        "Femoral Nerve — Prone Knee Bend TestIliopsoas and anterior-thigh overlapFemoral nerve mechanosensitivity can overlap with iliopsoas, quadriceps, and anterior-thigh myofascial pain patterns. Combined assessment is often necessary because symptoms in this region are rarely explained by one structure alone."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/nerves-1725.avif",
+      "alt": "The nerves of the body, from the brain to the toes."
+    },
+    {
+      "kind": "p",
+      "text": "The nerves of the body, from the brain to the toes. The engraving follows a figure by Vesalius from 1543.Jan Wandelaar, 1725. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Nerve Tension vs. Muscle Tension",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial referred pain and neural pain can both radiate away from the local source. That is why they are often confused. The key distinction is whether symptoms change in a way that strongly suggests neural loading sensitivity when remote structures such as the spine or shoulder are moved."
+    },
+    {
+      "kind": "p",
+      "text": "In practice, many chronic pain cases involve both components. That is why a patient may improve somewhat with trigger point treatment but still retain tingling, pulling, or limb symptoms until the neural component is addressed."
+    },
+    {
+      "kind": "p",
+      "text": "When a nerve stays mechanically sensitive, nearby muscles often remain guarded — and when nearby muscles stay irritable, the nerve may never fully settle."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Upper Limbmedian, radial, ulnar overlap",
+        "Lower Limbsciatic and femoral overlap",
+        "Differentiationsymptom response guides meaning"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Thoracic outlet context: Scalene and thoracic outlet presentations can sensitize the upper limb nerve pathways in more than one distribution at the same time. That is one reason upper-quarter neural symptoms can feel diffuse or inconsistent."
+    },
+    {
+      "kind": "h",
+      "text": "Neural Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Neurodynamic assessment is most useful when it includes structural differentiation and careful symptom monitoring. Reproducing symptoms alone is not enough."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "ULTT Battery (Upper Limb Tension Tests)Neurodynamic Assessment — Median, Ulnar, and Radial BiasUpper limb tension testing assesses whether arm pain, tingling, numbness, or pulling changes in a way that suggests neural mechanosensitivity. A meaningful result is not just symptom reproduction, but how the symptoms change with structural differentiation such as neck movement.",
+        "Slump TestLumbar & Sciatic Neurodynamic AssessmentThe Slump test is a common lower-limb neurodynamic assessment. It is especially useful when distal symptoms change with spinal position. The result should always be interpreted in context rather than treated as a stand-alone diagnosis.",
+        "Muscle vs. Nerve Tension DifferentiationStructural Differentiation TestA key clinical question is whether moving the spine or another remote segment changes the distal symptoms during a tension test. If it does, a neural component becomes more likely. If it does not, muscular or fascial tension may be more dominant — though mixed presentations are very common.",
+        "Neural Irritability AssessmentPre-Treatment Irritability ScreenBefore prescribing nerve glides, assess symptom irritability. High-irritability cases usually need smaller-range, lower-load slider techniques and slower progression. Less irritable cases may tolerate broader excursion or later progression toward tensioner-style work."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Neurodynamic treatment works best when guided by irritability, symptom recovery, and the broader diagnosis. The right dose is the one the system can tolerate and recover from."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/neurodynamic-treatment.jpg",
+      "alt": "Nerve Slider vs. Tensioner Technique Comparison"
+    },
+    {
+      "kind": "p",
+      "text": "Nerve Slider vs. Tensioner Technique Comparison"
+    },
+    {
+      "kind": "h",
+      "text": "Median Nerve Slider Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A median nerve slider can be useful in selected pronator-teres, carpal tunnel, and mixed neural-myofascial presentations when the goal is improving neural excursion without provoking a flare."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use a low-irritability starting range rather than maximal limb positioning",
+        "Favor slider-style movement first when symptoms are easily provoked",
+        "Monitor whether symptoms settle quickly after each set",
+        "Progress only when the test and exercise response become clearly more tolerant",
+        "Stop if distal symptoms spread or remain aggravated afterward"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Sciatic Nerve Flossing Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Sciatic nerve sliders are commonly used when lower-limb symptoms appear partly neural and are influenced by position. They are often most helpful when paired with treatment of the adjacent muscular or movement contributors."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Start with a comfortable range rather than pushing end range",
+        "Use slider-style movement before trying higher-load tensioning approaches",
+        "Reassess symptom spread, recovery time, and tolerance after each session",
+        "Combine with management of piriformis, gluteal, or lumbar contributors when relevant",
+        "Use symptom behavior to determine progression rather than a fixed timetable"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Radial Nerve Slider",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Radial nerve sliders may help in radial tunnel or extensor-overload presentations when symptoms behave like a mixed myofascial-neural problem rather than a simple local tendon issue."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use lower-load gliding early when irritability is high",
+        "Pay attention to whether forearm or hand symptoms change with shoulder or neck position",
+        "Do not treat the test position itself as an exercise target if it is clearly provocative",
+        "Use progression only when recovery after practice is acceptable",
+        "Reassess whether the pain pattern is still primarily tendon, muscle, or nerve dominant"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Integration with Trigger Point Treatment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Neurodynamic work often fits best when integrated with myofascial treatment, not when treated as a completely separate system. In many chronic cases, both tissue irritability and nerve mechanosensitivity are part of the clinical picture."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Treat clearly relevant trigger points and movement restrictions alongside neural work",
+        "Use sliders first when trigger points are still highly irritable",
+        "Avoid aggressive nerve loading into a sensitized, flared state",
+        "Progress only when both local tissue irritability and neural reactivity are improving",
+        "Use symptom response, not theory alone, to guide the sequence"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Neurodynamic Mobilization Goals",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Improve Neural ExcursionHelp the nerve move more comfortably relative to surrounding structures.",
+        "Reduce MechanosensitivityLower the sensitivity of a nerve that reacts too strongly to ordinary movement.",
+        "Support Tissue RecoveryReduce the contribution of guarding, stiffness, and local tissue restriction around the nerve path.",
+        "Integrate with Trigger Point CarePair neural work with myofascial treatment when both systems are contributing."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Neural mechanosensitivity and myofascial trigger points often coexist rather than appearing as fully separate problems.",
+        "Slider techniques are usually better tolerated early on, especially in irritable or flare-prone presentations.",
+        "Tensioner-style loading can be useful later, but only when symptom behavior clearly supports progression.",
+        "Upper limb tension tests and the Slump test are useful when interpreted through symptom behavior and structural differentiation, not as stand-alone yes/no diagnoses.",
+        "Nerve gliding is about restoring comfortable movement tolerance and neural excursion — not about stretching the nerve aggressively."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Segmental gating & descending pain inhibition pathways",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Afferent activationTargeted electrical or needle input recruits Aβ and Aδ fibersCalibrated peripheral stimulation engages large-diameter sensory fibers within the painful myotome.Comfortably strong non-painful intensity is typically required for robust gating.",
+        "2Spinal gatingDorsal horn inhibitory interneurons dampen pain transmissionSegmental inhibition reduces nociceptive gain before signals ascend to higher brain centers.Useful when muscles are too irritable for vigorous manual pressure.",
+        "3Descending controlBrainstem centers release endogenous opioids and monoaminesActivation of PAG and RVM pathways modulates widespread hyperalgesia and autonomic tone.Some responders experience short-term relief that opens a window for active rehabilitation.",
+        "4Active carryoverLower pain sensitivity enables graded movement retrainingCombining neuromodulation with exercise helps convert short-term analgesia into lasting disability reduction.Track function and tolerance over weeks rather than single-session pain alone."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Archives of Orthopaedic and Trauma Surgery (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Conservative management of piriformis syndrome: a systematic review of rehabilitation approaches and clinical outcomesSystematic review · Archives of Orthopaedic and Trauma Surgery",
+        "2023Pregabalin and gabapentin for chronic low back pain without radiculopathy: a systematic reviewSystematic review · Arquivos de Neuro-Psiquiatria",
+        "2026Comparison of Treatment Outcomes From 6 Weeks of Home-Based Kinesio Taping and Transcutaneous Electrical Nerve Stimulation Combined With Self-Applied Myofascial Stretching in Adults With Carpal Tunnel SyndromeRandomized trial · Medical Science Monitor",
+        "2025Network meta-analysis of tuina or acupuncture in combination with adjunctive therapy for cervical spondylotic radiculopathyMeta-analysis · Frontiers in Neurology"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/neurodynamic-mobilization/"
+}

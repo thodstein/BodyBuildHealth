@@ -1,0 +1,705 @@
+{
+  "id": "ergonomics",
+  "slug": "ergonomics",
+  "title": "Ergonomics & Posture Guide",
+  "summary": "The positions you hold for hours every day can either calm existing trigger points or keep reloading them.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Why Ergonomics Matters for Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Ergonomics for myofascial pain is not about achieving a textbook posture — it is about understanding how sustained positions may create or perpetuate trigger points, and making practical changes that reduce cumulative muscle overload throughout your day."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ergonomics-overview.jpg",
+      "alt": "Ergonomics Guide"
+    },
+    {
+      "kind": "p",
+      "text": "Ergonomics Guide Visual Guide"
+    },
+    {
+      "kind": "h",
+      "text": "How Posture Shifts Cervical & Shoulder Load",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Interactive Load Explorer"
+    },
+    {
+      "kind": "p",
+      "text": "NeutralLaptopPhoneDriving / Sleep"
+    },
+    {
+      "kind": "h",
+      "text": "Stacked ear-over-shoulder alignment",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Baseline gravitational demand shared evenly across deep cervical stabilizers and thoracic spine."
+    },
+    {
+      "kind": "p",
+      "text": "Keep top third of screen at eye level, forearms supported, and change posture often."
+    },
+    {
+      "kind": "p",
+      "text": "Key muscles loaded:TrapeziusSuboccipitals"
+    },
+    {
+      "kind": "h",
+      "text": "Mild forward head & elevated shoulders",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Sustained low-grade static contraction accumulates in upper trapezius and levator scapulae when forearms lack support."
+    },
+    {
+      "kind": "p",
+      "text": "Raise laptop on a stand, use an external keyboard, and drop shoulders onto forearm support."
+    },
+    {
+      "kind": "p",
+      "text": "Key muscles loaded:Upper TrapeziusLevator Scapulae"
+    },
+    {
+      "kind": "h",
+      "text": "Steep cervical flexion torque",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Increased lever arm multiplies posterior neck extensor effort and shortens anterior scalenes during prolonged scrolling."
+    },
+    {
+      "kind": "p",
+      "text": "Bring the phone closer to eye height and break prolonged sessions with thoracic extension."
+    },
+    {
+      "kind": "p",
+      "text": "Key muscles loaded:ScalenesSuboccipitals"
+    },
+    {
+      "kind": "h",
+      "text": "Asymmetric side-load & slumped lumbar support",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Unsupported steering reach or oversized side-sleep pillows hold unilateral scapular and lumbar muscles shortened for hours."
+    },
+    {
+      "kind": "p",
+      "text": "Support mid-back against seat, lower grip to 4 & 8 o’clock, and match pillow loft to shoulder width."
+    },
+    {
+      "kind": "p",
+      "text": "Key muscles loaded:Quadratus LumborumInfraspinatus"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sustained Postures Increase Local Muscle DemandHolding any position for hours — even at low force — reduces movement variability and builds local fatigue. Over time, sustained static loading can leave sensitive muscles stiffer and more irritable.",
+        "Shortened Muscles Can Become IrritableKeeping muscles continuously shortened (such as hunched shoulders during long desk sessions) limits tissue movement and often triggers localized aching and stiffness even without an acute injury.",
+        "Lengthened Muscles Under Load Can Also StruggleMuscles held lengthened while still working — like the mid-back during prolonged forward reaching — face sustained postural demand. Both shortened and lengthened muscles benefit from regular movement variation.",
+        "It Is Not About \"Perfect Posture\"Modern ergonomics has moved away from the idea that there is one perfect posture everyone should hold all day. The more useful principle is that any static posture can become irritating if maintained long enough. Variation matters more than chasing a rigid ideal. The best posture is usually your next posture.",
+        "The Movement-Break PrincipleNo position stays comfortable forever. For many people, changing position every 20-30 minutes is more realistic and more useful than trying to maintain one ideal setup for hours. Brief movement breaks help restore blood flow, reduce static loading, and interrupt the slow buildup of muscular fatigue that often feeds myofascial pain."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Key principle: The best posture is your next posture. No static position — however \"correct\" — should be maintained for very long without variation."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedLevator ScapulaeLevator Scapulae 2 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "p",
+      "text": "20 minHelpful static-posture limitFor many people, changing positions every 20-30 minutes is a practical way to reduce sustained muscle loading"
+    },
+    {
+      "kind": "h",
+      "text": "Desk & Office Setup",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Your workstation setup shapes how much sustained load your muscles carry during long work sessions. Small adjustments to your desk, chair, monitor, and peripherals can meaningfully reduce the postural stress that keeps trigger points irritated. Each recommendation below identifies the muscle groups it most often protects."
+    },
+    {
+      "kind": "p",
+      "text": "The best posture is your next posture — no position, no matter how ergonomically sound, should be maintained for too long without variation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Monitor PositionMuscles protected: Upper trapezius, levator scapulae, suboccipitals, sternocleidomastoid (SCM)Top of the screen should generally be at or slightly below eye level so the gaze can angle gently downward without sustained neck flexionDistance: approximately one arm's length away (often around 50-70 cm / 20-28 inches, depending on screen size and vision needs)Screen directly in front of you, not persistently angled to either side — even mild sustained rotation can irritate the SCM and scalenes over timeIf you wear bifocals or progressive lenses, you may need the monitor slightly lower to avoid tipping the head backwardIncrease font size or display scaling rather than leaning forward to readUse a monitor arm, riser, or books to achieve the correct height — many desk-level monitors sit too low",
+        "Chair SetupMuscles protected: Quadratus lumborum, piriformis, gluteals, erector spinaeFeet flat on the floor, or on a footrest if the desk height forces the chair too highKnees around 90 degrees, with thighs broadly supportedLumbar support that helps maintain a comfortable low-back curve — a small cushion or rolled towel can work if your chair lacks built-in supportSeat pan depth: roughly 2-3 finger widths between the front edge of the seat and the back of the kneesArmrests adjusted so the elbows can rest near desk height — too high may encourage shrugging, too low may encourage leaningA slight recline is often more comfortable than rigidly sitting at 90 degrees all day",
+        "Keyboard PositionMuscles protected: Wrist flexors/extensors, forearm muscles, upper trapezius, scalenesElbows at about 90 degrees or slightly more open — avoid reaching forward for the keyboardWrists relatively neutral: not held in sustained extension, flexion, or side-bendingKeyboard flat or with only a slight tilt if that feels better — many users do not benefit from steeply raising the back edgeShoulders relaxed rather than shrugged — if your keyboard is too high, your shoulders may elevate all day without you noticingConsider a split or ergonomic keyboard if forearm or wrist symptoms are persistentA keyboard tray can help when the desk is too high for your body proportions",
+        "Mouse UseMuscles protected: Wrist extensors, forearm muscles, infraspinatus, upper trapeziusPosition the mouse as close to the keyboard as possible to reduce shoulder reachUse your arm and shoulder, not only your wrist, to move the mouse during longer tasksMouse at the same general height as the keyboardKeep the wrist straight and avoid resting it hard on the desk edgeConsider a vertical mouse if forearm pain, pronation strain, or wrist extensor symptoms are persistentAlternate hands for simple tasks when practical, even if only occasionally",
+        "Dual Monitor SetupMuscles protected: Sternocleidomastoid (SCM), scalenes, upper trapezius, levator scapulaeIf you use one monitor primarily, center that one directly in front of you and angle the secondary monitor toward youIf you use both monitors equally, position them in a slight V-shape with the inner edges close together and centered to your midlineBoth monitors should ideally be at similar heightThe goal is to reduce prolonged neck rotation, not eliminate every small head movement",
+        "Standing DeskMuscles protected: Quadratus lumborum, gluteals, calves, plantar intrinsicsAlternate between sitting and standing rather than standing for the whole dayUse an anti-fatigue mat if prolonged standing is part of your setupMaintain the same monitor, keyboard, and mouse principles described aboveShift your weight, change stance, and use a low footrest periodicallyWear supportive footwear if you stand on a hard floor for long periodsIf the low back, hips, or calves start to fatigue, it is usually time to change position rather than push through"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Quick Desk Check Take 30 seconds right now: Are your feet supported? Knees around 90 degrees? Monitor near eye level? Shoulders relaxed? Elbows near desk height? If any of these are off, adjust them. Small changes compound over thousands of hours of work."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sitting-1741.avif",
+      "alt": "A woman reads in a chair, upright above and slumped below."
+    },
+    {
+      "kind": "p",
+      "text": "A woman reads in a chair, upright above and slumped below. It was the good and the bad way to sit in 1741; today we care more about changing position often.Nicolas Andry, 1741. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tailors.avif",
+      "alt": "Tailors sew bent over their bench."
+    },
+    {
+      "kind": "p",
+      "text": "Tailors sew bent over their bench. Work that keeps the head down is centuries old.Jost Amman. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Phone & Tablet Use",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Prolonged, motionless device use is associated with neck fatigue and discomfort in many people. Biomechanical models (such as Hansraj, 2014) show higher cervical muscle torque as the head tilts forward, though population studies (e.g., Damasceno et al., 2018; Richards et al., 2021) have not shown flexed posture alone to be a direct cause of neck pain — total static duration, muscle endurance, stress, and sleep play major roles."
+    },
+    {
+      "kind": "h",
+      "text": "Cervical Load by Forward Head Angle",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How modeled neck torque rises with tilt angle (not proven standalone causation)"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "0°BaselineHead in neutral alignment",
+        "15°IncreasedSlight downward glance",
+        "30°Further increasedTypical texting posture",
+        "45°HighLooking at phone in your lap",
+        "60°Very highDeep forward flexion"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Muscles Affected by \"Tech Neck\"",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sternocleidomastoid",
+        "Scalenes",
+        "Suboccipitals",
+        "Upper Trapezius"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "These muscle groups often bear the brunt of sustained forward-head posture and are common sites of trigger points in heavy smartphone and tablet users."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hold Your Phone HigherRaise your device closer to eye level whenever possible. Using both hands and bending the elbows to bring the phone upward is usually less stressful on the neck than dropping the head toward the device. A phone stand on a table is even better for prolonged use.",
+        "Use a Tablet StandAvoid keeping a tablet flat in your lap for long sessions. The resulting neck flexion can substantially increase cervical muscle demand. A stand that holds the screen higher is one of the simplest ways to reduce \"tech neck\" strain.",
+        "Voice-to-Text Instead of TypingProlonged thumb typing loads the forearm muscles, wrist stabilizers, and thumb musculature repetitively. Voice dictation is often a practical way to reduce hand, wrist, and forearm strain during longer messages or notes.",
+        "Set Time LimitsUse your phone’s screen-time or reminder tools to prompt breaks after 20-30 minutes of continuous use. A brief reset — look up, roll the shoulders, and gently retract the chin — is often enough to interrupt the buildup of neck and upper-quarter strain.",
+        "Alternate Hands and EarsIf you hold your phone to one ear regularly, switch sides. Sustained unilateral neck side-bending can be a strong perpetuating factor for upper trapezius and levator scapulae symptoms. Speakerphone or earbuds are often better choices."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Driving Ergonomics",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "For commuters and frequent drivers, the car is often an overlooked source of symptom perpetuation. The combination of seated posture, steering-wheel grip, pedal reach, and vehicle vibration can create a uniquely aggravating environment for multiple muscle groups."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Seat PositionMuscles affected: Hip flexors, quadratus lumborum, hamstringsAdjust the seat so you can fully depress the pedals without having to lock the leg straight. A slight bend in the knee when the pedal is fully depressed is usually more comfortable. Sitting too far back encourages reaching; sitting too close can cramp the hips and knees.",
+        "Lumbar SupportMuscles affected: Erector spinae, quadratus lumborum, multifidiMany car seats do not provide ideal lumbar support for long drives. A lumbar roll, rolled towel, or small cushion positioned at the low back can improve comfort and reduce slumping. Without support, the lower back often flattens into the seat and the paraspinals may work harder over time.",
+        "Steering Wheel: 9-and-3 Often Works BetterMuscles affected: Upper trapezius, deltoids, infraspinatusFor many drivers, the 9-and-3 hand position is more comfortable than the older 10-and-2 position because it usually reduces sustained shoulder elevation. The best position is one that allows the shoulders to stay relaxed and the elbows slightly bent.",
+        "Mirror AdjustmentMuscles affected: Sternocleidomastoid, scalenes, upper trapeziusAdjust all mirrors while sitting in your intended driving posture. If you later find yourself leaning or craning to see them, that can serve as a useful reminder that your posture has drifted.",
+        "Seat Heaters for Muscle ComfortMuscles affected: Gluteals, piriformis, erector spinae, QLIf your vehicle has heated seats, gentle warmth can improve comfort during longer drives, especially in cold weather when muscles tend to feel stiffer. Use it as a comfort tool, not as a substitute for breaks and position changes.",
+        "Stop Every 1-2 HoursMuscles affected: All postural muscles — hip flexors, QL, piriformis, upper trapeziusOn drives longer than about an hour, it often helps to stop, get out, and walk for a few minutes. Gentle hip flexor stretches, shoulder rolls, and position changes are usually more helpful than sitting continuously until symptoms escalate."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Long-drive rule: On drives longer than about one hour, it often helps to stop, get out, walk briefly, and perform a few simple resets. One long uninterrupted driving block usually loads tissues more than most people realize."
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Positions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "You spend roughly one-third of your life in your sleep position. Those hours can support recovery, or they can continue to reload irritated tissues if your sleep posture places sustained strain or compression on already sensitive muscles."
+    },
+    {
+      "kind": "h",
+      "text": "Side Sleeping (Recommended)",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Place a firm pillow between the knees to help keep the hips, pelvis, and spine aligned",
+        "Pillow height should approximately match the distance from the shoulder to the side of the head",
+        "Hug a body pillow or place a pillow in front of the chest to reduce forward shoulder rolling",
+        "Avoid an exaggerated fetal position with the knees pulled tightly to the chest if that worsens hip or low-back tightness",
+        "Alternate sides through the night if possible to reduce sustained compression on one shoulder"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Back Sleeping",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Place a thin pillow or bolster under the knees to reduce tension in the lower back and hip flexors",
+        "Use a contour pillow or a pillow that supports the cervical curve without pushing the head forward",
+        "Keep the arms at the sides or resting comfortably on the abdomen if overhead positions aggravate symptoms",
+        "If snoring or sleep apnea is an issue, consider slightly elevating the head of the bed or using a wedge rather than stacking multiple pillows",
+        "The pillow should fill the space behind the head and neck comfortably, not force the head into flexion"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Stomach Sleeping (Least Recommended)",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Stomach sleeping often forces the head into sustained cervical rotation for hours and may also increase lumbar extension",
+        "If you cannot change immediately, use a very thin pillow or no pillow under the head to reduce extra cervical extension",
+        "A thin pillow under the pelvis may help reduce lumbar extension in some people",
+        "Try transitioning gradually to a three-quarter prone or side-supported position with a body pillow",
+        "Specialty pillows may reduce rotation somewhat, but stomach sleeping is still often a poor long-term fit for neck-dominant trigger point patterns"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pillow Selection Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Side SleepersType: Firm, thicker pillowMaterial: Buckwheat hull, latex, or higher-loft memory foamUsually needs to fill the gap between the shoulder and head to keep the cervical spine relatively neutral through the night."
+    },
+    {
+      "kind": "p",
+      "text": "Back SleepersType: Medium firmness, contour shape often helpfulMaterial: Contour memory foam or latex with cervical supportShould support the cervical curve without pushing the head too far forward."
+    },
+    {
+      "kind": "p",
+      "text": "Stomach SleepersType: Very thin or flatMaterial: Down alternative or soft poly-fillA thick pillow often worsens cervical extension and rotation in an already compromised position."
+    },
+    {
+      "kind": "p",
+      "text": "Mattress Firmness for myofascial pain Medium-firm mattresses suit many people with back or myofascial pain. Replace visibly sagging mattresses, as poor support is a common, modifiable contributor to morning stiffness."
+    },
+    {
+      "kind": "h",
+      "text": "Movement Breaks",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Micro-breaks are one of the most useful daily tools against trigger point aggravation. Even 30-60 seconds of movement every 20-30 minutes can reduce the muscle overload that comes from static postures. One long stretch break rarely compensates for hours of uninterrupted immobility."
+    },
+    {
+      "kind": "h",
+      "text": "The 20-20-20 Rule (Extended for myofascial pain)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Originally designed for eye strain prevention, this rule adapts well for trigger point management:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "20minutesSet a timer for every 20 minutes of seated work",
+        "20secondsLook at something 20 feet away for 20 seconds (eyes)",
+        "20secondsStand, stretch, or change position briefly (body)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "5 Quick Desk Stretches",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Chin Tucks10 seconds × 5 repsSit tall. Gently pull your chin straight back without tipping the head up or down. Hold briefly. This helps counter forward-head posture and may activate the deep cervical flexors.Targets: Suboccipitals, deep cervical flexors, sternocleidomastoid",
+        "2Shoulder Rolls10 forward, 10 backwardSlowly roll your shoulders in full circles — up, back, down, and forward. Reverse after 10 repetitions. The backward phase helps offset the sustained rounded-shoulder position many desk workers drift into.Targets: Upper trapezius, levator scapulae, rhomboids, pectorals",
+        "3Doorway Chest Stretch30 seconds each sideStand in a doorway with your forearm on the frame at about 90 degrees. Step forward gently until you feel a stretch across the chest. Repeat at different arm heights if needed.Targets: Pectoralis major and minor, anterior deltoid, biceps",
+        "4Seated Spinal Twist20 seconds each sideSitting in your chair, cross one leg over the other. Place the opposite hand on the outside of the crossed knee. Gently rotate your torso toward the crossed knee, keeping the spine tall.Targets: Thoracic rotators, obliques, QL, erector spinae",
+        "5Wrist Circles & Extensions10 circles each direction, then 15-second holdMake slow, full circles with your wrists in both directions. Then extend one arm forward, palm up, and gently pull the fingers back with the other hand for 15 seconds. Repeat palm down.Targets: Wrist flexors, wrist extensors, forearm pronators/supinators"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Walking Meetings",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "For phone calls and one-on-one meetings, walking instead of sitting can be surprisingly helpful. Even slow walking changes joint angles, activates postural muscles dynamically, and interrupts the sustained load pattern of desk work."
+    },
+    {
+      "kind": "h",
+      "text": "Set a Timer",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Your body often adapts to sustained postures and stops warning you early. A timer helps because you cannot rely on pain alone as a good guide. Set a recurring alarm and move when it goes off."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/indian-weaver.avif",
+      "alt": "An Indian weaver sits at his loom, with the shuttle in his hand and his feet on the pedals."
+    },
+    {
+      "kind": "p",
+      "text": "An Indian weaver sits at his loom, with the shuttle in his hand and his feet on the pedals. Hands and feet keep moving while the back stays in one place.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Bag & Carrying Habits",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "How you carry things through the day is an often-overlooked contributor to trigger points. Bags, groceries, and children create asymmetric loading that can overload the upper trapezius, levator scapulae, thoracic musculature, and trunk stabilizers."
+    },
+    {
+      "kind": "h",
+      "text": "Backpack (Two Straps)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Best"
+    },
+    {
+      "kind": "p",
+      "text": "Tip: Keep the load to roughly 10-15% of body weight or less when possible. Use both hip and chest straps if available. Tighten straps so the bag sits relatively high on the back rather than sagging."
+    },
+    {
+      "kind": "p",
+      "text": "Pros"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Distributes weight more evenly across both shoulders",
+        "Keeps the load closer to the center of gravity",
+        "Usually less likely to create marked asymmetrical muscle loading"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cons"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Must actually be worn on both shoulders to provide these advantages",
+        "Heavy loads can still compress the upper trapezius bilaterally"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Crossbody Bag",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Moderate"
+    },
+    {
+      "kind": "p",
+      "text": "Tip: Alternate sides regularly. Keep the bag light. Position the strap across the trunk rather than directly on the upper trapezius whenever possible."
+    },
+    {
+      "kind": "p",
+      "text": "Pros"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Often better than a purse because the load crosses the trunk",
+        "Hands-free carrying"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cons"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Still creates asymmetrical loading",
+        "The strap may compress one upper trapezius",
+        "Some people compensate by side-bending the trunk"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Purse / Shoulder Bag",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Worst"
+    },
+    {
+      "kind": "p",
+      "text": "Tip: Switch to a backpack or crossbody bag if you carry more than a very light load. If you must use a purse, switch shoulders frequently and keep it as light as possible."
+    },
+    {
+      "kind": "p",
+      "text": "Pros"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Convenient and accessible"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cons"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Concentrates the load on one side",
+        "Often encourages unconscious shoulder elevation to stop the strap from slipping",
+        "Sustained unilateral carrying can aggravate neck and shoulder symptoms"
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Weight Limits for BackpacksA practical rule is to keep backpack load to roughly 10-15% of body weight when possible. Heavier loads increase compression through the upper trapezius and often encourage a forward lean. Use both straps, and the hip or chest straps if available. Pack heavier items closer to your back.",
+        "Grocery Carrying TechniqueDistribute weight between both hands when possible. Carry bags at your sides rather than hiking one shoulder to stop a strap from slipping. A rolling cart or backpack is often a better option for heavier loads.",
+        "Child Carrying ErgonomicsOne-hip carrying is very demanding on the QL, obliques, and contralateral hip abductors. Alternate sides frequently. Structured carriers that distribute weight through the hips are often much easier on the body than unsupported one-arm carrying."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Desk Setup ChecklistMonitor at arm's length, with top of screen near eye levelChair height so thighs are supported and feet are flat on the ground or on a footrestKeyboard and mouse at elbow height with shoulders relaxedLumbar support contacting the low back without pushing you uncomfortably forwardScreen brightness matched reasonably to room lighting to reduce squinting and leaningPhone positioned higher or use a headset rather than cradling it between ear and shoulder"
+    },
+    {
+      "kind": "p",
+      "text": "Micro-BreaksSet a recurring timer. When it goes off, stand, do a few shoulder blade squeezes, a few chin tucks, and walk a few steps. This short routine often helps more than people expect because it interrupts the static loading pattern before discomfort escalates."
+    },
+    {
+      "kind": "h",
+      "text": "Common Ergonomic Mistakes",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Good intentions with poor execution can create new problems. These are common mistakes patients make when trying to improve ergonomics — and what tends to work better instead."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "\"Sit Up Straight\" Is Too VagueThe ProblemTelling someone to \"sit up straight\" often produces an exaggerated, rigid posture that is tiring to maintain and may increase muscular effort through the erector spinae and upper trapezius. After fatigue sets in, many people collapse into an even worse posture than before.Better ApproachFocus on supported relaxation instead: use lumbar support, let the backrest help you, and keep the shoulders relaxed rather than pulled back aggressively. A supported, slightly reclined posture is often more sustainable than rigid upright sitting.",
+        "Standing Desks Used WrongThe ProblemSome people switch to a standing desk and then stand almost motionless for hours. Standing still is not automatically healthier than sitting still — it often just shifts the load to the calves, QL, hip stabilizers, and feet.Better ApproachUse a standing desk to alternate positions. Stand for a while, then sit, then move. Shift weight, use a footrest, and avoid treating standing as a static posture you must \"endure.\"",
+        "Over-Correcting PostureThe ProblemSome patients become so focused on \"perfect posture\" that they create new discomfort by over-correcting. Aggressively pulling the shoulders back, forcefully tucking the chin, or over-arching the lower back can all create unnecessary muscular strain.Better ApproachNeutral is the goal, not rigid perfection. Your spine has natural curves. Support them comfortably rather than forcing them. If holding the position feels effortful or tense, it is probably too extreme.",
+        "Expensive Chairs Without Proper AdjustmentThe ProblemA premium chair is not protective if it is set up badly. Seat height, lumbar position, armrest height, and seat depth usually matter more than brand or price alone.Better ApproachSpend time adjusting whatever chair you have: feet supported, knees near 90 degrees, lumbar support at the low back, armrests near desk height, and seat depth leaving space behind the knees. A well-adjusted basic chair often outperforms a poorly adjusted expensive one.",
+        "Not Changing Position FrequentlyThe ProblemThis is one of the most common ergonomic failures. Even a well-designed workstation will aggravate symptoms if you sit or stand in the same position for hours without interruption.Better ApproachSet a recurring timer. When it goes off, do something different for 30-60 seconds: stand, sit, stretch, walk, adjust the chair angle, or shift weight. The specific movement matters less than breaking the static pattern consistently."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Continue Learning",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Ergonomic improvements work best when combined with active self-care, targeted exercise, and optimized sleep. Explore these related guides to build a broader approach to managing myofascial pain."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care Techniques",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Learn foam rolling, self-massage, heat/cold therapy, and stretching techniques to complement your ergonomic improvements."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Structured exercise programs for strengthening the postural muscles that support more comfortable movement throughout the day."
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Optimization",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Comprehensive guide to improving sleep quality — the critical recovery period when your muscles repair from daily postural stress."
+    },
+    {
+      "kind": "h",
+      "text": "Home Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Step-by-step daily treatment protocols you can perform at home, including ergonomic adjustments integrated into your routine."
+    },
+    {
+      "kind": "h",
+      "text": "What Is Myofascial Pain Syndrome?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Understand the underlying condition and how postural factors may help create or perpetuate trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Small, Consistent Changes Win",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "You do not need to overhaul your entire life overnight. Start with the one or two changes most relevant to your trigger point pattern. If you have neck and shoulder pain, start with monitor height and phone habits. If you have low-back and hip pain, start with chair setup and driving position."
+    },
+    {
+      "kind": "p",
+      "text": "Set a recurring timer today. That single action — breaking the pattern of sustained static posture — may do more for your trigger points than buying expensive equipment."
+    },
+    {
+      "kind": "p",
+      "text": "The positions you hold for hours every day can be part of the problem or part of the solution. With the adjustments in this guide, you can shift the balance toward recovery."
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Journal of Clinical Medicine (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoSeated chair-back extension View steps & dosage",
+        "Play demoOpen book rotation View steps & dosage",
+        "Play demoCervical retractions View steps & dosage",
+        "Play demoPectoralis doorway stretch View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Efficacy of Ergonomic Interventions on Work-Related Musculoskeletal Pain: A Systematic Review and Meta-AnalysisMeta-analysis · Journal of Clinical Medicine",
+        "2024Clinical effectiveness of trigger point acupuncture on chronic neck and shoulder pain (katakori) with work productivity loss in office workers: a randomized clinical trialRandomized trial · Journal of Occupational Health",
+        "2022Effectiveness of workplace exercise interventions in the treatment of musculoskeletal disorders in office workers: a systematic reviewSystematic review · BMJ Open",
+        "2026Effectiveness of exercise interventions for chronic low back pain among office workers: a systematic review and meta-analysisSystematic review · Journal of Occupational Health"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/ergonomics/"
+}

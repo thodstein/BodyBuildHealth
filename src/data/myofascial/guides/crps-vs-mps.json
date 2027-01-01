@@ -1,0 +1,320 @@
+{
+  "id": "crps-vs-mps",
+  "slug": "crps-vs-mps",
+  "title": "CRPS vs. MPS — Critical Differential Diagnosis",
+  "summary": "Complex Regional Pain Syndrome and myofascial pain can overlap — distinguishing features, Budapest Criteria, and why the diagnosis changes management",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "CRPS — Beyond Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "CRPS and severe myofascial pain can be confused with each other because both can involve disproportionate pain, allodynia, motor inhibition, and major functional loss. That overlap matters clinically: patients with severe MPS may be mislabeled as CRPS, while patients with early CRPS may be reassured too quickly and miss the opportunity for timely specialist treatment."
+    },
+    {
+      "kind": "p",
+      "text": "The autonomic nervous system is what most clearly separates CRPS from pure MPS. In CRPS, sympathetic and regional autonomic dysfunction may contribute to skin temperature asymmetry, color change, edema, and sweating abnormalities. These findings are not just “more severe pain”; they point to a different diagnostic framework. Severe MPS can produce disabling pain and sensory amplification, but it does not usually create the full vasomotor and sudomotor picture of CRPS."
+    },
+    {
+      "kind": "p",
+      "text": "A clinically important overlap scenario is post-injury MPS that appears to coexist with or precede CRPS. Persistent pain, guarding, reduced use, stress, and delayed recovery may all contribute to a more complex pain picture in susceptible patients. In these cases, both conditions may need attention: CRPS features plus active trigger points and taut bands."
+    },
+    {
+      "kind": "p",
+      "text": "Timing still matters. Earlier CRPS recognition and treatment are generally associated with better function and less entrenched disability, although recovery remains possible beyond early phases. This makes formal attention to autonomic features one of the most important parts of the CRPS-versus-MPS differential."
+    },
+    {
+      "kind": "p",
+      "text": "The diagnostic trap to avoid: Severe MPS with central sensitization can produce striking allodynia and hyperalgesia, but sensory severity alone does not diagnose CRPS. The more useful question is whether autonomic and trophic features are also present. If they are, Budapest Criteria should be applied formally."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DScalenesScalenes 3 trigger points mappedBrachioradialisBrachioradialis 2 trigger points mappedGastrocnemiusGastrocnemius 1 trigger point mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several presentations in the CRPS/MPS differential deserve faster escalation rather than routine follow-up, because delay can worsen disability and narrow treatment options."
+    },
+    {
+      "kind": "p",
+      "text": "Red Flags — Do Not DismissTemperature asymmetry, mottled or cyanotic skin, asymmetric sweating, progressive edema, or trophic change in a painful limb should not be dismissed as “severe myofascial pain” without further review. These findings push CRPS higher on the differential and justify formal criteria-based assessment."
+    },
+    {
+      "kind": "p",
+      "text": "CRPS with rapid spread or marked escalation across a limbRed Flag Severity: 5 of 5Rapid progression, marked swelling, severe allodynia, or spreading involvement should prompt urgent specialist pain or neurology/rehabilitation review rather than routine watchful waiting."
+    },
+    {
+      "kind": "p",
+      "text": "Motor CRPS with fixed dystonia or severe contracture patternRed Flag Severity: 5 of 5This is a high-severity presentation requiring specialist management. Aggressive unsupervised physiotherapy may worsen symptoms if the approach is not carefully staged."
+    },
+    {
+      "kind": "p",
+      "text": "MPS patient developing new autonomic featuresCaution Severity: 3 of 5If a patient previously thought to have MPS develops clear temperature asymmetry, skin color change, edema, or sweating abnormality in the painful limb, early CRPS should be considered promptly."
+    },
+    {
+      "kind": "p",
+      "text": "CRPS diagnosis made without formal criteria reviewCaution Severity: 3 of 5Misclassification happens in both directions. Severe MPS with central sensitization may be mislabeled as CRPS, and subtle CRPS may be missed if clinicians do not apply the Budapest Criteria carefully."
+    },
+    {
+      "kind": "p",
+      "text": "BudapestThe diagnostic standard for CRPSThe Budapest Criteria are the accepted clinical framework for CRPS. Diagnosis should be based on explicit criteria rather than severity language alone."
+    },
+    {
+      "kind": "h",
+      "text": "Key Comparison Dimensions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Five clinical dimensions help separate CRPS from MPS and clarify when the two may be coexisting rather than mutually exclusive."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "What CRPS Type I and II AreThe foundational distinctionCRPS Type I (formerly Reflex Sympathetic Dystrophy) usually follows an injury without a clearly defined major nerve lesion. CRPS Type II (formerly Causalgia) follows a defined nerve injury. Both involve continuing pain that is disproportionate to the inciting event. The Budapest Criteria remain the standard clinical framework: continuing disproportionate pain, at least 1 symptom in 3 of 4 categories, at least 1 sign in 2 or more categories, and no better diagnosis explaining the findings. The 4 categories are sensory, vasomotor, sudomotor/edema, and motor/trophic.",
+        "Autonomic Features — The Key CRPS DifferentiatorWhat most strongly separates CRPS from pure MPSAutonomic instability strongly favors CRPS over pure MPS. Typical features include temperature asymmetry, skin color change, edema, sweating abnormalities, and trophic skin/hair/nail changes. Severe MPS can produce major pain, guarding, and even widespread sensitivity, but it does not usually produce the classic persistent vasomotor and sudomotor pattern that defines CRPS. When these features are present, CRPS should move high on the differential.",
+        "Allodynia vs. Hyperalgesia — The Sensory OverlapWhere CRPS and MPS can look similarAllodynia and hyperalgesia can occur in both CRPS and severe centrally sensitized MPS. The clinical distinction is usually one of pattern rather than one sensory finding alone: in CRPS the sensory disturbance is often limb-wide or regionally dominant and occurs alongside autonomic or trophic features; in central sensitization associated with MPS, allodynia may be regional or widespread but without the full autonomic pattern of CRPS. Cotton wool and monofilament or pressure-based sensory testing can help document the finding, but not diagnose the condition by themselves.",
+        "MPS That May Precede or Coexist with CRPSThe clinically important overlap scenarioOne important real-world scenario is persistent post-injury MPS that appears to coexist with, or possibly precede, CRPS. Ongoing pain, guarding, reduced use, sympathetic arousal, and delayed recovery may contribute to a broader CRPS picture in susceptible patients. In these cases, both conditions may be present: CRPS features plus persistent taut bands and trigger points. This combined presentation is often harder to treat than either condition alone and makes careful sequencing of treatment especially important.",
+        "Treatment Divergence — Why the Diagnosis MattersDifferent priorities, different risksCRPS management usually emphasizes early movement within tolerance, desensitization, graded motor imagery, mirror therapy, specialist pain management, and in selected cases sympathetic blocks, ketamine-based treatment, or neuromodulation. MPS management more often emphasizes trigger point treatment, movement restoration, dry needling, manual therapy, and correction of perpetuating factors. When CRPS and MPS coexist, the order and intensity of treatment matter: aggressive treatment directed at a highly allodynic CRPS limb may worsen symptoms if introduced too early."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Evidence & Epidemiology",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "CRPS is much less common than MPS, which is one reason misclassification happens so easily in general musculoskeletal practice. Upper-limb CRPS often follows wrist fracture or upper-extremity trauma, while lower-limb CRPS often follows ankle injury or surgery. MPS is far more common across pain-clinic and rehabilitation populations, so overlap in real patients is unsurprising."
+    },
+    {
+      "kind": "p",
+      "text": "The evidence base for CRPS treatment supports approaches such as graded motor imagery, desensitization-oriented rehabilitation, and in selected refractory cases neuromodulation or specialist infusion-based care. Evidence quality varies by intervention, and treatment should be individualized. Mirror therapy and graded motor imagery remain among the most accessible neuroplasticity-oriented options."
+    },
+    {
+      "kind": "p",
+      "text": "Autonomic features are not just “more pain.” They point to a different differential diagnosis and a different management pathway."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Less CommonThan MPS in routine pain practice",
+        "Often Post-InjuryEspecially after fracture, surgery, or limb trauma",
+        "Early Staging MattersBecause delayed recognition can worsen functional outcomes"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The coexistence clue: If a patient with CRPS also has more localized muscle-group pain, palpable taut bands, or partial response to trigger point treatment — especially outside the most reactive zone — concurrent MPS should be considered rather than assuming everything belongs to CRPS alone."
+    },
+    {
+      "kind": "p",
+      "text": "Early Diagnosis MattersEarlier CRPS recognition is generally associated with better outcomes. If a painful limb develops temperature asymmetry, color change, edema, or sweating abnormality after an injury, formal Budapest Criteria assessment and timely specialist referral are appropriate."
+    },
+    {
+      "kind": "h",
+      "text": "Diagnostic Tools",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These four tools help structure the CRPS/MPS differential. The Budapest Criteria are the essential starting point; the others help with severity tracking, overlap assessment, and treatment planning."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Budapest Criteria ApplicationSystematic CRPS Diagnosis Using Budapest CriteriaSystematic application begins with four questions: (1) Is there continuing pain disproportionate to the inciting event? (2) Does the patient report at least 1 symptom in 3 of the 4 Budapest categories? (3) Does the clinician observe at least 1 sign in 2 or more categories? (4) Is there any better diagnosis explaining the presentation? Temperature asymmetry, color change, edema, allodynia, trophic change, and motor dysfunction should be documented explicitly rather than described vaguely.",
+        "CRPS Functional QuestionnaireCRPS Severity Score — CSSThe CRPS Severity Score is a structured measure used to document symptom burden, signs, and functional limitation over time. It can help monitor change and communicate severity more clearly, but it does not replace formal diagnostic reasoning.",
+        "MPS Assessment Within CRPSIdentifying MPS Coexisting with CRPSIf CRPS is already suspected or established, examination for coexisting MPS must be gentle and deliberate. Palpation for taut bands, regional trigger points, and reproduction of familiar pain can still be useful, but it may be harder to interpret in a highly allodynic limb. Some clinicians begin by mapping proximal or contralateral myofascial patterns before attempting more direct examination in the affected region.",
+        "Graded Motor Imagery AssessmentLaterality Discrimination and Motor Imagery CapacityLaterality recognition and imagined movement tolerance can be assessed with tools such as Recognise™-style laterality tasks. Difficulty with laterality recognition or pain provocation during imagined movement may support a broader central pain-processing disturbance. These findings can be useful in CRPS and in severe centrally sensitized MPS, but they are not specific to either diagnosis."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Protocols",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "When CRPS and MPS coexist, treatment often needs to be staged rather than “everything at once.” CRPS stabilization, desensitization, and protected movement usually take priority before more aggressive myofascial treatment is introduced into a highly reactive region."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/crps-mps-treatment.jpg",
+      "alt": "CRPS Treatment Pathway"
+    },
+    {
+      "kind": "p",
+      "text": "CRPS Treatment Pathway Staged Intervention Protocol"
+    },
+    {
+      "kind": "h",
+      "text": "CRPS-Focused Treatment Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In suspected or early CRPS, treatment usually prioritizes pain-calming, movement preservation, desensitization, and specialist pain input when available. The aim is to prevent progressive disuse, worsening allodynia, and motor dysfunction."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Medication options may include gabapentinoids, selected centrally acting agents, and in specialist settings ketamine-based treatment",
+        "Physical rehabilitation focuses on movement within tolerance, maintaining ROM, and graded desensitization",
+        "Psychological and neuroplasticity-based approaches may include graded motor imagery and ACT-informed pain coping strategies",
+        "Sympathetic blocks may be considered in selected patients when the clinical picture supports it",
+        "Spinal cord stimulation is generally reserved for more refractory cases after less invasive strategies have been tried"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Simultaneous MPS Treatment Within CRPS",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "When MPS coexists with CRPS, the myofascial component still matters, but treatment intensity and sequencing need to respect the CRPS-related sensitivity of the region."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "If allodynia is severe, direct trigger point work in the CRPS zone may need to be delayed or modified",
+        "Remote or proximal myofascial contributors can sometimes be treated first to reduce the overall pain burden",
+        "Dry needling near but not directly into a highly reactive CRPS area may be considered only by experienced clinicians",
+        "Ultrasound guidance may improve precision when work is needed near sensitive or anatomically complex regions",
+        "Touch desensitization and graded exposure may be necessary before deeper palpation-based treatment is tolerated"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Graded Motor Imagery Programme",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Graded motor imagery is a neuroplasticity-focused rehabilitation approach often used in CRPS and sometimes in severe centrally sensitized pain presentations. It is generally introduced progressively rather than all at once."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Stage 1 may begin with laterality discrimination tasks",
+        "Stage 2 may progress to imagined movement without provoking major pain escalation",
+        "Stage 3 may include mirror-based approaches when tolerated",
+        "Home practice can be useful when the patient can engage consistently without flare escalation",
+        "Pain response to imagined movement may provide useful information about the broader sensitization profile"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interdisciplinary CRPS/MPS Programme",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "More complex combined CRPS/MPS cases often benefit from interdisciplinary care, especially when function, mood, family dynamics, or work capacity are being affected substantially."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The core team may include pain medicine, physiotherapy, occupational therapy, and psychology",
+        "Family education matters — handling of the limb and communication style can affect symptom burden",
+        "Peer support may help reduce isolation and validate the experience during long recovery periods",
+        "Monitoring can include symptom severity scores, function, ROM, and laterality discrimination performance",
+        "Expectations should be realistic: improvement may take sustained work over months rather than days or weeks"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "CRPS and MPS can coexist, but they do not mean the same thing and they should not be managed as if they were interchangeable.",
+        "Autonomic features such as temperature asymmetry, color change, edema, and sweating abnormality strongly favor CRPS over pure MPS and should trigger a formal CRPS workup.",
+        "The Budapest Criteria remain the standard diagnostic framework for CRPS and should be applied explicitly rather than relying on vague pattern recognition alone.",
+        "Early recognition matters because delayed CRPS treatment is generally associated with worse function and more difficult recovery, even if there is no single universal “cutoff” after which improvement is impossible.",
+        "Graded motor imagery can be useful in CRPS and may also benefit some patients with severe centrally sensitized MPS, but it is not by itself proof of either diagnosis."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies3 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Immunology (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Nociplastic pain: the prominent role of non-neuronal cells in central and peripheral sensitizationReview · Frontiers in Immunology",
+        "2026Sensory Blurring in Nociplastic Pain: The Role of Descending Inhibitory Dysfunction and Gut–Brain Axis Alterations in Older AdultsReview · Geriatrics",
+        "2025Descending Pain Modulation in Fibromyalgia: A Short Review of Mechanisms and BiomarkersReview · Diagnostics",
+        "2023Pain neuroscience education in patients with chronic musculoskeletal pain: an umbrella reviewSystematic review · Frontiers in Neuroscience"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/crps-vs-mps/"
+}

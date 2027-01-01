@@ -1,0 +1,691 @@
+{
+  "id": "neck-pain-patterns",
+  "slug": "neck-pain-patterns",
+  "title": "Neck Pain & Cervical Trigger Points",
+  "category": "Start Here",
+  "summary": "How cervical and periscapular trigger points can contribute to neck pain, stiffness, and headache patterns",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Myofascial Neck Pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/neck-pain-overview.jpg",
+      "alt": "Neck Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Neck Pain Anatomy and Pain Pattern Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Neck pain is one of the most common musculoskeletal complaints. While imaging often highlights discs and degeneration, many patients also have clear myofascial contributors in the cervical and periscapular muscles."
+    },
+    {
+      "kind": "p",
+      "text": "Sustained screen use and forward-head posture can increase load on the posterior cervical muscles, especially when combined with stress, poor workstation setup, and reduced movement variation through the day."
+    },
+    {
+      "kind": "p",
+      "text": "Cervical muscles are vulnerable to trigger points partly because many of them work at low levels for long periods to hold the head in position. When that load becomes constant and recovery is poor, pain and stiffness often follow."
+    },
+    {
+      "kind": "p",
+      "text": "The upper trapezius and levator scapulae are extremely common contributors to neck pain — but they are rarely the only muscles involved."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Cervical imaging findings and myofascial findings often coexist. A scan abnormality does not automatically prove the scan is the main pain generator."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedSternocleidomastoidSternocleidomastoid 3 trigger points mappedLevator ScapulaeLevator Scapulae 2 trigger points mappedSplenius CapitisSplenius Capitis 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Medical Evaluation While cervical trigger points are common, some neck-pain presentations require urgent medical assessment before any self-treatment is pursued."
+    },
+    {
+      "kind": "p",
+      "text": "Neck Pain After Significant TraumaCaution Severity: 4 of 5Significant trauma requires medical evaluation and, when appropriate, imaging before symptoms are attributed to a simple muscular cause."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive Myelopathy SignsCaution Severity: 4 of 5Hand clumsiness, gait instability, marked hyperreflexia, or progressive neurological change raise concern for cervical spinal cord involvement and require urgent medical assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Lhermitte-Type SymptomsCaution Severity: 4 of 5An electric-shock-like sensation down the spine with neck flexion requires neurological evaluation and should not be assumed to be myofascial."
+    },
+    {
+      "kind": "p",
+      "text": "Possible Cervical Artery DissectionCaution Severity: 4 of 5Sudden severe neck pain or headache with neurological symptoms, Horner syndrome, or stroke-like features requires emergency vascular evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Systemic Symptoms with Neck PainCaution Severity: 4 of 5Fever, unexplained weight loss, night sweats, or steadily worsening non-mechanical pain require further workup for infection, malignancy, or inflammatory disease."
+    },
+    {
+      "kind": "p",
+      "text": "OftenCommon patternChronic neck pain often includes a meaningful myofascial component, especially in the upper trapezius, levator scapulae, SCM, and suboccipital region"
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Key Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The cervical region contains many muscles capable of producing local pain, headache, facial referral, and arm-related symptoms. The muscles below are among the most clinically relevant in everyday neck-pain practice."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/neck-pain-anatomy.jpg",
+      "alt": "Neck Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Neck Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Upper Trapezius",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trapezius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Common Contributor"
+    },
+    {
+      "kind": "p",
+      "text": "A very common contributor to neck and shoulder pain. Trigger points in the upper trapezius may refer pain from the posterolateral neck toward the temple and sometimes behind the eye. Sustained shoulder elevation, stress, prolonged desk work, and poor arm support are common aggravating factors."
+    },
+    {
+      "kind": "h",
+      "text": "Sternocleidomastoid (SCM)",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sternocleidomastoid.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Complex Referral"
+    },
+    {
+      "kind": "p",
+      "text": "A clinically important source of referred pain that is often under-recognized. SCM trigger points may contribute to frontal headache, ear-region pain, jaw discomfort, dizziness, visual discomfort, and a sense of disequilibrium in some patients. These symptoms still require careful differential diagnosis rather than automatic attribution to the SCM."
+    },
+    {
+      "kind": "h",
+      "text": "Levator Scapulae",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/levator-scapulae.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Stiff Neck"
+    },
+    {
+      "kind": "p",
+      "text": "A classic contributor to the “slept wrong” or “stiff neck” presentation. Trigger points often create pain at the angle where the neck meets the shoulder and may restrict cervical rotation toward the affected side."
+    },
+    {
+      "kind": "h",
+      "text": "Splenius Capitis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/splenius-capitis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Vertex Headache"
+    },
+    {
+      "kind": "p",
+      "text": "May refer pain toward the top of the head or posterior skull region. It is commonly considered in patients with sustained forward-head posture, whiplash history, or persistent posterior head pain."
+    },
+    {
+      "kind": "h",
+      "text": "Splenius Cervicis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/splenius-cervicis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Eye / Head Referral"
+    },
+    {
+      "kind": "p",
+      "text": "May contribute to posterior neck pain that extends toward the head or around the eye region. It often overlaps with other posterior cervical muscle findings rather than acting in isolation."
+    },
+    {
+      "kind": "h",
+      "text": "Semispinalis Capitis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/semispinalis-capitis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Band-like Headache"
+    },
+    {
+      "kind": "p",
+      "text": "Can contribute to band-like headache patterns that wrap around the occipital and temporal regions. Because it lies deep, it is often part of persistent headache patterns that do not respond fully to superficial treatment alone."
+    },
+    {
+      "kind": "h",
+      "text": "Suboccipital Muscles",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/suboccipitals.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Skull Base"
+    },
+    {
+      "kind": "p",
+      "text": "These small deep muscles at the skull base are common contributors to occipital pain, cervicogenic headache, and upper-cervical stiffness. Their dysfunction can also overlap with dizziness or head-pressure complaints in some patients."
+    },
+    {
+      "kind": "h",
+      "text": "Anterior Scalene",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scalenes.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Chest & Arm"
+    },
+    {
+      "kind": "p",
+      "text": "May contribute to neck, chest, shoulder, and arm symptoms. In some cases, scalene dysfunction overlaps with thoracic outlet-type complaints, though symptom location alone does not prove true neurovascular compression."
+    },
+    {
+      "kind": "h",
+      "text": "Middle Scalene",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scalenes.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral Arm"
+    },
+    {
+      "kind": "p",
+      "text": "May contribute to lateral neck, shoulder, arm, and hand pain patterns. It often coexists with anterior scalene involvement in chronic upper-quarter tension and compression-type syndromes."
+    },
+    {
+      "kind": "h",
+      "text": "Posterior Scalene",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scalenes.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Interscapular"
+    },
+    {
+      "kind": "p",
+      "text": "May contribute to interscapular pain and posterior-lateral neck discomfort. It is often overlooked because the symptom location can feel distant from the muscle itself."
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cervical trigger points can create headache, jaw, ear, eye, and arm symptoms that are easy to misinterpret unless referral patterns are considered carefully."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sternocleidomastoid (SCM)Frontal or facial painDeep ear-region discomfortHead pressure or dizziness in some patientsProminent unilateral tearing, eye redness, or nasal congestion warrants evaluation for cluster or trigeminal autonomic headache rather than being attributed to the SCM",
+        "Upper TrapeziusPosterolateral neck pain ascending toward the temporal regionPain behind the ipsilateral eye in some patientsJaw-angle or temple-region referralCommon overlap with tension-type headache patterns",
+        "Levator ScapulaePain at the angle where neck meets shoulderPosterior neck discomfort along the muscle lineRestricted or painful cervical rotation toward the affected sideMay feel like the neck is “locked” or “stuck”",
+        "Suboccipital GroupDeep ache at the skull basePain diffusing forward through the headSymptoms worsened by sustained neck extensionCommon overlap with cervicogenic headache patterns"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/neck-pain-chart.jpg",
+      "alt": "Poster “NECK PAIN”: 3D figure with red areas where it hurts, and the muscles beside each place. Base of the skull: suboccipitals, semispinalis cervicis. Side of the neck: trapezius. Neck and shoulder angle: levator scapulae. Upper back: rhomboids, infraspinatus, trapezius."
+    },
+    {
+      "kind": "h",
+      "text": "Where It Hurts and Which Muscles It May Be",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Base of the skullSuboccipitals, Semispinalis cervicis",
+        "Side of the neckTrapezius",
+        "Angle of the neckLevator scapulae",
+        "Upper backRhomboids, Infraspinatus, Trapezius"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Other causes exist."
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "h",
+      "text": "Forward Head Posture & Screen Use",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Forward-head posture by itself does not explain neck pain: many people without pain hold the head the same way. What can matter is how long the head stays in one position, because the posterior cervical and shoulder girdle muscles then keep working without a break."
+    },
+    {
+      "kind": "p",
+      "text": "The practical message is simple: long uninterrupted screen exposure, poor support, and reduced movement variability often matter more than whether posture looks imperfect in a photo."
+    },
+    {
+      "kind": "p",
+      "text": "In many patients, the pain cycle involves shortened anterior structures, overloaded posterior muscles, reduced deep neck flexor control, and poor scapular support. This is why treatment usually works best when stretching, exercise, and ergonomic changes are combined."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Commonscreen-related aggravator",
+        "Load Sensitiveposterior cervical muscles",
+        "Modifiablethrough habits + rehab"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/saint-jerome.avif",
+      "alt": "Saint Jerome writes with his head bent over the desk."
+    },
+    {
+      "kind": "p",
+      "text": "Saint Jerome writes with his head bent over the desk. The bent neck is much older than the phone.Albrecht Dürer, 1514. The Met"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These self-assessments help identify likely muscular contributors. They are not substitutes for a full examination when symptoms are severe, persistent, or neurologically complicated."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Wall Posture TestStand with your back against a wall with heels slightly forward. Let your upper back rest naturally. Without forcing your head backward, notice whether the back of your head reaches the wall comfortably. A large gap may suggest forward-head posture, but posture should be interpreted as one contributor rather than a diagnosis by itself.A clear occiput-to-wall gap may suggest forward-head posture",
+        "Cervical Rotation ROMSit upright and slowly rotate your head to each side without turning your shoulders. Compare left and right. Major asymmetry or painful restriction can suggest unilateral muscular or joint contribution and is often seen with levator scapulae, SCM, or upper cervical irritability.Marked asymmetry or painful restriction is clinically relevant",
+        "Levator Scapulae PalpationPalpate the superior angle of the scapula and the tissue just above it. If pressing this area reproduces familiar neck-shoulder pain or stiffness, the levator scapulae may be contributing.Familiar pain reproduction supports levator involvement",
+        "Anterior Neck (SCM) Safety CautionAnterior neck palpation is best performed by a clinician because the carotid artery and carotid sinus lie immediately deep to the SCM. If checking the superficial SCM edge yourself, keep pressure very light, never press deeply or over a pulse, and stop immediately for lightheadedness, faintness, or visual changes.Dizziness, lightheadedness, or visual changes during neck contact require medical evaluation rather than being assumed to be myofascial",
+        "Chin Tuck TestAttempt a gentle chin tuck by drawing the head straight back without tipping the chin up or down. Difficulty, pain, or rapid fatigue may suggest poor deep neck flexor control or high irritability in the cervical region.Difficulty may indicate poor cervical motor control"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Important:If self-testing provokes major worsening, dizziness, neurological symptoms, or severe pain, stop and seek appropriate clinical evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/neck-pain-treatment.jpg",
+      "alt": "Treatment Pathways"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Pathways Mechanism Diagram"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care & Postural Correction",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Optimize monitor height, keyboard position, and arm support",
+        "Take regular screen breaks and move the neck through comfortable ranges",
+        "Use a gentle cervical stretching routine for clearly involved muscles",
+        "Adjust sleep position and pillow support if waking pain is prominent",
+        "Use heat when muscular guarding responds well to warmth",
+        "Practice brief posture resets without forcing rigid “perfect posture” all day"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger point pressure release in clearly relevant cervical and periscapular muscles",
+        "Myofascial treatment of the neck, upper thoracic, and scapular tissues",
+        "Suboccipital release in selected headache presentations",
+        "Gentle cervical and thoracic mobilization when clinically appropriate",
+        "Self-massage tools may help if used moderately and symptom-guided"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional Options",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling in selected refractory trigger point cases",
+        "Trigger point injection when clearly indicated and clinician-directed",
+        "Occipital nerve block in selected cervicogenic headache patterns",
+        "Botulinum toxin is not supported by controlled trials for routine mechanical or myofascial neck pain and is reserved for established neurological indications such as cervical dystonia",
+        "Topical agents for localized symptom relief where appropriate"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation & Exercise",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep cervical flexor training and chin-tuck progressions",
+        "Scapular stabilization, especially lower trapezius and serratus work",
+        "Thoracic mobility work where upper-quarter stiffness is contributing",
+        "Postural endurance and graded exposure to sustained positions",
+        "Aerobic exercise as part of broader pain modulation and recovery"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Daily Neck Care ChecklistUse regular posture and movement breaks during screen workPerform gentle chin tucks and comfortable neck range-of-motion drillsAddress upper trapezius and levator tension with moderate self-release if toleratedReview workstation height, arm support, and screen positionUse a pillow and sleep position that do not keep the neck twisted or unsupportedProgress strength and endurance rather than relying only on stretching"
+    },
+    {
+      "kind": "p",
+      "text": "The 30-Second Posture ResetEvery 30 to 60 minutes, gently retract the chin, relax the shoulders downward, take two or three slower breaths, and return to work in a less loaded position. Small frequent resets usually work better than waiting until the neck already feels locked up."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cervical and periscapular trigger points are very common contributors to neck pain, stiffness, and headache patterns.",
+        "Forward-head posture and sustained screen use can meaningfully increase cervical muscle load, but posture alone should not be treated as the entire diagnosis.",
+        "The SCM is especially important because it can produce symptoms that feel unrelated to the neck, including headache, ear-region pain, and dizziness-like complaints.",
+        "Simple self-assessment and palpation can help identify likely muscular contributors, but red flags still need to be screened carefully.",
+        "The most effective treatment plans usually combine symptom relief, ergonomic or behavioral change, and progressive rehabilitation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Neck Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises retrain the deep cervical flexors, restore scapular control, and lengthen the anterior chest wall — the three movement deficits most commonly driving persistent neck pain. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cervical-retractions-e07a1e0e3c30.jpg",
+      "alt": "Cervical retractions"
+    },
+    {
+      "kind": "h",
+      "text": "Cervical retractions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/deep-neck-flexor-activation-78b76bddb93a.jpg",
+      "alt": "Deep neck flexor activation"
+    },
+    {
+      "kind": "h",
+      "text": "Deep neck flexor activation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pectoralis-major-doorway-stretch-c0dc5f1a2b4c.jpg",
+      "alt": "Pectoralis major doorway stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis major doorway stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scapular-retraction-608a1249054f.jpg",
+      "alt": "Scapular retraction"
+    },
+    {
+      "kind": "h",
+      "text": "Scapular retraction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/upper-trapezius-stretch-479d1debcfb5.jpg",
+      "alt": "Upper trapezius stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Upper trapezius stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Both 50-patient rehabilitation packages treated upper trapezius, levator scapulae, and scalene trigger points; neck rotation, flexion, and extension improved similarly between groups.Assessor-blind randomized trialSource: Zaidi F, Ahmed U, Ahmad A, Shabbir M, Ahmed I · Lasers in Medical Science (2026) · 100 adultsRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 16 recent full-text peer-reviewed studies (137 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care82 / 137",
+        "Similar to comparator (no clear difference)46 / 137",
+        "Favors the comparator or unclear9 / 137"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Public Health (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Public Health (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoActive cervical rotation View steps & dosage",
+        "Play demoNeck side bend View steps & dosage",
+        "Play demoShoulder rolls View steps & dosage",
+        "Play demoBanded rows View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "16 recent full-text studies · 137 comparisons (82 favored active care · 46 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–3 months · 1–4 weeks · Immediate · 6+ months"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Effects of dry needling on recovery, neuromuscular function, and injury outcomes in sports athletes: a systematic review targeting the neck and related regionsSystematic review · Frontiers in Public Health",
+        "2025Comparative Effects of Low-Frequency High-Intensity and High-Frequency Low-Intensity TENS on Neuromuscular Activation in Myofascial Pain Syndrome: A Randomized Controlled TrialRandomized trial · International Journal of Precision Engineering and Manufacturing",
+        "2020Effectiveness of Dry Needling for Myofascial Trigger Points Associated with Neck Pain Symptoms: An Updated Systematic Review and Meta-AnalysisMeta-analysis · Journal of Clinical Medicine",
+        "2020Meta-Analysis on the Effect of Physical Therapy Methods on Myofascial Pain Syndrome: The Cases of Domestic ResearchMeta-analysis · The Journal of Korean Physical Therapy"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/neck-pain-patterns/"
+}

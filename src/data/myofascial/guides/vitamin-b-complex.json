@@ -1,0 +1,280 @@
+{
+  "id": "vitamin-b-complex",
+  "slug": "vitamin-b-complex",
+  "title": "B Vitamins for Neuropathic Pain: Evidence & Dosing",
+  "summary": "B1, B6, B12 and benfotiamine in myofascial and neuropathic pain management — mechanisms, clinical evidence, and prescribing protocols",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Why B Vitamins for Pain?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/vitamin-b-overview.jpg",
+      "alt": "B Vitamins Neuropathic Pain Neuron Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "B Vitamins Neuropathic Pain Neuron Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "B vitamins are required cofactors throughout the nervous system, supporting ATP production in neurons, myelin synthesis, neurotransmitter biosynthesis, and nerve repair. Frank deficiency in B1, B6, B9, or B12 can directly produce neurological symptoms, including peripheral neuropathy."
+    },
+    {
+      "kind": "p",
+      "text": "B-complex tablets and injections are widely used as adjuncts for radiculopathy, peripheral neuropathy, and musculoskeletal pain, especially in many European, Latin American, and Asian pain practices. The supporting evidence is real but mostly comprises small or moderate-size RCTs, and many systematic reviews flag risk of bias as a limitation."
+    },
+    {
+      "kind": "p",
+      "text": "B vitamins support the metabolic environment of nerves and are not direct analgesics. They do not block pain signals in the way an NSAID, opioid, or local anesthetic does, and the size of any pain effect is usually modest at the group level."
+    },
+    {
+      "kind": "p",
+      "text": "A practical clinical principle is to match the form to the goal: methylcobalamin is often preferred over cyanocobalamin for neuropathic pain; benfotiamine has clearer bioavailability than thiamine HCl; and B6 has a meaningful upper safety boundary because excessive long-term intake can itself cause sensory neuropathy."
+    },
+    {
+      "kind": "p",
+      "text": "Check, Don't Just Supplement B12 deficiency is meaningfully more common in older adults, long-term metformin or proton pump inhibitor users, people with prior gastric surgery, and strict plant-based eaters. In patients with worsening neuropathic symptoms in any of those groups, it is reasonable to measure B12 (and sometimes methylmalonic acid or homocysteine) before assuming the symptoms are purely from the underlying condition."
+    },
+    {
+      "kind": "h",
+      "text": "Drug Interactions & Safety",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "B vitamins are generally very safe, but these interactions and dose-related toxicities must be known by prescribers."
+    },
+    {
+      "kind": "p",
+      "text": "High-dose B6 >200mg/day for more than 6 monthsCaution Severity: 5 of 5Causes sensory peripheral neuropathy (pyridoxine toxicity); this is the most important safety concern with B vitamin supplementation. The European limit for long-term intake from all sources is much lower: 12 mg/day (EFSA, 2023)."
+    },
+    {
+      "kind": "p",
+      "text": "Levodopa interaction (B6 + Parkinson's medication)Caution Severity: 5 of 5Pyridoxine accelerates peripheral levodopa metabolism, reducing CNS bioavailability; consult neurologist before combining."
+    },
+    {
+      "kind": "p",
+      "text": "Metformin use (B12 depletion)Caution Severity: 3 of 5Long-term metformin use depletes B12; screen B12 levels and supplement in all diabetic patients on metformin."
+    },
+    {
+      "kind": "p",
+      "text": "Proton pump inhibitors (B12 absorption)Caution Severity: 3 of 5PPIs reduce intrinsic factor and B12 absorption; chronic PPI users have higher rates of B12 deficiency."
+    },
+    {
+      "kind": "p",
+      "text": "Alcohol dependence (B1 deficiency → Wernicke's encephalopathy)Caution Severity: 3 of 5Severe B1 deficiency from alcohol causes a medical emergency. Not relevant to standard supplementation, but important for practitioners managing patients with alcohol dependence."
+    },
+    {
+      "kind": "p",
+      "text": "VariesB12 deficiency is common in older, metformin-treated, and PPI-using patientsPopulation estimates of low or borderline B12 vary widely (often 5–20% in older adults, higher in long-term metformin or PPI users). Correcting a true deficiency can meaningfully improve neuropathic symptoms; in patients without deficiency, the effect of supplementation is smaller and less certain."
+    },
+    {
+      "kind": "h",
+      "text": "B Vitamin Profiles & Mechanisms",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Each B vitamin plays a distinct role in nervous system function and pain modulation. Understanding these mechanisms helps clinicians choose the right form and dose."
+    },
+    {
+      "kind": "h",
+      "text": "Vitamin B1 (Thiamine)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Essential for pyruvate dehydrogenase and ATP production in neurons. Deficiency causes peripheral neuropathy. As a cofactor in the citric acid cycle, adequate B1 maintains the energy supply to pain-conducting nerve fibers, reducing ectopic firing from damaged nerves."
+    },
+    {
+      "kind": "p",
+      "text": "Evidence Trials in diabetic neuropathy and alcoholic neuropathy suggest possible benefit, especially in B1-deficiency states. Benfotiamine (fat-soluble B1 analog) has better oral bioavailability than thiamine HCl, and small RCTs (BEDIP, BENDIP) show modest improvements in neuropathy symptom scores in diabetic polyneuropathy."
+    },
+    {
+      "kind": "h",
+      "text": "Vitamin B6 (Pyridoxine)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Required for synthesis of serotonin, dopamine, GABA, and norepinephrine — the central modulators of pain processing. B6 is also a cofactor in nerve metabolism. Paradoxically, too much B6 over a long time can itself cause peripheral sensory neuropathy; the European limit for long-term intake from all sources is 12 mg/day (EFSA, 2023)."
+    },
+    {
+      "kind": "p",
+      "text": "Evidence B6 is included at modest doses in combination B-complex formulas (e.g. with B1 and B12) for radiculopathy and musculoskeletal pain. Combination products such as Neurobion plus diclofenac have been studied as adjuncts to NSAIDs in low back pain (Mibielli 2009 and the DOLOR study), with results suggesting symptom benefit but no consistent superiority over NSAIDs alone in higher-quality trials."
+    },
+    {
+      "kind": "h",
+      "text": "Vitamin B12 (Cobalamin)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Essential for myelin synthesis and repair. Severe deficiency causes subacute combined degeneration of the spinal cord. Methylcobalamin (the active coenzyme form) is widely used in Asian pain practice and is thought to support nerve regeneration; some preclinical work links it to modulation of pain mediators, but mechanisms in humans are not fully established."
+    },
+    {
+      "kind": "p",
+      "text": "Evidence Methylcobalamin at oral doses around 1500mcg/day has been studied in diabetic neuropathy, post-herpetic neuralgia, and chronic low back pain. Trials are heterogeneous and many are at high risk of bias (Sawangjit et al. 2020 systematic review [1]), so effects on pain are plausible and modest rather than definitively established."
+    },
+    {
+      "kind": "h",
+      "text": "Benfotiamine (Fat-Soluble B1)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Lipid-soluble S-acyl derivative of thiamine with substantially higher oral bioavailability than thiamine HCl. Activates the transketolase pathway, diverting excess glucose from the polyol and hexosamine pathways — a mechanism most relevant in diabetic hyperglycemia."
+    },
+    {
+      "kind": "p",
+      "text": "Evidence Two small randomized trials in diabetic polyneuropathy — BEDIP (Haupt 2005, n=40, 3 weeks) and BENDIP (Stracke 2008, n=165, 6 weeks [2]) — reported modest improvements in neuropathy symptom scores over placebo. Effects on hard endpoints such as nerve conduction were less clear in the longer BOND trial (Fraser 2012, 12 months), so benfotiamine is a plausible adjunct rather than a proven disease-modifying therapy."
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These key clinical trials have studied B vitamins for neuropathic and musculoskeletal pain. The evidence is real but mostly modest and uneven in quality, and B vitamins are an adjunct to — not a substitute for — standard care."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Diclofenac plus B vitamins for low back pain (DOLOR / Mibielli 2009)Mibielli et al. (DOLOR study, 2009) compared diclofenac plus a B-complex (B1/B6/B12) versus diclofenac alone in acute low back pain. The combination arm reached symptom improvement endpoints earlier, and a later systematic review and meta-analysis (Calderon-Ospina et al. 2020 [3]) reported a possible analgesic advantage in acute low back pain — while noting that high-quality evidence remains limited and the finding should not be generalized to other pain types.",
+        "Mecobalamin / methylcobalamin for peripheral neuropathy (Sawangjit 2020)A systematic review and meta-analysis of 15 RCTs in peripheral neuropathy (Sawangjit et al. 2020 [1]) found methylcobalamin probably improves clinical efficacy and reduces pain scores versus comparators, but most included trials (about 73%) were judged at high risk of bias, so the size of the effect should be interpreted cautiously.",
+        "Benfotiamine in diabetic polyneuropathy (BENDIP 2008)The BENDIP trial (Stracke et al. 2008 [2]; n=165, 6 weeks) randomized patients with symmetric distal diabetic polyneuropathy to benfotiamine 600mg/day, 300mg/day, or placebo. The primary outcome — Neuropathy Symptom Score (NSS) — improved more on benfotiamine than placebo (per-protocol p=0.033; intention-to-treat p=0.055). The pilot BEDIP trial (Haupt 2005) had reported a similar direction of effect over 3 weeks.",
+        "B12 in chronic low back pain (Mauro 2000)Mauro et al. (European Review of Medical and Pharmacological Sciences 2000 [4]; n=60, mechanical low back pain) reported that intramuscular B12 reduced VAS pain versus placebo over 2 weeks. Sample sizes in this and similar studies are small, and modern RCTs specifically targeting myofascial pain syndrome with B12 injection remain limited; findings should not be generalized as established proof of effect on trigger point physiology."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Dosing Protocols",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These protocols reflect current clinical practice in international pain management settings. Always work with a prescribing physician."
+    },
+    {
+      "kind": "h",
+      "text": "Standard B-Complex Injection Protocol",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "B1 + B6 + B12 combinations: the B6 dose varies widely between products, so check it on the label",
+        "IM injection 2-3x/week for 2-3 weeks, then oral maintenance",
+        "Oral: as directed on the label. Three tablets a day with 200 mg of B6 each make 600 mg, far above the doses linked to nerve damage",
+        "Duration: acute phase 3-4 weeks, maintenance 2-3 months"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "High-Dose Methylcobalamin Protocol",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Methylcobalamin (active B12): 1500-3000mcg/day orally",
+        "Preferred for: post-herpetic neuralgia, diabetic neuropathy, MS-associated pain",
+        "Sublingual or IM for patients with absorption issues",
+        "Monitor response at 6-8 weeks; continue 3-6 months if effective"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Benfotiamine Protocol for Neuropathic Pain",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Benfotiamine: 150-300mg/day with meals",
+        "Superior to thiamine HCl for nerve tissue penetration",
+        "Particularly indicated in: diabetic neuropathy, alcoholic neuropathy, B1-deficiency states",
+        "Combine with alpha-lipoic acid for enhanced neuroprotection"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Conservative B6 Protocol (Carpal Tunnel / MPS)",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "B6 (pyridoxine): 50-100mg/day only as a short, supervised course. For long-term intake from all sources, the European limit is 12 mg/day (EFSA, 2023 [5])",
+        "Duration: maximum 3-6 months at therapeutic dose",
+        "Monitor for B6 toxicity: worsening tingling, ataxia",
+        "Combine with B12 for synergistic effect on nerve function"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Varies by ancestryMTHFR C677T carrier frequencyThe MTHFR C677T variant is more common in some populations (for example higher allele frequencies in many European and Hispanic groups, lower in many African groups). Routine \"MTHFR testing\" is not recommended for healthy adults, but methylated B-vitamin forms are a reasonable choice when supplementation is otherwise indicated."
+    },
+    {
+      "kind": "p",
+      "text": "B-Vitamin Dosing GuideA comprehensive B-complex is a reasonable foundation, with individual B vitamins added based on the clinical picture and, where relevant, laboratory testing. Methylcobalamin is often preferred over cyanocobalamin for neuropathic pain, typically dosed in the 1,000–3,000 mcg/day range orally or sublingually. Riboflavin (B2) at 400 mg/day has separate evidence for migraine prevention. For long-term use, B6 from all sources should stay within the European limit of 12 mg/day (EFSA, 2023), because of the risk of pyridoxine-induced sensory neuropathy."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "B vitamins are commonly used as adjuncts in neuropathic and musculoskeletal pain. Evidence is real but mostly modest in size and uneven in quality.",
+        "Methylcobalamin (the active coenzyme form of B12) is often preferred over cyanocobalamin for neuropathic pain, although direct head-to-head data are limited.",
+        "B6 depends on the dose: 50–100 mg/day is used only as a short, supervised course. For long-term intake from all sources the European limit is 12 mg/day (EFSA, 2023), because sustained high intake can itself cause sensory neuropathy.",
+        "Benfotiamine has higher oral bioavailability than thiamine HCl and a small but real RCT base in diabetic polyneuropathy (BEDIP, BENDIP); long-term disease-modifying effects are less clear (BOND).",
+        "B-complex products combine B1, B6, and B12 on the rationale that they work in related pathways. Combination products are useful in clinical practice, but they are not proven to outperform single-vitamin supplementation in every scenario."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Toward Validation of Clinical Measures to Discriminate Between Nociceptive, Neuropathic, and Nociplastic Pain: Cluster Analysis of a Cohort With Chronic Musculoskeletal PainClinical study · Clin J Pain",
+        "2025Comparative evaluation of the effects of diclofenac sodium and vitamin D supplementation on symptoms in individuals with myofascial pain and vitamin D deficiency: a randomized controlled clinical trialRandomized trial · BMC Oral Health",
+        "2023Myofascial Pain Syndrome: A Nociceptive Condition Comorbid with Neuropathic or Nociplastic PainClinical study · Life",
+        "2023Does opioid therapy enhance quality of life in patients suffering from chronic non-malignant pain? A systematic review and meta-analysisMeta-analysis · British Journal of Pain"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Sawangjit R et al. Efficacy and Safety of Mecobalamin on Peripheral Neuropathy: A Systematic Review and Meta-Analysis of Randomized Controlled Trials. J Altern Complement Med. 2020.",
+        "2Stracke H et al. Benfotiamine in diabetic polyneuropathy (BENDIP): results of a randomised, double blind, placebo-controlled clinical study. Exp Clin Endocrinol Diabetes. 2008.",
+        "3Calderon-Ospina CA et al. Effect of Combined Diclofenac and B Vitamins (Thiamine, Pyridoxine, and Cyanocobalamin) for Low Back Pain Management: Systematic Review and Meta-analysis. Pain Med. 2020.",
+        "4Mauro GL et al. Vitamin B12 in low back pain: a randomised, double-blind, placebo-controlled study. Eur Rev Med Pharmacol Sci. 2000.",
+        "5Turck D et al. Scientific opinion on the tolerable upper intake level for vitamin B6. EFSA J. 2023."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/vitamin-b-complex/"
+}

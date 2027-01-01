@@ -1,0 +1,508 @@
+{
+  "id": "pens",
+  "slug": "pens",
+  "title": "Percutaneous Electrical Nerve Stimulation (PENS)",
+  "summary": "A clinician-performed neuromodulation technique that combines needle placement with electrical stimulation for selected deep or refractory pain conditions",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is PENS?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pens-overview.jpg",
+      "alt": "P E N S Treatment"
+    },
+    {
+      "kind": "p",
+      "text": "P E N S Treatment Overview Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Percutaneous Electrical Nerve Stimulation (PENS) is a minimally invasive treatment that combines needling with electrical stimulation. It is used in some pain practices when a clinician wants a more direct neuromodulation effect than surface stimulation can provide."
+    },
+    {
+      "kind": "p",
+      "text": "PENS sits conceptually between TENS and more invasive implanted neuromodulation approaches. It remains an office-based clinician procedure, but it reaches deeper tissues through needle electrodes rather than surface pads."
+    },
+    {
+      "kind": "p",
+      "text": "PENS is best understood as a selective neuromodulation procedure for patients in whom deeper or more stubborn pain generators may matter."
+    },
+    {
+      "kind": "p",
+      "text": "Its main attraction is that the current is delivered closer to the target tissue than in TENS. That makes it a consideration when pain appears deeper, more persistent, or partly neural in character. It is a selective tool, not a universal upgrade over every other treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Key distinction:PENS is not simply “stronger TENS.” It is a needle-based interventional procedure and should be treated with the same procedural seriousness as other clinician-performed invasive therapies."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cardiac Pacemaker or Implanted DefibrillatorAbsolute Severity: 5 of 5Electrical stimulation in a needle-based procedure may interfere with implanted electronic devices. This is a major contraindication unless a specialist specifically clears the situation."
+    },
+    {
+      "kind": "p",
+      "text": "Anticoagulant Therapy or Bleeding DisordersRelative Severity: 3 of 5Needle placement can increase bleeding and bruising risk. Anticoagulation and coagulation disorders require procedural caution and clinical judgment."
+    },
+    {
+      "kind": "p",
+      "text": "Local Infection or Skin LesionsAbsolute Severity: 5 of 5Active infection or compromised skin at the proposed site is a contraindication to needling."
+    },
+    {
+      "kind": "p",
+      "text": "Uncontrolled EpilepsyRelative Severity: 3 of 5Electrical stimulation may be inappropriate in uncontrolled seizure disorders and requires specialist review."
+    },
+    {
+      "kind": "p",
+      "text": "PregnancyRelative Severity: 3 of 5Use in pregnancy requires cautious region-specific judgment and is not a casual default treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Metal Implants in the Treatment AreaRelative Severity: 3 of 5Metal near the treatment pathway may affect current distribution or procedural planning and requires clinical caution."
+    },
+    {
+      "kind": "p",
+      "text": "Severe Needle PhobiaRelative Severity: 3 of 5Patients with strong vasovagal reactions or severe needle fear may not tolerate PENS well."
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects & Safety Profile",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "PENS is generally considered a low-risk procedure in trained hands, but it still carries the normal risks of needling and electrical stimulation."
+    },
+    {
+      "kind": "p",
+      "text": "Needle Site SorenessCommon Severity: 3 of 5Mild post-procedural soreness at the needle sites is one of the most common short-term effects."
+    },
+    {
+      "kind": "p",
+      "text": "Minor BruisingOccasional Severity: 3 of 5Small bruises can occur, especially in patients with fragile skin or increased bleeding tendency."
+    },
+    {
+      "kind": "p",
+      "text": "Temporary Pain IncreaseOccasional Severity: 3 of 5A short treatment flare can occur after needling-based procedures. This is usually monitored through follow-up and response over the next day or two."
+    },
+    {
+      "kind": "p",
+      "text": "Vasovagal ResponseRare Severity: 1 of 5Lightheadedness or a brief vasovagal reaction can occur in needle-sensitive patients."
+    },
+    {
+      "kind": "p",
+      "text": "Muscle Twitching During TreatmentExpected in some protocols Severity: 3 of 5Depending on the treatment goal, local muscular response during stimulation may be expected rather than alarming."
+    },
+    {
+      "kind": "p",
+      "text": "Localized Skin IrritationRare Severity: 1 of 5Mild irritation can occur at the needle or connection sites, but it is usually self-limited."
+    },
+    {
+      "kind": "p",
+      "text": "Pneumothorax (Cervical, Thoracic, or Scapular Targets)Very Rare (Serious) Severity: 1 of 5Deep needle electrode placement over the chest wall, upper back, scapular area, or neck carries a rare risk of pleural puncture. New chest pain, shortness of breath, or persistent cough after treatment requires urgent emergency assessment and chest imaging."
+    },
+    {
+      "kind": "p",
+      "text": "Neurovascular Injury or Local InfectionVery Rare (Serious) Severity: 1 of 5Because PENS places needles into deeper tissues, rare complications include direct nerve irritation or injury, deeper hematoma, and localized infection. Strict aseptic technique and anatomical training are required; new weakness, persistent numbness, fever, or spreading redness warrants prompt medical review."
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "PENS is discussed through several pain-modulating mechanisms, including spinal modulation, endogenous analgesia, and local neural or myofascial effects. The overall clinical point is that it aims to change pain processing more directly than surface stimulation."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pens-mechanism.jpg",
+      "alt": "Mechanism of Action"
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism of Action Mechanism Diagram"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Direct Delivery to Deeper TissuePENS differs from surface stimulation because it uses needle electrodes to deliver current closer to the target tissue. This is one reason it is discussed for deeper or more stubborn pain patterns that are less responsive to surface methods.",
+        "Spinal Pain-Modulation EffectsLike other electro-analgesic techniques, PENS is discussed in terms of pain-gating and broader modulation of spinal pain processing. The practical point is that it may reduce how strongly pain signals are transmitted or perceived.",
+        "Endogenous Analgesic ActivationElectrical stimulation may recruit the body’s own pain-modulating systems, which is one reason patients sometimes report benefit beyond the treatment session itself. Exact neurotransmitter and receptor-level explanations are plausible models, not established fact.",
+        "Segmental and Regional NeuromodulationPENS is often used with the goal of influencing pain both locally and at the relevant spinal or peripheral nerve level. In practice, this makes it more of a neuromodulation procedure than a simple “muscle treatment.”",
+        "Potential Reduction in Local IrritabilityWhen PENS is used around painful myofascial regions, one hoped-for effect is reduced local sensitivity and improved tolerance for movement or rehabilitation afterward.",
+        "Support for Local Circulatory and Tissue EffectsAs with other needling-based treatments, PENS is sometimes discussed as helping local blood flow, tissue tolerance, and resolution of pain-maintaining irritability. These effects are possible, but they are not guaranteed.",
+        "Possible Anti-Inflammatory InfluenceNeuromodulation techniques are sometimes discussed as affecting inflammatory signaling indirectly. This is a possible contributory effect, not the primary proven mechanism.",
+        "Potential Relevance in Central SensitizationIn selected chronic pain patients, PENS may be considered when peripheral pain has become part of a broader sensitized pain state. It is one tool within a multimodal plan, not a stand-alone reversal strategy."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Selective UseBest clinical rolePENS is a specialist option for selected deeper or refractory pain patterns"
+    },
+    {
+      "kind": "h",
+      "text": "PENS vs TENS vs Electroacupuncture",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These modalities all use electrical stimulation, but they differ in invasiveness, target depth, and treatment framework."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "PENS",
+        "TENS",
+        "Electroacupuncture"
+      ],
+      "rows": [
+        [
+          "Electrode Type",
+          "Needle electrodes placed by a clinician",
+          "Surface electrodes placed on the skin",
+          "Acupuncture needles attached to electrical stimulation"
+        ],
+        [
+          "Delivery Method",
+          "Percutaneous",
+          "Transcutaneous",
+          "Percutaneous"
+        ],
+        [
+          "Target Depth",
+          "Designed for deeper targets than surface stimulation",
+          "Primarily superficial",
+          "Variable depending on point selection"
+        ],
+        [
+          "Clinical Framework",
+          "Western pain medicine and neuromodulation",
+          "Surface electroanalgesia",
+          "Traditional acupuncture plus electrical stimulation"
+        ],
+        [
+          "Invasiveness",
+          "Minimally invasive",
+          "Non-invasive",
+          "Minimally invasive"
+        ],
+        [
+          "Best Use Case",
+          "Selected deeper or refractory pain states",
+          "Home-based or simple adjunctive pain modulation",
+          "Acupuncture-based electrical treatment in appropriate settings"
+        ],
+        [
+          "Practical Limitation",
+          "Requires clinician skill and procedural setting",
+          "May not reach deeper pain generators effectively",
+          "Depends on practitioner training and treatment model"
+        ],
+        [
+          "Role in Care",
+          "Selective interventional option",
+          "Simple adjunctive self-management tool",
+          "Needle-based adjunctive treatment option"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Parameters",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "PENS settings vary by protocol, clinician, and treatment goal. Patients need the broad concept and safety framework more than exact procedural numbers."
+    },
+    {
+      "kind": "h",
+      "text": "Needle Specifications",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Needle TypeFine clinician-placed needle electrodes"
+    },
+    {
+      "kind": "p",
+      "text": "DepthDetermined by target tissue and anatomy"
+    },
+    {
+      "kind": "p",
+      "text": "NumberVaries by treatment region and protocol"
+    },
+    {
+      "kind": "p",
+      "text": "SettingProcedure-specific and clinician-directed"
+    },
+    {
+      "kind": "h",
+      "text": "Frequency Settings",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Low FrequencySometimes used for slower rhythmic stimulation strategies"
+    },
+    {
+      "kind": "p",
+      "text": "High FrequencySometimes used for stronger sensory modulation strategies"
+    },
+    {
+      "kind": "p",
+      "text": "Alternating ProtocolsSome clinicians use mixed-frequency programs"
+    },
+    {
+      "kind": "p",
+      "text": "Selection PrincipleChosen based on treatment goal, tolerance, and device protocol"
+    },
+    {
+      "kind": "h",
+      "text": "Stimulation Parameters",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "IntensityAdjusted to patient tolerance by the clinician"
+    },
+    {
+      "kind": "p",
+      "text": "WaveformDevice- and protocol-dependent"
+    },
+    {
+      "kind": "p",
+      "text": "Session StyleSensory or motor response may be used depending on the goal"
+    },
+    {
+      "kind": "p",
+      "text": "ProgressionGuided by response rather than a one-size-fits-all template"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Session LengthTypically a short clinic-based procedure"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment SeriesUsually delivered as part of a short course rather than a one-time cure"
+    },
+    {
+      "kind": "p",
+      "text": "FrequencyClinician-directed"
+    },
+    {
+      "kind": "p",
+      "text": "Follow-UpBest paired with reassessment and broader rehabilitation"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Limited / Preliminary Evidence",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Based mainly on small 1999 crossover trials in CLBP/sciatica; direct contemporary sham-controlled MPS RCTs are lacking"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ghoname et al. (1999)Small Crossover RCT (CLBP, short-term) · JAMAA small 3-week crossover study comparing PENS to TENS and exercise in chronic low back pain (not MPS specifically) reported greater short-term pain and sleep improvements with PENS, though blinding is difficult in needle crossover trials.",
+        "Ghoname et al. (1999)Small Crossover RCT (CLBP, short-term) · Anesthesia & AnalgesiaA short-term crossover trial from the same research group exploring different stimulation frequencies in chronic low back pain; direct myofascial trigger point outcomes were not tested.",
+        "Ghoname et al. (1999)Small Crossover RCT (Sciatica, short-term) · PainA small 1999 crossover study in sciatica reporting greater short-term symptom relief than TENS over 3-week periods; contemporary replication in myofascial pain is lacking.",
+        "White et al. (2001)Narrative review · Anesthesia & AnalgesiaA review of electroanalgesia in acute and chronic pain that places PENS in the broader landscape of electrical pain-modulation techniques, while noting the evidence base remains smaller than for more established conservative therapies.",
+        "Yokoyama et al. (2004)Level II · Anesthesia & AnalgesiaA randomized trial in chronic low back pain comparing repeated PENS versus TENS, suggesting PENS may produce better short-term relief but that benefit is not durable once treatment stops. Useful for setting realistic expectations about repeat treatment courses.",
+        "Systematic Reviews & Clinical GuidelinesLimited / Preliminary for MPS · Multiple SourcesDirect, contemporary sham-controlled RCT evidence for PENS in myofascial trigger point pain is lacking, and major guidelines (such as NICE and ACP) do not endorse PENS for chronic MPS. Where used, it remains a specialist adjunct alongside active rehabilitation."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Better Than Surface Stimulation in Some CasesComparative trials often favor PENS when deeper targets matter",
+        "Most Useful in Selected PatientsNot every chronic pain patient needs an interventional neuromodulation approach",
+        "Best Within Multimodal CarePENS usually works best alongside rehabilitation rather than in isolation"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Procedure Overview",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pens-procedure.jpg",
+      "alt": "Procedure Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Procedure Overview Step-by-Step Illustration"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Assessment & Target SelectionThe clinician identifies whether the pain pattern, anatomy, and prior treatment history make PENS a reasonable option. This includes confirming that the target is clinically relevant and that less invasive options have been considered appropriately.",
+        "2Preparation & PositioningThe patient is positioned comfortably, the treatment region is prepared using standard procedural precautions, and the expected sensations and post-treatment course are reviewed.",
+        "3Needle Electrode PlacementNeedle electrodes are placed by the treating clinician in positions selected for the target tissue and treatment goal. This part of the procedure requires anatomical skill and is not self-care.",
+        "4Stimulation SetupThe needles are connected to a clinical stimulator and the program is chosen based on the planned therapeutic goal and the patient’s tolerance.",
+        "5Clinician-Guided StimulationStimulation is delivered for a defined treatment period while the patient is monitored for tolerance, symptom behavior, and any adverse responses.",
+        "6Post-Treatment ReassessmentAfter the procedure, symptoms, movement, and treatment tolerance are reassessed. Follow-up planning usually includes guidance on soreness expectations, activity, and the broader rehabilitation plan."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Ideal Candidates",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TENS Non-RespondersPENS is often considered when a patient has not received enough benefit from surface electrical stimulation and the clinician believes a deeper route may matter.",
+        "Deep Myofascial Trigger PointsIt may be more relevant when the suspected pain generator is deep or difficult to influence with superficial approaches alone.",
+        "Chronic Low Back Pain with a Myofascial ComponentThis remains one of the better-supported use cases in the literature, especially when conventional conservative treatment has not been sufficient.",
+        "Sciatica or Mixed Neural-Myofascial PresentationsPENS may be considered when pain appears to involve both nerve sensitivity and surrounding myofascial contributors.",
+        "Chronic Cervicobrachial or Upper-Quarter PainSelected neck and upper-quarter pain presentations may be candidates when deeper structures and neural components seem clinically relevant.",
+        "Patients Comfortable with Needling-Based CarePatients who tolerate needle-based procedures reasonably well are better candidates than those with strong vasovagal responses or severe needle fear."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How PENS May Help",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deeper Tissue AccessNeedle electrodes allow stimulation closer to the intended tissue than surface pads can provide.",
+        "Pain ModulationThe procedure aims to change how pain is transmitted and processed rather than only covering symptoms temporarily.",
+        "Neural & Myofascial OverlapPENS may be relevant when neural sensitivity and myofascial pain coexist.",
+        "Adjunctive RoleIt is usually one part of a larger plan rather than a complete stand-alone treatment."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "VariableExpected responseSome patients respond very well, some modestly, and some not at all — which is why good candidate selection matters more than hype."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "PENS is a clinician-performed procedure that combines needle placement with electrical stimulation to reach deeper pain targets than surface stimulation can.",
+        "Its strongest practical role is in selected chronic or refractory pain cases rather than routine first-line care.",
+        "PENS is usually considered when deeper tissues, neural involvement, or failure of simpler approaches make a more direct neuromodulation strategy worth considering.",
+        "It is an interventional option, not a home treatment, and it should be performed only by appropriately trained clinicians.",
+        "Best results usually come when PENS is integrated into a broader plan that also includes rehabilitation, movement, and management of the factors keeping the pain active."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Segmental gating & descending pain inhibition pathways",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Afferent activationTargeted electrical or needle input recruits Aβ and Aδ fibersCalibrated peripheral stimulation engages large-diameter sensory fibers within the painful myotome.Comfortably strong non-painful intensity is typically required for robust gating.",
+        "2Spinal gatingDorsal horn inhibitory interneurons dampen pain transmissionSegmental inhibition reduces nociceptive gain before signals ascend to higher brain centers.Useful when muscles are too irritable for vigorous manual pressure.",
+        "3Descending controlBrainstem centers release endogenous opioids and monoaminesActivation of PAG and RVM pathways modulates widespread hyperalgesia and autonomic tone.Some responders experience short-term relief that opens a window for active rehabilitation.",
+        "4Active carryoverLower pain sensitivity enables graded movement retrainingCombining neuromodulation with exercise helps convert short-term analgesia into lasting disability reduction.Track function and tolerance over weeks rather than single-session pain alone."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials3 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Chiropractic & Manual Therapies (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBird-dog View steps & dosage",
+        "Play demoCervical retractions View steps & dosage",
+        "Play demoBand external rotation View steps & dosage",
+        "Play demoGlute bridge View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025A comparative study of sonographic and clinical parameters in patient with upper trapezius muscle trigger point following dry needling and intramuscular electrical stimulation: a randomized control trialRandomized trial · Chiropractic & Manual Therapies",
+        "2024Effects of adding electro-massage to manual therapy for the treatment of individuals with myofascial temporomandibular pain: a randomized controlled trialRandomized trial · Journal of Applied Oral Science",
+        "2026Effectiveness of Percutaneous Needle Electrolysis (PNE) and Intramuscular Electrical Stimulation (IMES) in the Management of Myofascial Pain Syndrome and Tendinopathies: A Systematic ReviewSystematic review · Journal of Clinical Medicine",
+        "2025Neuro desensitization of trigger points using interferential current with different amplitude modulated frequencies: A randomized controlled trialRandomized trial · Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/pens/"
+}

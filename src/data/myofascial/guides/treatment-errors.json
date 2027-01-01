@@ -1,0 +1,133 @@
+{
+  "id": "treatment-errors",
+  "slug": "treatment-errors",
+  "title": "Treatment Errors",
+  "summary": "The most common mistakes in managing myofascial pain — what to avoid, why each delays recovery, and evidence-based alternatives.",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-stick-desktop-720-c8ec69aa68f6.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Errors",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "The most common mistakes in managing myofascial pain — what to avoid and why they delay recovery."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin PaiMD, PhD · Physical Medicine & Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "ORCID 0000-0001-8821-7711Updated Nov 28, 2026Editorial standards"
+    },
+    {
+      "kind": "h",
+      "text": "Most Common Treatment Errors",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Consequence",
+        "Better Approach"
+      ],
+      "rows": [
+        [
+          "Treating only where it hurts without thinking about referred pain or movement patterns",
+          "Assess the full pain pattern and consider whether the source may be nearby or elsewhere rather than only treating the painful spot"
+        ],
+        [
+          "Using excessive pressure during self-treatment",
+          "Use moderate pressure that feels tolerable and sustainable — more force is often not better"
+        ],
+        [
+          "Stopping after temporary relief without rebuilding movement or addressing perpetuating factors",
+          "Follow symptom relief with gentle mobility, exercise, and changes to the habits that keep the pain recurring"
+        ]
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Treating Only the Pain LocationImpact · HighPatients and providers sometimes focus only on the place where pain is felt, even when the source may be a nearby or referred muscular pattern.Consequence Partial relief, inconsistent relief, or confusion about why the pain keeps coming backBetter Approach Consider referred pain patterns and broader movement or posture contributors rather than assuming the pain site is always the primary source",
+        "Relying Only on MedicationsImpact · HighMedication can help reduce symptoms, but using it as the only strategy often leaves the underlying contributors unchanged.Consequence Short-term symptom relief without enough long-term improvement in movement, function, or recurrence riskBetter Approach Use medication, when appropriate, as one part of a broader plan that may also include exercise, trigger point work, rehabilitation, and lifestyle changes",
+        "Stopping Too SoonImpact · MediumMany people stop treatment as soon as pain is somewhat better, even though the system is still vulnerable to flare-ups or recurrence.Consequence Symptoms return quickly when old workloads or habits resumeBetter Approach Continue long enough to restore better tolerance, movement quality, and maintenance habits — not just short-term symptom reduction",
+        "Over-Treating With Aggressive PressureImpact · MediumIt is common to assume that more pressure means better release, but excessive force often increases guarding or soreness instead.Consequence Bruising, irritation, increased soreness, or a feeling that treatment is making things worseBetter Approach Use moderate, sustained pressure and stop short of sharp or clearly threatening pain",
+        "Ignoring Postural and Ergonomic FactorsImpact · HighTreatment is often less effective when the same daily loading pattern continues unchanged.Consequence Symptoms keep being re-provoked by work setup, sleep position, repetitive tasks, or movement habitsBetter Approach Review workstation setup, sleep position, repetitive demands, and daily movement patterns alongside treatment",
+        "Neglecting Stress and RecoveryImpact · MediumStress, poor sleep, and all-day muscular bracing can significantly amplify myofascial pain, but they are often treated like side issues rather than part of the main problem.Consequence Persistent symptoms despite otherwise reasonable physical treatmentBetter Approach Include sleep, stress regulation, pacing, and recovery quality in the treatment plan rather than treating them as optional extras"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Self-Treatment Mistakes",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Using Improper ToolsStarting with very hard or very aggressive tools can make self-treatment more irritating than helpful.Better Approach Start with softer or more forgiving tools and increase intensity only if the tissue tolerates it well",
+        "Rolling Directly on Joints or the SpinePressure applied directly to bony structures is usually less helpful and often less comfortable than pressure applied to the actual muscle or soft tissue.Better Approach Aim for the muscle belly or the irritated soft-tissue region rather than the bone, joint line, or spinous processes",
+        "Holding Your Breath During TreatmentWhen patients tense and hold their breath, the tissue often becomes more guarded rather than more willing to release.Better Approach Keep the breath slow and steady so the body stays as relaxed as possible during treatment",
+        "Treating Through Sharp or Severe PainA treatment sensation can be strong without being useful. Sharp or escalating pain is usually a sign to back off rather than push harder.Better Approach Use a level of pressure that feels tolerable and productive rather than punishing",
+        "Inconsistent Treatment ScheduleDoing a lot one day and nothing for the next week is often less effective than a simpler, regular routine.Better Approach Use shorter, more consistent sessions that fit real life and can be repeated",
+        "Not Warming Up FirstVery cold, guarded tissue often responds poorly to treatment delivered abruptly.Better Approach Use gentle movement or heat first if that reliably improves tolerance"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Professional Treatment Issues",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Inadequate TrainingNot every provider has specific experience in trigger point assessment, referred pain, or myofascial reasoning.What to Look For A clinician who can explain the pattern clearly, examine the relevant muscles, and connect treatment to the bigger movement / posture picture",
+        "Rushing the AssessmentA very brief or overly local assessment may miss relevant contributors such as posture, sleep, stress, referred pain, or adjacent muscles.What to Look For A structured evaluation of pain behavior, movement, likely pain sources, and perpetuating factors",
+        "One-Size-Fits-All ApproachUsing the same protocol for every patient often misses what makes one case different from another.What to Look For A treatment plan that reflects your pain distribution, irritability, history, and recovery pattern",
+        "Focusing Only on SymptomsA treatment that only chases the pain flare but never addresses the behavior, load, posture, or sleep pattern behind it often stalls out.What to Look For A clinician who can explain not just what hurts, but why it may keep recurring",
+        "Over-Reliance on a Single ModalityMassage-only, injection-only, or exercise-only treatment may help some patients, but many do best with a broader, staged approach.What to Look For A multimodal plan where different tools support one another rather than compete"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Recovery Phase Mistakes",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Immediately After TreatmentCommon MistakesReturning to heavy or repetitive loading too quicklyIgnoring hydration, sleep, or recovery after a strong sessionAssuming soreness automatically means the treatment was “working” wellCorrect Approach Use a short recovery window, hydrate, move gently, and judge the session by how you function afterward — not just how intense it felt",
+        "During RecoveryCommon MistakesSwitching to complete rest for too longSkipping the home program entirelyReturning to the same aggravating pattern immediatelyCorrect Approach Use graded return to activity, consistent home exercises, and correction of the pattern that likely triggered the flare",
+        "Long-Term MaintenanceCommon MistakesDropping all preventive habits as soon as pain improvesIgnoring early warning signs until a flare is severeTreating stress, sleep, and pacing as unrelated to the painCorrect Approach Keep a simple maintenance routine, respond early to recurrence signals, and continue working on recovery factors over time"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Keys to Successful Treatment",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Patience and ConsistencyPersistent pain patterns usually develop over time. Improvement often depends more on consistency than on intensity.",
+        "Multi-Modal ThinkingMany patients do best when treatment includes local work, exercise, recovery support, and lifestyle or ergonomic change together.",
+        "Address Root ContributorsSymptoms are easier to keep from returning when the things driving them are identified and reduced.",
+        "Build Self-EfficacyLearning what helps, what flares the pain, and how to respond early gives patients more control and often better outcomes.",
+        "Listen to the PatternPain changes, fatigue patterns, sleep, and activity response are all useful forms of feedback when interpreted calmly and consistently.",
+        "Work With Knowledgeable ProvidersA good provider helps make the pattern clearer, not more confusing."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/treatment-errors/"
+}

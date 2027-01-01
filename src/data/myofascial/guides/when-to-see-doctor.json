@@ -1,0 +1,174 @@
+{
+  "id": "when-to-see-doctor",
+  "slug": "when-to-see-doctor",
+  "title": "When to See a Doctor",
+  "summary": "Guidance on when pain symptoms should prompt medical evaluation.",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-stethoscope-desktop-720-9cc87e38dead.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "When to See a Doctor",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "Guidance on when pain symptoms should prompt medical evaluation."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin PaiMD, PhD · Physical Medicine & Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "ORCID 0000-0001-8821-7711Updated Nov 28, 2026Editorial standards"
+    },
+    {
+      "kind": "p",
+      "text": "Sudden Severe Headache Unlike Anything Before"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — Seek Care Urgently",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Important: The symptoms below should lower your threshold for getting evaluated. When in doubt, it is safer to treat them seriously."
+    },
+    {
+      "kind": "h",
+      "text": "Emergency Warning Signs Today",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Seek emergency care for sudden severe headache, chest pain with shortness of breath or radiation, sudden one-sided weakness or numbness, new bowel or bladder loss with back pain, or fever with rapidly worsening pain."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Sudden Severe Headache Unlike Anything BeforeCall emergency services or go to the nearest emergency department immediately.A sudden severe headache that reaches maximum intensity very quickly, especially if it feels completely different from prior headaches, needs urgent medical evaluation.Why This Matters This is not the same as a familiar gradual tension-type or migraine-like pattern. A headache that is sudden, severe, and unusual should be treated as urgent until a serious cause has been excluded.",
+        "Chest Pain with Shortness of BreathCall emergency services immediately. Do not drive yourself.Chest pain combined with shortness of breath, sweating, nausea, or radiation to the jaw or arm needs urgent medical evaluation. Even when musculoskeletal chest pain is common, it should not be assumed first.Why This Matters The risk of missing a cardiac or other urgent cause is too important to rely on self-assessment here.",
+        "Rapidly Progressive Numbness or WeaknessGo to the emergency department, especially if the symptoms are worsening over hours or a few days.New weakness, spreading numbness, or rapidly worsening neurological symptoms may reflect a neurological condition that requires urgent assessment.Why This Matters Stable long-standing symptoms are different from new or clearly progressing symptoms. If the change is rapid or expanding, seek urgent evaluation.",
+        "Unexplained Weight Loss with PainSchedule an urgent appointment with your primary care doctor or appropriate clinician within the next few days.Unintentional weight loss together with persistent pain can suggest a broader medical problem that deserves evaluation.Why This Matters Musculoskeletal pain itself does not usually explain ongoing unexplained weight loss.",
+        "Pain That Wakes You Repeatedly Every NightSee a doctor within days to one week, especially if the pattern is worsening or accompanied by other concerning symptoms.Pain that repeatedly wakes you from sleep, especially if it is deep, worsening, and not clearly linked to position or activity, deserves medical review.Why This Matters This is different from pain that improves by changing position or adjusting how you sleep. Persistent night pain may need broader investigation.",
+        "Fever with Muscle or Body PainSeek same-day evaluation through your doctor, urgent care, or the emergency department depending on severity.Fever together with significant muscle pain may point to infection, inflammatory illness, or another systemic cause.Why This Matters Myofascial pain does not explain fever. The combination should be medically assessed rather than monitored indefinitely at home.",
+        "Loss of Bowel or Bladder Control with Back or Leg SymptomsGo to the emergency department immediately.New urinary retention, new incontinence, or loss of bowel control together with low back pain or leg symptoms may signal a spinal emergency.Why This Matters This can represent cauda equina syndrome or another urgent neurological problem. Do not wait to see if it improves.",
+        "Pain After Significant TraumaGo to the emergency department or urgent care for trauma evaluation.Pain after a major fall, collision, motor vehicle accident, or similar trauma needs appropriate medical evaluation before it is assumed to be only muscular.Why This Matters Pain that worsens after trauma, or trauma associated with head injury or loss of consciousness, should be assessed urgently."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "General Decision Guide",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "This is a general urgency guide, not a diagnosis tool. Individual situations differ. When something feels clearly wrong or unfamiliar, seek care."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Seek Emergency CareSudden severe headache, chest pain with breathing difficulty, rapidly progressive weakness or numbness, loss of bowel or bladder control, or pain after major trauma.",
+        "See a Doctor This WeekUnexplained weight loss with pain, persistent night pain, or pain after moderate trauma. Fever with pain is different: it needs a same-day assessment.",
+        "Schedule Within 1–2 WeeksPain lasting more than several weeks without improvement, pain getting worse, significant activity limits, self-care not helping, pain spreading, or chronic pain affecting mood or sleep.",
+        "Self-Care May Be ReasonablePain that is mild, clearly linked to activity, gradually improving, and not accompanied by warning signs may still be appropriate for self-care. If that changes, seek evaluation."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/when-see-doc-overview.jpg",
+      "alt": "When to See a Doctor"
+    },
+    {
+      "kind": "p",
+      "text": "When to See a Doctor"
+    },
+    {
+      "kind": "p",
+      "text": "General guidance Pain that is worsening, not improving, or significantly affecting daily life usually deserves professional evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Yellow Flags — Schedule a Visit",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These are not usually emergencies, but they suggest that self-care alone may not be enough and that a professional visit could be helpful in the near future."
+    },
+    {
+      "kind": "p",
+      "text": "When you are genuinely unsure whether a symptom is concerning, it is usually safer to seek evaluation than to wait too long."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain Lasting More Than 6 Weeks Without ImprovementMost uncomplicated musculoskeletal pain shows at least some change over several weeks. If your pain has not improved at all, a clinical evaluation can help clarify why.Schedule an appointment with a clinician experienced in musculoskeletal assessment.",
+        "Pain That Is Gradually Getting WorsePain that is progressively worsening over time deserves assessment, even if it does not feel dramatic or urgent.Arrange medical review within the next 1 to 2 weeks, sooner if the change is accelerating.",
+        "Pain Limiting Daily ActivitiesIf pain is clearly interfering with work, walking, exercise, sleep, or other daily activities, it is reasonable to seek help rather than continue waiting.See a healthcare provider and be specific about which activities are now difficult or impossible.",
+        "Self-Care Not Helping After 2 to 4 WeeksIf a consistent trial of heat, gentle movement, stretching, rest, or activity modification is not helping, a hands-on evaluation may be the next appropriate step.Consider seeing a physiotherapist or another clinician experienced in musculoskeletal pain.",
+        "Pain Spreading to New AreasPain that is extending into new body regions may reflect compensation, progression, or a broader problem that needs proper assessment.See a clinician who can evaluate the whole movement and pain pattern, not only the original pain site.",
+        "Persistent Sleep Disruption from PainWhen pain repeatedly disrupts sleep, recovery often worsens and symptoms become harder to manage.Discuss the sleep disruption directly during your appointment — it is an important clinical clue, not a side issue.",
+        "Mood Changes Related to Ongoing PainChronic pain can affect mood, concentration, anxiety, and motivation. These changes matter and deserve to be discussed in care rather than ignored.Tell your doctor how pain is affecting your mood and mental health, not just your body.",
+        "Need for Daily Pain MedicationRegular daily use of pain medication may be a sign that your current management plan is not enough or that the underlying problem needs clearer evaluation.Schedule an appointment to review your pain pattern and the amount of medication you are needing."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Important: Even if your symptoms seem familiar or resemble patterns you have read about, trust the fact that new, worsening, or unusual symptoms deserve proper clinical attention. A guide cannot replace examination. Try our self-assessment tool"
+    },
+    {
+      "kind": "h",
+      "text": "Preparing for Your Appointment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A prepared appointment is usually a more useful appointment. A short, organized summary of your symptoms often helps the clinician faster than trying to remember everything in the room."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain DescriptionWhere is the pain? A body diagram can helpWhen did it start — suddenly or gradually?What makes it worse? What helps?Does it travel, spread, or radiate?Has it changed over time?",
+        "What You Have TriedSelf-care approaches such as stretching, heat, rest, or movement changesOver-the-counter medications and how much they helpedAny prior professional treatment and whether it helpedErgonomic, sleep, or activity changes you have already made",
+        "MedicationsPrescription medicationsOver-the-counter medications used regularlySupplementsMedication allergies or important prior reactions",
+        "Questions to AskWhat do you think could be causing this pain?What needs to be ruled out?Do I need testing or imaging?Would physical therapy or specialist referral make sense?What is a realistic next step from here?"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Tip: Prepare Before Your Visit Bring a short written summary if possible. It helps you stay focused and helps the clinician understand the pattern more quickly."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Appointment PreparationWrite down where the pain is, when it started, and what changes itList medications, supplements, and prior treatmentsWrite down your top questions before the appointmentBring someone with you if you think you may forget important details"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Related Resources",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Talking to Your DoctorSuggestions for clear, productive conversations with healthcare providers about pain.",
+        "Self-Assessment GuideA guided symptom-organizing tool you can review before your appointment.",
+        "Building Your Care TeamA practical guide to the kinds of professionals who may be involved in pain care.",
+        "Treatment FrameworkOne practical way to think about how treatment may be organized over time."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/when-to-see-doctor/"
+}

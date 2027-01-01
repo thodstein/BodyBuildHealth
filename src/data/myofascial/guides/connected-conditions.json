@@ -1,0 +1,961 @@
+{
+  "id": "connected-conditions",
+  "slug": "connected-conditions",
+  "title": "Conditions That Travel Together",
+  "summary": "Myofascial pain rarely exists in isolation. Understanding the connections helps you get complete, effective care.",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/connected-conditions-ov.jpg",
+      "alt": "Connected Conditions"
+    },
+    {
+      "kind": "p",
+      "text": "Connected Conditions Overlap and Relationship Map"
+    },
+    {
+      "kind": "h",
+      "text": "Why Conditions Cluster",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Multiple pain conditions often appear together because they share common mechanisms:"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome rarely exists in isolation — it frequently overlaps with fibromyalgia, TMJ disorders, and tension headaches."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Central SensitisationPersistent pain \"turns up the volume\" in your nervous system, making you more sensitive to all pain signals.",
+        "Shared Risk FactorsStress, poor sleep, inactivity, and nutritional deficiencies drive multiple conditions simultaneously.",
+        "Cascade EffectsOne condition creates the conditions for another — e.g., muscle guarding from injury creates trigger points."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "CommonCo-occurrence patternA substantial proportion of myofascial pain patients have at least one co-existing pain condition; exact prevalence varies by population and diagnostic criteria"
+    },
+    {
+      "kind": "h",
+      "text": "How Conditions Connect",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Central SensitizationPersistent pain turns up the nervous system volume, making you more sensitive to all pain signals across multiple conditions",
+        "Shared NeurotransmittersSerotonin, norepinephrine, and substance P are involved in MPS, fibromyalgia, migraine, and IBS simultaneously",
+        "Autonomic DysfunctionChronic pain disrupts the autonomic nervous system, affecting gut motility, sleep regulation, and cardiovascular responses",
+        "Muscle Guarding CascadePain-driven muscle guarding creates new trigger points in adjacent regions, spreading dysfunction through kinetic chains"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Connected Conditions",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Fibromyalgia",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A chronic condition characterised by widespread pain, fatigue, sleep disturbances, and cognitive difficulties (\"fibro fog\"). Involves central sensitisation — the nervous system becomes hypersensitive to pain."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial Pain Syndrome and fibromyalgia frequently overlap, though reported co-occurrence rates vary widely across clinical cohorts depending on diagnostic criteria. The two can coexist or be confused with one another, and central sensitization is a shared mechanism in persistent cases."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Both involve chronic muscle pain",
+        "Both cause sleep disruption and fatigue",
+        "Both can cause widespread tenderness",
+        "Both worsened by stress and poor sleep"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Myofascial pain is regional; fibromyalgia is widespread (≥4 of 5 body regions)",
+        "Myofascial pain centers on focal tender spots in taut bands with referred pain",
+        "Fibromyalgia involves central sensitisation and amplified pain processing",
+        "Fibromyalgia is diagnosed clinically by 2016 ACR widespread pain and symptom severity criteria, though coexisting active trigger points are common"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Frequently, though exact overlap rates vary across cohorts and diagnostic criteria. Addressing identifiable trigger points alongside broader central-pain care can ease symptom burden, with individual responses varying."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Treat the myofascial pain component actively — it may be driving a significant portion of what's attributed to fibromyalgia. Exercise, manual therapy, and trigger point release can reduce pain even when fibromyalgia is present."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Could some of my widespread pain be from identifiable trigger points that we could treat directly?\""
+    },
+    {
+      "kind": "p",
+      "text": "What Is myofascial pain?"
+    },
+    {
+      "kind": "h",
+      "text": "Tension-Type Headache & Migraine",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Tension headaches cause bilateral, pressing pain. Migraines typically cause one-sided, throbbing pain with nausea, light/sound sensitivity. Both are among the most common reasons for visiting a doctor."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Cervical trigger points are a major — and often unrecognised — contributor to both conditions. Upper trapezius, sternocleidomastoid (SCM), splenius capitis, and suboccipital trigger points produce referral patterns that closely match tension headache and migraine locations. Multiple studies report that a substantial proportion of headache patients have identifiable myofascial components, though the exact prevalence varies by criteria and population."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Head and neck pain",
+        "Worsened by stress and posture",
+        "Often accompanied by neck stiffness",
+        "Light and sound sensitivity (migraine)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pure migraine involves neurological symptoms (aura, nausea, photophobia)",
+        "Myofascial pain headaches are reproduced by pressing cervical trigger points",
+        "Migraines have a vascular/neurological component; myofascial pain is muscular",
+        "Myofascial pain headaches respond to manual therapy; pure migraines need medication"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Very commonly. Many patients have both true migraine and a cervical myofascial component. Addressing trigger points may reduce headache or migraine frequency in a subset of patients, though the magnitude of benefit varies substantially by individual and treatment protocol."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Don't assume all headaches are \"just migraines.\" A cervical trigger point examination should be part of every headache workup. Combined treatment (medication + trigger point therapy) often outperforms either alone."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Could cervical trigger points be contributing to my headaches? Can you check my neck and shoulder muscles?\""
+    },
+    {
+      "kind": "p",
+      "text": "Why Pain Spreads"
+    },
+    {
+      "kind": "h",
+      "text": "TMJ Disorders (TMD)",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Problems with the temporomandibular joint and surrounding muscles causing jaw pain, clicking, locking, and difficulty chewing. Reported population prevalence varies across studies and diagnostic criteria, but TMD is widely regarded as common."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Masseter, temporalis, lateral pterygoid, and medial pterygoid trigger points are a major cause of TMD symptoms. Jaw clenching (bruxism) creates trigger points that then cause more jaw pain, creating a vicious cycle. Many patients receive expensive dental interventions when the primary problem is muscular."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Jaw pain and difficulty opening the mouth",
+        "Clicking and popping of the jaw",
+        "Ear pain and headaches",
+        "Worsened by stress (clenching)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TMD can involve actual joint damage (disc displacement, arthritis)",
+        "Myofascial pain is muscular — no joint damage on imaging",
+        "TMD clicking may indicate disc displacement; muscular TMD may not click",
+        "Trigger points cause referred pain to teeth, ears, and temples"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Almost always. Even when true joint pathology exists, trigger points in the jaw muscles make symptoms worse. Muscle and joint dysfunction feed each other."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A dental splint alone won't fix the muscular component. Comprehensive TMD treatment should include trigger point therapy for jaw muscles, stress management (to reduce clenching), and postural correction for the cervical spine."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Can we address the muscular component of my TMD alongside any joint treatment?\""
+    },
+    {
+      "kind": "h",
+      "text": "Carpal Tunnel Syndrome",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Compression of the median nerve at the wrist causing numbness, tingling, and weakness in the hand. One of the most common nerve entrapment conditions."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Proximal neck or thoracic-outlet irritation can overlap with hand symptoms, though neurogenic thoracic outlet syndrome typically affects the lower trunk (ulnar side of the hand) rather than the median-nerve territory of carpal tunnel syndrome. The \"double crush\" hypothesis suggests nerves compromised at one level may be more susceptible at another, so proximal contributors are worth assessing alongside wrist compression."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Numbness and tingling in the hand and fingers",
+        "Pain in the forearm and wrist",
+        "Symptoms worse at night",
+        "Weakness in grip strength"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Moderate-to-severe carpal tunnel usually shows abnormal nerve conduction studies, though mild cases can have normal routine tests",
+        "Myofascial pain typically involves more proximal symptoms (shoulder, chest, upper arm)",
+        "Carpal tunnel affects the median nerve distribution specifically",
+        "Myofascial pain may affect all fingers, not just the median nerve territory"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Can coexist, especially in desk workers and manual labourers. The \"double crush\" means both sites may need treatment."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Before elective surgery, evaluate proximal neck, thoracic-outlet, and forearm contributors alongside median-nerve findings. Normal routine nerve conduction studies do not automatically prove myofascial pain — mild carpal tunnel syndrome, cervical radiculopathy, small-fiber neuropathy, and wrist joint or tendon disorders still require clinical evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Before considering surgery, can we check for trigger points in the scalenes, pectoralis minor, and forearm muscles?\""
+    },
+    {
+      "kind": "h",
+      "text": "Frozen Shoulder (Adhesive Capsulitis)",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Progressive stiffness and pain in the shoulder joint from inflammation and thickening of the joint capsule. Typically progresses through freezing, frozen, and thawing phases over 1–3 years."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Subscapularis, infraspinatus, and pectoralis major trigger points can mimic frozen shoulder pain and coexist with early shoulder stiffness. Idiopathic adhesive capsulitis is a distinct fibrotic and immune-mediated capsular condition, though painful muscle guarding often overlaps clinically."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Restricted shoulder range of motion",
+        "Pain with overhead activities",
+        "Night pain disrupting sleep",
+        "Progressive stiffness over time"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "True frozen shoulder restricts passive external rotation and elevation in a capsular pattern",
+        "Pure myofascial restriction is muscular and may ease partially with local comfort work",
+        "Frozen shoulder has a defined progression (freeze → frozen → thaw)",
+        "Myofascial pain doesn't follow a specific timeline"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Frequently. Regional shoulder trigger points often accompany adhesive capsulitis and add to pain, though there is no evidence that trigger point therapy prevents idiopathic frozen shoulder."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Targeted gentle soft-tissue work and graded mobility can help manage muscular discomfort alongside evidence-based capsulitis care (such as guided mobility, intra-articular corticosteroid when indicated, and time), without expecting trigger point therapy to prevent or cure capsular fibrosis."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Could trigger points in my rotator cuff muscles be contributing to my shoulder stiffness?\""
+    },
+    {
+      "kind": "h",
+      "text": "Sciatica / Disc Herniation",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "True sciatica is nerve pain from compression of the sciatic nerve, usually by a herniated disc. Causes shooting pain from the buttock down the leg, often with numbness and weakness."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Gluteus minimus and piriformis trigger points can mimic sciatica — pain radiating from the buttock toward the ankle. This \"pseudo-sciatica\" pattern is common and often under-recognised. Additionally, imaging studies (Brinjikji et al. 2015 and others) have shown that disc bulges and protrusions are frequently found in pain-free adults, with prevalence rising sharply with age — meaning a disc finding on MRI is not automatically the cause of pain."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain radiating from buttock down the leg",
+        "Low back pain and stiffness",
+        "Symptoms worse with sitting or driving",
+        "Numbness or tingling in the leg"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "True sciatica follows specific nerve root dermatomal patterns",
+        "Myofascial pain \"sciatica\" follows muscle referral patterns (subtly different distribution)",
+        "True sciatica may show positive neurological signs (reflex changes, weakness)",
+        "Myofascial pain \"sciatica\" is reproduced by pressing the trigger point in the gluteals"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Can coexist — disc compression and trigger points may both contribute. Treating the muscular component often provides significant relief even when disc pathology is present."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A structured conservative trial — including evaluation of gluteal contributors — is generally appropriate before elective spine surgery when red flags and progressive deficits are absent, though gluteal tenderness can also accompany true nerve-root irritation."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Can we try trigger point treatment for my gluteus minimus and piriformis before considering surgical options?\""
+    },
+    {
+      "kind": "h",
+      "text": "Irritable Bowel Syndrome (IBS)",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A functional gastrointestinal disorder causing abdominal pain, bloating, and altered bowel habits (diarrhoea, constipation, or both) without structural damage."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Abdominal wall trigger points in the rectus abdominis, obliques, and diaphragm can cause abdominal pain, bloating sensations, and cramping that mimics or exacerbates IBS. The vagus nerve connection links stress, muscle tension, and gut function. Many patients diagnosed with IBS have significant abdominal wall trigger points that contribute to their symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Abdominal pain and cramping",
+        "Bloating sensations",
+        "Symptoms worsened by stress",
+        "Altered gut motility"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "IBS involves actual changes in bowel habits (diarrhoea/constipation)",
+        "Abdominal wall TPs cause pain but not altered bowel function",
+        "IBS diagnosis requires specific criteria (Rome IV)",
+        "Abdominal-wall tenderness typically persists or worsens when the abdominal wall is tensed (positive Carnett's sign), whereas visceral tenderness tends to lessen"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Commonly — the stress connection drives both. Treating abdominal trigger points may reduce the pain component of IBS, even if bowel habits are also affected."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Clinicians use Carnett's sign — checking whether localized tenderness persists or worsens when the abdominal wall is tensed — to help separate abdominal-wall pain from visceral pain after GI red flags (such as rectal bleeding, unexplained weight loss, fever, or new onset after age 50) are excluded. Simple abdominal palpation alone can be tender in visceral GI disorders."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Could abdominal wall trigger points be contributing to my abdominal pain? Can you check by pressing on the abdominal muscles?\""
+    },
+    {
+      "kind": "p",
+      "text": "Stress & Pain Connection"
+    },
+    {
+      "kind": "h",
+      "text": "Anxiety & Depression",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Mental health conditions that frequently accompany chronic pain. Anxiety involves excessive worry and physical tension; depression involves persistent low mood, loss of interest, and fatigue."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "The relationship is bidirectional: chronic pain causes anxiety and depression, and anxiety/depression worsen pain through increased muscle tension, disrupted sleep, and altered pain processing. Some trigger points directly produce symptoms that trigger anxiety — pectoralis major TPs cause chest pain mimicking cardiac events, sternocleidomastoid (SCM) trigger points cause dizziness, and diaphragm trigger points cause breathing difficulty."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sleep disruption",
+        "Fatigue and reduced activity",
+        "Muscle tension throughout the body",
+        "Reduced quality of life"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Mental health conditions involve cognitive and emotional symptoms",
+        "Myofascial pain is a physical condition (though it affects mood)",
+        "Anxiety/depression respond to psychological treatment and medication",
+        "Myofascial pain responds to physical treatment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Commonly, though not universally — persistent pain and mood or anxiety symptoms often interact bidirectionally, so addressing both improves overall outcomes."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Seeking psychological support for chronic pain is a strength, not a weakness. CBT for chronic pain has one of the strongest evidence bases of any psychological intervention. Treating trigger points may also reduce anxiety symptoms (especially chest-related anxiety). An integrated approach addressing both physical and emotional dimensions is generally most effective."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"I'd like to address both my physical pain and its psychological impact. Can you recommend a pain psychologist?\""
+    },
+    {
+      "kind": "p",
+      "text": "CBT Strategies"
+    },
+    {
+      "kind": "h",
+      "text": "Chronic Fatigue Syndrome (ME/CFS)",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A complex condition characterised by severe, unexplained fatigue not improved by rest, post-exertional malaise (symptom worsening after activity), and cognitive difficulties."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "ME/CFS and myofascial pain share overlapping symptoms including fatigue, widespread pain sensitivity, sleep disruption, and altered central pain processing; specific peripheral metabolic mechanisms remain under study. Regional muscle tenderness is common in ME/CFS and can add to overall symptom burden."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fatigue and sleep disruption",
+        "Widespread muscle pain",
+        "Cognitive difficulties",
+        "Symptoms worsened by activity"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "ME/CFS has post-exertional malaise (PEM) — symptoms worsen 24–72 hours after activity",
+        "Myofascial pain doesn't have PEM as a defining feature",
+        "ME/CFS involves immune and autonomic dysfunction",
+        "Exercise management differs significantly (ME/CFS requires careful pacing)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Frequently. Treating trigger points in ME/CFS patients can improve pain and potentially energy levels, but exercise prescriptions must be adapted to avoid triggering PEM."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Gentle trigger point treatment can help the pain component, but exercise must be carefully paced — the standard \"progressive exercise\" approach for myofascial pain may cause flare-ups in ME/CFS. Work with a practitioner experienced in both conditions."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Can we treat my trigger points while being careful to pace activities to avoid post-exertional malaise?\""
+    },
+    {
+      "kind": "h",
+      "text": "Plantar Fasciitis",
+      "level": 4
+    },
+    {
+      "kind": "h",
+      "text": "What It Is",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Degenerative overload and irritation of the plantar fascia (plantar fasciopathy) causing heel pain, especially with first steps in the morning."
+    },
+    {
+      "kind": "h",
+      "text": "How It Relates to myofascial pain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Soleus, gastrocnemius, and tibialis posterior trigger points refer pain to the heel and sole, often mimicking or coexisting with plantar fasciopathy. Intrinsic foot muscles can also contribute to arch and heel discomfort alongside plantar-fascia loading."
+    },
+    {
+      "kind": "h",
+      "text": "What's Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Heel and arch pain",
+        "Worse with first steps after rest",
+        "Pain with prolonged standing or walking",
+        "Morning stiffness in the foot"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What's Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Plantar fasciopathy often shows fascial thickening on ultrasound and tenderness at the medial calcaneal tubercle",
+        "Calf trigger points refer heel pain without primary plantar-fascia thickening",
+        "Plantar fasciopathy localizes sharply to the fascia origin",
+        "Myofascial pain may produce broader calf and arch aching"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Can They Coexist?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Commonly. Calf stiffness and limited ankle dorsiflexion can increase mechanical load across the plantar fascia."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Implications",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "When heel pain persists despite footwear adjustment and plantar-fascia loading, examining the soleus and gastrocnemius is practical. Progressive calf and foot strengthening, load management, and optional local soft-tissue care address both structures together."
+    },
+    {
+      "kind": "h",
+      "text": "Ask Your Doctor",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "\"Could trigger points in my calf muscles be contributing to my heel pain?\""
+    },
+    {
+      "kind": "p",
+      "text": "CommonComorbidity PatternA substantial proportion of myofascial pain patients have at least one overlapping pain condition — treating all components together often improves outcomes"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/three-complaints.avif",
+      "alt": "Three men sit around a small table, one with a bandaged foot, one with a cloth around his jaw and one wrapped in a blanket."
+    },
+    {
+      "kind": "p",
+      "text": "Three men sit around a small table, one with a bandaged foot, one with a cloth around his jaw and one wrapped in a blanket. They have gout, toothache and flu.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Getting Comprehensive Care",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Don't Let One Diagnosis Exclude AnotherHaving fibromyalgia doesn't mean you can't also have treatable trigger points. Having a disc bulge doesn't mean muscles aren't the real pain source.",
+        "Ask the Right Question\"Could trigger points be contributing to this?\" This single question can redirect your care toward treatments that actually address the source.",
+        "Consider a Multidisciplinary EvaluationWhen multiple conditions overlap, seeing a team of providers who communicate with each other produces better outcomes than seeing specialists in isolation.",
+        "Track Symptoms by TypeNote whether symptoms are muscular (aching, tender spots), neurological (numbness, tingling), or visceral (GI, chest). This helps differentiate conditions."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Explore Further",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Understanding connections between conditions leads to better, more complete care."
+    },
+    {
+      "kind": "h",
+      "text": "What Is myofascial pain?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start with the basics"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Find the right approach"
+    },
+    {
+      "kind": "h",
+      "text": "Build Your Team",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Find the right practitioners"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2023Effectiveness of Manual Trigger Point Therapy in Patients with Myofascial Trigger Points in the Orofacial Region—A Systematic ReviewSystematic review · Life",
+        "2018Efficacy of Low-Level Laser Therapy in the Treatment of Temporomandibular Myofascial Pain: A Systematic Review and Meta-AnalysisMeta-analysis · Journal of Oral & Facial Pain and Headache",
+        "2021Effectiveness of low-level gallium aluminium arsenide laser therapy for temporomandibular disorder with myofascial pain: A systemic review and meta-analysisMeta-analysis · Medicine",
+        "2025Dry Needling in Treatment of Temporomandibular Joint Disorders: A Systematic ReviewSystematic review · Clinical and Experimental Dental Research"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/connected-conditions/"
+}

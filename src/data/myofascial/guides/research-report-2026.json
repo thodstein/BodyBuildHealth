@@ -1,0 +1,846 @@
+{
+  "id": "research-report-2026",
+  "slug": "research-report-2026",
+  "title": "State of Myofascial Pain Research 2026",
+  "category": "Learn",
+  "summary": "Data report analyzing 547 peer-reviewed myofascial pain studies (357 meta-analyses, systematic reviews, and RCTs; 167 published in 2025–2026) with…",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-journal-stack-desktop-720-a51effeb50c8.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "State of Myofascial Pain Research 2026",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "A structured bibliometric and clinical synthesis of 547 peer-reviewed publications listed in PubMed or Crossref, highlighting study designs, active interventions, anatomical focus, and head-to-head 2026 trial outcomes."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin PaiMD, PhD · Physical Medicine & Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "ORCID 0000-0001-8821-7711Updated Nov 28, 2026Editorial standards"
+    },
+    {
+      "kind": "p",
+      "text": "−76%"
+    },
+    {
+      "kind": "p",
+      "text": "All 165 RCTs"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "56%≤24 h",
+        "61%1–4 wk",
+        "37%1–3 mo",
+        "15%≥6 mo"
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "547Peer-reviewed studies (100% DOI/PMID)",
+        "357Meta-analyses, systematic reviews & RCTs",
+        "167Published in 2025–2026",
+        "83Full-text 2026 clinical dossiers mined"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Evidence Hierarchy Across the Library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Distribution of the 547 indexed studies by primary study design, prioritizing quantitative syntheses and randomized controlled trials."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Meta-analyses & network meta-analyses120",
+        "Systematic reviews73",
+        "Randomized controlled trials (RCTs)164",
+        "Mechanistic & clinical narrative reviews132",
+        "Observational, imaging & diagnostic studies53",
+        "Clinical guidelines & consensus statements5"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Publication Timeline",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Nearly one-third of the library reflects clinical trials, imaging studies, and network meta-analyses published in 2025–2026."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "202692 studies",
+        "202575 studies",
+        "2022–2024172 studies",
+        "2018–2021113 studies",
+        "≤201795 studies"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What the studies measure, and what is still missing",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "We counted, in the 547 studies the library held on 24 December 2026, how long trials follow patients, how often sham arms or adverse events are recorded, which device parameters are tested, and which questions still have almost no study."
+    },
+    {
+      "kind": "h",
+      "text": "The follow-up durability cliff across randomized trials",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Among 165 randomized controlled trials, most measure pain relief within 24 hours to 4 weeks. By 6 months or beyond, active clinical follow-up drops by 76%—leaving long-term durability thin for passive modalities."
+    },
+    {
+      "kind": "p",
+      "text": "All 165 RCTsDry needling72Exercise & active rehab59Manual therapy & myofascial release70Trigger-point injections26Shockwave (ESWT)11Laser / PBM12Acupuncture18"
+    },
+    {
+      "kind": "p",
+      "text": "−76%"
+    },
+    {
+      "kind": "p",
+      "text": "drop to ≥6 mo"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "56% (93)≤24 h",
+        "61% (100)1–4 wk",
+        "37% (61)1–3 mo",
+        "15% (24)≥6 mo"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-followup-horizon-plate.webp",
+      "alt": "Stepped translucent glass plates descending across four time horizons on warm limestone paper"
+    },
+    {
+      "kind": "p",
+      "text": "Horizon decay across 165 randomized trials: immediate relief is heavily measured, while outcomes at six months or longer remain rare."
+    },
+    {
+      "kind": "h",
+      "text": "Sham and placebo control benchmark",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Only 38% of randomized trials (63 of 165) test against a sham or simulated control; 62% compare only against active care, usual care, or waitlist. Counted by words: a trial counts when its entry in our library (title, tags, design, aim, summary, participant flow, comparisons) names a sham, placebo or simulated treatment."
+    },
+    {
+      "kind": "p",
+      "text": "63Sham / placebo controlled (38%)"
+    },
+    {
+      "kind": "p",
+      "text": "102Active comparator / usual care only (62%)"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling39% (28/72)",
+        "Laser / PBM75% (9/12)",
+        "Shockwave (ESWT)36% (4/11)",
+        "Acupuncture56% (10/18)",
+        "TENS & electrotherapy45% (9/20)",
+        "tDCS, rTMS, rPMS & taVNS71% (5/7)",
+        "Botulinum toxin25% (2/8)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How often adverse events are reported",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Across 170 clinical trials (165 RCTs plus 5 pilot trials), 46% explicitly document adverse events or safety outcomes in their structured summary; 54% omit them."
+    },
+    {
+      "kind": "p",
+      "text": "79Safety / adverse events documented (46%)"
+    },
+    {
+      "kind": "p",
+      "text": "91No adverse-event mention in summary (54%)"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Post-treatment soreness or transient pain23 (14%)",
+        "Local bruising or minor hematoma18 (11%)",
+        "Explicitly reported zero serious adverse events27 (16%)",
+        "Pneumothorax risk or anatomical safety screening1 (1%)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical dosimetry and protocol parameter atlas",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The ranges below are the ones written in the studies. The percentages show how often each technical parameter is given."
+    },
+    {
+      "kind": "p",
+      "text": "Dry needling206Shockwave (ESWT)32Laser / PBM41tDCS, rTMS, rPMS & taVNS19"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Parameter",
+        "Observed range",
+        "Studies"
+      ],
+      "rows": [
+        [
+          "Filament diameter",
+          "0.25–0.32 mm0.25 mm: 5 · 0.30 mm: 4 · 0.32 mm: 1",
+          "10 (5%)"
+        ],
+        [
+          "Needle length / depth",
+          "25–75 mm (region-dependent)",
+          "12 (6%)"
+        ],
+        [
+          "Local twitch response (LTR) tracked",
+          "Elicitation & clinical role evaluated",
+          "41 (20%)"
+        ],
+        [
+          "Deep vs superficial technique",
+          "Deep intramuscular vs superficial",
+          "21 (10%)"
+        ],
+        [
+          "Session schedule",
+          "1 session (acute) to 2–12 sessionsMulti-session (2–12): 29 · Single-session: 24",
+          "49 (24%)"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A field stays blank when the study does not give the value."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-dosimetry-instruments-plate.webp",
+      "alt": "Overhead precision arrangement of dry-needling filament, shockwave handpiece, laser probe, and neuromodulation disc on stone"
+    },
+    {
+      "kind": "p",
+      "text": "Technical ranges used in studies of dry needling, shockwave, laser photobiomodulation, and neuromodulation."
+    },
+    {
+      "kind": "h",
+      "text": "The upper trapezius concentration index",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Across 119 muscles in our anatomical atlas, 365 direct study mentions concentrate sharply: a single muscle (trapezius) accounts for 30.4%, while 67 muscles have zero direct studies."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "30.4%Top muscle (trapezius)(111)",
+        "44.1%Top 3 muscles(161)",
+        "52.1%Top 5 muscles(190)",
+        "66.8%Top 10 muscles(244)",
+        "33.2%Remaining 109 muscles(121)"
+      ]
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Trapezius111",
+        "Masseter33",
+        "Levator Scapulae17",
+        "Temporalis15",
+        "Sternocleidomastoid14",
+        "Infraspinatus13"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "67 of 119 atlas muscles (56.3%) currently have 0 direct clinical studies."
+    },
+    {
+      "kind": "h",
+      "text": "Diagnostic criteria drift over four decades",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Share of studies referencing palpation/taut band/LTR, diagnostic ultrasound or shear-wave elastography, Travell & Simons criteria, and the 2018 Delphi consensus."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "US/SWEDiagnostic US / elastography",
+        "LTRPalpation / taut band / LTR",
+        "Delphi2018 Delphi consensus",
+        "T&STravell & Simons criteria"
+      ]
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "US/SWE",
+        "LTR",
+        "Delphi",
+        "T&S"
+      ],
+      "rows": [
+        [
+          "≤2010n = 13",
+          "0%",
+          "46%",
+          "0%",
+          "8%"
+        ],
+        [
+          "2011–2018n = 104",
+          "11%",
+          "29%",
+          "0%",
+          "5%"
+        ],
+        [
+          "2019–2023n = 191",
+          "14%",
+          "16%",
+          "1%",
+          "4%"
+        ],
+        [
+          "2024–2026n = 239",
+          "20%",
+          "20%",
+          "3%",
+          "5%"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Outcome measure fragmentation across the library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Trials cluster around visual pain scales (VAS 54%) and pressure algometry (30%), whereas validated disability indices (NDI, ODI, DASH) and elastography remain far less standardized."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "VAS (Visual Analog Scale)54% (297)",
+        "PPT / Pressure Algometry30% (165)",
+        "ROM / Cervical & Jaw Mobility29% (159)",
+        "SF-36 / EQ-5D / Quality of Life22% (120)",
+        "NPRS / Numeric Pain Scale20% (112)",
+        "NDI (Neck Disability Index)11% (62)",
+        "Ultrasound / Elastography10% (57)",
+        "ODI (Oswestry Disability)8% (45)",
+        "DASH / SPADI (Upper Limb)5% (29)",
+        "FIQ / FIQR (Fibromyalgia)3% (17)"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Median 2 tracked outcomes per study (mean 1.9); 63% include VAS/NPRS and 52% include an objective measure."
+    },
+    {
+      "kind": "h",
+      "text": "Geographic distribution and regional modality focus",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The country of the authors is known for 430 studies (78.6% of the library). Spain and the United States lead in dry-needling volume, while China leads in exercise rehabilitation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "45.3%Europe",
+        "28.6%Asia",
+        "24%North America",
+        "14%Middle East",
+        "8.6%Latin America",
+        "2.3%Oceania"
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Spain87Top focus: Dry needling (51)",
+        "United States87Top focus: Dry needling (33)",
+        "China82Top focus: Exercise & active rehab (49)",
+        "Brazil37Top focus: Dry needling (9)",
+        "Italy35Top focus: Dry needling (18)",
+        "Poland30Top focus: Dry needling (19)",
+        "Turkey25Top focus: Dry needling (11)",
+        "United Kingdom24Top focus: Exercise & active rehab (10)",
+        "Canada22Top focus: Dry needling (8)",
+        "South Korea17Top focus: Exercise & active rehab (9)"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Country of the authors known in 78.6% (430 / 547 studies)"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral-to-central pain mechanism spectrum",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Cross-tabulating clinical domains against six objective mechanism markers shows localized MPS dominated by local pressure thresholds, fascia cohorts by thoracolumbar stiffness, and nociplastic/fibromyalgia cohorts by conditioned pain modulation, BDNF, and cortical imaging."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Local PPT",
+        "Remote PPT",
+        "CPM / Descending",
+        "BDNF / Immune",
+        "Fascia / TLF",
+        "Cortex / MRI"
+      ],
+      "rows": [
+        [
+          "Localized MPS (MTrP)n = 301",
+          "43% (128)",
+          "3% (8)",
+          "5% (15)",
+          "10% (29)",
+          "13% (39)",
+          "5% (15)"
+        ],
+        [
+          "Headache & TMJ / TMDn = 96",
+          "35% (34)",
+          "4% (4)",
+          "5% (5)",
+          "7% (7)",
+          "11% (11)",
+          "3% (3)"
+        ],
+        [
+          "Fascia & Connective Tissuen = 67",
+          "16% (11)",
+          "3% (2)",
+          "3% (2)",
+          "12% (8)",
+          "51% (34)",
+          "1% (1)"
+        ],
+        [
+          "Central / Nociplastic & FMn = 155",
+          "21% (32)",
+          "7% (11)",
+          "15% (24)",
+          "20% (31)",
+          "9% (14)",
+          "13% (20)"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Passive monotherapy vs active multimodal design",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Across 284 interventional RCTs and meta-analyses, 57% still evaluate passive modalities in isolation, while 29% pair passive adjuncts with structured exercise and 14% anchor directly on active rehabilitation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "56%Passive monotherapyNeedling, manual, or device arms tested alone106 RCT · 51 MA",
+        "29%Passive + structured exerciseShort-term adjuncts paired with progressive loading53 RCT · 27 MA",
+        "15%Active exercise anchorResistance, motor control, or aerobic rehab primary4 RCT · 37 MA"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "n = 278 (285 RCT + MA)"
+    },
+    {
+      "kind": "h",
+      "text": "Questions with almost no trials",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Eight high-priority clinical questions for which our library still contains zero, one, or two randomized trials."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "0studiesPelvic floor myofascial pain RCTsRandomized trials targeting pelvic floor trigger pointsCritical gapPediatric & adolescent MPS RCTsRandomized trials in children or adolescentsCritical gapLong-term (≥6 mo) acupuncture RCTsAcupuncture trials tracking outcomes to six months or longerCritical gap",
+        "1studyGraded motor imagery & mirror therapyCorpus studies evaluating GMI or mirror therapyEmerging gapLong-term (≥6 mo) shockwave RCTsESWT trials tracking outcomes to six months or longerCritical gapAuricular vagus stimulation (taVNS) RCTsRandomized trials of non-invasive vagal neuromodulationEmerging gapLaser / PBM RCTs for elbow & forearmPhotobiomodulation trials for lateral elbow or forearm pointsEmerging gap",
+        "2studiesHealth-economic & QALY RCTsRandomized trials measuring cost-effectiveness or QALYsCritical gap"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Upper Trapezius Concentration",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Although our anatomical atlas documents 119 muscles, clinical myofascial research clusters heavily on the trapezius and masseter while deep trunk, hip, and pelvic muscles remain comparatively under-studied."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-upper-trapezius-bias-plate.webp",
+      "alt": "Translucent frosted glass studio bust illustrating concentrated myofascial research attention on the upper trapezius compared with muted deep back and shoulder muscles."
+    },
+    {
+      "kind": "p",
+      "text": "Research density concentrates heavily in the upper trapezius."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trapezius114 studies78 RCTs / SRs / MAs",
+        "Masseter36 studies26 RCTs / SRs / MAs",
+        "Levator Scapulae16 studies11 RCTs / SRs / MAs",
+        "Temporalis16 studies10 RCTs / SRs / MAs",
+        "Infraspinatus15 studies7 RCTs / SRs / MAs",
+        "Sternocleidomastoid14 studies9 RCTs / SRs / MAs",
+        "Quadratus Lumborum13 studies7 RCTs / SRs / MAs",
+        "Piriformis11 studies2 RCTs / SRs / MAs",
+        "Gastrocnemius11 studies7 RCTs / SRs / MAs",
+        "Gluteus Medius8 studies4 RCTs / SRs / MAs",
+        "Erector Spinae8 studies1 RCTs / SRs / MAs",
+        "Suboccipital Group6 studies6 RCTs / SRs / MAs"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Trials Measure — and What They Miss",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Share of indexed studies explicitly reporting each clinical outcome domain. Subjective pain scales dominate, whereas adverse-event tracking, sleep/psychosocial measures, elastography, and EMG appear far less often."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain intensity (VAS / NPRS)60% (326)",
+        "Adverse events & safety reporting44% (238)",
+        "Pressure pain threshold (algometry)30% (166)",
+        "Joint range of motion (ROM)26% (144)",
+        "Sleep, mood & kinesiophobia25% (136)",
+        "Ultrasound shear-wave elastography19% (106)",
+        "EMG & spontaneous electrical activity9% (48)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Muscles Most Frequently Studied Together",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Anatomical partners co-occurring in the same peer-reviewed myofascial studies."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "16Levator Scapulae + Trapezius",
+        "14Masseter + Temporalis",
+        "11Sternocleidomastoid + Trapezius",
+        "10Infraspinatus + Trapezius",
+        "6Infraspinatus + Levator Scapulae",
+        "5Gluteus Medius + Quadratus Lumborum"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Literature Gaps & Emerging Frontiers",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Topics where clinical curiosity outpaces published myofascial trials — including noninvasive brain stimulation (tDCS, rTMS), vagus nerve stimulation, virtual reality, and health-economic evaluations."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "6tDCS (transcranial direct current)",
+        "8rTMS / TMS (brain stimulation)",
+        "6taVNS / Vagus nerve stimulation",
+        "2Virtual reality rehabilitation",
+        "1Graded motor imagery / mirror",
+        "5rPMS (peripheral magnetic)",
+        "10Pediatric & adolescent MPS",
+        "10Cost-effectiveness & health economics",
+        "10Micronutrients (Vit D, Mg, iron)",
+        "21Oral & topical pharmacotherapy RCTs"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Global PubMed benchmark (December 2026): only 10 indexed papers mention tDCS + myofascial pain, 19 mention rTMS/TMS + myofascial pain, and 5 peer-reviewed papers examine auricular vagus nerve stimulation in TMD/myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "tDCS, rTMS & Neuromodulation Gaps"
+    },
+    {
+      "kind": "h",
+      "text": "Every Study in the Library — One Square per Paper",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Filter by study design to highlight how quantitative syntheses and randomized trials grew across publication eras."
+    },
+    {
+      "kind": "p",
+      "text": "All designsMeta-analysisSystematic reviewClinical trial (RCT)Observational / reviewStudy WallGolden-Angle Spiral"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "202692 studies",
+        "202575 studies",
+        "2022–2024172 studies",
+        "2018–2021113 studies",
+        "≤201795 studies"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Each tile is one peer-reviewed publication. 2025–2026 counts reflect indexed records rather than completed global publishing volume."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-fascia-layers-shear-plate.webp",
+      "alt": "Layered frosted anatomical specimen showing cobalt muscle fascicles, translucent fascial gliding sheets, and an amber hyaluronan shear plane on travertine stone"
+    },
+    {
+      "kind": "p",
+      "text": "Deep fascia shear-plane specimen — 2026 Wave 4 expansion added 15 full-text fascia biology, hyaluronan gliding, and myofascial release studies.Read clinical guide"
+    },
+    {
+      "kind": "h",
+      "text": "Interactive Connections Graph — Muscles ↔ Treatments",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Click any muscle or clinical modality to trace weighted study connections across all 547 indexed publications."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-evidence-network-plate.webp",
+      "alt": "Overhead still-life on warm limestone showing cobalt glass prisms linked to alabaster cylinders by tensioned black and vermilion architectural threads"
+    },
+    {
+      "kind": "h",
+      "text": "Top 12 Studied Muscles",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trapezius113",
+        "Masseter33",
+        "Levator Scapulae17",
+        "Infraspinatus15",
+        "Temporalis15",
+        "Sternocleidomastoid14",
+        "Quadratus Lumborum13",
+        "Gastrocnemius11",
+        "Piriformis11",
+        "Hamstrings9",
+        "Erector Spinae8",
+        "Gluteus Medius8"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "8 Clinical Modalities",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling228",
+        "Exercise & active rehab370",
+        "Manual therapy & myofascial release191",
+        "Trigger-point injections153",
+        "Acupuncture79",
+        "Shockwave (ESWT)31",
+        "Laser / PBM47",
+        "TENS & electrotherapy67"
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trapezius × Exercise & active rehab78Open comparator",
+        "Trapezius × Dry needling48Open comparator",
+        "Trapezius × Manual therapy & myofascial release43Open comparator",
+        "Trapezius × Trigger-point injections31Open comparator",
+        "Masseter × Dry needling19Open comparator",
+        "Masseter × Trigger-point injections18Open comparator"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Line thickness reflects exact shared peer-reviewed study volume (minimum 2 shared papers)."
+    },
+    {
+      "kind": "h",
+      "text": "Most-Studied Clinical Modalities",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Number of peer-reviewed studies evaluating each intervention or mechanism, with direct links to our clinical guides."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling1692025–2026: 43 studiesRead clinical guide",
+        "Exercise & active rehabilitation1162025–2026: 50 studiesRead clinical guide",
+        "Manual therapy & myofascial release1112025–2026: 27 studiesRead clinical guide",
+        "Central sensitization & pain neuroscience1072025–2026: 34 studiesRead clinical guide",
+        "Ultrasound, elastography & imaging762025–2026: 30 studiesRead clinical guide",
+        "Trigger point & interfascial injections672025–2026: 14 studiesRead clinical guide",
+        "Acupuncture & electroacupuncture432025–2026: 14 studiesRead clinical guide",
+        "TENS, rPMS & neuromodulation382025–2026: 11 studiesRead clinical guide",
+        "Extracorporeal shockwave therapy (ESWT)252025–2026: 12 studiesRead clinical guide",
+        "Laser & photobiomodulation232025–2026: 10 studiesRead clinical guide"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Full-Text 2026 Head-to-Head Comparison Balance",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Outcome balance mined from recent full-text studies comparing active interventions against sham, wait-list, or standard-care comparators."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling13 studies · 59 comparisons27Favored active care23Similar to comparator",
+        "Manual therapy9 studies · 34 comparisons19Favored active care14Similar to comparator",
+        "Shockwave therapy (ESWT)7 studies · 43 comparisons10Favored active care27Similar to comparator"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Regions Most Represented",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Study volume by pain region, linked directly to our regional referred-pain pattern guides."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Neck, upper trapezius & cervical spine111",
+        "Low back, lumbar spine & quadratus lumborum65",
+        "TMJ, masseter & orofacial pain63",
+        "Shoulder, rotator cuff & scapula38",
+        "Hip, gluteal & piriformis region30",
+        "Knee, calf & plantar heel30",
+        "Tension-type & cervicogenic headache20",
+        "Elbow, forearm & wrist10"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Most Frequent Peer-Reviewed Journals",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Journals contributing the highest number of studies in the MyofascialPain.com library."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "BMC Musculoskeletal Disorders26",
+        "Journal of Clinical Medicine21",
+        "Medicine19",
+        "International Journal of Environmental Research and Public Health17",
+        "Scientific Reports15",
+        "Journal of Pain Research13",
+        "Pain Research and Management12",
+        "Frontiers in Medicine10"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Method and how to cite",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Every record in this report is computed directly from the 547 peer-reviewed studies indexed in MyofascialPain.com, each verified against PubMed or Crossref identifiers. Un-peer-reviewed preprints and trial protocols without published results are excluded."
+    },
+    {
+      "kind": "p",
+      "text": "Prepared by Marcus Yu Bin Pai, MD, PhD (Physical Medicine & Rehabilitation, ORCID 0000-0001-8821-7711) as an independent educational resource with no pharmaceutical, medical-device, or commercial sponsorship."
+    },
+    {
+      "kind": "h",
+      "text": "Suggested citation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Pai MYB. State of Myofascial Pain Research 2026. MyofascialPain.com. 2026. https://myofascialpain.com/en/learn/research-report-2026/"
+    },
+    {
+      "kind": "p",
+      "text": "Explore all 547 studies in the Research Library"
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/research-report-2026/"
+}

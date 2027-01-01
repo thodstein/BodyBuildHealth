@@ -1,0 +1,313 @@
+{
+  "id": "respiratory-physiotherapy",
+  "slug": "respiratory-physiotherapy",
+  "title": "Respiratory Physiotherapy for Myofascial Pain",
+  "summary": "Diaphragmatic retraining, breathing-pattern assessment, and respiratory rehabilitation for selected cervical and thoracic trigger point presentations",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Clinical Respiratory Physiotherapy vs. Generic Breathing Exercises",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/resp-physio-overview.jpg",
+      "alt": "Respiratory Physiotherapy"
+    },
+    {
+      "kind": "p",
+      "text": "Respiratory Physiotherapy Clinical Tools Overview (Capnometer, IMT Device, HRV Monitor)"
+    },
+    {
+      "kind": "p",
+      "text": "Respiratory physiotherapy differs from generic breathing advice because it can include objective measurement, motor retraining, inspiratory strength testing, and clinician-guided progression."
+    },
+    {
+      "kind": "p",
+      "text": "That distinction matters in MPS because many patients do not simply “breathe badly” in a vague sense — they overuse accessory muscles, brace through the abdomen and ribcage, or chronically overbreathe in a way that keeps the neck and thorax under load."
+    },
+    {
+      "kind": "p",
+      "text": "When those patterns persist, scalene, SCM, pectoral, intercostal, and upper-trapezius trigger points may keep recurring no matter how often they are treated locally."
+    },
+    {
+      "kind": "p",
+      "text": "Respiratory physiotherapy is most useful when the breathing dysfunction has been identified clearly and when the clinician can link the pattern directly to the patient’s pain behavior."
+    },
+    {
+      "kind": "p",
+      "text": "When referral makes sense Consider respiratory physiotherapy when trigger points recur quickly, when dysfunctional breathing is clinically obvious, or when objective testing shows impaired breathing pattern or inspiratory performance."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Most breathing retraining is low-risk, but some patterns need medical referral or diagnostic reassessment before routine respiratory physiotherapy continues."
+    },
+    {
+      "kind": "p",
+      "text": "Markedly abnormal breathing metrics with cardiorespiratory concernCaution Severity: 5 of 5If measurements suggest severe physiological disturbance or if the patient looks medically unwell, medical assessment takes priority over routine physiotherapy."
+    },
+    {
+      "kind": "p",
+      "text": "Low oxygen saturation at restCaution Severity: 5 of 5Dysfunctional breathing does not usually explain true resting hypoxemia. This needs medical evaluation before routine breathing retraining continues."
+    },
+    {
+      "kind": "p",
+      "text": "Breathing difficulty not improving and strong throat or voice symptomsCaution Severity: 3 of 5Paradoxical vocal cord motion or other upper-airway problems may need specialist assessment rather than more standard respiratory physiotherapy alone."
+    },
+    {
+      "kind": "p",
+      "text": "Breathing retraining repeatedly worsens symptoms or triggers panicCaution Severity: 3 of 5If symptoms escalate across sessions rather than settling, reassess the diagnosis, pacing, and whether psychological or airway-related comorbidity needs attention."
+    },
+    {
+      "kind": "h",
+      "text": "Core Breathing Techniques",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Capnometry-Guided RetrainingObjective feedback to support calmer, more efficient breathing.",
+        "Inspiratory Muscle TrainingResistive breathing work for selected patients with inspiratory weakness.",
+        "Breathing / HRV Coherence WorkUseful when autonomic stress and breathing rhythm are part of the pain picture.",
+        "Thoracic MobilisationHelps create the mobility needed for more efficient breathing mechanics."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Trainablemain valueRespiratory physiotherapy is most valuable when it turns a vague breathing problem into something observable, trainable, and repeatable"
+    },
+    {
+      "kind": "h",
+      "text": "Core Physiotherapy Techniques",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A complete respiratory physiotherapy plan often combines structural mobility work, breathing-pattern retraining, and inspiratory conditioning rather than relying on only one of them."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Diaphragmatic Re-educationFoundational respiratory retrainingDiaphragmatic retraining aims to reduce over-reliance on accessory breathing muscles and restore a more efficient breathing pattern. In MPS patients, the diaphragm is often underused while the neck, chest, and upper-thoracic muscles overwork.",
+        "Capnometry BiofeedbackObjective breathing-pattern measurementCapnometry can provide real-time feedback about end-tidal CO2 and breathing behavior. In selected dysfunctional-breathing cases, this helps the clinician and patient see whether the breathing strategy is becoming calmer and more efficient rather than relying only on subjective instruction.",
+        "Inspiratory Muscle TrainingBreathing-muscle strengtheningInspiratory muscle training may help selected deconditioned patients strengthen the diaphragm and inspiratory system, especially when breathing feels effortful and accessory muscles are doing too much of the work.",
+        "Thoracic Mobility RestorationStructural prerequisite for better breathing mechanicsA stiff thoracic cage can limit rib and diaphragm movement, so thoracic mobility work often needs to happen alongside breathing retraining rather than after it.",
+        "Vocal / Phonation ExercisesNeuromuscular integrationVoiced exhalation and simple phonation drills can help some patients coordinate breath, trunk control, and relaxation more effectively, especially when upper-quarter tension and throat or chest over-efforting are part of the pattern."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/arms-aside-1513.avif",
+      "alt": "Seated cross-legged, a man stretches both arms to one side and turns his head to the other."
+    },
+    {
+      "kind": "p",
+      "text": "Seated cross-legged, a man stretches both arms to one side and turns his head to the other. The old Chinese instructions count nine breaths on each side.1513. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Outcomes & Evidence",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The evidence base supports breathing retraining and inspiratory training in selected chronic pain, dysfunctional breathing, and post-viral populations, though the exact effect size varies by diagnosis and programme quality."
+    },
+    {
+      "kind": "p",
+      "text": "The practical lesson is that objective respiratory assessment and symptom-guided retraining often outperform vague advice to “take deeper breaths,” especially in patients with persistent upper-quarter tension."
+    },
+    {
+      "kind": "p",
+      "text": "Correct breathing is not just about technique — it is also about whether the body can sustain that breathing pattern under everyday load."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "CapnometryUseful when available for objective feedback",
+        "IMTUseful when inspiratory weakness is part of the problem",
+        "Thoracic MobilityOften the structural prerequisite"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical integration note Respiratory physiotherapy usually works best alongside manual therapy, exercise therapy, or trigger point treatment — not in isolation from them."
+    },
+    {
+      "kind": "h",
+      "text": "Assessment Battery",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A useful respiratory assessment combines symptoms, observation, breathing metrics, and inspiratory strength where relevant, rather than relying on one isolated test."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Resting ETCO2 MeasurementCapnometry at restIn clinics that use capnometry, resting ETCO2 can help identify whether chronic overbreathing or hypocapnic breathing patterns may be part of the clinical picture. The absolute value matters, but so do context, symptoms, and repeatability.",
+        "Nijmegen QuestionnaireDysfunctional breathing screeningA symptom questionnaire that helps screen for dysfunctional breathing patterns. It is useful as part of the overall assessment, not as a stand-alone diagnosis.",
+        "Respiratory Rate / Breathing Coherence ReviewBreathing rhythm and autonomic pattern reviewBreathing rate, ease of nasal breathing, and basic HRV-style or breathing-coherence measures may help identify whether stress physiology and irregular breathing are perpetuating pain.",
+        "Maximum Inspiratory PressureInspiratory strength testingWhen inspiratory weakness is suspected, MIP testing can help determine whether inspiratory muscle training is appropriate and how conservative the starting load should be."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Protocols",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The treatment sequence usually works best when breathing pattern, respiratory strength, and thoracic mobility are addressed together and progressed conservatively."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/resp-physio-treatment.jpg",
+      "alt": "Treatment Protocol Progression"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Protocol Progression Capnometry-Guided Retraining Pathway"
+    },
+    {
+      "kind": "h",
+      "text": "Capnometry-Guided Retraining",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "When capnometry is available, it can provide useful real-time feedback during breathing retraining. This is especially relevant in patients with clear dysfunctional-breathing patterns and persistent upper-quarter MPS."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use capnometry to guide slower, more efficient breathing rather than teaching by guesswork alone",
+        "Track trends across sessions instead of obsessing over one number",
+        "Focus on comfort, regularity, and reduced overbreathing",
+        "Use the data to help the patient recognize when breathing is improving",
+        "Combine breathing retraining with musculoskeletal treatment rather than replacing it"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Inspiratory Muscle Training Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Inspiratory muscle training may be useful when inspiratory weakness, deconditioning, or chronic accessory-muscle overuse is clearly part of the presentation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Start conservatively and progress based on tolerance and repeat testing",
+        "Use short regular sessions rather than excessive loading",
+        "Track symptoms, breathing ease, and fatigue rather than device use alone",
+        "Progress only when the current dose is well tolerated",
+        "Use IMT as one part of the plan, not as a complete solution"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Neuromuscular Respiratory Re-education",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Hands-on respiratory physiotherapy can help selected patients learn more efficient ribcage and diaphragm mechanics, especially when simpler self-directed breathing exercises have not been enough."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use manual cueing to improve rib and diaphragm awareness",
+        "Pair breathing work with trunk position and movement",
+        "Use simple graded tasks before complex integration",
+        "Adjust the intensity for irritability, dizziness, or fatigue",
+        "Treat this as motor relearning rather than as a one-time correction"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Home Programme Integration",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Long-term benefit depends on integrating clinic gains into a realistic home routine. The home plan should be short, repeatable, and sustainable."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use brief daily breathing practice rather than occasional long sessions",
+        "Continue inspiratory training only if it is clearly helping and well tolerated",
+        "Track breathing rate, ease, and symptom behavior over time",
+        "Reduce complexity if the programme becomes hard to maintain",
+        "Reassess periodically rather than assuming progress continues automatically"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Diaphragmatic Breathing CueStart by letting the lower ribcage and abdomen expand more easily while the neck and upper chest stay as relaxed as possible. The goal is not huge breaths — it is quieter, easier breathing with less upper-body effort."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Respiratory physiotherapy is more than generic “deep breathing” advice — it can include objective measurement, breathing-pattern retraining, inspiratory strengthening, and thoracic mobility work.",
+        "The most useful patients are often those with persistent neck, chest, or upper-thoracic trigger points plus clear signs of dysfunctional breathing or accessory-muscle overuse.",
+        "Breathing retraining works best when paired with thoracic mobility, MPS treatment, and movement rehabilitation rather than used by itself.",
+        "Capnometry and inspiratory strength testing can help make treatment more objective when those tools are available.",
+        "A successful programme usually becomes a simple daily habit, not an endlessly escalating protocol."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChest wall mobility View steps & dosage",
+        "Play demoSeated rib mobilization View steps & dosage",
+        "Play demoOpen book rotation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2023Comparative effects of Bowen therapy and tennis ball technique on pain and functional disability in patients with thoracic myofascial pain syndromeRandomized trial · Journal of Orthopaedic Surgery and Research",
+        "2021Posterior-Chain Resistance Training Compared to General Exercise and Walking Programmes for the Treatment of Chronic Low Back Pain in the General Population: A Systematic Review and Meta-AnalysisMeta-analysis · Sports Medicine - Open",
+        "2023Utilizing an ultrasound guided 5-in-1 trigger point and hydrodissection technique for interscapular mid-thoracic myofascial pain: A retrospective reviewClinical study · Interventional Pain Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/respiratory-physiotherapy/"
+}

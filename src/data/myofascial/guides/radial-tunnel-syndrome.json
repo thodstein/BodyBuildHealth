@@ -1,0 +1,385 @@
+{
+  "id": "radial-tunnel-syndrome",
+  "slug": "radial-tunnel-syndrome",
+  "title": "Radial Tunnel Syndrome & Lateral Forearm Myofascial Pain — Differential Diagnosis",
+  "summary": "Distinguishing posterior interosseous nerve entrapment in the radial tunnel from supinator and brachioradialis trigger points — a common misdiagnosis",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Clinical Overlap",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Radial tunnel syndrome (RTS) is a frequently debated clinical entity characterized by deep, aching pain in the lateral forearm. The condition is generally attributed to compression of the posterior interosseous nerve (PIN)—a deep motor branch of the radial nerve—as it traverses the radial tunnel. Current literature suggests that unlike true PIN palsy, RTS typically presents without objective motor weakness or consistent electromyographic (EMG) abnormalities, making the diagnosis primarily clinical. This lack of definitive diagnostic criteria often complicates the differentiation of RTS from other lateral elbow pain syndromes."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical presentation of RTS exhibits significant overlap with myofascial pain syndrome (MPS), particularly involving the supinator and brachioradialis muscles. The arcade of Frohse, a fibrous arch at the proximal edge of the superficial supinator, is considered the most common site of PIN entrapment. Hypertonicity or trigger points within the supinator may not only refer pain to the lateral epicondyle and dorsal web space—mimicking RTS symptoms—but may also mechanically contribute to dynamic nerve compression. Consequently, myofascial dysfunction and nerve entrapment frequently coexist, confounding isolated diagnoses."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical distinction between radial tunnel syndrome and supinator myofascial pain is frequently blurred, as hypertonic muscle fibers may simultaneously refer pain and dynamically compress the posterior interosseous nerve."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating RTS from supinator MPS and lateral epicondylalgia requires meticulous palpation and provocative testing. Clinical guidelines generally recommend identifying the point of maximal tenderness; in RTS, this is typically located 4 to 5 centimeters distal to the lateral epicondyle, over the mobile wad of Henry, whereas lateral epicondylalgia presents with tenderness directly at or immediately distal to the epicondyle. Diagnostic approaches may include targeted local anesthetic injections or, in refractory cases, advanced imaging to rule out space-occupying lesions, though appropriate clinical uncertainty remains a hallmark of managing this regional pain complex."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: The \"Rule of Nine\" palpation grid can be highly useful. Tenderness localized primarily to the anterior-distal aspect of the lateral elbow complex strongly suggests radial tunnel or supinator involvement, rather than isolated extensor tendon pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation While lateral forearm pain is most commonly benign and related to musculoskeletal or mild neuropathic dysfunction, certain signs warrant prompt medical investigation to rule out severe neurological compromise or structural lesions."
+    },
+    {
+      "kind": "p",
+      "text": "True Motor WeaknessUrgent Severity: 4 of 5Inability to actively extend the fingers or thumb (finger drop/thumb drop) suggests true Posterior Interosseous Nerve (PIN) palsy, a more severe neurological deficit than radial tunnel syndrome."
+    },
+    {
+      "kind": "p",
+      "text": "Palpable Mass in Proximal ForearmInvestigate Severity: 3 of 5A distinct, palpable lump in the lateral forearm may indicate a space-occupying lesion, such as a lipoma, ganglion cyst, or tumor compressing the radial nerve."
+    },
+    {
+      "kind": "p",
+      "text": "Cervical Radiculopathy SignsInvestigate Severity: 3 of 5Pain radiating from the neck, accompanied by altered reflexes, dermatomal sensory loss, or weakness in the C5-C6 distribution, suggesting a proximal nerve root issue."
+    },
+    {
+      "kind": "p",
+      "text": "Acute Trauma or DeformityEmergency Severity: 5 of 5Sudden onset of severe pain following a fall or direct blow, potentially indicating a radial head fracture or elbow dislocation."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive AtrophyUrgent Severity: 4 of 5Visible wasting of the forearm extensor muscles, indicating chronic, severe denervation that requires prompt electrodiagnostic evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic ChallengeEMG studies are reported to be normal in the vast majority of suspected radial tunnel syndrome cases, emphasizing the need for thorough clinical and myofascial evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Context",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The radial tunnel is a 5-centimeter anatomical space extending from the radiocapitellar joint to the distal edge of the supinator muscle. Understanding the structures forming this tunnel is essential for identifying potential sites of nerve compression and myofascial overlap."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSupinatorSupinator 1 trigger point mappedBrachioradialisBrachioradialis 2 trigger points mappedExtensor Carpi Radialis BrevisExtensor Carpi Radialis Brevis 1 trigger point mappedExtensor Digitorum CommunisExtensor Digitorum Communis 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "SupinatorThe supinator muscle forms the floor and lateral wall of the radial tunnel. The posterior interosseous nerve (PIN) passes between its superficial and deep heads at the arcade of Frohse. Hypertonicity and trigger points in this muscle are frequently implicated in both direct pain referral and dynamic compression of the PIN.Primarily refers deep ache to the lateral epicondyle, lateral forearm, and occasionally the dorsal web space of the hand.",
+        "BrachioradialisA superficial muscle of the lateral forearm that flexes the elbow, particularly when the forearm is in a neutral position. It forms the lateral boundary of the proximal radial tunnel. Myofascial pain in the brachioradialis often mimics the superficial aching associated with radial nerve irritation.Refers pain to the lateral epicondyle, radial aspect of the forearm, and the base of the thumb.",
+        "Extensor Carpi Radialis Brevis (ECRB)The ECRB is the primary muscle implicated in lateral epicondylalgia (tennis elbow), which frequently coexists with or is misdiagnosed as radial tunnel syndrome. Its medial edge can occasionally contribute to proximal PIN compression. Differentiating ECRB pathology from supinator dysfunction is a critical diagnostic step.Strongly refers pain to the lateral epicondyle and the dorsal aspect of the forearm and hand.",
+        "Extensor DigitorumThe primary extensor of the fingers, innervated by the PIN. While trigger points here cause local forearm pain, true weakness in this muscle (finger drop) is a hallmark of PIN palsy rather than radial tunnel syndrome or isolated myofascial pain.Refers pain distally along the dorsal forearm, often concentrating in the middle and ring fingers.",
+        "Biceps BrachiiThough primarily an elbow flexor, the biceps is the most powerful supinator of the forearm. Dysfunction in the biceps can alter forearm biomechanics, placing increased secondary demand on the supinator muscle and potentially exacerbating radial tunnel symptoms.Refers pain to the anterior shoulder, cubital fossa, and occasionally the anterior forearm."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Lateral Forearm Pain",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dynamic Nerve CompressionIntermittent compression of the PIN by the arcade of Frohse or fibrous bands during repetitive pronation and supination.",
+        "Myofascial ReferralActive trigger points in the supinator, brachioradialis, or ECRB referring deep, aching pain to the lateral elbow and forearm.",
+        "Tendinopathic OverlapDegenerative changes in the common extensor origin (lateral epicondylalgia) coexisting with or mimicking radial tunnel symptoms.",
+        "Cervical ReferralC6 radiculopathy or somatic referral from cervical facet joints presenting as distal arm pain without primary local pathology."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points in the lateral forearm musculature can produce pain patterns that are virtually indistinguishable from radial nerve irritation. Recognizing these patterns is a critical component of the differential diagnosis."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "SupinatorPain typically concentrates at the lateral epicondyle and radiates distally along the dorsal-lateral forearm. This pattern is often clinically indistinguishable from the deep ache of radial tunnel syndrome.",
+        "BrachioradialisAching pain is felt along the radial border of the forearm, frequently extending to the base of the thumb and the dorsal web space, mimicking superficial radial nerve sensory distribution.",
+        "Extensor Carpi Radialis BrevisIntense, localized pain at the lateral epicondyle that may radiate down the posterior forearm, typically exacerbated by gripping and wrist extension."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/elbow-point-1869.avif",
+      "alt": "In this Chinese drawing a line points to the bent elbow of a man in a green robe."
+    },
+    {
+      "kind": "p",
+      "text": "In this Chinese drawing a line points to the bent elbow of a man in a green robe. The spot is called Quchi, the pool at the crook.Zhang Youheng, 1869. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical differentiation relies heavily on provocative testing and precise palpation. These assessments aim to stress specific anatomical structures to isolate the primary source of nociception."
+    },
+    {
+      "kind": "h",
+      "text": "Maximal Tenderness Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCarefully palpate the lateral elbow region. Compare the tenderness directly on the lateral epicondyle (bony prominence) with the tenderness in the mobile wad of muscle 4 to 5 centimeters distal to the epicondyle.PositiveTenderness maximal 4-5 cm distal to the epicondyle suggests radial tunnel syndrome or supinator myofascial pain, whereas maximal tenderness directly on the bone suggests lateral epicondylalgia."
+    },
+    {
+      "kind": "h",
+      "text": "Resisted Middle Finger Extension (Maudsley's Test)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueExtend the elbow fully, pronate the forearm, and extend the wrist. Apply downward resistance specifically to the extended middle finger while the patient attempts to maintain extension.PositiveReproduction of pain in the proximal lateral forearm. This tests the extensor digitorum (innervated by the PIN) and the ECRB, often provoking both RTS and lateral epicondylalgia."
+    },
+    {
+      "kind": "h",
+      "text": "Resisted Supination Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWith the elbow flexed to 90 degrees and the forearm fully pronated, the patient attempts to supinate (turn palm up) against the examiner's resistance.PositivePain in the deep lateral forearm. This strongly engages the supinator muscle, potentially compressing the PIN at the arcade of Frohse or provoking supinator trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Dynamic Compression Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient actively extends the elbow, pronates the forearm, and flexes the wrist simultaneously, holding this position for up to one minute.PositiveReproduction of the characteristic deep, aching lateral forearm pain, suggesting dynamic compression of the radial nerve or severe myofascial tension."
+    },
+    {
+      "kind": "p",
+      "text": "Important:No single clinical test is pathognomonic for radial tunnel syndrome. Diagnosis relies on a cluster of positive findings, the exclusion of cervical radiculopathy, and the careful differentiation from lateral epicondylalgia."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Management of lateral forearm pain generally begins with a comprehensive conservative approach. Current evidence suggests that addressing coexisting myofascial dysfunction often yields significant clinical improvement, even when mild nerve compression is suspected."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Activity modification to reduce repetitive pronation/supination",
+        "Ergonomic assessment of keyboard and mouse positioning",
+        "Avoidance of prolonged elbow extension with wrist flexion",
+        "Gentle, pain-free forearm stretching"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of supinator and brachioradialis trigger points",
+        "Myofascial release of the lateral forearm extensor compartment",
+        "Soft tissue mobilization along the radial nerve pathway",
+        "Joint mobilization of the proximal radioulnar joint",
+        "Friction massage over the lateral epicondyle (if co-occurring)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Diagnostic local anesthetic injection into the radial tunnel",
+        "Corticosteroid injection to reduce localized perineural inflammation",
+        "Dry needling of the supinator and brachioradialis muscles",
+        "Ultrasound-guided hydrodissection of the posterior interosseous nerve",
+        "Surgical decompression (reserved for refractory cases or true PIN palsy)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Radial nerve gliding and tensioning exercises",
+        "Eccentric strengthening of the wrist extensors",
+        "Supinator stretching and neuromuscular re-education",
+        "Scapular and proximal shoulder stabilization exercises",
+        "Gradual return-to-load protocols for gripping activities"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolModify activities to avoid repetitive forearm rotation and forceful gripping.Avoid a tight tennis-elbow strap over the painful area. It can press on the irritated nerve. If a strap makes the aching or tingling worse, take it off.Perform gentle, pain-free radial nerve gliding exercises daily.Utilize heat therapy to relax hypertonic forearm musculature before stretching.Maintain neutral wrist postures during sleep and computer use."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/blacksmiths-1771.avif",
+      "alt": "Blacksmiths stand around a glowing piece of iron in a dark workshop."
+    },
+    {
+      "kind": "p",
+      "text": "Blacksmiths stand around a glowing piece of iron in a dark workshop. Hammering asks the hand to grip and the forearm to work again and again.Joseph Wright, Richard Earlom, 1771. Cleveland Museum of Art"
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Radial tunnel syndrome (RTS) is a clinical diagnosis characterized by lateral forearm pain without the objective motor weakness seen in true PIN palsy.",
+        "Myofascial trigger points in the supinator muscle can closely mimic RTS symptoms and are a primary differential diagnosis.",
+        "Maximal tenderness in RTS is typically located 4 to 5 centimeters distal to the lateral epicondyle, helping differentiate it from lateral epicondylalgia.",
+        "Electromyography (EMG) is frequently normal in RTS, reflecting the condition's nature as a pain syndrome rather than a gross denervation disorder.",
+        "Conservative management focusing on myofascial release, nerve gliding, and activity modification is generally recommended as the first-line approach.",
+        "True weakness of finger or thumb extension is a red flag for PIN palsy and warrants prompt neurological or surgical evaluation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Radial Tunnel Syndrome",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "Radial tunnel pain responds to graded supinator loading and pronator lengthening that reduce compressive force on the posterior interosseous nerve, paired with nerve glides to restore mobility within the tunnel. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/eccentric-wrist-supination-faf9da2b6ba1.jpg",
+      "alt": "Eccentric wrist supination"
+    },
+    {
+      "kind": "h",
+      "text": "Eccentric wrist supination",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/isometric-wrist-extension-holds-dd0dd529c431.jpg",
+      "alt": "Isometric wrist extension holds"
+    },
+    {
+      "kind": "h",
+      "text": "Isometric wrist extension holds",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pronator-teres-stretch-7c8acf70d0a5.jpg",
+      "alt": "Pronator teres stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Pronator teres stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/radial-nerve-glide-0413654c4945.jpg",
+      "alt": "Radial nerve glide"
+    },
+    {
+      "kind": "h",
+      "text": "Radial nerve glide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoRadial nerve glide View steps & dosage",
+        "Play demoIsometric wrist extension holds View steps & dosage",
+        "Play demoEccentric wrist supination View steps & dosage",
+        "Play demoPronator teres stretch View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2023The Role of Hyaluronic Acid for Soft Tissue Indications: A Systematic Review and Meta-AnalysisMeta-analysis · Sports Health",
+        "2025Comparison of the Efficacy of Corticosteroid Injection and Dry Needling in Treating Lateral Epicondylitis: An Observational StudyClinical study · J Nepal Med Assoc",
+        "2021Corticosteroid injection or dry needling for musculoskeletal pain and disability? A systematic review and GRADE evidence synthesisSystematic review · Chiropractic & Manual Therapies",
+        "2024Percutaneous tendon dry needling and thrust manipulation as an adjunct to multimodal physical therapy in patients with lateral elbow tendinopathy: A multicenter randomized clinical trialRandomized trial · Clinical Rehabilitation"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/radial-tunnel-syndrome/"
+}

@@ -1,0 +1,558 @@
+{
+  "id": "lateral-epicondylalgia",
+  "slug": "lateral-epicondylalgia",
+  "title": "Lateral Epicondylalgia & Forearm Myofascial Pain — Differential Diagnosis",
+  "summary": "Distinguishing tennis elbow tendinopathy from extensor carpi radialis, supinator, and scalene trigger points — and recognizing the cervical contribution",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Condition",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Lateral epicondylalgia (LE), commonly referred to as tennis elbow, is primarily considered a tendinopathy of the common extensor origin, most notably involving the extensor carpi radialis brevis (ECRB). Current literature suggests the underlying pathology is typically a degenerative tendinosis rather than an acute inflammatory process, characterized by angiofibroblastic hyperplasia and disorganized collagen. It is highly prevalent among manual workers, individuals engaged in repetitive gripping, and racket sport athletes. However, differentiating true insertional tendinopathy from regional myofascial pain syndromes (MPS) is critical, as misdiagnosis frequently leads to refractory symptoms and treatment failure."
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain frequently coexists with or directly mimics LE. Trigger points within the supinator, extensor carpi radialis longus (ECRL), and ECRB muscle bellies can refer pain directly to the lateral epicondyle, creating a clinical presentation nearly indistinguishable from tendinopathy. Furthermore, proximal myofascial dysfunction, particularly within the scalenes and infraspinatus, can refer pain to the lateral elbow or contribute to a \"double-crush\" phenomenon. In this scenario, mild cervical nerve root irritation (often C6) sensitizes the peripheral nerves, lowering the threshold for pain and dysfunction at the common extensor tendon."
+    },
+    {
+      "kind": "p",
+      "text": "Lateral elbow pain is rarely an isolated tendon issue; it frequently represents a complex interplay of local tendinopathy, regional myofascial trigger points, and cervical sensitization."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical differentiation requires precise palpation and provocative testing. True LE typically presents with point tenderness directly at or immediately anterior to the lateral epicondyle, exacerbated by resisted wrist extension (Cozen's test) or passive wrist flexion with elbow extension (Mill's test). Conversely, maximal tenderness located 2 to 4 centimeters distal to the epicondyle, particularly over the mobile wad, should raise clinical suspicion for supinator trigger points or radial tunnel syndrome (posterior interosseous nerve entrapment). Assessing grip strength with the elbow fully extended versus flexed can also help differentiate local tendon loading intolerance from neurodynamic tension."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Maximal tenderness located 2 to 4 centimeters distal to the lateral epicondyle over the mobile wad suggests radial tunnel syndrome or supinator trigger points, rather than isolated ECRB tendinopathy. Precise palpation is essential for accurate diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DExtensor Carpi Radialis BrevisExtensor Carpi Radialis Brevis 1 trigger point mappedSupinatorSupinator 1 trigger point mappedExtensor Carpi Radialis LongusExtensor Carpi Radialis Longus 2 trigger points mappedAnconeusAnconeus 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While most lateral elbow pain is mechanical or myofascial in nature, certain signs indicate potentially serious neurological or structural pathology that requires prompt medical investigation."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive Motor WeaknessUrgent Severity: 4 of 5Significant or progressive weakness in wrist extension or finger extension (finger drop). This may indicate severe radial nerve or posterior interosseous nerve (PIN) entrapment requiring urgent evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Acute Trauma with a \"Pop\"Urgent Severity: 4 of 5Sudden onset of severe pain following an acute loading event, accompanied by a palpable defect or significant bruising. This suggests a high-grade tear or avulsion of the common extensor tendon."
+    },
+    {
+      "kind": "p",
+      "text": "Cervical Radiculopathy SignsInvestigate Severity: 3 of 5Elbow pain accompanied by numbness, tingling, or diminished reflexes in the C6/C7 distribution. Warrants a comprehensive neurological and cervical spine assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Warmth, Erythema, and SwellingEmergency Severity: 5 of 5A visibly swollen, red, and warm elbow joint, especially with a concurrent fever. This raises suspicion for septic bursitis, joint infection, or an acute inflammatory arthropathy."
+    },
+    {
+      "kind": "p",
+      "text": "Unremitting Night PainInvestigate Severity: 3 of 5Severe pain that is not mechanically reproducible, worsens at night, and is unresponsive to conservative measures. May indicate underlying systemic pathology or malignancy."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic OverlapStudies suggest a significant percentage of chronic \"tennis elbow\" cases involve concurrent cervical spine dysfunction or primary myofascial trigger points in the forearm."
+    },
+    {
+      "kind": "h",
+      "text": "True Tendinopathy vs Myofascial Mimic",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Lateral Epicondylalgia (ECRB)",
+        "Myofascial / Supinator Mimic"
+      ],
+      "rows": [
+        [
+          "Pain location",
+          "Sharp, point tenderness directly on or immediately anterior to the lateral epicondyle.",
+          "Maximal tenderness 2–4 cm distal to the epicondyle, over the supinator and mobile wad."
+        ],
+        [
+          "Provocation",
+          "Reproduced by Cozen’s and Mill’s tests; Maudsley’s test isolates ECRB.",
+          "Reproduced by deep palpation of the supinator belly; resisted supination may aggravate."
+        ],
+        [
+          "Palpation finding",
+          "Discrete tenderness at the common extensor origin; tendon may feel thickened.",
+          "Taut bands and reproducible referred pain from the muscle belly to the epicondyle."
+        ],
+        [
+          "First-line treatment",
+          "Progressive isometric loading, eccentric Tyler Twist, heavy slow resistance.",
+          "Trigger point release and dry needling of supinator/ECRB; radial nerve mobilization."
+        ]
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/blacksmith.avif",
+      "alt": "A Chinese blacksmith raises his hammer over a small anvil and holds the hot metal with tongs."
+    },
+    {
+      "kind": "p",
+      "text": "A Chinese blacksmith raises his hammer over a small anvil and holds the hot metal with tongs. Gripping and striking put the forearm muscles to work, right up to the elbow.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Context",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The lateral elbow is a crowded anatomical junction where the common extensor tendon, the supinator muscle, and the radial nerve converge. Understanding this spatial relationship is vital for accurate diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Extensor Carpi Radialis Brevis (ECRB)",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/extensor-carpi-radialis-longus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral epicondyle and dorsal aspect of the hand/wrist."
+    },
+    {
+      "kind": "p",
+      "text": "The ECRB is the primary tendon implicated in true lateral epicondylalgia. It functions to extend and abduct the wrist, stabilizing the wrist during gripping activities. Myofascial trigger points within the ECRB muscle belly frequently develop secondary to tendinopathy or repetitive overload, referring pain directly to the lateral epicondyle and the dorsum of the hand."
+    },
+    {
+      "kind": "h",
+      "text": "Supinator",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supinator.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral epicondyle, dorsal web space between thumb and index finger."
+    },
+    {
+      "kind": "p",
+      "text": "The supinator is a classic mimicker of lateral epicondylalgia. It wraps around the proximal radius and is pierced by the deep branch of the radial nerve. Trigger points in the supinator refer pain strongly to the lateral epicondyle and dorsal web space of the thumb, often complicating the clinical picture and contributing to radial nerve sensitization."
+    },
+    {
+      "kind": "h",
+      "text": "Extensor Carpi Radialis Longus (ECRL)",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/extensor-carpi-radialis-longus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral elbow, extending down the radial aspect of the dorsal forearm."
+    },
+    {
+      "kind": "p",
+      "text": "Working in tandem with the ECRB, the ECRL originates slightly higher on the lateral supracondylar ridge. While less commonly the primary site of tendinopathy, it frequently harbors trigger points in patients with chronic lateral elbow pain, particularly those involved in racket sports or heavy manual labor."
+    },
+    {
+      "kind": "h",
+      "text": "Anconeus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/anconeus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Localized strictly to the lateral epicondyle and olecranon."
+    },
+    {
+      "kind": "p",
+      "text": "A small triangular muscle at the posterior aspect of the elbow joint that assists in elbow extension and stabilizes the ulna. Trigger points here are often overlooked but can produce localized, aching pain directly at the lateral epicondyle, mimicking insertional tendinopathy."
+    },
+    {
+      "kind": "h",
+      "text": "Scalenes (Cervical Contribution)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Anterior shoulder, radial arm, lateral elbow, and radial digits."
+    },
+    {
+      "kind": "p",
+      "text": "The anterior and middle scalenes can entrap or irritate the roots of the brachial plexus (particularly C5-C6). Trigger points in the scalenes frequently refer pain down the radial aspect of the arm to the lateral elbow. This cervical contribution can create a \"double-crush\" scenario, sensitizing the distal tissues and making the elbow more susceptible to tendinopathy."
+    },
+    {
+      "kind": "h",
+      "text": "Triceps Brachii (Lateral Head)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Posterior shoulder, lateral epicondyle, and dorsal forearm."
+    },
+    {
+      "kind": "p",
+      "text": "The lateral head of the triceps attaches near the lateral epicondyle. Trigger points in this region can refer pain locally to the lateral epicondyle and occasionally down the dorsal forearm. It is often involved in patients who perform repetitive pushing or elbow extension under load."
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Lateral Elbow Pain",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "ECRB TendinopathyDegenerative changes (tendinosis) at the insertion of the extensor carpi radialis brevis due to repetitive overload and failed healing.",
+        "Myofascial Trigger PointsHyperirritable nodules in the supinator, ECRB, or triceps that refer aching pain directly to the lateral epicondyle.",
+        "Radial Nerve SensitizationIrritation or entrapment of the deep branch of the radial nerve (PIN) as it passes through the Arcade of Frohse in the supinator muscle.",
+        "Cervical ReferralRadicular pain from C6 nerve root irritation or somatic referral from scalene trigger points mimicking lateral elbow pathology."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/old-racket.avif",
+      "alt": "The racket, strings and balls of the old indoor tennis, in an 18th-century engraving."
+    },
+    {
+      "kind": "p",
+      "text": "The racket, strings and balls of the old indoor tennis, in an 18th-century engraving. The elbow pain named after tennis also comes from many other tasks.Benard, Lucotte. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Pain Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain at the lateral epicondyle can originate from local tendon pathology, but it is frequently referred from trigger points in the forearm or the cervical spine. Recognizing these patterns helps differentiate the source."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "SupinatorPain concentrates heavily at the lateral epicondyle, often with a secondary zone of pain in the dorsal web space of the hand. This pattern is frequently misdiagnosed as isolated ECRB tendinopathy.",
+        "Extensor Carpi Radialis BrevisPain is felt at the lateral epicondyle and extends distally down the dorsal forearm, occasionally reaching the dorsum of the hand. It is typically exacerbated by gripping.",
+        "ScalenesA broad, aching referral pattern that travels from the anterior neck/shoulder down the radial aspect of the arm, often pooling at the lateral elbow and extending into the thumb and index finger.",
+        "AnconeusProduces a highly localized, deep ache directly over the lateral epicondyle and the posterior joint line, rarely extending distally into the forearm."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical evaluation of lateral elbow pain involves stressing the extensor tendons, palpating for specific tissue tenderness, and screening the cervical spine to rule out proximal referral."
+    },
+    {
+      "kind": "h",
+      "text": "Cozen's Test (Resisted Wrist Extension)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWith the elbow stabilized and flexed to 90 degrees, the patient makes a fist, pronates the forearm, and radially deviates and extends the wrist. The clinician applies resistance against wrist extension.Positive SignReproduction of sharp pain at the lateral epicondyle suggests ECRB tendinopathy or active trigger points in the wrist extensors."
+    },
+    {
+      "kind": "h",
+      "text": "Mill's Test (Passive Stretch)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe clinician palpates the lateral epicondyle while passively pronating the patient's forearm, fully flexing the wrist, and extending the elbow to place the extensor mechanism under maximal stretch.Positive SignPain at the lateral epicondyle indicates lateral epicondylalgia or significant myofascial tension in the extensor group."
+    },
+    {
+      "kind": "h",
+      "text": "Maudsley's Test (Resisted Middle Finger Extension)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient extends their middle finger against the clinician's resistance, keeping the wrist and elbow in a neutral position. This selectively stresses the ECRB muscle and tendon.Positive SignPain at the lateral epicondyle suggests ECRB involvement. Pain located further distally (2-4 cm) may suggest radial tunnel syndrome."
+    },
+    {
+      "kind": "h",
+      "text": "Supinator Palpation vs. Epicondyle Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCarefully palpate directly on the bony lateral epicondyle, then move 2-4 cm distally and slightly anteriorly into the muscle belly of the supinator and mobile wad.Positive SignIf maximal tenderness is distal to the epicondyle rather than on the bone, suspect supinator trigger points or radial nerve entrapment rather than pure insertional tendinopathy."
+    },
+    {
+      "kind": "h",
+      "text": "Cervical Foraminal Compression (Spurling's Screen)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient extends and laterally flexes their neck toward the symptomatic side. The clinician carefully applies downward axial compression to the head.Positive SignReproduction of pain radiating to the lateral elbow suggests a cervical radicular component (often C6) contributing to the symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Important:These provocative tests are designed to stress specific tissues. If symptoms are severe, testing should be performed gently to avoid exacerbating acute tendinopathy or nerve irritation."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A comprehensive approach to lateral epicondylalgia addresses local tendon pathology through progressive loading, while simultaneously managing regional myofascial trigger points and cervical sensitization."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Activity modification to reduce repetitive gripping and wrist extension",
+        "Use of a counterforce brace 2-3 cm distal to the epicondyle during provocative tasks",
+        "Ergonomic assessment of workstations and tool handles",
+        "Gentle, pain-free stretching of the wrist extensors",
+        "Application of ice or heat based on symptom acuity and patient preference"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of trigger points in the supinator and ECRB/ECRL",
+        "Myofascial release of the cervical spine and scalenes to address proximal sensitization",
+        "Cross-friction massage at the common extensor origin (evidence is mixed, but often utilized)",
+        "Joint mobilization of the radiohumeral and proximal radioulnar joints",
+        "Radial nerve neurodynamic mobilization (gliding techniques)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling of the supinator, wrist extensors, and relevant cervical musculature",
+        "Platelet-rich plasma (PRP) injections: probably little or no important benefit for pain or function over a placebo injection (Cochrane, 2021 [1])",
+        "Corticosteroid injections (meta-analyses suggest short-term relief but potential long-term detriment)",
+        "Autologous blood injections for chronic, refractory tendinosis",
+        "Acupuncture targeting local and regional meridians"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Progressive isometric loading of the wrist extensors for pain modulation",
+        "Eccentric exercise protocols (e.g., the Tyler Twist using a flexible rubber bar)",
+        "Heavy slow resistance (HSR) training for tendon remodeling",
+        "Scapular and rotator cuff strengthening to improve proximal kinetic chain stability",
+        "Gradual return-to-play or return-to-work functional conditioning"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolModify activities to avoid repetitive gripping with the palm down.Apply a counterforce brace 2-3 cm below the elbow during heavy tasks.Perform gentle, pain-free wrist extensor stretches with the elbow straight.Begin isometric wrist extension exercises to modulate pain.Avoid resting the elbow on hard surfaces to prevent nerve compression.Use heat for chronic muscle stiffness or ice for acute flare-ups after activity."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tennis-lady-1891.avif",
+      "alt": "Mary Holland Bacher sits in a garden with a tennis racket in her hands, painted by her husband."
+    },
+    {
+      "kind": "p",
+      "text": "Mary Holland Bacher sits in a garden with a tennis racket in her hands, painted by her husband. Tennis gave this elbow pain its everyday name.Otto H. Bacher, 1891. Cleveland Museum of Art"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Lateral epicondylalgia is primarily a degenerative tendinopathy, but myofascial pain frequently coexists or mimics the condition entirely.",
+        "Trigger points in the supinator muscle are the most common mimickers of lateral epicondylalgia and must be assessed in refractory cases.",
+        "Maximal tenderness 2-4 cm distal to the epicondyle suggests supinator involvement or radial tunnel syndrome, rather than isolated ECRB tendinopathy.",
+        "Cervical spine dysfunction, particularly involving the C6 nerve root and scalene muscles, can sensitize the lateral elbow via a \"double-crush\" mechanism.",
+        "Current guidelines generally recommend progressive tendon loading (eccentrics or heavy slow resistance) as the cornerstone of long-term rehabilitation.",
+        "Meta-analyses suggest corticosteroid injections may provide short-term relief but are associated with higher recurrence rates and potential long-term tendon detriment."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Lateral Epicondylalgia",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises progressively load the wrist extensors and supinator through their full range — addressing the tendon overuse at the lateral epicondyle — while radial nerve glides reduce the neural component that often sustains the pain cycle. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/putty-grip-strengthening-d0b896777648.jpg",
+      "alt": "Putty grip strengthening"
+    },
+    {
+      "kind": "h",
+      "text": "Putty grip strengthening",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/radial-nerve-glide-0413654c4945.jpg",
+      "alt": "Radial nerve glide"
+    },
+    {
+      "kind": "h",
+      "text": "Radial nerve glide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supinator-strengthening-d570521a1238.jpg",
+      "alt": "Supinator strengthening"
+    },
+    {
+      "kind": "h",
+      "text": "Supinator strengthening",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tyler-twist-2d53a21725c7.jpg",
+      "alt": "Tyler Twist"
+    },
+    {
+      "kind": "h",
+      "text": "Tyler Twist",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/wrist-extensor-stretch-1e44215c113e.jpg",
+      "alt": "Wrist extensor stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Wrist extensor stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoIsometric wrist extension holds View steps & dosage",
+        "Play demoTyler Twist View steps & dosage",
+        "Play demoSupinator strengthening View steps & dosage",
+        "Play demoRadial nerve glide View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Efficacy of Dry Needling Combined with Eccentric Exercise Versus Oral and Topical NSAID Treatment in Patients with Tennis Elbow: A Randomized Controlled TrialRandomized trial · Journal of Evidence-Based Integrative Medicine",
+        "2024Percutaneous tendon dry needling and thrust manipulation as an adjunct to multimodal physical therapy in patients with lateral elbow tendinopathy: A multicenter randomized clinical trialRandomized trial · Clinical Rehabilitation",
+        "2025Comparison of the Efficacy of Corticosteroid Injection and Dry Needling in Treating Lateral Epicondylitis: An Observational StudyClinical study · J Nepal Med Assoc",
+        "2021Corticosteroid injection or dry needling for musculoskeletal pain and disability? A systematic review and GRADE evidence synthesisSystematic review · Chiropractic & Manual Therapies"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Karjalainen TV et al. Autologous blood and platelet-rich plasma injection therapy for lateral elbow pain. Cochrane Database Syst Rev. 2021."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/lateral-epicondylalgia/"
+}

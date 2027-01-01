@@ -1,0 +1,327 @@
+{
+  "id": "medical-cannabis",
+  "slug": "medical-cannabis",
+  "title": "Medical Cannabis for Myofascial Pain",
+  "summary": "Cannabinoids, the endocannabinoid system, and how cannabis is sometimes discussed in chronic pain care",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Medical Cannabis for Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Medical cannabis refers to the use of cannabis-derived products in a clinical context, usually with THC, CBD, or both. In chronic pain discussions, the interest comes from the endocannabinoid system’s role in pain signaling, mood, sleep, stress, and immune regulation."
+    },
+    {
+      "kind": "p",
+      "text": "The endocannabinoid system is relevant because it helps modulate nociception and stress physiology. This is one reason cannabis is discussed not only for pain intensity, but also for anxiety, sleep disturbance, and other factors that often complicate chronic pain."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain specifically, the case for cannabis is less certain. The strongest rationale usually appears when MPS overlaps with broader chronic pain features rather than when the presentation is simply a few localized trigger points."
+    },
+    {
+      "kind": "p",
+      "text": "Cannabis is not a first-line treatment for MPS. It is more appropriately discussed as a possible adjunct in selected refractory cases after standard rehabilitation, self-care, and more conventional medication options have been reviewed."
+    },
+    {
+      "kind": "p",
+      "text": "Beyond “CBD only” The common idea that CBD is the only “medical” component is too simplistic. THC, CBD, and broader product composition all influence effects and side effects. The right question is not which cannabinoid sounds safest in theory, but which overall approach is appropriate for the patient and clinical setting."
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications & Cautions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cannabis is not a low-consequence option for every chronic pain patient. Psychiatric history, age, driving, cardiovascular history, and medication interactions all matter."
+    },
+    {
+      "kind": "p",
+      "text": "Legal & Safety NoticeCaution Severity: 4 of 5Cannabis laws, product regulation, prescribing pathways, and impairment rules vary widely. Patients should use only legal, clinician-reviewed pathways where applicable and should never assume that a “medical” label eliminates safety or legal risk."
+    },
+    {
+      "kind": "p",
+      "text": "Personal or first-degree family history of psychosis or schizophreniaCriticalTHC-containing cannabis can worsen or precipitate psychotic symptoms in susceptible individuals. This is one of the strongest reasons to avoid routine THC use."
+    },
+    {
+      "kind": "p",
+      "text": "Adolescence / younger age at regular THC exposureCriticalRegular THC exposure is more concerning in younger people because of cognitive, psychiatric, and dependence risks. This requires a much more cautious threshold than in mature adult pain care."
+    },
+    {
+      "kind": "p",
+      "text": "Cardiac arrhythmia history or major cardiovascular instabilityCautionCannabis can affect heart rate and cardiovascular physiology. Cardiac history matters before treatment is considered."
+    },
+    {
+      "kind": "p",
+      "text": "Driving or operating machineryCautionCannabis can impair judgment, reaction time, and motor performance. Patients need explicit counseling about safety-sensitive activities."
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy or breastfeedingCriticalAvoid cannabis products during pregnancy and breastfeeding due to fetal and infant neurodevelopmental risks."
+    },
+    {
+      "kind": "p",
+      "text": "Cannabis use disorder (dependence) or cannabinoid hyperemesis syndrome (CHS)CautionRegular THC use carries risk of cannabis use disorder (dependence/withdrawal) and, in heavy chronic users, cannabinoid hyperemesis syndrome (recurrent intractable vomiting relieved transiently by hot showers)."
+    },
+    {
+      "kind": "p",
+      "text": "Drug interactions or additive sedation riskCautionCannabis can interact with other CNS-active substances and may complicate warfarin, sedatives, opioids, and other medication regimens. Full medication review is important."
+    },
+    {
+      "kind": "p",
+      "text": "AdjunctRole in chronic painCannabis is best viewed as a selective adjunctive option in chronic pain rather than a routine or first-line myofascial treatment"
+    },
+    {
+      "kind": "h",
+      "text": "Key Cannabinoid Profiles",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical cannabis discussions usually focus on THC, CBD, the balance between them, and the broader product profile. The most important distinction is between potential benefit and tolerability, not between “good” and “bad” cannabinoids."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "THC (Δ9-Tetrahydrocannabinol)Primary psychoactive cannabinoidTHC is the cannabinoid most closely associated with intoxication, but it is also the component most often discussed in relation to analgesia, sleep effects, and muscle-relaxant effects in cannabis-based medicine. Its clinical role is highly individual and limited by psychoactive side effects in some patients.",
+        "CBD (Cannabidiol)Non-intoxicating modulatorCBD is often discussed as the less intoxicating cannabinoid and is commonly positioned as the “gentler” component in cannabinoid-based therapy. It is frequently considered when anxiety, stress reactivity, inflammation, or poor tolerance of THC are part of the clinical picture.",
+        "THC:CBD BalanceCombination strategy conceptCannabis-based therapy is often described in terms of the balance between THC and CBD rather than one compound alone. Higher-THC products may produce stronger analgesic or sedating effects but also more cognitive and psychiatric side effects. More CBD-dominant approaches are often discussed when daytime function or tolerability is the main concern.",
+        "Terpenes & Chemotype SelectionPossible effect modifiersTerpenes are often discussed as contributors to the overall effect profile of cannabis products. Although the “entourage effect” is widely referenced, clinical use should remain cautious because terpene claims are easier to market than to prove rigorously in individual patients.",
+        "Endocannabinoid System RelevanceWhy cannabis is discussed in chronic painThe endocannabinoid system is involved in pain signaling, mood, stress regulation, and immune signaling. This is one reason cannabis-based medicines are discussed in chronic pain, especially when pain overlaps with sleep disruption, stress, anxiety, or broader pain amplification features."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms & Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Moderate Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "Evidence for cannabinoids in chronic non-cancer pain is limited and heterogeneous: the 2021 IASP Task Force does not endorse cannabinoids for pain, and the 2021 BMJ Rapid Recommendation found at best a very small mean pain reduction with frequent dizziness and sedation."
+    },
+    {
+      "kind": "p",
+      "text": "For MPS specifically, the rationale is strongest in patients whose pain is refractory and complicated by poor sleep, anxiety, widespread sensitivity, or overlap with central sensitization. It is not a direct or universal “trigger point treatment.”"
+    },
+    {
+      "kind": "p",
+      "text": "The useful question about cannabis is less “Does it help pain?” than “Which patient profile, if any, justifies the tradeoffs?”"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Mixed EvidencePain literature is heterogeneous",
+        "Sleep / AnxietyOften part of the clinical rationale",
+        "AdjunctNot stand-alone care"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical caution: Product effects are influenced not only by THC or CBD concentration, but also by route, formulation, tolerance, psychiatric vulnerability, and local regulation. Oversimplified “best ratio” language is usually misleading."
+    },
+    {
+      "kind": "h",
+      "text": "Patient Selection & Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Patient selection is central. Cannabis should be considered only when the pain phenotype, psychiatric risk, medication profile, and functional goals all make the discussion reasonable."
+    },
+    {
+      "kind": "h",
+      "text": "MPS Severity & Adjunctive Role",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Patient Selection Criteria"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCannabis is an adjunctive or specialist option, not first-line care for routine localized myofascial pain. It is generally discussed only after standard physical, behavioral, and more conventional medical options have been reviewed.Positive SignPatient meets the consideration criteria for clinician-led discussion"
+    },
+    {
+      "kind": "h",
+      "text": "Sleep & Anxiety Component",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Comorbidity Assessment"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueOne reason cannabis is considered in chronic pain is that pain often overlaps with sleep disruption, stress, and anxiety. In these cases, the question is not only whether cannabis affects pain directly, but whether it changes the broader symptom cluster enough to matter clinically.Positive SignPatient meets the consideration criteria for clinician-led discussion"
+    },
+    {
+      "kind": "h",
+      "text": "Opioid-Sparing Goal",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Harm Reduction Evaluation"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSome patients and clinicians discuss cannabis within an opioid-sparing framework. Any such strategy should be treated as specialist care with formal medication review rather than a casual substitution plan.Positive SignPatient meets the consideration criteria for clinician-led discussion"
+    },
+    {
+      "kind": "h",
+      "text": "Legal & Access Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Jurisdiction & Program Eligibility"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCannabis legality, prescription pathways, and product regulation vary widely by jurisdiction. This must be handled through local medical and legal channels, not assumed from general internet information.Positive SignPatient meets the consideration criteria for clinician-led discussion"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These pathways reflect the main clinical contexts in which cannabis is discussed: sleep-related symptom burden, daytime tolerability concerns, opioid overlap, and route-related safety questions. They are not dosing protocols."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cannabis-treatment.jpg",
+      "alt": "Routes of Administration"
+    },
+    {
+      "kind": "p",
+      "text": "Routes of Administration Onset and Duration Comparison"
+    },
+    {
+      "kind": "h",
+      "text": "Nighttime Symptom Strategy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "One of the main reasons cannabis is discussed in chronic pain is its potential relevance to sleep disruption. In some patients, the most meaningful clinical benefit is not direct pain relief alone, but improved sleep quality and reduced nighttime distress."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Discuss only under clinician supervision",
+        "Focus on whether sleep, pain, and next-day function improve together",
+        "Avoid framing cannabis as a universal sleep solution",
+        "Reassess whether any benefit is worth the side-effect burden",
+        "Use symptom tracking rather than impression alone"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Daytime Adjunctive Strategy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "For some patients, the main clinical concern is whether a cannabis-based approach can reduce distress or pain without impairing function. That balance is often more important than the label of the product itself."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Preserve daytime function as the priority",
+        "Avoid assuming symptom relief is helpful if cognition or performance worsens",
+        "Use only as part of a broader care plan",
+        "Do not substitute cannabis for rehabilitation or behavioral care",
+        "Reassess whether the real-world tradeoff is acceptable"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Opioid Reduction Strategy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Cannabis is sometimes discussed in harm-reduction conversations when chronic pain treatment already involves opioids. This should be managed as specialist medication care, not as self-directed trial and error."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Requires full medication review",
+        "Should be coordinated by the prescribing team",
+        "Needs monitoring for sedation, cognition, and overall function",
+        "Must not be approached casually because multiple CNS-active substances may be involved",
+        "The key question is whether safety and function are improving, not only whether pain scores change"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Route of Administration Considerations",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Different cannabis formulations differ in onset, duration, predictability, and side-effect profile. Route decisions belong to the treating clinician and local regulatory framework, not to casual experimentation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Route selection should be medically supervised",
+        "Onset and duration vary substantially by formulation",
+        "Product labeling and regulation differ widely by jurisdiction",
+        "Avoid assuming that “medical” automatically means standardized or low-risk",
+        "Use only through legitimate clinical and legal pathways"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "VariableEvidence strengthCannabis evidence in chronic pain is mixed and depends heavily on diagnosis, product type, route, and study design. MPS-specific evidence is limited."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cannabis-based therapy in chronic pain is a selective adjunctive option, not first-line treatment for ordinary localized MPS.",
+        "The strongest practical reasons it is discussed are usually sleep disruption, anxiety overlap, central sensitization features, and refractory pain.",
+        "THC and CBD have different clinical tradeoffs, and product choice cannot be reduced to simple marketing claims.",
+        "Cannabis should never be treated as a self-directed protocol when psychiatric risk, cognitive impairment, legal issues, or medication interactions are in play.",
+        "The most useful question is not whether cannabis is “natural,” but whether it is appropriate, safe, and worth the tradeoffs in this particular patient."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Oral Cannabidiol in the Treatment of Myofascial Pain Disorder of the Temporomandibular Region: A Placebo-Controlled Randomized Clinical TrialRandomized trial · Medical Cannabis and Cannabinoids",
+        "2023Cannabinoids versus placebo for pain: A systematic review with meta-analysis and Trial Sequential AnalysisSystematic review · PLOS ONE",
+        "2026Effect of Δ9-tetrahydrocannabinol and cannabidiol on myofascial pain modulation in patients with temporomandibular disorder: a prospective crossover studyClinical study · Clinics",
+        "2020Sensitivity of the Fasciae to the Endocannabinoid System: Production of Hyaluronan-Rich Vesicles and Potential Peripheral Effects of Cannabinoids in Fascial TissueClinical study · International Journal of Molecular Sciences"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/medical-cannabis/"
+}

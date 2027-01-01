@@ -1,0 +1,516 @@
+{
+  "id": "lumbar-radiculopathy",
+  "slug": "lumbar-radiculopathy",
+  "title": "Lumbar Radiculopathy & Low Back/Leg Myofascial Pain — Differential Diagnosis",
+  "summary": "Distinguishing L4–S1 nerve root compression from gluteal, piriformis, and quadratus lumborum trigger points that reproduce sciatica-like leg pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Lumbar radiculopathy, commonly referred to as sciatica, is a symptom complex characterized by pain, paresthesia, or weakness radiating down the leg along the distribution of a specific spinal nerve root. It is most frequently caused by disc herniation or foraminal stenosis at the L4-L5 or L5-S1 levels. The natural history of acute lumbar radiculopathy is generally favorable, with observational studies suggesting that a majority of patients experience significant improvement within 6 to 12 weeks of conservative management. However, accurately diagnosing the source of leg pain is critical, as several musculoskeletal conditions can closely mimic nerve root compression."
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome (MPS) is a primary differential diagnosis and a frequent comorbidity in patients presenting with sciatica-like symptoms. The gluteus minimus is particularly notable; trigger points within this muscle can refer pain down the lateral or posterior leg, creating a \"pseudo-sciatica\" that mimics L5 or S1 radiculopathy. Furthermore, the piriformis muscle can contribute to symptoms either through direct myofascial referral or by mechanically entrapping the sciatic nerve (piriformis syndrome). In many cases, true nerve root irritation at the lumbar spine leads to altered biomechanics and protective muscle guarding, which subsequently fosters the development of satellite trigger points in the gluteals, hamstrings, and calves."
+    },
+    {
+      "kind": "p",
+      "text": "Because asymptomatic disc herniations are highly prevalent in the general population, the presence of a herniation on an MRI does not definitively rule out myofascial pain as the primary source of a patient's leg symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating between true lumbar radiculopathy and myofascial pain requires a meticulous clinical examination. True radiculopathy often presents with sharp, shooting pain, accompanied by hard neurological signs such as diminished deep tendon reflexes, specific myotomal weakness, and true dermatomal sensory loss. In contrast, myofascial pain typically presents as a deep, aching sensation; while patients may report vague tingling or numbness, objective neurological deficits are absent. Provocative neural tension tests, such as the Straight Leg Raise (SLR), combined with targeted palpation of the gluteal musculature, help clinicians determine whether the primary pain generator is neural, muscular, or a combination of both."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: A \"double crush\" phenomenon may occur where a mildly compromised lumbar nerve root becomes highly susceptible to secondary compression further down its path, such as by a tight piriformis muscle. Treating the peripheral myofascial component often provides significant relief even if the lumbar pathology remains unchanged."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DGluteus MinimusGluteus Minimus 5 trigger points mappedPiriformisPiriformis 4 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedGastrocnemiusGastrocnemius 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While most cases of radiating leg pain are benign and self-limiting, certain signs and symptoms may indicate severe neurological compromise or serious underlying systemic pathology requiring urgent medical intervention."
+    },
+    {
+      "kind": "p",
+      "text": "Cauda Equina SyndromeEmergency Severity: 5 of 5Saddle anesthesia (numbness in the groin/perineum), recent onset of bowel or bladder incontinence, or urinary retention. This is a medical emergency requiring immediate surgical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive Neurological DeficitUrgent Severity: 4 of 5Rapidly worsening muscle weakness, such as a new or progressing foot drop, or sudden loss of reflexes. Requires urgent neurological or orthopedic assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Signs of Infection or TumorInvestigate Severity: 3 of 5Unexplained weight loss, history of cancer, fever, chills, or severe night pain that is unrelieved by rest or positional changes."
+    },
+    {
+      "kind": "p",
+      "text": "TraumaUrgent Severity: 4 of 5New onset of severe back and leg pain following a significant fall, motor vehicle accident, or other high-impact trauma, suggesting possible fracture."
+    },
+    {
+      "kind": "p",
+      "text": "Intractable PainInvestigate Severity: 3 of 5Severe, unrelenting pain that does not respond to standard pharmacological management and prevents basic mobility or sleep."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic OverlapStudies suggest a significant percentage of patients diagnosed with lumbar radiculopathy possess concurrent, clinically relevant gluteal trigger points that contribute to their leg pain."
+    },
+    {
+      "kind": "h",
+      "text": "Distinguishing L4, L5, and S1 nerve roots",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "L4 root",
+        "L5 root",
+        "S1 root"
+      ],
+      "rows": [
+        [
+          "Pain distribution",
+          "Anterior thigh, medial knee, into the medial shin and arch.",
+          "Lateral thigh and lateral calf, crossing the dorsum of the foot to the great toe.",
+          "Posterior thigh and calf, lateral foot, and small toe."
+        ],
+        [
+          "Sensory pattern",
+          "Numbness or tingling along the medial lower leg and medial malleolus.",
+          "Paresthesia across the dorsum of the foot and the first web space.",
+          "Reduced sensation along the lateral foot and sole."
+        ],
+        [
+          "Motor weakness",
+          "Quadriceps weakness — difficulty extending the knee or rising from a squat.",
+          "Weakness of dorsiflexion (heel-walking) and great-toe extension; foot drop in severe cases.",
+          "Weakness of plantarflexion — difficulty rising onto the toes or walking on tiptoe."
+        ],
+        [
+          "Reflex affected",
+          "Patellar (knee-jerk) reflex diminished or absent.",
+          "Medial hamstring reflex may be diminished; no consistent deep tendon reflex.",
+          "Achilles (ankle-jerk) reflex diminished or absent."
+        ],
+        [
+          "Common myofascial mimic",
+          "Iliopsoas or quadratus lumborum trigger points referring to the anterior thigh.",
+          "Anterior gluteus minimus referring laterally down the leg toward the ankle.",
+          "Posterior gluteus minimus or piriformis referring down the posterior leg into the calf."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Pain Generators",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The lower back and pelvic region contain a dense network of nerves and muscles. Understanding the spatial relationship between the lumbar nerve roots, the sciatic nerve, and the deep gluteal muscles is essential for accurate diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Minimus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-minimus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Posterior and lateral thigh, calf, and occasionally extending to the ankle."
+    },
+    {
+      "kind": "p",
+      "text": "Often referred to in clinical literature as the \"pseudo-sciatica\" muscle. Trigger points in the posterior aspect of this muscle can project pain down the posterior thigh and calf, closely mimicking an S1 radiculopathy. Anterior trigger points may refer laterally down the leg, mimicking an L5 radiculopathy."
+    },
+    {
+      "kind": "h",
+      "text": "Piriformis",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/piriformis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Sacrum, gluteal region, and posterior thigh; rarely extends below the knee unless compressing the sciatic nerve."
+    },
+    {
+      "kind": "p",
+      "text": "This deep external rotator can contribute to leg pain in two distinct ways. Myofascial trigger points can refer pain to the posterior thigh. Additionally, hypertrophy or spasm of the muscle may mechanically irritate the sciatic nerve (piriformis syndrome), producing true neuropathic pain without lumbar disc pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Quadratus Lumborum",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/quadratus-lumborum.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Sacroiliac joint, lower buttock, and occasionally the anterior thigh or groin."
+    },
+    {
+      "kind": "p",
+      "text": "A primary source of severe, acute lower back pain. While it does not typically refer pain below the knee, its referral pattern to the sacroiliac joint and lower buttock can mimic the proximal symptoms of high lumbar (L1-L3) radiculopathy or facet joint pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Biceps Femoris (Hamstring)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Posterior thigh and posterior knee crease."
+    },
+    {
+      "kind": "p",
+      "text": "Often develops satellite trigger points secondary to true L5 or S1 radiculopathy due to altered gait and chronic nerve irritation. When active, these trigger points can perpetuate posterior thigh pain even after the primary lumbar pathology has stabilized."
+    },
+    {
+      "kind": "h",
+      "text": "Gastrocnemius",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gastrocnemius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Posterior calf, back of the knee, and occasionally the plantar aspect of the foot."
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points in the calf muscles frequently coexist with S1 radiculopathy. They can reproduce deep, aching calf pain and nocturnal cramping that patients often confuse with ongoing nerve root compression."
+    },
+    {
+      "kind": "h",
+      "text": "Lumbar Erector Spinae",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Lumbar spine, sacroiliac region, and upper buttock."
+    },
+    {
+      "kind": "p",
+      "text": "Paraspinal muscle spasm is a common protective response to lumbar disc herniation. Trigger points here primarily cause localized back pain but can refer to the buttock, complicating the clinical picture when assessing radicular symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Differentiating Pain Characteristics",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain QualityRadiculopathy often causes sharp, shooting, or electrical pain. Myofascial pain is typically described as a deep, severe ache.",
+        "Neurological SignsTrue weakness, absent reflexes, and precise dermatomal numbness suggest radiculopathy. Vague tingling without objective sensory loss suggests MPS.",
+        "ProvocationRadicular pain is often worsened by spinal flexion or coughing (Valsalva). Myofascial pain is typically reproduced by direct muscle compression.",
+        "Imaging CorrelationMRI findings of nerve compression must match the patient's specific symptoms. Incidental disc bulges are common and may not be the pain source."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns vs. Dermatomes",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Distinguishing between a nerve root dermatome and a myofascial referral pattern is a cornerstone of physical diagnosis. While they may overlap geographically, their clinical characteristics often differ."
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gluteus Minimus vs. L5/S1 RadiculopathyGluteus minimus referral patterns can be nearly indistinguishable from L5 or S1 dermatomal pain. However, myofascial referral typically lacks the hard neurological deficits (weakness, absent reflexes, true dermatomal numbness) seen in severe radiculopathy.",
+        "Piriformis vs. Sciatic Nerve EntrapmentPiriformis trigger points refer a deep ache to the buttock and posterior thigh. If the muscle physically entraps the sciatic nerve, the pattern shifts to include sharp, electrical pain and paresthesia extending below the knee.",
+        "Quadratus Lumborum vs. High Lumbar RadiculopathyRefers deep, aching pain to the iliac crest and greater trochanter. This can mimic L2-L3 nerve root irritation, though QL pain is typically strongly modulated by side-bending and coughing."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinicians utilize a combination of neural tension tests and muscular palpation to differentiate the source of radiating leg pain. These assessments help determine the mechanosensitivity of the nervous system versus the presence of active trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Straight Leg Raise (SLR)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWhile lying supine, the symptomatic leg is passively raised with the knee fully extended. The angle at which symptoms are reproduced is noted. This test primarily assesses mechanosensitivity of the L4-S1 nerve roots.Positive SignReproduction of sharp, shooting pain radiating down the leg below the knee, typically between 30 and 70 degrees of elevation."
+    },
+    {
+      "kind": "h",
+      "text": "Slump Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePerformed seated with hands behind the back. The patient slumps forward, flexes the neck, and then extends the knee and dorsiflexes the ankle of the symptomatic leg. This places maximal tension on the neuromeningeal tract.Positive SignReproduction of radicular leg pain that is relieved when the neck is extended (looking up)."
+    },
+    {
+      "kind": "h",
+      "text": "FAIR Test (Flexion, Adduction, Internal Rotation)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWhile side-lying with the symptomatic side up, the hip is flexed to 60 degrees, adducted across the body, and internally rotated. This stretches the piriformis muscle over the sciatic nerve.Positive SignReproduction of buttock pain or sciatic radiation, suggesting piriformis syndrome or gluteal myofascial pain rather than a lumbar disc source."
+    },
+    {
+      "kind": "h",
+      "text": "Gluteal Palpation with Hip Range of Motion",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueDeep palpation of the gluteus minimus and piriformis muscles while the patient is prone. The clinician applies sustained pressure to identified taut bands.Positive SignReproduction of the patient's familiar leg pain (referred pain) without associated neurological deficits, suggesting a myofascial component."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Provocative testing should be performed gently and only to the point of symptom reproduction. Aggressive neural tension testing can exacerbate nerve root irritability and worsen symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Management",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "When red flags are absent, radiating leg pain is typically managed first with structured physical therapy, directional exercise, symptom-modulating manual care, and short-term medication as needed before considering injections or surgery."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Activity modification to avoid prolonged sitting or heavy lifting",
+        "Short-term use of NSAIDs as directed by a physician",
+        "Application of heat to spastic muscles or ice to acute lumbar pain",
+        "Gentle, pain-free nerve gliding (flossing) exercises",
+        "Use of a supportive lumbar roll when seated"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of gluteus minimus and piriformis trigger points",
+        "Lumbar spine mobilization to improve segmental mechanics",
+        "Soft tissue massage targeting the lumbar erector spinae",
+        "Myofascial release of the hamstrings and calves",
+        "Passive stretching of the deep external hip rotators"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Lumbar epidural steroid injections for confirmed radicular inflammation",
+        "Trigger point injections for refractory gluteal myofascial pain",
+        "Dry needling of the piriformis and gluteus minimus",
+        "Ultrasound-guided piriformis block for diagnostic differentiation",
+        "Selective nerve root blocks for diagnostic specificity"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Directional preference exercises (e.g., McKenzie extension protocols)",
+        "Core stabilization and motor control training",
+        "Progressive loading of the posterior chain",
+        "Postural re-education for sitting and standing mechanics",
+        "Graded return to functional activities and exercise"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/disc-resorption.avif",
+      "alt": "Two side views of the same lower back on MRI, before and after"
+    },
+    {
+      "kind": "p",
+      "text": "A herniated disc that shrank on its own, on MRI. On the left, the lowest part of the back with the disc pressing into the canal. On the right, the same person after five months of treatment without surgery: the herniated part is gone. This does not happen in every case.Golubović et al., NeuroSci, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "p",
+      "text": "Conservative Care ProtocolAvoid prolonged sitting or activities that exacerbate leg painEngage in frequent, short walks as tolerated to maintain mobilityUtilize a supportive lumbar cushion to maintain neutral spine alignmentApply heat to tight gluteal muscles to reduce myofascial tonePerform gentle nerve gliding exercises only if prescribed by a clinicianMonitor symptoms for any signs of progressive weakness or numbness"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/seated-reach-1513.avif",
+      "alt": "Seated on the floor with his legs stretched out, a man leans forward with closed fists."
+    },
+    {
+      "kind": "p",
+      "text": "Seated on the floor with his legs stretched out, a man leans forward with closed fists. The old Chinese book lists this exercise for pain down one side of the body.1513. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gluteus minimus trigger points are the most common myofascial mimics of L5 and S1 radiculopathy, capable of referring pain down to the ankle.",
+        "Because asymptomatic lumbar disc herniations are highly prevalent, MRI findings must be carefully correlated with clinical examination to avoid misdiagnosis.",
+        "Myofascial pain and true lumbar radiculopathy frequently coexist; nerve root irritation can precipitate the development of satellite trigger points in the leg.",
+        "True radiculopathy is typically characterized by dermatomal pain, paresthesia, and potential motor/reflex deficits, whereas myofascial pain lacks hard neurological signs.",
+        "Piriformis syndrome represents a peripheral nerve entrapment that can cause true sciatic nerve irritation without lumbar disc pathology.",
+        "Current guidelines generally recommend a trial of conservative care (including physical therapy and trigger point management) for 6 to 12 weeks before considering surgical intervention for non-emergent radiculopathy."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Lumbar Radiculopathy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "The right direction differs from person to person. If bending forward eases your leg pain, these may help. If any of them sends pain further down the leg, stop and ask your clinician which direction suits you."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/walking-program-eab50c2a0f80.jpg",
+      "alt": "Walking program"
+    },
+    {
+      "kind": "h",
+      "text": "Walking program",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/posterior-pelvic-tilts-85cf7c18aff8.jpg",
+      "alt": "Posterior pelvic tilts"
+    },
+    {
+      "kind": "h",
+      "text": "Posterior pelvic tilts",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/childs-pose-d0ee7fcad8de.jpg",
+      "alt": "Child's pose"
+    },
+    {
+      "kind": "h",
+      "text": "Child's pose",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBird-dog View steps & dosage",
+        "Play demoBanded glute bridge View steps & dosage",
+        "Play demoBent knee fall-outs View steps & dosage",
+        "Play demoGlute bridge View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Quantitative ultrasound evaluation of the thoracolumbar fascia after manual and acupuncture therapies: an exploratory mechanistic randomized controlled trial with a sequential within-subject phaseRandomized trial · European Radiology Experimental",
+        "2024Comparison of the effects of dry needling and spinal manipulative therapy versus spinal manipulative therapy alone on functional disability and endurance in patients with nonspecific chronic low back pain: An experimental studyRandomized trial · Medicine",
+        "2026Differences in the Thoracolumbar Fascia Between Low Back Pain Patients and Healthy Individuals: A Systematic Review with Meta-AnalysisSystematic review · Sports Medicine - Open",
+        "2025Effect of myofascial release therapy applied to selective muscles on mobility and function in patients with temporomandibular dysfunction and co-occurring chronic low back pain: A randomized controlled trialRandomized trial · Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/lumbar-radiculopathy/"
+}

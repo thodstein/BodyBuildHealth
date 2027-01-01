@@ -1,0 +1,190 @@
+{
+  "id": "trigger-point-debate",
+  "slug": "trigger-point-debate",
+  "title": "Controversies in Myofascial Pain",
+  "category": "Learn",
+  "summary": "Contrary views on myofascial pain and trigger points, listed with their sources: the theory, the examination, and trials where needling did not beat sham.",
+  "blocks": [
+    {
+      "kind": "p",
+      "text": "What researchers still disagree about, and the studies on each side."
+    },
+    {
+      "kind": "p",
+      "text": "Updated Dec 28, 2026Editorial standards"
+    },
+    {
+      "kind": "h",
+      "text": "What is debated",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Muscle pain, tender spots, and pain felt at a distance are real. What is debated is what a trigger point is, how reliably an examiner can find it, and how much needling adds."
+    },
+    {
+      "kind": "h",
+      "text": "Contrary views",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The authors consider the theory that trigger points cause this pain refuted. They do not question the pain or the tenderness.Quintner 2015",
+        "Examiners agree only in part on where a trigger point is (κ 0.45). The authors call palpation unreliable.Rathbone 2017",
+        "Imaging shows differences in the muscle, but how accurate it is for diagnosis still has to be tested.Mazza 2021",
+        "Trigger points are common without pain: more than three quarters of 206 pain-free young adults had at least one in the legs.Zuil-Escobar 2016",
+        "Twenty-three trials: an effect of needling beyond placebo was neither supported nor refuted, and the substance injected made no difference.Cummings 2001",
+        "Four placebo-controlled trials pooled, 134 people: needling was not significantly better than placebo.Tough 2009",
+        "The muscle twitch during needling does not seem to be necessary.Perreault 2017",
+        "In exercise trials for low back pain, contextual effects accounted for 60% of the pain relief and 69% of the gain in function.de Roode 2024",
+        "A review of 21 studies found no causal link between phone posture and neck pain.Resende 2025"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Trials in which needling was no better than sham",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Jaw muscle pain, 30 people: no difference between needling, procaine, and simulated treatment.McMillan 1997",
+        "Tension-type headache, 30 people: no significant difference in headache between needling and superficial insertions.Karakurum 2001",
+        "Chronic neck pain, 36 people, one session: no difference in pain on movement.Irnich 2002",
+        "Thigh pain coming from the buttock, 59 runners: the same improvement with real and simulated needling.Huguenin 2005",
+        "Neck and shoulder pain, 132 people: botulinum toxin in the trigger points was no better than saline.Ferrante 2005",
+        "Knee osteoarthritis, 20 older adults doing exercise: adding needling made no difference.Sánchez-Romero 2018",
+        "Achilles tendon pain, 52 people doing exercise: adding needling made no difference.Solomons 2020",
+        "Neck pain, 77 people followed for one year: no difference in pain or disability.Gattie 2021",
+        "Chronic neck pain, 54 people, one session: no difference in sensitivity to pressure.Chys 2023",
+        "After rotator cuff repair, 46 people: no difference in pain or movement at four weeks.Naseri 2024",
+        "Neck pain, 96 people, six weeks: the authors found no superiority for pain or disability.Olaniszyn 2026"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Studies in favor",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Overview of 33 reviews: less pain than with sham needling in the short term. Certainty was low to very low, and long-term effects could not be estimated.Barbero 2026",
+        "Tension-type headache, 160 people: less headache after trigger point needling than after sham needling.Gildir 2019",
+        "Neck pain, 65 people: needling an active trigger point relieved more pain than needling elsewhere in the muscle.Martín-Sacristán 2022",
+        "Sixty specialists from 12 countries agreed on three signs: a taut band, a tender spot, and referred pain.Fernández-de-Las-Peñas 2018",
+        "Nine people: more inflammatory and pain-related substances in muscle with an active trigger point.Shah 2008",
+        "Nine people: ultrasound showed small, stiffer areas at the trigger points.Sikdar 2009",
+        "Narrative review: local muscle changes and a sensitized nervous system act together.Shah 2015"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Sources: Rathbone ATL et al., Clin J Pain 2017 (PMID: 28098584; 95% CIs shown for pooled κ) and Lucas N et al., Clin J Pain 2009 (PMID: 19158550). Axis anchored across −0.20 to 1.00."
+    },
+    {
+      "kind": "h",
+      "text": "Still debated, and widely agreed",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "#",
+        "Still debated",
+        "Widely agreed"
+      ],
+      "rows": [
+        [
+          "Underlying mechanism",
+          "Local sarcomere energy-crisis contracture vs. peripheral neurogenic irritation and central spinal sensitization.",
+          "The patient’s regional muscle pain and tenderness are genuine and deserve calm clinical assessment."
+        ],
+        [
+          "Physical examination",
+          "Whether clinicians can reliably palpate a discrete \"taut band\" or elicit a reproducible twitch response.",
+          "Reproducing familiar symptoms helps map pain patterns, while serious articular, nerve, or systemic mimics must be ruled out."
+        ],
+        [
+          "Tender spots in healthy people",
+          "Whether asymptomatic \"latent\" tender spots represent early pathology or normal sensory variation.",
+          "Tender points are common in pain-free adults and do not mean muscle fibers are torn, scarred, or permanently damaged."
+        ],
+        [
+          "Role of passive therapies",
+          "How much short-term relief from manual pressure, dry needling, or injections is tissue-specific vs. neuromodulatory and contextual.",
+          "Passive techniques are optional and ease symptoms for a short time."
+        ],
+        [
+          "Long-term foundation",
+          "How best to combine pain education, load progression, and psychological support across pain phenotypes.",
+          "Pain neuroscience education, graded active exercise, load management, sleep, and stress pacing drive durable recovery."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "More on this site",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Contextual Effects in Exercise Therapy (2024 Meta-Analysis) Full structured study summary — 60% pain & 69% disability contextual share.",
+        "Pain Neuroscience Education Umbrella Review (2023) 16 systematic reviews evaluating PNE alongside active rehabilitation.",
+        "Pain Neuroscience Education Guide How sensitivity, load, sleep, and central processing shape persistent pain.",
+        "Therapeutic Exercise Library Graded mobility and strengthening protocols organized by body region.",
+        "State of Myofascial Pain Research 2026 Based on the studies in our library.",
+        "Red Flags & When to Seek Medical Evaluation Signs that require prompt medical assessment before self-care."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Quintner JL, Bove GM, Cohen ML. A critical evaluation of the trigger point phenomenon. Rheumatology (Oxford). 2015;54(3):392–399. PMID: 25477053.",
+        "Rathbone ATL, Grosman-Rimon L, Kumbhare DA. Interrater agreement of manual palpation for identification of myofascial trigger points: a systematic review and meta-analysis. Clin J Pain. 2017;33(8):715–729. PMID: 28098584.",
+        "Lucas N, Macaskill P, Irwig L, Moran R, Bogduk N. Reliability of physical examination for diagnosis of myofascial trigger points: a systematic review of the literature. Clin J Pain. 2009;25(1):80–89. PMID: 19158550.",
+        "Myburgh C, Larsen AH, Hartvigsen J. A systematic, critical review of manual palpation for identifying myofascial trigger points: evidence and clinical significance. Arch Phys Med Rehabil. 2008;89(6):1169–1176. PMID: 18503816.",
+        "Fernández-de-Las-Peñas C, Dommerholt J. International consensus on diagnostic criteria and clinical considerations of myofascial trigger points: a Delphi study. Pain Med. 2018;19(1):142–150. PMID: 29025044.",
+        "Shah JP, Danoff JV, Desai MJ, et al. Biochemicals associated with pain and inflammation are elevated in sites near to and remote from active myofascial trigger points. Arch Phys Med Rehabil. 2008;89(1):16–23. PMID: 18164325.",
+        "Sikdar S, Shah JP, Gebreab T, et al. Novel applications of ultrasound technology to visualize and characterize myofascial trigger points and surrounding soft tissue. Arch Phys Med Rehabil. 2009;90(11):1829–1838. PMID: 19887205.",
+        "Shah JP, Thaker N, Heimur J, Aredo JV, Sikdar S, Gerber L. Myofascial trigger points then and now: a historical and scientific perspective. PM R. 2015;7(7):746–761. PMID: 25724849.",
+        "Lucas KR, Rich PA, Polus BI. Muscle activation patterns in the scapular positioning muscles during loaded scapular plane elevation: the effects of latent myofascial trigger points. Clin Biomech. 2010;25(8):765–770. PMID: 20667633.",
+        "Gattie E, Cleland JA, Pandya J, Snodgrass S. Dry needling adds no benefit to the treatment of neck pain: a sham-controlled randomized clinical trial with 1-year follow-up. J Orthop Sports Phys Ther. 2021;51(1):37–45. PMID: 33383999.",
+        "Barbero M, Schneebeli A, Clijsen R, et al. Effectiveness of dry needling for myofascial trigger points: an overview of systematic reviews and a meta-meta-analysis. J Orthop Sports Phys Ther. 2026;56(12):793–807. PMID: 43114956.",
+        "de Roode A, Heymans MW, van Lankveld W, Staal JB. The impact of contextual effects in exercise therapy for low back pain: a systematic review and meta-analysis. BMC Med. 2024;22:484. DOI: 10.1186/s12916-024-03679-3.",
+        "Louw A, Zimney K, Puentedura EJ, Diener I. The efficacy of pain neuroscience education on musculoskeletal pain: a systematic review of the literature. Physiother Theory Pract. 2016;32(5):332–355. PMID: 27351541.",
+        "Cuenca-Martínez F, Suso-Martí L, Calatayud J, et al. Pain neuroscience education in patients with chronic musculoskeletal pain: an umbrella review. Front Neurosci. 2023;17:1272068. DOI: 10.3389/fnins.2023.1272068.",
+        "Mazza DF, Boutin RD, Chaudhari AJ. Assessment of myofascial trigger points via imaging: a systematic review. Am J Phys Med Rehabil. 2021;100(10):1003–1014. PMID: 33990485.",
+        "Zuil-Escobar JC, Martínez-Cepa CB, Martín-Urrialde JA, Gómez-Conesa A. The prevalence of latent trigger points in lower limb muscles in asymptomatic subjects. PM R. 2016;8(11):1055–1064. PMID: 26994884.",
+        "Cummings TM, White AR. Needling therapies in the management of myofascial trigger point pain: a systematic review. Arch Phys Med Rehabil. 2001;82(7):986–992. PMID: 11441390.",
+        "Tough EA, White AR, Cummings TM, Richards SH, Campbell JL. Acupuncture and dry needling in the management of myofascial trigger point pain: a systematic review and meta-analysis of randomised controlled trials. Eur J Pain. 2009;13(1):3–10. PMID: 18395479.",
+        "Perreault T, Dunning J, Butts R. The local twitch response during trigger point dry needling: is it necessary for successful outcomes? J Bodyw Mov Ther. 2017;21(4):940–947. PMID: 29037652.",
+        "Resende PA, Tavares Correia IM, de Sá Ferreira A, Meziat-Filho N, Lunkes LC. Neck pain and text neck using Hill’s criteria of causation: a scoping review. J Bodyw Mov Ther. 2025;42:132–138. PMID: 40325658.",
+        "McMillan AS, Nolan A, Kelly PJ. The efficacy of dry needling and procaine in the treatment of myofascial pain in the jaw muscles. J Orofac Pain. 1997;11(4):307–314. PMID: 9656906.",
+        "Karakurum B, Karaalin O, Coskun O, Dora B, Uçler S, Inan L. The “dry-needle technique”: intramuscular stimulation in tension-type headache. Cephalalgia. 2001;21(8):813–817. PMID: 11737006.",
+        "Irnich D, Behrens N, Gleditsch JM, et al. Immediate effects of dry needling and acupuncture at distant points in chronic neck pain: results of a randomized, double-blind, sham-controlled crossover trial. Pain. 2002;99(1–2):83–89. PMID: 12237186.",
+        "Huguenin L, Brukner PD, McCrory P, Smith P, Wajswelner H, Bennell K. Effect of dry needling of gluteal muscles on straight leg raise: a randomised, placebo controlled, double blind trial. Br J Sports Med. 2005;39(2):84–90. PMID: 15665203.",
+        "Ferrante FM, Bearn L, Rothrock R, King L. Evidence against trigger point injection technique for the treatment of cervicothoracic myofascial pain with botulinum toxin type A. Anesthesiology. 2005;103(2):377–383. PMID: 16052120.",
+        "Sánchez-Romero EA, Pecos-Martín D, Calvo-Lobo C, Ochoa-Sáez V, Burgos-Caballero V, Fernández-Carnero J. Effects of dry needling in an exercise program for older adults with knee osteoarthritis: a pilot clinical trial. Medicine (Baltimore). 2018;97(26):e11255. PMID: 29952993.",
+        "Solomons L, Lee JJY, Bruce M, White LD, Scott A. Intramuscular stimulation vs sham needling for the treatment of chronic midportion Achilles tendinopathy: a randomized controlled clinical trial. PLoS One. 2020;15(9):e0238579. PMID: 32898170.",
+        "Chys M, Bontinck J, Voogt L, et al. Immediate effects of dry needling on pain sensitivity and pain modulation in patients with chronic idiopathic neck pain: a single-blinded randomized clinical trial. Braz J Phys Ther. 2023;27(1):100481. PMID: 36709694.",
+        "Naseri F, Dadgoo M, Pourahmadi M, Amroodi MN, Azizi S, Shamsi A. Dry needling as an adjunct treatment to multimodal rehabilitation protocol following rotator cuff repair surgery: a preliminary, randomized sham-controlled trial. Chiropr Man Therap. 2024;32(1):39. PMID: 39639410.",
+        "Olaniszyn G, Kużdżał A, Clemente FM, Silva AF, Trybulski R. Dry needling frequency and its effect on pain and disability in acute cervical myofascial pain: a multicenter study. Ann Phys Rehabil Med. 2026;69(5):102112. PMID: 41855589.",
+        "Gildir S, Tüzün EH, Eroğlu G, Eker L. A randomized trial of trigger point dry needling versus sham needling for chronic tension-type headache. Medicine (Baltimore). 2019;98(8):e14520. PMID: 30813155.",
+        "Martín-Sacristán L, Calvo-Lobo C, Pecos-Martín D, Fernández-Carnero J, Alonso-Pérez JL. Dry needling in active or latent trigger point in patients with neck pain: a randomized clinical trial. Sci Rep. 2022;12(1):3188. PMID: 35210467."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Who we areOur clinical team performs some of the treatments discussed on this page.Funding and conflicts of interestIndependent clinical education; no pharmaceutical or device sponsorship."
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/trigger-point-debate/"
+}

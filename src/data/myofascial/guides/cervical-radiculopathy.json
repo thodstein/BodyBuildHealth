@@ -1,0 +1,431 @@
+{
+  "id": "cervical-radiculopathy",
+  "slug": "cervical-radiculopathy",
+  "title": "Cervical Radiculopathy & Neck/Arm Myofascial Pain — Differential Diagnosis",
+  "summary": "Distinguishing nerve root compression at C5–C8 from scalene, infraspinatus, and upper trapezius trigger point referral into the arm",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cervical radiculopathy arises from irritation or compression of a cervical nerve root (most often C6 or C7), with an estimated annual incidence around 83 per 100,000. Most non-progressive cases improve conservatively, making careful distinction from pseudo-radicular myofascial pain essential."
+    },
+    {
+      "kind": "p",
+      "text": "Radiculopathy and myofascial pain often coexist: nerve-root irritation can trigger protective guarding in neck and shoulder muscles, and muscular pain can linger even after root inflammation settles. The \"double-crush\" hypothesis also proposes that proximal foraminal irritation may sensitize a nerve to distal compression."
+    },
+    {
+      "kind": "p",
+      "text": "Because asymptomatic cervical disc degeneration is highly prevalent, imaging findings must always be correlated with clinical neurological signs to avoid misattributing myofascial arm pain to incidental foraminal stenosis."
+    },
+    {
+      "kind": "p",
+      "text": "Bedside differentiation centers on neurological signs — dermatomal sensory loss, myotomal weakness, reflex changes, and positive Spurling or upper-limb tension testing — rather than MRI alone, since asymptomatic cervical disc bulges are very common with age."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: If a patient presents with severe arm pain mimicking C6 radiculopathy but has normal reflexes, normal strength, and a negative Upper Limb Tension Test, the clinician should maintain a high index of suspicion for scalene or infraspinatus trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation While most neck and arm pain is benign and self-limiting, the following signs and symptoms require prompt medical investigation to rule out severe neurological compromise or systemic pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive Motor WeaknessUrgent Severity: 4 of 5Rapidly worsening weakness in a specific myotome (e.g., inability to extend the wrist or flex the elbow). This suggests acute, severe nerve root compromise requiring urgent evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Signs of Cervical MyelopathyEmergency Severity: 5 of 5Presence of upper motor neuron signs such as hyperreflexia, Hoffmann's sign, Babinski reflex, clonus, or gait disturbances. This indicates spinal cord compression rather than isolated nerve root involvement."
+    },
+    {
+      "kind": "p",
+      "text": "Bowel or Bladder DysfunctionEmergency Severity: 5 of 5New onset of urinary retention, incontinence, or bowel dysfunction. When combined with neurological signs, this is a hallmark of severe spinal cord compromise."
+    },
+    {
+      "kind": "p",
+      "text": "Severe, Unremitting PainInvestigate Severity: 3 of 5Pain that is excruciating, constant, and completely unresponsive to changes in position or basic analgesics. This may warrant investigation for infection, malignancy, or severe acute disc herniation."
+    },
+    {
+      "kind": "p",
+      "text": "History of MalignancyUrgent Severity: 4 of 5New onset of cervical radicular pain in a patient with a history of cancer, particularly breast, lung, or prostate cancer, which have a propensity for spinal metastasis."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic OverlapStudies suggest a significant percentage of patients diagnosed with cervical radiculopathy have concurrent, symptom-amplifying myofascial trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Key Musculature and Nerve Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Understanding the spatial relationship between the cervical nerve roots, the brachial plexus, and the surrounding musculature is crucial for distinguishing radicular from referred pain."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DScalenesScalenes 3 trigger points mappedTrapeziusTrapezius 6 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedSubscapularisSubscapularis 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Scalene Group (Anterior, Middle, Posterior)The scalenes are primary contributors to pseudo-radicular arm pain and thoracic outlet syndrome. Taut bands in these muscles can directly compress the brachial plexus trunks, mimicking C5-C8 radiculopathy. Clinical evidence suggests scalene trigger points frequently coexist with true cervical radiculopathy as a secondary protective spasm. Differentiating scalene referral from true radiculopathy requires careful neurological examination, as scalene pain typically lacks hard dermatomal sensory loss or diminished reflexes.Broadly down the lateral arm, radial forearm, and into the thumb and index finger, closely mimicking C6 radiculopathy.",
+        "Upper TrapeziusAs a primary stabilizer of the cervical spine, the upper trapezius frequently develops myofascial trigger points in response to underlying cervical pathology, including discogenic pain and radiculopathy. While it does not typically refer pain down the arm, its referral pattern into the posterolateral neck and temporal region can mimic C3 or C4 nerve root irritation. Chronic upper trapezius tension may also alter scapular kinematics, indirectly increasing strain on the lower cervical segments.Posterolateral neck, behind the ear, and into the temporal region (often presenting as tension-type headaches).",
+        "InfraspinatusThe infraspinatus is a rotator cuff muscle that frequently harbors trigger points referring pain deep into the anterior shoulder joint and down the anterolateral arm. This referral pattern is a classic mimic of C5 and C6 radiculopathy. In clinical practice, patients presenting with suspected C5/C6 radiculopathy without neurological deficits should be evaluated for infraspinatus trigger points, as addressing these can sometimes resolve the pseudo-radicular symptoms entirely.Deep anterior shoulder pain, extending down the anterolateral aspect of the arm and forearm, occasionally reaching the radial hand.",
+        "SubscapularisLocated on the anterior surface of the scapula, the subscapularis is notoriously difficult to palpate but is a significant source of posterior arm pain. Its referral pattern extends down the posterior aspect of the arm, which can closely resemble a C7 radiculopathy. Systematic reviews note that subscapularis trigger points are often overlooked in the differential diagnosis of posterior arm and wrist pain.Posterior shoulder, extending down the posterior arm and forearm, sometimes concentrating at the posterior wrist.",
+        "Sternocleidomastoid (SCM)The SCM is a complex two-headed muscle that refers pain entirely upward into the head and face, rather than down the arm. However, it is highly relevant in the context of cervical radiculopathy because altered cervical posture (such as forward head posture adopted to relieve foraminal compression) places chronic strain on the SCM. It frequently develops secondary trigger points that complicate the clinical picture with atypical facial pain, dizziness, or tinnitus.Occiput, vertex of the head, supraorbital region, cheek, and occasionally deep into the ear.",
+        "Suboccipital GroupThe suboccipital muscles control fine movements of the upper cervical spine. While they do not refer pain into the upper extremity, they are frequently involved in the compensatory postural changes associated with lower cervical radiculopathy. Tension in this muscle group can compress the greater occipital nerve, leading to occipital neuralgia, which may present concurrently with lower cervical nerve root irritation.Deep pain in the upper neck, radiating over the occiput to the temporal and frontal regions.",
+        "Levator ScapulaeThe levator scapulae is a common site of neck pain, often described by patients as a \"stiff neck.\" It frequently develops trigger points in response to the protective muscle guarding seen in acute cervical radiculopathy. The pain is typically localized to the angle of the neck and superior medial border of the scapula, mimicking the axial neck pain component of cervical disc disease.Angle of the neck, superior medial border of the scapula, and posterior shoulder region."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Arm Pain",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Direct Nerve Root CompressionMechanical pressure on the cervical nerve root from a herniated disc or osteophyte, leading to ischemia, inflammation, and true radicular symptoms.",
+        "Myofascial ReferralNociceptive signals from active trigger points in muscles like the scalenes or infraspinatus projecting pain into the arm without actual nerve compression.",
+        "Double-Crush SyndromeMinor compression at the cervical spine combined with peripheral entrapment (e.g., by the scalenes), cumulatively resulting in symptomatic nerve dysfunction.",
+        "Secondary Muscle SpasmPrimary nerve root irritation causing reflex muscle guarding in the neck and shoulder, which subsequently develops its own pain-generating trigger points."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pseudo-Radicular Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points can project pain in predictable patterns that closely mimic specific cervical nerve root compressions."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Scalene GroupPain radiates from the lateral neck down the lateral aspect of the arm, skipping the elbow, and reappearing in the radial forearm, thumb, and index finger. This pattern strongly mimics a C6 nerve root compression.",
+        "InfraspinatusPain concentrates deep in the anterior deltoid region and travels down the anterolateral arm and forearm. It is frequently mistaken for a C5 or C6 radiculopathy or primary bicipital tendinopathy.",
+        "SubscapularisPain refers to the posterior shoulder and extends down the posterior aspect of the arm and forearm, often pooling at the dorsal wrist. This distribution can closely resemble a C7 radicular pattern.",
+        "Upper TrapeziusPain refers upward in a \"question mark\" pattern along the posterolateral neck, behind the ear, and into the temple. While not mimicking arm radiculopathy, it frequently mimics C3/C4 nerve irritation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These clinical tests are utilized by healthcare professionals to provoke or relieve symptoms, helping to differentiate between nerve root compression and peripheral muscular sources of pain."
+    },
+    {
+      "kind": "h",
+      "text": "Spurling's Test (Foraminal Compression)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient extends the neck, laterally flexes, and rotates the head toward the symptomatic side. The clinician carefully applies downward axial compression to the top of the head. This test is designed to narrow the neural foramen and provoke nerve root compression.PositiveReproduction of the patient's familiar radiating pain or paresthesia down the arm (not just localized neck pain). This suggests true cervical radiculopathy."
+    },
+    {
+      "kind": "h",
+      "text": "Upper Limb Tension Test 1 (ULTT1 - Median Nerve Bias)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWith the patient supine, the clinician sequentially depresses the shoulder, abducts the arm to 110 degrees, extends the wrist and fingers, supinates the forearm, and externally rotates the shoulder, followed by elbow extension. Cervical lateral flexion is used to sensitize the test.PositiveReproduction of neurological symptoms in the arm, or a significant side-to-side difference in elbow extension range of motion. A negative test makes true radiculopathy highly unlikely."
+    },
+    {
+      "kind": "h",
+      "text": "Cervical Distraction Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient lies supine. The clinician grasps under the patient's chin and occiput, applying a gradual, gentle superior traction force (approximately 10-15 lbs) to distract the cervical spine.PositiveReduction or complete relief of the radiating arm symptoms. This indicates that opening the neural foramen alleviates nerve root compression."
+    },
+    {
+      "kind": "h",
+      "text": "Scalene Relief Maneuver",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient places the forearm of the affected arm across their forehead, elevating the elbow. This position slackens the lower roots of the brachial plexus and elevates the clavicle, potentially reducing tension on the scalene muscles and the neurovascular bundle.PositiveRelief of arm pain or paresthesia. While traditionally associated with C5/C6 radiculopathy, it can also indicate relief of thoracic outlet syndrome or scalene-mediated myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Provocative testing should be performed gently and only by qualified healthcare professionals. Exacerbating severe radicular pain can lead to prolonged symptom flares."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Most non-progressive cervical radiculopathy cases start with 6 to 12 weeks of structured conservative care—combining neural mobility, load adjustment, and targeted myofascial management—before interventional options are weighed."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Postural modification to avoid prolonged cervical flexion or extension",
+        "Gentle cervical range of motion exercises within pain-free limits",
+        "Application of heat to the cervical and periscapular musculature",
+        "Ergonomic workstation adjustments to support the upper extremities",
+        "Use of a supportive cervical pillow to maintain neutral alignment during sleep"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of scalene and infraspinatus trigger points",
+        "Cervical and thoracic spine mobilization to improve segmental mobility",
+        "Manual cervical traction to decompress neural foramina",
+        "Myofascial release of the upper trapezius and levator scapulae",
+        "Nerve gliding/flossing techniques for the brachial plexus"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger point injections for refractory scalene or infraspinatus pain",
+        "Cervical epidural steroid injections (under fluoroscopic guidance)",
+        "Selective nerve root blocks for diagnostic and therapeutic purposes",
+        "Oral pharmacotherapy (NSAIDs, membrane stabilizers like gabapentin)",
+        "Acupuncture or dry needling targeting cervical and shoulder musculature"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep cervical flexor endurance training",
+        "Scapular stabilization exercises (serratus anterior, lower trapezius)",
+        "Mechanical cervical traction protocols",
+        "Progressive upper extremity strengthening once neurological symptoms stabilize",
+        "Proprioceptive retraining for the cervical spine"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Conservative Care ProtocolAvoid prolonged positions that exacerbate arm pain (often cervical extension or looking toward the painful side).Utilize a supportive cervical pillow to maintain neutral spine alignment during sleep.Apply heat to tight periscapular muscles to reduce secondary muscle guarding.Perform gentle, pain-free cervical range of motion to maintain mobility.Engage in prescribed nerve gliding exercises only if they do not provoke lingering symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cervical radiculopathy most commonly affects the C6 and C7 nerve roots, typically presenting as unilateral arm pain, numbness, and tingling.",
+        "Myofascial trigger points in the scalenes, infraspinatus, and subscapularis can closely resemble the pain distribution of cervical radiculopathy.",
+        "True radiculopathy is characterized by hard neurological signs (dermatomal sensory loss, myotomal weakness, diminished reflexes), which are absent in pure myofascial pain.",
+        "The \"double-crush\" hypothesis proposes that proximal nerve-root irritation at the cervical intervertebral foramen may increase susceptibility to distal compression (such as at the thoracic outlet, cubital tunnel, or carpal tunnel).",
+        "MRI findings must be correlated with clinical symptoms, as asymptomatic cervical disc bulges and foraminal stenosis are highly prevalent in the general population.",
+        "Current guidelines generally recommend a 6 to 12-week trial of multimodal conservative care before considering surgical intervention for non-progressive radiculopathy."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Cervical Radiculopathy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises keep the neck moving within a comfortable range and build steady neck and shoulder-blade control. Stop any movement that sends pain, tingling or numbness further down your arm. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cervical-retractions-e07a1e0e3c30.jpg",
+      "alt": "Cervical retractions"
+    },
+    {
+      "kind": "h",
+      "text": "Cervical retractions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cervical-lateral-glides-f0d665d3dab6.jpg",
+      "alt": "Cervical lateral glides"
+    },
+    {
+      "kind": "h",
+      "text": "Cervical lateral glides",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/isometric-cervical-side-bending-b056c0cb094f.jpg",
+      "alt": "Isometric cervical side-bending"
+    },
+    {
+      "kind": "h",
+      "text": "Isometric cervical side-bending",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scapular-retraction-608a1249054f.jpg",
+      "alt": "Scapular retraction"
+    },
+    {
+      "kind": "h",
+      "text": "Scapular retraction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supine-supported-cervical-traction-de89fff1c763.jpg",
+      "alt": "Supine supported cervical traction"
+    },
+    {
+      "kind": "h",
+      "text": "Supine supported cervical traction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 2 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 2",
+        "Randomized clinical trials0 / 2",
+        "Observational & mechanistic studies1 / 2"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Neurology (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoCervical lateral glides View steps & dosage",
+        "Play demoCervical retractions View steps & dosage",
+        "Play demoDeep neck flexor activation View steps & dosage",
+        "Play demoScapular retraction View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Network meta-analysis of tuina or acupuncture in combination with adjunctive therapy for cervical spondylotic radiculopathyMeta-analysis · Frontiers in Neurology",
+        "2017Advances in the diagnosis and management of neck painReview · BMJ"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/cervical-radiculopathy/"
+}

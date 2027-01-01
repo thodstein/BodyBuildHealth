@@ -1,0 +1,312 @@
+{
+  "id": "pain-education",
+  "slug": "pain-education",
+  "title": "Pain Neuroscience Education",
+  "summary": "Understanding pain in a way that can reduce threat, fear, and pain-related disability",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Pain Neuroscience Education?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain Neuroscience Education (PNE), also called Therapeutic Neuroscience Education (TNE), is a patient education approach grounded in modern pain science. Rather than focusing only on anatomy or tissue damage, it teaches patients how the nervous system produces pain and why chronic pain can persist."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain patients, PNE helps explain why trigger points may hurt more than expected, why symptoms may spread or persist, and why fear, stress, poor sleep, and beliefs about pain can all amplify suffering."
+    },
+    {
+      "kind": "p",
+      "text": "Understanding pain doesn't just change what patients think — it can change how they respond to pain and how confidently they engage in recovery."
+    },
+    {
+      "kind": "p",
+      "text": "The main message is empowering: pain is real, but it does not always mean the tissues are currently being harmed. That shift in understanding often changes how patients move, think, and engage in treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Key insight: Pain education does not replace manual therapy, exercise, or treatment of trigger points. It helps those treatments work better by reducing fear and improving engagement."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedSuboccipital GroupSuboccipital Group 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "p",
+      "text": "SupportiveClinical role of educationPain education is most effective as part of a broader rehabilitation approach, especially when fear and avoidance are already shaping the pain experience"
+    },
+    {
+      "kind": "h",
+      "text": "Core Concepts Taught in PNE",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "PNE usually teaches a small number of core concepts repeatedly and clearly, using metaphors, examples, and practical application rather than abstract neuroscience alone."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain Does Not Equal DamagePain is best understood as a protective output of the nervous system, not a perfect readout of tissue injury. You can sometimes have tissue damage with relatively little pain, and you can also have significant pain even when structural damage is limited or not clearly visible on imaging. For myofascial pain patients, this means the pain is real, but it may not always be an accurate measure of current tissue threat.",
+        "The Alarm System AnalogyThe nervous system works like an alarm system. In acute pain, the alarm is useful and proportionate. In chronic pain, the system can become more sensitive, so smaller inputs trigger a bigger response. The alarm is still real — but the sensitivity may no longer match the actual level of danger.",
+        "Central SensitizationWhen pain persists, the spinal cord and brain can become more responsive to incoming signals. Harmless or mildly painful inputs may start to feel stronger than they should. This helps explain why chronic myofascial pain can spread, feel disproportionate, or become more reactive over time.",
+        "Neuroplasticity: The Brain Can ChangeChronic pain is associated with changes in how the nervous system processes and predicts pain. The important clinical message is that these changes are not fixed. With the right combination of education, movement, rehabilitation, and behavior change, the system can become less reactive again.",
+        "The Biopsychosocial ModelPain is influenced by biological factors such as trigger points, muscle guarding, sleep, and inflammation, but also by psychological factors like fear, catastrophizing, and mood, and by social factors such as work stress, support, and daily demands. A good treatment plan usually needs to account for all three domains.",
+        "The Fear-Avoidance CycleWhen pain leads to fear of movement, activity often drops. Less movement then leads to deconditioning, lower confidence, more guarding, and often more pain. Understanding this cycle helps patients re-engage with movement safely instead of treating all pain as a sign to stop.",
+        "Threat Assessment and Pain OutputThe brain constantly evaluates threat using sensory input, past experience, mood, beliefs, stress, and context. When threat is judged to be higher, pain often feels stronger. When threat is reduced, pain often becomes more manageable. Education can reduce this threat load by giving patients a more accurate understanding of what pain does and does not mean."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/descartes-1662.avif",
+      "alt": "A foot near the fire and a thread that runs up to the brain: pain, as Descartes imagined it."
+    },
+    {
+      "kind": "p",
+      "text": "A foot near the fire and a thread that runs up to the brain: pain, as Descartes imagined it. Today we know that the spinal cord and the brain can turn this signal up or down.René Descartes, 1662. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "How PNE May Reduce Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "PNE appears to help by reducing threat, improving self-efficacy, lowering catastrophizing, and making graded movement feel safer and more possible."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pain-education-how-pne-reduces-pain.jpg",
+      "alt": "Pain Education"
+    },
+    {
+      "kind": "p",
+      "text": "Pain Education How PNE Reduces Pain"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Reduces CatastrophizingPain Neuroscience Education (PNE) often reduces catastrophic interpretations of pain. When patients understand that pain does not always equal damage, fear-based thinking often softens, which can improve coping and reduce distress.",
+        "Reduces Fear-Avoidance BeliefsA major goal of PNE is helping patients move away from the belief that all pain means harm. This can reduce fear of movement and make graded exercise and rehabilitation feel safer and more possible.",
+        "Increases Self-EfficacyWhen patients understand what pain means and how the nervous system can become sensitized, they often feel more capable of participating in recovery rather than waiting passively for symptoms to disappear.",
+        "May Reduce Threat-Related Stress ResponsesWhen pain feels less threatening, stress responses often ease as well. That matters because stress, poor sleep, and constant vigilance can all amplify muscle pain and trigger point irritability.",
+        "Supports More Top-Down RegulationPart of PNE’s value is helping patients engage the “thinking” parts of the brain more effectively when pain rises, rather than reacting automatically with fear, panic, or withdrawal.",
+        "May Reduce Emotional Amplification of PainPain has both sensory and emotional dimensions. By reducing fear and uncertainty, PNE may help reduce the emotional amplification of pain even when the physical symptom has not fully resolved.",
+        "Enables Graded ExposurePerhaps the most important role of PNE is that it helps create the psychological foundation for movement-based recovery. When patients understand that pain does not always mean injury, they are more able to engage in graded exposure, exercise, and rehabilitation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The evidence base for PNE is strongest in chronic musculoskeletal pain more broadly. The best-supported use is as part of multimodal care rather than as a stand-alone intervention."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2011Louw et al.Review-level evidence helped establish PNE as a useful intervention in chronic musculoskeletal pain, particularly for pain, disability, fear, and catastrophizing.",
+        "2004MoseleyEarly experimental work suggested that education can alter pain-related processing and change the way painful movement or threat is interpreted.",
+        "2014Nijs et al.Studies support combining pain education with exercise and rehabilitation rather than using education as a stand-alone treatment.",
+        "2018Malfliet et al.Structured programs combining PNE with cognition-targeted exercise have shown clinically meaningful benefit in chronic spinal pain populations.",
+        "2016Louw et al.Meta-analytic work suggests PNE produces small-to-moderate benefits in outcomes such as pain, disability, catastrophizing, and fear of movement, especially when paired with active care."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain & DistressOften improves modestly, especially when fear is high",
+        "Pain ProcessingEducation can change how movement and threat are interpreted",
+        "Long-Term BenefitsBest maintained when paired with continued active treatment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What a PNE Session Looks Like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A typical PNE session is interactive rather than lecture-based. The clinician adapts the explanation to the patient’s beliefs, fears, daily life, and current pain behavior."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Assessment of BeliefsA good PNE session starts by exploring what the patient currently believes about the pain. What do they think is damaged? What are they afraid of? What does pain mean to them? These beliefs shape how the education is delivered.",
+        "2Interactive EducationRather than a lecture, effective PNE is usually interactive. The clinician uses diagrams, metaphors, examples, and discussion to explain how pain works and why persistent pain can be real even when tissue threat is lower than the patient assumes.",
+        "3ReconceptualizationThe main goal is to shift the patient’s understanding from “my body is damaged and fragile” toward “my system may be overprotective and can be retrained.” This is not denial of pain — it is a change in interpretation.",
+        "4Application to Daily LifeThe education works best when it is connected directly to real-life examples: why stress worsens symptoms, why vacation or good sleep may reduce pain, why movement can hurt without causing damage, and why flare-ups may reflect cumulative load rather than injury.",
+        "5Integration with Active TreatmentPNE is usually most effective when combined with exercise, manual therapy, pacing, stress reduction, and self-management. Its role is to make those active treatments more acceptable, understandable, and effective."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Common metaphors used in PNE: Common metaphors include the alarm system, the volume knob, the overflowing cup, and neural pathways or “pain highways.” The goal is not entertainment — it is understanding."
+    },
+    {
+      "kind": "h",
+      "text": "Key PNE Metaphors for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Metaphors help make complex pain science understandable. They work best when they are connected to the patient’s own symptom pattern."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The Alarm System for Trigger PointsTrigger points may begin as a protective muscular response, but in persistent pain states the protective system can stay “on” too long. The pain remains real, but the ongoing alarm may be more about sensitivity than fresh injury.",
+        "The Volume Knob for Central SensitizationImagine the nervous system has a volume knob for pain. In chronic pain, that volume may be turned up too high, so ordinary inputs feel louder, sharper, or more threatening than they should.",
+        "The Overflowing Cup for Flare-UpsPain tolerance can be thought of like a cup. Stress, poor sleep, trigger points, prolonged sitting, and emotional strain all pour into the cup. A flare-up happens when the total load overflows, not always because of one single event.",
+        "GPS Rerouting for NeuroplasticityChronic pain can create well-worn neural pathways, like a GPS that always uses the same route. With repetition, education, movement, and new experiences, new pathways can be built and the old pain-dominant route can gradually lose strength."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How to Access PNE",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "PNE can be accessed through books, clinician-led sessions, and online educational resources. The best results usually come when education is paired with active care and practical follow-through."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Explain Pain (Book)David Butler & Lorimer MoseleyBookA foundational patient-facing resource that introduces modern pain science in accessible language.",
+        "Why Do I Hurt? (Book)Adriaan LouwBookA shorter, practical patient resource focused specifically on how understanding pain can support recovery.",
+        "Physical Therapist-Led SessionsLicensed PT or pain specialistClinicalMany physical therapists incorporate pain education into rehabilitation sessions, especially in chronic musculoskeletal pain.",
+        "Online PNE Courses & VideosVarious providersDigitalDigital resources can be useful, especially when they come from recognized pain educators and are paired with active treatment rather than used as passive information alone."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How Pain Neuroscience Education Works",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Threat ReappraisalUnderstanding that pain does not always mean damage can lower the perceived threat level of symptoms.",
+        "Reduced FearWhen pain feels less dangerous, patients are often more willing to move and re-engage with treatment.",
+        "Better Self-EfficacyPatients often feel more capable and less helpless once they understand what pain is doing.",
+        "Support for Active RecoveryEducation works best when it becomes the cognitive foundation for exercise, pacing, and rehabilitation."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Explaining Pain to PatientsGood pain education uses clear metaphors and plain language. It helps you feel safer, less confused, and more able to take part in recovery."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain is a protective output of the nervous system, not a simple tissue-damage meter.",
+        "In chronic myofascial pain, the nervous system can become sensitized, so pain may become louder, more widespread, and more reactive over time.",
+        "Fear, stress, catastrophizing, and avoidance can all amplify pain.",
+        "Understanding pain can reduce threat and improve coping — that is one of the main reasons education matters clinically.",
+        "PNE is most useful when combined with active treatment rather than used alone.",
+        "The goal is not to convince patients the pain is “not real,” but to help them understand why real pain can persist without ongoing damage.",
+        "Neuroplasticity means the nervous system can change in both unhelpful and helpful directions.",
+        "Breaking the fear-avoidance cycle is often one of the biggest gains from pain education."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The bottom line: Pain Neuroscience Education helps patients reinterpret persistent pain in a more accurate and less threatening way. For myofascial pain, that often reduces fear, improves coping, and makes active rehabilitation more effective."
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials3 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Annals of the Rheumatic Diseases (2016)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2016Examination of overall treatment effect and the proportion attributable to contextual effect in osteoarthritis: meta-analysis of randomised controlled trialsMeta-analysis · Annals of the Rheumatic Diseases",
+        "2021Pain Neuroscience Education Combined with Therapeutic Exercises Provides Added Benefit in the Treatment of Chronic Neck PainRandomized trial · International Journal of Environmental Research and Public Health",
+        "2020Effects of pain neuroscience education and dry needling for the management of patients with chronic myofascial neck pain: a randomized clinical trialRandomized trial · Acupuncture in Medicine",
+        "2018Patients With Chronic Spinal Pain Benefit From Pain Neuroscience Education Regardless the Self-Reported Signs of Central Sensitization: Secondary Analysis of a Randomized Controlled Multicenter TrialRandomized trial · PM&R"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/pain-education/"
+}

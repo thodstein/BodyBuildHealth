@@ -1,0 +1,661 @@
+{
+  "id": "tens",
+  "slug": "tens",
+  "title": "TENS",
+  "summary": "TENS — Transcutaneous Electrical Nerve Stimulation (Electrotherapy).",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is TENS?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Transcutaneous Electrical Nerve Stimulation (TENS) uses low-voltage current delivered through surface electrodes placed on the skin. It is one of the most accessible electrotherapy options available for home use."
+    },
+    {
+      "kind": "p",
+      "text": "In myofascial pain, TENS is best thought of as a symptom-management tool. It can reduce pain, improve movement tolerance, and make stretching or exercise easier, but it does not cure the trigger point itself."
+    },
+    {
+      "kind": "p",
+      "text": "TENS is best understood as a low-risk pain-modulation tool that can create a more comfortable window for active treatment."
+    },
+    {
+      "kind": "p",
+      "text": "That is why TENS is most useful as part of a broader plan that also includes active rehabilitation, self-care, and — when appropriate — more targeted clinical treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Practical note: Consumer TENS units are widely available and generally low-risk when used as directed. Quality and comfort vary, but most patients do not need a highly complex device to begin a reasonable trial."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Safety Precautions & Contraindications",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Do not place electrodes over the anterior neck or carotid sinus regionCaution Severity: 3 of 5"
+    },
+    {
+      "kind": "p",
+      "text": "Do not use with a cardiac pacemaker or implanted defibrillator; with any other implanted electronic device, ask your doctor firstCaution Severity: 3 of 5"
+    },
+    {
+      "kind": "p",
+      "text": "Avoid placement directly over the eyes or across the headCaution Severity: 3 of 5"
+    },
+    {
+      "kind": "p",
+      "text": "Avoid abdominal or pelvic use in pregnancy unless specifically medically directedCaution Severity: 3 of 5"
+    },
+    {
+      "kind": "p",
+      "text": "Do not use over broken, infected, or highly irritated skinCaution Severity: 3 of 5"
+    },
+    {
+      "kind": "p",
+      "text": "Use extra caution when sensation is impairedCaution Severity: 3 of 5"
+    },
+    {
+      "kind": "p",
+      "text": "Do not use while driving, bathing, or in other unsafe contextsCaution Severity: 3 of 5"
+    },
+    {
+      "kind": "p",
+      "text": "Avoid self-directed high-risk head / neck setups in patients with neurological or seizure concernsCaution Severity: 3 of 5"
+    },
+    {
+      "kind": "p",
+      "text": "SensoryMost practical first modeConventional sensory TENS is usually the most tolerable starting point for home users"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several mechanisms are proposed for TENS. The most important practical point is that it modulates pain rather than directly remodeling the trigger point itself."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gate Control TheorySegmental modulationThe most widely taught mechanism is that non-painful stimulation from TENS competes with nociceptive input at the spinal level. This helps explain why some people feel rapid relief while the unit is active, especially with high-frequency sensory-level stimulation.",
+        "Endogenous Opioid-Related EffectsFrequency-dependent hypothesisLower-frequency stimulation is often described as engaging endogenous opioid pathways more strongly than conventional sensory TENS. The exact contribution probably varies by settings and by patient, but it remains a useful explanatory model.",
+        "Descending Inhibitory PathwaysCentral modulationTENS may also influence descending pain inhibition from the brainstem and higher centers. In practice, this is one reason some patients feel broader changes in pain sensitivity rather than only very local relief.",
+        "Reduced Peripheral IrritabilityLocal effectSome studies suggest TENS may reduce local sensitivity and calm peripheral nociceptive activity in irritated tissue. This effect is best thought of as symptom modulation rather than structural trigger-point resolution.",
+        "Central Sensitization SupportPain amplification contextWhen central amplification is part of the clinical picture, TENS may help temporarily reduce incoming nociceptive load. It is not a stand-alone treatment for central sensitization, but it may help create a therapeutic window.",
+        "Limits in Trigger Point TreatmentImportant caveatTENS does not directly eliminate the trigger point itself. It can reduce pain, improve tolerance to movement, and support other therapies, but it does not cure the underlying trigger point process."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "TENS Modes & Parameters",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Different TENS modes feel different and may suit different patients or situations. Comfort, practicality, and repeatability often matter as much as theoretical mechanism."
+    },
+    {
+      "kind": "h",
+      "text": "Conventional (High-Frequency) TENS",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Often 80–120 Hz"
+    },
+    {
+      "kind": "p",
+      "text": "Pulse Often short pulse widths"
+    },
+    {
+      "kind": "p",
+      "text": "IntensityComfortable sensory level, usually without visible contraction"
+    },
+    {
+      "kind": "p",
+      "text": "Onset / DurationUsually rapid. Often short-lived after the session ends."
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism Most commonly explained through segmental pain-modulation mechanisms such as gate-control effects, where non-painful sensory input competes with pain signaling."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Usually feels like buzzing, tingling, or electrical vibration under the electrodes",
+        "Typically used at a sensory rather than motor level",
+        "Can be useful while working, moving, or doing daily tasks",
+        "Often chosen first because it is easier to tolerate",
+        "Some users notice reduced benefit over time if settings never change"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Best for: Short-term symptom relief during activity or daily life. Often the most practical first mode to try."
+    },
+    {
+      "kind": "h",
+      "text": "Acupuncture-Like (Low-Frequency) TENS",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Often low frequency"
+    },
+    {
+      "kind": "p",
+      "text": "Pulse Often longer pulse widths"
+    },
+    {
+      "kind": "p",
+      "text": "IntensityHigher intensity, often with visible rhythmic muscle twitching"
+    },
+    {
+      "kind": "p",
+      "text": "Onset / DurationUsually slower than conventional TENS. May last longer after the session in some patients."
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism Often described as engaging broader pain-modulation systems, including endogenous opioid-related pathways and descending inhibition."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Usually produces visible or noticeable muscle twitching",
+        "May feel less comfortable than conventional TENS",
+        "Often used as a session-based treatment rather than worn casually through the day",
+        "Some patients prefer it when standard sensory TENS feels too brief",
+        "Tolerability varies a lot between individuals"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Best for: Dedicated treatment sessions when a stronger but slower-building effect is acceptable."
+    },
+    {
+      "kind": "h",
+      "text": "Burst Mode TENS",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "High-frequency pulses delivered in low-frequency bursts"
+    },
+    {
+      "kind": "p",
+      "text": "Pulse Device-dependent"
+    },
+    {
+      "kind": "p",
+      "text": "IntensityModerate, often with milder rhythmic twitching than pure low-frequency mode"
+    },
+    {
+      "kind": "p",
+      "text": "Onset / DurationIntermediate. Intermediate."
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism Often described as combining some of the features of conventional and low-frequency TENS in one mode."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Usually feels rhythmic rather than continuously buzzing",
+        "Can be easier to tolerate than sustained low-frequency twitching",
+        "May be worth trying if standard high-frequency TENS plateaus",
+        "Often available on mid-range consumer devices",
+        "Works best when settings are individualized rather than copied blindly"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Best for: A reasonable compromise when the patient wants a stronger effect than conventional TENS but better tolerance than pure low-frequency stimulation."
+    },
+    {
+      "kind": "h",
+      "text": "Modulated / Random TENS",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Automatically varies within a programmed range"
+    },
+    {
+      "kind": "p",
+      "text": "Pulse Automatically varies depending on the device"
+    },
+    {
+      "kind": "p",
+      "text": "IntensitySet to comfort, then varied around that range"
+    },
+    {
+      "kind": "p",
+      "text": "Onset / DurationGenerally similar to conventional TENS. Similar to conventional TENS, but sometimes with less accommodation."
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism The main rationale is reducing accommodation by varying the stimulation pattern rather than keeping it identical throughout the session."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Settings change automatically during use",
+        "May reduce the sense that the body is getting used to the stimulation",
+        "Useful when long sessions are part of the strategy",
+        "Common on many consumer units",
+        "Not automatically superior, but often worth testing"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Best for: Longer sessions where the patient feels standard TENS tends to “fade out.”"
+    },
+    {
+      "kind": "h",
+      "text": "Interferential Current (IFC)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Medium-frequency carrier currents creating a lower-frequency beat pattern"
+    },
+    {
+      "kind": "p",
+      "text": "Pulse Not expressed in the same way as standard TENS"
+    },
+    {
+      "kind": "p",
+      "text": "IntensityOften tolerated at higher intensity than standard surface TENS"
+    },
+    {
+      "kind": "p",
+      "text": "Onset / DurationUsually rapid. Short to moderate."
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism The main idea is that medium-frequency current passes the skin more comfortably, allowing treatment of deeper tissues through a beat frequency generated in the field."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Usually uses a four-electrode setup",
+        "Often better suited to clinic equipment than simple home units",
+        "May feel more comfortable than strong low-frequency TENS at similar depth goals",
+        "Often used for broader or deeper regions rather than a single superficial trigger point",
+        "Best understood as a clinical electrotherapy option rather than a standard consumer tool"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Best for: Selected deeper pain regions, usually in clinical settings rather than routine home use."
+    },
+    {
+      "kind": "h",
+      "text": "Electrode Placement for Trigger Point Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Electrode placement should be guided by anatomy, comfort, and symptom reproduction — not by overly rigid formulas. Simple placements are often the best starting point."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Direct Trigger Point PlacementElectrodes are placed over or around the region of the palpable trigger point. This is often the simplest and most intuitive first approach.When to Use A good first option when the trigger point location is clear and the local tissue tolerates electrodes well.Place the electrodes so the target area sits between or beneath the stimulation fieldSmaller electrodes can improve precision in focal regionsAdjust the spacing if the current feels too superficial or too diffuse",
+        "Surrounding / Bracketing PlacementElectrodes are arranged around the painful region rather than placed directly on one exact point. This is often useful when pain is broader or there are several nearby active spots.When to Use Useful for diffuse trigger point regions, larger muscles, or when direct placement is too uncomfortable.Try to let the main current path cross the painful regionA two-channel setup can be useful in broader musclesThis is often a better option than repeatedly chasing one exact tender point",
+        "Dermatomal / Referred Pain PlacementElectrodes are placed over the region where the patient actually feels the pain, even if the trigger point itself is somewhere else.When to Use Useful when the referred pain is the main complaint, such as temple pain from upper-trapezius or SCM-related patterns.Map the referred pain pattern carefully firstThis can be combined with direct trigger point placement using another channelUse it when treating the “felt pain” is more practical than treating the hidden source immediately",
+        "Segmental / Paravertebral PlacementElectrodes are placed near the spinal segments that correspond to the painful region. The goal is to influence pain modulation more proximally rather than only at the trigger point itself.When to Use Sometimes useful in chronic or widespread cases, or when direct placement is too sensitive or impractical.Keep the placement anatomically sensible rather than overly theoreticalThis works best when the clinician understands the pain distribution and segmental logicUse it as one option, not as a mandatory advanced strategy",
+        "Motor Point StimulationElectrodes are placed where stimulation most easily recruits the target muscle. This is more relevant when using stronger, twitch-producing modes.When to Use When the treatment goal includes muscle contraction, local pumping, or more active neuromuscular input.Use this more cautiously than simple sensory TENSThe “right” point is usually the one that produces useful contraction with the least currentThis approach is more technique-sensitive than basic sensory placement"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Common Placement Examples by Muscle",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Upper TrapeziusPlace electrodes over the upper trapezius belly, usually bracketing the most irritable portion of the muscle. A second channel can be added if the painful area is broad or extends into the neck."
+    },
+    {
+      "kind": "p",
+      "text": "InfraspinatusPlace electrodes across the infraspinous fossa so the painful posterior cuff region sits within the stimulation field. If the main complaint is anterior referred pain, a second channel can sometimes be added more distally."
+    },
+    {
+      "kind": "p",
+      "text": "Levator ScapulaeA common approach is to place one electrode near the angle of the neck and another toward the superior scapular angle to cover the length of the muscle."
+    },
+    {
+      "kind": "p",
+      "text": "Quadratus LumborumBecause the QL is deep, surface TENS often works better as a broader regional treatment rather than a precise “trigger point” treatment. Larger electrodes and wider spacing may be more practical here."
+    },
+    {
+      "kind": "p",
+      "text": "Suboccipital MusclesSmall electrodes at the base of the skull may be useful in selected cervicogenic headache patterns, provided placement is comfortable and safe. Intensity is usually kept conservative in this area."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/surface-electrodes.avif",
+      "alt": "Two adhesive electrodes on the lower leg and the foot, connected by wires"
+    },
+    {
+      "kind": "p",
+      "text": "Adhesive electrodes for stimulation of the tibial nerve, one above the ankle and one on the foot. They stay on the skin; no needle is used.Tedla et al., PLOS One, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Johnson & Martinson (2007)Meta-AnalysisA meta-analysis (Pain) of randomized trials concluded that electrical nerve stimulation can produce statistically significant pain reduction in chronic musculoskeletal pain, and that earlier negative reviews may have been underpowered. The effect size is best read as modest and patient-dependent rather than dramatic.",
+        "Vance et al. (2014)Narrative ReviewA narrative review (Pain Manag) summarizing TENS mechanisms and clinical use. The authors emphasize that adequate intensity, varied parameters, and active use during functional tasks tend to matter more than the device itself, while acknowledging that the broader chronic-pain literature remains heterogeneous.",
+        "Clinical Guideline ContextClinical GuidelineGuideline positions on TENS vary. Some bodies treat it as a reasonable low-risk adjunct, while others (notably NICE NG193 for chronic primary pain in adults, 2021) recommend against routine offer in that specific population. For myofascial pain it is an optional symptom-modulation tool, not a guideline-endorsed cure.",
+        "Early Myofascial Trigger Point StudiesClinical StudiesOlder studies suggest that TENS can reduce pain intensity and improve local tenderness in trigger-point-related pain, though it is typically less durable than interventions aimed directly at the trigger point itself.",
+        "Comparative WorkComparative StudiesComparative studies often suggest that TENS works best when combined with active treatment rather than used alone. It is most useful as a window-opening tool, not as a complete long-term solution.",
+        "Consensus SummaryClinical ConsensusThe practical consensus is that TENS is safe, affordable, and worth trying in selected patients — especially when they need symptom relief to move, stretch, work, or engage in rehabilitation more comfortably."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Safety ProfileGenerally good when basic precautions are followed",
+        "Pain ReductionOften modest to moderate, highly individual",
+        "AccessibilityWidely available for home trial and repeated use"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How to Use TENS at Home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The biggest advantage of TENS is that patients can try it repeatedly at home and decide whether it helps enough to stay in the plan."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Select a Reasonable DeviceChoose a reputable consumer TENS device that allows basic control over mode and intensity. Most patients do not need a highly advanced machine to get started.",
+        "2Prepare the SkinUse clean, dry skin and make sure the electrodes adhere well. Poor contact often creates uncomfortable or uneven stimulation.",
+        "3Position the ElectrodesStart with the simplest placement that makes anatomical sense — usually directly over or around the painful region. More complex strategies are not always better.",
+        "4Start Low and Increase GraduallyBegin at a low intensity and increase slowly until the stimulation is clear and useful but still tolerable. The “right” level is usually one the patient can relax into, not one they dread.",
+        "5Use Reasonable Session LengthsShort to moderate sessions are usually enough to judge whether the mode is helping. If benefit fades quickly, adjust mode, intensity, timing, or electrode placement rather than simply assuming TENS does not work.",
+        "6Change Parameters When NeededIf the body seems to accommodate to one setting, vary the mode or slightly change the stimulation pattern rather than repeating the same exact setup forever.",
+        "7Maintain the ElectrodesReplace electrodes when adhesion weakens or stimulation becomes patchy. Poor electrodes are one of the simplest reasons home TENS feels inconsistent.",
+        "8Pair TENS With Active CareUse TENS to make stretching, movement, self-release, or exercise more tolerable. It usually works best when it opens a window for active care rather than replacing it."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/torpedo.avif",
+      "alt": "The torpedo, a fish that gives electric shocks."
+    },
+    {
+      "kind": "p",
+      "text": "The torpedo, a fish that gives electric shocks. In ancient Rome, the physician Scribonius Largus recommended it for headache and gout.Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/electric-sock.avif",
+      "alt": "Advertisement for an “electric” insole, sold for cold feet, gout, sciatica and rheumatism."
+    },
+    {
+      "kind": "p",
+      "text": "Advertisement for an “electric” insole, sold for cold feet, gout, sciatica and rheumatism. Promises like this came long before the studies.Pall Mall Electric Association. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "TENS vs Other Electrotherapies",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "TENS is one of several electrotherapy options. Its strengths are accessibility, safety, and ease of self-use rather than depth or precision."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Modality",
+        "Type",
+        "Depth",
+        "Availability",
+        "For myofascial pain"
+      ],
+      "rows": [
+        [
+          "TENS",
+          "Surface electrodes, low-voltage current",
+          "Mostly superficial to moderate",
+          "OTC and home use",
+          "Useful for symptom relief and treatment tolerance, but does not directly resolve the trigger point itself."
+        ],
+        [
+          "PENS",
+          "Needle-based electrical stimulation",
+          "Deep tissue",
+          "Clinical only",
+          "May reach deeper targets more directly than surface TENS, but requires an invasive setup."
+        ],
+        [
+          "Electroacupuncture",
+          "Acupuncture needles plus electrical current",
+          "Deep tissue / point specific",
+          "Clinical only",
+          "Useful when the treatment goal is to combine direct needling with electrical stimulation."
+        ],
+        [
+          "Interferential Current (IFC)",
+          "Four-electrode medium-frequency electrotherapy",
+          "Moderate to deep",
+          "Mostly clinical",
+          "Often chosen when the clinician wants broader or deeper regional coverage than standard TENS."
+        ],
+        [
+          "Therapeutic Ultrasound",
+          "Mechanical / thermal modality",
+          "Variable",
+          "Clinical",
+          "Historically used, but less favored in many evidence-based pain settings than active care or more targeted interventions."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Limitations of TENS for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "TENS can be very useful, but only when the patient understands what it can and cannot do."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Does Not Directly Resolve the Trigger PointTENS can reduce pain and improve function temporarily, but it does not directly eliminate the underlying trigger point process. This is why it works best as an adjunct rather than as the whole treatment plan.",
+        "Tolerance / AccommodationSome patients feel the effect fades during longer or repeated use. Varying settings or modes can help, but accommodation remains a practical limitation.",
+        "Limited Depth of PenetrationFor deep muscles such as piriformis, quadratus lumborum, or subscapularis, surface TENS may provide only partial benefit because the treatment field is not highly specific at depth.",
+        "Mixed Evidence BaseThe literature is inconsistent because devices, settings, study designs, and patient populations vary so much. That makes the formal evidence less clean than the clinical experience.",
+        "Highly Individual ResponseSome patients get clear relief, others get modest benefit, and some get little effect. A reasonable trial is often the only way to know whether TENS is worthwhile for a given patient.",
+        "Usually Requires Repeated UseTENS is more of a management tool than a one-time intervention. For most people, its benefit depends on repeated use within a larger recovery plan."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How TENS May Help",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sensory CompetitionNon-painful electrical input may compete with pain signaling while the unit is on.",
+        "Descending ModulationSome settings may engage broader pain-inhibitory systems beyond the local segment.",
+        "Movement ToleranceReduced pain can make stretching or exercise easier to perform.",
+        "Short-Term ReliefTENS is best thought of as creating a temporary treatment window rather than fixing the tissue itself."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Electrode Placement TipStart simple. Place electrodes over or around the painful region, use a clear but tolerable intensity, and judge success by whether movement, pain, or function improve afterward — not by whether the setup looks sophisticated."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TENS is a safe, non-invasive option for reducing pain and making movement or treatment more tolerable in some myofascial pain patients.",
+        "Its main role is symptom modulation, not direct trigger point resolution.",
+        "Conventional high-frequency TENS is often the easiest place to start because it is usually the most comfortable and practical.",
+        "Electrode placement matters, but simple, anatomically sensible placement usually works better than overcomplicated rules.",
+        "TENS tends to work best when paired with stretching, exercise, self-myofascial release, or rehabilitation rather than used as a stand-alone solution.",
+        "A reasonable home trial is often worthwhile because the response is highly individual.",
+        "The best TENS plan is one that the patient can tolerate, repeat, and integrate into active recovery.",
+        "TENS is most useful when patients understand both its value and its limits."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The Bottom Line TENS is a useful low-risk adjunct for myofascial pain, especially when the goal is to reduce pain enough to move, stretch, work, or sleep more comfortably. It is most effective when it helps the patient do something active afterward, not when it becomes the entire plan."
+    },
+    {
+      "kind": "p",
+      "text": "Measures in-the-moment relief during or right after stimulation (106 of 241 vs 28 of 219). TENS serves as a low-risk self-management adjunct alongside active movement. Low-certainty evidence.Systematic review & pooled trialsSource: Johnson MI, Paley CA, Jones G et al. · BMJ Open (2022) · 460 adults in 9 trials (381-trial review)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Segmental gating & descending pain inhibition pathways",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Afferent activationTargeted electrical or needle input recruits Aβ and Aδ fibersCalibrated peripheral stimulation engages large-diameter sensory fibers within the painful myotome.Comfortably strong non-painful intensity is typically required for robust gating.",
+        "2Spinal gatingDorsal horn inhibitory interneurons dampen pain transmissionSegmental inhibition reduces nociceptive gain before signals ascend to higher brain centers.Useful when muscles are too irritable for vigorous manual pressure.",
+        "3Descending controlBrainstem centers release endogenous opioids and monoaminesActivation of PAG and RVM pathways modulates widespread hyperalgesia and autonomic tone.Some responders experience short-term relief that opens a window for active rehabilitation.",
+        "4Active carryoverLower pain sensitivity enables graded movement retrainingCombining neuromodulation with exercise helps convert short-term analgesia into lasting disability reduction.Track function and tolerance over weeks rather than single-session pain alone."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 2 recent full-text peer-reviewed studies (7 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care5 / 7",
+        "Similar to comparator (no clear difference)2 / 7",
+        "Favors the comparator or unclear0 / 7"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Medicina (2022)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Medicina (2022)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Compare treatmentsBrowse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "2 recent full-text studies · 7 comparisons (5 favored active care · 2 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–4 weeks · Immediate"
+    },
+    {
+      "kind": "p",
+      "text": "Meta-TENS pooled data (9 RCTs, 460 adults, BMJ Open 2022): 44% (106 of 241) reached >50% immediate pain relief with TENS vs 13% (28 of 219) with placebo (low-certainty responder data).Pooled studies · 2022Johnson et al., BMJ Open, 2022. 460 people."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2022Characterising the Features of 381 Clinical Studies Evaluating Transcutaneous Electrical Nerve Stimulation (TENS) for Pain Relief: A Secondary Analysis of the Meta-TENS Study to Improve Future ResearchSystematic review · Medicina",
+        "2023Effect of Transcutaneous Electrical Nerve Stimulation on Pain-related Quantitative Sensory Tests in Chronic Musculoskeletal Pain and Acute Experimental Pain: Systematic Review and Meta-analysisSystematic review · The Journal of Pain",
+        "2026Comparative efficacy of repetitive peripheral magnetic stimulation and transcutaneous electrical nerve stimulation in upper trapezius myofascial pain syndromeRandomized trial · Turkish Journal of Medical Sciences",
+        "2021Does TENS Reduce the Intensity of Acute and Chronic Pain? A Comprehensive Appraisal of the Characteristics and Outcomes of 169 Reviews and 49 Meta-AnalysesSystematic review · Medicina"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/tens/"
+}

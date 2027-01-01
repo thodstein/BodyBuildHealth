@@ -1,0 +1,406 @@
+{
+  "id": "glossary",
+  "slug": "glossary",
+  "title": "Glossary",
+  "summary": "Precise definitions for the terms used across this site — anatomy, diagnosis, treatment, pain science, and general clinical vocabulary.",
+  "blocks": [
+    {
+      "kind": "p",
+      "text": "Precise definitions for the terms used across this site — anatomy, diagnosis, treatment, pain science, and general clinical vocabulary."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin PaiMD, PhD · Physical Medicine & Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "ORCID 0000-0001-8821-7711Updated Dec 24, 2026Editorial standards"
+    },
+    {
+      "kind": "h",
+      "text": "A–Z",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Showing 123 of 123 terms"
+    },
+    {
+      "kind": "p",
+      "text": "All123Anatomy35Diagnosis20Treatment32Pain Science24General12"
+    },
+    {
+      "kind": "h",
+      "text": "A",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "AcetylcholineA neurotransmitter released at the motor end plate that signals muscle fibers to contract. Excessive acetylcholine release at dysfunctional motor end plates is a key factor in the energy crisis hypothesis of trigger point formation, causing sustained sarcomere contraction.Anatomy",
+        "Active trigger pointA trigger point that is currently producing spontaneous pain or pain during normal activity. Unlike latent trigger points, active ones cause ongoing symptoms without direct palpation and are the primary clinical concern in myofascial pain syndrome.DiagnosisWhat Are Trigger Points?",
+        "AcupunctureA traditional Chinese medicine technique involving the insertion of fine needles at specific body points (meridians) to modulate pain and promote healing. While distinct from dry needling, acupuncture is sometimes used in myofascial pain management for its analgesic and muscle-relaxing effects.Treatment",
+        "Acute painPain that has a recent onset, typically lasting less than three months, and serves as a protective warning signal. Acute pain from trigger points usually responds well to treatment, but left unaddressed it can transition to chronic pain through central sensitization mechanisms.Pain Science",
+        "AdhesionBands of fibrous scar tissue that form primarily after surgery, major trauma, or infection. In non-surgical myofascial pain, perceived stiffness or reduced glide is generally linked to protective muscle guarding and sensory sensitivity rather than proven fibrotic scarring.Anatomy",
+        "Afferent nerveA sensory nerve fiber that carries signals from the periphery (skin, muscles, organs) toward the central nervous system. Afferent fibers from trigger points transmit nociceptive information to the dorsal horn of the spinal cord, where the signals are processed and can produce both local and referred pain perception.Anatomy",
+        "AllodyniaA condition in which normally non-painful stimuli (light touch, mild pressure, or gentle movement) are perceived as painful. Allodynia indicates central nervous system sensitization and is commonly seen in chronic myofascial pain, fibromyalgia, and neuropathic pain states.Pain Science",
+        "Antagonist muscleA muscle that opposes the action of another muscle (the agonist). When a trigger point causes shortening in an agonist muscle, the antagonist may develop compensatory overload, weakness, or its own trigger points. Treating trigger points in one muscle often requires addressing its antagonist as well.Anatomy",
+        "Autonomic nervous systemThe branch of the nervous system that controls involuntary body functions such as heart rate, blood flow, digestion, and sweating. Trigger points can produce autonomic symptoms including localized sweating, skin temperature changes, and vasoconstriction in their referred pain zones.Anatomy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "B",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "BiofeedbackA technique that uses electronic monitoring to provide real-time information about physiological processes (muscle tension, skin temperature, heart rate variability) so patients can learn to control them. Surface electromyography biofeedback is used to teach patients how to reduce resting muscle tension in trigger-point-affected muscles.Treatment",
+        "BiomechanicsThe study of the mechanical principles governing human movement, including forces, leverage, and joint mechanics. Biomechanical analysis identifies movement patterns, postures, and loading strategies that predispose individuals to trigger point formation and guides corrective exercise interventions.General",
+        "BradykininA potent inflammatory peptide released at sites of tissue damage that directly sensitizes nociceptors, lowering their activation threshold. Elevated bradykinin concentrations have been measured in the biochemical milieu of active trigger points and are believed to contribute to local tenderness.Pain Science",
+        "BruxismThe habitual grinding or clenching of teeth, often occurring during sleep. Bruxism is a major perpetuating factor for trigger points in the masseter, temporalis, and medial pterygoid muscles, and is a common contributor to temporomandibular disorders (TMD) and tension-type headaches.General"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "C",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Central sensitizationA condition in which the central nervous system amplifies pain signals, making the spinal cord and brain more responsive to both painful and non-painful input. Persistent nociceptive bombardment from active trigger points can induce central sensitization, causing widespread pain and hypersensitivity.Pain ScienceCentral Sensitization",
+        "CGRP (Calcitonin Gene-Related Peptide)A neuropeptide released by sensory nerve fibers that causes vasodilation and neurogenic inflammation. Small in vivo microdialysis studies have reported elevated local CGRP levels near active trigger points, a finding proposed to contribute to peripheral sensitization within the integrated hypothesis.Pain Science",
+        "Chronic painPain that persists beyond the normal tissue healing time, generally defined as lasting longer than three months. Chronic myofascial pain involves both peripheral (trigger point) and central (nervous system sensitization) mechanisms, requiring a multimodal treatment approach.Pain ScienceConnected Conditions",
+        "CollagenThe most abundant structural protein in the body, forming the primary component of fascia, tendons, and ligaments. Collagen fiber organization and extracellular matrix hydration influence tissue stiffness and how comfortably connective tissues respond to mechanical load.Anatomy",
+        "Connective tissueThe structural framework of the body including fascia, tendons, ligaments, and cartilage. Connective tissue surrounds and interconnects muscles and organs, and altered tissue stiffness, reduced glide, or load sensitivity can contribute to regional myofascial discomfort and restricted movement.Anatomy",
+        "ContractureA sustained shortening of muscle or connective tissue that limits joint range of motion. In the integrated trigger-point hypothesis, localized sarcomere contracture without motor-nerve firing has been proposed as one model for taut bands, though the exact microscopic mechanism remains under active investigation.Anatomy",
+        "CortisolThe primary stress hormone produced by the adrenal glands. Chronically elevated cortisol levels from sustained psychological or physiological stress impair tissue repair, promote muscle catabolism, and perpetuate trigger point activity by compromising the body's ability to resolve inflammation.General",
+        "CrepitusAn audible or palpable crackling, grinding, or popping sensation in a joint during movement. While crepitus itself may be benign, its presence helps clinicians differentiate joint pathology from myofascial pain during a differential diagnosis.Diagnosis",
+        "CryotherapyThe therapeutic application of cold to tissues using ice packs, cold sprays, or cold water immersion. Cryotherapy reduces blood flow, decreases inflammation, slows nerve conduction velocity, and provides analgesic effects. It is commonly used after trigger point treatment or during flare-ups to manage acute pain.Treatment",
+        "CytokinesSignaling proteins that help regulate immune responses and pain sensitivity. Small exploratory microdialysis studies have reported higher local levels of cytokines such as IL-1 beta, IL-6, and TNF-alpha near some active trigger points, though broader human tissue evidence remains limited.Pain Science"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "D",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "DeactivationThe process of eliminating or reducing the activity of a trigger point, converting it from an active, pain-producing state to a latent or resolved state. Deactivation methods include ischemic compression, dry needling, spray and stretch, and manual therapy techniques.Treatment",
+        "DermatomeAn area of skin supplied by sensory nerve fibers from a single spinal nerve root. Understanding dermatomes helps clinicians differentiate between radiculopathy (pain following a dermatome) and myofascial referred pain (which follows trigger point referral patterns that do not correspond to dermatomes).Anatomy",
+        "Diaphragmatic breathingA breathing technique that emphasizes activation of the diaphragm rather than the accessory respiratory muscles. Deep, slow diaphragmatic breathing activates the parasympathetic nervous system, reduces muscle tension, lowers cortisol levels, and is a fundamental self-management strategy for myofascial pain.TreatmentSelf-Care Toolkit",
+        "Dorsal hornThe posterior portion of the spinal cord gray matter where sensory neurons synapse and pain signals are processed before ascending to the brain. Sensitization of dorsal horn neurons by persistent trigger point input is a key mechanism in the transition from localized to widespread pain.Anatomy",
+        "Dry needlingA clinical technique in which a thin filiform needle is inserted into tender myofascial tissue. Proposed mechanisms include local mechanical and neurophysiological pain modulation; in clinical practice it serves as an optional short-term symptom-modulating adjunct alongside active rehabilitation.TreatmentDry Needling Guide"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "E",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Eccentric contractionA muscle contraction in which the muscle lengthens under load, generating high mechanical force per fiber. Eccentric loading is particularly effective at causing microtrauma to sarcomeres and is one of the primary biomechanical mechanisms of trigger point formation in athletes and active individuals.Anatomy",
+        "Efferent nerveA motor nerve fiber that carries signals from the central nervous system to muscles, glands, and organs. In the proposed integrated hypothesis, altered efferent signaling at the motor end plate is one hypothesized contributor to trigger point persistence, though mechanisms remain under study.Anatomy",
+        "Electromyography (EMG)A diagnostic technique that measures the electrical activity of muscles. Specialized needle-EMG research has reported spontaneous electrical activity (endplate noise) near active trigger-point loci at rest, a finding cited in the integrated hypothesis, although standardized diagnostic criteria remain debated.Diagnosis",
+        "EndorphinsEndogenous opioid peptides produced by the body that bind to opioid receptors and reduce pain perception. Exercise, laughter, and certain treatments stimulate endorphin release, contributing to pain relief. Aerobic exercise is recommended for myofascial pain partly because of its endorphin-boosting effect.Pain Science",
+        "Energy crisis hypothesisThe leading theoretical model for trigger point formation, proposed by Simons. It suggests that excessive acetylcholine release at dysfunctional motor end plates causes sustained sarcomere contraction, which compresses local blood vessels, reduces oxygen supply, and creates a self-perpetuating cycle of energy depletion and contracture.Pain ScienceUnderstanding Trigger Points",
+        "ErgonomicsThe science of designing workspaces, tools, and tasks to fit the human body and its capabilities. Poor ergonomic setups are among the most common perpetuating factors for trigger points, particularly in the upper trapezius, levator scapulae, and cervical muscles of office workers.GeneralErgonomics Guide",
+        "Extracellular matrixThe network of proteins, glycosaminoglycans, and water that surrounds cells in connective tissue and provides structural support. Changes in extracellular matrix composition and hydration affect fascial stiffness and gliding, influencing trigger point formation and myofascial restriction.Anatomy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "F",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "FasciaA continuous web of dense connective tissue that envelops, separates, and connects every muscle, organ, bone, and nerve in the body. Fascia contains sensory nerve endings and can become a source of pain when restricted, fibrotic, or inflamed. It plays a central role in myofascial pain transmission.AnatomyWhat Is Fascia?",
+        "Fascial adhesionA clinical term historically used to describe perceived stiffness or reduced glide between fascial layers. True structural scarring occurs primarily after surgery or severe injury, whereas everyday myofascial tightness is more often linked to protective muscle guarding, sensory sensitivity, and reversible changes in extracellular matrix viscosity.Anatomy",
+        "FasciculationAn involuntary, visible twitching of muscle fibers under the skin caused by spontaneous discharge of motor units. While fasciculations are generally benign, they can occur near trigger points and should be differentiated from the local twitch response elicited during trigger point palpation or needling.Diagnosis",
+        "FibromyalgiaA chronic widespread pain syndrome marked by diffuse pain, fatigue, unrefreshing sleep, and cognitive fog. It often coexists with regional myofascial trigger points, and how peripheral input interacts with central amplification remains actively studied.DiagnosisConnected Conditions",
+        "Flare-upA temporary worsening of symptoms, often triggered by overexertion, stress, poor sleep, or environmental changes. Flare-ups are a normal part of chronic myofascial pain management and do not necessarily indicate tissue damage. Learning to manage flare-ups is an important part of self-care.General",
+        "Foam rollingA self-myofascial release technique using a cylindrical foam roller to apply sustained pressure to muscles and fascia. Foam rolling can reduce trigger point sensitivity, improve range of motion, and decrease perceived muscle soreness when performed consistently with appropriate pressure and duration.TreatmentSelf-Care Toolkit"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "G",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gate control theoryA pain theory proposed by Melzack and Wall stating that non-painful sensory input (touch, pressure, vibration) can close neural \"gates\" in the spinal cord to painful input, reducing pain perception. This theory explains why rubbing a sore area or applying TENS provides pain relief.Pain Science",
+        "GlucocorticoidsA class of steroid hormones (including cortisol and synthetic variants like prednisone) that suppress inflammation. While glucocorticoid injections are sometimes used near trigger points, their effectiveness for myofascial pain is debated, and repeated injections can damage local tissue.Treatment",
+        "Glycosaminoglycans (GAGs)Long, unbranched polysaccharides (including hyaluronic acid) found in the extracellular matrix of connective tissue. GAGs attract and retain water, maintaining tissue hydration and lubrication. Dehydration of GAGs in fascia reduces tissue gliding and may contribute to fascial stiffness and trigger point perpetuation.Anatomy",
+        "Golgi tendon organA proprioceptor at the musculotendinous junction that senses active muscle tension and contributes to motor control. Earlier stretching theories attributed post-isometric relaxation and PNF flexibility gains to a Golgi tendon organ reflex, whereas modern studies point primarily to altered stretch tolerance.Anatomy",
+        "Ground substanceThe gel-like material that fills the space between cells and fibers in connective tissue, composed primarily of glycosaminoglycans and water. Ground substance viscosity affects fascial gliding; when it becomes more viscous due to inactivity or dehydration, tissue mobility decreases and trigger point susceptibility increases.Anatomy",
+        "GuardingA protective muscle contraction that occurs reflexively in response to pain or anticipated pain. Guarding around trigger points can create a vicious cycle: the pain triggers guarding, which increases muscle tension, which perpetuates the trigger point, which produces more pain.Pain Science"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "H",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "HomeostasisThe body's ability to maintain stable internal conditions despite external changes. Trigger points represent a disruption of local tissue homeostasis, where the balance between contraction and relaxation, oxygen supply and demand, and inflammation and resolution is lost.General",
+        "Hyaluronic acidA glycosaminoglycan found between fascial layers that contributes to tissue lubrication and glide. Some laboratory and imaging studies propose that altered hyaluronan viscosity may affect fascial stiffness, though its direct clinical role in myofascial pain remains under study.Anatomy",
+        "HyperalgesiaAn increased sensitivity to painful stimuli, where a normally painful stimulus is perceived as significantly more painful than expected. Hyperalgesia can be primary (at the site of injury or trigger point) or secondary (in surrounding tissues), reflecting peripheral and central sensitization respectively.Pain Science",
+        "HypermobilityExcessive range of motion in joints beyond what is considered normal. Hypermobile individuals are prone to developing trigger points because their muscles must work harder to stabilize joints that lack ligamentous restraint, leading to chronic overload and fatigue.Anatomy",
+        "HypertonicA state of abnormally increased muscle tone or tension. Hypertonic muscles are often stiff, resist passive stretch, and are more likely to harbor trigger points. Hypertonicity can result from trigger point activity, neurological conditions, stress, or postural dysfunction.Anatomy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "I",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "IASTM (Instrument-Assisted Soft Tissue Mobilization)A manual therapy technique using specially designed stainless steel or plastic tools to apply graded pressure and mobilization to soft tissue. The instruments modify tactile and sensory feedback to ease local guarding and tenderness, rather than literally breaking up adhesions.Treatment",
+        "IFC (Interferential Current)An electrotherapy modality that uses two medium-frequency alternating currents that intersect and \"interfere\" within the targeted tissue, producing a deep-penetrating therapeutic current. IFC is used to reduce pain, decrease muscle spasm, and promote blood flow in trigger point treatment.Treatment",
+        "InflammationThe body's immune response to tissue injury or infection (redness, heat, swelling, and pain). Myofascial trigger points are not primarily inflammatory lesions; while small pilot sampling studies have explored local chemical mediators, chronic local tissue inflammation in human trigger points remains unproven.Pain Science",
+        "Intramuscular stimulation (IMS)A needling technique developed by Dr. Chan Gunn that targets muscle shortening caused by neuropathy. While similar to dry needling, IMS specifically addresses muscles with segmental nerve dysfunction and uses the reflex relaxation triggered by needle insertion into shortened muscles.Treatment",
+        "Ischemic compressionA manual therapy technique in which steady, tolerable pressure is held briefly over a tender myofascial spot before releasing. Short-term symptom relief is thought to involve mechanoreceptor-driven pain modulation and reduced local guarding, alongside proposed transient microvascular changes.TreatmentSelf-Care Toolkit",
+        "Isometric contractionA muscle contraction in which the muscle generates force without changing length (no joint movement occurs). Sustained isometric contractions, such as holding a static posture, are a common cause of trigger point development because they maintain metabolic demand without the rhythmic pumping action that aids blood flow.Anatomy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "J",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Joint hypermobilityA condition in which joints move beyond their normal range, often related to increased ligament laxity. Joint hypermobility syndrome is a significant predisposing factor for myofascial trigger points because muscles must compensate for reduced passive joint stability, leading to chronic muscular overload.Anatomy",
+        "Jump signAn involuntary flinching, wincing, or withdrawal response that a patient exhibits when an examiner palpates an active trigger point. The jump sign is a recognized clinical finding that supports the identification of a trigger point and is commonly associated with myofascial pain syndrome.Diagnosis"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "K",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Kinesiology tapeAn elastic therapeutic tape applied to the skin to provide proprioceptive feedback, reduce pain, and support muscles without restricting range of motion. Some practitioners use kinesiology tape over treated trigger points to facilitate blood flow, reduce muscle spasm, and support the area during the post-treatment period.Treatment",
+        "Kinetic chainThe concept that the body's joints and segments are interconnected, so movement or dysfunction at one joint affects adjacent and distant segments. Trigger points in one muscle can alter movement patterns throughout the kinetic chain, causing compensatory overload and secondary trigger points in distant muscles.Anatomy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "L",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Latent trigger pointA trigger point that is painful only when directly palpated and does not produce spontaneous pain. Latent trigger points still cause muscle dysfunction including reduced range of motion, weakness, and altered movement patterns, and they can become active under stress, overload, or fatigue.Diagnosis",
+        "LLLT (Low-Level Laser Therapy)A non-invasive modality using low-intensity laser or LED light (photobiomodulation). Small controlled trials report modest short-term pain relief in some musculoskeletal conditions via proposed cellular signaling effects; dosing varies widely and it is used only as an optional adjunct to active rehab.Treatment",
+        "Local twitch response (LTR)A brief, involuntary contraction of the taut band fibers that occurs when a trigger point is stimulated by snapping palpation or needle penetration. The LTR is a spinal reflex and is considered both a supporting diagnostic finding and a therapeutic indicator during dry needling treatment.Diagnosis",
+        "Lymphatic drainageA gentle, rhythmic manual therapy technique developed primarily for managing lymphedema and post-surgical fluid swelling. In people with regional muscle pain, light rhythmic touch may offer calming sensory and autonomic comfort, although it has not been shown to clear localized trigger points.Treatment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "M",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Manual therapyAn umbrella term for hands-on treatment techniques including massage, joint mobilization, myofascial release, trigger point compression, and soft tissue manipulation. Manual therapy is a cornerstone of myofascial pain treatment, addressing both the trigger point and surrounding tissue dysfunction.Treatment",
+        "MechanoreceptorA sensory receptor that responds to mechanical stimuli such as pressure, stretch, vibration, and tissue deformation. Fascia is richly innervated with mechanoreceptors, which explains why manual therapy and movement-based treatments can modulate pain and improve proprioception in myofascial pain conditions.Anatomy",
+        "MobilizationA manual therapy technique involving rhythmic, passive movements applied to joints or soft tissues to restore normal motion. Joint mobilization complements trigger point treatment by addressing the joint restrictions that often develop secondary to muscle shortening from chronic trigger point activity.Treatment",
+        "Motor end plateThe specialized region of a muscle fiber where a motor neuron synapses and releases acetylcholine to initiate muscle contraction. Motor end plate dysfunction, specifically excessive acetylcholine release, is central to the energy crisis hypothesis of trigger point formation and is the target of dry needling treatment.Anatomy",
+        "Muscle spindleA specialized sensory receptor within muscle tissue that detects changes in muscle length and rate of stretch. Muscle spindles play a role in the stretch reflex and contribute to muscle tone regulation. Altered muscle spindle sensitivity in hypertonic muscles may perpetuate trigger point activity.Anatomy",
+        "MyalgiaA general term for muscle pain from any cause. Myalgia can result from trigger points, muscle strain, infection, medication side effects, or systemic disease. Myofascial pain from trigger points is distinguished from other forms of myalgia by the presence of taut bands, referred pain, and local twitch responses.Diagnosis",
+        "Myofascial pain syndrome (MPS)A chronic pain condition caused by myofascial trigger points in skeletal muscles and their associated fascia. MPS is characterized by regional pain, referred pain patterns, restricted range of motion, and palpable taut bands with trigger points.DiagnosisWhat Is Myofascial Pain Syndrome?",
+        "Myofascial releaseA manual therapy technique that applies sustained pressure and stretch to fascial restrictions to restore tissue length, reduce pain, and improve mobility. Myofascial release addresses the fascial component of myofascial pain, complementing trigger point-specific treatments.Treatment",
+        "MyofibrilThe contractile element within a muscle fiber, composed of repeating units called sarcomeres. Myofibrils contain the actin and myosin filaments responsible for muscle contraction. In the proposed integrated trigger-point hypothesis, localized sarcomere shortening within myofibrils is hypothesized to contribute to taut bands, though mechanisms remain debated.Anatomy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "N",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Nerve entrapmentA condition in which a peripheral nerve is compressed or irritated by surrounding structures including hypertonic muscles, fascial restrictions, or taut bands associated with trigger points. Trigger points in muscles near peripheral nerves can cause numbness, tingling, and weakness that mimic radiculopathy.Diagnosis",
+        "Neuromuscular junctionThe synapse between a motor neuron and a muscle fiber where acetylcholine is released to initiate contraction. Dysfunction at the neuromuscular junction, specifically at the motor end plate, is considered the primary site of trigger point pathology according to the integrated hypothesis.Anatomy",
+        "NeuroplasticityThe brain's ability to reorganize its structure and function in response to experience. In chronic myofascial pain, neuroplasticity can be maladaptive (amplifying pain through central sensitization) or therapeutic (retraining the nervous system to downregulate pain through graded exposure and movement therapy).Pain Science",
+        "NF-kB (Nuclear Factor kappa-B)A transcription-factor complex that regulates genes involved in immune signaling, inflammation, and cell stress. It is widely studied in systemic inflammation and injury-related pain, though direct NF-kB-driven tissue pathology in human myofascial trigger points has not been established.Pain Science",
+        "NociceptorA sensory nerve ending that detects potentially harmful stimuli (mechanical, thermal, or chemical) and transmits danger signals to the spinal cord and brain. Nociceptors in and around trigger points become sensitized by local inflammatory mediators, lowering their activation threshold and contributing to pain.Pain Science",
+        "NSAID (Non-Steroidal Anti-Inflammatory Drug)A class of medications (ibuprofen, naproxen, aspirin) that reduce inflammation and pain by inhibiting cyclooxygenase enzymes. While NSAIDs can provide temporary symptom relief for myofascial pain, they do not address the underlying trigger point pathology and may inhibit the inflammatory resolution process needed for tissue healing.Treatment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "O",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "OleocanthalA phenolic compound found in extra-virgin olive oil that exhibits anti-inflammatory properties similar to ibuprofen. Oleocanthal inhibits cyclooxygenase enzymes and may contribute to the anti-inflammatory benefits of a Mediterranean-style diet in managing chronic musculoskeletal pain.General",
+        "Omega-3 fatty acidsPolyunsaturated fats, including EPA and DHA from fish and ALA from plants such as flaxseed and walnuts.GeneralNutrition Guide",
+        "OverloadSubjecting a muscle to demands that exceed its current capacity for force production, endurance, or recovery. Overload is one of the primary activating factors for trigger points, occurring through acute trauma (sudden overstretch or contraction) or chronic overuse (repetitive submaximal loading without adequate recovery).General",
+        "Oxidative stressAn imbalance between reactive oxygen species and antioxidant defenses studied across aging, vascular disease, and systemic inflammatory states. Whether local oxidative stress occurs specifically within human myofascial trigger points has not been established.Pain Science"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "P",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain catastrophizingA negative cognitive-emotional response to actual or anticipated pain involving rumination, magnification, and feelings of helplessness. Pain catastrophizing amplifies pain perception, worsens disability, and predicts poorer treatment outcomes in chronic myofascial pain. Cognitive behavioral therapy can address catastrophizing patterns.Pain ScienceMind-Body Connection",
+        "PalpationThe use of hands and fingers to examine the body by touch. Skilled palpation is the primary diagnostic method for identifying trigger points, allowing clinicians to detect taut bands, nodules, local tenderness, referred pain patterns, and local twitch responses.Diagnosis",
+        "Perpetuating factorAny condition or behavior that sustains trigger point activity and prevents resolution despite treatment. Common perpetuating factors include long periods in one position, nutritional deficiencies (vitamin D, B12, iron), sleep disorders, chronic stress, hormonal imbalances, and joint hypermobility.DiagnosisPerpetuating Factors",
+        "PhotobiomodulationThe therapeutic use of low-level light (laser or LED) to modulate cellular signaling, local inflammation, and pain perception. Photobiomodulation may serve as a useful adjunct in selected musculoskeletal conditions, though clinical outcomes depend on dosing parameters and it does not replace active rehabilitation.Treatment",
+        "Placebo effectSymptom improvement driven by expectation, therapeutic context, and natural fluctuation rather than a specific procedural mechanism. Controlled trials of dry needling and manual therapy show modest short-term effects over sham with low-to-very-low certainty in pooled reviews, and contextual effects account for a substantial share of improvement.General",
+        "PNF stretching (Proprioceptive Neuromuscular Facilitation)A stretching approach alternating brief gentle isometric contractions with passive stretch. Short-term range-of-motion gains appear driven primarily by sensory modulation and increased stretch tolerance rather than lasting reflex inhibition.Treatment",
+        "Post-isometric relaxation (PIR)A manual stretching technique pairing a brief, gentle isometric contraction with a relaxed stretch phase. Modern evidence indicates its short-term flexibility gains reflect altered sensory stretch tolerance rather than Golgi tendon organ reflex inhibition.Treatment",
+        "Progressive overloadThe gradual, systematic increase of stress placed on the body during exercise training. In myofascial pain rehabilitation, progressive overload is used to rebuild muscle capacity after trigger point deactivation, ensuring that muscles can tolerate increasing demands without reactivation of trigger points.TreatmentExercise Guide",
+        "ProprioceptionThe body's sense of its own position, movement, and force in space, mediated by mechanoreceptors in muscles, tendons, joints, and fascia. Trigger points impair proprioception in affected muscles, contributing to poor coordination, altered movement patterns, and increased injury risk.Anatomy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Q",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Quadratus lumborumA deep muscle of the posterior abdominal wall that extends from the iliac crest to the 12th rib and lumbar vertebrae. Trigger points in the quadratus lumborum are one of the most common and overlooked causes of low back pain, referring pain to the hip, sacroiliac region, and lower abdomen.Anatomy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "R",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Range of motion (ROM)The full extent of movement available at a joint. Active trigger points reduce range of motion in associated joints by causing muscle shortening, increasing resistance to stretch, and triggering protective guarding. Restored ROM after treatment is an objective measure of trigger point deactivation.Diagnosis",
+        "Reciprocal inhibitionA neuromuscular reflex in which contraction of one muscle (the agonist) causes relaxation of its opposing muscle (the antagonist). This reflex is used therapeutically: contracting the muscle opposite to one containing a trigger point helps relax the affected muscle and facilitate stretch.Anatomy",
+        "Referred painPain perceived in a location distant from its actual source. Myofascial trigger points often produce recognizable referred pain patterns across individuals, though distribution varies. Referred pain is mediated by convergence of sensory neurons at the spinal cord level and is a characteristic feature of trigger points.Pain ScienceReferred Pain Patterns",
+        "Referred pain patternThe specific, reproducible distribution of pain that radiates from a trigger point to a distant area. Each muscle has documented referred pain patterns based on decades of clinical observation. These patterns are distinct from dermatomal patterns and are the foundation of trigger point diagnosis.Diagnosis",
+        "ResolvinsSpecialized pro-resolving mediators derived from omega-3 fatty acids (EPA and DHA) that actively promote the resolution of inflammation. Unlike anti-inflammatory drugs that suppress inflammation, resolvins guide the inflammatory process to a natural conclusion, facilitating tissue repair and pain resolution.Pain Science"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "S",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "SarcomereThe basic contractile unit of a muscle fiber, composed of overlapping actin and myosin filaments. In the proposed integrated trigger-point hypothesis, localized sarcomeres are thought to remain contracted, contributing to the palpable nodule felt within a taut band.Anatomy",
+        "Satellite trigger pointA trigger point that develops in a muscle within the referred pain zone of another (primary) trigger point. Satellite trigger points form because the persistent nociceptive input from the primary trigger point sensitizes the spinal cord neurons that also serve the satellite muscle. Treating the primary trigger point often resolves satellite points.Diagnosis",
+        "Self-myofascial release (SMR)Techniques that individuals perform on themselves to apply pressure to myofascial restrictions and trigger points using tools such as foam rollers, massage balls, and percussion devices. SMR is a cornerstone of self-management for myofascial pain, empowering patients to manage symptoms between clinical treatments.TreatmentSelf-Care Toolkit",
+        "SensitizationAn increase in the responsiveness of the nervous system to stimulation. Peripheral sensitization occurs at the nociceptor level (lowered activation threshold), while central sensitization occurs in the spinal cord and brain (amplified signal processing). Both forms contribute to the persistent pain experienced in chronic myofascial conditions.Pain Science",
+        "Sleep hygienePractices and habits that promote consistent, restorative sleep. Poor sleep is one of the most powerful perpetuating factors for myofascial trigger points because growth hormone (important for tissue repair) is released primarily during deep sleep, and sleep deprivation increases pain sensitivity and inflammatory markers.GeneralSleep & Pain",
+        "SplintingA reflexive or voluntary restriction of movement in response to pain, functioning as a protective mechanism. Muscular splinting around trigger points reduces range of motion and can create a stiffening pattern that leads to secondary trigger point formation in adjacent muscles.General",
+        "Spray and stretchA trigger point treatment technique in which a vapocoolant spray is applied over the skin covering the trigger point and its referred pain zone while the muscle is passively stretched. The sudden cold stimulus activates cutaneous sensory fibers that inhibit pain transmission at the spinal cord level, allowing greater stretch.Treatment",
+        "Substance PA neuropeptide involved in the transmission of pain signals and neurogenic inflammation. Substance P is released by sensory nerve fibers at trigger point sites and in the spinal cord dorsal horn, where it amplifies pain signaling and promotes inflammation. Elevated Substance P levels have been reported in small in vivo microdialysis studies of active trigger points.Pain Science"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "T",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Taut bandA palpable, rope-like strand of firmer fibers within a skeletal muscle that may contain a hypersensitive spot. Within the proposed integrated hypothesis, taut bands are modeled as localized fiber contractures, though underlying biology and palpation reliability remain debated.Diagnosis",
+        "TendinopathyA condition affecting tendons, characterized by pain, swelling, and impaired function. Trigger points in muscles can produce chronic tension on their tendons, contributing to tendinopathy. Conversely, chronic tendon pain can cause secondary trigger points in the associated muscle as a protective response.Diagnosis",
+        "TENS (Transcutaneous Electrical Nerve Stimulation)A non-invasive pain relief modality that delivers low-voltage electrical currents through electrodes placed on the skin. TENS works primarily through the gate control theory, where the electrical stimulation activates large-diameter sensory fibers that inhibit pain transmission at the spinal cord level.Treatment",
+        "Therapeutic exerciseStructured physical activities prescribed to restore function, reduce pain, and prevent recurrence. After trigger point deactivation, therapeutic exercises including stretching, strengthening, and motor control training are an important part of addressing the underlying dysfunction and reducing the likelihood of trigger point reactivation.TreatmentExercise Guide",
+        "ThermotherapyThe therapeutic application of heat to tissues using hot packs, warm baths, infrared lamps, or heated wraps. Heat increases blood flow, reduces muscle tone, improves tissue extensibility, and can help prepare trigger-point-affected muscles for stretching and manual treatment.TreatmentSelf-Care Toolkit",
+        "Trigger pointA hyperirritable spot within a taut band of skeletal muscle that is painful on compression, produces referred pain, and causes motor dysfunction. Trigger points are the defining feature of myofascial pain syndrome and can be active (spontaneously painful) or latent (painful only with palpation). They are a common contributor to regional musculoskeletal pain.DiagnosisWhat Are Trigger Points?",
+        "Trigger point injectionA clinical procedure in which a needle is guided into a focal tender muscle band to inject local anesthetic or saline as a short-term symptom-modulating adjunct. Evidence is mixed on whether eliciting a local twitch response improves clinical outcomes.TreatmentTreatment Options"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "U",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ultrasound therapyA treatment modality using high-frequency sound waves to generate deep tissue heating and mechanical vibration. Therapeutic ultrasound can increase blood flow, reduce muscle spasm, enhance collagen extensibility, and is sometimes used as an adjunct to manual trigger point treatment.Treatment",
+        "Upper crossed syndromeA historical description by Vladimir Janda for tight upper trapezius/pectoral muscles paired with lower deep-neck-flexor and scapular endurance. Because similar postures are common in pain-free adults, clinicians prioritize load tolerance and endurance over posture labels alone.DiagnosisErgonomics & Load"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "V",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Vagus nerveThe longest cranial nerve, running from the brainstem through the neck, chest, and abdomen. The vagus nerve is the primary pathway of the parasympathetic (rest-and-digest) nervous system. Vagal tone influences pain modulation, inflammation, and stress response, and can be enhanced through diaphragmatic breathing and other relaxation techniques.Anatomy",
+        "Vapocoolant sprayA rapidly evaporating spray (ethyl chloride or fluoromethane) applied to the skin to produce a brief cooling sensation. Vapocoolant sprays are used in the spray-and-stretch technique for trigger point treatment, where the cold stimulus provides a counterirritant effect that allows greater passive muscle stretch.Treatment",
+        "Viscerosomatic reflexA reflex in which dysfunction or disease in an internal organ (viscera) causes referred pain, muscle tension, or trigger points in the musculoskeletal system (soma). For example, cardiac disease can produce trigger points in the pectoralis major and left arm muscles, mimicking primary myofascial pain.Pain Science",
+        "ViscoelasticityThe property of biological tissues that exhibit both viscous (fluid-like) and elastic (spring-like) behavior under mechanical loading. Fascia and muscle are viscoelastic, meaning their response to loading depends on the rate and duration of force application, which is why slow sustained stretching is more effective for myofascial release than rapid loading.Anatomy"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "W",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Wind-up phenomenonA progressive increase in the perceived intensity of repeated identical painful stimuli, caused by temporal summation of nociceptive signals at the spinal cord level. Wind-up is an early manifestation of central sensitization and explains why repetitive activities that mildly irritate a trigger point can produce escalating pain over time.Pain Science",
+        "Work hardeningA structured, goal-oriented rehabilitation program that uses real or simulated work tasks to restore physical function and prepare individuals for return to work. Work hardening programs for myofascial pain progressively increase physical demands while addressing trigger point management, ergonomics, and body mechanics.Treatment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Continue Learning",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Understanding Trigger PointsA detailed guide to what trigger points are, how they form, and why they cause pain.",
+        "Self-Care ToolkitFoam rolling, massage balls, heat and cold therapy, and self-treatment techniques.",
+        "Dry Needling GuideEvidence, techniques, and what to expect during dry needling treatment.",
+        "Connected ConditionsHow trigger points connect with fibromyalgia, central sensitization, and more."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/glossary/"
+}

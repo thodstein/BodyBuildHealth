@@ -1,0 +1,673 @@
+{
+  "id": "references",
+  "slug": "references",
+  "title": "Books and papers behind this site",
+  "category": "Start Here",
+  "summary": "Key references behind myofascialpain.com: foundational trigger-point textbooks, selected clinical studies and systematic reviews on myofascial pain.",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-old-books-desktop-720-8019a00a1cc3.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Books and papers behind this site",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "The classic books on myofascial pain, where to start reading, and the list of sources behind this site."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "By Dr. Marcus Yu Bin Pai, MD, PhD"
+    },
+    {
+      "kind": "p",
+      "text": "CRM-SP 158.074 · RQE 65.523 / 65.524 / 655.241 · ORCID 0000-0001-8821-7711Updated Dec 24, 2026"
+    },
+    {
+      "kind": "p",
+      "text": "Landmark BooksThe 3D bodyReading PathAcknowledgmentsFull Index"
+    },
+    {
+      "kind": "h",
+      "text": "Landmark books on myofascial pain, exercise, and manual therapy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "From Travell and Simons’s maps to NIH biochemistry and scientific critique, and from testing a muscle by hand to exercise, manual techniques, and pain education."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/giants-hero-library.jpg",
+      "alt": "Picture of four foundational myofascial pain textbooks — Travell, Simons & Simons (3rd ed. and Vol. 1 2nd ed.), Mense & Gerwin (Muscle Pain: Diagnosis and Treatment), and Dommerholt & Fernández-de-las-Peñas (Trigger Point Dry Needling, 2nd ed.) — standing upright on Roman travertine stone."
+    },
+    {
+      "kind": "p",
+      "text": "Travell & Simons, Mense & Gerwin, Dommerholt & Fernández-de-las-Peñas"
+    },
+    {
+      "kind": "p",
+      "text": "1938–2019"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/book-travell-simons.jpg",
+      "alt": "The three volumes of Travell and Simons’ Trigger Point Manual standing on travertine stone: volume 1, volume 2 and the 3rd edition."
+    },
+    {
+      "kind": "h",
+      "text": "Travell and Simons’ manual",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Muscle by muscle, it shows where the pain goes, how to examine with the fingers, and what makes the problem come back. Its words are still in use: taut band, trigger point, referred pain."
+    },
+    {
+      "kind": "p",
+      "text": "Open the 3D atlasThe history in one review (Shah, 2015)"
+    },
+    {
+      "kind": "p",
+      "text": "1938Referred pains from muscleJ. H. Kellgren, British Medical Journal1983–92Myofascial Pain and Dysfunction: The Trigger Point ManualJanet G. Travell, David G. Simons2019Myofascial Pain and Dysfunction: The Trigger Point Manual, 3rd ed.Joseph M. Donnelly, César Fernández-de-las-Peñas, Michelle Finnegan, Jennifer L. Freeman"
+    },
+    {
+      "kind": "p",
+      "text": "2005–2010"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/book-gerwin-shah.jpg",
+      "alt": "Three books standing on travertine stone: Clinical Mastery in the Treatment of Myofascial Pain, Muscle Pain: Diagnosis and Treatment, and Myofascial Trigger Points."
+    },
+    {
+      "kind": "h",
+      "text": "Muscle pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How muscle hurts, from the laboratory to the consulting room: what happens in the fiber and in the nerve, how to examine, and how to treat."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnosis (Gerwin, 2014)The chemistry of the muscle (Shah, 2008)"
+    },
+    {
+      "kind": "p",
+      "text": "2005Clinical Mastery in the Treatment of Myofascial PainLucy Whyte Ferguson, Robert D. Gerwin2010Muscle Pain: Diagnosis and TreatmentSiegfried Mense, Robert D. Gerwin2010Myofascial Trigger Points: Pathophysiology and Evidence-Informed Diagnosis and ManagementJan Dommerholt, Peter Huijbregts"
+    },
+    {
+      "kind": "p",
+      "text": "1994–2018"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/book-hong-needling.jpg",
+      "alt": "The first and second editions of Trigger Point Dry Needling on travertine stone, beside a ceramic tray with two needles."
+    },
+    {
+      "kind": "h",
+      "text": "Dry needling",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The technique of the needle, the anatomy that helps prevent accidents, and what the studies show about the results."
+    },
+    {
+      "kind": "p",
+      "text": "Treatment (Hong, 2006)International consensus on diagnosis (2018)Needling and pain science (2019)"
+    },
+    {
+      "kind": "p",
+      "text": "1994Lidocaine injection versus dry needling to myofascial trigger pointChang-Zern Hong, American Journal of Physical Medicine & Rehabilitation2013Trigger Point Dry Needling: An Evidence and Clinical-Based ApproachJan Dommerholt, César Fernández-de-las-Peñas2018Trigger Point Dry Needling, 2nd ed.Jan Dommerholt, César Fernández-de-las-Peñas"
+    },
+    {
+      "kind": "p",
+      "text": "1996–2005"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/book-mense-gunn-baldry.jpg",
+      "alt": "Three books standing on travertine stone: Muscle Pain by Mense, Simons and Russell, The Gunn Approach to the Treatment of Chronic Pain, and Acupuncture, Trigger Points and Musculoskeletal Pain by Baldry."
+    },
+    {
+      "kind": "h",
+      "text": "Mense, Gunn and Baldry",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Three ways of linking the muscle to the nervous system: Mense’s physiology, Gunn’s nerve root, and Baldry’s superficial needling."
+    },
+    {
+      "kind": "p",
+      "text": "Controversies in myofascial painA critical evaluation (Quintner, 2015)"
+    },
+    {
+      "kind": "p",
+      "text": "1996The Gunn Approach to the Treatment of Chronic Pain, 2nd ed.C. Chan Gunn2001Muscle Pain: Understanding Its Nature, Diagnosis, and TreatmentSiegfried Mense, David G. Simons, I. Jon Russell2005Acupuncture, Trigger Points and Musculoskeletal Pain, 3rd ed.Peter E. Baldry"
+    },
+    {
+      "kind": "p",
+      "text": "1949–2022"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/book-therapeutic-exercise.jpg",
+      "alt": "Three books standing on travertine stone: Therapeutic Exercise by Kisner and Colby, Kendall’s Muscles: Testing and Function, and Assessment and Treatment of Muscle Imbalance: The Janda Approach."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How to test a muscle, choose an exercise, and progress the load. Kendall gave clinicians a shared way to test muscles by hand, Janda a way to read muscle imbalance, and Kisner and Colby a step-by-step text on prescribing exercise."
+    },
+    {
+      "kind": "p",
+      "text": "Exercise libraryExercise guide"
+    },
+    {
+      "kind": "p",
+      "text": "1949Muscles: Testing and FunctionHenry O. Kendall, Florence P. Kendall2010Assessment and Treatment of Muscle Imbalance: The Janda ApproachPhil Page, Clare C. Frank, Robert Lardner2022Therapeutic Exercise: Foundations and TechniquesCarolyn Kisner, Lynn Allen Colby, John Borstad"
+    },
+    {
+      "kind": "p",
+      "text": "1964–2023"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/book-manual-therapy.jpg",
+      "alt": "Three books standing on travertine stone: Maitland’s Vertebral Manipulation, Manipulative Therapy by Karel Lewit, and Chaitow’s Muscle Energy Techniques."
+    },
+    {
+      "kind": "h",
+      "text": "Manual therapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The hands as examination and as treatment. Maitland described how to grade the mobilization of a joint; Lewit and Chaitow, how a gentle contraction can help a tense muscle let go. On this site, manual therapy is short-term help that goes with active exercise."
+    },
+    {
+      "kind": "p",
+      "text": "Manual therapy guide"
+    },
+    {
+      "kind": "p",
+      "text": "1964Vertebral ManipulationGeoffrey D. Maitland2010Manipulative Therapy: Musculoskeletal MedicineKarel Lewit2023Chaitow’s Muscle Energy TechniquesSasha Chaitow, Sandy Fritz"
+    },
+    {
+      "kind": "p",
+      "text": "1984–2015"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/book-pain-rehabilitation.jpg",
+      "alt": "Three books standing on travertine stone: Wall and Melzack’s Textbook of Pain, Explain Pain by Butler and Moseley, and Grieve’s Modern Musculoskeletal Physiotherapy."
+    },
+    {
+      "kind": "h",
+      "text": "Pain and rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "What pain is, and how to explain it. Wall and Melzack brought the science of pain into one volume, Butler and Moseley put it into words and drawings patients can use, and the textbook named after Grieve carries it into physiotherapy."
+    },
+    {
+      "kind": "p",
+      "text": "Understanding painCentral sensitization"
+    },
+    {
+      "kind": "p",
+      "text": "1984Textbook of PainPatrick D. Wall, Ronald Melzack2003Explain PainDavid S. Butler, G. Lorimer Moseley2015Grieve’s Modern Musculoskeletal PhysiotherapyGwendolen Jull, Ann Moore, Deborah Falla, Jeremy Lewis"
+    },
+    {
+      "kind": "p",
+      "text": "BodyParts3D"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/body-front-all-640-10bf48b1.avif",
+      "alt": ""
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/body-back-all-640-4eecc5c7.avif",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Everything in this picture comes from BodyParts3D: the bones and, in blue, the muscles."
+    },
+    {
+      "kind": "h",
+      "text": "The 3D body is their gift",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "In all sincerity: without BodyParts3D there would be no 3D atlas on this site. The people who modeled the human body spent years on it and left everything open, for anyone who wanted to use it. We started from what they made."
+    },
+    {
+      "kind": "p",
+      "text": "In Japan, Kousaku Okubo’s team at the Database Center for Life Science built the body of an adult man piece by piece, gave each piece a name and put it all on the internet, free of charge, for the whole world. All 530 pieces of our atlas are theirs: the bones, the muscles and the skin you turn on the screen."
+    },
+    {
+      "kind": "p",
+      "text": "Our part came afterwards. We simplified the pieces so that the atlas opens quickly in the browser, and changed the colors. Some muscles come from an earlier edition of the model, and we fitted them to the body of the newer one. Then we marked the trigger points and the areas of pain. The muscle plates also grew out of this model."
+    },
+    {
+      "kind": "p",
+      "text": "The license is open: anyone may copy, adapt and share the pieces, as long as they say whose work it is. That is why the name BodyParts3D stands beside our figures."
+    },
+    {
+      "kind": "p",
+      "text": "To the whole team at the Database Center for Life Science: thank you. If this atlas has helped you, visit BodyParts3D too."
+    },
+    {
+      "kind": "p",
+      "text": "Kousaku Okubo, Nobutaka Mitsuhashi, Kaori Fujieda, Takuro Tamura, Shoko Kawamoto, Toshihisa Takagi"
+    },
+    {
+      "kind": "p",
+      "text": "BodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "p",
+      "text": "Visit BodyParts3D"
+    },
+    {
+      "kind": "h",
+      "text": "A reading path for clinicians and curious readers",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Six reading goals, with links to the summaries in our 547-study library and to the original papers."
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Foundations",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start here to understand examination criteria, referred-pain mapping, and how the field evolved."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Myofascial Trigger Points Then and Now: A Historical and Scientific PerspectiveA good first review, connecting clinical history, microdialysis, ultrasound elastography and competing models.Shah JP, Thaker N, Heimur J, Aredo JV, Sikdar S, Gerber L, 2015. PM&R · DOI: 10.1016/j.pmrj.2015.01.024",
+        "Diagnosis of Myofascial Pain SyndromePractical bedside examination standards, differential diagnosis, and clinical pitfalls.Gerwin RD, 2014. Phys Med Rehabil Clin N Am · DOI: 10.1016/j.pmr.2014.01.011",
+        "International Consensus on Diagnostic Criteria and Clinical Considerations of Myofascial Trigger Points: A Delphi Study60 international experts across 12 countries defining minimum diagnostic criteria (taut band, hypersensitive spot, referred pain).Fernández-de-las-Peñas C, Dommerholt J, 2018. Pain Medicine · DOI: 10.1093/pm/pnx207"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Neurobiology & Imaging",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Objective biochemical, electromyographic, and sonographic investigations of muscle pain."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Uncovering the biochemical milieu of myofascial trigger points using in vivo microdialysisIn vivo sampling showing lower pH and elevated nociceptive mediators near active trigger points compared with remote muscle.Shah JP, Gilliams EA, 2008. J Bodyw Mov Ther · DOI: 10.1016/j.jbmt.2008.06.006",
+        "Myofascial trigger points: spontaneous electrical activity and its consequences for pain induction and propagationSynthesizes endplate noise (SEA) electrophysiology and central sensitization pathways.Ge HY, Fernández-de-las-Peñas C, Yue SW, 2011. Chinese Medicine · DOI: 10.1186/1749-8546-6-13",
+        "Objective Sonographic Measures for Characterizing Myofascial Trigger Points Associated With Cervical PainVibration elastography and Doppler flow findings exploring mechanical stiffness in active muscle regions.Ballyns JJ, Shah JP, Hammond J, Gebreab T, Gerber LH, Sikdar S, 2011. J Ultrasound Med · DOI: 10.7863/jum.2011.30.10.1331"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Needling & Multimodal Rehab",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Positioning targeted procedures alongside active exercise, load management, and pain education."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Treatment of Myofascial Pain SyndromeClinical rationale for addressing perpetuating factors first and integrating needling with stretching and conditioning.Hong CZ, 2006. Curr Pain Headache Rep · DOI: 10.1007/s11916-006-0058-3",
+        "Trigger point dry needling for the treatment of myofascial pain syndrome: current perspectives within a pain neuroscience paradigmFrames dry needling as a short-term symptom-modulating adjunct inside active multimodal rehabilitation.Fernández-de-las-Peñas C, Nijs J, 2019. J Pain Res · DOI: 10.2147/JPR.S154728",
+        "Dry needling — peripheral and central considerationsReviews peripheral mechanical effects alongside segmental and descending central pain modulation.Dommerholt J, 2011. J Man Manip Ther · DOI: 10.1179/106698111X13129729552065"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Critical Appraisal",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Critical and methodological reading that keeps practice close to the evidence."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "A critical evaluation of the trigger point phenomenonArgues that clinical muscle tenderness is real while questioning circularity and external validity of classic trigger-point histology.Quintner JL, Bove GM, Cohen ML, 2015. Rheumatology (Oxford) · DOI: 10.1093/rheumatology/keu471",
+        "Criteria Used for the Diagnosis of Myofascial Trigger Points in Clinical Trials on Physical TherapyDemonstrates diagnostic heterogeneity across clinical trials and why transparent clinical criteria matter.Li L, Stoop R, Clijsen R, Hohenauer E, Fernández-de-las-Peñas C, Huang Q, Barbero M, 2020. Clin J Pain · DOI: 10.1097/AJP.0000000000000875",
+        "Controversies in Myofascial PainContrary views and the studies on each side, with their sources.MyofascialPain.com Editorial Synthesis, 2026. Page on this site"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercise & Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Where the trials and the guidelines stand on active care for the back and neck."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Exercise therapy for chronic low back painA Cochrane review that included 249 trials. With moderate certainty, exercise eased chronic low back pain more than no treatment, usual care, or placebo; the gain in function was small.Hayden JA, Ellis J, Ogilvie R, Malmivaara A, van Tulder MW, 2021. Cochrane Database Syst Rev · DOI: 10.1002/14651858.CD009790.pub2",
+        "Interventions for the Management of Acute and Chronic Low Back Pain: Revision 2021Recommendations on physical-therapy care for acute and chronic low back pain. The full text is free to read.George SZ, Fritz JM, Silfies SP, Schneider MJ, et al., 2021. J Orthop Sports Phys Ther · DOI: 10.2519/jospt.2021.0304",
+        "Neck Pain: Revision 2017Recommendations for examining and treating neck pain in physical therapy.Blanpied PR, Gross AR, Elliott JM, Devaney LL, et al., 2017. J Orthop Sports Phys Ther · DOI: 10.2519/jospt.2017.0302"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Free Guidelines & Definitions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "International texts anyone can open, useful to patients and clinicians alike."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "WHO guideline for non-surgical management of chronic primary low back pain in adults in primary and community care settingsWhat to offer, and what not to offer as routine, for chronic low back pain in primary care. Structured exercise and education are among the options it suggests.World Health Organization, 2023. Geneva: WHO",
+        "World Health Organization 2020 guidelines on physical activity and sedentary behaviourHow much activity is advised for adults, older people, pregnancy, and chronic conditions.Bull FC, Al-Ansari SS, Biddle S, Borodulin K, et al., 2020. Br J Sports Med · DOI: 10.1136/bjsports-2020-102955",
+        "The revised International Association for the Study of Pain definition of pain: concepts, challenges, and compromisesThe current definition of pain and the notes that go with it. One of them: a person’s report of pain should be respected.Raja SN, Carr DB, Cohen M, Finnerup NB, et al., 2020. Pain · DOI: 10.1097/j.pain.0000000000001939"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "547 Peer-Reviewed Studies Indexed in the Research Library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse structured clinical summaries of randomized trials, sham-controlled comparisons, and systematic reviews — including null and negative findings."
+    },
+    {
+      "kind": "p",
+      "text": "Open Research Library"
+    },
+    {
+      "kind": "h",
+      "text": "Acknowledgments",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The professors who trained me in pain medicine, rehabilitation, and acupuncture at HC-FMUSP and CEIMEC, and the books they wrote."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/mentors-fmusp-tribute.jpg",
+      "alt": "Sunlit São Paulo academic reading table displaying Dr. Hong Jin Pai’s Acupuntura: de terapia alternativa a especialidade médica (CEIMEC), Teixeira, Lin Tchia Yeng & Kaziyama’s Dor: Síndrome Dolorosa Miofascial e Dor Músculo-esquelética (Roca), and Dor: Princípios e Prática (Artmed) beside an open clinical notebook."
+    },
+    {
+      "kind": "p",
+      "text": "Hong Jin Pai (CEIMEC) · Teixeira, Lin Tchia Yeng & Kaziyama (Roca) · Dor: Princípios e Prática (Artmed)"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Prof. Dr. Daniel Ciampi de AndradeCentro de Dor da Neurologia, HC-FMUSP",
+        "Dra. Helena Hideko Seguchi KaziyamaCentro de Dor, HC-FMUSP",
+        "Prof. Dr. Hong Jin PaiIOT-HC-FMUSP, CEIMEC",
+        "Dr. João Carlos Pereira GomesCentro de Dor, HC-FMUSP",
+        "Profa. Dra. Lin Tchia YengCentro de Dor da Neurologia, HC-FMUSP",
+        "Prof. Dr. Manoel Jacobsen TeixeiraNeurologia, HC-FMUSP",
+        "Profa. Dra. Marta ImamuraFisiatria e Reabilitação, FMUSP",
+        "Dra. Satiko Tomikawa ImamuraReabilitação, HC-FMUSP",
+        "Prof. Dr. Wu Tu HsingCentro de Acupuntura, IOT-HC-FMUSP"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "My thanks also to the colleagues, residents, and staff at HC-FMUSP, IOT-HC-FMUSP, and CEIMEC, and to my patients."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin Pai, MD, PhD (CRM-SP 158.074 · ORCID 0000-0001-8821-7711) — Physical Medicine & Rehabilitation, Pain Medicine, and Medical Acupuncture physician trained at HC-FMUSP, São Paulo. Clinical Director at Clínica Dr. Hong Jin Pai and collaborating physician at the Pain Center, HC-FMUSP."
+    },
+    {
+      "kind": "p",
+      "text": "Full editorial policy & clinical team"
+    },
+    {
+      "kind": "h",
+      "text": "Sources",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "21 of 21 indexed sources"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "No. ↑",
+        "Authors",
+        "Year",
+        "Title",
+        "Note",
+        "Type"
+      ],
+      "rows": [
+        [
+          "1",
+          "Simons DG, Travell JG, Simons LS.",
+          "1999",
+          "Myofascial Pain and Dysfunction: The Trigger Point Manual. Volume 1 — Upper Half of Body, 2nd Edition.Williams & Wilkins",
+          "The foundational reference for myofascial trigger point science",
+          "Foundational Textbooks"
+        ],
+        [
+          "2",
+          "Travell JG, Simons DG.",
+          "1992",
+          "Myofascial Pain and Dysfunction: The Trigger Point Manual. Volume 2 — Lower Extremities.Williams & Wilkins",
+          "—",
+          "Foundational Textbooks"
+        ],
+        [
+          "3",
+          "Simons DG, Travell JG, Simons LS.",
+          "—",
+          "Travell & Simons' Myofascial Pain and Dysfunction: The Trigger Point Manual.3rd edition concepts incorporated throughout the site.",
+          "—",
+          "Foundational Textbooks"
+        ],
+        [
+          "4",
+          "Barbero M, Merletti R, Rainoldi A.",
+          "2012",
+          "Atlas of Muscle Innervation Zones.Springer",
+          "—",
+          "Foundational Textbooks"
+        ],
+        [
+          "5",
+          "Shah JP, Thaker N, Heimur J, et al.",
+          "2015",
+          "Myofascial Trigger Points Then and Now: A Historical and Scientific Perspective.PM&R",
+          "Key finding: Comprehensive review of biochemical milieu",
+          "Key Clinical Studies"
+        ],
+        [
+          "6",
+          "Shah JP, Phillips TM, Danoff JV, Gerber LH.",
+          "2005",
+          "An in vivo microanalytical technique for measuring the local biochemical milieu of human skeletal muscle.J Appl Physiol",
+          "Key finding: First direct measurement of trigger point biochemistry",
+          "Key Clinical Studies"
+        ],
+        [
+          "7",
+          "Gerwin RD.",
+          "2014",
+          "Diagnosis of myofascial pain syndrome.Phys Med Rehabil Clin N Am",
+          "Key finding: Diagnostic criteria and clinical examination",
+          "Key Clinical Studies"
+        ],
+        [
+          "8",
+          "Hong CZ.",
+          "1994",
+          "Lidocaine injection versus dry needling to myofascial trigger point.Am J Phys Med Rehabil",
+          "Key finding: Landmark comparison study",
+          "Key Clinical Studies"
+        ],
+        [
+          "9",
+          "Lewit K.",
+          "1979",
+          "The needle effect in the relief of myofascial pain.Pain",
+          "Key finding: Demonstrated mechanical needling effect independent of substance",
+          "Key Clinical Studies"
+        ],
+        [
+          "10",
+          "Simons DG.",
+          "2004",
+          "Review of enigmatic MTrPs as a common cause of enigmatic musculoskeletal pain and dysfunction.J Electromyogr Kinesiol",
+          "Key finding: Integrated hypothesis",
+          "Key Clinical Studies"
+        ],
+        [
+          "11",
+          "Ge HY, Fernandez-de-las-Penas C, Yue SW.",
+          "2011",
+          "Myofascial trigger points: spontaneous electrical activity and its consequences for pain induction and propagation.Chin Med",
+          "—",
+          "Key Clinical Studies"
+        ],
+        [
+          "12",
+          "Cagnie B, Dewitte V, Barbe T, et al.",
+          "2013",
+          "Physiologic effects of dry needling.Curr Pain Headache Rep",
+          "—",
+          "Key Clinical Studies"
+        ],
+        [
+          "13",
+          "Fernandez-de-las-Penas C, Dommerholt J.",
+          "2018",
+          "International Consensus on Diagnostic Criteria and Clinical Considerations of Myofascial Trigger Points: A Delphi Study.Pain Medicine",
+          "—",
+          "Key Clinical Studies"
+        ],
+        [
+          "14",
+          "Tough EA, White AR, Cummings TM, et al.",
+          "2009",
+          "Acupuncture and dry needling in the management of myofascial trigger point pain: a systematic review and meta-analysis of randomised controlled trials.Eur J Pain",
+          "—",
+          "Systematic Reviews & Meta-Analyses"
+        ],
+        [
+          "15",
+          "Liu L, Huang QM, Liu QG, et al.",
+          "2018",
+          "Evidence for Dry Needling in the Management of Myofascial Trigger Points Associated With Low Back Pain: A Systematic Review and Meta-Analysis.Arch Phys Med Rehabil",
+          "—",
+          "Systematic Reviews & Meta-Analyses"
+        ],
+        [
+          "16",
+          "Younger J, Noor N, McCue R, Mackey S.",
+          "2013",
+          "Low-dose naltrexone for the treatment of fibromyalgia.Arthritis Rheum",
+          "Focus: Landmark LDN trial",
+          "Special Topics"
+        ],
+        [
+          "17",
+          "Arendt-Nielsen L, et al.",
+          "2015",
+          "Central sensitization in humans: assessment and pharmacology.Handb Exp Pharmacol",
+          "—",
+          "Special Topics"
+        ],
+        [
+          "18",
+          "Langevin HM.",
+          "2006",
+          "Connective tissue: a body-wide signaling network?Med Hypotheses",
+          "Focus: Fascial science",
+          "Special Topics"
+        ],
+        [
+          "19",
+          "Stecco A, Gesi M, Stecco C, Stern R.",
+          "2013",
+          "Fascial components of the myofascial pain syndrome.Curr Pain Headache Rep",
+          "—",
+          "Special Topics"
+        ],
+        [
+          "20",
+          "Fernandez-de-las-Penas C, Nijs J.",
+          "2019",
+          "Trigger point dry needling for the treatment of myofascial pain syndrome: current perspectives within a pain neuroscience paradigm.J Pain Res",
+          "—",
+          "Special Topics"
+        ],
+        [
+          "21",
+          "Dommerholt J.",
+          "2011",
+          "Dry needling — peripheral and central considerations.J Manual Manip Ther",
+          "—",
+          "Special Topics"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "We aim to ground our clinical guidance in peer-reviewed research, landmark textbooks, and systematic reviews from the myofascial pain literature where available.",
+        "The Trigger Point Manual by Travell and Simons remains a foundational clinical reference, supplemented by modern research on biochemistry, central sensitization, and treatment efficacy.",
+        "We continuously update our content as new evidence emerges from ongoing research in myofascial pain science, dry needling, and pain neuroscience.",
+        "This resource is designed for education; for diagnosis and treatment decisions — especially new, worsening, or red-flag symptoms — see a qualified healthcare provider."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/references/"
+}

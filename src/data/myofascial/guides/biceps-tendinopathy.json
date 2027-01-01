@@ -1,0 +1,544 @@
+{
+  "id": "biceps-tendinopathy",
+  "slug": "biceps-tendinopathy",
+  "title": "Biceps Tendinopathy & Anterior Shoulder Myofascial Pain — Differential Diagnosis",
+  "summary": "Differentiating long head biceps tendon pathology from coracobrachialis, pectoralis minor, and infraspinatus trigger points in anterior shoulder pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Anterior Shoulder Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Biceps tendinopathy encompasses a spectrum of pathology affecting the long head of the biceps tendon (LHBT), ranging from acute inflammatory tenosynovitis to chronic, degenerative tendinosis and partial tearing. The LHBT originates at the supraglenoid tubercle and superior labrum, traveling down the intertubercular groove of the humerus. Because of its anatomical course, it is subjected to significant mechanical friction and shear forces, particularly in overhead athletes and individuals with physically demanding occupations. Current epidemiological data suggest that isolated LHBT tendinopathy is relatively rare; it is most frequently observed as a secondary condition accompanying rotator cuff disease or superior labral anterior-posterior (SLAP) lesions. Differentiating primary tendon pathology from other sources of anterior shoulder pain is a common clinical challenge."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical picture is frequently complicated by the presence of Myofascial Pain Syndrome (MPS). Muscles such as the pectoralis minor and coracobrachialis can develop trigger points that not only refer pain to the anterior shoulder but also mechanically alter glenohumeral kinematics. For instance, a shortened pectoralis minor promotes anterior scapular tilt, which can decrease the subacromial space and increase compressive loads on the LHBT during elevation. Furthermore, satellite trigger points within the biceps muscle belly itself can generate pain that mimics distal tendon pathology. Perhaps most deceptively, the infraspinatus muscle—located on the posterior scapula—classically refers a deep, aching pain directly to the anterior shoulder joint, leading many clinicians to misdiagnose posterior myofascial pain as anterior structural pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating anterior shoulder pain requires looking beyond the bicipital groove; the true source of pain often lies in the posterior cuff or altered scapular mechanics."
+    },
+    {
+      "kind": "p",
+      "text": "A meticulous clinical approach is required to differentiate true LHBT tendinopathy from myofascial pain and other intra-articular pathologies. Palpation must be precise; tenderness strictly localized to the intertubercular groove suggests tendon or sheath involvement, whereas tenderness over the coracoid process or muscle bellies points toward a myofascial or tendinous origin of the short head of the biceps or coracobrachialis. Provocative maneuvers like Speed's and Yergason's tests are routinely utilized, though systematic reviews note their limited specificity when used in isolation. Consequently, diagnostic musculoskeletal ultrasound has become an invaluable tool in the clinical setting. Ultrasound allows for real-time, dynamic assessment of tendon integrity, fluid in the tendon sheath, and subluxation, effectively distinguishing structural tendon disease from purely myofascial or referred pain syndromes."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Always palpate the infraspinatus when a patient presents with anterior shoulder pain. If sustained pressure on a posterior trigger point reproduces the patient's familiar anterior pain, a significant myofascial component is present, and treating the biceps tendon alone will likely yield poor results."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DBiceps BrachiiBiceps Brachii 3 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedCoracobrachialisCoracobrachialis 3 trigger points mappedPectoralis MinorPectoralis Minor 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While most anterior shoulder pain is mechanical or myofascial in nature, certain signs and symptoms warrant prompt medical investigation to rule out severe structural damage or systemic disease."
+    },
+    {
+      "kind": "p",
+      "text": "Popeye DeformityUrgent Severity: 4 of 5A sudden, visible bulge in the lower arm accompanied by a sharp pop and bruising, indicating an acute rupture of the long head of the biceps tendon."
+    },
+    {
+      "kind": "p",
+      "text": "Severe Weakness in External RotationUrgent Severity: 4 of 5Profound inability to externally rotate the shoulder against gravity, which may suggest a massive rotator cuff tear rather than isolated biceps pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Night Pain with Unexplained Weight LossInvestigate Severity: 3 of 5Constant, unrelenting pain that worsens at night and does not change with positioning, raising suspicion for neoplastic processes."
+    },
+    {
+      "kind": "p",
+      "text": "Traumatic InstabilityUrgent Severity: 4 of 5A history of a distinct traumatic event followed by a sensation of the shoulder slipping out of joint, suggesting labral tearing or capsular disruption."
+    },
+    {
+      "kind": "p",
+      "text": "Erythema and Joint EffusionEmergency Severity: 5 of 5Redness, significant swelling, and warmth over the anterior shoulder accompanied by fever, indicating possible septic arthritis."
+    },
+    {
+      "kind": "p",
+      "text": "Concomitant PathologyA substantial proportion of patients with LHBT tendinopathy have coexisting rotator cuff pathology or significant scapular dyskinesis; isolated long-head biceps tendinopathy is uncommon."
+    },
+    {
+      "kind": "h",
+      "text": "Biceps Tendinopathy vs Myofascial Mimic",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "LHBT Tendinopathy",
+        "Myofascial Pain"
+      ],
+      "rows": [
+        [
+          "Pain behavior",
+          "Load-dependent. Provoked by overhead reaching, lifting, and resisted supination. Often worse at the end of activity rather than during warm-up.",
+          "Often more constant and posture-related; aggravated by sustained shortened positions and reproducible by sustained pressure on posterior cuff trigger points."
+        ],
+        [
+          "Pain location",
+          "Sharply localized to the bicipital groove on the anterior humerus; tenderness reproduced by precise palpation just lateral to the coracoid.",
+          "Diffuse anterior shoulder pain that may project from the infraspinatus posteriorly, the coracobrachialis medially, or the pectoralis minor."
+        ],
+        [
+          "Palpation finding",
+          "Exquisite, well-localized tenderness within the intertubercular groove. Positive Speed's and Yergason's tests reproduce groove pain.",
+          "Palpable taut bands in infraspinatus or subscapularis whose pressure reproduces the patient's familiar anterior shoulder pain — groove itself often non-tender."
+        ],
+        [
+          "First-line treatment",
+          "Progressive tendon loading (heavy slow resistance, eccentrics) combined with rotator cuff and scapular control work.",
+          "Trigger point release, dry needling, and soft-tissue mobilization of infraspinatus, subscapularis, and pectoralis minor."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The anterior shoulder is a complex intersection of tendons, ligaments, and myofascial structures. Understanding the spatial relationships between the LHBT, the coracoid process attachments, and the rotator cuff is essential for accurate diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Biceps Brachii",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/biceps-brachii.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Superficial anterior shoulder, bicipital groove, and anterior arm down to the elbow crease."
+    },
+    {
+      "kind": "p",
+      "text": "The long head of the biceps tendon (LHBT) courses through the intertubercular groove and attaches to the superior glenoid labrum. Pathology here ranges from acute tenosynovitis to chronic tendinosis and partial tearing. Myofascial trigger points in the muscle belly can refer pain superficially over the anterior shoulder and down into the antecubital space, closely mimicking primary tendon pain."
+    },
+    {
+      "kind": "h",
+      "text": "Infraspinatus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/infraspinatus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep, aching pain in the anterior shoulder joint, occasionally extending down the anterolateral arm."
+    },
+    {
+      "kind": "p",
+      "text": "Although located on the posterior aspect of the scapula, the infraspinatus is a primary source of referred pain to the anterior shoulder. Clinical experience suggests that many patients presenting with anterior shoulder pain have a significant myofascial component originating from this external rotator. Differentiating infraspinatus referral from true LHBT pathology is a critical step in the physical examination."
+    },
+    {
+      "kind": "h",
+      "text": "Coracobrachialis",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/coracobrachialis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anterior deltoid region, triceps area, and posterior forearm."
+    },
+    {
+      "kind": "p",
+      "text": "Originating from the coracoid process, this muscle is frequently overlooked in anterior shoulder pain presentations. Trigger points here can develop secondary to altered shoulder kinematics or prolonged shortened positions. Pain from the coracobrachialis is often described as a sharp ache in the anterior deltoid region, which can be mistaken for short head biceps or LHBT pain."
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis Minor",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pectoralis-minor.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anterior chest wall, anterior shoulder, and ulnar distribution of the arm."
+    },
+    {
+      "kind": "p",
+      "text": "The pectoralis minor attaches to the coracoid process and plays a significant role in scapular positioning. Shortening or myofascial trigger points in this muscle contribute to anterior scapular tilt, which can decrease the subacromial space and increase mechanical load on the LHBT during overhead movements. Addressing pectoralis minor tension is often necessary for comprehensive management of anterior shoulder pain."
+    },
+    {
+      "kind": "h",
+      "text": "Subscapularis",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/subscapularis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Posterior shoulder, with significant spillover to the anterior shoulder and palmar aspect of the wrist."
+    },
+    {
+      "kind": "p",
+      "text": "As the primary anterior stabilizer of the glenohumeral joint, the subscapularis intimately interacts with the LHBT, particularly at the lesser tuberosity and transverse humeral ligament. Trigger points in the subscapularis can restrict external rotation, altering glenohumeral arthrokinematics and potentially exacerbating bicipital groove friction."
+    },
+    {
+      "kind": "h",
+      "text": "Anterior Deltoid",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/deltoid.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Local anterior shoulder pain with limited distal radiation."
+    },
+    {
+      "kind": "p",
+      "text": "The anterior deltoid overlies the bicipital groove and anterior rotator cuff. While it can develop primary trigger points, pain in this region is frequently secondary to underlying joint, tendon, or referred myofascial pathology. Direct palpation must carefully distinguish between deltoid muscle belly tenderness and deeper LHBT or capsular pain."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/arm-studies-chalk.avif",
+      "alt": "Three red chalk studies of the upper arm stand above two drawings of a hand with its tendons."
+    },
+    {
+      "kind": "p",
+      "text": "Three red chalk studies of the upper arm stand above two drawings of a hand with its tendons. The rounded shape on the front of the arm is the biceps.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Differentiating Anterior Shoulder Pain",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "LHBT TendinopathyPain localized to the bicipital groove, exacerbated by overhead activities, lifting, and resisted supination. Often associated with a secondary impingement.",
+        "Myofascial ReferralDeep, aching pain in the anterior shoulder that is reproduced by palpating the infraspinatus posteriorly or the coracobrachialis medially. Joint mechanics may be normal.",
+        "SLAP LesionDeep joint pain, often accompanied by mechanical symptoms such as clicking, catching, or popping during overhead movements. May present with a positive O'Brien's test.",
+        "Rotator Cuff TearWeakness in elevation or external rotation, night pain, and positive impingement signs. The LHBT is often secondarily inflamed due to loss of humeral head depression."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points frequently project pain to the anterior shoulder, creating a clinical presentation that closely mimics bicipital tendinopathy or anterior capsular injury."
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "InfraspinatusRefers a deep, poorly localized ache to the anterior aspect of the glenohumeral joint. This is frequently mistaken for bicipital tendinitis or anterior capsular pathology.",
+        "Biceps Brachii (Muscle Belly)Trigger points in the mid-belly refer pain upward to the superficial anterior shoulder and downward to the antecubital fossa, mimicking both proximal and distal tendon pathology.",
+        "CoracobrachialisProjects pain primarily to the anterior deltoid region and down the posterior aspect of the arm, occasionally reaching the dorsal hand.",
+        "SubscapularisWhile primarily referring to the posterior shoulder, severe trigger points can refer a band of pain around the axilla to the anterior shoulder, complicating the clinical picture."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical evaluation of anterior shoulder pain relies on a combination of provocative orthopedic testing and precise palpation to isolate the pain generator."
+    },
+    {
+      "kind": "h",
+      "text": "Speed's Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient flexes the shoulder to 90 degrees with the elbow extended and forearm supinated. The clinician applies downward resistance while the patient attempts to maintain the position.Positive SignPain localized to the bicipital groove suggests LHBT pathology or superior labral (SLAP) involvement, though it has limited specificity."
+    },
+    {
+      "kind": "h",
+      "text": "Yergason's Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient's elbow is flexed to 90 degrees with the forearm pronated. The clinician resists as the patient actively supinates the forearm and externally rotates the shoulder.Positive SignPain in the bicipital groove or a sensation of the tendon subluxating suggests LHBT tendinopathy or transverse humeral ligament instability."
+    },
+    {
+      "kind": "h",
+      "text": "Infraspinatus Trigger Point Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe clinician palpates the infraspinatus fossa on the posterior scapula, applying sustained pressure to taut bands within the muscle belly.Positive SignReproduction of the patient's familiar anterior shoulder pain strongly suggests a myofascial referral source rather than primary anterior structural pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Coracoid Process Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueDirect, localized palpation over the coracoid process and slightly inferiorly into the muscle bellies of the short head of the biceps and coracobrachialis.Positive SignExquisite tenderness here may indicate pectoralis minor tightness, coracobrachialis trigger points, or short head biceps pathology, distinct from the LHBT."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Orthopedic tests for the biceps tendon have moderate sensitivity but low specificity. They are most useful when combined with a thorough myofascial examination and, when necessary, advanced imaging."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Management",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Management of anterior shoulder pain requires a multimodal approach. Current guidelines generally recommend prioritizing progressive tissue loading and correcting biomechanical deficits before considering interventional procedures."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Activity modification to reduce repetitive overhead loading",
+        "Isometric biceps and rotator cuff exercises for pain modulation",
+        "Gentle stretching of the pectoralis minor to improve scapular tilt",
+        "Heat therapy for myofascial tension; cold therapy for acute tendon flare-ups",
+        "Ergonomic adjustments to desk and computer setups to prevent protracted shoulders"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of infraspinatus and subscapularis trigger points",
+        "Myofascial release of the pectoralis minor and coracobrachialis",
+        "Glenohumeral joint mobilizations to restore normal arthrokinematics",
+        "Friction massage over the bicipital groove (if tolerated and not acutely inflamed)",
+        "Instrument-assisted soft tissue mobilization (IASTM) for periscapular fascia"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Diagnostic musculoskeletal ultrasound to assess tendon integrity",
+        "Ultrasound-guided corticosteroid injection into the LHBT sheath (with caution regarding tendon rupture risk)",
+        "Trigger point injections for refractory infraspinatus or coracobrachialis pain",
+        "Orthobiologics (e.g., PRP) for chronic tendinosis, though evidence remains mixed",
+        "Surgical consultation for tenodesis or tenotomy in cases of high-grade partial tears or failed conservative management"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Progressive heavy slow resistance (HSR) training for the biceps tendon",
+        "Scapular dyskinesis correction focusing on lower trapezius and serratus anterior",
+        "Rotator cuff strengthening to improve humeral head depression",
+        "Eccentric loading protocols tailored to patient tolerance",
+        "Proprioceptive and kinetic chain integration for overhead athletes"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/blacksmith-1833.avif",
+      "alt": "In a dark workshop, a blacksmith with rolled-up sleeves holds a bright piece of metal with tongs."
+    },
+    {
+      "kind": "p",
+      "text": "In a dark workshop, a blacksmith with rolled-up sleeves holds a bright piece of metal with tongs. Gripping and lifting are work for the biceps.Eugène Delacroix, 1833. Cleveland Museum of Art"
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolModify activities to avoid repetitive overhead reaching and heavy lifting.Perform daily isometric holds for the biceps and rotator cuff to modulate pain.Apply heat to the posterior shoulder (infraspinatus) and chest (pec minor) to reduce myofascial tension.Use a massage ball gently on the posterior shoulder blade to address referred pain.Focus on posture correction, specifically avoiding prolonged forward-head and rounded-shoulder positions.Gradually reintroduce load to the biceps tendon using slow, controlled eccentric exercises as pain allows."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Anterior shoulder pain is frequently referred from myofascial trigger points in the posterior rotator cuff, particularly the infraspinatus.",
+        "Long head biceps tendinopathy rarely exists in isolation; it is most commonly secondary to rotator cuff pathology or scapular dyskinesis.",
+        "Trigger points in the coracobrachialis and pectoralis minor can alter shoulder mechanics, increasing mechanical load on the biceps tendon.",
+        "Clinical tests like Speed's and Yergason's are helpful but lack high specificity; they must be correlated with palpation and functional assessment.",
+        "Diagnostic ultrasound is a highly sensitive, cost-effective modality for differentiating true tendon structural changes from purely myofascial pain sources.",
+        "Conservative management emphasizing progressive tendon loading and periscapular control is generally recommended as the first-line approach."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Biceps Tendinopathy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises reload the long head of the biceps tendon through controlled eccentric flexion and slow supination work, while prone extension and wall stretching address the shoulder positioning that compresses the tendon in its groove. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/eccentric-shoulder-flexion-lowering-6eb2d643679f.jpg",
+      "alt": "Eccentric shoulder flexion lowering"
+    },
+    {
+      "kind": "h",
+      "text": "Eccentric shoulder flexion lowering",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/prone-shoulder-extension-4f6d2c474c71.jpg",
+      "alt": "Prone shoulder extension"
+    },
+    {
+      "kind": "h",
+      "text": "Prone shoulder extension",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/resistance-band-supination-6433c57a41cc.jpg",
+      "alt": "Resistance band supination"
+    },
+    {
+      "kind": "h",
+      "text": "Resistance band supination",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/resisted-elbow-flexion-99c63ef07c1e.jpg",
+      "alt": "Resisted elbow flexion"
+    },
+    {
+      "kind": "h",
+      "text": "Resisted elbow flexion",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/wall-biceps-stretch-6f6c96bdefea.jpg",
+      "alt": "Wall biceps stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Wall biceps stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoPendulum swings View steps & dosage",
+        "Play demoEccentric shoulder flexion lowering View steps & dosage",
+        "Play demoProne shoulder extension View steps & dosage",
+        "Play demoWall biceps stretch View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2024Dry needling as an adjunct treatment to multimodal rehabilitation protocol following rotator cuff repair surgery: a preliminary, randomized sham-controlled trialRandomized trial · Chiropractic & Manual Therapies",
+        "2020Meta-Analysis on the Effect of Physical Therapy Methods on Myofascial Pain Syndrome: The Cases of Domestic ResearchMeta-analysis · The Journal of Korean Physical Therapy",
+        "2025Effectiveness of Myofascial Release Compared to Manual Lymphatic Drainage in Reducing Post-Treatment Shoulder Pain and Stiffness Among Patients Who Underwent Breast Cancer Surgery and Adjuvant Radiotherapy: Randomised controlled trialRandomized trial · Sultan Qaboos University Medical Journal",
+        "2018Dry Needling on the Infraspinatus Latent and Active Myofascial Trigger Points in Older Adults With Nonspecific Shoulder Pain: A Randomized Clinical TrialRandomized trial · Journal of Geriatric Physical Therapy"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/biceps-tendinopathy/"
+}

@@ -1,0 +1,589 @@
+{
+  "id": "hypermobility",
+  "slug": "hypermobility",
+  "title": "Hypermobility & Myofascial Pain Syndrome",
+  "summary": "Understanding the complex relationship between joint hypermobility and chronic myofascial pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Hypermobility?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hypermobility-rom.jpg",
+      "alt": "Joint Hypermobility Range of Motion"
+    },
+    {
+      "kind": "p",
+      "text": "Joint Hypermobility Range of Motion"
+    },
+    {
+      "kind": "p",
+      "text": "Joint hypermobility means your joints move beyond the normal range of motion. While often considered a party trick or a marker of flexibility, hypermobility is actually a spectrum of connective tissue variation that can have significant clinical consequences — especially for myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "Hypermobile joints place extra demand on muscles for stability — when those muscles develop trigger points, a cycle of pain and instability can follow."
+    },
+    {
+      "kind": "p",
+      "text": "The hypermobility spectrum encompasses three main categories:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Generalised Joint Hypermobility (GJH): Increased range of motion across multiple joints without significant symptoms. Present in 10–20% of the general population and often considered benign, though it can be a risk factor for developing pain later.",
+        "Hypermobility Spectrum Disorder (HSD): Hypermobility with associated musculoskeletal symptoms (pain, instability, subluxations) that do not meet the criteria for hypermobile Ehlers-Danlos syndrome. This is the most common symptomatic presentation.",
+        "Hypermobile Ehlers-Danlos Syndrome (hEDS): The most common form of EDS, characterised by generalised hypermobility plus systemic features of connective tissue fragility. Requires meeting specific diagnostic criteria (see Clinical Details below)."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Key insight: Most hypermobile people do not know they are hypermobile. Because their range of motion has always been “normal” to them, they have no frame of reference. It is often only identified when a clinician specifically tests for it."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSerratus AnteriorSerratus Anterior 1 trigger point mappedGluteus MediusGluteus Medius 4 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedTrapeziusTrapezius 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "When to See a Specialist",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While most hypermobile individuals can be managed effectively with modified exercise and lifestyle strategies, certain signs suggest an underlying connective tissue disorder that requires specialist evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Emergency: call 911 or your local emergency number, or go to the emergency departmentEmergency Severity: 5 of 5Sudden, severe pain in the chest, belly, back or head, especially with known or suspected vascular Ehlers-DanlosA joint out of place with a numb, pale, cold or weak limbFainting during effort or with chest pain"
+    },
+    {
+      "kind": "p",
+      "text": "Book an appointment if you have any of these signsCaution Severity: 3 of 5Skin that is unusually stretchy, fragile, bruises very easily, or heals with wide papyraceous scarsUnexplained vascular events (spontaneous arterial dissection, aneurysm, or rupture)Organ prolapse (uterine, bladder, or rectal)Family history of sudden death, aortic root dilation, or connective tissue disorderChronic joint dislocations or subluxations (not just hypermobility)Dental crowding, high palate, or translucent skinSevere fatigue, dysautonomia (POTS), or mast cell activation syndrome"
+    },
+    {
+      "kind": "h",
+      "text": "Who to See",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "RheumatologistFor joint hypermobility evaluation, connective tissue disorder screening, and ongoing management.",
+        "GeneticistFor suspected hereditary connective tissue disorders, EDS subtype confirmation, and genetic counselling.",
+        "Specialised PhysiotherapistFor hypermobility-specific rehabilitation, stabilisation programmes, and modified exercise prescription."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Important:A proper diagnosis should be established before beginning any treatment programme. Different types of connective tissue disorders have different management considerations, and some require precautions that go beyond standard hypermobility care."
+    },
+    {
+      "kind": "p",
+      "text": "Exercise Cautions for Hypermobile PatientsAt the start, avoid the end of the range, locked positions and high impact. Train in the middle of the movement, with short, well-controlled sets. As your control improves, add weight and range little by little, ideally with a physiotherapist. Jumps come last, once your landing is steady [1, 2]."
+    },
+    {
+      "kind": "p",
+      "text": "VariesPain risk in hypermobilityA meaningful proportion of hypermobile patients develop chronic musculoskeletal pain over time. Reported rates vary widely between studies, and compensatory muscle guarding is one of several proposed contributors."
+    },
+    {
+      "kind": "h",
+      "text": "Beighton Score Self-Check",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The Beighton score is a 9-point screening tool for generalised joint hypermobility. Check each manoeuvre you can perform. Go slowly and stop where the movement ends on its own. Skip any joint that has recently come out of place, has been operated on or is hurting."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Left little finger extends past 90° Left",
+        "Right little finger extends past 90° Right",
+        "Left thumb touches forearm Left",
+        "Right thumb touches forearm Right",
+        "Left elbow hyperextends (>10°) Left",
+        "Right elbow hyperextends (>10°) Right",
+        "Left knee hyperextends (>10°) Left",
+        "Right knee hyperextends (>10°) Right",
+        "Palms flat on floor with knees straight Both"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "How old are you?"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Before puberty",
+        "From puberty to age 50",
+        "Over 50"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Your Score: 0/9Choose your age to see the result."
+    },
+    {
+      "kind": "p",
+      "text": "Before pubertyCut-off: 6 out of 9"
+    },
+    {
+      "kind": "p",
+      "text": "From puberty to age 50Cut-off: 5 out of 9"
+    },
+    {
+      "kind": "p",
+      "text": "Over 50Cut-off: 4 out of 9"
+    },
+    {
+      "kind": "p",
+      "text": "This is a screening tool, not a diagnosis. The cut-off changes with age [3], and a low score does not rule out hypermobility in the past or in other joints. A formal diagnosis needs a clinical assessment."
+    },
+    {
+      "kind": "h",
+      "text": "Five questions that complete the test",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Can you, or could you ever, put your palms on the floor without bending your knees?",
+        "Can you, or could you ever, touch your forearm with your thumb?",
+        "As a child, did you twist into odd positions to amuse your friends, or do the splits?",
+        "As a child or teenager, did your shoulder or kneecap come out of place more than once?",
+        "Do you think of yourself as double-jointed?"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Two or more yes answers suggest generalised hypermobility [4, 5]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/contortionist.avif",
+      "alt": "Joseph Clark, a London “posture master” of the late 17th century, with one foot raised to his shoulder."
+    },
+    {
+      "kind": "p",
+      "text": "Joseph Clark, a London “posture master” of the late 17th century, with one foot raised to his shoulder. He made a living by showing how far his joints could go.Thornton. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "The Hypermobility–Trigger Point Connection",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "One proposed explanation for the link between hypermobility and trigger points is mechanical. When ligaments are too lax to stabilise a joint well, muscles take on more of the stabilising role. The chain runs like this:"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Ligament laxity→ inadequate passive joint stabilisation",
+        "Muscle compensation→ stabiliser muscles work overtime to protect the joint",
+        "Chronic overload→ sustained contraction without adequate rest and recovery",
+        "Trigger point formation→ proposed local metabolic stress and sensitization, taut bands, and referred pain",
+        "Pain and guarding→ further muscle tension, more trigger points, and a self-perpetuating cycle"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Stabiliser Muscles Most Affected",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Rotator CuffSupraspinatus, infraspinatus, teres minor, subscapularisStabilise the glenohumeral joint during all shoulder movements. When ligaments are lax, these muscles work overtime to keep the humeral head centred in the glenoid.",
+        "Scapular StabilisersSerratus anterior, middle and lower trapezius, rhomboidsControl scapular position and movement. Hypermobile individuals often have scapular winging and dyskinesis due to chronic overload of these muscles.",
+        "Deep Cervical FlexorsLongus colli, longus capitisStabilise the cervical spine during head and neck movement. Weakness here is strongly associated with chronic neck pain and headaches in hypermobile patients.",
+        "Hip StabilisersGluteus medius, deep hip rotators, iliopsoasControl femoral head position in the acetabulum and stabilise the pelvis during gait. Lax hip ligaments force these muscles into chronic compensatory activation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Why Standard Treatments May Not Work",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Many patients with hypermobility-related myofascial pain have been through multiple rounds of treatment without lasting improvement. One likely reason is that standard protocols are often designed for patients with normal or restricted range of motion — not for those who are already too flexible."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Aggressive StretchingA common mistake. Stretching feels temporarily good because it provides sensory input to the nervous system, but it pushes already-lax joints further toward instability. Over time this can aggravate the underlying problem and add to the muscle overload linked to trigger points.",
+        "Standard Physical TherapyConventional rehabilitation programmes often include passive mobilisation, end-range stretching, and exercises that push joints into full extension. For hypermobile patients, this overstretches already lax joints and can make pain worse rather than better.",
+        "Dry Needling Without ModificationDry needling can be effective for hypermobile patients, but it needs to be modified. Gentler technique, lighter stimulation, and shorter treatment sessions are important. The priority stays on the underlying instability, not just the trigger points."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Key principle: Treatment works on the underlying joint instability, not just the trigger points. Without better stability, trigger points often come back, however well they were treated."
+    },
+    {
+      "kind": "p",
+      "text": "Joint Protection StrategiesPrioritize isometric and eccentric strengthening over passive stretching.Use supportive footwear and avoid walking barefoot on hard surfaces.Take micro-breaks every 30 minutes during sustained postures to reset joint loading.Warm up thoroughly before exercise — hypermobile tissues are more injury-prone when cold.Avoid locking joints into full extension during daily activities and exercise."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Considerations",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "What Works",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Isometric StrengtheningMuscle contractions without joint movement. Builds strength and endurance in stabiliser muscles without stressing lax ligaments or moving through hypermobile ranges.",
+        "Proprioception TrainingBalance boards, wobble cushions, single-leg stance, and eyes-closed exercises. Retrains the nervous system to detect and correct joint position, compensating for reduced ligament feedback.",
+        "Low-Load Motor Control ExercisesGentle, precise movements that retrain deep stabiliser activation patterns. Focus on quality over quantity and correct muscle firing sequences rather than heavy loads.",
+        "Taping for StabilityRigid or kinesiology taping provides external proprioceptive input and mild mechanical support. Particularly useful during exercise to prevent joints from moving into hypermobile ranges."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to Avoid",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Aggressive StretchingHypermobile joints are already too flexible. Stretching pushes them further toward instability and can worsen the compensation cycle linked to trigger points.",
+        "End-Range Passive MobilisationPassively forcing joints to their end range (common in manual therapy) is counterproductive in hypermobile patients. It increases laxity rather than reducing pain.",
+        "High-Rep Exercises to FatigueEnd the set when your technique changes or the joint gives way. At the start, shorter sets work better. Later, with good technique, hard effort is part of getting stronger [1]."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Modified Trigger Point Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gentler pressure:Use lighter compression and avoid deep sustained pressure. Hypermobile tissue is more reactive and can flare easily.",
+        "Shorter holds:Keep ischaemic compression holds short, 15–30 seconds, and skip longer ones. Multiple shorter sessions are better tolerated.",
+        "Stability before mobility:Pair trigger point treatment with stabilisation exercises. Releasing trigger points without improving stability often leads to early recurrence."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care for Hypermobile Patients",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Exercise Modifications",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Prefer closed-chain exercises (feet on ground) over open-chain (limbs moving freely)",
+        "Work in mid-range of motion — never lock out or hyperextend joints",
+        "Use controlled, slower tempos to maintain muscle tension throughout the movement",
+        "Stop exercises well before fatigue to maintain stabiliser muscle function",
+        "Avoid yoga poses that push into end-range flexibility (focus on strength-based yoga instead)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Proprioception Training",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Single-leg stance: start near a wall, progress to eyes closed (30 seconds each side)",
+        "Balance board or wobble cushion work: 5–10 minutes daily",
+        "Tandem walking (heel-to-toe) on a line: 20 steps forward and back",
+        "Ball tosses while standing on one leg to challenge dynamic balance",
+        "Gradual progression: stable surface → unstable surface → eyes closed"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Joint Protection Strategies",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Avoid locking knees and elbows when standing — maintain a soft bend",
+        "Use ergonomic supports (wrist rests, lumbar supports) to reduce passive joint stress",
+        "Pace activities — alternate between tasks to avoid sustained loading of any joint",
+        "Carry loads close to the body and distribute weight evenly (backpack over handbag)",
+        "Sleep with supportive pillows to maintain neutral joint positions overnight"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to Use Bracing/Taping",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "During exercise or activities that previously caused joint pain or subluxation",
+        "For joints that feel unstable or “giving way” during daily activities",
+        "As a proprioceptive reminder rather than a permanent crutch — reduce use as strength improves",
+        "Ring splints for finger hypermobility (especially during fine motor tasks)",
+        "Ankle braces during sports or uneven terrain walking"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Details",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical reference for healthcare professionals and informed patients"
+    },
+    {
+      "kind": "h",
+      "text": "hEDS Diagnostic Criteria (2017 International Classification)",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Criterion 1: Generalised joint hypermobility (Beighton score ≥6 in children before puberty, ≥5 from puberty to age 50, ≥4 in those over 50) [3]",
+        "Criterion 2 (must meet 2 of 3): Feature A — ≥5 systemic manifestations of a generalised connective tissue disorder (e.g., unusually soft skin, mild skin hyperextensibility, unexplained striae, piezogenic papules, dental crowding, arachnodactyly, mitral valve prolapse, aortic root dilation); Feature B — positive family history (first-degree relative meeting hEDS criteria); Feature C — at least one of these: musculoskeletal pain in two or more limbs, daily, for at least 3 months; chronic widespread pain for 3 months or more; recurrent joint dislocations or frank joint instability, without trauma [3]",
+        "Criterion 3: All of the following prerequisites must be met — absence of unusual skin fragility (suggests other EDS types), exclusion of other heritable or acquired connective tissue disorders, exclusion of alternative diagnoses that may include joint hypermobility (e.g., autoimmune conditions). In people with an acquired connective tissue disease, such as lupus or rheumatoid arthritis, the diagnosis needs Features A and B; Feature C does not count [3]",
+        "In December 2026, an international group of specialists published a new proposal for classifying the Ehlers-Danlos syndromes. It leaves out the hypermobile type and the hypermobility spectrum, because the molecular basis of the two is not yet clear. How to classify them, and how they relate to each other, is still under review [6]. Two articles that came with the proposal drew strong criticism from readers and have been taken offline for now, until a further review is done [7, 8, 9]. This page follows the 2017 criteria."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "HSD Classification — Subtypes",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Generalised HSD (G-HSD): Generalised joint hypermobility (GJH) with one or more secondary musculoskeletal manifestations, but does not meet hEDS criteria",
+        "Peripheral HSD (P-HSD): Hypermobility limited to hands and/or feet, with secondary musculoskeletal manifestations",
+        "Historical HSD (H-HSD): Self-reported historical generalised joint hypermobility (no longer meets Beighton criteria, often due to age-related stiffening), with secondary musculoskeletal manifestations",
+        "Localised HSD (L-HSD): Hypermobility limited to single joints or body regions, with secondary musculoskeletal manifestations in the same region"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Brighton Criteria (Historical Reference)",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Major criteria: Beighton score ≥4/9 (currently or historically); arthralgia for >3 months in ≥4 joints",
+        "Minor criteria: Beighton score 1–3/9; arthralgia in 1–3 joints or back pain or spondylosis/spondylolisthesis; dislocation or subluxation in >1 joint or in 1 joint on >1 occasion; ≥3 soft tissue lesions (epicondylitis, tenosynovitis, bursitis); marfanoid habitus; abnormal skin (striae, hyperextensibility, thin skin, papyraceous scarring); eye signs (drooping eyelids, myopia, antimongoloid slant); varicose veins, hernia, or uterine/rectal prolapse",
+        "Diagnosis: Requires 2 major criteria, OR 1 major + 2 minor, OR 4 minor criteria, OR 2 minor criteria if there is an unequivocally affected first-degree relative",
+        "Note: The Brighton criteria have been largely superseded by the 2017 hEDS criteria for diagnosing hEDS, but remain useful for identifying the broader hypermobility spectrum"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Management Protocols — Staged Approach",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Stage 1 — Education and Baseline Assessment: Comprehensive joint assessment, Beighton scoring, identification of symptomatic joints, baseline strength and proprioception testing. Patient education about hypermobility, pacing strategies, and joint protection.",
+        "Stage 2 — Stability Before Mobility: Isometric strengthening of stabiliser muscles, proprioceptive retraining, motor control exercises. Address any trigger points with modified gentle techniques. Avoid stretching and end-range work.",
+        "Stage 3 — Progressive Loading: Gradual introduction of isotonic strengthening through controlled ranges. Closed-chain exercises preferred. Progressive proprioceptive challenges. Modified aerobic conditioning (swimming, cycling over running).",
+        "Stage 4 — Functional Integration and Maintenance: Sport-specific or activity-specific training. Ongoing self-management programme. Periodic reassessment and adjustment. Long-term exercise maintenance to prevent deconditioning."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hypermobility Is CommonA notable share of the population has some degree of joint hypermobility. Most people are unaware they are hypermobile, and it is frequently missed in clinical assessments.",
+        "Muscles Compensate for Lax LigamentsWhen ligaments are too loose to stabilise joints, muscles may take on more of that work. This extra load is one proposed route to trigger points and myofascial pain.",
+        "Standard Treatments May BackfireStretching, aggressive manual therapy, and end-range mobilisation can aggravate symptoms in hypermobile joints. Treatment usually puts stability before flexibility.",
+        "Stability First, Then StrengthThe treatment priority is isometric strengthening, proprioceptive retraining, and motor control. Build a stable foundation before adding load or complexity.",
+        "Modified Trigger Point TherapyDry needling and manual therapy should be gentler, with shorter holds and lighter pressure, and paired with work on the underlying instability.",
+        "Know When to Seek Specialist CareSkin fragility, vascular events, organ prolapse, or family history of connective tissue disorders warrant referral to a rheumatologist or geneticist for proper evaluation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Continue Learning",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Prolotherapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Regenerative injection therapy that strengthens lax ligaments — particularly relevant for hypermobile patients."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "h",
+      "text": "Strategic Clinical Insights",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Advanced clinical reasoning for complex myofascial cases, including hypermobility considerations."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Guided self-assessment tools to help identify your trigger points and contributing factors."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "h",
+      "text": "Connected Conditions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How Myofascial Pain Syndrome connects with fibromyalgia, migraine, TMJ, and other conditions that overlap with hypermobility."
+    },
+    {
+      "kind": "p",
+      "text": "Read more"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses0 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies2 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "BMC Musculoskeletal Disorders (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoIsometric hamstring holds View steps & dosage",
+        "Play demoIsometric hip adduction View steps & dosage",
+        "Play demoIsometric side-lying hip abduction View steps & dosage",
+        "Play demoMid-range isometric calf holds View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Contextual and placebo effects of suboccipital myofascial release: evaluating its influence on pain threshold, cervical range of motion, and proprioceptionRandomized trial · BMC Musculoskeletal Disorders",
+        "2026Multidimensional Analysis of the Clinical Spectrum and Symptom Burden of Unexplained Myofascial PainClinical study · Archives of Physical Medicine and Rehabilitation",
+        "2026Reframing myofascial pain syndrome: pathological disorder or adaptive protective response?Review · Therapeutic Advances in Musculoskeletal Disease",
+        "2015Trigger Point Dry Needling and Proprioceptive Exercises for the Management of Chronic Ankle Instability: A Randomized Clinical TrialRandomized trial · Evidence-Based Complementary and Alternative Medicine"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Liaghat B et al. Short-term effectiveness of high-load compared with low-load strengthening exercise on self-reported function in patients with hypermobile shoulders: a randomised controlled trial. Br J Sports Med. 2022.",
+        "2Pacey V et al. Exercise in children with joint hypermobility syndrome and knee pain: a randomised controlled trial comparing exercise into hypermobile versus neutral knee extension. Pediatr Rheumatol Online J. 2013.",
+        "3Malfait F et al. The 2017 international classification of the Ehlers-Danlos syndromes. Am J Med Genet C Semin Med Genet. 2017.",
+        "4Hakim AJ, Grahame R. A simple questionnaire to detect hypermobility: an adjunct to the assessment of patients with diffuse musculoskeletal pain. Int J Clin Pract. 2003.",
+        "5Glans M et al. Self-rated joint hypermobility: the five-part questionnaire evaluated in a Swedish non-clinical adult population. BMC Musculoskelet Disord. 2020.",
+        "6Malfait F et al. A Dyadic Classification Framework for the Ehlers-Danlos Syndromes. Am J Med Genet C Semin Med Genet. 2026.",
+        "7Kazkaz H et al. Rethinking Hypermobile Ehlers-Danlos Syndrome and Hypermobility Spectrum Disorders: Collaborative Efforts of the International Consortium to Progress Understanding, Diagnosis, and Care. Am J Med Genet C Semin Med Genet. 2026.",
+        "8Mendoza-Londono R et al. The Road to 2026 Steering Committee: Review of the Ehlers-Danlos Syndromes and Hypermobility Spectrum Disorders, and Rationale for Classification and Nomenclature Recommendations. Am J Med Genet C Semin Med Genet. 2026.",
+        "9Iacobucci G. Ehlers-Danlos syndromes: What you need to know about classification changes amid patient backlash and U turn. BMJ. 2026."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/hypermobility/"
+}

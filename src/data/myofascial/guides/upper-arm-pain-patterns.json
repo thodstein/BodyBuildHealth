@@ -1,0 +1,485 @@
+{
+  "id": "upper-arm-pain-patterns",
+  "slug": "upper-arm-pain-patterns",
+  "title": "Upper Arm Pain",
+  "summary": "Which muscles send pain between the shoulder and the elbow, how to tell them apart and what helps.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Why It Hurts There",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain between the shoulder and the elbow can start higher up. The shoulder's rotator cuff can send an ache down the outer arm [1], and a nerve in the neck can carry pain into the arm [2]. Muscles of the arm, shoulder, neck and upper back can do the same [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points are tender spots in tight bands of muscle, and their pain can show up somewhere else. One on the back of the shoulder blade, for example, can be felt at the front of the arm [3]. The idea is used in the clinic and still debated [4]."
+    },
+    {
+      "kind": "p",
+      "text": "Start with the place that hurts, under Where You Feel It. The checks and the muscle pages then help narrow it down."
+    },
+    {
+      "kind": "p",
+      "text": "Look upstream: When rubbing the sore part of the arm changes little, try the back and the top of the shoulder blade for a tender spot that brings back the same pain. The neck can feed arm pain too, but pressing there is best left to a trained therapist [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Warning Signs",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "When to get checked These signs can point to something other than a sore muscle."
+    },
+    {
+      "kind": "p",
+      "text": "Possible Heart PainEmergency Severity: 5 of 5Sudden arm pain with chest pressure, shortness of breath, sweating or nausea is an emergency: call an ambulance. Arm pain that comes on with effort such as climbing stairs, even when the arm is not working, and goes with rest needs urgent medical evaluation [5][6]."
+    },
+    {
+      "kind": "p",
+      "text": "Cold, Swollen or Discolored ArmEmergency Severity: 5 of 5An arm that suddenly turns cold or pale may have lost its blood supply and needs emergency care [7][8]. New swelling with red, blue or darker skin can be a clot in a vein: get medical care the same day, and call an ambulance if you also have chest pain or shortness of breath [9]."
+    },
+    {
+      "kind": "p",
+      "text": "Arm Trouble With Unsteady Walking or Bladder TroubleEmergency Severity: 5 of 5Arm pain, numbness or weakness together with clumsy hands, unsteady walking or new bladder or bowel trouble can mean pressure on the spinal cord and needs emergency care [2]."
+    },
+    {
+      "kind": "p",
+      "text": "Injury or Growing WeaknessUrgent Severity: 4 of 5After a fall, blow or heavy lift, a new bulge or changed shape, a pop or marked bruising needs urgent medical evaluation [5][8][10]. So does an arm you can no longer raise, or weakness or numbness that keeps growing, even without an injury [2][8]."
+    },
+    {
+      "kind": "p",
+      "text": "Fever, Weight Loss or Unrelenting PainUrgent Severity: 4 of 5A hot, swollen arm or joint, or arm pain with a fever, needs urgent medical evaluation [5][8]. Weight loss you cannot explain, night sweats, or severe pain that does not let up day or night needs a medical appointment soon [2]."
+    },
+    {
+      "kind": "p",
+      "text": "Often more than oneIn 72 people with long-standing pain in one shoulder and no injury, the median was six muscles with active trigger points, the infraspinatus most often [11]."
+    },
+    {
+      "kind": "h",
+      "text": "Muscles That Send Pain Here",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Each muscle below is described as the trigger point manual maps it [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DDeltoidDeltoid 3 trigger points mappedTriceps BrachiiTriceps Brachii 6 trigger points mappedBiceps BrachiiBiceps Brachii 3 trigger points mappedScalenesScalenes 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "DeltoidThe cap of muscle over the shoulder, with front, middle and back parts that raise the arm. Holding a power tool at shoulder height, hours of work with raised arms, a direct blow or grabbing a rail to stop a fall can overload it.The pain stays near the muscle and rarely passes the elbow. The front part can reach the front and outer side of the upper arm, and the back part sometimes reaches the back of the arm.",
+        "Triceps BrachiiThe muscle on the back of the arm that straightens the elbow. Repeated hard pushing, crutches, push-ups, tennis and long drives with the elbows unsupported load it.A vague ache up the back of the arm to the back of the shoulder. Depending on the part involved, it can settle at the outer or inner elbow or run to the ring and little fingers.",
+        "Biceps BrachiiIt bends the elbow and turns the palm up. Lifting with the palm up, hoisting something at arm's length, shoveling snow and long sessions with a screwdriver work it hard.An ache near the surface along the front of the arm up to the front of the shoulder, sometimes also at the elbow crease. It tends to rise when the arm goes above shoulder height.",
+        "ScalenesMuscles at the side of the neck that bend the head sideways and help with breathing. A bad cough, a heavy backpack, bulky loads and a phone held against the shoulder strain them.Pain down both the front and the back of the upper arm. It may miss the elbow and show up again along the thumb side of the forearm and in the thumb and index finger.",
+        "SupraspinatusA rotator cuff muscle above the ridge of the shoulder blade that helps start and hold the lift of the arm. Carrying a suitcase with the arm hanging, a dog that pulls on the leash and lifting with a straight arm load it.A deep ache on the outer side of the shoulder that can travel down the arm and focus at the outer elbow. It is sharpest as the arm begins to lift.",
+        "InfraspinatusA rotator cuff muscle on the back of the shoulder blade that turns the arm outward. Reaching into the back seat, catching yourself on a railing and heavy overhead training can set it off.Pain deep in the front of the shoulder, felt inside the joint, running down the front and outer side of the arm, sometimes to the thumb side of the hand. It can persist at rest and disturb sleep.",
+        "Teres MajorIt runs from the lower corner of the shoulder blade to the upper arm and helps pull the arm down and back. Rowing, throwing, tennis and long drives that work the steering wheel load it.Pain at the back of the shoulder and down the back of the arm, sometimes the forearm. It is mostly felt on movement, often as a sharp catch when reaching up to a shelf.",
+        "CoracobrachialisA small muscle high on the inner side of the arm, near the armpit, that helps bring the arm forward and in. Push-ups, climbing, throwing and lowering heavy things from a height can overload it.Mainly the front of the shoulder, then the back of the upper arm, the back of the forearm and hand to the middle finger, often sparing the elbow and wrist. Reaching behind the back can hurt.",
+        "Serratus Posterior SuperiorA thin, deep muscle of the upper back, partly covered by the shoulder blade, which presses on it. Lying on that side, long computer work and repeated forward reaching irritate it.A constant, deep ache beneath the top of the shoulder blade that also hits the back of the shoulder and arm, often down to the point of the elbow. It can reach the little finger."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ironing.avif",
+      "alt": "A woman irons clothes."
+    },
+    {
+      "kind": "p",
+      "text": "A woman irons clothes. The same arm movement, repeated for hours, loads the shoulder and the upper arm.Edgar Degas, 1873. The Met"
+    },
+    {
+      "kind": "h",
+      "text": "Where You Feel It",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Point to where it hurts most."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Front of the upper armBiceps, Infraspinatus, Deltoid, Scalenes, BrachialisA surface ache that lets you lie on that side and reach behind your waist fits the biceps. Pain that feels deep in the shoulder joint, with trouble reaching a back pocket, points to the infraspinatus. Pain down the front and the back together that misses the elbow and shows up again in the thumb suggests the scalenes [3].",
+        "Outer side of the armSupraspinatus, Infraspinatus, DeltoidAn ache that bites as you start to raise the arm sideways suggests the supraspinatus. Middle deltoid pain mostly stays at the shoulder. Pain that also gathers at the outer elbow fits the supraspinatus better than the infraspinatus.",
+        "Back of the armTriceps, Teres Major, Serratus Posterior Superior, Scalenes, Coracobrachialis, Deltoid, Subscapularis, Teres MinorPain with forceful straightening of the elbow fits the triceps, and a catch on reaching up fits the teres major. A steady ache that also sits under the shoulder blade fits the serratus posterior superior. The subscapularis is an occasional source when lifting and turning the arm out have become hard. Pain on reaching behind the back fits the coracobrachialis. The teres minor gives one small, deep sore spot high at the back, near the shoulder.",
+        "Inner side of the armLatissimus Dorsi, Pectoralis Major, Pectoralis Minor, Serratus Anterior, TricepsAn ache around the lower tip of the shoulder blade along with the arm pain suggests the latissimus dorsi. The chest muscles and the serratus anterior at the side of the ribs can also send pain here. Triceps pain gathers at the inner elbow, which may be too tender to rest on a table [3].",
+        "Past the elbow, toward the handScalenes, Infraspinatus, Triceps, Serratus Posterior Superior, Coracobrachialis, Brachialis, Latissimus DorsiThumb and index finger point to the scalenes, the thumb side of the hand to the infraspinatus, the base of the thumb to the brachialis, ring and little fingers to the triceps, serratus posterior superior or latissimus, and the middle finger to the coracobrachialis [3]. Neck nerves reach the same fingers; tingling, numbness or weakness there points to a nerve [2].",
+        "At nightInfraspinatus, Scalenes, Serratus Posterior SuperiorTrouble lying on the sore side is typical of the infraspinatus and also occurs with the serratus posterior superior. Scalene or infraspinatus pain may ease when you sleep propped up [3]. The supraspinatus alone seldom causes severe night pain, but irritated rotator cuff tendons commonly hurt at night [1]."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/arm-muscles-anatomy-poster.jpg",
+      "alt": "Poster “ARM MUSCLES”: 3D anatomy with the muscles in colour and their names: deltoid, biceps, brachialis, triceps, coracobrachialis."
+    },
+    {
+      "kind": "h",
+      "text": "Arm Muscles Anatomy: Biceps, Triceps and Deltoid",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The biceps bends the elbow and turns the palm up. The triceps straightens it."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "DeltoidSee deltoid",
+        "BicepsSee biceps brachii",
+        "BrachialisSee brachialis",
+        "TricepsSee triceps brachii"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "h",
+      "text": "What Keeps It Going",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Elbows with nowhere to restLong drives, handwork or typing with the elbows held forward and unsupported keep the triceps working [3].",
+        "Arms raised for hoursWork at shoulder or eye height, continued for long stretches, keeps the deltoid and supraspinatus loaded [3].",
+        "Heavy things carried the hard wayBags hanging from a straight arm load the supraspinatus, and lifting with the palms up loads the biceps [3]."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Checks You Can Do at Home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Move slowly and stop at sharp pain."
+    },
+    {
+      "kind": "h",
+      "text": "Raise the Arm Sideways",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueLift the arm slowly out to the side as far as is comfortable. Notice where in the movement the pain starts.What it suggestsPain right at the start suggests the supraspinatus. Difficulty getting up to shoulder height also fits the deltoid [3]. Pain in the middle of the lift fits the rotator cuff tendons [1]."
+    },
+    {
+      "kind": "h",
+      "text": "Hand Behind the Back",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSlide the hand up behind your back, as if tucking in a shirt, and compare with the other side.What it suggestsA limited, painful reach suggests the infraspinatus or coracobrachialis. The biceps usually allows this movement without pain. A shoulder that is stiff in every direction fits a frozen shoulder better [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Reach Up to a Shelf",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueRaise the arm in front and reach as if taking something light from a high shelf.What it suggestsSharp pain at the back of the shoulder suggests the teres major. An ache at the front that grows above shoulder height suggests the biceps."
+    },
+    {
+      "kind": "h",
+      "text": "Push Into the Wall",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueStand facing a wall with the elbow bent and the hand flat on it. Press as if to straighten the elbow, gently at first.What it suggestsYour familiar pain at the back of the arm or around the elbow suggests the triceps."
+    },
+    {
+      "kind": "h",
+      "text": "Move the Neck",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueLook up a little and turn your head slowly toward the sore side. Stop if pain shoots down the arm. Leave this one out after a recent neck injury.What it suggestsArm pain or tingling brought on by the neck movement suggests a nerve root in the neck [2]."
+    },
+    {
+      "kind": "p",
+      "text": "Reading the results:The tender spot that reproduces your own pain is the most useful finding."
+    },
+    {
+      "kind": "h",
+      "text": "What Else Hurts Here",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Rotator cuff tendonsIrritation of the tendons under the tip of the shoulder typically gives a dull ache at the front and outer side that may reach halfway down the upper arm. Overhead work and lying on that side make it worse [1].",
+        "A nerve root in the neckA compressed or irritated nerve tends to give sharp or electric pain from the neck into the arm, often with tingling, numbness or weakness. Looking up or turning toward that side can bring it on [2].",
+        "Frozen shoulderPain and stiffness that last for months, with stiffness coming down from the shoulder into the arm [5][8].",
+        "The biceps tendonPain at the front of the shoulder that is worse with overhead lifting or with reaching back, as for a seat belt or a coat sleeve [12]."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Helps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Hands-on care, heat, stretching or needling can ease pain for a time. That helps most when it opens the way to exercise and to changing what overloads the arm."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gentle movement of the shoulder and arm through the day [8]",
+        "A wrapped hot water bottle or cold pack for up to 20 minutes, two or three times a day [8]",
+        "Firm but bearable pressure on a tender spot in the arm or on the shoulder blade, with your fingers or a tennis ball against a wall, for as little as 15 seconds [3]",
+        "A gentle daily stretch of the muscle that fits your pattern, under a warm shower if you like [3]",
+        "No forceful pressure high on the inner arm, where nerves run; move your thumb if you feel numbness or tingling [3]"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sustained pressure on shoulder trigger points: in a trial of 59 people with long-lasting shoulder pain, 15 sessions helped more than the same pressure on the neck and upper back [13]",
+        "A 12-week program of pressure, stretching, cold, home exercise and posture advice, which reduced pain and disability compared with a waiting list in chronic shoulder pain [14]",
+        "Trigger point hand work for rotator cuff pain, which in pooled trials eased pain about as much as other conservative care in the short term, at low to very low certainty [15]"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Needling and Injection",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling, which can ease shoulder pain not caused by injury for a short time, by a small amount [16]",
+        "In pooled neck and shoulder trials, injecting a local anesthetic into the trigger point beat needling without it at 9 to 28 days [17]",
+        "Acupuncture, which did better than sham needling for chronic shoulder pain when the data of 39 trials of chronic pain were pooled; the difference from sham was small [18]",
+        "Needling near the neck, shoulder or chest carries a risk of puncturing the lung [19]"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Shoulder exercises kept up for 6 to 8 weeks, to help stop the pain returning [8]",
+        "Exercise combined with hands-on therapy for long-standing rotator cuff pain; in the one well-run trial against a placebo, the gain in function was too small to matter much and the gain in pain was unclear [20]",
+        "Loads and overhead work built back up gradually once the pain settles [3]",
+        "The exercises listed below"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Set Up Your DayArmrests set to a height that supports the elbows [3]Carry and lift with the thumb up or the palm down, which shifts some load off the biceps [3]A headset for calls, so the phone is not clamped against the shoulder [3]Lower the arms for a moment during overhead work [3]Lying on the pain-free side, with the sore arm resting on a pillow in front [3]Lying on your back, a pillow under the sore arm so the elbow does not drop behind the body [3]"
+    },
+    {
+      "kind": "h",
+      "text": "What to Take With You",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Upper arm pain can come from the shoulder or the neck, so look above the sore spot too.",
+        "Notice which movement brings it on and how far down the arm it goes.",
+        "Ease off the lifting, reaching or posture that loads the muscle, and keep the arm moving.",
+        "Pressure on a tender spot, heat or cold and gentle stretching are reasonable first steps.",
+        "Use any relief to build up shoulder exercise over several weeks."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Upper Arm Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "Pick those that match your pattern. Start the outward rotation hold with a light push for 10 to 15 seconds. Begin the biceps stretch with the hand low, keep it below shoulder height [3] and leave it out if reaching back hurts. Leave out the neck stretch if moving the neck sends pain or tingling down the arm."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/isometric-external-rotation-ccf1cfb2fa1e.jpg",
+      "alt": "Isometric external rotation"
+    },
+    {
+      "kind": "h",
+      "text": "Isometric external rotation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scapular-retraction-608a1249054f.jpg",
+      "alt": "Scapular retraction"
+    },
+    {
+      "kind": "h",
+      "text": "Scapular retraction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/wall-biceps-stretch-6f6c96bdefea.jpg",
+      "alt": "Wall biceps stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Wall biceps stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/triceps-isometric-holds-4ee96cf57c9a.jpg",
+      "alt": "Triceps isometric holds"
+    },
+    {
+      "kind": "h",
+      "text": "Triceps isometric holds",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scalene-stretch-b108340dbed5.jpg",
+      "alt": "Scalene stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Scalene stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/thumb-arm.avif",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Your thumb hurts. Look at your arm.",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Read the story"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoIsometric external rotation View steps & dosage",
+        "Play demoScapular retraction View steps & dosage",
+        "Play demoWall biceps stretch View steps & dosage",
+        "Play demoTriceps isometric holds View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2011High prevalence of shoulder girdle muscles with myofascial trigger points in patients with shoulder painClinical study · BMC Musculoskeletal Disorders",
+        "2020Effects of Trigger Point Dry Needling for Nontraumatic Shoulder Pain of Musculoskeletal Origin: A Systematic Review and Meta-AnalysisMeta-analysis · Physical Therapy",
+        "2011Treatment of myofascial trigger points in patients with chronic shoulder pain: a randomized, controlled trialRandomized trial · BMC Medicine"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Creech JA et al. Shoulder Impingement Syndrome. StatPearls. 2026.",
+        "2Margetis K et al. Cervical Radiculopathy. StatPearls. 2025.",
+        "3Donnelly JM et al. (eds). Travell, Simons & Simons' Myofascial Pain and Dysfunction: The Trigger Point Manual. 3rd ed. Wolters Kluwer. 2019. Chapters 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 42, 44, 46, 47.",
+        "4Quintner JL et al. A critical evaluation of the trigger point phenomenon. Rheumatology (Oxford). 2015.",
+        "5NHS. Elbow and arm pain.",
+        "6NHS. Chest pain.",
+        "7Kimyaghalam A et al. Subclavian Artery Disease. StatPearls. 2026.",
+        "8NHS. Shoulder pain.",
+        "9NHS. DVT (deep vein thrombosis).",
+        "10AAOS OrthoInfo. Biceps Tendon Tear at the Shoulder.",
+        "11Bron C et al. High prevalence of shoulder girdle muscles with myofascial trigger points in patients with shoulder pain. BMC Musculoskelet Disord. 2011.",
+        "12AAOS OrthoInfo. Biceps Tendinitis.",
+        "13Hains G et al. Chronic shoulder pain of myofascial origin: a randomized clinical trial using ischemic compression therapy. J Manipulative Physiol Ther. 2010.",
+        "14Bron C et al. Treatment of myofascial trigger points in patients with chronic shoulder pain: a randomized, controlled trial. BMC Med. 2011.",
+        "15Zeng D et al. Effectiveness of trigger point manual therapy for rotator cuff related shoulder pain: a systematic review and meta-analysis. Disabil Rehabil. 2025.",
+        "16Navarro-Santana MJ et al. Effects of Trigger Point Dry Needling for Nontraumatic Shoulder Pain of Musculoskeletal Origin: A Systematic Review and Meta-Analysis. Phys Ther. 2021.",
+        "17Liu L et al. Effectiveness of dry needling for myofascial trigger points associated with neck and shoulder pain: a systematic review and meta-analysis. Arch Phys Med Rehabil. 2015.",
+        "18Vickers AJ et al. Acupuncture for Chronic Pain: Update of an Individual Patient Data Meta-Analysis. J Pain. 2018.",
+        "19Bontinck JSB et al. Pneumothorax as a complication of dry needling technique. ERJ Open Res. 2024.",
+        "20Page MJ et al. Manual therapy and exercise for rotator cuff disease. Cochrane Database Syst Rev. 2016."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/upper-arm-pain-patterns/"
+}

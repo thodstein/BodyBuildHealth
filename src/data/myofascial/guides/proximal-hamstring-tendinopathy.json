@@ -1,0 +1,531 @@
+{
+  "id": "proximal-hamstring-tendinopathy",
+  "slug": "proximal-hamstring-tendinopathy",
+  "title": "Proximal Hamstring Tendinopathy",
+  "summary": "Pain at the sit bone when running, bending or sitting: how to tell hamstring tendon from muscle, what tests show, and what trials say about treatment.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The pain is low in the buttock, on the bone you sit on. The sore area is small: the largest trial accepted only people whose painful patch was smaller than a tennis ball [1]. Some also feel it down the back of the thigh, occasionally as far as the knee [2]."
+    },
+    {
+      "kind": "p",
+      "text": "It is typically brought on by:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "running, above all faster or uphill [3];",
+        "lunges, deep squats and kicking [4];",
+        "bending forward from the hips, as in gardening [3];",
+        "hamstring stretches [4];",
+        "long sitting, mainly on hard surfaces [3]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "It often creeps in after an increase in activity [3]. A sore tendon may tolerate an effort and complain later, so the pain of the following 12 to 24 hours says more about the load than the pain during it [4]."
+    },
+    {
+      "kind": "p",
+      "text": "Tingling and numbness suggest a nerve [5]. The sciatic nerve passes close to the sit bone, though, and scarring around a sore tendon may irritate it [2, 3]. Marked morning stiffness suggests the spine, the hip joint or an inflammatory disease [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Who gets it",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Runners are the best-known group. Reviews put hamstring tendinopathy at about 12% of runners over one to two years [3, 6], a rough figure from studies that relied on what runners reported themselves [7]."
+    },
+    {
+      "kind": "p",
+      "text": "In the largest trial, most participants were recreational distance runners, 74% were women and the average age was 45 [8]. Among less active people, reviewers describe it mostly in women around menopause [3]. Falling estrogen is linked to weaker tendons, which could explain it [3], but no study seems to have measured this at the hamstring."
+    },
+    {
+      "kind": "h",
+      "text": "What happens in the tendon",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Two tendons hold the hamstrings to the sit bone. The deeper one, from the semimembranosus, is the most often affected [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Two kinds of load meet at this spot. The tendon is pulled when the hamstrings work, and pressed against the bone when the hip bends deeply. Fast running, lunges and forward bends combine the two, and a seat adds pressure from outside [3, 4]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-sitting-tendon-a.webp",
+      "alt": "The hip seen from the side, in two positions. On the left, standing, the tendon runs straight down from the sit bone to the thigh muscle. On the right, with the hip bent, the tendon curves over the bone, and the squeezed part is shown in red."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-sitting-tendon-b.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "When you sit, the seat adds pressure from outside.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "p",
+      "text": "When load rises faster than the tendon can adapt, its structure changes. All 15 tendon samples examined after surgery in one study showed this wear [9]. Too little load may matter as well, because an underused tendon tolerates less [4]."
+    },
+    {
+      "kind": "p",
+      "text": "This model fits the movements that hurt, but many tendons with the same changes are painless [10]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hamstrings-1749.avif",
+      "alt": "Outlines of the thigh bone carry single muscles drawn in fine lines, with the hamstrings in the lower row."
+    },
+    {
+      "kind": "p",
+      "text": "Outlines of the thigh bone carry single muscles drawn in fine lines, with the hamstrings in the lower row. They start at the sitting bone, the place this article is about.G. Scotin, 1749. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points are tender spots in a tight band of muscle, thought to send pain elsewhere. Several muscles can send it to this area:"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Muscle",
+        "Where the pain is felt",
+        "How it relates to the sit bone"
+      ],
+      "rows": [
+        [
+          "Hamstrings",
+          "Lower buttock crease, sit bone and upper thigh from the inner hamstrings; back of the knee from the outer one.",
+          "The same muscles that pull on the tendon."
+        ],
+        [
+          "Gluteus maximus, lower part",
+          "Lower buttock and around the sit bone, felt on sitting.",
+          "It lies over the tendon."
+        ],
+        [
+          "Adductor magnus",
+          "Inner thigh, groin and pelvic floor, sometimes the sit bone.",
+          "Its rear part starts on the same bone."
+        ],
+        [
+          "Obturator internus and gemelli",
+          "Deep buttock near the sit bone, hip and back of the thigh.",
+          "The tendon of the obturator internus turns around the bone just above."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Muscle pain tends to be broad and hard to outline. Pressing the tender band brings back the familiar ache, sometimes at a distance from the finger [5]. With the tendon, the spot stays put, and loading it brings the pain to that same point on the bone."
+    },
+    {
+      "kind": "p",
+      "text": "A muscle in the buttock can imitate a hamstring problem. One trial enrolled 59 male runners whose pain at the back of the thigh came on when gluteal trigger points were pressed. MRI showed normal hamstring muscles in most of them, and one session of dry needling eased the pain after running no more than a placebo needle did [11]. No study seems to have counted trigger points in people with this tendon problem."
+    },
+    {
+      "kind": "p",
+      "text": "Treating a sore muscle can ease the surrounding ache for a while and make exercise more comfortable. Building up the tendon itself is the job of loading."
+    },
+    {
+      "kind": "h",
+      "text": "Strain, tendinopathy or tear",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A hamstring strain is a sudden injury, during a sprint or an overstretch, and may bruise. Tendinopathy usually has no single moment of onset [2]. The way it began is a better clue than the exact place, since both often hurt high in the thigh [6]."
+    },
+    {
+      "kind": "p",
+      "text": "A complete tear, or avulsion, is a different injury: the tendon comes off the bone, typically when the hip is forced into a deep bend with the knee straight [3]. Even then, surgery is not the only route. In a trial of 119 people aged 30 to 70 with an avulsion, treatment without surgery gave comparable function after two years [12]. In teenagers, a piece of bone may come away with the tendon [3]."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Deep gluteal syndrome",
+          "A deeper ache, higher in the buttock, building after 20 to 30 minutes of sitting, sometimes with tingling down the leg [13].",
+          "Tests that stretch or tense the deep hip muscles around the sciatic nerve."
+        ],
+        [
+          "Hamstring or gluteal trigger points",
+          "A broad ache in the buttock or thigh, without one sharp point on the bone.",
+          "Pressing the muscle brings back the familiar pain [5], and the tendon tests are quiet."
+        ],
+        [
+          "Ischiofemoral impingement",
+          "Pain just outside the sit bone on long strides, sometimes with a snap at the hip [13].",
+          "Walking with long and then short steps. In 30 people, long strides brought on the pain in 94% of those who had this condition and few of the others [14]. MRI shows the narrow space around the quadratus femoris."
+        ],
+        [
+          "Lumbar radiculopathy",
+          "Pain in a band down the leg, with numbness or tingling [5].",
+          "Strength, sensation, reflexes and the straight-leg raise [5]."
+        ],
+        [
+          "Sacroiliac joint pain",
+          "Pain at the top of the buttock, near the midline.",
+          "A group of pressure tests. When they are negative, the joint is an unlikely source [15]."
+        ],
+        [
+          "Pudendal neuralgia",
+          "Pain between the legs or in the genitals, worse on sitting, that does not wake you at night [16].",
+          "The location. Pain felt only in the buttock points away from it [16]."
+        ],
+        [
+          "Stress fracture of the pelvis or sacrum",
+          "Rare. A runner with pain in the groin or inner thigh, or on standing on one leg [3, 17].",
+          "MRI, sometimes CT [17]."
+        ],
+        [
+          "Axial spondyloarthritis",
+          "Back pain that began before age 45, morning stiffness, relief with exercise but not with rest, and buttock pain that changes sides [18].",
+          "Assessment by a rheumatologist, with blood tests and imaging."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to get care promptly",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A sudden pop at the top of the back of the thigh, followed by bruising and weakness, suggests that the tendon has torn or come off the bone [3, 5]. See a doctor within a few days. Not everyone needs surgery, but delay makes a repair harder, and repairs done within 4 to 6 weeks were followed by fewer repeat tears and less sciatica [19]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The history and a few loading tests are usually enough. The visit also covers the back, the hip and the nerves, and your medicines, because some, such as fluoroquinolone antibiotics, can affect tendons [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Tests that bring on the pain",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Test",
+        "How it is done",
+        "What is known"
+      ],
+      "rows": [
+        [
+          "Puranen-Orava",
+          "You stand with the heel on a support, hip bent to 90 degrees and knee straight [2].",
+          "Moderate to high accuracy [20]."
+        ],
+        [
+          "Bent-knee stretch",
+          "You lie on your back with hip and knee fully bent. The examiner slowly straightens the knee [2].",
+          "Moderate to high accuracy [20]."
+        ],
+        [
+          "Modified bent-knee stretch",
+          "The same, with the knee straightened rapidly [2].",
+          "The most accurate of the three [20]. A positive result multiplies the odds by about 10, and a negative one cuts them to about an eighth [6]."
+        ],
+        [
+          "Single-leg bridge",
+          "You lie on your back with one heel on a raised surface and lift the hips [1].",
+          "Used to select people for the 2025 trial [1, 8]. Its accuracy seems untested."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Different examiners agreed well on the three stretch tests. Their accuracy was measured in 92 people who play sport, half of them without the problem [20]. Separating a sore tendon from other causes of buttock pain is harder, so the figures are probably too optimistic [3]."
+    },
+    {
+      "kind": "h",
+      "text": "What an MRI can and cannot tell",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Changes in these tendons are very common without pain. Of 253 people with no hamstring symptoms, only 35% had normal tendons on both sides [10]. In another study, over 90% of tendons showed a brighter signal, whether they hurt or not. A thicker tendon, fluid around it and swelling in the bone were more frequent on the painful side [21]."
+    },
+    {
+      "kind": "p",
+      "text": "A scan is useful when a tear or a stress fracture is suspected, when the diagnosis is unclear, or when progress stalls."
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Adjust the load, keep moving",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "For a while, cut back on speed, hills, deep lunges and deadlifts. Easy running can often continue [3]. In the 2025 trial, participants could carry on with their activities if pain stayed at 4 out of 10 or less and rose by no more than 2 points over the next 12 to 24 hours [8]."
+    },
+    {
+      "kind": "h",
+      "text": "Strengthen in steps",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The program used in that trial moves through these steps, with strength work about every second day and the same pain limit [4]:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Holds. A bridge held still, first on two legs and later on one, or gentler isometric hamstring holds.",
+        "Slow, heavier work with the hip fairly straight. A slowly repeated glute bridge, later on one leg, and prone hamstring curls with added resistance. Buttock and calf strength is built alongside.",
+        "Longer lengths. After at least two comfortable weeks of the step before, a hip hinge, then light Romanian deadlifts, bending a little further as the tendon allows.",
+        "Faster work. Split squats and sport drills, once both sides are about equally strong, for people who sprint or play field sports. The pain limit here is lower, 2 out of 10 [4]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Holds have a reputation for quick relief. In 20 people, a session of holds and a session of slow lifting had similar effects on pain and strength, so comfort can decide [22]."
+    },
+    {
+      "kind": "p",
+      "text": "In the 2025 trial, 100 people whose symptoms had typically lasted about a year received six sessions of this physiotherapy or a course of shockwave, with the same advice. In both groups, a little over half were much improved or recovered at 12 weeks, and about six in ten at one year [8]. Nobody went untreated, so part of the gain may be due to time and advice."
+    },
+    {
+      "kind": "h",
+      "text": "Shockwave",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The first trial made shockwave look far better than usual care. Among 40 people who compete professionally, 85% had their pain at least halved three months later, against 10% [23]. But the comparison group did only three weeks of exercise [24]. Against a full program, in 2025, no difference was found, and people reported keeping to the shockwave course more closely [8]."
+    },
+    {
+      "kind": "p",
+      "text": "No trial seems to have compared it with sham shockwave for this tendon. In other tendons, trials against sham have given mixed results [8, 25]."
+    },
+    {
+      "kind": "h",
+      "text": "Stretching",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A long hamstring stretch presses the tendon against the bone, so the trial program limits stretching early on [4]. Range comes back later through the hinge and the deadlift. This rests on expert opinion, and no trial seems to have tested it."
+    },
+    {
+      "kind": "h",
+      "text": "Injections",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A steroid injection beside the tendon can bring temporary relief. In one series without a comparison group, half the patients were better for more than a month, and 24% for more than six months [26]. Steroids may harm tendon tissue, so they are used sparingly [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Platelet-rich plasma has little support here. In a small double-blind trial it did no better than an injection of the patient’s own blood [27]. A 2026 review found no other randomized trial in long-standing cases [28]."
+    },
+    {
+      "kind": "h",
+      "text": "Dry needling",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Two runners recovered over 8 to 10 weeks with dry needling of trigger points plus strengthening [29]. Two cases cannot show what the needles added."
+    },
+    {
+      "kind": "h",
+      "text": "Surgery",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Surgery is considered for the few who still have marked pain after about 12 months of well-planned loading [3]. In one series, 80 of 90 patients returned to their former level of sport, after five months on average [9]. It had no comparison group, and across studies about 10% of operations had a complication, mostly minor [24]."
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Making sitting easier",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Choose a softer seat, or a cushion that spreads the pressure [4].",
+        "Adjust the height and tilt of the chair [3]. A higher seat bends the hips less.",
+        "Stand up before the pain builds."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Getting back to running",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "If you had to stop, the trial program offers a ladder [4]:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Start with two minutes of running, in one-minute pieces, inside a longer walk.",
+        "Add one to three minutes per run while the pain rule above is respected.",
+        "Once you reach 20 minutes, build distance or speed [4].",
+        "Bring hills back last, and keep fast or hilly runs to about two a week."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Shorter, quicker steps can help if you tend to overstride [3]. To lower the risk of a relapse, keep two or three of the strength exercises going twice a week and avoid several hard days in a row [4]."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "How long does it take?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Think in months. A review advises at least eight weeks of loading [30], and the program in the 2025 trial ran for twelve [8]. In long-standing cases, it may take three to six months or more for the sore side to match the strength of the other [4]. Pain on sitting is often slow to go and can persist for up to a year while other symptoms improve [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Could it be bursitis?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "There is a small cushion, or bursa, over the same bone, and when it is irritated it also hurts on sitting and running. Ultrasound, MRI or a guided injection can help tell the two apart [5]."
+    },
+    {
+      "kind": "h",
+      "text": "Can I swim or cycle meanwhile?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Usually. Both are common substitutes and seldom aggravate the tendon [4]. Judge by the next day. If cycling stirs it up, raise the handlebars so that the hips bend less."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain at one small point on the sit bone, set off by speed, hills, bending and hard seats, suggests the hamstring tendon. A broad ache suggests muscle.",
+        "An abnormal MRI is common without pain and has to match the symptoms.",
+        "Adjusted activity and strengthening in steps come first. In the largest trial, shockwave gave similar results.",
+        "Progress is measured in months."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Gluteal tendinopathy, Eccentric loading, Low back pain patterns"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoIsometric hamstring holds View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoProne hamstring curls View steps & dosage",
+        "Play demoRomanian deadlifts light View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Rich ALF et al. A pilot randomised trial comparing individualised physiotherapy versus shockwave therapy for proximal hamstring tendinopathy: a protocol. J Exp Orthop. 2023.",
+        "2Chu SK et al. Hamstring Injuries in the Athlete: Diagnosis, Treatment, and Return to Play. Curr Sports Med Rep. 2016.",
+        "3Grimaldi A et al. Current and future advances in practice: tendinopathies of the hip. Rheumatol Adv Pract. 2024.",
+        "4Rich A et al. Treatment of Proximal Hamstring Tendinopathy with Individualized Physiotherapy: A Clinical Commentary. Int J Sports Phys Ther. 2025.",
+        "5Bateman EA et al. Musculoskeletal mimics of lumbosacral radiculopathy. Muscle Nerve. 2025.",
+        "6Arnold MJ et al. Common Running Injuries: Evaluation and Management. Am Fam Physician. 2018.",
+        "7Lopes AD et al. What are the main running-related musculoskeletal injuries? A Systematic Review. Sports Med. 2012.",
+        "8Rich A et al. Physiotherapy Compared With Shockwave Therapy for the Treatment of Proximal Hamstring Tendinopathy: A Randomized Controlled Trial. Am J Sports Med. 2025.",
+        "9Lempainen L et al. Proximal hamstring tendinopathy: results of surgical management and histopathologic findings. Am J Sports Med. 2009.",
+        "10Thompson SM et al. The prevalence of proximal hamstring pathology on MRI in the asymptomatic population. Knee Surg Sports Traumatol Arthrosc. 2017.",
+        "11Huguenin L et al. Effect of dry needling of gluteal muscles on straight leg raise: a randomised, placebo controlled, double blind trial. Br J Sports Med. 2005.",
+        "12Pihl E et al. Operative versus Nonoperative Treatment of Proximal Hamstring Avulsions. NEJM Evid. 2024.",
+        "13Yoon YH et al. Beyond Nerve Entrapment: A Narrative Review of Muscle-Tendon Pathologies in Deep Gluteal Syndrome. Diagnostics (Basel). 2025.",
+        "14Gómez-Hoyos J et al. Accuracy of 2 Clinical Tests for Ischiofemoral Impingement in Patients With Posterior Hip Pain and Endoscopically Confirmed Diagnosis. Arthroscopy. 2016.",
+        "15Saueressig T et al. Diagnostic Accuracy of Clusters of Pain Provocation Tests for Detecting Sacroiliac Joint Pain: Systematic Review With Meta-analysis. J Orthop Sports Phys Ther. 2021.",
+        "16Labat JJ et al. Diagnostic criteria for pudendal neuralgia by pudendal nerve entrapment (Nantes criteria). Neurourol Urodyn. 2008.",
+        "17Behrens SB et al. Stress fractures of the pelvis and legs in athletes: a review. Sports Health. 2013.",
+        "18Magrey MN et al. Recognizing Axial Spondyloarthritis: A Guide for Primary Care. Mayo Clin Proc. 2020.",
+        "19Akhtar M et al. Early Versus Delayed Repair of Proximal Hamstring Tendon Ruptures: A Systematic Review and Meta-analysis. Am J Sports Med. 2026.",
+        "20Cacchio A et al. Reliability and validity of three pain provocation tests used for the diagnosis of chronic proximal hamstring tendinopathy. Br J Sports Med. 2012.",
+        "21De Smet AA et al. MRI appearance of the proximal hamstring tendons in patients with and without symptomatic proximal hamstring tendinopathy. AJR Am J Roentgenol. 2012.",
+        "22Rich ALF et al. The Effect of Isotonic Versus Isometric Strength Exercise for Pain and Strength in Proximal Hamstring Tendinopathy: A Randomized Crossover Trial. Clin J Sport Med. 2026.",
+        "23Cacchio A et al. Shockwave therapy for the treatment of chronic proximal hamstring tendinopathy in professional athletes. Am J Sports Med. 2011.",
+        "24Nasser AM et al. Proximal Hamstring Tendinopathy: A Systematic Review of Interventions. Int J Sports Phys Ther. 2021.",
+        "25Rau OR et al. Extracorporeal Shockwave Therapy for Tendinopathies Around the Hip and Pelvis: A Systematic Review. HSS J. 2026.",
+        "26Zissen MH et al. High hamstring tendinopathy: MRI and ultrasound imaging and therapeutic efficacy of percutaneous corticosteroid injection. AJR Am J Roentgenol. 2010.",
+        "27Davenport KL et al. Ultrasound-Guided Intratendinous Injections With Platelet-Rich Plasma or Autologous Whole Blood for Treatment of Proximal Hamstring Tendinopathy: A Double-Blind Randomized Controlled Trial. J Ultrasound Med. 2015.",
+        "28Kuhns BD et al. Improved Outcomes With Platelet-Rich Plasma for Treating Extra-articular Hip Pathology Especially Greater Trochanteric Pain Syndrome and Hamstring Injury: A Systematic Review of Randomized Controlled Trials. Arthroscopy. 2026.",
+        "29Jayaseelan DJ et al. Rehabilitation of proximal hamstring tendinopathy utilizing eccentric training, lumbopelvic stabilization, and trigger point dry needling: 2 case reports. J Orthop Sports Phys Ther. 2014.",
+        "30Dizon P et al. Comparison of Conservative Interventions for Proximal Hamstring Tendinopathy: A Systematic Review and Recommendations for Rehabilitation. Sports (Basel). 2023."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/proximal-hamstring-tendinopathy/"
+}

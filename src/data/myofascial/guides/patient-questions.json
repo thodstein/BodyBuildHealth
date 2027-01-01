@@ -1,0 +1,491 @@
+{
+  "id": "patient-questions",
+  "slug": "patient-questions",
+  "title": "Patient questions",
+  "summary": "Patient questions about myofascial pain and trigger points: neck knots, false sciatica, normal scans, massage balls, exercise, needles and medicines.",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-notebook-desktop-720-640917faf898.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Patient questions",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "What people living with muscle pain ask, grouped by topic. The direct answer first, then the why and what to do."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/body-upper-trapezius-desktop-720-eac11442af2c.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Understanding the knot",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The knot you feel in your muscle is there, it really hurts, and it can be explained. It can cause pain far from where it sits, it can stay quiet for years, and it responds to heat, the right amount of pressure and strength work. Here are the questions that come up when your finger finds the lump."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hard lump in the trapezius: a trigger point?",
+        "Is a muscle knot really a knot?",
+        "You press here and it hurts there",
+        "How do I know I found the right spot?",
+        "Active or latent trigger point?",
+        "Why does the muscle feel like a rope?",
+        "Contracture, spasm or trigger point?",
+        "Can a knot turn into something serious?",
+        "Knots on both sides, pain on only one",
+        "Do children get trigger points?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-cushion-desktop-720-f5681f004eb4.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Fibromyalgia and other similar causes",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Muscle pain, fibromyalgia, a tendon, a joint and a nerve can all hurt in the same place, and each calls for different care. The size of the area, what makes the pain worse and what a finger brings on in the muscle already separate most cases. Having two of these together is common, and there is treatment for each part."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fibromyalgia or myofascial pain?",
+        "Fibromyalgia with pain on one side only?",
+        "Pain all over and poor sleep",
+        "Fibromyalgia and myofascial pain together",
+        "Trigger point and tender point",
+        "My pain moves around. Is it spreading?",
+        "Muscle, joint, tendon or nerve?",
+        "Can shoulder pain be just muscle?",
+        "Does tingling come from muscle or nerve?",
+        "Muscle pain or nerve pain?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-scan-desktop-720-cd9bea3ae0f6.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Normal scan and fear: what each test answers",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "An MRI shows bone, disc and nerve. Myofascial pain is found by talking and by examining the muscle, which is why severe pain and a normal scan so often appear together. Here is what each test answers, what matters in a report and when there is good reason to hurry."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Normal MRI and severe pain: what now?",
+        "“It's stress”: does my doctor think I'm making it up?",
+        "Herniated disc on the scan: is it that or muscle?",
+        "Could it be something serious the scan missed?",
+        "When is a lump not a trigger point?",
+        "Can chest pain come from a muscle?",
+        "Do I need an MRI for the diagnosis?",
+        "Can ultrasound see a trigger point?",
+        "Blood tests, vitamin D, iron and thyroid",
+        "Emergency department or appointment?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-woman-neck-desktop-720-276296e872a3.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Neck, head and jaw: where the pain comes from",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The neck, head and jaw share muscles and nerves, so pain often shows up far from where it started: a stiff shoulder is felt at the temple, a tense cheek in a tooth. Here you will learn how to find the source and what to do today, from the first morning of a locked neck to choosing a pillow."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pressing the shoulder hurts behind the eye",
+        "Headache that starts in the trapezius",
+        "Waking up with a locked neck",
+        "Jaw, tooth and ear",
+        "Still in pain with a bruxism splint",
+        "Tinnitus, dizziness and the neck",
+        "Waking up with a numb hand",
+        "Pain between the shoulder blades",
+        "Computer work and perfect posture",
+        "Pillow for neck pain"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/body-low-back-pain-desktop-720-523874ab6c03.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Back, buttock and false sciatica",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain that runs down the leg is frightening, and many people think of a herniated disc right away. The muscles of the lower back, buttock and calf also send pain to distant places, and a few simple clues help tell one from the other. Here you will see how far each pain travels, what to test at home, and when the nerve or the joint needs to be examined."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sciatica or a buttock muscle?",
+        "Buttock pain when sitting: where is it from?",
+        "Does a wallet in the back pocket make it worse?",
+        "Pain down the leg, but no herniated disc",
+        "Quadratus lumborum, kidney or SI joint?",
+        "Can groin pain come from a muscle?",
+        "My knee hurts, but the tests are normal",
+        "Plantar fasciitis or the calf?",
+        "I wake up stiff and loosen up as I move",
+        "I lifted something and my back locked up"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-hand-ball-desktop-720-2dfe78c69963.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Self-release at home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A ball, a wall and a few minutes a day already relieve many muscle knots. What decides the result is the dose: tolerable pressure, a short time and movement right afterward. Here you will find how hard to press, where not to press, what to do when it gets worse, and when to ask for help."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tennis ball: how long?",
+        "How hard should I press?",
+        "Can I do self-release every day?",
+        "Worse the next day: did I injure myself?",
+        "How do I find the exact point?",
+        "What do I do after self-release?",
+        "Stretching makes my pain worse",
+        "Heat or ice for a muscle knot?",
+        "Do creams, sprays or patches help?",
+        "When should I see a doctor?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-roller-desktop-720-e34d0227e67e.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Tools and safety",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Balls, rollers, massage guns, cupping and TENS all bring relief, each in its own way and for a while. Here you will see which one suits each part of the body, how long to use it and where not to press. The best result comes from using the relief to get moving again."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Do massage guns work?",
+        "Can a massage gun on the neck cause a stroke?",
+        "Where should I not press hard or use a massage gun?",
+        "Ball, roller, massage gun or thumb?",
+        "Does massage fix it or just bring relief?",
+        "Worse the day after manual release: is it normal?",
+        "Does cupping work or just leave marks?",
+        "Can I use a sewing needle at home?",
+        "Does TENS at home help?",
+        "Is an expensive device worth buying?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-needle-desktop-720-01baaf595381.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Needling, injections and acupuncture",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Dry needling, trigger point injections and acupuncture relieve muscle pain and can open the way for you to get moving again. See what it feels like, how long it lasts, how many sessions the studies used and what to mention beforehand. If needles are not for you, there are options without them."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Does dry needling hurt? I'm afraid of needles",
+        "What is the twitch in dry needling?",
+        "Can I work or train afterward?",
+        "How many dry needling sessions?",
+        "Trigger point injection or dry needling?",
+        "What is injected? Can it be repeated?",
+        "Are acupuncture and dry needling the same?",
+        "Does acupuncture treat pain or just relax you?",
+        "Do shockwave and laser therapy work?",
+        "When needles are not advised"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-pill-box-desktop-720-1e1f10c7409f.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Medicines, sleep, stress and work: what each one changes",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Medicines, sleep and stress turn the volume of the pain up or down. Exercise and treatment of the muscle act on what keeps it going. Knowing which dial you are turning saves you months of one box of pills after another, and helps you decide about training load, mattress, doctor and work."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Do muscle relaxants fix a trigger point?",
+        "Is it harmful to take an anti-inflammatory every day?",
+        "Do I need an antidepressant for muscle pain?",
+        "Does stress worsen the knot, or is the pain psychological?",
+        "I sleep all night and wake up exhausted. Is it the pain?",
+        "I wake up worse: pillow, position or mattress?",
+        "Exercise makes me worse for two days. Is it bad for me?",
+        "Do I need to strengthen, or is release enough?",
+        "Can muscle pain justify time off work?",
+        "Orthopedist, rheumatologist, physiatrist or pain doctor?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-walking-shoes-desktop-720-631afe980404.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Cure, relapse and cost: deciding with a cool head",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain gets better, can come back and can be kept away. What separates seven days of relief from a quiet year is usually what happens between sessions. These answers help you know what to expect, when to persist and when to change course."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Can myofascial pain be cured?",
+        "I get better and the same knot returns. Why?",
+        "Massage helps for a day. Am I doing it wrong?",
+        "How long does it take to really get better?",
+        "How many sessions, and what does treatment cost?",
+        "I've tried everything: is the next one worth it?",
+        "One week of relief: did the treatment fail?",
+        "Will I need treatment forever, or can I stop?",
+        "What changes my outlook?",
+        "How do I prepare for the appointment?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-band-desktop-720-8983d2e5974e.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Starting to exercise when you have pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "When you have pain, exercise is a dose: small at first, repeated, larger when the body accepts it. You can start today, with five minutes, and the next morning tells you whether it was the right amount. Here you will find how much weight to lift, how much pain to accept, how soon to expect results and how to tell that it is working."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Afraid of making it worse: where do I start?",
+        "It hurts during exercise: do I stop?",
+        "How much weight can I lift?",
+        "How many times a week?",
+        "Does five minutes count?",
+        "I can't even keep up with my mother",
+        "How many weeks until it helps?",
+        "It got worse at the start: do I quit?",
+        "Training when it hurts every day?",
+        "Am I making progress if the pain goes on?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-kettlebell-desktop-720-a095eaaeed8d.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Which exercise helps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Weight training, walking, Pilates, water, yoga: all of them can ease chronic pain, and the differences between them are smaller than they seem. What should guide your choice is where it hurts, what you want to be able to do again and what fits into your week. See the strong point of each one and how to adapt what bothers you."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fibromyalgia and weight training",
+        "Does lifting weights tighten the knot?",
+        "Is walking enough?",
+        "Pilates or weight training?",
+        "Pilates hurt me",
+        "Neck: stretch or strengthen?",
+        "Is water aerobics real exercise?",
+        "Do yoga and tai chi treat pain?",
+        "Are any exercises off-limits?",
+        "Does core training cure back pain?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-heat-cold-desktop-720-2837ed6d884c.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Flares and too-good days",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Flares and good days are part of the same equation: how much you do, how much you sleep and how long you give your body to respond. Here you can find the amount you are able to repeat, what to do in the first days of a flare and when to ask for help."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "I do it all on a good day, then crash for days",
+        "What exactly is pacing?",
+        "How do I find my dose?",
+        "In a flare, rest or keep moving?",
+        "How long does a flare last?",
+        "A flare with no injury, after stress",
+        "Stiff in the morning: when should I train?",
+        "Train at home or with a professional?",
+        "Can exercise replace medicine and needles?",
+        "I stopped out of fear. How do I go back?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-sleep-mask-desktop-720-a154a631d52a.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Why it still hurts",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain that lasts longer than it should has an explanation and has treatment. These answers show why a light touch hurts, why pain spreads or goes on after the scar has formed, and what helps your body react less."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Is the pain in my head?",
+        "What is central sensitization?",
+        "Is pain always a sign of damage?",
+        "Why do clothes hurt my skin?",
+        "Pain bigger than the injury",
+        "Why did the pain spread?",
+        "The injury healed. Why does it still hurt?",
+        "Is my nervous system ruined?",
+        "Can I turn the pain volume down?",
+        "Does bad sleep make pain worse?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-two-chairs-desktop-720-575a25da16fa.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Fear, thoughts and real life",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Fear of moving, nights spent thinking the worst, a family that does not understand: all of this is common when you live with pain, and there are practical ways out. Choose the question closest to your week and try a single change."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "I'm afraid to bend. Will I get worse?",
+        "Graded exposure: where do I start?",
+        "Did stress cause my pain?",
+        "I keep thinking the worst. Am I overreacting?",
+        "Why do noise and light overwhelm me?",
+        "Why do I keep checking the sore spot?",
+        "Is positive thinking enough?",
+        "Why therapy for pain in the body?",
+        "Which words are worth changing?",
+        "How do I explain my pain to my family and boss?"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-reflex-hammer-desktop-720-6ab1f55f3f25.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Physiatrist: when to see one",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Who does what, which doctor to start with and how to get an appointment, through insurance, through primary care or by video. If you have already gone from door to door looking for an answer, start with the question about the five doctors."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Is a physiatrist a real doctor?",
+        "Is a physiatrist a physical therapist?",
+        "Physiatrist or orthopedist?",
+        "Weakness and tingling: which doctor?",
+        "Fibromyalgia: which specialist?",
+        "Physiatrist or pain doctor?",
+        "I don't need surgery. Now what?",
+        "What is the first visit like?",
+        "Five doctors and no answer. Now what?",
+        "How do I choose a physiatrist?"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "When to get careFAQ"
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/patient-questions/"
+}

@@ -1,0 +1,260 @@
+{
+  "id": "conditions",
+  "slug": "conditions",
+  "title": "Differential Diagnosis — When Is It Myofascial Pain?",
+  "category": "Start Here",
+  "summary": "Differential diagnosis for myofascial pain — conditions that mimic trigger-point pain and conditions that commonly coexist with it.",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/body-conditions-desktop-720-74ff8699eeaf.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Differential Diagnosis — When Is It Myofascial Pain?",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "48 common musculoskeletal conditions that mimic, coexist with, or are perpetuated by myofascial trigger points. Each guide frames the diagnostic question and shows where the overlap happens."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin PaiMD, PhD · Physical Medicine & Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "ORCID 0000-0001-8821-7711Updated Dec 27, 2026Editorial standards"
+    },
+    {
+      "kind": "p",
+      "text": "conditions48"
+    },
+    {
+      "kind": "h",
+      "text": "Is it the tendon, the joint — or the muscle?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The most important real-world issue is coexistence. A patient may have both a structural lesion and a meaningful myofascial pain layer. Treating only one side of that picture may leave the patient feeling partially improved, confused, or recurrently symptomatic."
+    },
+    {
+      "kind": "p",
+      "text": "The best diagnosis usually comes from pattern matching across multiple layers — history, behavior of pain, palpation, range of motion, neurological signs, provocative testing, and response to treatment — rather than from one “positive” finding in isolation."
+    },
+    {
+      "kind": "p",
+      "text": "A positive structural test does not rule out a myofascial component, and a familiar trigger point referral pattern does not rule out a structural or inflammatory diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Differential Diagnosis — Conditions That Mimic MPSRed Flags & Urgent Care"
+    },
+    {
+      "kind": "p",
+      "text": "Search conditions"
+    },
+    {
+      "kind": "p",
+      "text": "All RegionsHead & NeckShoulderElbow & HandThoracic & CoreLumbar & PelvisHip & ThighKneeLower Leg & FootWhole Body"
+    },
+    {
+      "kind": "p",
+      "text": "48 conditions"
+    },
+    {
+      "kind": "p",
+      "text": "GridTable"
+    },
+    {
+      "kind": "h",
+      "text": "Head & Neck",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "7 conditions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cervical DystoniaSpasmodic torticollis and its relationship to SCM and scalene trigger points",
+        "Cervical RadiculopathyDistinguishing nerve root compression from scalene and upper trapezius referral",
+        "Cervicogenic HeadacheUpper cervical joint-referred headache vs suboccipital trigger points",
+        "Cervical MyelopathySpinal cord compression in the neck vs neck and shoulder trigger points",
+        "Cervicogenic DizzinessDizziness with neck pain vs vertigo, vestibular migraine and neck trigger points",
+        "Migraine and Neck PainNeck pain as part of migraine vs a neck problem and trigger point referral",
+        "Occipital NeuralgiaShooting pain at the back of the head vs migraine and trigger points"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Shoulder",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "6 conditions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Adhesive CapsulitisFrozen shoulder, and how subscapularis trigger points can resemble it",
+        "Biceps TendinopathyLong head biceps tendon vs coracobrachialis and infraspinatus referral",
+        "Pain Between the Shoulder BladesInterscapular aching from rhomboid and middle trapezius trigger points",
+        "Rotator Cuff TendinopathySupraspinatus tendinopathy vs infraspinatus and subscapularis referral",
+        "Scapular DyskinesisAbnormal scapular motion driven by periscapular trigger points",
+        "Subacromial Pain SyndromeThe impingement continuum and periscapular trigger point contribution"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Elbow & Hand",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "6 conditions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cubital Tunnel SyndromeUlnar nerve compression vs triceps and FCU trigger points",
+        "De Quervain's TenosynovitisFirst dorsal compartment vs brachioradialis and scalene referral",
+        "Lateral EpicondylalgiaTennis elbow vs supinator and scalene trigger points",
+        "Medial EpicondylalgiaGolfer's elbow vs pronator teres and subscapularis referral",
+        "Radial Tunnel SyndromePosterior interosseous nerve entrapment vs supinator trigger points",
+        "Triceps TendinopathyOlecranon insertion vs triceps long head and anconeus trigger points"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Thoracic & Core",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "5 conditions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Core InstabilityMotor control deficits and how lumbar trigger points perpetuate instability",
+        "CostochondritisCostochondral junction inflammation vs pectoralis and intercostal trigger points",
+        "Diastasis RectiLinea alba widening and rectus abdominis trigger point contribution",
+        "Thoracic KyphosisHyperkyphosis, compression fracture risk, and thoracic erector trigger points",
+        "Thoracic Outlet SyndromeScalene and pectoralis minor trigger points compressing the brachial plexus"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Lumbar & Pelvis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "5 conditions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Lumbar RadiculopathyNerve root compression vs gluteus minimus and piriformis trigger point referral",
+        "Sacroiliac Joint DysfunctionSIJ pain vs gluteus maximus and piriformis trigger points in the buttock",
+        "SpondylolisthesisVertebral slippage and multifidus trigger point interaction",
+        "Axial SpondyloarthritisInflammatory back and buttock pain vs piriformis, gluteal and lumbar trigger points",
+        "Lumbar Spinal StenosisLeg pain on walking from a narrowed canal vs gluteal trigger points"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Hip & Thigh",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "7 conditions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Adductor StrainGroin strain vs adductor and iliopsoas trigger point referral",
+        "Gluteal TendinopathyGreater trochanteric pain vs gluteus medius and TFL trigger points",
+        "Hamstring StrainHamstring injury vs biceps femoris and piriformis trigger point referral",
+        "Hip OsteoarthritisTrue hip degeneration vs iliopsoas and gluteus medius trigger points",
+        "IT Band SyndromeIliotibial band friction vs TFL and gluteus maximus trigger points",
+        "Deep Gluteal SyndromeSciatic pain from the deep hip vs lumbar nerve pain and gluteal trigger points",
+        "Proximal Hamstring TendinopathySit bone pain from the hamstring tendon vs hamstring and gluteal trigger points"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Knee",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "3 conditions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Knee OsteoarthritisTibiofemoral degeneration vs quadriceps and gastrocnemius trigger points",
+        "Meniscal PathologyMeniscal tears vs popliteus and hamstring trigger points",
+        "Patellar TendinopathyJumper's knee vs rectus femoris and vastus trigger points"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Lower Leg & Foot",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "4 conditions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Achilles TendinopathyTendon pathology vs gastrocnemius and soleus trigger point referral",
+        "Chronic Ankle InstabilityLigamentous laxity and peroneal trigger point contribution",
+        "Posterior Tibial Tendon DysfunctionProgressive flatfoot and tibialis posterior trigger points",
+        "Shin SplintsMedial tibial stress syndrome vs tibialis posterior trigger points"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Whole Body",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "5 conditions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "DysautonomiaNeck and shoulder ache on standing vs trapezius and neck trigger points",
+        "LipedemaPainful, symmetrical leg fat vs lymphedema, obesity and thigh or calf trigger points",
+        "Medical Causes of Muscle PainAches on both sides from medicines, thyroid or muscle disease vs trigger points",
+        "Polymyalgia RheumaticaShoulder and hip stiffness after 50 vs trapezius and shoulder trigger points",
+        "Small Fiber NeuropathyBurning feet and aching muscles from small nerves vs calf and foot trigger points"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "These guides are for educational purposes only and do not replace professional medical diagnosis. If you are experiencing pain, consult a qualified healthcare provider for a thorough evaluation. Myofascial pain frequently coexists with other conditions — accurate diagnosis requires clinical examination."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/conditions/"
+}

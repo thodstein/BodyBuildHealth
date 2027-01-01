@@ -1,0 +1,647 @@
+{
+  "id": "restorative-yoga",
+  "slug": "restorative-yoga",
+  "title": "Restorative & Yin Yoga",
+  "summary": "Longer-held, prop-supported poses used to promote downregulation, gentle mobility, and tissue comfort",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Makes This Different from Regular Yoga?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/restorative-yoga-mechanism-overview.jpg",
+      "alt": "Restorative Yoga Mechanism Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Restorative Yoga Mechanism Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Restorative and Yin yoga differ from more active styles because they use longer holds, more support, and much less muscular effort. The aim is not fitness, sweat, or performance."
+    },
+    {
+      "kind": "p",
+      "text": "That difference matters in chronic pain because some patients respond better to slower, more supported input than to stronger or more athletic movement. Time and support are part of what makes these practices distinct."
+    },
+    {
+      "kind": "p",
+      "text": "Restorative yoga is often useful not because it is intense, but because it creates enough safety and stillness for the body to stop bracing."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Vinyasa / Power YogaMore active muscular effortShorter holdsMore strength and flow emphasisCan feel stimulating",
+        "Yin YogaPassive with mild stretch sensationLonger holdsOften targets fascia and joint-range toleranceCan feel quiet but still intense",
+        "Restorative YogaFully supported and passiveLonger holds with comfort prioritizedAims for nervous-system settlingUsually the gentlest option"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DIliopsoasIliopsoas 3 trigger points mappedPiriformisPiriformis 4 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedTrapeziusTrapezius 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Safety & When to Avoid",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Restorative and yin yoga are gentle compared with many movement systems, but they still need judgment. Joint stability, symptom irritability, diagnosis, and body confidence all matter."
+    },
+    {
+      "kind": "h",
+      "text": "Restorative Yoga Safety",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Support first: If a pose feels effortful, use more props or change the shape.",
+        "Temperature: Many patients settle better when warm enough to fully relax.",
+        "Transition slowly: Long stillness can make rapid transitions uncomfortable, so move out of poses gradually."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Yin Yoga Safety",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Mild stretch only: Broad and tolerable is appropriate; sharp, electrical, or joint-pinch sensations are not.",
+        "Exit for neurological symptoms: Numbness, tingling, or shooting pain means back off or stop.",
+        "Use caution with hypermobility: Long-hold stretching can be the wrong tool in highly lax systems.",
+        "Modify extension-sensitive backs: Backbends and deep extension positions are not always helpful for active lumbar irritation."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "This material is educational and does not replace individual medical or rehabilitation advice. Choose poses and intensity based on diagnosis, irritability, and guidance from an appropriate clinician or qualified teacher."
+    },
+    {
+      "kind": "p",
+      "text": "5-20 minPer pose hold timeRestorative yoga often uses longer holds so the body has time to settle, soften, and stop fighting the position"
+    },
+    {
+      "kind": "h",
+      "text": "Restorative vs. Yin — Key Differences",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Although both styles use longer holds, they are not the same. One is usually more downregulating and fully supported; the other often involves a mild, sustained edge of sensation."
+    },
+    {
+      "kind": "h",
+      "text": "Restorative Yoga",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fully supported — the body should feel held up by the props rather than working to maintain the shape",
+        "Comfort first — if the pose feels effortful or clearly stretchy, the setup usually needs adjustment",
+        "Longer holds — enough time for the body to settle into stillness",
+        "Fewer poses — each pose is held longer and treated as a recovery environment",
+        "Best for: stress-heavy flares, poor sleep, high nervous-system reactivity, and very deconditioned patients"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Yin Yoga",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Passive with a mild edge — the aim is a broad, tolerable sensation rather than full comfort",
+        "More tissue loading — often chosen when the patient needs more than pure relaxation",
+        "Moderate hold times — long enough to create a distinct stretch experience",
+        "More poses per session — usually more movement through different regions than restorative practice",
+        "Best for: maintenance work, chronic stiffness, and selected fascial restriction patterns"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/restorative-yoga-pose-technique-demonstration.jpg",
+      "alt": "Restorative Yoga Pose Technique Demonstration"
+    },
+    {
+      "kind": "p",
+      "text": "Restorative Yoga Pose Technique Demonstration"
+    },
+    {
+      "kind": "h",
+      "text": "Is This for Me?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These practices can be highly useful, but the right choice depends on the stage of pain, irritability, joint stability, and how the nervous system is behaving."
+    },
+    {
+      "kind": "h",
+      "text": "Who Benefits Most",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "High-stress patientsWhen the nervous system is highly activated, restorative yoga is often a better starting point than more intense stretching or strengthening.",
+        "Anyone in an acute flareRestorative yoga is often more appropriate than yin during a flare because it reduces effort rather than adding more tissue demand.",
+        "Patients with sleep disturbanceA short evening restorative sequence can be a practical pre-sleep ritual for patients whose pain and stress rise at night.",
+        "People who “can’t relax”For patients who live in a constant state of tension, stillness and supported rest can become a therapeutic skill rather than a passive luxury.",
+        "Fascial restriction patterns (yin yoga)When the main complaint is persistent stiffness or reduced range despite decent pain control, yin-style loading may be worth considering if the joints and symptoms tolerate it well."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "CautionsCaution Severity: 2 of 5Hypermobility (Yin yoga caution)Patients with significant hypermobility often need more stability and control, not more long-duration stretching. Restorative yoga may still fit well; yin often needs much more caution.Acute joint injury (Yin yoga caution)If the tissue is acutely inflamed or structurally irritated, sustained loading may be the wrong choice in that area until symptoms settle and the diagnosis is clearer."
+    },
+    {
+      "kind": "h",
+      "text": "Why Long Holds Feel Different",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Long holds change both the tissue experience and the nervous-system experience. The exact mechanism varies by the person and the pose, but the practical effect is often that the body has more time to soften and reorganize."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fascial CreepOne reason longer holds are used is that connective tissues often respond differently to sustained load than to quick stretching. This does not mean every long hold is automatically therapeutic, but it helps explain why the experience feels different.",
+        "ThixotropyFascial tissues and their surrounding ground substance may feel less stiff after gentle sustained movement or pressure. Patients often describe this as “softening” or “melting,” which is a useful clinical description even when the exact mechanism is more complex than simple folklore.",
+        "Parasympathetic ActivationStillness, support, and slower breathing often shift the system toward a calmer state. This can matter as much as the mechanical stretch itself in chronic pain patients.",
+        "Muscle vs. Fascia TimingQuick stretches often feel muscular; longer sustained positions often feel broader, slower, and more diffuse. That difference is one reason some patients who dislike ordinary stretching still respond well to yin or restorative practice."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Prop Setup EssentialsIf the body cannot relax in the pose, add more support. In restorative work, comfort is not “cheating” — it is part of the treatment."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/restorative-yoga-props-setup-guide.jpg",
+      "alt": "Restorative Yoga Props Setup Guide"
+    },
+    {
+      "kind": "p",
+      "text": "Restorative Yoga Props Setup Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Restorative Poses",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These poses are most useful when the props do enough of the work that the patient can genuinely settle into them. If the body is still straining, the pose is probably not restorative yet."
+    },
+    {
+      "kind": "h",
+      "text": "Supported Child's Pose5-10 minutes",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Props NeededBolster2 blanketsOptional: block under bolster for incline"
+    },
+    {
+      "kind": "p",
+      "text": "Setup InstructionsKneel with knees comfortably apart, place a bolster between the thighs, and let the torso drape over it. Add blankets under the knees or chest as needed so the position feels quiet and supported rather than effortful."
+    },
+    {
+      "kind": "p",
+      "text": "MPS-Specific BenefitOften useful for lumbar and thoracolumbar tension because it combines support, flexion tolerance, and a calming breathing position without much muscular demand."
+    },
+    {
+      "kind": "p",
+      "text": "Muscles & Fascia TargetedParaspinals, quadratus lumborum, erector spinae group, thoracolumbar fascia"
+    },
+    {
+      "kind": "p",
+      "text": "Modification for PainReduce spinal flexion with more support if the low back is irritable. Use more padding under the knees or a chair-supported version if kneeling is uncomfortable."
+    },
+    {
+      "kind": "h",
+      "text": "Supported Fish (Heart Opener)5-10 minutes",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Props NeededBolster1-2 blanketsOptional: strap around thighs"
+    },
+    {
+      "kind": "p",
+      "text": "Setup InstructionsRecline over a lengthwise bolster with enough head support to keep the neck comfortable. Arms can rest wide or by the sides depending on shoulder tolerance."
+    },
+    {
+      "kind": "p",
+      "text": "MPS-Specific BenefitCan be useful for patients with anterior-chain tightness, rounded-shoulder posture, and upper-crossed-type patterns. It may help reduce chest-wall guarding and improve tolerance to more upright posture later."
+    },
+    {
+      "kind": "p",
+      "text": "Muscles & Fascia TargetedPectoralis major and minor, anterior deltoid, subclavius, intercostals, anterior cervical fascia"
+    },
+    {
+      "kind": "p",
+      "text": "Modification for PainIncrease head and upper-back support if the neck or upper traps tighten. Keep the arms lower if wide-arm positioning aggravates the shoulder."
+    },
+    {
+      "kind": "h",
+      "text": "Legs Up the Wall (Supported)10-15 minutes",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Props NeededBolster or folded blanketWall spaceEye pillow"
+    },
+    {
+      "kind": "p",
+      "text": "Setup InstructionsLie with the legs supported on the wall and the pelvis slightly elevated if that feels comfortable. Keep the position easy and adjust distance from the wall to reduce tension."
+    },
+    {
+      "kind": "p",
+      "text": "MPS-Specific BenefitMany people find this pose calming and helpful for whole-body downregulation, especially when lower-body heaviness, restlessness, or lumbar compression sensations improve with gentle support and elevation."
+    },
+    {
+      "kind": "p",
+      "text": "Muscles & Fascia TargetedHamstrings (gentle passive stretch), lumbar paraspinals, psoas (relative relaxation), pelvic floor"
+    },
+    {
+      "kind": "p",
+      "text": "Modification for PainBend the knees or rest the calves on a chair if straight legs create hamstring or low-back tension."
+    },
+    {
+      "kind": "h",
+      "text": "Supported Side-Lying Twist5-8 minutes each side",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Props NeededBolster2 blanketsOptional: block"
+    },
+    {
+      "kind": "p",
+      "text": "Setup InstructionsRotate gently into a side-supported twist with the torso fully draped on props. Build enough height so the body can settle into the shape without effort."
+    },
+    {
+      "kind": "p",
+      "text": "MPS-Specific BenefitMay help selected patients with rib, oblique, thoracolumbar, or quadratus lumborum tension by combining support, gentle rotation, and easy breathing."
+    },
+    {
+      "kind": "p",
+      "text": "Muscles & Fascia TargetedObliques, quadratus lumborum, thoracolumbar fascia, intercostals, latissimus dorsi"
+    },
+    {
+      "kind": "p",
+      "text": "Modification for PainMake the twist shallower and more supported if the back, ribs, or SI region feels sensitive."
+    },
+    {
+      "kind": "h",
+      "text": "Supported Savasana10-20 minutes",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Props NeededBolster2-3 blanketsEye pillowOptional: sandbag for grounding"
+    },
+    {
+      "kind": "p",
+      "text": "Setup InstructionsLie supine with support under the knees, head, and body temperature as needed. The aim is complete comfort, not endurance."
+    },
+    {
+      "kind": "p",
+      "text": "MPS-Specific BenefitThis is often the most reliable restorative pose for general nervous-system downregulation, especially in patients whose symptoms worsen with stress, poor sleep, or whole-body guarding."
+    },
+    {
+      "kind": "p",
+      "text": "Muscles & Fascia TargetedFull-body relaxation and reduced generalized guarding rather than one specific muscle group"
+    },
+    {
+      "kind": "p",
+      "text": "Modification for PainUse a reclined version rather than flat supine if the chest, neck, or low back feels better on an incline."
+    },
+    {
+      "kind": "h",
+      "text": "Supported Reclined Butterfly5-10 minutes",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Props NeededBolster2 blocks2 blanketsStrap (optional)"
+    },
+    {
+      "kind": "p",
+      "text": "Setup InstructionsRecline over support with the soles of the feet together and the knees well supported. The legs should feel held, not stretched."
+    },
+    {
+      "kind": "p",
+      "text": "MPS-Specific BenefitCan be useful when the hips, adductors, chest, and front body all feel shortened or guarded, provided the setup is supportive enough that the pose stays restorative rather than intense."
+    },
+    {
+      "kind": "p",
+      "text": "Muscles & Fascia TargetedHip adductors, iliopsoas region, pectineus, anterior hip tissues, pectoral region"
+    },
+    {
+      "kind": "p",
+      "text": "Modification for PainRaise support under the knees if the inner thighs or groin feel strongly stretched. In restorative work, comfort matters more than depth."
+    },
+    {
+      "kind": "h",
+      "text": "Supported Forward Fold5-10 minutes",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Props NeededBolster1-2 blanketsOptional: strap around feet"
+    },
+    {
+      "kind": "p",
+      "text": "Setup InstructionsSit with the torso folded over enough support that the spine and neck can soften without effort. Bend the knees as needed."
+    },
+    {
+      "kind": "p",
+      "text": "MPS-Specific BenefitCan be soothing for some patients with posterior-chain stiffness, especially when the head and trunk are fully supported and the pose feels more calming than demanding."
+    },
+    {
+      "kind": "p",
+      "text": "Muscles & Fascia TargetedPosterior chain fascia: hamstrings, gluteals, thoracolumbar fascia, erector spinae, suboccipital region"
+    },
+    {
+      "kind": "p",
+      "text": "Modification for PainUse generous knee bend and more height under the torso if hamstrings, gluteals, or the neck become tense."
+    },
+    {
+      "kind": "h",
+      "text": "Supported Bridge5-8 minutes",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Props Needed1-2 yoga blocksBlanket"
+    },
+    {
+      "kind": "p",
+      "text": "Setup InstructionsLie on the back with the pelvis supported and the low back comfortable. The support should feel broad and secure, not sharp or unstable."
+    },
+    {
+      "kind": "p",
+      "text": "MPS-Specific BenefitMay gently open the front of the hips and trunk in patients who feel compressed by sitting, hip flexor guarding, or low-back stiffness."
+    },
+    {
+      "kind": "p",
+      "text": "Muscles & Fascia TargetedPsoas region, iliacus, rectus femoris, anterior hip tissues, abdominal fascia"
+    },
+    {
+      "kind": "p",
+      "text": "Modification for PainUse lower support or a firmer bolster if the low back feels pinchy or too compressed."
+    },
+    {
+      "kind": "p",
+      "text": "Beginner Restorative SequenceSupported Child's Pose — use enough support that the torso can fully restSupported Reclined Butterfly — support the knees generouslySupported Side-Lying Twist — keep the twist shallow and comfortableLegs Up the Wall — bend the knees if hamstrings or low back tightenFinal Savasana — use head, knee, and body support for full comfort"
+    },
+    {
+      "kind": "h",
+      "text": "Yin Poses for Tissue Release",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Yin poses are best approached as mild, patient, sustained loading — not as end-range stretching contests."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Caterpillar (Seated Forward Fold)Hold:3-5 minutesTarget Fascia & TissuePosterior chain fascia and posterior trunk tissuesContraindicationsAvoid or modify in clearly flexion-intolerant lumbar pain or when the pose produces nerve tension symptoms rather than a mild broad stretch.How to EnterFold forward gently from sitting with the spine allowed to relax naturally. Bend the knees as needed to make the shape sustainable.Finding Your EdgeLook for a broad, mild stretch rather than a sharp or nerve-like sensation. Yin intensity should be modest, not forceful.Exit ProtocolCome out slowly, pause upright, and give the back and hips a moment to re-adjust before moving on.",
+        "Dragon (Low Lunge)Hold:3-5 minutes each sideTarget Fascia & TissueHip flexor fascia and anterior hip tissuesContraindicationsModify heavily or avoid when acute hip-flexor strain, knee sensitivity, or groin pain makes the pose more provocative than therapeutic.How to EnterMove into a supported low lunge and stop at the first useful edge rather than the deepest version possible.Finding Your EdgeThe target is a dull, tolerable stretch in the front of the hip — not knee pain, joint pinching, or sharp groin pain.Exit ProtocolBack out slowly and use a neutral counterpose before switching sides.",
+        "Shoelace (Seated Pigeon)Hold:3-5 minutes each sideTarget Fascia & TissueDeep lateral hip and gluteal fasciaContraindicationsAvoid or modify in acute piriformis syndrome with clear nerve irritability, significant labral symptoms, or marked hip impingement.How to EnterUse supports to create a sustainable hip shape and reduce knee strain. The pose should target the outer hip, not the knee joint.Finding Your EdgeA broad deep hip stretch is appropriate. Sharp knee, groin, or nerve-like symptoms are not.Exit ProtocolCome out slowly, extend the legs, and give the hips a moment to settle before changing sides.",
+        "Sphinx / SealHold:3-5 minutes (Sphinx), 2-3 minutes (Seal)Target Fascia & TissueAnterior trunk tissues and lumbar / thoracolumbar extension structuresContraindicationsAvoid or modify in clearly extension-intolerant lumbar pain, unstable spondylolisthesis patterns, or pregnancy stages where prone backbends are not appropriate.How to EnterBegin with a mild supported backbend rather than jumping to a deep version. Progress only if extension feels relieving or neutral, not pinchy.Finding Your EdgeA gentle, broad front-body opening or mild lumbar extension sensation may be appropriate. Localized sharp compression is not.Exit ProtocolLower slowly and use a neutral or flexion-based counterpose if it feels helpful.",
+        "Banana PoseHold:3-5 minutes each sideTarget Fascia & TissueLateral fascial chain from hip to ribcage and upper trunkContraindicationsUse caution with acute rib pain, intercostal strain, or highly reactive QL pain.How to EnterCreate a gentle crescent shape in supine and support the body enough that the side stretch remains broad and sustainable.Finding Your EdgeThe sensation should feel distributed along the side of the body rather than concentrated sharply in one irritated point.Exit ProtocolReturn to center slowly and pause in neutral before changing sides.",
+        "Twisted RootsHold:3-5 minutes each sideTarget Fascia & TissueSpinal fascia, oblique sling system, and posterior hip tissuesContraindicationsUse caution in acute disc-related pain, strong SI-joint irritability, or fresh spinal treatment that has left the area reactive.How to EnterMove into a supported supine twist with enough props that the body can settle without forcing the rotation.Finding Your EdgeA broad twist sensation through the torso and outer hip can be appropriate. Sharp low-back, SI, or nerve symptoms are not.Exit ProtocolGuide the legs back to center slowly and rest before switching sides.",
+        "ButterflyHold:3-5 minutesTarget Fascia & TissueInner-thigh fascia and medial-chain tissuesContraindicationsModify or avoid in acute groin strain, significant medial-knee issues, or when the pose creates more joint strain than soft-tissue benefit.How to EnterSit with the soles of the feet together and use support or distance-from-pelvis changes to make the pose tolerable.Finding Your EdgeThe sensation should feel like a broad inner-thigh stretch rather than knee strain or sharp groin pain.Exit ProtocolCome up slowly, bring the knees together, and gently reset before moving on.",
+        "Melting Heart (Puppy Pose)Hold:3-5 minutesTarget Fascia & TissueThoracic and shoulder fascia with latissimus and chest-opening biasContraindicationsModify or avoid in acute shoulder impingement, recent rotator cuff injury, or highly irritable thoracic extension pain.How to EnterUse support under the chest or head as needed and move only into a range the shoulders tolerate calmly.Finding Your EdgeA broad stretch across the chest, shoulders, and upper back is appropriate. Sharp anterior-shoulder or nerve symptoms are not.Exit ProtocolWalk back out slowly and neutralize the upper back with an easy counterpose."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/yin-yoga-fascial-release-technique-demonstration.jpg",
+      "alt": "Yin Yoga Fascial Release Technique Demonstration"
+    },
+    {
+      "kind": "p",
+      "text": "Yin Yoga Fascial Release Technique Demonstration"
+    },
+    {
+      "kind": "h",
+      "text": "Props Guide",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Props are part of the treatment. Better support usually means better downregulation, less guarding, and a more useful therapeutic experience."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Yoga Bolster (Firm Rectangular)The most versatile restorative prop. It provides broad support for reclining, folding, and twisting positions.Budget AlternativeFirm bed pillows wrapped tightly, stacked cushions, or folded blankets can often work well enough for home practice.",
+        "Yoga Blocks (2)Useful for adjusting pose height, supporting the knees, or reducing range.Budget AlternativeFirm books wrapped in a towel or similarly stable household substitutes.",
+        "Blankets (2-3)Useful for padding, warmth, head support, and fine-tuning almost every restorative setup.Budget AlternativeBath towels, fleece blankets, or other foldable household textiles.",
+        "Yoga StrapHelps hold a position passively without requiring extra muscular effort.Budget AlternativeA robe belt, long scarf, or other non-elastic fabric strap substitute.",
+        "Eye PillowUseful for light blocking and a gentle settling cue during final relaxation poses.Budget AlternativeA folded washcloth or a small soft cloth placed over the eyes."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Sample Sequences",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These example sequences show how poses can be combined into a full session. They are templates, not rigid rules."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Restorative: Nervous System ResetAbout 60 minutesA deeply supported sequence aimed at calming the system during stress-heavy or flare-prone periodsSupported Child's Pose 8 minSupported Fish (Heart Opener) 10 minSupported Side-Lying Twist (each side) 6 min x 2Legs Up the Wall 12 minSupported Savasana 18 min",
+        "Yin: Upper Body Fascial ReleaseAbout 45 minutesA sequence emphasizing thoracic, chest, shoulder, and upper-back tissuesMelting Heart (Puppy Pose) 4 minSphinx 4 minSupported Fish (passive on bolster) 5 minBanana Pose (each side) 4 min x 2Twisted Roots (each side) 4 min x 2Supported Savasana 10 min",
+        "Yin: Hips & Lower BodyAbout 45 minutesA sequence emphasizing hips, adductors, posterior chain, and lower-body fasciaButterfly 4 minDragon (each side) 4 min x 2Shoelace (each side) 4 min x 2Caterpillar 5 minTwisted Roots (each side) 3 min x 2Supported Savasana 8 min",
+        "20-Minute Bedtime Restorative20 minutesA short evening routine aimed at easing tension and preparing for sleepSupported Reclined Butterfly 5 minLegs Up the Wall 5 minSupported Savasana 10 min"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/restorative-yoga-sequence-clinical-evidence-summary.jpg",
+      "alt": "Restorative Yoga Sequence Clinical Evidence Summary"
+    },
+    {
+      "kind": "p",
+      "text": "Restorative Yoga Sequence Clinical Evidence Summary"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Longer Holds Change the ExperienceLonger holds can shift the experience from ordinary stretching toward a slower, more calming practice that many chronic-pain patients tolerate better.",
+        "Less Effort Often Helps MoreRestorative yoga is most useful when the body is so well supported that the nervous system stops guarding against the pose.",
+        "Start with DownregulationWhen the nervous system is highly reactive, restorative practice often makes more sense before stronger or more sensation-focused yin work.",
+        "Props MatterSupport changes everything. Better prop setup usually improves both comfort and therapeutic effect.",
+        "Find the Edge, Not the MaximumIn yin yoga, useful intensity is usually mild and broad. Once the body starts defending, the pose is no longer doing what you want it to do.",
+        "Consistency Beats IntensityShort, regular practice usually works better than occasional marathon sessions, especially in patients with persistent pain or stress-related flare patterns."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Continue Learning",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Yoga for Myofascial Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A broader guide to yoga approaches, including more active styles alongside restorative and yin practices."
+    },
+    {
+      "kind": "h",
+      "text": "Tai Chi & Qigong",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Gentle meditative movement practices that may complement restorative yoga well."
+    },
+    {
+      "kind": "h",
+      "text": "Mindfulness & Meditation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A useful complement when stress and vigilance strongly amplify pain."
+    },
+    {
+      "kind": "h",
+      "text": "Stretching Fundamentals",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A guide to how different types of stretching and tissue loading differ in practice."
+    },
+    {
+      "kind": "h",
+      "text": "Fascia System",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A deeper look at fascia, tissue hydration, and why slow loading may feel different from quick stretching."
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Optimization",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How evening routines, relaxation, and stress reduction can support sleep and pain recovery."
+    },
+    {
+      "kind": "h",
+      "text": "Mechanical shear, fascial glide & tone down-regulation",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Palpation mappingHands-on exam locates taut bands and symptom reproductionGradual compression identifies hyperirritable nodules whose referred pain matches the patient’s complaint.Clear symptom reproduction guides targeted treatment over broad nonspecific massage.",
+        "2Tissue glideSustained pressure or decompression restores fascial mobilityControlled mechanical load improves relative glide between muscle layers and lowers protective guarding.Excessive bruising or high pain provocation is unnecessary for effective release.",
+        "3Reflex relaxationMechanoreceptor input quiets local motor neuron driveSlow graded pressure stimulates Ruffini and interstitial receptors, easing resting muscle tone.Combining gentle breathwork enhances parasympathetic down-regulation.",
+        "4Movement integrationImmediate range-of-motion drills lock in new lengthFollowing manual release with active end-range control and strengthening improves medium-term outcomes.Self-release tools work best as brief warm-ups before exercise."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses4 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Physiology (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Comparative effectiveness of exercise types and doses for improving pain intensity in women with fibromyalgia syndrome: a systematic review and dose–response meta-analysisMeta-analysis · Frontiers in Physiology",
+        "2026Comparison of the Effects of Three Types of Exercise (Aerobic Exercise, Resistance Training, and Mind-Body Exercise) on Fibromyalgia: A Systematic Review and Network Meta-Analysis of Randomized Controlled TrialsMeta-analysis · Pain Research and Management",
+        "2026Is yoga more beneficial than exercise-based interventions for patients with chronic low back pain? A systematic review and meta-analysisMeta-analysis · Frontiers in Medicine",
+        "2025Exercise prescription for improving chronic low back pain in adults: a network meta-analysisMeta-analysis · Frontiers in Public Health"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/restorative-yoga/"
+}

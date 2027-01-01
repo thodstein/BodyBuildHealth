@@ -1,0 +1,795 @@
+{
+  "id": "nutrition-pain",
+  "slug": "nutrition-pain",
+  "title": "Nutrition & Anti-Inflammatory Diet",
+  "summary": "How dietary choices can influence pain sensitivity, recovery, sleep, and overall inflammatory load",
+  "blocks": [
+    {
+      "kind": "p",
+      "text": "SupportiveMain practical valueNutrition is most useful as one part of a broader pain-recovery plan that also includes sleep, movement, and stress regulation"
+    },
+    {
+      "kind": "h",
+      "text": "The Inflammation-Pain Connection",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Food choices shape the biological environment in which pain either settles more easily or stays amplified."
+    },
+    {
+      "kind": "p",
+      "text": "Nutrition does not replace good diagnosis or treatment, but it can meaningfully influence the background factors that affect recovery, pain sensitivity, and inflammation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pro-Inflammatory Dietary PatternA diet high in ultra-processed food, added sugars, poor-quality fats, and low fiber is often associated with worse metabolic health and a higher inflammatory burden. That does not mean every pain flare is caused by one food. It means the overall pattern matters.",
+        "Anti-Inflammatory Dietary PatternA higher-quality eating pattern — rich in vegetables, fruit, legumes, fish, olive oil, nuts, seeds, and minimally processed foods — tends to support a healthier inflammatory balance, better recovery, and better long-term health.",
+        "The Gut-Pain ConnectionFiber, food diversity, and lower processed-food intake can support a healthier gut environment, which may indirectly support pain regulation and inflammatory balance."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/nutrition-pain-overview.jpg",
+      "alt": "Inflammation-Pain Connection Pathway Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Inflammation-Pain Connection Pathway Diagram"
+    },
+    {
+      "kind": "h",
+      "text": "Anti-Inflammatory Pattern at a Glance",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Better Fat QualityMore olive oil, fish, nuts, and seeds; fewer highly processed fats",
+        "More Plants & FiberVegetables, fruit, legumes, and whole grains support better diet quality and gut health",
+        "Lower Processed Food LoadReducing ultra-processed foods often improves the overall inflammatory profile",
+        "Supportive MicronutrientsMagnesium, vitamin D, omega-3s, and adequate protein may matter when intake is low"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Foods to Reduce",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The most practical targets are the foods that most strongly degrade overall diet quality: sugary drinks, ultra-processed foods, refined snack foods, and frequent fried foods."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Refined Sugars & Added SweetenersWhy It MattersHigh intake of added sugar is associated with worse metabolic health and higher inflammatory burden in many people. Rapid blood sugar swings may also worsen energy stability, cravings, and pain coping.Common SourcesSugar-sweetened beveragesCandy, pastries, and dessertsSweetened yogurt and flavored milk drinksMany packaged sauces and condimentsHighly sweetened breakfast itemsBetter AlternativesWhole fruitUnsweetened yogurt with berriesCinnamon or vanilla for flavorLess-sweet beverage options",
+        "Highly Processed Oils & Fried FoodsWhy It MattersUltra-processed fried foods and heavily refined oils often travel with a broader processed-food pattern that is associated with worse cardiometabolic and inflammatory health. The issue is usually the overall dietary pattern, not fear of any one ingredient in isolation.Common SourcesDeep-fried fast foodRepeatedly heated frying oilsPackaged snacks built around refined oilsHighly processed convenience foodsBetter AlternativesExtra virgin olive oilAvocado oilLess-fried cooking methodsMore home-prepared meals",
+        "Trans Fats & Partially Hydrogenated OilsWhy It MattersArtificial trans fats are strongly associated with worse cardiovascular and inflammatory health and have very little reason to remain in a health-supportive diet.Common SourcesFoods containing partially hydrogenated oilsSome older packaged baked goods and shelf-stable snacksCertain low-quality fried foodsBetter AlternativesFoods with short, recognizable ingredient listsHome-prepared baked foods using simpler fatsMinimally processed snacks",
+        "Ultra-Processed FoodsWhy It MattersUltra-processed foods are often low in fiber, high in refined ingredients, and easy to overconsume. Their biggest problem is usually the dietary pattern they create: less whole food, less micronutrient density, and worse metabolic regulation over time.Common SourcesPackaged snack foodsHighly processed frozen mealsSoft drinks and energy drinksRefined shelf-stable convenience foodsSweetened cereals and barsBetter AlternativesSimple whole-food mealsBatch-cooked proteins and grainsFruit, yogurt, nuts, and hummus-based snacksLess-processed convenience options",
+        "Excessive AlcoholWhy It MattersAlcohol can worsen sleep quality, recovery, hydration, and inflammatory balance when intake is excessive or frequent. It can also interact with medications and disrupt pain management indirectly through sleep and mood.Common SourcesFrequent daily drinkingBinge-drinking episodesSugary mixed drinksUsing alcohol to self-manage pain or stressBetter AlternativesAlcohol-free days each weekSparkling water or tea-based alternativesLower-sugar social drink optionsSeparating stress relief from alcohol use",
+        "Refined CarbohydratesWhy It MattersHeavily refined carbohydrates are often lower in fiber and micronutrients than their less processed counterparts. In some patients, large refined-carb loads contribute to energy crashes, cravings, and worse dietary stability.Common SourcesWhite bread and white pastaMany commercial pastries and bagelsRefined crackers and snack foodsSugary refined breakfast cerealsBetter AlternativesWhole grainsLegumesPotatoes and root vegetablesHigher-fiber grain choices"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/anti-inflammatory-foods-guide.jpg",
+      "alt": "Anti Inflammatory Foods Guide"
+    },
+    {
+      "kind": "p",
+      "text": "Anti Inflammatory Foods Guide"
+    },
+    {
+      "kind": "h",
+      "text": "Foods to Emphasize",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The most useful anti-inflammatory foods are usually the foods that improve the whole diet: fish, olive oil, berries, leafy greens, legumes, nuts, seeds, and herb-rich meals."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fatty FishKey Compounds EPA and DHA omega-3 fatsFatty fish are often highlighted because they provide marine omega-3 fats that support a healthier inflammatory balance and may be useful in broader chronic pain and cardiovascular patterns.Top SourcesSalmonSardinesMackerelAnchoviesHerringRegular inclusion through food choices where appropriate",
+        "BerriesKey Compounds Polyphenols, anthocyanins, vitamin CBerries are useful because they provide fiber and polyphenols with relatively low sugar load compared with many sweet foods. They are an easy way to increase plant diversity in the diet.Top SourcesBlueberriesCherriesBlackberriesRaspberriesStrawberriesFrequent inclusion as part of a whole-food eating pattern",
+        "Leafy GreensKey Compounds Folate, magnesium, vitamin K, nitrates, polyphenolsLeafy greens help because they increase micronutrient density and fiber while displacing lower-quality foods. They are especially useful in patients whose diets are low in vegetables overall.Top SourcesSpinachKaleSwiss chardArugulaCollard greensRegular daily intake when tolerated and accessible",
+        "Turmeric & Curcumin-Containing FoodsKey Compounds CurcuminoidsTurmeric is often discussed for anti-inflammatory support. It is reasonable to use as a food ingredient; the effect of concentrated supplements is less certain and depends on the product.Top SourcesTurmeric rootTurmeric powderGolden milk preparationsCurcumin-containing dishesFood-based use is a practical starting point",
+        "GingerKey Compounds Gingerols and related compoundsGinger is commonly used in anti-inflammatory eating patterns and may support symptom management in some people, especially when used consistently as part of whole-diet change.Top SourcesFresh ginger rootDried ginger powderGinger teaCooking with gingerUse regularly in meals or tea if well tolerated",
+        "Nuts & SeedsKey Compounds Healthy fats, magnesium, vitamin E, fiberNuts and seeds add fiber, micronutrients, and healthier fats to the diet. They are often more useful as a replacement for ultra-processed snacks than as “superfoods” in isolation.Top SourcesWalnutsAlmondsFlaxseedChia seedsPumpkin seedsUse as a regular snack or meal addition when tolerated",
+        "Extra Virgin Olive OilKey Compounds Oleic acid and polyphenolsExtra virgin olive oil is a cornerstone of Mediterranean-style eating patterns and is often one of the simplest high-impact dietary upgrades when replacing heavily refined fats.Top SourcesHigh-quality extra virgin olive oilUse regularly as the main added fat when practical",
+        "Dark Chocolate & CacaoKey Compounds Flavanols, polyphenols, magnesiumDark chocolate and cacao can fit into an anti-inflammatory pattern in modest portions, especially when they replace sweeter processed desserts rather than adding extra sugar load.Top SourcesDark chocolateRaw cacao powderCacao nibsUnsweetened cocoa powderUse in modest portions if it fits the overall diet"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Mediterranean Diet",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A Mediterranean-style pattern has one of the strongest evidence bases for improving overall cardiometabolic and inflammatory health. It is a practical model for anti-inflammatory eating because it is food-based, realistic, and adaptable."
+    },
+    {
+      "kind": "h",
+      "text": "Key Principles",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Olive oil as a main added fat",
+        "More vegetables, fruit, legumes, nuts, and seeds",
+        "More fish and less ultra-processed food",
+        "More whole grains and fewer refined starches",
+        "Less red meat and fewer sugary drinks",
+        "More simple home-prepared meals"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mediterranean Pattern vs. Standard Western Pattern",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Mediterranean",
+        "Western / Standard American"
+      ],
+      "rows": [
+        [
+          "Primary Fat Source",
+          "Olive oil, nuts, fish",
+          "More refined oils and processed fats"
+        ],
+        [
+          "Omega-3 Intake",
+          "Usually higher",
+          "Often lower"
+        ],
+        [
+          "Fiber Intake",
+          "Usually higher",
+          "Often lower"
+        ],
+        [
+          "Fruit & Vegetable Intake",
+          "Usually much higher",
+          "Often modest"
+        ],
+        [
+          "Processed Food Proportion",
+          "Usually lower",
+          "Often higher"
+        ],
+        [
+          "Red Meat Frequency",
+          "Usually lower",
+          "Often higher"
+        ],
+        [
+          "Inflammatory Burden",
+          "Often lower overall",
+          "Often higher overall"
+        ],
+        [
+          "Gut Microbiome Support",
+          "Typically more favorable",
+          "Often less fiber-supportive"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical perspective The strength of the Mediterranean model is not one miracle ingredient — it is the combination of whole-food quality, healthier fats, fiber, and lower ultra-processed food exposure."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/mediterranean-diet-meal-plan-overview.jpg",
+      "alt": "Mediterranean Diet Meal Plan Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Mediterranean Diet Meal Plan Overview"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/market.avif",
+      "alt": "A busy fruit and vegetable market in China, in an old painting."
+    },
+    {
+      "kind": "p",
+      "text": "A busy fruit and vegetable market in China, in an old painting. Fresh and varied food is a good place to start.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Nutrients for Muscle & Myofascial Health",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Certain nutrients matter more when deficiency, low intake, or dietary imbalance is likely. The goal is not supplementing everything by default, but identifying what is actually relevant."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MagnesiumMuscle function, nerve signaling, sleep supportWhy It MattersMagnesium is frequently discussed in chronic pain because it is relevant to muscle contraction/relaxation, sleep, and broader pain processing. It is most useful to think about when intake is low or deficiency is likely.UseUse only according to product labeling or clinician guidanceWhen to Think About ItLow intake is common, and stress, alcohol, GI issues, and some medications can worsen magnesium status.Food SourcesPumpkin seedsDark chocolateSpinachAlmondsBeans",
+        "Vitamin DPain sensitivity, immune function, bone and muscle healthWhy It MattersVitamin D is worth reviewing in persistent musculoskeletal pain, especially when deficiency is likely. Correcting deficiency can be important, but supplementation is most reasonable when status is actually low or risk is high.UseUse according to lab results or clinician guidanceWhen to Think About ItDeficiency is common in people with limited sun exposure, darker skin, indoor lifestyles, obesity, or older age.Food SourcesFatty fishEgg yolksFortified foodsSun exposure",
+        "Omega-3 Fatty AcidsInflammatory balance and cell membrane functionWhy It MattersOmega-3 fats are frequently used in anti-inflammatory dietary strategies because they support a healthier overall inflammatory profile and may be especially relevant when fish intake is low.UseUse according to product labeling or clinician guidanceWhen to Think About ItMany people eating a Western-style diet consume relatively little marine omega-3.Food SourcesSalmonSardinesMackerelFish oil or algal oilWalnuts and flaxseed",
+        "B VitaminsNerve function, energy metabolism, red blood cell supportWhy It MattersB vitamins are relevant when neuropathic symptoms, fatigue, restricted diets, or malabsorption are part of the picture. Their role is strongest when true insufficiency is present.UseUse according to product labeling, lab findings, or clinician guidanceWhen to Think About ItB12 deficiency is especially relevant in vegans, some older adults, and people using certain medications.Food SourcesEggsNutritional yeastLiver and meatsLegumesLeafy greens",
+        "ZincTissue repair and immune supportWhy It MattersZinc is relevant to repair and immune function. It is usually not the first nutrient discussed in pain care, but it matters when dietary quality is poor or deficiency is suspected.UseUse according to product labeling or clinician guidanceWhen to Think About ItDeficiency risk is higher in restrictive diets, some GI disorders, and diets very low in animal foods.Food SourcesOystersBeefPumpkin seedsLentilsCashews",
+        "Vitamin CCollagen support, antioxidant function, iron absorptionWhy It MattersVitamin C matters because it supports connective tissue integrity and recovery. In practice, food intake is often easier and safer to emphasize before high-dose supplementation.UseUse according to product labeling or clinician guidanceWhen to Think About ItLow fruit and vegetable intake, smoking, and some stress-heavy lifestyles increase the chance of insufficiency.Food SourcesBell peppersKiwiBroccoliStrawberriesCitrus fruits"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Hydration & Fascia",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Hydration matters for general tissue function, energy, exercise tolerance, and comfort. In pain care, dehydration is one more factor that can worsen stiffness, fatigue, and recovery."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Connective Tissue & HydrationConnective tissues function best when overall hydration and movement are adequate. Hydration is not a miracle treatment, but poor hydration can worsen how stiff and fatigued tissues feel.",
+        "Dehydration & PainEven mild dehydration can worsen fatigue, exercise tolerance, and discomfort. For some patients it is a small but very fixable contributor to the bigger pain picture."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Hydration Principles",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Drink regularly across the day rather than in large bursts",
+        "Increase fluids during exercise, heat, or illness",
+        "Use electrolytes when sweating heavily or when fluid intake is poor",
+        "Watch urine color and general thirst as simple practical markers",
+        "Remember that sleep, diet quality, and alcohol all influence hydration too"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hydration-fascia-health-clinical-evidence-summary.jpg",
+      "alt": "Hydration Fascia Health Clinical Evidence Summary"
+    },
+    {
+      "kind": "p",
+      "text": "Hydration Fascia Health Clinical Evidence Summary"
+    },
+    {
+      "kind": "h",
+      "text": "Interactive Meal Planning Guide",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These sample patterns are not strict prescriptions. They are examples of how to build meals around higher-quality food choices for different pain contexts."
+    },
+    {
+      "kind": "h",
+      "text": "General Chronic PainA broadly anti-inflammatory pattern emphasizing fish, vegetables, legumes, whole grains, and healthy fats.",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Priority Nutrients Omega-3 fats, polyphenols, magnesium, fiber, vitamin-rich whole foods"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Breakfast",
+        "Lunch",
+        "Dinner",
+        "Snacks"
+      ],
+      "rows": [
+        [
+          "Day 1",
+          "Oats with walnuts, berries, and seeds",
+          "Large salad with fish, olive oil, legumes, and vegetables",
+          "Baked fish with vegetables and a whole grain",
+          "Fruit, nuts, dark chocolate in modest portions"
+        ],
+        [
+          "Day 2",
+          "Green smoothie with seeds and fruit",
+          "Whole-grain wrap or bowl with hummus, vegetables, and protein",
+          "Lean protein with vegetables and a fiber-rich starch",
+          "Nuts, tea, yogurt, fruit"
+        ],
+        [
+          "Day 3",
+          "Eggs with vegetables and whole-grain toast",
+          "Legume-based bowl or salad with olive oil dressing",
+          "Chicken or fish with greens and roasted vegetables",
+          "Seeds, berries, herbal tea"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial PainEmphasizes hydration, magnesium-rich foods, protein quality, and micronutrient density to support recovery and reduce common perpetuating factors.",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Priority Nutrients Magnesium, protein, vitamin C, B vitamins, hydration"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Breakfast",
+        "Lunch",
+        "Dinner",
+        "Snacks"
+      ],
+      "rows": [
+        [
+          "Day 1",
+          "Overnight oats or yogurt with seeds and fruit",
+          "Protein + greens + legumes or broth-based meal",
+          "Fatty fish or lean meat with greens and a whole-food carbohydrate",
+          "Pumpkin seeds, fruit, water or electrolyte-supportive fluids"
+        ],
+        [
+          "Day 2",
+          "Smoothie with greens, fruit, seeds, and protein",
+          "Large salad or grain bowl with protein and healthy fats",
+          "Slow-cooked protein with vegetables and a supportive starch",
+          "Nuts, citrus fruit, tea"
+        ],
+        [
+          "Day 3",
+          "Eggs with spinach and avocado",
+          "Soup, legumes, or fish-based meal with vegetables",
+          "Sardines, salmon, or another protein with greens and grains",
+          "Dark chocolate in moderation, seeds, fruit"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Inflammatory PainEmphasizes fish, olive oil, berries, legumes, greens, herbs, and lower ultra-processed food intake.",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Priority Nutrients Omega-3, polyphenols, fiber, herbs/spices, olive oil"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Breakfast",
+        "Lunch",
+        "Dinner",
+        "Snacks"
+      ],
+      "rows": [
+        [
+          "Day 1",
+          "Berry-rich breakfast with seeds and tea",
+          "Fish or legumes over greens with olive oil",
+          "Herb-rich protein with vegetables and beans or whole grains",
+          "Fruit, nuts, tea"
+        ],
+        [
+          "Day 2",
+          "High-fiber porridge with berries and walnuts",
+          "Mediterranean-style salad or bowl",
+          "Salmon or another omega-3-rich meal with vegetables",
+          "Seeds, fruit, dark chocolate in moderation"
+        ],
+        [
+          "Day 3",
+          "Yogurt or oats with fruit and cacao",
+          "Vegetable soup or lentil-based meal with olive oil",
+          "Protein plus a large roasted vegetable plate",
+          "Tea, fruit, nuts"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Neuropathic PainEmphasizes B vitamins, omega-3s, magnesium, and generally nutrient-dense whole foods that support nerve and metabolic health.",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Priority Nutrients B vitamins, DHA/EPA, magnesium, vitamin E, protein"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Breakfast",
+        "Lunch",
+        "Dinner",
+        "Snacks"
+      ],
+      "rows": [
+        [
+          "Day 1",
+          "Eggs, greens, and avocado with whole-grain toast",
+          "Fish-based salad or grain bowl",
+          "Protein, vegetables, and a supportive starch",
+          "Nuts, seeds, fruit"
+        ],
+        [
+          "Day 2",
+          "Smoothie with greens, fruit, and seeds",
+          "Protein-rich salad with legumes and olive oil",
+          "Fish or lean meat with greens and grains",
+          "Trail mix and tea"
+        ],
+        [
+          "Day 3",
+          "Whole-food breakfast with protein and healthy fats",
+          "Bean or lentil bowl with vegetables",
+          "Broth-based protein and vegetable meal",
+          "Dark chocolate in moderation, nuts, kiwi or berries"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Supplements: Evidence Review",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Supplements can help in selected situations, especially when deficiency or low intake is likely, but they should not be the first or only nutrition strategy."
+    },
+    {
+      "kind": "h",
+      "text": "Curcumin / Turmeric Extract",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Active: Curcuminoids"
+    },
+    {
+      "kind": "p",
+      "text": "Moderate"
+    },
+    {
+      "kind": "p",
+      "text": "Curcumin is commonly discussed in anti-inflammatory pain care. Evidence is supportive in some pain conditions, but formulations vary widely and product quality matters."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "May interact with blood thinners and other medications. Supplement form is not the same as using turmeric in food."
+    },
+    {
+      "kind": "h",
+      "text": "Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use only according to product labeling or clinician guidance"
+    },
+    {
+      "kind": "h",
+      "text": "Fish Oil / Omega-3",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Active: EPA and DHA"
+    },
+    {
+      "kind": "p",
+      "text": "Strong"
+    },
+    {
+      "kind": "p",
+      "text": "Fish oil is one of the more established supplement discussions in inflammatory health, though food-first strategies are often easier to anchor."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Quality, purity, and medication interactions matter. Fish oil is not a shortcut around poor dietary pattern."
+    },
+    {
+      "kind": "h",
+      "text": "Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use only according to product labeling or clinician guidance"
+    },
+    {
+      "kind": "h",
+      "text": "Magnesium",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Active: Different magnesium salts"
+    },
+    {
+      "kind": "p",
+      "text": "Strong"
+    },
+    {
+      "kind": "p",
+      "text": "Magnesium is especially relevant when intake is low, sleep is poor, or muscle tension is prominent. Tolerability varies by form."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "GI side effects are common. Kidney function and medication review matter."
+    },
+    {
+      "kind": "h",
+      "text": "Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use only according to product labeling or clinician guidance"
+    },
+    {
+      "kind": "h",
+      "text": "Vitamin D3",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Active: Cholecalciferol"
+    },
+    {
+      "kind": "p",
+      "text": "Strong"
+    },
+    {
+      "kind": "p",
+      "text": "Vitamin D is most useful to supplement when deficiency or insufficiency is likely or confirmed. It is not a universal pain solution."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Lab context matters. More is not automatically better."
+    },
+    {
+      "kind": "h",
+      "text": "Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use according to lab findings or clinician guidance"
+    },
+    {
+      "kind": "h",
+      "text": "Boswellia",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Active: Boswellic acids"
+    },
+    {
+      "kind": "p",
+      "text": "Moderate"
+    },
+    {
+      "kind": "p",
+      "text": "Boswellia is frequently discussed in anti-inflammatory supplement protocols, with some supportive evidence in joint-related pain contexts."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Quality and standardization vary. Medication review still matters."
+    },
+    {
+      "kind": "h",
+      "text": "Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use only according to product labeling or clinician guidance"
+    },
+    {
+      "kind": "h",
+      "text": "Collagen Peptides",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Active: Hydrolyzed collagen"
+    },
+    {
+      "kind": "p",
+      "text": "Emerging"
+    },
+    {
+      "kind": "p",
+      "text": "Collagen is often discussed for connective tissue support, though the evidence is still evolving."
+    },
+    {
+      "kind": "h",
+      "text": "Cautions",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Product quality varies and it should not replace adequate protein intake overall."
+    },
+    {
+      "kind": "h",
+      "text": "Use",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Use only according to product labeling or clinician guidance"
+    },
+    {
+      "kind": "p",
+      "text": "Dietary Change Action PlanUpgrade one major fat source to extra virgin olive oilAdd more vegetables and berries this weekReduce sugary drinks and ultra-processed snacksIncrease fish, legumes, nuts, and seedsCheck whether sleep, hydration, and stress are undermining nutrition efforts too"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/nutrition-supplements-evidence-review.jpg",
+      "alt": "Nutrition Supplements Evidence Review"
+    },
+    {
+      "kind": "p",
+      "text": "Nutrition Supplements Evidence Review"
+    },
+    {
+      "kind": "h",
+      "text": "Practical Implementation",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The most effective nutrition change is usually gradual and realistic. The goal is not perfection — it is building a sustainable pattern that supports recovery."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Week 1: Add More Whole FoodsStart by adding protective foods rather than trying to eliminate everything at once.Practical StepsAdd more vegetables and fruit each dayInclude one omega-3-rich meal or plant omega-3 source regularlySwitch one major fat source to extra virgin olive oilAdd herbs, spices, beans, or whole grains more oftenTip Simple additions are often more sustainable than dramatic restrictions.",
+        "Week 2: Reduce the Highest-Impact Processed FoodsBegin reducing the foods most clearly tied to a lower-quality dietary pattern.Practical StepsReduce sugary drinksReplace some packaged snacks with simpler optionsCut back on ultra-processed convenience mealsReduce heavily fried foodsTip Improvement often comes more from the overall pattern than from fear of one ingredient.",
+        "Week 3: Review Key NutrientsLook for obvious nutrient gaps in magnesium, omega-3, vitamin D, protein, and fiber.Practical StepsIncrease magnesium-rich foodsReview fish intake or omega-3 sourcesConsider whether vitamin D status has been checked if risk is highImprove hydration and meal regularityTip Food-first changes are often the simplest and safest foundation.",
+        "Week 4: Make It SustainableTurn the plan into something you can actually continue rather than a temporary “perfect” diet.Practical StepsChoose repeatable breakfasts and lunchesBuild a realistic grocery listBatch-prep a few staplesTrack how food choices affect pain, sleep, and energyTip Long-term consistency usually matters more than short periods of extreme restriction."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Simple Grocery List Essentials",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "ProteinsFishEggsLean meats or poultryBeans and lentilsYogurt or other simple protein options",
+        "ProduceLeafy greensBerriesBell peppersRoot vegetablesSeasonal fruit and vegetables",
+        "Fats & OilsExtra virgin olive oilNutsSeedsAvocadoNut butters",
+        "Pantry StaplesOatsBeansWhole grainsHerbs and spicesTea"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/four-week-nutrition-plan-self-treatment-protocol.jpg",
+      "alt": "Four Week Nutrition Plan Self Treatment Protocol"
+    },
+    {
+      "kind": "p",
+      "text": "Four Week Nutrition Plan Self Treatment Protocol"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Inflammatory load is modifiableDiet will not explain every pain problem, but it can influence the biological background in which pain persists or improves.",
+        "Whole-diet pattern matters more than one “superfood”The biggest gains usually come from the overall pattern: more whole foods, more fiber, better fats, and fewer ultra-processed foods.",
+        "Mediterranean-style eating is the most practical benchmarkA Mediterranean-style pattern is one of the clearest evidence-informed dietary models for better long-term inflammatory and cardiometabolic health.",
+        "Supplements are supportive, not primarySupplements can be useful in selected cases, especially when deficiency or low intake is likely, but they work best on top of a solid food pattern.",
+        "Hydration and sleep still matterNutrition is only one part of the recovery environment. Hydration, sleep, stress, and movement all affect pain and tissue tolerance.",
+        "Sustainable change beats short-term intensityThe best anti-inflammatory diet is the one you can actually maintain with enough consistency to matter."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Continue Learning",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Optimization",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How sleep quality influences pain sensitivity, recovery, and resilience."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Movement strategies that complement anti-inflammatory lifestyle change."
+    },
+    {
+      "kind": "h",
+      "text": "Fascia System",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How connective tissue health, hydration, and movement interact with pain."
+    },
+    {
+      "kind": "h",
+      "text": "Stress-Pain Connection",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How stress, sleep, and autonomic load can amplify chronic pain."
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Fascia as a Functional System in Health and Disease: From Fundamental Biology to Assessment and Targeted InterventionsSystematic review · International Journal of Molecular Sciences",
+        "2025Microglial Activation in Nociplastic Pain: From Preclinical Models to PET Neuroimaging and Implications for Targeted Therapeutic StrategiesSystematic review · International Journal of Molecular Sciences",
+        "2025Comparative evaluation of the effects of diclofenac sodium and vitamin D supplementation on symptoms in individuals with myofascial pain and vitamin D deficiency: a randomized controlled clinical trialRandomized trial · BMC Oral Health",
+        "2026Pain Mechanisms in Fibromyalgia: An Integrative Narrative Review of Central, Peripheral, Neuroimmune, and Psychobiological FactorsReview · Biomedicines"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/nutrition-pain/"
+}

@@ -1,0 +1,271 @@
+{
+  "id": "self-care",
+  "slug": "self-care",
+  "title": "At-Home Management & Self-Care",
+  "summary": "Practical, hands-on techniques you can use between professional treatments to help manage myofascial pain and reduce muscle tension.",
+  "blocks": [
+    {
+      "kind": "p",
+      "text": "Start gently.If you are new to self-treatment, begin with lighter pressure and shorter sessions. Mild temporary soreness after self-massage can happen, but sharp pain, tingling, dizziness, or a clear flare means you should ease up and get guidance if needed."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/self-care-toolkit.jpg",
+      "alt": "Self-Care Toolkit"
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care Toolkit Daily Protocol Overview"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Massage Techniques",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Learning to calm your own trigger points can be a useful part of long-term management. Choose the right tool for the area and use enough pressure to feel productive, but not so much that the body braces against it."
+    },
+    {
+      "kind": "p",
+      "text": "Professional treatment may open the door, but your day-to-day self-care often determines whether the gains actually last."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/self-care-techniques.jpg",
+      "alt": "Self-Care Techniques"
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care Techniques Position and Form Guide"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Foam RollerLarge Muscle GroupsBest for broader muscle groups such as the quadriceps, calves, glutes, and parts of the thoracic region.Roll slowly rather than rushing over the tissueWhen you find a tender area, pause briefly and reassess how the tissue respondsUse your body position to reduce pressure if the sensation is too intenseAvoid rolling directly over joints, the lumbar spine, or the front of the neckA few controlled passes are usually enough — more is not always better",
+        "Massage Balls (Lacrosse / Tennis Ball)Targeted AreasUseful for smaller or harder-to-reach regions such as the glutes, upper back, plantar fascia, and selected shoulder-girdle muscles.Use a wall setup for upper back, shoulder, and gluteal workUse the floor only if you can control the pressure comfortablyFor the foot, use slow rolling through the arch rather than aggressive pressureStart with a softer ball if a firm ball is too intenseUse steady pressure more than fast rolling or bouncing",
+        "Theracane / S-Shaped ToolsHard-to-Reach AreasUseful for upper trapezius, rhomboids, and similar regions that are hard to reach without help.Use leverage from the tool rather than excessive arm or hand forceIncrease pressure gradually instead of jabbing into the tissueHold gentle pressure briefly, then move on rather than forcing one spotUse especially cautiously around the neck and shoulder girdleHelpful for short work breaks when tension builds during the day"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pressure Guidelines",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "1-2 / 10Usually too light to change much unless the area is very sensitive",
+        "3-4 / 10Usually the most useful range — firm but tolerable",
+        "5-10 / 10Often too intense and likely to make the area guard"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A useful rule is to stay in the range where the area feels achy or productive but not sharply threatened. Pressure usually works best when the tissue gradually softens rather than fights back. Avoid pressing directly on bone, spine, or places that trigger nerve-like symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "DailyConsistency matters mostFor many people, short regular self-care sessions work better than occasional long sessions"
+    },
+    {
+      "kind": "h",
+      "text": "Heat & Cold Therapy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Heat and cold can both be useful, but they are usually helpful for different reasons. A simple rule is: use heat when stiffness dominates, and consider cold when irritation or post-activity sensitivity is the main issue."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Heat TherapyOften helpful before stretching or movementAbout 10-20 minutesBenefitsMay improve comfort in stiff or guarded musclesCan make stretching or self-massage feel easierOften helpful with chronic dull aching painUseful when the area feels tight rather than inflamedPractical TipsMoist heat is often more comfortable than dry heatA warm shower or bath can work well before a self-care sessionAvoid heat over clearly swollen or acutely inflamed areasUse a barrier between the heat source and the skin",
+        "Cold TherapySometimes helpful after activity or during a flareAbout 10-15 minutesBenefitsMay calm an irritated areaCan reduce the intensity of a post-treatment flareSome people prefer it after a more vigorous self-care sessionUseful when the area feels hot, reactive, or swollenPractical TipsAlways use a cloth or towel barrier between cold and skinDo not apply for excessively long periodsGood for short-term calming, not as the entire treatment planIf cold makes the muscle feel more guarded, switch strategies"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Contrast Therapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Alternating warmth and cooling can be helpful for some people who feel both stiff and reactive. The effect is often more subjective than exact, so use it based on symptom response rather than ritual."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Step 1: Heat for a few minutesUse gentle warmth to relax the area",
+        "Step 2: Cold brieflyUse a short cooling period if the area feels irritated",
+        "Repeat only if it helpsFinish with the option that leaves the area calmer and easier to move"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Use Heat When...",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Muscles feel stiff or guarded",
+        "You are preparing to stretch or move",
+        "The pain is dull, chronic, and non-swollen",
+        "Morning stiffness is a major problem"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Use Cold When...",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A flare-up feels sharp or highly irritated",
+        "The area feels more inflamed after activity or self-treatment",
+        "There is visible swelling",
+        "A recent acute strain or overload is suspected"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Stretching & Mobility",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Stretching is often most useful after the tissue has been calmed slightly by heat, movement, or self-release. The goal is not extreme flexibility — it is restoring comfortable length and movement."
+    },
+    {
+      "kind": "p",
+      "text": "Stretching rules: Hold each stretch gently, breathe slowly, and stop well short of sharp pain. In most cases, 2-3 repetitions per side is enough. Stretching should feel like controlled lengthening, not like forcing the body into position."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Upper TrapeziusTilt your ear toward your shoulder and gently assist with your hand if needed. Hold in a comfortable range.Keep the opposite shoulder relaxed rather than hiking it upward.",
+        "Levator ScapulaeTurn your head slightly and look down toward your armpit, then gently assist if needed.You should feel the stretch more on the back-side of the neck than on the front.",
+        "Pectorals (Chest)Use a doorway or wall-assisted chest stretch with the arm supported at a comfortable angle.Different arm heights change which fibers are emphasized.",
+        "PiriformisUse a figure-4 type stretch in lying or sitting, keeping the movement gentle.If it triggers nerve-like leg pain, reduce range or stop.",
+        "Hip Flexors (Iliopsoas)Use a kneeling or standing lunge variation with a gentle pelvic tuck.Light glute activation on the back leg side may help the stretch feel more focused.",
+        "HamstringsUse a chair-based or supine variation and hinge forward gently rather than rounding aggressively.A straighter back usually feels better than forcing depth."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Post-Treatment Stretching Helps Consolidate Gains After self-massage or trigger point work, gentle stretching can help the muscle move through a more comfortable range and may reduce the urge to tighten back up immediately."
+    },
+    {
+      "kind": "h",
+      "text": "Ergonomics & Posture",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Posture is rarely the whole cause of trigger points. Everyday setup and repeated positions can keep them going, and small changes repeated daily can help."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Desk SetupPlace the monitor near eye levelKeep elbows bent comfortably and wrists relatively neutralSupport the low back if the chair does not do it wellKeep frequently used items close enough to avoid constant reachingChange position regularly instead of chasing one “perfect” posture",
+        "Standing DeskAlternate between sitting and standing rather than standing all dayUse an anti-fatigue mat if standing for long periodsKeep the same shoulder and monitor-height principles as seated workWear supportive footwear if hard floors are involved",
+        "Phone & Tablet PostureBring the device closer to eye level when possibleUse support for tablets instead of holding them for long periodsTake short breaks from sustained neck flexionUse brief posture resets rather than long aggressive corrections",
+        "Driving PositionAdjust the seat so the hips and knees feel supportedUse lumbar support if the seat does not support the low back wellAvoid long one-handed, asymmetric shoulder positionsTake movement breaks on longer drives when possible",
+        "Sleeping PositionUse pillow support to keep the neck and spine relatively alignedSide sleepers may benefit from a pillow between the kneesBack sleepers may benefit from knee support if the low back feels strainedAvoid positions that repeatedly provoke symptomsIf you wake up stiff every day, your pillow or mattress setup may need attention",
+        "The 20-20-20 RuleEvery 20 minutes, change position or move brieflyLook away from the screen periodically to reduce visual strainPair breaks with a brief shoulder roll, walk, or posture resetUse reminders until it becomes automatic"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Lifestyle Modifications",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points rarely exist in isolation. Sleep, stress, hydration, nutrition, and how you pace activity all affect whether muscles stay reactive or recover well."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sleep HygienePoor sleep is one of the strongest perpetuating factors in chronic myofascial pain because recovery, repair, and pain regulation all depend on sleep quality.Keep a reasonably consistent sleep and wake timeCreate a cool, dark, and quiet sleep environment when possibleReduce screens close to bedtime if they keep you alertBe mindful of late caffeine if sleep is poorUse supportive pillows and positioning if pain interrupts sleep",
+        "Stress ManagementStress can increase muscle tension, breathing dysfunction, and pain sensitivity. For some patients, stress management is not optional — it is part of the musculoskeletal treatment.Practice slow diaphragmatic breathing for a few minutes dailyUse progressive muscle relaxation if you tend to brace unconsciouslyTry mindfulness, journaling, or another realistic calming practiceIdentify patterns that repeatedly spike tension during the dayUse walking, stretching, or low-threat movement as stress relief when appropriate",
+        "Hydration & NutritionHydration and nutrition are rarely magic fixes, but they do affect recovery, tissue health, and pain sensitivity over time.Drink enough water regularly rather than only when already thirstyInclude magnesium-rich and nutrient-dense foods where practicalFavor a generally anti-inflammatory pattern over ultra-processed intakeCorrect major nutritional deficiencies with proper guidance when relevantReduce excess alcohol and highly inflammatory eating patterns when they clearly worsen symptoms",
+        "Activity PacingAvoid the boom-bust cycle where you do too much on a better day and then flare for the next two. Pacing is one of the most important long-term skills in persistent pain.Break physical tasks into manageable chunksUse short rest breaks before symptoms spike, not only afterIncrease activity gradually rather than jumping back to full loadPlan a mix of more active and more recovery-oriented daysTreat consistency as a success, not just intensity"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Daily Self-Care RoutineMorning: brief mobility or stretching for your most restricted areasMidday: use a posture or movement break instead of staying static too longAfternoon or evening: do a short self-massage session only on the areas that actually need itAfter self-massage: use gentle stretching or movement to reinforce the changeBefore bed: use breathing or relaxation work if stress and tension are high"
+    },
+    {
+      "kind": "p",
+      "text": "The Power of ConsistencyFor most people, 10-15 minutes of repeatable daily self-care is more useful than occasional long sessions. Start with the one technique that helps most, make it easy to repeat, and build from there."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/home-remedies-1857.avif",
+      "alt": "Twenty-four small scenes on one sheet show everyday troubles, from insect stings to toothache and gout."
+    },
+    {
+      "kind": "p",
+      "text": "Twenty-four small scenes on one sheet show everyday troubles, from insect stings to toothache and gout. It was printed in New York with the title \"A Physician for Every House\".Francis D'Avignon, 1857. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Your Daily Self-Care Routine",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Consistency matters more than intensity. A short routine done regularly usually works better than occasional long sessions."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "MorningUse light stretching, mobility, or heat if mornings are your stiffest time.",
+        "During WorkTake movement breaks, check your setup, and interrupt prolonged static posture.",
+        "EveningUse short self-massage or release work on the most relevant areas, then follow with gentle stretching.",
+        "Before BedUse breathing or relaxation work to reduce muscle tension and help sleep quality."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2023Effects of Myofascial Release Using Finding-Oriented Manual Therapy Combined with Foam Roller on Physical Performance in University Athletes. A Randomized Controlled StudyRandomized trial · International Journal of Environmental Research and Public Health",
+        "2013Intra-oral myofascial therapy versus education and self-care in the treatment of chronic, myogenous temporomandibular disorder: a randomised, clinical trialRandomized trial · Chiropractic & Manual Therapies",
+        "2024Assessing muscle energy technique and foam roller self‑myofascial release for low back pain management in two‑wheeler ridersRandomized trial · Scientific Reports",
+        "2026Effect of foot and ankle training combined with traditional Chinese medicine massage and self-myofascial release are effective in postoperative rehabilitation of calcaneal fracturesRandomized trial · Journal of Orthopaedic Surgery and Research"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/self-care/"
+}

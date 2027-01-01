@@ -1,0 +1,156 @@
+{
+  "id": "home-protocol",
+  "slug": "home-protocol",
+  "title": "Home Protocol Generator",
+  "summary": "Get a simple home-care plan for a selected muscle region — combining gentle self-care, movement, and clear guidance on when to seek professional help.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Step 1: Select Body Region",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Where is the main problem area?"
+    },
+    {
+      "kind": "p",
+      "text": "Head & FaceNeckShoulderUpper BackChestLower BackHip & GluteUpper LegLower Leg & Foot"
+    },
+    {
+      "kind": "p",
+      "text": "15–20 minBest home-care principleGentle, repeatable self-care is usually more useful than aggressive pressure or a long list of techniques"
+    },
+    {
+      "kind": "h",
+      "text": "Session at a glance",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Warm upGentle heat on the area before you start, for the time given in your plan, if heat feels comfortable",
+        "2Gentle self-care (5–8 min)Light, comfortable pressure on tender spots, following the plan for your muscle",
+        "3Stretch (3–5 min)Gentle, sustained stretches of the muscles you worked on, without forcing",
+        "4Strengthen (3–5 min)Light, controlled exercises for the same muscle group",
+        "5Cool downEasy movement to finish; cold only if it helps with soreness"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "There is rarely one best exercise",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "For lasting neck and back pain, several types of exercise help about the same. What you like, can reach and keep doing is a good place to start: habit, variety and constancy count."
+    },
+    {
+      "kind": "p",
+      "text": "What the studies show, and how to build your week"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/home-gymnastics.avif",
+      "alt": "A wall chart of gymnastics without apparatus, after the Swedish system of Ling."
+    },
+    {
+      "kind": "p",
+      "text": "A wall chart of gymnastics without apparatus, after the Swedish system of Ling. Exercising at home with no equipment is not a new idea.Wellcome Collection, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Related Resources",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment Tool",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Not sure which muscle is most relevant? Use the guided assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Explore"
+    },
+    {
+      "kind": "h",
+      "text": "At-Home Management",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "General self-care principles, pacing, and flare management."
+    },
+    {
+      "kind": "p",
+      "text": "Explore"
+    },
+    {
+      "kind": "h",
+      "text": "Pain Locator",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Click where it hurts to explore region-based muscle patterns."
+    },
+    {
+      "kind": "p",
+      "text": "Explore"
+    },
+    {
+      "kind": "h",
+      "text": "Why Pain Spreads",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Learn how referred pain can make the source feel far away from the painful spot."
+    },
+    {
+      "kind": "p",
+      "text": "Explore"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Effectiveness of Telerehabilitation in Individuals With Myofascial Pain and Temporomandibular Joint Dysfunction: A Randomized Controlled TrialRandomized trial · Journal of Oral Rehabilitation",
+        "2025Self-management interventions for chronic widespread pain including fibromyalgia: a systematic review and qualitative evidence synthesisSystematic review · PAIN",
+        "2025Effect of home exercise programs in patients with non-tears rotator cuff-related shoulder pain: a systematic review and meta-analysisMeta-analysis · European Journal of Physical and Rehabilitation Medicine",
+        "2016Efficacy of kinesio tape application on pain and muscle strength in patients with myofascial pain syndrome: a placebo-controlled trialRandomized trial · The Journal of Physical Therapy Science"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/home-protocol/"
+}

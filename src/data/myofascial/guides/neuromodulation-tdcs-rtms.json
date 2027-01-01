@@ -1,0 +1,207 @@
+{
+  "id": "neuromodulation-tdcs-rtms",
+  "slug": "neuromodulation-tdcs-rtms",
+  "title": "tDCS, rTMS, rPMS & taVNS for Myofascial Pain",
+  "summary": "Clinical summary of noninvasive brain, peripheral magnetic, and vagus nerve stimulation for myofascial pain syndrome: PubMed trial counts (10 tDCS, 19…",
+  "blocks": [
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/object-coil-desktop-720-3d18953ceea5.png",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "tDCS, rTMS, rPMS & taVNS for Myofascial Pain",
+      "level": 1
+    },
+    {
+      "kind": "p",
+      "text": "Where noninvasive central and peripheral neuromodulation stands in 2026 — contrasting sparse myofascial-specific trial counts against broader chronic pain guidelines."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/marcus-stairs.jpg",
+      "alt": "Dr. Marcus Yu Bin Pai"
+    },
+    {
+      "kind": "p",
+      "text": "Dr. Marcus Yu Bin PaiMD, PhD · Physical Medicine & Rehabilitation"
+    },
+    {
+      "kind": "p",
+      "text": "ORCID 0000-0001-8821-7711Updated Nov 28, 2026Editorial standards"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "10 PubMed papers: tDCS + myofascial pain",
+        "19 PubMed papers: rTMS/TMS + myofascial pain",
+        "5 Peer-reviewed taVNS + TMD/MPS papers",
+        "0 Large multi-center phase-3 MPS trials"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-neuromodulation-cortex-plate.webp",
+      "alt": "Frosted glass sagittal brain and brainstem architectural model with a brushed aluminum figure-eight magnetic coil over the motor cortex and warm descending pathways."
+    },
+    {
+      "kind": "p",
+      "text": "Top-down motor-cortex stimulation modulates descending pain inhibition."
+    },
+    {
+      "kind": "h",
+      "text": "Four Noninvasive Neuromodulation Modalities Compared",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Each modality targets a different node of the peripheral-to-cortical pain network. None replaces active rehabilitation, and MPS-specific trial samples remain small."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Primary neural target",
+        "Typical studied protocol",
+        "What peer-reviewed trials show",
+        "Key limitation & safety"
+      ],
+      "rows": [
+        [
+          "tDCS (Transcranial Direct Current)",
+          "Primary neural targetPrimary motor cortex (M1) or left DLPFC",
+          "Typical studied protocol1–2 mA, 20 min, 5–10 daily sessions",
+          "What peer-reviewed trials showFregni et al. (2021) guideline grades M1 anodal tDCS as probably effective for chronic pain broadly; MPS-specific RCTs remain tiny and heterogeneous.",
+          "Key limitation & safetyOnly 10 PubMed records mention tDCS + myofascial pain; transient scalp tingling and erythema."
+        ],
+        [
+          "HF-rTMS (Repetitive Magnetic)",
+          "Primary neural targetContralateral M1 (figure-of-eight coil)",
+          "Typical studied protocol10 Hz, 80–90% RMT, 10 daily sessions",
+          "What peer-reviewed trials showDall’Agnol et al. (2014, 24 women) reported 30.2% daily pain reduction, 44.6% lower analgesic use, stronger CPM (+41.7%), and higher serum BDNF vs simulated coil.",
+          "Key limitation & safetyOnly 19 PubMed records; clinic-bound hardware, high cost, rare seizure risk if poorly screened."
+        ],
+        [
+          "rPMS (Peripheral Magnetic)",
+          "Primary neural targetUpper trapezius & deep muscle/nerve roots",
+          "Typical studied protocol10–25 Hz pulsed magnetic coil over trigger band",
+          "What peer-reviewed trials showSmall RCTs (2020–2026) report short-term neck pain, PPT, and migraine symptom reductions comparable or superior to surface TENS.",
+          "Key limitation & safetyVery few indexed MPS trials; follow-up rarely exceeds 4–12 weeks."
+        ],
+        [
+          "taVNS (Auricular Vagal Stimulation)",
+          "Primary neural targetAuricular branch of vagus nerve (cymba conchae)",
+          "Typical studied protocol20–30 min sessions adjunct to exercise/care",
+          "What peer-reviewed trials showPercin et al. (2025, 50 women with TMD-MPS) observed higher masseter, trapezius, and levator scapulae pressure pain thresholds vs control.",
+          "Key limitation & safetyOnly 5 peer-reviewed TMD/MPS papers on PubMed; optimal parameters unestablished."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Observed clinical protocol ranges in our library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A field stays blank when the study does not give the value."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-dosimetry-instruments-plate.webp",
+      "alt": "Overhead precision arrangement of dry-needling filament, shockwave handpiece, laser probe, and neuromodulation disc on stone"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Parameter",
+        "Observed range",
+        "Studies"
+      ],
+      "rows": [
+        [
+          "Anatomical stimulation targets",
+          "M1, left DLPFC, and auricular vagus (taVNS)",
+          "5 (26%)"
+        ],
+        [
+          "Device class breakdown",
+          "tDCS · rTMS · rPMS · taVNS",
+          "18 (95%)"
+        ],
+        [
+          "Pulse frequency (rTMS / rPMS)",
+          "10 Hz (rTMS) · 5–50 Hz (rPMS)",
+          "5 (26%)"
+        ],
+        [
+          "Session protocol",
+          "Single-session crossover to 10–12 sessions",
+          "6 (32%)"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "n = 19 (13 RCT / SR / MA)Full dosimetry atlas"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/adams-electric-1799.avif",
+      "alt": "George Adams holds metal rods to the arm of a seated girl, beside a large electrical machine with a glass cylinder."
+    },
+    {
+      "kind": "p",
+      "text": "George Adams holds metal rods to the arm of a seated girl, beside a large electrical machine with a glass cylinder. A woman in a tall hat looks on.T. Milne, 1799. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/brain-views-1813.avif",
+      "alt": "Engraved views of the brain, whole and in section, share a page with a mouth, a fingertip and pieces of skin."
+    },
+    {
+      "kind": "p",
+      "text": "Engraved views of the brain, whole and in section, share a page with a mouth, a fingertip and pieces of skin. Magnetic stimulation is aimed at the outer layer of the brain.Kirkwood & Son, 1813. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Key Peer-Reviewed Studies Indexed in Our Library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Summaries of the full papers, with links to PubMed and to the DOI."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2021 Evidence-Based Guidelines and Secondary Meta-Analysis for the Use of Transcranial Direct Current Stimulation in Neurological and Psychiatric Disorders tDCS International Journal of Neuropsychopharmacology",
+        "2014 Repetitive transcranial magnetic stimulation (rTMS) increases the corticospinal inhibition and the brain-derived neurotrophic factor (BDNF) in chronic myofascial pain syndrome (MPS): an explanatory double-blinded, randomized, sham-controlled trial rTMS Journal of Pain",
+        "2016 A Framework for Understanding the Relationship between Descending Pain Modulation, Motor Corticospinal, and Neuroplasticity Regulation Systems in Chronic Myofascial Pain CPM Frontiers in Human Neuroscience",
+        "2016 Motor Cortex Excitability and BDNF Levels in Chronic Musculoskeletal Pain According to Structural Pathology TMS / BDNF Frontiers in Human Neuroscience",
+        "2017 Anodal transcranial direct current stimulation over the left dorsolateral prefrontal cortex modulates attention and pain in fibromyalgia: randomized clinical trial tDCS · DLPFC Scientific Reports",
+        "2025 The effect of auricular vagus nerve stimulation in women with temporomandibular joint disorders: a randomized controlled study taVNS Revista da Associação Médica Brasileira",
+        "2026 Comparative efficacy of repetitive peripheral magnetic stimulation and transcutaneous electrical nerve stimulation in upper trapezius myofascial pain syndrome rPMS / TENS Turkish Journal of Medical Sciences"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Bottom Line for Patients & Clinicians",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "For localized myofascial pain without widespread nociplastic features, graded active exercise, load management, and simpler short-term adjuncts remain first-line because they carry far stronger trial volume and lower cost."
+    },
+    {
+      "kind": "p",
+      "text": "Noninvasive brain stimulation (rTMS or tDCS) is best viewed as a specialized research-backed adjunct considered in refractory chronic pain with clear central sensitization — ideally within a multidisciplinary rehabilitation clinic."
+    },
+    {
+      "kind": "p",
+      "text": "Compare neuromodulation vs TENSExplore 2026 Evidence Gap Map"
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/neuromodulation-tdcs-rtms/"
+}

@@ -1,0 +1,366 @@
+{
+  "id": "ultrasound-muscle-pain",
+  "slug": "ultrasound-muscle-pain",
+  "title": "Ultrasound for Muscle Pain",
+  "summary": "What an ultrasound scan shows in trigger points, how far it helps the diagnosis, what else it finds, and when it guides a needle, with the studies behind…",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What the scan shows",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A small probe slides over the skin and turns the echo of sound waves into a picture, live. The person examined can move, press on the sore spot and say when the usual pain appears. That is the main difference from an MRI, which is a still picture taken lying down."
+    },
+    {
+      "kind": "p",
+      "text": "It is good at layers. In the neck and back it separates one muscle from the next, and shows the nerves and vessels between them [1, 2]. It sees less through bone, inside joints and at great depth, so a disc, the inside of the spine or a deep hip problem usually needs another exam."
+    },
+    {
+      "kind": "p",
+      "text": "This article is about ultrasound that makes pictures. The ultrasound used in some physical therapy sessions to warm or stimulate tissue is a different device, and it shows nothing."
+    },
+    {
+      "kind": "h",
+      "text": "What a trigger point looks like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "On an ordinary scan, a trigger point is usually described as a small dark area with an uneven texture, which can be round, oval or shaped like a band [1]. In a review of 33 imaging studies, 14 of the 23 that used ultrasound reported on how bright or dark the spot was, and most of those found it darker than the muscle around it [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Two other tools add information:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Elastography estimates how stiff the tissue is. In 44 people with neck pain, stiff areas were larger at painful trigger points (0.57 cm²) than at silent ones (0.36 cm²) or in normal-feeling muscle (0.17 cm²) [4].",
+        "Doppler shows blood flow. In the same study, the flow pattern in vessels next to painful points differed from that of normal areas [4]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A muscle seen at an angle can also look dark when nothing is wrong, an effect called anisotropy. The examiner tilts the probe to check [1]. For that reason the picture is read together with the hand: the spot on the screen counts when pressing it brings back the pain the person knows."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ultrasound-knot.avif",
+      "alt": "Ultrasound image with a dark oval area circled among the muscle fibers"
+    },
+    {
+      "kind": "p",
+      "text": "Ultrasound of the calf. The knot felt with the fingers appears as a darker oval area among the fibers.Ball et al., Diagnostics, 2022, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/elastography.avif",
+      "alt": "Two ultrasound images with a colored square that shows how stiff the muscle is"
+    },
+    {
+      "kind": "p",
+      "text": "Elastography, an ultrasound that measures stiffness, on the trapezius. Blue is softer and red is stiffer. On the left, a muscle without symptoms: 75 kPa inside the circle. On the right, over a trigger point: 175 kPa.Kang et al., Healthcare, 2019, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "p",
+      "text": "The fascia of the lower back while a motorized table bends the trunk. Above, in a person without low back pain, the layers slide over one another. Below, in a person with chronic low back pain, they move more as one. In the study, this sliding was about 20% lower on average in people with chronic low back pain; it does not show which came first.Langevin et al., BMC Musculoskelet Disord, 2011, CC BY 2.0, edited excerpt"
+    },
+    {
+      "kind": "p",
+      "text": "Ultrasound of the calf. First the healthy side, with the fibers in parallel lines; then the injured side, with a tear of the gastrocnemius: the lines are interrupted and there is a hematoma.Chen et al., J Intensive Care, 2016, CC BY 4.0, edited excerpt"
+    },
+    {
+      "kind": "h",
+      "text": "How far it helps the diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Examination by hand is still the reference for trigger points, and it has limits. When two examiners look for them in the same person, agreement is only moderate (kappa 0.45, where 1 is perfect). Tenderness and recognizing the usual pain are the signs they agree on most [5]. A picture that settled the question would be welcome, and that is why it has been studied."
+    },
+    {
+      "kind": "p",
+      "text": "The results so far point in different directions:"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Study",
+        "What was compared",
+        "What it found"
+      ],
+      "rows": [
+        [
+          "Upper trapezius, 15 people [6]",
+          "Ordinary ultrasound against examination by hand",
+          "It picked up 91% of those with the condition and cleared 75% of those without it."
+        ],
+        [
+          "Upper trapezius, chronic neck pain [7]",
+          "Image texture plus elastography, 14 painful sites against 15 normal ones",
+          "It picked up 69% and cleared 81%."
+        ],
+        [
+          "Infraspinatus, 76 volunteers [8]",
+          "Stiffness at a silent trigger point against a spot 2 cm away",
+          "The point was stiffer on average, but stiffness alone told the two apart only a little better than chance."
+        ],
+        [
+          "Upper trapezius, 53 people [9]",
+          "Stiffness at painful points, silent points and control spots",
+          "No difference between painful and silent points, and no link with how much the neck hurt or limited daily life."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The studies are small, they measured in different ways, and they checked the picture against the same hand examination whose limits they hoped to overcome [3]. The review that gathered them considers ultrasound the most practical imaging method for this purpose, and asks for studies of accuracy and repeatability before it becomes routine [3]."
+    },
+    {
+      "kind": "p",
+      "text": "In practice, a scan can support what the history and the examination suggest. A scan without a visible spot does not rule out myofascial pain, and a dark spot that does not hurt is not a diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Here the scan is on firmer ground. Several problems that imitate muscle pain, or live beside it, can be seen:"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Problem",
+        "What it can feel like",
+        "What ultrasound adds"
+      ],
+      "rows": [
+        [
+          "Tear of a shoulder tendon",
+          "Pain on the side of the arm, like that of the infraspinatus or supraspinatus",
+          "In 23 studies its median accuracy for supraspinatus tears was 0.83, higher for full tears (0.93) than for partial ones (0.81) [10]. Small partial tears are missed more often, by MRI too [11]."
+        ],
+        [
+          "Carpal tunnel syndrome",
+          "Tingling and pain in the hand and forearm, as with some forearm muscles",
+          "A swollen median nerve. A cross-section of 9 to 10.5 mm² or more at the wrist best separates people with and without it [12]."
+        ],
+        [
+          "Muscle strain or bruise",
+          "Sudden pain during effort or after a blow",
+          "The site and size of the tear, and any collection of blood [13]."
+        ],
+        [
+          "Bursa, joint fluid, cysts, calcium in a tendon",
+          "A deep ache near a joint",
+          "Fluid and calcium are visible, and can often be drained or treated under the same scan [14]."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Seeing something is not the same as finding the cause. When 51 men aged 40 to 70 with no shoulder symptoms were scanned, 96% had at least one abnormality, such as a thickened bursa or a worn joint [15]. The finding matters when it matches the place, the movement and the story of the pain. Our page on imaging findings explains this for the spine as well."
+    },
+    {
+      "kind": "h",
+      "text": "When a scan is worth asking for",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Most muscle pain is diagnosed by talking and examining, and does not need a picture. A scan tends to help when:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "the pain followed a strain, a pop or a blow, and strength has dropped;",
+        "the shoulder, elbow, wrist, knee or ankle hurts in a way that could be tendon, bursa or joint;",
+        "there is tingling or numbness in the territory of one nerve;",
+        "there is a lump or swelling;",
+        "treatment aimed at the muscle has had a fair trial and the pain has not changed;",
+        "a needle procedure is planned close to the lung, a large vessel or a nerve."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Results depend on who holds the probe [10]. Experience with muscles and nerves makes a difference."
+    },
+    {
+      "kind": "h",
+      "text": "Guiding a needle",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "With the probe in place, the needle can be followed on the screen, along with the muscle it should reach and the structures it should avoid. The benefit is best documented in nerve blocks of the arm and leg. In a Cochrane review of 32 trials with 2,844 adults, blocks guided by ultrasound worked more often, and fewer of them punctured a vessel [16]."
+    },
+    {
+      "kind": "p",
+      "text": "For joints, tendons and bursae, guided injections are generally more accurate than those guided by touch. Better pain relief has been shown in some places and not in others [14]."
+    },
+    {
+      "kind": "p",
+      "text": "For trigger points, the evidence is thinner:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A review of 11 trials found two, with 174 people, that compared guided and unguided procedures. Pain and function improved more with guidance, but both trials had a high risk of bias [17].",
+        "In one trial of 41 people with trapezius pain, those who had a guided injection were better at four weeks than those injected by touch [18].",
+        "In an emergency department, 196 people with neck or back pain had either guided trigger point injections or an anti-inflammatory plus a muscle relaxant. The injections acted sooner. By the time people went home, relief was similar [19]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Guidance has a clear purpose over the ribs. A lung puncture (pneumothorax) is a rare but known complication of needles in the upper back and base of the neck [20]. The distance from the skin to the lining of the lung changes with sex, body mass and the size of the chest [21], so no single depth is safe for everyone, and the screen shows the real one. In larger bodies it also helps confirm that the needle has reached the muscle [22]."
+    },
+    {
+      "kind": "p",
+      "text": "For a superficial muscle far from the lung, such as part of the forearm or thigh, treating by touch remains common and reasonable."
+    },
+    {
+      "kind": "h",
+      "text": "Procedures that depend on it",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Some newer techniques would be hard to do without the picture, because the target is a thin plane between two layers:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hydrodissection. Fluid is injected between two layers of fascia, or around a nerve, to separate them. In a trial of 41 people with upper trapezius pain, it did as well as a lidocaine injection into the trigger point over 12 weeks [23]. In another trial, with 46 people, it was compared with dry needling. Both groups improved, and the effect was larger with hydrodissection [24].",
+        "Injection between muscle layers. In 50 young women with upper trapezius pain, placing the anesthetic between the layers relieved pain as well as injecting the trigger point, with fewer minor side effects (1.3% against 10.7% of injections). People were not assigned at random [25].",
+        "Fascial plane blocks. A larger volume of anesthetic spreads along a plane that nerves cross. The best known in the back is the erector spinae plane block.",
+        "Peripheral nerve blocks. The anesthetic goes next to one nerve, for diagnosis or relief."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A more elaborate technique is not automatically a better one. In 60 people with chronic pain in the abdominal wall, a trigger point injection gave more relief at three months than a plane block of the same area. Both were guided by ultrasound [26]."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Does it hurt or use radiation?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "There is no radiation. The probe presses lightly, and pressing on a sore point can bring on the usual ache for a moment, which is useful information."
+    },
+    {
+      "kind": "h",
+      "text": "Is an MRI better?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "They answer different questions. MRI shows bone marrow, discs and the inside of joints. Ultrasound shows movement, nerves close to the skin and the needle. For shoulder tendon tears, studies that compared the two found similar accuracy in experienced hands [10]."
+    },
+    {
+      "kind": "h",
+      "text": "The report is normal. Is the pain still real?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Yes. Muscle pain is diagnosed by the story and the examination, and a normal scan is common. It is also useful, because it makes a tear, a collection of fluid or a swollen nerve less likely."
+    },
+    {
+      "kind": "h",
+      "text": "Should the scan be repeated to follow treatment?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Usually how you move, sleep and work says more. Some studies measured softer muscle after treatment and others found no change [3]."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ultrasound can show a darker, stiffer spot where a trigger point hurts, but accuracy varies between studies and the picture does not make the diagnosis alone.",
+        "It is more dependable for tendon tears, swollen nerves, fluid and muscle injuries.",
+        "Findings without symptoms are common, so the scan is read together with the examination.",
+        "As a guide for needles it helps most near the lung, vessels and nerves, and for techniques that target a thin plane."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Imaging findings, Trigger point injections, Hydrodissection, Erector spinae plane block"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Ultrasonographic and Electromyographic Evaluation of the Effects of Deep Versus Superficial Dry Needling on Myofascial Trigger Points in Patients with Neck Pain: A Triple-Blind Randomized Clinical TrialRandomized trial · Biosensors",
+        "2025A comparative study of sonographic and clinical parameters in patient with upper trapezius muscle trigger point following dry needling and intramuscular electrical stimulation: a randomized control trialRandomized trial · Chiropractic & Manual Therapies",
+        "2026Quantitative ultrasound evaluation of the thoracolumbar fascia after manual and acupuncture therapies: an exploratory mechanistic randomized controlled trial with a sequential within-subject phaseRandomized trial · European Radiology Experimental",
+        "2026A prospective study on the impact of various treatment modalities on myofascial trigger points in Temporomandibular Disorder (TMD) patientsRandomized trial · BMC Oral Health"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Ricci V et al. Ultrasound Imaging and Guidance for Cervical Myofascial Pain: A Narrative Review. Int J Environ Res Public Health. 2023.",
+        "2Hung CY et al. Pictorial Essay on Ultrasound and Magnetic Resonance Imaging of Paraspinal Muscles for Myofascial Pain Syndrome. Life (Basel). 2024.",
+        "3Mazza DF et al. Assessment of Myofascial Trigger Points via Imaging: A Systematic Review. Am J Phys Med Rehabil. 2021.",
+        "4Ballyns JJ et al. Objective sonographic measures for characterizing myofascial trigger points associated with cervical pain. J Ultrasound Med. 2011.",
+        "5Rathbone ATL et al. Interrater Agreement of Manual Palpation for Identification of Myofascial Trigger Points: A Systematic Review and Meta-Analysis. Clin J Pain. 2017.",
+        "6Taheri N et al. Ultrasonography in Diagnosis of Myofascial Pain Syndrome and Reliability of Novel Ultrasonic Indexes of Upper Trapezius Muscle. Ortop Traumatol Rehabil. 2016.",
+        "7Turo D et al. Ultrasonic characterization of the upper trapezius muscle in patients with chronic neck pain. Ultrason Imaging. 2013.",
+        "8Kobylarz MD et al. Determining Pain Pressure Thresholds and Muscle Stiffness Cut-Offs to Discriminate Latent Myofascial Trigger Points and Asymptomatic Infraspinatus Muscle Locations: A Diagnostic Accuracy Study. Diagnostics (Basel). 2025.",
+        "9Valera-Calero JA et al. Is Shear-Wave Elastography a Clinical Severity Indicator of Myofascial Pain Syndrome? An Observational Study. J Clin Med. 2021.",
+        "10Farooqi AS et al. Diagnostic Accuracy of Ultrasonography for Rotator Cuff Tears: A Systematic Review and Meta-analysis. Orthop J Sports Med. 2021.",
+        "11Neary C et al. Diagnostic Accuracy of Ultrasound, MRI, and MR Arthrography in Detecting Rotator Cuff Tears: A Systematic Review. Diagnostics (Basel). 2026.",
+        "12Lin TY et al. Ultrasonography for the diagnosis of carpal tunnel syndrome: an umbrella review. J Neurol. 2022.",
+        "13Palermi S et al. Diagnostic ultrasound of muscle injuries: what the sports medicine clinician should know. Br J Sports Med. 2025.",
+        "14Ruiz Santiago F et al. Ultrasound guided procedures in the musculoskeletal system: a narrative review with illustrative examples. Quant Imaging Med Surg. 2024.",
+        "15Girish G et al. Ultrasound of the shoulder: asymptomatic findings in men. AJR Am J Roentgenol. 2011.",
+        "16Lewis SR et al. Ultrasound guidance for upper and lower limb blocks. Cochrane Database Syst Rev. 2015.",
+        "17Diep D et al. Ultrasound-guided interventional procedures for myofascial trigger points: a systematic review. Reg Anesth Pain Med. 2021.",
+        "18Kang JJ et al. Feasibility of Ultrasound-Guided Trigger Point Injection in Patients with Myofascial Pain Syndrome. Healthcare (Basel). 2019.",
+        "19Farrow RA et al. Ultrasound-Guided Trigger Point Injections for the Treatment of Neck and Back Pain in the Emergency Department: A Randomized Trial. J Ultrasound Med. 2023.",
+        "20Ahiskalioglu EO et al. Pneumothorax after trigger point injection: A case report and review of literature. J Back Musculoskelet Rehabil. 2016.",
+        "21Valera-Calero JA et al. Prediction model of rhomboid major and pleura depth based on anthropometric features to decrease the risk of pneumothorax during dry needling. Int J Clin Pract. 2021.",
+        "22Botwin KP et al. Ultrasound-guided trigger point injections in the cervicothoracic musculature: a new and unreported technique. Pain Physician. 2008.",
+        "23Chen Y et al. Efficacy of ultrasound-guided myofascial hydrodissection technique in myofascial pain syndrome of upper trapezius: a randomized controlled trial. Sci Rep. 2025.",
+        "24Suarez-Ramos C et al. Effectiveness of ultrasound guided interfascial hydrodissection with the use of saline anesthetic solution for myofascial pain syndrome of the upper trapezius: a single blind randomized controlled trial. Front Rehabil Sci. 2023.",
+        "25Jiang R et al. Comparison of interfascial plane injection and trigger point injection for upper trapezius myofascial pain syndrome in young women: a prospective cohort study. Front Med (Lausanne). 2026.",
+        "26Moeschler SM et al. Ultrasound-guided transversus abdominis plane block vs trigger point injections for chronic abdominal wall pain: a randomized clinical trial. Pain. 2021."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/ultrasound-muscle-pain/"
+}

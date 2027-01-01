@@ -1,0 +1,362 @@
+{
+  "id": "chest-pain-costochondritis-patterns",
+  "slug": "chest-pain-costochondritis-patterns",
+  "title": "Non-Cardiac Chest Pain, Costochondritis & Myofascial Trigger Points",
+  "summary": "After cardiac and other serious causes have been excluded, chest wall muscles are one of several possible musculoskeletal contributors worth discussing…",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Chest Wall Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Non-cardiac chest pain is a common clinical presentation. After cardiac and other serious causes are excluded, many patients are left with a general label like \"atypical chest pain\" or \"musculoskeletal chest pain.\" In some of these cases, trigger points in the chest wall muscles may be one contributing factor — though they are not the only musculoskeletal explanation, and the picture is often more complex than a single cause."
+    },
+    {
+      "kind": "p",
+      "text": "The chest wall is a complex structure, and pain originating from muscles, cartilage, ribs, or nerves in this area can produce symptoms that overlap with other conditions. This overlap is precisely why medical evaluation must come first — clinical examination can help distinguish between different possible contributors."
+    },
+    {
+      "kind": "p",
+      "text": "Chest pain has many possible causes. After serious conditions have been excluded, musculoskeletal contributors including trigger points are worth considering — but they are one piece of a larger clinical picture."
+    },
+    {
+      "kind": "p",
+      "text": "Costochondritis — pain at the costochondral junctions — is a commonly applied diagnosis for non-cardiac chest pain. In some patients, a myofascial component may coexist with or contribute to this presentation. The relative contributions of inflammation, mechanical factors, and myofascial dysfunction are not fully sorted out in every case."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical context: When a clinician finds that pressing on a chest wall muscle reproduces the quality of a patient's chest pain, this is one clinical clue that may support a musculoskeletal contribution. However, chest wall tenderness can coexist with other conditions, so this finding is useful in context rather than on its own."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DPectoralis MajorPectoralis Major 1 trigger point mappedDiaphragmDiaphragm 1 trigger point mappedSerratus AnteriorSerratus Anterior 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Emergency — Seek Immediate Care Chest pain should be treated as a potential medical emergency until properly evaluated. The following conditions require immediate attention. If any of them applies to you, do not hesitate to call your local emergency number."
+    },
+    {
+      "kind": "p",
+      "text": "Cardiac Chest Pain FeaturesEmergency Severity: 5 of 5Crushing or squeezing chest pain radiating to the left arm, jaw, or neck, accompanied by sweating, shortness of breath, nausea, or a sense of impending doom. Any new chest pain with these features requires emergency evaluation. Do not hesitate to call your local emergency number."
+    },
+    {
+      "kind": "p",
+      "text": "Pulmonary Embolism FeaturesEmergency Severity: 5 of 5Sudden-onset sharp chest pain worse with breathing, accompanied by shortness of breath, rapid heart rate, or coughing blood. Requires emergency evaluation. Do not hesitate to call your local emergency number."
+    },
+    {
+      "kind": "p",
+      "text": "PneumothoraxEmergency Severity: 5 of 5Sudden-onset sharp chest pain with shortness of breath and diminished breath sounds on one side. Requires emergency evaluation. Do not hesitate to call your local emergency number."
+    },
+    {
+      "kind": "p",
+      "text": "Aortic DissectionEmergency Severity: 5 of 5Sudden tearing or ripping chest pain radiating to the back. A life-threatening surgical emergency. Do not hesitate to call your local emergency number."
+    },
+    {
+      "kind": "p",
+      "text": "PericarditisUrgent Severity: 4 of 5Sharp chest pain worse when lying flat and improved by leaning forward. Requires urgent medical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "New Chest Pain Over Age 40 with Risk FactorsInvestigate Severity: 3 of 5First episode of significant chest pain in a patient over 40 with cardiovascular risk factors should receive cardiac evaluation before a musculoskeletal cause is considered."
+    },
+    {
+      "kind": "p",
+      "text": "MixedNon-cardiac chest painAfter cardiac causes are excluded, the remaining chest pain may have musculoskeletal, gastrointestinal, psychological, or other contributors — often more than one"
+    },
+    {
+      "kind": "h",
+      "text": "Muscles That May Be Involved",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several chest wall muscles can develop trigger points. The following are among those more commonly discussed in the context of non-cardiac chest pain. This is not an exhaustive list, and the presence of trigger points in these muscles does not mean they are the sole explanation for any individual patient's symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis Major",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pectoralis-major.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Chest, anterior shoulder, medial arm"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points in the pectoralis major can refer pain across the chest, anterior shoulder, and down the medial arm. Some of these referral patterns overlap with areas associated with cardiac pain, which is one reason cardiac evaluation should come first. Pectoralis trigger points may be associated with sustained desk posture, heavy lifting, or emotional stress."
+    },
+    {
+      "kind": "h",
+      "text": "Intercostal Muscles",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Along the rib, may worsen with breathing"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points in the intercostal muscles can produce sharp, localized pain along the rib that may worsen with deep breathing, coughing, or trunk rotation. Pain at the costochondral junction is sometimes diagnosed as costochondritis. In some patients, a myofascial component may coexist with or contribute to this presentation."
+    },
+    {
+      "kind": "h",
+      "text": "Diaphragm",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diaphragm.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lower anterior chest, epigastric region"
+    },
+    {
+      "kind": "p",
+      "text": "The diaphragm can develop trigger points along its costal attachments. These may refer pain to the lower anterior chest wall and epigastric region. Breathing pattern — particularly chest-dominant breathing — is discussed as a contributing factor for chest wall muscle overload in some patients."
+    },
+    {
+      "kind": "h",
+      "text": "Serratus Anterior",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/serratus-anterior.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral chest wall, medial scapular border"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points in the serratus anterior can produce pain along the lateral chest wall and at the medial border of the scapula. The lateral chest wall component may occasionally resemble pleuritic pain."
+    },
+    {
+      "kind": "h",
+      "text": "Possible Chest Wall Contributors",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pectoralis MajorCan refer pain across the chest and down the arm. Some overlap with cardiac pain distributions — cardiac evaluation must come first.",
+        "Intercostal MusclesSharp, breathing-related pain along the ribs. One possible contributor to costochondritis-type presentations.",
+        "DiaphragmCan refer pain to the lower chest and epigastric region. Breathing patterns may play a role in some patients."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Some chest wall trigger point referral patterns overlap with patterns associated with cardiac, pulmonary, or gastrointestinal conditions. This overlap reinforces why medical evaluation must come before any musculoskeletal interpretation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pectoralis Major (Sternal Section)Can produce deep chest pain with referral to the medial arm. Some features of this pattern overlap with cardiac pain distributions, which is why cardiac causes must be excluded before considering a musculoskeletal contribution.",
+        "Intercostal MusclesCan produce sharp, localized pain along the rib that intensifies with breathing and movement. This is a pattern associated with costochondritis, though the exact source may vary between patients.",
+        "DiaphragmCan refer pain to the lower chest and epigastric region. The epigastric component may resemble gastroesophageal symptoms. Other causes of these symptoms should be considered."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What You Can Observe",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Chest pain leaves very little room for self-assessment. If you have had a thorough medical evaluation and your clinician has suggested a musculoskeletal contribution, the observation below may be relevant to mention at your next appointment."
+    },
+    {
+      "kind": "h",
+      "text": "Breathing Pattern Observation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePlace one hand on the chest and one hand on the abdomen while breathing normally. During diaphragmatic breathing, the abdominal hand should rise more prominently, while the chest hand remains relatively still. A chest-dominant pattern may be worth mentioning to your clinician as part of a broader evaluation.ObservationChest-dominant breathing with minimal abdominal movement"
+    },
+    {
+      "kind": "p",
+      "text": "Important:Chest pain should be evaluated by a healthcare provider before any self-assessment. If you are experiencing new, changed, or unexplained chest pain, seek medical evaluation first. The information on this page is not a substitute for clinical assessment."
+    },
+    {
+      "kind": "h",
+      "text": "Approaches After Medical Clearance",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "If your clinician has identified a musculoskeletal contribution to your chest pain, the following approaches may be relevant. These are appropriate only after cardiac and other serious causes have been excluded."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care (After Medical Clearance)",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Breathing practice: slow, relaxed diaphragmatic breathing — inhale through the nose, exhale through pursed lips. Practice for a few minutes several times daily",
+        "Gentle pectoralis stretching in a doorway — hold 20-30 seconds, within comfort",
+        "Warmth applied to the chest wall if comfortable",
+        "Stress management and relaxation techniques — chest wall symptoms can be sensitive to stress and anxiety"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Professional Treatment",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Manual therapy: gentle pressure on identified tender areas in the chest wall muscles",
+        "Breathing retraining with a physiotherapist if a chest-dominant pattern is identified",
+        "Postural work: addressing rounded shoulders, thoracic stiffness, and forward head posture where relevant",
+        "Gradual return to activity and exercise as tolerated",
+        "Psychological support if health anxiety is prominent — non-cardiac chest pain is frequently accompanied by worry about the heart, which is understandable and worth addressing"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "After Medical ClearanceDiaphragmatic breathing practice: slow, relaxed breathing — a few minutes several times dailyGentle pectoralis stretching in a doorway — within comfortWarmth applied to the chest wall if comfortableStress management — chest wall symptoms can be sensitive to anxiety and tension"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "New, changing, or unexplained chest pain requires medical evaluation before considering musculoskeletal causes. Cardiac and other serious causes must be excluded first.",
+        "After appropriate medical evaluation, chest wall trigger points are one of several possible musculoskeletal contributors to non-cardiac chest pain. They are not the only explanation.",
+        "In some patients with costochondritis, a myofascial component may coexist with or contribute to the presentation.",
+        "Breathing patterns, posture, and stress are discussed as contributing factors for some patients with chest wall symptoms.",
+        "Self-care approaches like breathing practice, gentle stretching, and stress management may be helpful after medical clearance — but should not replace medical evaluation for new symptoms.",
+        "Non-cardiac chest pain can cause significant worry about the heart. This is a normal response, and addressing the anxiety component is a recognized part of care."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 3 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 3",
+        "Randomized clinical trials1 / 3",
+        "Observational & mechanistic studies1 / 3"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Journal of Orthopaedic Surgery and Research (2023)"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/side-ribs.avif",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "It hurts at the side, below the arm",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Read the story"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoChest wall mobility View steps & dosage",
+        "Play demoPectoralis major doorway stretch View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoOpen book rotation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2023Comparative effects of Bowen therapy and tennis ball technique on pain and functional disability in patients with thoracic myofascial pain syndromeRandomized trial · Journal of Orthopaedic Surgery and Research",
+        "2023Utilizing an ultrasound guided 5-in-1 trigger point and hydrodissection technique for interscapular mid-thoracic myofascial pain: A retrospective reviewClinical study · Interventional Pain Medicine",
+        "2021Posterior-Chain Resistance Training Compared to General Exercise and Walking Programmes for the Treatment of Chronic Low Back Pain in the General Population: A Systematic Review and Meta-AnalysisMeta-analysis · Sports Medicine - Open"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/chest-pain-costochondritis-patterns/"
+}

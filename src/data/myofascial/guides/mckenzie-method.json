@@ -1,0 +1,351 @@
+{
+  "id": "mckenzie-method",
+  "slug": "mckenzie-method",
+  "title": "McKenzie Method (MDT) & Spinal Mechanics in MPS",
+  "summary": "Mechanical Diagnosis and Therapy — directional preference, symptom response, and patient-led loading strategies for spinal pain that may overlap with…",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "The McKenzie Method — MDT Fundamentals",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/mckenzie-overview.jpg",
+      "alt": "McKenzie Method"
+    },
+    {
+      "kind": "p",
+      "text": "McKenzie Method Directional Preference and Centralization Phenomenon Overview"
+    },
+    {
+      "kind": "p",
+      "text": "The McKenzie Method — Mechanical Diagnosis and Therapy (MDT) — is a structured system for assessing spinal pain through repeated movement and sustained loading. Its most important contribution is that the patient’s symptom response to movement helps guide treatment rather than exercise being prescribed generically."
+    },
+    {
+      "kind": "p",
+      "text": "MDT is especially useful because it gives clinicians a way to classify symptom behavior: which movements help, which worsen, and whether pain centralizes or peripheralizes. That movement response can be more clinically useful than imaging findings alone in many non-surgical spinal pain cases."
+    },
+    {
+      "kind": "p",
+      "text": "Its relevance to myofascial pain is practical: when spinal loading repeatedly irritates a patient’s symptoms, surrounding muscles may remain guarded and trigger points may recur even after good soft-tissue treatment. In those situations, addressing the spinal loading pattern may help make myofascial treatment more durable."
+    },
+    {
+      "kind": "p",
+      "text": "MDT is not the answer to every spinal pain problem. Some patients do not show a clear directional preference, some are too irritable for self-loading early on, and some presentations require in-person assessment because the symptom response is too complex or too neurological to manage casually."
+    },
+    {
+      "kind": "p",
+      "text": "The joint-muscle connection in MPS: When trigger points improve temporarily but keep recurring around a spinal pain pattern, it is often worth asking whether repeated movement testing would reveal a directional preference or a loading pattern that is helping keep the muscles irritable."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DErector SpinaeErector Spinae 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedTrapeziusTrapezius 6 trigger points mappedSuboccipital GroupSuboccipital Group 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications & Red Flags",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "MDT is generally safe when used appropriately, but some presentations require stopping self-loading and obtaining professional evaluation rather than pushing through symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Cauda equina symptoms during or outside exercise — bowel, bladder, or saddle anesthesiaCaution Severity: 5 of 5All exercise should stop and urgent medical evaluation is required. This is not a situation for self-management."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive peripheralization or major worsening in every tested directionCaution Severity: 5 of 5If every direction clearly worsens symptoms or distal symptoms keep spreading, repeated self-loading should stop and specialist evaluation is appropriate."
+    },
+    {
+      "kind": "p",
+      "text": "Cervical loading producing electric-shock sensations into the limbsCaution Severity: 3 of 5This can indicate spinal cord involvement or significant neurological sensitivity. Cervical self-treatment should stop and medical assessment may be required."
+    },
+    {
+      "kind": "p",
+      "text": "Spinal pain with significant new weakness, reflex loss, or dermatomal numbnessCaution Severity: 3 of 5MDT may still be used under professional supervision in some cases, but this is not a routine self-treatment situation. Neurological change requires clinical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "A subsetof spinal pain patients may show a directional preferenceDirectional loading can be very useful when clearly present, but it should not be assumed before testing"
+    },
+    {
+      "kind": "h",
+      "text": "Core MDT Concepts",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These concepts explain how MDT classifies pain behavior and why repeated movement testing can change the treatment plan in real time. The most important task is not memorizing terminology — it is learning how symptom behavior changes with movement."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Directional PreferenceFoundation of MDTDirectional preference is the MDT concept that one movement direction may reduce symptoms, improve range, or make pain behave more favorably than other directions. When repeated movement in one direction consistently helps without worsening distal symptoms, that direction becomes the starting point for treatment. Not every patient demonstrates a clear directional preference, but when it is present it can be clinically useful.",
+        "Centralization PhenomenonA useful prognostic signCentralization refers to distal or referred pain moving more proximally toward the spine during or after repeated movement testing. For example, arm symptoms may retreat toward the neck or leg symptoms may retreat toward the low back. This is generally considered a favorable sign in MDT, although it does not predict the outcome with certainty.",
+        "PeripheralizationA cautionary response patternPeripheralization is the opposite pattern: pain spreads farther distally or becomes more limb-dominant during repeated movement testing. In MDT this usually suggests that the chosen direction is unhelpful or that the presentation needs reassessment. It is a useful warning sign, but it does not prove one single mechanism.",
+        "Postural SyndromeOne MDT subgroupPostural syndrome is used in MDT for pain produced by sustained end-range loading of otherwise normal tissue. Symptoms tend to occur only with prolonged posture and settle once the posture changes. In patients with myofascial pain, these sustained postures may also help perpetuate trigger points or local guarding, which is one reason postural correction can matter even when symptoms are not purely spinal.",
+        "Dysfunction SyndromeOne MDT subgroupPain at end-range due to structurally shortened or scarred tissue. Repeated movement testing produces brief, reproducible end-range pain that does not change pain location or remain after testing. Rehab focuses on progressive end-range loading. When end-range loading reproduces consistent, predictable pain without peripheralization or centralization patterns, the dysfunction classification is most useful.",
+        "Derangement SyndromeA core MDT classificationDerangement is the MDT classification most closely associated with a directional preference and changing movement loss. It is often discussed in relation to disc or joint mechanics, but its exact structural meaning is uncertain. Clinically, what matters is that the symptoms change predictably in response to repeated movement or sustained loading."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "McKenzie Progression Phases",
+      "level": 4
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Phase 1: AssessmentIdentify whether repeated movement reveals a clear helpful direction or a centralization pattern.",
+        "Phase 2: Early ManagementUse the most helpful loading direction conservatively and reassess symptom behavior often.",
+        "Phase 3: RecoveryProgress movement range and force only if symptoms continue to behave favorably.",
+        "Phase 4: MaintenanceUse the identified loading strategy and postural changes to reduce recurrence and support independence."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Evidence & Outcomes",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "MDT has a substantial research base in spinal pain rehabilitation. The evidence generally supports it as a useful option, particularly when compared with less specific passive care or unguided exercise. Even so, outcomes vary by subgroup, clinician skill, and how clearly a directional preference is present."
+    },
+    {
+      "kind": "p",
+      "text": "One of MDT’s practical advantages is self-management. When patients understand which movement tends to reduce or centralize symptoms, they often become less dependent on repeated passive treatment. This can be especially valuable in spinal pain that overlaps with recurring paraspinal or regional myofascial symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "The strength of MDT is not that one exercise fixes everyone. It is that the patient’s movement response helps identify which direction is worth pursuing and which is not."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Movement ResponseGuides the treatment direction",
+        "CentralizationGenerally a favorable sign",
+        "Self-ManagementA major practical advantage of MDT"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Integration principle: For spinal-related myofascial pain, a useful sequence is often to identify the spinal loading strategy that helps, then pair that with myofascial symptom relief and gradual rehabilitation. Neither system has to exclude the other."
+    },
+    {
+      "kind": "h",
+      "text": "MDT Self-Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These examination components help identify whether a directional preference is present and whether self-loading appears safe and useful. They are better introduced after clinical guidance than used as an aggressive do-it-yourself sorting tool in severe pain."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Repeated Movement TestingDirectional Preference AssessmentRepeated movement testing is the core MDT examination procedure. Typical screening directions may include lumbar flexion, extension, and side-gliding, or cervical retraction, flexion, extension, and lateral movements. After each set, the clinician records whether symptoms are better, unchanged, or worse, and whether distal pain centralizes or peripheralizes. This should be done thoughtfully and stopped if symptoms escalate significantly.",
+        "Postural AssessmentStatic and Dynamic Posture AnalysisPostural assessment looks for sustained loading patterns such as lumbar flexion bias, forward head posture, thoracic kyphosis, or lateral shift. The purpose is not to diagnose purely from posture, but to see whether static loading habits appear to match the patient’s symptom behavior and whether correcting them changes symptoms.",
+        "Movement Loss AssessmentRange of Motion Evaluation in MDTMDT uses changes in range of motion as one of several clinical indicators. Restricted movement in one direction, followed by improvement after repeated loading in a preferred direction, can support the working classification. ROM change is useful, but it should be interpreted alongside pain behavior, symptom location, and the rest of the exam.",
+        "Symptom Response ClassificationBetter / Same / Worse RecordingA practical MDT exam records three main things after movement testing: symptom location change, pain intensity change, and movement change. These responses help guide the working classification and next-step loading strategy. If the symptom response is confusing, strongly aggravating, or inconsistent, specialist reassessment is preferable to oversimplified self-treatment."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercise Protocols",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "MDT exercises are prescribed based on how the patient actually responds during testing. Frequency, force, and progression should all be individualized rather than turned into one universal template."
+    },
+    {
+      "kind": "h",
+      "text": "Extension-Based Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Extension-biased loading is one of the most commonly used MDT pathways, especially when symptoms improve or centralize with extension. It should be prescribed only when testing supports it, not simply because extension is common."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Prone lying may be used as a very gentle starting position when extension is poorly tolerated",
+        "Prone on elbows can be a progression if symptoms remain acceptable",
+        "Press-ups are commonly used when repeated extension is clearly helpful",
+        "Cervical retraction and extension are commonly used in neck presentations with a matching directional preference",
+        "Exercise frequency and loading should be individualized based on symptom response and irritability"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Flexion-Based Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Flexion-biased loading is less common than extension but can be appropriate when testing clearly supports a flexion preference, such as some spinal stenosis or extension-intolerant presentations."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Knee-to-chest or other lumbar flexion movements may be used when flexion clearly improves symptoms",
+        "Seated flexion may be more practical for some patients than supine exercises",
+        "Flexion should not be prescribed simply because a patient feels “tight” — it should match the symptom response pattern",
+        "This pathway is especially relevant when extension clearly worsens symptoms and flexion clearly helps",
+        "As with all MDT loading, reassessment matters more than rigid adherence to one exercise"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Lateral Correction Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Lateral correction is relevant when a visible or functional lateral shift appears to be part of the pain presentation. In some patients, addressing the lateral component first improves later response to sagittal-plane loading."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Standing lateral self-correction or clinician-assisted correction may be used in selected cases",
+        "Cervical side-gliding may be used when lateral cervical movement is the relevant aggravating or easing factor",
+        "The goal is to reduce asymmetrical loading when that asymmetry appears clinically meaningful",
+        "This is best progressed cautiously and reassessed often",
+        "If symptoms worsen significantly or peripheralize, further self-loading should stop and specialist review is appropriate"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Postural Re-education",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Postural re-education is central to MDT because sustained loading habits often help maintain symptoms even after exercises reduce them. The practical aim is to reduce repeated end-range stress during daily life."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Lumbar support, posture change, and sitting variation may be useful when sustained flexion is provocative",
+        "Forward-head correction strategies may matter in selected cervical patients",
+        "The goal is not rigid posture perfection but reducing the loading pattern that repeatedly provokes symptoms",
+        "Alternating positions and regular movement breaks often matter more than holding one “ideal” posture all day",
+        "Postural change is most successful when practiced consistently and linked to symptom understanding"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Directional PreferenceThe most important idea in MDT is not extension or flexion by itself — it is the patient’s response to a direction. If a movement reliably improves symptoms or centralizes them, that is useful. If it spreads symptoms distally or clearly worsens them, that direction is probably not the right one."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MDT is one of the better-studied movement-based approaches for spinal pain, especially when a clear directional preference is present.",
+        "Its practical strength is that the movement response helps guide treatment rather than relying only on static diagnosis or imaging.",
+        "Centralization is an important favorable sign, but it does not guarantee the outcome.",
+        "For patients whose myofascial pain keeps recurring around a spinal problem, MDT may help address the movement or loading driver that keeps symptoms active.",
+        "MDT and myofascial treatment often work best as complementary approaches rather than as competing systems.",
+        "Repeated movement testing is powerful when done well, but patients with severe irritability, neurological change, or confusing symptom responses should be evaluated in person."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Moderate schedules with rest days between sessions outperformed daily high-volume workouts over 16+ weeks; yoga and core stability showed the clearest direct relief over usual care.Network meta-analysis · 26 trialsSource: Zhao K, Zhang P, Li H, Li L · Frontiers in Public Health (2025) · 1,507 adults across 26 trialsRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Medicine (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoCervical retractions View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Effect of myofascial release therapy applied to selective muscles on mobility and function in patients with temporomandibular dysfunction and co-occurring chronic low back pain: A randomized controlled trialRandomized trial · Medicine",
+        "2024Recent clinical practice guidelines for the management of low back pain: a global comparisonSystematic review · BMC Musculoskeletal Disorders",
+        "2023Treating myofascial pain with dry needling: a systematic review for the best evidence-based practices in low back painSystematic review · Arquivos de Neuro-Psiquiatria",
+        "2024The impact of contextual effects in exercise therapy for low back pain: a systematic review and meta‑analysisMeta-analysis · BMC Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/mckenzie-method/"
+}

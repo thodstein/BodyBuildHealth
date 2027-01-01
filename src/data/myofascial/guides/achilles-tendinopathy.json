@@ -1,0 +1,531 @@
+{
+  "id": "achilles-tendinopathy",
+  "slug": "achilles-tendinopathy",
+  "title": "Achilles Tendinopathy & Myofascial Pain — Differential Diagnosis",
+  "summary": "How to differentiate achilles tendinopathy from posterior leg and calf trigger points, and when they coexist",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Condition",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Achilles tendinopathy is a common clinical condition characterized by activity-related pain, localized tendon tenderness, and structural changes within the tendon. It represents a failed healing response to repetitive microtrauma and overload, rather than a primarily inflammatory process. Its prevalence is high in active individuals, particularly runners, but it also affects sedentary populations. Differentiating true tendinopathy from pain referred from myofascial trigger points in the calf muscles is a critical diagnostic challenge, as the treatment approaches differ and the two conditions frequently coexist."
+    },
+    {
+      "kind": "p",
+      "text": "The connection between Achilles tendinopathy and myofascial pain is both anatomical and functional. The gastrocnemius and soleus muscles converge to form the Achilles tendon, and any dysfunction—such as tightness, weakness, or the presence of trigger points—can alter the load distribution and increase strain on the tendon. Furthermore, trigger points in the soleus muscle are well-documented to refer pain directly to the heel and Achilles insertion, perfectly mimicking the symptoms of insertional tendinopathy. This overlap can lead to misdiagnosis or incomplete treatment if the muscular component is not addressed."
+    },
+    {
+      "kind": "p",
+      "text": "Effective management hinges on an accurate diagnosis: are we treating a dysfunctional tendon, dysfunctional muscles, or both?"
+    },
+    {
+      "kind": "p",
+      "text": "A thorough clinical evaluation is key to distinguishing between these conditions. The diagnostic process focuses on a detailed history of symptom behavior (e.g., pain with initial steps, \"warm-up\" phenomenon), specific load tests like the single-leg heel rise, and careful palpation. The clinician aims to identify if the pain originates from the tendon itself, from referred muscular sources, or a combination. Often, successful management requires a dual approach: a structured loading program to restore the tendon's capacity and manual therapy to address the related myofascial dysfunction."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: The term \"tendinitis\" is often a misnomer. Histological studies of chronic Achilles pain rarely show inflammatory cells. The condition is better understood as a \"tendinopathy,\" reflecting a degenerative or reactive process within the tendon's collagen matrix. This distinction guides treatment away from anti-inflammatory approaches and towards load management and mechanotherapy."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DGastrocnemiusGastrocnemius 1 trigger point mappedSoleusSoleus 3 trigger points mappedTibialis PosteriorTibialis Posterior 1 trigger point mappedFibularis Longus (Peroneus Longus)Fibularis Longus (Peroneus Longus) 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While most cases of Achilles pain are mechanical and respond to conservative care, certain signs and symptoms may indicate a more serious condition, such as a tendon rupture or deep vein thrombosis. Recognizing these red flags is crucial for timely and appropriate medical intervention."
+    },
+    {
+      "kind": "p",
+      "text": "Sudden, sharp pain with an audible \"pop\" or \"snap\"Emergency Severity: 5 of 5This history is highly suggestive of an acute Achilles tendon rupture. The individual often feels as if they were kicked or struck in the back of the leg."
+    },
+    {
+      "kind": "p",
+      "text": "Inability to bear weight or push off the footEmergency Severity: 5 of 5A complete loss of plantarflexion strength is a cardinal sign of a full-thickness tendon rupture. This requires immediate medical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Palpable gap or defect in the tendonEmergency Severity: 5 of 5A visible or palpable gap along the course of the Achilles tendon, often 2-6 cm above the heel, is a direct sign of rupture. This is often accompanied by significant swelling."
+    },
+    {
+      "kind": "p",
+      "text": "Rapid onset of significant swelling and bruisingUrgent Severity: 4 of 5While some swelling is common in tendinopathy, rapid and extensive swelling (ecchymosis) can indicate a rupture or a deep vein thrombosis (DVT), both of which are medical emergencies."
+    },
+    {
+      "kind": "p",
+      "text": "Calf pain with redness, warmth, and systemic signsUrgent Severity: 4 of 5Symptoms like fever, chills, or malaise accompanying localized calf pain and swelling could indicate an infection (cellulitis) or a systemic inflammatory condition, requiring prompt investigation."
+    },
+    {
+      "kind": "p",
+      "text": "Persistent night pain or pain at restInvestigate Severity: 3 of 5Pain that is not related to activity or loading can be a sign of a non-mechanical cause, such as a stress fracture, bone tumor, or systemic disease, and warrants further medical workup."
+    },
+    {
+      "kind": "p",
+      "text": "The Tendinopathy ContinuumCurrent models propose a continuum of tendon pathology: a reactive tendinopathy (acute response to overload), leading to tendon disrepair (failed healing), and potentially progressing to degenerative tendinopathy (chronic changes). Treatment should be matched to the stage."
+    },
+    {
+      "kind": "h",
+      "text": "Tendinopathy vs Myofascial Mimic",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Achilles Tendinopathy",
+        "Myofascial Pain"
+      ],
+      "rows": [
+        [
+          "Pain behavior",
+          "Load-dependent. Often \"warms up\" with activity, then returns and stiffens after rest.",
+          "May be more constant; aggravated by sustained postures and direct pressure on taut bands."
+        ],
+        [
+          "Pain location",
+          "Sharply localized to mid-portion (2–6 cm above heel) or insertion at the calcaneus.",
+          "Diffuse and referred — soleus and gastrocnemius trigger points project pain into the tendon zone."
+        ],
+        [
+          "Palpation finding",
+          "Tender, often thickened or nodular tendon. Royal London Hospital test reduces pain on dorsiflexion.",
+          "Taut bands and tender nodules in the calf belly that reproduce the patient's familiar Achilles pain."
+        ],
+        [
+          "First-line treatment",
+          "Progressive loading (heavy slow resistance, eccentric calf protocols).",
+          "Trigger point release, dry needling, soft tissue mobilization of the calf complex."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Anatomy & Myofascial Contributors",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The Achilles tendon is the largest and strongest tendon in the body, formed by the confluence of the gastrocnemius and soleus muscles. Understanding the relationship between these muscles and the tendon is fundamental to diagnosing and treating posterior heel pain."
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Gastrocnemius",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gastrocnemius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Posterior knee, mid-calf, Achilles tendon, heel"
+    },
+    {
+      "kind": "p",
+      "text": "The most superficial calf muscle, the gastrocnemius has two heads (medial and lateral) and crosses both the knee and ankle joints. Due to its biarticular nature and high proportion of fast-twitch fibers, it is susceptible to strain and the development of myofascial trigger points. These trigger points, particularly in the medial head, commonly refer pain distally into the calf, Achilles tendon, and occasionally the plantar arch."
+    },
+    {
+      "kind": "h",
+      "text": "Soleus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/soleus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Heel, Achilles tendon, distal calf, sacroiliac joint (rarely)"
+    },
+    {
+      "kind": "p",
+      "text": "Located deep to the gastrocnemius, the soleus is a powerful, slow-twitch dominant muscle essential for posture and ambulation. It forms the bulk of the Achilles tendon along with the gastrocnemius. Soleus trigger points are a frequent and often overlooked source of \"Achilles\" pain, with referral patterns that concentrate precisely over the tendon and its insertion on the calcaneus, closely mimicking insertional tendinopathy."
+    },
+    {
+      "kind": "h",
+      "text": "Tibialis Posterior",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tibialis-posterior.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Achilles tendon, medial malleolus, plantar heel"
+    },
+    {
+      "kind": "p",
+      "text": "As the deepest muscle in the posterior compartment, the tibialis posterior plays a critical role in supporting the medial longitudinal arch. Dysfunction or myofascial restriction in this muscle can alter foot mechanics, leading to excessive pronation and increased eccentric load on the Achilles tendon. Its trigger points can refer pain directly to the Achilles region, complicating the diagnostic picture."
+    },
+    {
+      "kind": "h",
+      "text": "Peroneus (Fibularis) Longus & Brevis",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Lateral ankle (malleolus), lateral heel, outside of foot"
+    },
+    {
+      "kind": "p",
+      "text": "These muscles of the lateral compartment are primary everters of the foot and dynamically stabilize the ankle. Myofascial trigger points within the peroneals can refer pain to the lateral ankle and heel. This pattern can be confused with the lateral aspect of insertional Achilles tendinopathy or pain from the sural nerve."
+    },
+    {
+      "kind": "h",
+      "text": "Flexor Hallucis Longus (FHL)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Posteromedial ankle, great toe, plantar arch"
+    },
+    {
+      "kind": "p",
+      "text": "The FHL muscle and its tendon run deep and just medial to the Achilles tendon. Tendinopathy or tenosynovitis of the FHL (\"dancer's tendonitis\") can present with posterior ankle pain that is difficult to distinguish from mid-portion Achilles tendinopathy. Palpation and resisted great toe flexion can help differentiate, but the conditions can also coexist."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ankle-point-1869.avif",
+      "alt": "A man in a yellow robe leans forward, and a line points to a spot behind his ankle."
+    },
+    {
+      "kind": "p",
+      "text": "A man in a yellow robe leans forward, and a line points to a spot behind his ankle. The spot is called Kunlun and lies close to the Achilles tendon.Zhang Youheng, 1869. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Potential Sources of Achilles-Region Pain",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tendon PathologyPain originating from disorganized collagen, neovascularization, and neurochemical changes within the tendon substance itself (i.e., true tendinopathy).",
+        "Myofascial ReferralPain referred from active trigger points in the gastrocnemius, soleus, or other deep posterior compartment muscles, which can mimic tendinopathy.",
+        "Neurogenic ComponentIrritation or entrapment of the sural nerve or tibial nerve can cause pain, tingling, or numbness in the posterior ankle and heel region.",
+        "Biomechanical OverloadPain driven by excessive or abnormal forces on the tendon due to factors like poor foot mechanics (e.g., overpronation), training errors, or deficits elsewhere in the kinetic chain."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/achilles-doppler.avif",
+      "alt": "Ultrasound of the back of the heel with patches of color near the bone"
+    },
+    {
+      "kind": "p",
+      "text": "Ultrasound with color Doppler at the back of the heel. The Achilles tendon is thicker near the bone, and the colors show increased blood flow in the bursa between the tendon and the heel bone.Bazala et al., J Funct Morphol Kinesiol, 2026, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Common Myofascial Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points are hyperirritable nodules within taut bands of skeletal muscle. When active, they can refer pain to distant sites in predictable patterns. For Achilles pain, the primary muscles of interest are the soleus and gastrocnemius."
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "GastrocnemiusTrigger points, especially in the medial belly, typically refer pain downwards into the mid-calf and Achilles tendon. The pain is often described as a cramping or aching sensation.",
+        "SoleusSoleus trigger points are notorious for referring a deep, aching pain directly into the heel and Achilles insertion. This pattern is a classic mimic of insertional Achilles tendinopathy and is often the primary pain driver.",
+        "Tibialis PosteriorPain from tibialis posterior trigger points is often felt deep in the calf and can refer down the posteromedial aspect of the ankle, concentrating over the Achilles tendon and plantar surface of the heel."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Self-Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These clinical tests are used to systematically assess the structures around the posterior ankle. They help reproduce symptoms in a controlled way to differentiate between tendon pathology and other potential sources of pain. They should be performed gently and within pain tolerance."
+    },
+    {
+      "kind": "h",
+      "text": "Single-Leg Heel Rise",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueStand on one leg, near a wall or chair for balance. Slowly raise your heel off the floor as high as you can, hold for a moment, and then slowly lower it. Perform up to 25 repetitions or until symptoms are reproduced. Note the quality of movement, height achieved, and the location and intensity of any pain.Positive SignReproduction of localized Achilles tendon pain, particularly during the lowering (eccentric) phase, suggests tendinopathy. Inability to perform the movement or a significant decrease in height compared to the unaffected side indicates reduced tendon capacity."
+    },
+    {
+      "kind": "h",
+      "text": "Painful Arc Sign",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSit with your knee bent and ankle relaxed. Carefully palpate the Achilles tendon to find the most tender spot or any nodularity. Keeping your finger on that spot, slowly and passively dorsiflex and plantarflex your ankle. Observe if the tender spot moves with the tendon.Positive SignIf the tender area moves proximally with dorsiflexion and distally with plantarflexion, it suggests the pathology is within the tendon itself (tendinopathy). If the tender spot remains fixed while the tendon glides underneath, it may indicate involvement of the paratenon (the sheath around the tendon)."
+    },
+    {
+      "kind": "h",
+      "text": "Royal London Hospital Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueIn a relaxed position (e.g., lying face down with feet off the edge of a table), an examiner palpates the Achilles tendon to locate the point of maximum tenderness. The ankle is then maximally and passively dorsiflexed, and the same point is palpated again with the tendon under tension.Positive SignA significant reduction or disappearance of tenderness upon palpation with the tendon under tension is considered a positive test for Achilles tendinopathy. Pain that persists may suggest other tissues are involved."
+    },
+    {
+      "kind": "h",
+      "text": "Palpation for Tendon Thickening",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSit or lie in a relaxed position. Gently pinch the mid-portion of the Achilles tendon (about 2-6 cm above the heel bone) between your thumb and forefinger. Compare its thickness, texture, and tenderness to the same spot on the unaffected side.Positive SignLocalized thickening, nodularity, or fusiform swelling of the tendon that is tender to palpation is a classic sign of mid-portion Achilles tendinopathy."
+    },
+    {
+      "kind": "h",
+      "text": "Calf Muscle Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueIn a relaxed position, systematically palpate the gastrocnemius and deeper soleus muscles. Apply firm, sustained pressure with a thumb or finger to search for taut bands of muscle that contain exquisitely tender nodules. Note if pressing on these spots reproduces your familiar Achilles or heel pain.Positive SignReproduction of the patient's primary pain complaint by palpating a trigger point in the calf strongly suggests a myofascial component to the symptoms, either as a primary driver or a coexisting condition."
+    },
+    {
+      "kind": "p",
+      "text": "Important:These tests are for educational purposes and do not replace a formal diagnosis from a qualified healthcare professional. If any test produces sharp, severe pain, or if you suspect a tendon rupture, cease testing and seek immediate medical evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Modern management of Achilles tendinopathy is centered on progressive load adaptation. The goal is to stimulate tendon remodeling and increase its capacity to handle stress. Adjunctive therapies can be useful for pain modulation and addressing contributing factors like myofascial restrictions."
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Progressive tendon loading (cornerstone of treatment)",
+        "Heavy slow resistance (HSR) protocols",
+        "Eccentric loading exercises (e.g., Alfredson protocol)",
+        "Isometric loading for pain modulation",
+        "Biomechanical assessment and correction (e.g., foot orthoses)",
+        "Kinetic chain strengthening (hip and core)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Soft tissue mobilization for gastrocnemius and soleus",
+        "Trigger point dry needling for calf muscles",
+        "Instrument-assisted soft tissue mobilization (IASTM)",
+        "Joint mobilization for ankle, subtalar, and midfoot joints",
+        "Cross-friction massage over the tendon (use with caution)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Activity modification and load management",
+        "Pain monitoring during and after activity",
+        "Appropriate footwear with adequate cushioning/support",
+        "Heel lifts (short-term use to unload the tendon)",
+        "Avoiding aggressive static stretching of the painful tendon",
+        "Gentle calf foam rolling or massage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Diagnostic musculoskeletal ultrasound",
+        "Ultrasound-guided peritendinous injections (e.g., high-volume injection)",
+        "Platelet-rich plasma (PRP) injections (evidence is mixed)",
+        "Extracorporeal shockwave therapy (ESWT)",
+        "Surgical consultation for refractory cases (e.g., debridement)",
+        "Corticosteroid injections are generally avoided due to rupture risk."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolMonitor your pain: Use a 0-10 scale; activity should not increase pain above a 4-5/10.Modify aggravating activities: Reduce running mileage/intensity, but avoid complete rest.Consider a heel lift: A small lift inside both shoes can temporarily decrease tendon load.Perform pain-relieving isometrics: e.g., single-leg heel holds for 30-45 seconds.Avoid aggressive stretching of the tendon, which can compress the insertion.Use foam rolling or a massage ball on the calf muscles, avoiding direct pressure on the painful tendon area."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Achilles pain is a symptom, not a diagnosis; the source can be the tendon itself (tendinopathy), the surrounding muscles (myofascial pain), or both.",
+        "The hallmark of tendinopathy is load-dependent pain that often \"warms up\" with activity, only to return later. Myofascial pain may be more constant or present with stiffness.",
+        "Myofascial trigger points in the soleus and gastrocnemius can both refer pain directly to the Achilles region and increase mechanical strain on the tendon, creating a vicious cycle.",
+        "Differentiating mid-portion from insertional tendinopathy is clinically important, as treatment for insertional types avoids loading in end-range dorsiflexion.",
+        "The cornerstone of evidence-based treatment for Achilles tendinopathy is a progressive loading program; passive treatments alone are unlikely to resolve the issue.",
+        "A sudden \"pop\" in the calf followed by weakness is a medical emergency that requires immediate evaluation to rule out a tendon rupture.",
+        "Imaging is not always necessary for diagnosis, which is primarily clinical. Ultrasound can be useful to confirm the diagnosis and rule out other pathologies in complex cases."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Achilles Tendinopathy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises load the calf and tendon step by step, from still holds to slow, heavy work. Lowering the heel below a step or block is for pain in the middle of the tendon, about 2-6 cm above the heel. If the pain is on the heel bone itself, keep the heel level with the floor or higher in every exercise, leave out the calf stretches, and ask a clinician to set the plan. Start with 2-3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/mid-range-isometric-calf-holds-8f4484d3c5fa.jpg",
+      "alt": "Mid-range isometric calf holds"
+    },
+    {
+      "kind": "h",
+      "text": "Mid-range isometric calf holds",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/seated-heavy-soleus-raises-a7b17a8ef8ee.jpg",
+      "alt": "Seated heavy soleus raises"
+    },
+    {
+      "kind": "h",
+      "text": "Seated heavy soleus raises",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/alfredson-eccentric-calf-drops-66c1f67f2441.jpg",
+      "alt": "Alfredson eccentric calf drops"
+    },
+    {
+      "kind": "h",
+      "text": "Alfredson eccentric calf drops",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gastrocnemius-stretch-531636669f40.jpg",
+      "alt": "Gastrocnemius stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Gastrocnemius stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/soleus-stretch-b908a33bb395.jpg",
+      "alt": "Soleus stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Soleus stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoMid-range isometric calf holds View steps & dosage",
+        "Play demoSeated heavy soleus raises View steps & dosage",
+        "Play demoAlfredson eccentric calf drops View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2022Efficacy of extracorporeal shock waves in the treatment of myofascial pain syndrome: a systematic review and meta-analysis of controlled clinical studiesMeta-analysis · Annals of Translational Medicine",
+        "2025Extracorporeal Shock Wave Therapy versus laser therapy in treating musculoskeletal disorders: a systematic review and meta-analysisMeta-analysis · Lasers in Medical Science",
+        "2025The State of Extracorporeal Shockwave Therapy for Myofascial Pain Syndrome—A Scoping Review and a Call for Standardized ProtocolsReview · Life",
+        "2020Comparison of efficacy of corticosteroid injection versus extracorporeal shock wave therapy on inferior trigger points in the quadratus lumborum muscle: a randomized clinical trialRandomized trial · BMC Musculoskeletal Disorders"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/achilles-tendinopathy/"
+}

@@ -1,0 +1,478 @@
+{
+  "id": "prp",
+  "slug": "prp",
+  "title": "Platelet-Rich Plasma (PRP) Autologous Regenerative Injection",
+  "summary": "A clinician-directed regenerative injection approach using platelets from your own blood in selected chronic pain settings",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Platelet-Rich Plasma?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/prp-overview.jpg",
+      "alt": "P R P Treatment"
+    },
+    {
+      "kind": "p",
+      "text": "P R P Treatment Overview Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Platelet-rich plasma (PRP) is prepared from the patient’s own blood and processed so that the platelet fraction becomes more concentrated than it is in ordinary circulating blood."
+    },
+    {
+      "kind": "p",
+      "text": "The interest in PRP comes from the fact that platelets release numerous signaling molecules relevant to healing, inflammation, and tissue remodeling. That is why PRP is usually discussed as a regenerative or biologic treatment rather than a standard anesthetic injection."
+    },
+    {
+      "kind": "p",
+      "text": "PRP is best understood as a regenerative injection strategy — not as a quick numbing procedure."
+    },
+    {
+      "kind": "p",
+      "text": "In myofascial pain, PRP is sometimes proposed for chronic or refractory trigger point regions when simpler options have failed. This remains a more selective and emerging use than its better-established orthopedic applications."
+    },
+    {
+      "kind": "p",
+      "text": "Evidence status: PRP for myofascial trigger points is still being studied. The rationale is biologically plausible and there are supportive early studies, but the evidence is not yet strong enough to describe it as routine standard care for ordinary MPS."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSupraspinatusSupraspinatus 3 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedBrachioradialisBrachioradialis 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications & Precautions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinically important platelet dysfunction or low platelet countCaution Severity: 4 of 5Because PRP depends on the patient’s own platelets, conditions that substantially impair platelet number or function may reduce the rationale for treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Active infectionCaution Severity: 4 of 5Injection into or near infected tissue should be avoided. Systemic infection also changes the risk-benefit balance of any elective injection procedure."
+    },
+    {
+      "kind": "p",
+      "text": "Active malignancy or nearby cancer concernCaution Severity: 4 of 5Because PRP is built around growth-factor signaling, active cancer remains a major caution or contraindication depending on the clinical situation."
+    },
+    {
+      "kind": "p",
+      "text": "Anticoagulation or major bleeding riskCaution Severity: 4 of 5Bleeding and bruising risk increase with anticoagulants and platelet-active drugs. This requires clinician review rather than casual scheduling."
+    },
+    {
+      "kind": "p",
+      "text": "Severe anemia or medical instabilityCaution Severity: 4 of 5Even a routine blood draw and elective injection procedure may be inappropriate if the patient is medically unstable or significantly anemic."
+    },
+    {
+      "kind": "p",
+      "text": "Recent corticosteroid exposureCaution Severity: 4 of 5Recent corticosteroid use may alter tissue response and is one reason treatment timing should be clinician-directed rather than self-planned."
+    },
+    {
+      "kind": "p",
+      "text": "Temporary flare after the injectionCaution Severity: 4 of 5Pain and a feeling of tightness may increase for a while after a PRP injection. This reaction is common and is not, on its own, a sign of a complication. How strong it is and how long it lasts vary from person to person. If strong symptoms persist, contact your doctor."
+    },
+    {
+      "kind": "p",
+      "text": "Aftercare Comes From Your ClinicianAftercare should always come from the treating clinician. Patients should not self-create a PRP aftercare plan based on generalized internet instructions, because medication restrictions, loading timelines, and follow-up depend on the exact tissue and protocol."
+    },
+    {
+      "kind": "p",
+      "text": "Knee osteoarthritisBest current evidencePRP has somewhat stronger trial support in knee osteoarthritis than in tendinopathy (where saline-controlled trials are mixed) or routine myofascial trigger points"
+    },
+    {
+      "kind": "h",
+      "text": "Why PRP Is Discussed in Chronic Pain",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Growth-Factor SignalingPlatelets release multiple repair-related signaling molecules rather than one isolated drug.",
+        "Repair-Oriented ConceptPRP is used with the idea of supporting tissue recovery, not just briefly masking pain.",
+        "Inflammation ModulationSome clinicians use PRP in hopes of shifting persistently irritated tissues toward a more repair-supportive state.",
+        "Selective Use CasePRP is usually considered when chronicity and treatment failure suggest that a more biologic approach may be justified."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Growth Factors in PRP",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The appeal of PRP is that it delivers a broad group of platelet-derived signaling molecules rather than one isolated drug or one isolated growth factor."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "PDGFPlatelet-Derived Growth FactorOften discussed as an early signaling factor in tissue repair, helping attract and activate cells involved in healing.",
+        "TGF-βTransforming Growth Factor BetaFrequently described as important in extracellular matrix signaling, collagen-related repair, and immune modulation.",
+        "VEGFVascular Endothelial Growth FactorBest known for its role in angiogenesis and blood-vessel signaling, which is one reason PRP is discussed in tissue-repair models.",
+        "IGF-1Insulin-Like Growth Factor 1Commonly associated with cell growth, recovery, and broader tissue-support processes.",
+        "HGFHepatocyte Growth FactorOften discussed in regenerative medicine because of its potential anti-fibrotic and tissue-repair relevance.",
+        "EGFEpidermal Growth FactorPart of the broader group of growth-related signaling molecules involved in tissue renewal and repair."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "PRP is usually discussed as acting through overlapping regenerative and signaling pathways rather than through one simple mechanism. That is a plausible biologic rationale, not a certainty."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Concentrated Growth-Factor SignalingPRP is discussed as a way to concentrate platelet-derived signaling molecules into one targeted injectate. The practical idea is to create a local environment that may be more supportive of healing than baseline tissue conditions alone.",
+        "Support for Local Angiogenic SignalingOne theoretical rationale for PRP in chronic pain is that some long-standing painful tissues may exist in a relatively under-recovered or poorly perfused state. Growth-factor signaling related to angiogenesis is one reason PRP is thought to help in selected chronic soft-tissue conditions.",
+        "Support for Repair-Oriented Cell ActivityPRP is often described as encouraging fibroblast activity, matrix remodeling, and broader repair signaling. This is a regenerative concept, not a guarantee that tissue will be restored.",
+        "Immune and Inflammatory ModulationAnother common rationale is that PRP may help shift a persistently irritated tissue environment toward a more repair-oriented one. This is not certain, since inflammatory biology is complex and varies by tissue and preparation method.",
+        "Possible Relevance to Neuromuscular DysfunctionSome PRP discussions in myofascial pain extend to the dysfunctional motor endplate and chronic trigger-point irritability. This is still a theoretical extension rather than a fully settled clinical mechanism.",
+        "Multi-Pathway Regenerative LogicThe main appeal of PRP is that it is not a single-drug approach. It is discussed as a multi-factor regenerative strategy, which is why it continues to attract interest in chronic tendon, joint, and some soft-tissue pain settings."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Why the literature is hard to compare: One major limitation is that PRP is not one single product. Leukocyte content, activation strategy, platelet concentration, and preparation system all vary, which makes study comparison difficult."
+    },
+    {
+      "kind": "h",
+      "text": "PRP Preparation Overview",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "PRP preparation varies by system and clinician. Patients need the broad concept and safety frame more than exact lab-style preparation settings."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Blood CollectionPRP starts with a standard blood draw from the patient. The exact amount collected varies by the preparation system, the body region being treated, and the clinician’s protocol.",
+        "2Anticoagulated ProcessingThe blood is collected into a preparation system that prevents clotting during processing. This allows the platelet-rich fraction to be separated before injection.",
+        "3CentrifugationThe sample is spun to separate red blood cells, plasma, platelets, and sometimes leukocytes. Different systems and protocols produce meaningfully different final PRP products, which is one of the major limitations of the literature.",
+        "4Leukocyte DecisionSome PRP systems concentrate leukocytes while others reduce them. This matters because leukocyte-rich and leukocyte-poor preparations may behave differently in terms of post-injection soreness, inflammatory response, and theoretical tissue effects.",
+        "5Activation StrategySome clinicians activate PRP before injection while others rely on in vivo activation after placement. This is another area where protocols vary and where the evidence is not standardized enough to present one universal best method.",
+        "6Final InjectateThe final PRP product is a concentrated platelet-containing preparation derived from the patient’s own blood. The exact concentration, composition, and volume depend heavily on the kit and protocol used."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Leukocyte-Rich (LR-PRP)",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "More white blood cell content",
+        "Potentially more inflammatory signaling",
+        "Potentially more immune-related signaling",
+        "May produce more post-procedure soreness",
+        "May produce more post-injection soreness"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Leukocyte-Poor (LP-PRP)",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Lower white cell content",
+        "Sometimes chosen to reduce flare risk",
+        "Often discussed as more tolerable in sensitive tissue",
+        "Sometimes preferred when reducing inflammatory flare is the goal",
+        "Different biologic profile rather than a universally better one"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Procedure Overview",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Clinical Target SelectionThe clinician first decides whether PRP is actually appropriate for the pain generator in question. In myofascial pain, this step is especially important because PRP is not a routine first-line treatment for ordinary trigger points.",
+        "Imaging or Anatomical GuidanceMany clinicians prefer image guidance or careful anatomical targeting when placing PRP, especially when the target tissue is small, deep, or close to sensitive structures.",
+        "Injection ProcedureThe injectate is placed by a qualified clinician into the selected target tissue. This is a medical procedure, not a self-care technique.",
+        "Immediate Recovery MonitoringAfter the procedure, the patient is monitored briefly and given clinician-specific guidance on soreness, activity, and follow-up.",
+        "Short-Term Activity ModificationMost PRP care includes a short recovery period and a gradual return to loading. The exact restrictions and timeline vary by tissue, clinician, and protocol.",
+        "Reassessment Over TimePRP is usually judged over weeks to months rather than immediately. Follow-up focuses on pain, function, tolerance, and whether the treatment fits into a larger rehabilitation plan."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Needle / ProcedureClinician-directed"
+    },
+    {
+      "kind": "p",
+      "text": "Injectate VolumeProtocol-dependent"
+    },
+    {
+      "kind": "p",
+      "text": "Targets per SessionCase-dependent"
+    },
+    {
+      "kind": "p",
+      "text": "SessionsOften a short series"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The myofascial PRP literature is promising but still limited. Studies are small, protocols vary, and the stronger PRP evidence remains in other musculoskeletal conditions."
+    },
+    {
+      "kind": "p",
+      "text": "This does not mean PRP has no role in myofascial pain. It means the role is selective, and smaller than marketing often suggests."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Small early-stage trialsPilot / Randomized TrialsA handful of small studies have explored PRP for chronic myofascial trigger point presentations with cautiously supportive results. Sample sizes are modest, protocols vary widely, and the overall evidence base remains preliminary — not yet sufficient to recommend PRP as a routine option for myofascial pain.",
+        "Orthopedic & Tendinopathy LiteratureSystematic ReviewsPRP evidence is comparatively stronger in knee osteoarthritis than in myofascial pain, whereas tendinopathy trials (including lateral epicondylopathy) show mixed and often saline-equivalent results. Direct RCT evidence for myofascial trigger points remains preliminary.",
+        "Comparative literatureComparative StudiesSome comparative studies suggest PRP may have a longer-lasting effect than simpler injection approaches in selected chronic soft-tissue pain states. Findings are heterogeneous, and broader conclusions about PRP for myofascial pain will have to wait for larger, better-controlled trials."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Important caveat:Trigger point use is still more exploratory and selective than PRP use in better-studied tendon and joint conditions."
+    },
+    {
+      "kind": "h",
+      "text": "PRP vs Other Injection Therapies",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "PRP differs from standard trigger point injections because it is framed as a biologic or regenerative strategy rather than a simple local anesthetic or anti-inflammatory intervention."
+    },
+    {
+      "kind": "h",
+      "text": "PRP vs Lidocaine Trigger Point Injection",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "MechanismImmediate local anesthetic effect plus mechanical needle effect"
+    },
+    {
+      "kind": "p",
+      "text": "Therapeutic ApproachPrimarily symptomatic relief"
+    },
+    {
+      "kind": "p",
+      "text": "DurationUsually shorter-term"
+    },
+    {
+      "kind": "p",
+      "text": "PRP AdvantagePRP is framed as a regenerative strategy rather than a purely numbing one"
+    },
+    {
+      "kind": "p",
+      "text": "PRP DisadvantageLidocaine is cheaper, faster-acting, and far more established in routine trigger point care"
+    },
+    {
+      "kind": "h",
+      "text": "PRP vs BOTOX",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "MechanismChemical denervation of the neuromuscular junction"
+    },
+    {
+      "kind": "p",
+      "text": "Therapeutic ApproachReduces muscle overactivity rather than promoting tissue repair"
+    },
+    {
+      "kind": "p",
+      "text": "DurationLonger-lasting but highly indication-dependent"
+    },
+    {
+      "kind": "p",
+      "text": "PRP AdvantagePRP aims at repair rather than temporary paralysis"
+    },
+    {
+      "kind": "p",
+      "text": "PRP DisadvantageBOTOX often has a clearer role in certain refractory muscle-overactivity syndromes than PRP does in ordinary MPS"
+    },
+    {
+      "kind": "h",
+      "text": "PRP vs Corticosteroid",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "MechanismAnti-inflammatory suppression"
+    },
+    {
+      "kind": "p",
+      "text": "Therapeutic ApproachInflammation control rather than regeneration"
+    },
+    {
+      "kind": "p",
+      "text": "DurationOften shorter-term, depending on indication"
+    },
+    {
+      "kind": "p",
+      "text": "PRP AdvantagePRP is often marketed as more tissue-supportive and less suppressive"
+    },
+    {
+      "kind": "p",
+      "text": "PRP DisadvantageSteroids are cheaper, more widely available, and more familiar to many clinicians"
+    },
+    {
+      "kind": "h",
+      "text": "PRP vs Dry Needling",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "MechanismMechanical needle effect and neuromodulation without injectate"
+    },
+    {
+      "kind": "p",
+      "text": "Therapeutic ApproachNeedle-based symptom modulation"
+    },
+    {
+      "kind": "p",
+      "text": "DurationUsually shorter-term and dependent on broader rehab"
+    },
+    {
+      "kind": "p",
+      "text": "PRP AdvantagePRP adds a biologic injectate to the mechanical needling effect"
+    },
+    {
+      "kind": "p",
+      "text": "PRP DisadvantageDry needling is far less expensive, simpler, and much more accessible"
+    },
+    {
+      "kind": "h",
+      "text": "Cost, Insurance & Practical Considerations",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "CostPRP is usually one of the more expensive musculoskeletal injection options, and total cost depends on the preparation system, the number of sessions, and the practice setting.",
+        "Insurance CoverageCoverage is often limited because many insurers still classify PRP as investigational for several pain indications, especially outside better-established orthopedic uses.",
+        "Medication ReviewMedication review matters before PRP, especially when anti-inflammatory drugs, anticoagulants, or recent steroid exposure are involved. Exact medication instructions should come from the treating clinician.",
+        "Recovery TimelinePRP usually requires patience. It is typically evaluated over weeks to months rather than judged by whether the patient feels dramatically better the same day."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "PRP is an autologous regenerative injection approach built around concentrated platelets and their growth-factor signaling.",
+        "Its strongest comparative evidence base is in knee osteoarthritis, whereas tendinopathy trials show mixed and often saline-equivalent results and myofascial trigger point data remain preliminary.",
+        "For myofascial pain, PRP is an emerging or selective option, not a standard first-line trigger point treatment.",
+        "Preparation methods vary substantially, which is one of the biggest reasons the literature remains hard to standardize.",
+        "PRP makes the most sense when the target tissue, chronicity, prior treatment failure, and overall clinical picture justify a regenerative injection strategy.",
+        "Cost, coverage, and the slower timeline to judge success are major practical considerations."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Bottom line: PRP is a biologically interesting and potentially useful option in selected refractory cases, but it is not yet a mainstream first-line treatment for ordinary myofascial trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Targeted needling, focal washout & tissue environment reset",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Anatomical guidancePalpation or ultrasound pinpoints the active focus safelyImage guidance helps avoid neurovascular and pleural structures when treating deep gluteal, cervical, or lumbar targets.Precision improves both safety and diagnostic clarity.",
+        "2Mechanical disruptionNeedle placement interrupts focal sarcomere contracturePhysical engagement of the taut band breaks the local spasm cycle, often producing a brief twitch.Active control trials show mechanical needling itself accounts for part of the analgesia.",
+        "3Local modulationInjectate calms nociceptors or frees tethered fascial planesDepending on indication, local anesthetic, hydrodissection fluid, or biologic agents reduce peripheral irritation.Agent selection should weigh short-term relief against tissue safety and evidence strength.",
+        "4Rehabilitation windowReduced pain opens a structured window for loadingScheduled stretching and progressive strengthening during the post-procedure window prevent rapid recurrence.Procedures serve best as catalysts inside a comprehensive care plan."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies1 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "BMC Oral Health (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoMini-squats View steps & dosage",
+        "Play demoBand external rotation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Comparison and ranking of interventions for temporomandibular disorders-myofascial pain syndrome: a Bayesian network metaanalysis based on randomized controlled trialsMeta-analysis · BMC Oral Health",
+        "2020Needling therapies in the management of myofascial pain of the masticatory muscles: a network meta-analysis of randomized clinical trialsMeta-analysis · Journal of Oral Rehabilitation",
+        "2026Injectable Therapies for Orofacial Myofascial Pain: A Rapid Review of Randomized Controlled TrialsSystematic review · Journal of Clinical Medicine",
+        "2026Platelet-Rich Plasma Versus Polydeoxyribonucleotide for Myofascial Pain Syndrome and Musculoskeletal Disorders: A Narrative Review of Mechanisms, Clinical Evidence, and Translational ConsiderationsReview · Bioengineering"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/prp/"
+}
