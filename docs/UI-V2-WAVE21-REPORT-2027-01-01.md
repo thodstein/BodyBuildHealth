@@ -148,3 +148,20 @@ APK-light встроенный LabsScreen — `--text-muted` `rgba(15,23,42,.56)
   `health-studio.test.tsx` labs-кейс дополнен проверкой «Панели анализов» и пустого состояния.
 - QA `.tmp/qa/qa-health-studio.mjs`: web 20 скриншотов (5 разделов × 390/1440 × dark/light) —
   контраст 0, issues 0, pageErrors 0; APK native 20 скриншотов — контраст 0, issues 0.
+
+## 8. HS-1c (L7 «Скоры и индексы»)
+
+- `src/engines/studios/health-score-cards.engine.ts`: `buildHealthScoreCards({ labs, labAnalysis, age,
+  sex, weightKg, heightCm })` и `latestLabValue` — 5 карточек: HOMA-IR (из `labAnalysis.homaIR`,
+  пороги 2.5/4.0), FIB-4 (возраст × АСТ / (тромбоциты × √АЛТ), 1.3/2.67), eGFR CKD-EPI 2021
+  (`egfrFromCreatinine`, ≥90 / 60–89 / <60), ступени HCT (`HCT_STEPS` ♂/♀), ИМТ (ВОЗ);
+  нет данных — карточка «—» со статусом `unknown` (не выдуманная норма).
+- `StudioHealthLabsSection.tsx`: `Worksheet «Скоры и индексы»` — сетка карточек
+  (`.health-score-cards` / `.health-score-card[data-status]`) под панелями анализов.
+- `TrainingStudio.css`: стили карточек (токены `--ok/--warn/--danger`, `tabular-nums`, без градиентов).
+- Тесты: `health-engine.test.ts` +2 (пустой вход → 5 unknown; расчёт HOMA/FIB-4/eGFR/HCT/ИМТ,
+  ступени HCT 51/54, ИМТ 32 → alert, `latestLabValue` по последней дате) — 21 passed;
+  `health-studio.test.tsx` labs-кейс дополнен «Скоры и индексы / HOMA-IR / FIB-4 / eGFR»;
+  целевой прогон 4 файла / 47 passed.
+- QA `.tmp/qa/qa-health-studio.mjs`: web 20 скриншотов — контраст 0, issues 0, pageErrors 0;
+  APK native light 5 скриншотов — контраст 0, issues 0, pageErrors 0; tsgo 0.

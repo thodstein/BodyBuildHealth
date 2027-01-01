@@ -12,6 +12,7 @@
 import React, { useMemo } from 'react';
 import { useDataLink } from '../../../core/data-link';
 import { buildLabPanels, type LabPanelRow } from '../../../engines/studios/labs-panels.engine';
+import { buildHealthScoreCards } from '../../../engines/studios/health-score-cards.engine';
 import { EmptyState, MetricFigure, SkeletonLines, StatusTag, Worksheet } from './StudioKit';
 
 const LabsScreenLazy = React.lazy(() => import('../LabsScreen').then((m) => ({ default: m.LabsScreen })));
@@ -35,6 +36,23 @@ function fmtValue(v: number): string {
 export const StudioHealthLabsSection: React.FC = () => {
   const linked = useDataLink();
   const summary = useMemo(() => buildLabPanels(linked.labAnalysis?.interpretations || []), [linked.labAnalysis]);
+  const personal = (linked.profile?.settings as { personal?: Record<string, unknown> } | undefined)?.personal || {};
+  const pAge = Number(personal.age) || null;
+  const pSex: 'male' | 'female' = personal.sex === 'female' ? 'female' : 'male';
+  const pWeight = Number(personal.weight) || null;
+  const pHeight = Number(personal.height) || null;
+  const scoreCards = useMemo(
+    () =>
+      buildHealthScoreCards({
+        labs: linked.labs,
+        labAnalysis: linked.labAnalysis,
+        age: pAge,
+        sex: pSex,
+        weightKg: pWeight,
+        heightCm: pHeight,
+      }),
+    [linked.labs, linked.labAnalysis, pAge, pSex, pWeight, pHeight],
+  );
   const normalPanels = summary.panels.filter((p) => p.status === 'normal').length;
   const measured = summary.measuredPanels;
   const panelsTone: Tone =
@@ -100,6 +118,24 @@ export const StudioHealthLabsSection: React.FC = () => {
             </p>
           </>
         )}
+      </Worksheet>
+
+      <Worksheet
+        label="Скоры и индексы"
+        desc="HOMA-IR, FIB-4, eGFR (CKD-EPI), ступени HCT и ИМТ — формулы приложения, без собственных порогов"
+      >
+        <ul className="health-score-cards" aria-label="Скоры и индексы">
+          {scoreCards.map((c) => (
+            <li key={c.id} className="health-score-card" data-status={c.status}>
+              <div className="health-score-card-label">{c.label}</div>
+              <div className="health-score-card-value">
+                {c.value}
+                {c.unit ? <small> {c.unit}</small> : null}
+              </div>
+              <div className="health-score-card-hint">{c.hint}</div>
+            </li>
+          ))}
+        </ul>
       </Worksheet>
 
       <div

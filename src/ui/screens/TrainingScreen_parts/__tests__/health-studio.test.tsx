@@ -121,6 +121,10 @@ describe('HS-1 — оболочка студии и разделы', () => {
     const text = container.textContent || '';
     expect(text).toContain('Панели анализов');
     expect(text).toContain('Анализов пока нет');
+    expect(text).toContain('Скоры и индексы');
+    expect(text).toContain('HOMA-IR');
+    expect(text).toContain('FIB-4');
+    expect(text).toContain('eGFR');
   });
 
   it('Профилактика: календарь 4 состояний, клинические скоры и экспорт health-среза', async () => {

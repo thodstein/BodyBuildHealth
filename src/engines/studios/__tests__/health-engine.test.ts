@@ -21,6 +21,7 @@ import {
 } from '../health-actions.engine';
 import { buildPreventionPlan, summarizePrevention, resolvePreventionPhaseKey } from '../prevention-due.engine';
 import { buildLabPanels, panelForCode } from '../labs-panels.engine';
+import { buildHealthScoreCards, latestLabValue } from '../health-score-cards.engine';
 import type { LabCompositeResult } from '../../lab-analysis.engine';
 import type { UnifiedHealthEntry } from '../../health-diary.engine';
 import type { LabPoint } from '../../../core/types';
@@ -374,6 +375,56 @@ describe('labs-panels — L1 панели анализов', () => {
     expect(sum.measuredPanels).toBe(0);
     expect(sum.totalPanels).toBe(12);
     expect(buildLabPanels(null).totalMarkers).toBe(0);
+  });
+});
+
+describe('health-score-cards — L7 скоры карточками', () => {
+  it('пустой вход → 5 карточек unknown', () => {
+    const cards = buildHealthScoreCards({});
+    expect(cards.map((c) => c.id)).toEqual(['homa', 'fib4', 'egfr', 'hct', 'bmi']);
+    expect(cards.every((c) => c.status === 'unknown')).toBe(true);
+  });
+
+  it('расчёт HOMA-IR, FIB-4, eGFR, HCT и ИМТ по данным', () => {
+    const labs = [
+      pt('2026-11-01', 'AST', 40),
+      pt('2026-11-01', 'ALT', 50),
+      pt('2026-11-01', 'PLT', 200),
+      pt('2026-11-01', 'CREATININE', 90),
+      pt('2026-11-01', 'HCT', 50),
+    ];
+    const cards = buildHealthScoreCards({
+      labs,
+      labAnalysis: lab({ homaIR: 3 }),
+      age: 30,
+      sex: 'male',
+      weightKg: 80,
+      heightCm: 180,
+    });
+    const by = Object.fromEntries(cards.map((c) => [c.id, c]));
+    expect(by.homa.status).toBe('watch');
+    expect(by.homa.value).toBe('3');
+    // FIB-4 = 30 * 40 / (200 * sqrt(50)) = 0.849 → ok
+    expect(by.fib4.value).toBe('0.85');
+    expect(by.fib4.status).toBe('ok');
+    expect(by.egfr.value).not.toBe('—');
+    expect(['ok', 'watch']).toContain(by.egfr.status);
+    // HCT 50 у мужчины ниже эритроцитоза (51) → ok
+    expect(by.hct.status).toBe('ok');
+    // ИМТ = 80 / 1.8² = 24.69 → ok
+    expect(by.bmi.value).toBe('24.7');
+    expect(by.bmi.status).toBe('ok');
+  });
+
+  it('ступени HCT (51 → watch, 54 → alert), ИМТ 32 → alert, latestLabValue по последней дате', () => {
+    expect(
+      buildHealthScoreCards({ labs: [pt('2026-11-01', 'HCT', 51)], sex: 'male' }).find((c) => c.id === 'hct')!.status,
+    ).toBe('watch');
+    expect(
+      buildHealthScoreCards({ labs: [pt('2026-11-01', 'HCT', 54)], sex: 'male' }).find((c) => c.id === 'hct')!.status,
+    ).toBe('alert');
+    expect(buildHealthScoreCards({ weightKg: 100, heightCm: 175 }).find((c) => c.id === 'bmi')!.status).toBe('alert');
+    expect(latestLabValue([pt('2026-10-01', 'ALT', 20), pt('2026-11-01', 'ALT', 40)], ['ALT'])).toBe(40);
   });
 });
 

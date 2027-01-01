@@ -2423,3 +2423,54 @@ html.app-native[data-apk-theme='light'] .health-labs-embed .screen.labs.ath-scop
   font-size: 11px;
   color: var(--ts-dim);
 }
+
+/* HS-1 L7: скоры и индексы карточками */
+.health-score-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+.health-score-card {
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ok, #3ddc84);
+  border-radius: var(--ts-radius);
+  padding: 8px 10px;
+  min-width: 0;
+}
+.health-score-card[data-status='watch'] {
+  border-left-color: var(--warn, #ffb020);
+}
+.health-score-card[data-status='alert'] {
+  border-left-color: var(--danger, #ff5c69);
+}
+.health-score-card[data-status='unknown'] {
+  border-left-color: var(--ts-rule-strong);
+}
+.health-score-card-label {
+  font-size: 11px;
+  color: var(--ts-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.health-score-card-value {
+  font-family: var(--ts-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.health-score-card-value small {
+  font-family: var(--ts-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ts-dim);
+}
+.health-score-card-hint {
+  font-size: 11px;
+  color: var(--ts-dim);
+  margin-top: 2px;
+  line-height: 1.35;
+}
