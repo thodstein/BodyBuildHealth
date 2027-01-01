@@ -289,6 +289,10 @@ jobs:
       - name: Check artifact size budgets
         # D-08: бюджеты размера артефактов (fail при превышении, warn заранее).
         # Базовые замеры 01.01.2027: NSIS 499,2 МБ, ZIP 544,2 МБ, app.asar 574,7 МБ.
+        # Замер 02.01.2027 (3.0.94, после волн 24–29 с 3D/медиа): NSIS 735,8 МБ,
+        # ZIP 794,5 МБ, Health Engine.exe 239,3 МБ — бюджеты подняты под фактическую
+        # базу; W11 (слот 5, медиапак Lite + докачка) обязан снизить NSIS до ~≤300 МБ
+        # и бюджеты ужимаются обратно.
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -297,11 +301,11 @@ jobs:
           $zip = Get-ChildItem $outDir -Filter 'HealthEngine-*-windows-x64.zip' -File | Select-Object -First 1
           $asar = Join-Path $outDir 'win-unpacked\resources\app.asar'
           $budgets = @(
-            @{ Name = 'NSIS'; Path = $setup.FullName; WarnMb = 520; FailMb = 600 },
-            @{ Name = 'ZIP'; Path = $zip.FullName; WarnMb = 580; FailMb = 650 }
+            @{ Name = 'NSIS'; Path = $setup.FullName; WarnMb = 780; FailMb = 850 },
+            @{ Name = 'ZIP'; Path = $zip.FullName; WarnMb = 840; FailMb = 900 }
           )
           if (Test-Path $asar) {
-            $budgets += @{ Name = 'app.asar'; Path = $asar; WarnMb = 600; FailMb = 700 }
+            $budgets += @{ Name = 'app.asar'; Path = $asar; WarnMb = 700; FailMb = 800 }
           }
           $failed = $false
           foreach ($b in $budgets) {

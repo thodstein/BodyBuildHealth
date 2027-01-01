@@ -591,3 +591,11 @@ JSON-экспорт в `ShoppingListPanel`) — после волн 28–29 (`db
 `ShoppingListPanel` в HEAD без JSON-ветки. CI на `b4183d185`: **Type check ✓, Verify APK markers & CI ✓
 (verify:apk-design / verify:apk-ci / verify:windows-ci / verify:ios-ci), Guard crate tests ✓**, далее desktop-тесты
 и остальные шаги — в процессе; локально W8-набор: 15 файлов / 245 тестов PASS, W2d: 45 тестов PASS.
+**CI-итог на `b4183d185`:** `CI Pipeline` — success (13m09s: type-check, guard'ы, `cargo test`, desktop-тесты,
+BB/TA/Combat, build, Playwright e2e); `android-apk` — success (15m19s: build+smoke+release+publish → релиз
+**v3.0.94**); автозапуск `windows-build` 3.0.94 (commit-пиннинг) прошёл гейты (`verify:windows-ci`, `type-check`,
+`test:desktop`) и собрал подписанный установщик, но упал на **бюджете размера**: NSIS **735,8 МБ** > fail-порога
+600 МБ (ZIP 794,5 МБ, Health Engine.exe 239,3 МБ) — волны 24–29 добавили ~236 МБ медиа/3D. Бюджеты подняты
+под фактическую базу (NSIS warn 780/fail 850, ZIP 840/900, asar 700/800) с записью: W11 (слот 5) обязан вернуть
+NSIS ≤ ~300 МБ (Lite + докачка) и бюджеты ужимаются. E2E-смоук с диагностикой на 3.0.94 не запускался (шаг
+бюджета раньше смоука) — будет в следующем windows-build.
