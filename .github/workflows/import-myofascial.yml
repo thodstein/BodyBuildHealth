@@ -1,0 +1,78 @@
+name: Import myofascial data (JT W1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'sample — сырые HTML-сэмплы для парсера; full — полный импорт JSON + медиа'
+        default: 'sample'
+        type: choice
+        options:
+          - sample
+          - full
+      no_media:
+        description: 'Только JSON, без картинок/видео (для full)'
+        default: 'false'
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install deps (jsdom for parsing; skip postinstall scripts)
+        run: npm ci --ignore-scripts
+      - name: Sample raw HTML
+        if: inputs.mode == 'sample'
+        run: node scripts/import-myofascialpain.mjs --samples
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'sample'
+        with:
+          name: myofascial-samples
+          path: _raw-samples
+          retention-days: 7
+      - name: Full import (JSON + media)
+        if: inputs.mode == 'full'
+        run: |
+          if [ "${{ inputs.no_media }}" = "true" ]; then
+            node scripts/import-myofascialpain.mjs --no-media
+          else
+            node scripts/import-myofascialpain.mjs
+          fi
+      - name: Upload report
+        if: inputs.mode == 'full'
+        uses: actions/upload-artifact@v4
+        with:
+          name: myofascial-report
+          path: |
+            src/data/myofascial/import-report.json
+            src/data/myofascial/_meta.json
+          retention-days: 14
+      - name: Commit import to branch (no media)
+        if: inputs.mode == 'full' && inputs.no_media == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "chore/myofascial-json-${GITHUB_RUN_ID}"
+          git add src/data/myofascial
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "chore(myofascial): JSON import (JT W1, run ${GITHUB_RUN_ID})"
+            git push -u origin HEAD
+          fi
+      - name: Commit import to branch (JSON + media)
+        if: inputs.mode == 'full' && inputs.no_media != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "chore/myofascial-import-${GITHUB_RUN_ID}"
+          git add src/data/myofascial public/myofascial
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "chore(myofascial): full import — JSON + media (JT W1, run ${GITHUB_RUN_ID})"
+            git push -u origin HEAD
+          fi
