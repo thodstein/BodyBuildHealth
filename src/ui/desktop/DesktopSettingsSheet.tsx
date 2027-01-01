@@ -206,6 +206,18 @@ const AppearanceSection: React.FC<{ locale: Locale; onOpenShortcuts?: () => void
           { value: 'reduced', label: pick(locale, 'Уменьшенные', 'Reduced') },
         ]}
       />
+      <SegRow<'horizontal' | 'vertical'>
+        name="tabsLayout"
+        label={pick(locale, 'Панель вкладок', 'Tab bar')}
+        hint={pick(locale, 'Сверху над содержимым или вертикально слева', 'On top or vertically on the left')}
+        groupLabel={pick(locale, 'Панель вкладок', 'Tab bar')}
+        value={prefs.verticalTabs ? 'vertical' : 'horizontal'}
+        onChange={(value) => setDesktopPrefs({ verticalTabs: value === 'vertical' })}
+        options={[
+          { value: 'horizontal', label: pick(locale, 'Сверху', 'Top') },
+          { value: 'vertical', label: pick(locale, 'Слева', 'Left') },
+        ]}
+      />
       <SegRow<DesktopUiScale>
         name="uiScale"
         label={pick(locale, 'Масштаб интерфейса', 'Interface scale')}

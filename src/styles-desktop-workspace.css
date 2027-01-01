@@ -6713,3 +6713,70 @@ html.app-desktop.app-desktop-nav-collapsed .d-nav-group-toggle {
 html.app-desktop .d-status-btn.is-error {
   color: var(--d-danger);
 }
+
+/* ==========================================================================
+ * 21. Вертикальные вкладки (opt-in, data-tabs-layout='vertical') и диалог
+ *     восстановления сессии (W5-23)
+ * ========================================================================== */
+html.app-desktop[data-tabs-layout='vertical'] main {
+  margin-left: calc(var(--d-nav-w, 256px) + 196px) !important;
+}
+
+html.app-desktop[data-tabs-layout='vertical'] .d-tab-rail {
+  top: var(--d-top-h);
+  right: auto;
+  bottom: 0;
+  left: var(--d-nav-w, 256px);
+  width: 196px;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6px;
+  border-right: 1px solid var(--g-border);
+  border-bottom: none;
+  z-index: 480;
+}
+
+html.app-desktop[data-tabs-layout='vertical'] .d-tab-rail-scroll {
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  gap: 3px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+html.app-desktop[data-tabs-layout='vertical'] .d-tab {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+html.app-desktop[data-tabs-layout='vertical'] .d-tab-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.app-desktop[data-tabs-layout='vertical'] .d-tab-scroll-btn {
+  display: none;
+}
+
+html.app-desktop[data-tabs-layout='vertical'] .d-tab-rail-actions {
+  margin-left: 0;
+  justify-content: flex-end;
+}
+
+html.app-desktop .d-restore-dialog .d-restore-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--d-text-dim);
+}

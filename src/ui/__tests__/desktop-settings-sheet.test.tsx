@@ -281,7 +281,7 @@ describe('DesktopSettingsSheet', () => {
     expect(reduced.getAttribute('aria-pressed')).toBe('true');
     expect(full.getAttribute('aria-pressed')).toBe('false');
 
-    expect(container.querySelectorAll('.d-settings-row').length).toBe(7);
+    expect(container.querySelectorAll('.d-settings-row').length).toBe(8);
   });
 
   it('5. кнопка «Горячие клавиши» вызывает onOpenShortcuts и безопасна без обработчика', () => {

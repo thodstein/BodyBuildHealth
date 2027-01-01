@@ -24,6 +24,8 @@ export interface DesktopPrefs {
   density: DesktopDensity;
   glass: DesktopGlass;
   motion: DesktopMotion;
+  /** Вертикальная лента вкладок слева (opt-in, W5-23). */
+  verticalTabs: boolean;
 }
 
 export const DESKTOP_PREFS_KEYS = {
@@ -33,6 +35,7 @@ export const DESKTOP_PREFS_KEYS = {
   density: 'he_desktop_density_v1',
   glass: 'he_desktop_glass_v1',
   motion: 'he_desktop_motion_v1',
+  verticalTabs: 'he_desktop_vertical_tabs_v1',
 } as const;
 
 export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = {
@@ -42,6 +45,7 @@ export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = {
   density: 'comfortable',
   glass: 'on',
   motion: 'full',
+  verticalTabs: false,
 };
 
 type PrefsStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -85,6 +89,10 @@ function normalizeMotion(value: unknown): DesktopMotion {
   return value === 'reduced' ? 'reduced' : 'full';
 }
 
+function normalizeVerticalTabs(value: unknown): boolean {
+  return value === '1' || value === 'true' || value === true;
+}
+
 export function loadDesktopPrefs(storage?: PrefsStorage | null): DesktopPrefs {
   const store = safeStorage(storage);
   const read = (key: string): string => {
@@ -104,6 +112,7 @@ export function loadDesktopPrefs(storage?: PrefsStorage | null): DesktopPrefs {
     density: normalizeDensity(read(DESKTOP_PREFS_KEYS.density)),
     glass: normalizeGlass(read(DESKTOP_PREFS_KEYS.glass)),
     motion: normalizeMotion(read(DESKTOP_PREFS_KEYS.motion)),
+    verticalTabs: normalizeVerticalTabs(read(DESKTOP_PREFS_KEYS.verticalTabs)),
   };
 }
 
@@ -136,6 +145,8 @@ export function saveDesktopPrefs(patch: Partial<DesktopPrefs>, storage?: PrefsSt
     density: normalizeDensity(patch.density ?? base.density),
     glass: normalizeGlass(patch.glass ?? base.glass),
     motion: normalizeMotion(patch.motion ?? base.motion),
+    verticalTabs:
+      patch.verticalTabs === undefined ? normalizeVerticalTabs(base.verticalTabs) : patch.verticalTabs === true,
   };
   if (store) {
     try {
@@ -146,6 +157,7 @@ export function saveDesktopPrefs(patch: Partial<DesktopPrefs>, storage?: PrefsSt
       store.setItem(DESKTOP_PREFS_KEYS.density, next.density);
       store.setItem(DESKTOP_PREFS_KEYS.glass, next.glass);
       store.setItem(DESKTOP_PREFS_KEYS.motion, next.motion);
+      store.setItem(DESKTOP_PREFS_KEYS.verticalTabs, next.verticalTabs ? '1' : '0');
     } catch {
       /* приватный режим/квота: настройки живут до перезапуска */
     }
@@ -210,6 +222,7 @@ export function applyDesktopPrefs(
     el.setAttribute('data-density', prefs.density);
     el.setAttribute('data-glass', resolveGlass(prefs, env?.reducedTransparency ?? prefersReducedTransparency()));
     el.setAttribute('data-motion', resolveMotion(prefs, env?.reducedMotion ?? prefersReducedMotion()));
+    el.setAttribute('data-tabs-layout', normalizeVerticalTabs(prefs.verticalTabs) ? 'vertical' : 'horizontal');
   } catch {
     /* применение настроек — необязательный слой */
   }

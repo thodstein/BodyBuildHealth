@@ -39,6 +39,7 @@ import {
   workspaceActions,
 } from '../../core/desktop-workspace-store';
 import { getDesktopPrefs, setDesktopPrefs, setDesktopUiScale } from '../../core/desktop-prefs';
+import { attachCleanExitListeners, beginSession, shouldOfferRestore } from '../../core/desktop-session';
 import {
   captureWorkspacePreset,
   loadWorkspacePresets,
@@ -222,6 +223,8 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
   const [quickCaptureText, setQuickCaptureText] = useState('');
   const [workspaces, setWorkspaces] = useState<WorkspacePreset[]>(() => loadWorkspacePresets().items);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [restorePrompt, setRestorePrompt] = useState(false);
+  const [restoreTabs, setRestoreTabs] = useState(0);
   const [presetName, setPresetName] = useState('');
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
@@ -348,6 +351,19 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     window.addEventListener('he:desktop-open-palette', onOpenPalette);
     return () => window.removeEventListener('he:desktop-open-palette', onOpenPalette);
   }, [openPalette]);
+
+  // Восстановление сессии после аварийного закрытия (W5-23): маркер штатного
+  // выхода ставится на beforeunload/pagehide; если вкладок было больше одной,
+  // а маркер остался «0» — предлагаем оставить вкладки или начать с «Главной».
+  useEffect(() => {
+    const session = beginSession();
+    const tabCount = Object.keys(getWorkspaceState().tabs).length;
+    if (shouldOfferRestore(session.wasUnclean, tabCount)) {
+      setRestoreTabs(tabCount);
+      setRestorePrompt(true);
+    }
+    return attachCleanExitListeners();
+  }, []);
 
   // Esc в режиме фокуса (если не открыт верхний оверлей) — выйти из фокуса.
   useEffect(() => {
@@ -1653,6 +1669,62 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
                 onClick={submitSaveDialog}
               >
                 {ru ? 'Сохранить' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {restorePrompt ? (
+        <div
+          className="d-dialog-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setRestorePrompt(false);
+          }}
+        >
+          <div
+            className="d-dialog d-restore-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="d-restore-session-title"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                setRestorePrompt(false);
+              }
+            }}
+          >
+            <div className="d-dialog-head">
+              <h2 id="d-restore-session-title" className="d-dialog-title">
+                {ru ? 'Восстановить сессию?' : 'Restore session?'}
+              </h2>
+              <button
+                type="button"
+                className="d-dialog-close"
+                aria-label={ru ? 'Закрыть' : 'Close'}
+                onClick={() => setRestorePrompt(false)}
+              >
+                <DesktopIcon name="close" size={18} />
+              </button>
+            </div>
+            <p className="d-restore-text">
+              {ru
+                ? `Приложение было закрыто аварийно. Открыто вкладок: ${restoreTabs}. Оставить их?`
+                : `The app closed unexpectedly. Open tabs: ${restoreTabs}. Keep them?`}
+            </p>
+            <div className="d-confirm-actions">
+              <button
+                type="button"
+                className="d-btn d-btn-ghost"
+                onClick={() => {
+                  workspaceActions.closeExtraTabs();
+                  setRestorePrompt(false);
+                }}
+              >
+                {ru ? 'Начать с Главной' : 'Start with Home'}
+              </button>
+              <button type="button" className="d-btn d-btn-primary" onClick={() => setRestorePrompt(false)} autoFocus>
+                {ru ? 'Оставить вкладки' : 'Keep tabs'}
               </button>
             </div>
           </div>

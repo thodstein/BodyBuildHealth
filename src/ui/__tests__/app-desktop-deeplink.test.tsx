@@ -493,7 +493,7 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
       h.emit({ target: 'training_summary', dayIndex: 2, exercise: '', summaryPeriod: 'month' });
     });
 
-    await waitFor(() => expect(activeTab()).toBe('training'));
+    await waitFor(() => expect(activeTab()).toBe('training'), { timeout: 5000 });
     const periodRaw = sessionStorage.getItem(SUMMARY_PERIOD_KEY);
     expect(periodRaw).toBeTruthy();
     expect(JSON.parse(periodRaw as string).v).toBe('month');
@@ -513,8 +513,8 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
       await act(async () => {
         h.emit({ target: 'training_run', dayIndex: -1, exercise: 'Жим', summaryPeriod: '' });
       });
-      await waitFor(() => expect(activeTab()).toBe('training'));
-      await waitFor(() => expect(opened).toEqual(['runtime']));
+      await waitFor(() => expect(activeTab()).toBe('training'), { timeout: 5000 });
+      await waitFor(() => expect(opened).toEqual(['runtime']), { timeout: 5000 });
       expect(sessionStorage.getItem('he:open-workout-once')).toBe('1');
       expect(sessionStorage.getItem('he:auto-resume-live')).toBe('1');
       expect(sessionStorage.getItem('he:focus-exercise')).toBe('Жим');

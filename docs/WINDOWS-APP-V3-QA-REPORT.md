@@ -136,5 +136,51 @@ exit 0). Прогон `qa-v3.cjs` от 01.01.2027, окно 1280×860:
 - Упакованный smoke (`build-windows.mjs` + `HE_DESKTOP_EXECUTABLE`) в этом
   прогоне не выполнялся (локальный `dist` + `electron .`); CI-сборка требует
   подписи/секретов и запускается workflow.
-- Вторичное окно (мультиокно): использована системная рамка + внутренний
-  `DesktopTitleBar` — возможна двойная верхняя полоса; визуально не проверялось.
+- Вторичное окно (мультиокно): в догоняющем шаге ему задана та же схема
+  `titleBarStyle: 'hidden'` + `titleBarOverlay`, что у главного окна (двойной
+  полосы быть не должно); визуально вторичное окно не проверялось (e2e его не
+  открывает).
+
+## 7. Догоняющий шаг (01.01.2027): W5-23, QA-матрица, упакованный smoke, медиа
+
+- **W5-23 добран:** `preview()` в `DesktopWorkspaceRenderContext`
+  (`markTabPreview`/`previewTab`: одна preview-вкладка на панель, home/pinned/
+  dirty не становятся preview); восстановление сессии после аварийного
+  закрытия (`desktop-session.ts`: маркер `he_desktop_session_clean_v1`,
+  `beginSession`/`markCleanExit`/`attachCleanExitListeners`, диалог
+  «Восстановить сессию?» с «Оставить вкладки»/«Начать с Главной» →
+  `closeExtraTabs`); вертикальные вкладки opt-in (`he_desktop_vertical_tabs_v1`
+  в `desktop-prefs.ts`, `data-tabs-layout='vertical'`, переключатель «Панель
+  вкладок: Сверху/Слева» в настройках, CSS §21).
+- **Визуальный QA 768/640/420 + вертикальные вкладки + zoom 125%** (сборка
+  `vite build`, `qa-v3.cjs`, 22 скриншота в `%TEMP%\opencode\qa-v3-step`):
+  `pageErrors 0`, `consoleErrors 0`; `firstPaintMs 3049`, FPS 93, RAM 470 МБ,
+  tab switch 25 мс (машина под нагрузкой; в свободных прогонах 1,6–2,0 с /
+  449–475 МБ / 11–25 мс).
+
+  | Размер | doc overflow | home overflow | pane overflow |
+  |---|---|---|---|
+  | 1024×768 | нет | нет | нет |
+  | 900×700 | нет | нет | нет |
+  | 768×1024 | нет | нет | нет |
+  | 640×760 | нет | нет | нет |
+  | 420×720 | нет | **да** (ниже минимальной ширины окна 720; desktop-окно так не сужается) | нет |
+
+  Вертикальные вкладки: `data-tabs-layout='vertical'`, рельс 196 px на
+  x=256, `main` с x=452, overflow=false, скриншот
+  `10-home-vertical-tabs.png` — рабочая вертикальная лента между сайдбаром и
+  контентом. Zoom 125%: `innerWidth` 1280 → 1152 (масштаб применён через
+  `he:set-ui-zoom`, скриншот `11-home-zoom125.png`).
+- **Упакованный smoke:** `node scripts/build-windows.mjs --skip-web --dir` —
+  exit 0, `dist-windows/win-unpacked/Health Engine.exe`, `app.asar` 610,1 МБ
+  (16 desktop `.cjs`, `diagnostics-log.cjs` и `hello-consent.cjs` внутри);
+  `HE_DESKTOP_EXECUTABLE=… node e2e/windows-desktop-smoke.mjs` — **PASS**
+  (0 ошибок консоли/страницы). Подпись локально не выполнялась (нет
+  сертификата в окружении — `no code signing certificate configured, signing
+  is skipped`), NSIS/zip-артефакты не собирались (флаг `--dir`).
+- **Замер медиа для W5-57** (`dist/` 609,1 МБ): exercise-catalog-media 211,8;
+  mediapipe 75,1; assets 60,9; tesseract 48,1; tinyasr 35,4; models 34,1;
+  exercise-media 31,4; gamx 21,5; exercise-arm-media 17,6; biomechanics 15,9;
+  organs 14,0; PNG-дубли hero-картинок ~30 МБ. Вынос медиапака/пережатие не
+  выполнялись (нужна отдельная задача с обновлением updater/electron-builder и
+  проверкой офлайн-сценариев).

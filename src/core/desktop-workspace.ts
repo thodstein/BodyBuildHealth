@@ -575,6 +575,55 @@ export function setTabDirty(state: WorkspaceState, tabId: string, dirty: boolean
   return touch(state, { tabs: { ...state.tabs, [tabId]: nextTab } });
 }
 
+/**
+ * Пометить существующую вкладку как preview (временную): в панели остаётся
+ * только одна preview-вкладка, закреплённые/dirty/«Главная» не становятся
+ * preview. Используется контекстом экранов (DesktopWorkspaceRenderContext.preview).
+ */
+export function markTabPreview(state: WorkspaceState, tabId: string): WorkspaceState {
+  const tab = state.tabs[tabId];
+  if (!tab || tab.pinned || tab.dirty || tab.preview || tab.route.tab === 'home') return state;
+  const paneId = getPaneForTab(state, tabId);
+  if (!paneId) return state;
+  const pane = paneId === 'p2' ? state.panes.p2 : state.panes.p1;
+  if (!pane) return state;
+  const tabs: Record<string, WorkspaceTab> = { ...state.tabs };
+  let changed = false;
+  for (const id of pane.tabIds) {
+    const item = tabs[id];
+    if (!item || id === tabId) continue;
+    if (item.preview) {
+      tabs[id] = { ...item, preview: false };
+      changed = true;
+    }
+  }
+  tabs[tabId] = { ...tab, preview: true };
+  if (!changed && tab.preview) return state;
+  return touch(state, { tabs });
+}
+
+/**
+ * «Начать с Главной» после аварийного закрытия: оставить только домашнюю
+ * вкладку в основной панели, закрыть сплит и лишние вкладки.
+ */
+export function closeAllExceptHome(state: WorkspaceState): WorkspaceState {
+  const home = Object.values(state.tabs).find((tab) => tab.route.tab === 'home');
+  if (!home) return state;
+  const p1 = state.panes.p1;
+  if (p1.tabIds.length === 1 && p1.tabIds[0] === home.id && p1.activeTabId === home.id && !state.panes.p2) {
+    return state;
+  }
+  const homeTab: WorkspaceTab = { ...home, preview: false, dirty: false };
+  return touch(state, {
+    tabs: { [homeTab.id]: homeTab },
+    panes: {
+      p1: { id: 'p1', tabIds: [homeTab.id], activeTabId: homeTab.id },
+      p2: null,
+    },
+    activePane: 'p1',
+  });
+}
+
 export function togglePinTab(state: WorkspaceState, tabId: string): WorkspaceState {
   const tab = state.tabs[tabId];
   if (!tab) return state;

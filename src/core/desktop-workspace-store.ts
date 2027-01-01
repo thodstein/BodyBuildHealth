@@ -13,6 +13,7 @@ import {
   activatePane,
   activateTab,
   backInTab,
+  closeAllExceptHome,
   closeOtherTabs,
   closeSecondaryPane,
   closeTab,
@@ -22,6 +23,7 @@ import {
   forwardInTab,
   getActiveTab,
   getPaneForTab,
+  markTabPreview,
   moveTabToPane,
   navigateInTab,
   newStartTab,
@@ -231,6 +233,14 @@ export const workspaceActions = {
   },
   toggleFavorite(route: WorkspaceRoute): WorkspaceState {
     return updateWorkspace((state) => toggleFavorite(state, route));
+  },
+  /** Пометить вкладку как preview (временную) в её панели. */
+  previewTab(tabId: string): WorkspaceState {
+    return updateWorkspace((state) => markTabPreview(state, tabId));
+  },
+  /** «Начать с Главной»: оставить только домашнюю вкладку (после сбоя). */
+  closeExtraTabs(): WorkspaceState {
+    return updateWorkspace((state) => closeAllExceptHome(state));
   },
   /** Применить рабочее пространство (пресет раскладки) к текущему состоянию. */
   applyPreset(preset: WorkspacePreset): WorkspaceState {

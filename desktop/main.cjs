@@ -3194,6 +3194,10 @@ function openContentWindow(route) {
     icon: iconPath(),
     title: (route && route.title) || APP_NAME,
     autoHideMenuBar: true,
+    // Та же схема окна, что у главного: внутренний DesktopTitleBar рисует
+    // заголовок/крошки, системные кнопки — titleBarOverlay (без двойной полосы).
+    titleBarStyle: 'hidden',
+    titleBarOverlay: windowsShell.titleBarOverlayForTheme(currentTitleBarTheme),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

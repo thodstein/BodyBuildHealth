@@ -608,14 +608,22 @@ Windows — отдельная платформа `desktop`.
   `userData/diagnostics/app-*.jsonl` (ротация 2 МБ × 5, `he:diag-bundle`/
   `he:diag-open-folder`), экспорт из Command Center (бэкап JSON, тренировки
   CSV, печать сводки недели).
+- **Догоняющий шаг:** `preview()` в контексте экранов (`markTabPreview`),
+  восстановление сессии после сбоя (маркер `he_desktop_session_clean_v1`,
+  диалог «Восстановить сессию?»), вертикальные вкладки opt-in
+  (`he_desktop_vertical_tabs_v1`, `data-tabs-layout='vertical'`, переключатель
+  в настройках), вторичное окно с той же схемой title bar, QA на
+  1024/900/768/640 (без overflow; 420 ниже minWidth 720) и zoom 125%,
+  упакованный smoke `dist-windows/win-unpacked` — PASS.
 - **Частично / не сделано (честно):** внутренние экраны получили desktop-
   оболочку (`DesktopScreenShell` + 14 пресетов, панель «← К обзору» + название),
   но их 3-pane/2-колоночные раскладки не перестраивались; `workout` в Quick
-  Capture — unsupported (нужен переход в логгер); вертикальные вкладки,
-  восстановление сессии после сбоя, `preview()`-действие, медиапак и
-  уменьшение установщика — не делались; релиз/пуш не выкатывались.
-- **Проверки:** `docs/WINDOWS-APP-V3-QA-REPORT.md` (QA-прогон, e2e PASS,
-  1273 desktop-теста, guard 71 тест, 0 ошибок консоли).
+  Capture — unsupported (нужен переход в логгер); медиапак и уменьшение
+  установщика — не делались (замер `dist` 609,1 МБ — в QA-отчёте §7); релизный
+  workflow не запускался (коммит и пуш выполнены).
+- **Проверки:** `docs/WINDOWS-APP-V3-QA-REPORT.md` (QA-прогон, e2e PASS для
+  `dist` и упакованного exe, 1282 desktop-теста, guard 71 тест, 0 ошибок
+  консоли).
 
 ## 3. Паритет с Android/iOS и честные ограничения
 

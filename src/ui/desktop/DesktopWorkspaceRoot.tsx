@@ -25,6 +25,8 @@ export interface DesktopWorkspaceRenderContext {
   setDirty: (dirty: boolean) => void;
   /** Задать заголовок вкладки (отображается в ленте/крошках). */
   setTitle: (title: string) => void;
+  /** Пометить вкладку как preview (временную) — заменится следующей навигацией. */
+  preview: () => void;
 }
 
 export interface DesktopWorkspaceRootProps {
@@ -156,6 +158,9 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
         },
         setTitle: (title) => {
           workspaceActions.setTabTitle(tab.id, title);
+        },
+        preview: () => {
+          workspaceActions.previewTab(tab.id);
         },
       };
       let screen: React.ReactNode;

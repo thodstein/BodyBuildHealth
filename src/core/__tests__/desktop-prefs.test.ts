@@ -85,6 +85,7 @@ describe('desktop-prefs — загрузка и сохранение', () => {
       density: 'comfortable',
       glass: 'on',
       motion: 'full',
+      verticalTabs: false,
     });
     expect(DEFAULT_DESKTOP_PREFS).toEqual(loadDesktopPrefs(memoryStorage().storage));
   });
@@ -104,6 +105,7 @@ describe('desktop-prefs — загрузка и сохранение', () => {
       density: 'compact',
       glass: 'off',
       motion: 'reduced',
+      verticalTabs: false,
     });
   });
 
@@ -398,5 +400,26 @@ describe('desktop-prefs — системная тема и масштаб инт
     } finally {
       cleanup();
     }
+  });
+
+  it('20. verticalTabs: сохранение/чтение (1/0) и атрибут data-tabs-layout на html', () => {
+    localStorage.removeItem(DESKTOP_PREFS_KEYS.verticalTabs);
+    expect(loadDesktopPrefs(localStorage).verticalTabs).toBe(false);
+    const next = setDesktopPrefs({ verticalTabs: true });
+    expect(next.verticalTabs).toBe(true);
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.verticalTabs)).toBe('1');
+    expect(document.documentElement.getAttribute('data-tabs-layout')).toBe('vertical');
+    expect(loadDesktopPrefs(localStorage).verticalTabs).toBe(true);
+    setDesktopPrefs({ verticalTabs: false });
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.verticalTabs)).toBe('0');
+    expect(document.documentElement.getAttribute('data-tabs-layout')).toBe('horizontal');
+    // сохранение других настроек не сбрасывает verticalTabs
+    setDesktopPrefs({ verticalTabs: true });
+    setDesktopPrefs({ density: 'compact' });
+    expect(getDesktopPrefs().verticalTabs).toBe(true);
+    // невалидное значение в хранилище → false
+    localStorage.setItem(DESKTOP_PREFS_KEYS.verticalTabs, 'yes');
+    expect(loadDesktopPrefs(localStorage).verticalTabs).toBe(false);
+    setDesktopPrefs({ verticalTabs: false });
   });
 });
