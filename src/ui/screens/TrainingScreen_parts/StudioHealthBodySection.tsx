@@ -1,15 +1,27 @@
 /**
  * StudioHealthBodySection.tsx — раздел «Тело и боль» студии «Здоровье» (HS-волна 1).
  *
- * B1 Карта боли 2D (спереди/сзади) по зонам дневника здоровья, слои 7/30 дней.
- * B3 Динамика зон: средняя/пик/дни, тренд к прошлому окну, «боль переезжает» (смена топ-зоны).
- * B7 Дневник здоровья: последние записи (дата, сила боли, симптомы) + пояснение,
- *    что данные общие с «Дневником здоровья» профиля (`he_health_diary`).
+ * B1 Полная карта боли 2D (спереди/сзади, 95 зон со сторонами, heat 0–10), слои
+ *    «сейчас / 7 / 30 дней»; миграция старых 9 зон дневника без потерь (`health-body-map.engine`).
+ * B3 Динамика зон: средняя/пик/дни, тренд к прошлому окну, «боль переезжает».
+ * B7 Дневник здоровья: последние записи (общий журнал `he_health_diary`).
  */
 import React, { useMemo, useState } from 'react';
-import { getUnifiedHealthEntries, type UnifiedHealthEntry } from '../../../engines/health-diary.engine';
+import {
+  addUnifiedHealthEntryChecked,
+  getTodayUnifiedEntry,
+  getUnifiedHealthEntries,
+  mergeHealthEntry,
+  updateUnifiedHealthEntryChecked,
+  type UnifiedHealthEntry,
+} from '../../../engines/health-diary.engine';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
-import { PAIN_ZONE_LIST } from '../ProfileScreen_v2/diary-helpers';
+import {
+  BODY_ZONE_BY_ID,
+  BODY_ZONE_LIST,
+  computeBodyZoneStats,
+  type BodyZoneStat,
+} from '../../../engines/studios/health-body-map.engine';
 import { StudioHealthBodyMap2D } from './StudioHealthBodyMap2D';
 import {
   EmptyState,
@@ -22,17 +34,10 @@ import {
   Worksheet,
 } from './StudioKit';
 
-type Win = '7' | '30';
+type Win = 'now' | '7' | '30';
 
-interface ZoneStat {
-  id: string;
-  label: string;
-  avg: number;
-  max: number;
-  days: number;
-  prevAvg: number;
-  trend: 'up' | 'down' | 'same';
-}
+const WIN_DAYS: Record<Win, number> = { now: 1, '7': 7, '30': 30 };
+const WIN_LABEL: Record<Win, string> = { now: 'сегодня', '7': '7 дней', '30': '30 дней' };
 
 function round1(v: number): number {
   return Math.round(v * 10) / 10;
@@ -42,41 +47,12 @@ function inRange(iso: string, from: string, to: string): boolean {
   return iso >= from && iso <= to;
 }
 
-/** Агрегация зон за окно и прошлое окно той же длины. */
-export function computeZoneWindowStats(entries: UnifiedHealthEntry[], win: Win, now: Date = new Date()): ZoneStat[] {
-  const days = win === '7' ? 7 : 30;
-  const today = localIsoDate(now);
-  const curFrom = shiftIsoDate(today, -(days - 1));
-  const prevTo = shiftIsoDate(curFrom, -1);
-  const prevFrom = shiftIsoDate(prevTo, -(days - 1));
-  return PAIN_ZONE_LIST.map((z) => {
-    let sum = 0;
-    let n = 0;
-    let max = 0;
-    let prevSum = 0;
-    let prevN = 0;
-    for (const e of entries) {
-      const date = String(e?.date || '');
-      if (!date || !e.pain) continue;
-      const v = Number(e.pain.zones?.[z.id]);
-      if (!Number.isFinite(v)) continue;
-      if (inRange(date, curFrom, today)) {
-        sum += v;
-        n += 1;
-        if (v > max) max = v;
-      } else if (inRange(date, prevFrom, prevTo)) {
-        prevSum += v;
-        prevN += 1;
-      }
-    }
-    const avg = n > 0 ? sum / n : 0;
-    const prevAvg = prevN > 0 ? prevSum / prevN : 0;
-    const trend: ZoneStat['trend'] = avg > prevAvg + 0.3 ? 'up' : avg < prevAvg - 0.3 ? 'down' : 'same';
-    return { id: z.id, label: z.label, avg, max, days: n, prevAvg, trend };
-  });
-}
+/** Тип боли для быстрого лога (B1: ноющая/острая/жгучая/прострел). */
+export const QUICK_PAIN_TYPES = ['ноющая', 'острая', 'жгучая', 'прострел'] as const;
+/** Триггеры для быстрого лога (B1: тренировка/движение/покой/ночь/погода/еда). */
+export const QUICK_PAIN_TRIGGERS = ['тренировка', 'движение', 'покой', 'ночь', 'погода', 'еда'] as const;
 
-function topZone(stats: ZoneStat[]): ZoneStat | null {
+function topZone(stats: BodyZoneStat[]): BodyZoneStat | null {
   const withPain = stats.filter((s) => s.avg > 0).sort((a, b) => b.avg - a.avg);
   return withPain[0] || null;
 }
@@ -84,22 +60,74 @@ function topZone(stats: ZoneStat[]): ZoneStat | null {
 export const StudioHealthBodySection: React.FC = () => {
   const [win, setWin] = useState<Win>('7');
   const [selected, setSelected] = useState<string | null>(null);
+  const [entriesTick, setEntriesTick] = useState(0);
+  // Быстрый лог выбранной зоны: сила 0–10, тип, триггеры, заметка.
+  const [qlStrength, setQlStrength] = useState(5);
+  const [qlType, setQlType] = useState<string>('');
+  const [qlTriggers, setQlTriggers] = useState<string[]>([]);
+  const [qlNote, setQlNote] = useState('');
+  const [qlSaved, setQlSaved] = useState<string>('');
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const entries = useMemo<UnifiedHealthEntry[]>(() => {
     try {
       return getUnifiedHealthEntries();
     } catch {
       return [];
     }
-  }, []);
+  }, [entriesTick]);
 
-  const stats = useMemo(() => computeZoneWindowStats(entries, win), [entries, win]);
+  const logZone = (zoneId: string) => {
+    if (!zoneId) return;
+    const today = localIsoDate();
+    const existing = getTodayUnifiedEntry();
+    const incoming = {
+      date: today,
+      pain: {
+        zones: { [zoneId]: qlStrength },
+        totalScore: qlStrength,
+        painType: qlType || undefined,
+        triggers: qlTriggers.length > 0 ? qlTriggers : undefined,
+      },
+      symptoms: [],
+      neuro: null,
+      acne: null,
+      hemato: null,
+      notes: qlNote.trim() || undefined,
+    };
+    if (existing) {
+      const merged = mergeHealthEntry(existing, incoming);
+      const saved = updateUnifiedHealthEntryChecked(today, (e) => {
+        e.pain = merged.pain;
+        e.symptoms = merged.symptoms;
+        e.notes = merged.notes || e.notes;
+        e.updatedAt = new Date().toISOString();
+      });
+      if (saved == null) return;
+    } else {
+      const saved = addUnifiedHealthEntryChecked(incoming);
+      if (saved == null) return;
+    }
+    setQlSaved(`${zoneId}: ${qlStrength}/10 записано в дневник (${today})`);
+    setQlNote('');
+    setEntriesTick((t) => t + 1);
+  };
+
+  const stats = useMemo(() => computeBodyZoneStats(entries, WIN_DAYS[win]), [entries, win]);
 
   const heat = useMemo<Record<string, number>>(() => {
     const out: Record<string, number> = {};
-    for (const s of stats) out[s.id] = round1(s.avg);
+    for (const s of stats) out[s.id] = s.avg;
     return out;
   }, [stats]);
+
+  const withData = useMemo(
+    () =>
+      stats
+        .filter((s) => s.avg > 0 || s.prevAvg > 0 || s.days > 0)
+        .sort((a, b) => b.avg - a.avg || b.prevAvg - a.prevAvg || a.label.localeCompare(b.label, 'ru')),
+    [stats],
+  );
 
   const top = topZone(stats);
   const prevTop = useMemo(() => {
@@ -110,7 +138,7 @@ export const StudioHealthBodySection: React.FC = () => {
 
   // Записи с болью за окно (средняя за день) — для метрик.
   const windowStats = useMemo(() => {
-    const days = win === '7' ? 7 : 30;
+    const days = WIN_DAYS[win];
     const today = localIsoDate();
     const from = shiftIsoDate(today, -(days - 1));
     let sum = 0;
@@ -142,30 +170,30 @@ export const StudioHealthBodySection: React.FC = () => {
     {
       key: 'zone',
       label: 'Зона',
-      render: (row: ZoneStat) => <span className="health-zone-name">{row.label}</span>,
+      render: (row: BodyZoneStat) => <span className="health-zone-name">{row.label}</span>,
     },
     {
       key: 'avg',
       label: 'Средняя',
       align: 'right' as const,
-      render: (row: ZoneStat) => (row.avg > 0 ? `${round1(row.avg)}/10` : '—'),
+      render: (row: BodyZoneStat) => (row.avg > 0 ? `${round1(row.avg)}/10` : '—'),
     },
     {
       key: 'max',
       label: 'Пик',
       align: 'right' as const,
-      render: (row: ZoneStat) => (row.max > 0 ? `${round1(row.max)}/10` : '—'),
+      render: (row: BodyZoneStat) => (row.max > 0 ? `${round1(row.max)}/10` : '—'),
     },
     {
       key: 'days',
       label: 'Дней',
       align: 'right' as const,
-      render: (row: ZoneStat) => String(row.days),
+      render: (row: BodyZoneStat) => String(row.days),
     },
     {
       key: 'trend',
       label: 'Тренд',
-      render: (row: ZoneStat) =>
+      render: (row: BodyZoneStat) =>
         row.avg === 0 && row.prevAvg === 0 ? (
           <span className="health-zone-trend" data-trend="same">
             —
@@ -178,16 +206,19 @@ export const StudioHealthBodySection: React.FC = () => {
     },
   ];
 
+  const selectedDef = selected ? BODY_ZONE_BY_ID[selected] : undefined;
+
   return (
     <div className="health-body">
       <StageTitle
         title="Тело и боль"
-        hint="Карта боли 2D по зонам дневника здоровья, динамика за 7/30 дней и последние записи."
+        hint="Карта боли 2D по 95 зонам дневника здоровья, динамика за «сейчас»/7/30 дней и последние записи."
       />
 
       <Worksheet label="Окно наблюдения" desc="Слои карты и статистика пересчитываются по выбранному окну">
         <SegTextTabs<Win>
           items={[
+            { id: 'now', label: 'Сейчас' },
             { id: '7', label: '7 дней' },
             { id: '30', label: '30 дней' },
           ]}
@@ -225,19 +256,95 @@ export const StudioHealthBodySection: React.FC = () => {
         ) : (
           <StudioHealthBodyMap2D
             heat={heat}
-            windowLabel={win === '7' ? '7 дней' : '30 дней'}
+            windowLabel={WIN_LABEL[win]}
             selectedZone={selected}
             onZoneClick={(z) => setSelected((cur) => (cur === z ? null : z))}
           />
         )}
+        <p className="health-body-zones-note">
+          Зон на карте: {BODY_ZONE_LIST.length} (спереди/сзади); старые 9 зон дневника раскладываются по сторонам
+          автоматически, без потери значений.
+        </p>
         {selected ? (
           <Note tone="neutral" source="дневник здоровья">
-            Выбрана зона: <b>{PAIN_ZONE_LIST.find((z) => z.id === selected)?.label || selected}</b> —{' '}
+            Выбрана зона: <b>{selectedDef?.label || selected}</b> —{' '}
             {heat[selected] > 0
-              ? `средняя ${round1(heat[selected])}/10 за ${win === '7' ? '7' : '30'} дней`
+              ? `средняя ${round1(heat[selected])}/10 за «${WIN_LABEL[win]}»`
               : 'боли в этой зоне за окно не отмечено'}
             .
           </Note>
+        ) : null}
+        {selected ? (
+          <div
+            className="health-ql"
+            data-quicklog={selected}
+            role="group"
+            aria-label="Быстрый лог боли в выбранной зоне"
+          >
+            <div className="health-ql-title">
+              Быстрый лог · <b>{selectedDef?.label || selected}</b>
+            </div>
+            <div className="health-ql-row">
+              <label className="health-ql-field" htmlFor="health-ql-strength">
+                <span>Сила: {qlStrength}/10</span>
+                <input
+                  id="health-ql-strength"
+                  type="range"
+                  min={0}
+                  max={10}
+                  step={1}
+                  value={qlStrength}
+                  aria-label="Сила боли 0–10"
+                  onChange={(e) => setQlStrength(Number(e.target.value))}
+                />
+              </label>
+            </div>
+            <div className="health-ql-row" role="group" aria-label="Тип боли">
+              <span className="health-ql-rowlabel">Тип</span>
+              {QUICK_PAIN_TYPES.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className="health-ql-chip"
+                  aria-pressed={qlType === t}
+                  onClick={() => setQlType((cur) => (cur === t ? '' : t))}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <div className="health-ql-row" role="group" aria-label="Триггеры боли">
+              <span className="health-ql-rowlabel">Триггеры</span>
+              {QUICK_PAIN_TRIGGERS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className="health-ql-chip"
+                  aria-pressed={qlTriggers.includes(t)}
+                  onClick={() => setQlTriggers((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]))}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <div className="health-ql-row">
+              <input
+                className="tstudio-input health-ql-note"
+                placeholder="Заметка (что делал, что помогает)"
+                aria-label="Заметка к зоне"
+                value={qlNote}
+                onChange={(e) => setQlNote(e.target.value)}
+              />
+              <button type="button" className="tstudio-btn" data-kind="primary" onClick={() => logZone(selected)}>
+                Записать в дневник
+              </button>
+            </div>
+            {qlSaved ? (
+              <p className="health-ql-saved" role="status">
+                {qlSaved}
+              </p>
+            ) : null}
+          </div>
         ) : null}
         {moved ? (
           <Note tone="warn">
@@ -250,10 +357,13 @@ export const StudioHealthBodySection: React.FC = () => {
         ) : null}
       </Worksheet>
 
-      <Worksheet label="Динамика зон" desc="Средняя, пик, дни с болью и тренд к прошлому окну той же длины">
-        <LedgerTable<ZoneStat>
+      <Worksheet
+        label="Динамика зон"
+        desc="Средняя, пик, дни с болью и тренд к прошлому окну той же длины (только зоны с данными)"
+      >
+        <LedgerTable<BodyZoneStat>
           columns={columns}
-          rows={stats}
+          rows={withData}
           rowKey={(row) => row.id}
           activeKey={selected || undefined}
           onRowClick={(row) => setSelected((cur) => (cur === row.id ? null : row.id))}

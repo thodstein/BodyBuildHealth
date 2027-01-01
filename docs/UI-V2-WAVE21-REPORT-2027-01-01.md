@@ -194,3 +194,42 @@ APK-light встроенный LabsScreen — `--text-muted` `rgba(15,23,42,.56)
   легаси-fallback без onNavigate, embedded без hero/«Назад».
 - Проверки: vitest 8 файлов / 64 passed (labs-*, hubs-deep-native, health-studio, app-shell-nav,
   labs-risks-canonical-link); tsgo 0.
+
+## 11. HS-1d — остаток HS-волны 1 (L2/L3/L5/L6, P1, B1)
+
+Закрыты все остатки MVP студии «Здоровье» (P1–P5, L1–L3, L5–L7, B1/B3/B7, S5, Pr1/Pr2/Pr4, X2):
+- **L2 «Диапазоны без вранья»** — `src/engines/studios/lab-reference-conflict.ts`: `parseRangeText`,
+  `formatRange`, `boundsConflict`, `bloodStackCodeFor`, `buildReferenceTriple(s)` — три диапазона рядом
+  (лаборатория/бланк, приложение `getLabNorm`, на курсе `blood-stack-macro.onCycleRange`), конфликт границ
+  (>5% или 0.5) показывается явно; Worksheet «Диапазоны без вранья» в `StudioHealthLabsSection`.
+- **L3 «Тренд с разметкой событий»** — `src/engines/studios/health-annotations.ts` (`buildHealthAnnotations`:
+  старт курса, инъекции по дням, ПКТ, старт БАД из `he_support_diary`, симптомы дневника; `markerSeries`,
+  `markersWithSeries`) + `HealthTrendAnnotated.tsx` (SVG: полоса нормы из бланка/приложения, точки,
+  вертикальные метки видов событий, список событий; переключение маркеров).
+- **L5 «План добора»** — `src/engines/studios/labs-gap-plan.ts` (`normalizeLabsPhaseKey`, `buildLabsGapPlan`):
+  недостающие маркеры `REQUIRED_LABS_PER_PHASE` + `getActiveDrugTriggers` (частота недель, причины);
+  Worksheet с метриками «N из M», списком и причинами.
+- **L6 «Очередь импорта»** — `src/engines/studios/lab-import-queue.ts` (`he_lab_import_queue_v1`, cap 100):
+  add/confirm/reject/remove/clear, `queueEntryToLabPoint`; UI: «Верно» пишет в `labs_log` (IndexedDB) +
+  профиль (`applyLabsSummaryToProfile`) + `notifyDataChange()`, «Отклонить», ручное добавление строки,
+  очистка обработанных.
+- **P1 «3D-организм»** — `src/engines/studios/health-3d-map.ts` (маппинг органов GLB на 8 систем здоровья,
+  статус → цвет `getRiskColor`, нейтральный для органов без системы) + `HealthOrgan3D.tsx` (ленивый dynamic
+  import three/GLTFLoader/Meshopt/OrbitControls, GLB `public/organs/risk-anatomy-{male,female}.glb`, цвет органа =
+  статус системы, raycast-клик по органу, OrbitControls, рендер по требованию, dispose, APK-гейт по кнопке,
+  jsdom-фолбэк); в `StudioHealthPulseSection` — Worksheet «3D-организм · статусы систем»: 8 плиток систем
+  (данные/тон/выбор) + 3D + карточка выбранной системы (статус, основание, число органов).
+- **B1 «Полная 2D-карта тела»** — `src/engines/studios/health-body-map.engine.ts`: 95 зон (52 спереди + 43
+  сзади) со сторонами, `BODY_LEGACY_ALIASES` (9→детальные), `expandZoneKey/expandZoneRecord/normalizeZonesToDetail`,
+  `computeBodyZoneStats` (окно дней + прошлое окно, тренд); `StudioHealthBodyMap2D` переписана на 95 зон
+  (`data-zone/data-view/data-side/data-heat`); `StudioHealthBodySection`: окна «Сейчас/7/30 дней», таблица
+  только зон с данными, быстрый лог выбранной зоны (сила 0–10, тип «ноющая/острая/жгучая/прострел», триггеры
+  «тренировка/движение/покой/ночь/погода/еда», заметка → сегодняшняя запись `he_health_diary` через
+  `mergeHealthEntry`/`addUnifiedHealthEntryChecked`/`updateUnifiedHealthEntryChecked`).
+- CSS: `.health-range*`, `.hta-*`, `.health-trend-*`, `.health-gap-*`, `.health-queue-*`, `.health-3d*`,
+  `.health-ql*`, `.health-body-zones-note` в `TrainingStudio.css` (без градиентов/backdrop).
+- Тесты: `health-engine.test.ts` (33→38: L2/L3/L5/L6, B1, P1-маппинг), `health-labs-blocks.test.tsx` (4),
+  `health-organ-3d.test.tsx` (1), `health-studio.test.tsx` (body: 95 зон + миграция 9→полные + быстрый лог;
+  labs: новые блоки) — целевой прогон 4 файла / 50 passed.
+- QA `.tmp/qa/qa-health-studio.mjs`: web 20 скриншотов (dark/light × 390/1440) — issues 0, pageErrors 0,
+  contrast 0; APK native light 5 — 0/0/0; `npm run verify:apk-design` OK; tsgo 0.

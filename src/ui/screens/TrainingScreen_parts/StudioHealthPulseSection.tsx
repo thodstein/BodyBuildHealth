@@ -16,8 +16,10 @@ import {
   computeSystemStatuses,
   summarizeSystemStatuses,
   HEALTH_SYSTEM_STATUS_LABELS,
+  type HealthSystemId,
   type HealthSystemRow,
 } from '../../../engines/studios/health-system-status.engine';
+import { organsOfHealthSystem } from '../../../engines/studios/health-3d-map';
 import {
   buildHealthWatch,
   filterUnseenWatch,
@@ -34,8 +36,19 @@ import {
 } from '../../../engines/studios/health-actions.engine';
 import { buildPreventionPlan } from '../../../engines/studios/prevention-due.engine';
 import { computeProfileHealthScore } from '../../../engines/studios/health-pulse.engine';
-import { EmptyState, LedgerTable, MetricFigure, Note, StageTitle, StatusTag, Worksheet } from './StudioKit';
+import {
+  EmptyState,
+  LedgerTable,
+  MetricFigure,
+  Note,
+  SkeletonLines,
+  StageTitle,
+  StatusTag,
+  Worksheet,
+} from './StudioKit';
 import type { HealthSectionId } from './training-studios';
+
+const HealthOrgan3DLazy = React.lazy(() => import('./HealthOrgan3D').then((m) => ({ default: m.HealthOrgan3D })));
 
 export interface StudioHealthPulseSectionProps {
   onOpenSection?: (section: HealthSectionId) => void;
@@ -82,6 +95,11 @@ export const StudioHealthPulseSection: React.FC<StudioHealthPulseSectionProps> =
   const linked = useDataLink();
   const [seenTick, setSeenTick] = useState(0);
   const [actionTick, setActionTick] = useState(0);
+  const [selectedSystem, setSelectedSystem] = useState<HealthSystemId | null>(null);
+  const profileSex: 'male' | 'female' =
+    (linked.profile?.settings as { personal?: { sex?: string } } | undefined)?.personal?.sex === 'female'
+      ? 'female'
+      : 'male';
 
   const entries = useMemo<UnifiedHealthEntry[]>(() => {
     try {
@@ -148,6 +166,10 @@ export const StudioHealthPulseSection: React.FC<StudioHealthPulseSectionProps> =
 
   const ringPct = Math.max(0, Math.min(100, score.overallScore));
   const ringDash = (ringPct / 100) * 326.7;
+  const selectedRow = selectedSystem ? systems.find((r) => r.id === selectedSystem) || null : null;
+  const selectedTone = selectedRow ? statusTone(selectedRow) : 'neutral';
+  const selectedNoteTone: 'neutral' | 'warn' | 'danger' | 'signal' =
+    selectedTone === 'warn' || selectedTone === 'danger' || selectedTone === 'signal' ? selectedTone : 'neutral';
 
   const sysColumns = [
     {
@@ -264,6 +286,51 @@ export const StudioHealthPulseSection: React.FC<StudioHealthPulseSectionProps> =
           rowKey={(row) => row.id}
           ariaLabel="Статусы 8 систем организма"
         />
+      </Worksheet>
+
+      <Worksheet
+        label="3D-организм · статусы систем"
+        desc="Цвет органа — статус его системы по анализам (не диагноз). Нажмите орган или плитку системы — покажем основание."
+      >
+        <div className="health-3d-tiles" role="group" aria-label="Системы организма">
+          {systems.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              className="health-3d-tile"
+              data-health3d-system={row.id}
+              data-tone={row.tone}
+              aria-pressed={selectedSystem === row.id}
+              onClick={() => setSelectedSystem((cur) => (cur === row.id ? null : row.id))}
+            >
+              <span className="health-3d-tile-label">{row.label}</span>
+              <StatusTag tone={statusTone(row)}>{HEALTH_SYSTEM_STATUS_LABELS[row.status]}</StatusTag>
+            </button>
+          ))}
+        </div>
+        <React.Suspense fallback={<SkeletonLines lines={3} label="Загрузка 3D-организма" />}>
+          <HealthOrgan3DLazy
+            systems={systems}
+            sex={profileSex}
+            selected={selectedSystem}
+            onSelect={setSelectedSystem}
+          />
+        </React.Suspense>
+        {selectedRow ? (
+          <Note tone={selectedNoteTone} source="разбор анализов и дневник">
+            <b>{selectedRow.label}:</b> {HEALTH_SYSTEM_STATUS_LABELS[selectedRow.status]} — {selectedRow.detail}.{' '}
+            {(() => {
+              const organs = organsOfHealthSystem(selectedRow.id);
+              return organs.length > 0
+                ? `Органы системы на 3D-модели: ${organs.length}.`
+                : 'Отдельного органа у системы нет — статус показан плиткой.';
+            })()}
+          </Note>
+        ) : (
+          <Note tone="neutral">
+            Выберите орган на 3D-модели или плитку системы — здесь появятся статус и основание.
+          </Note>
+        )}
       </Worksheet>
 
       <Worksheet

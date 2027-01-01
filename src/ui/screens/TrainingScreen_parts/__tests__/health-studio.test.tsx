@@ -88,7 +88,7 @@ describe('HS-1 — оболочка студии и разделы', () => {
     expect(text).toContain('Сдать базовую панель анализов');
   });
 
-  it('Тело и боль: карта 7/30 с зонами из дневника и теплом по средней боли', async () => {
+  it('Тело и боль: полная карта 95 зон, миграция старых 9 зон 7/30 и тепло по средней боли', async () => {
     const today = localIsoDate();
     const y1 = shiftIsoDate(today, -1);
     const y2 = shiftIsoDate(today, -2);
@@ -99,18 +99,39 @@ describe('HS-1 — оболочка студии и разделы', () => {
     const { container } = render(<TrainingStudioHub studioId="health" initialSection="body" requestId={2} />);
     await waitFor(() => expect(container.textContent).toContain('Тело и боль'), { timeout: 8000 });
     await waitFor(() => expect(container.querySelector('.hbm-svg')).toBeTruthy(), { timeout: 8000 });
-    const knee = container.querySelector('.hbm-zone[data-zone="knees"]') as Element;
+    // 95 зон каталога: старые knees раскладываются на knee_l/knee_r, а lower_back/neck — те же id
+    expect(container.querySelectorAll('.hbm-zone').length).toBeGreaterThanOrEqual(70);
+    const knee = container.querySelector('.hbm-zone[data-zone="knee_l"]') as Element;
     expect(knee).toBeTruthy();
     expect(knee.getAttribute('data-heat')).toBe('3');
+    expect(container.querySelector('.hbm-zone[data-zone="knee_r"]')!.getAttribute('data-heat')).toBe('3');
     const back = container.querySelector('.hbm-zone[data-zone="lower_back"]') as Element;
     expect(back).toBeTruthy();
     expect(back.getAttribute('data-heat')).toBe('2');
     // зона без боли — heat 0
     expect(container.querySelector('.hbm-zone[data-zone="neck"]')!.getAttribute('data-heat')).toBe('0');
     expect(container.textContent).toContain('Динамика зон');
-    // клик по зоне — пояснение выбранной зоны
+    // клик по зоне — пояснение выбранной зоны и быстрый лог (сила/тип/триггеры/заметка)
     fireEvent.click(knee);
     expect(container.textContent).toContain('Выбрана зона');
+    expect(container.querySelector('[data-quicklog="knee_l"]')).toBeTruthy();
+    fireEvent.change(container.querySelector('input[aria-label="Сила боли 0–10"]')!, { target: { value: '7' } });
+    fireEvent.click(Array.from(container.querySelectorAll('.health-ql-chip')).find((b) => b.textContent === 'острая')!);
+    fireEvent.click(
+      Array.from(container.querySelectorAll('.health-ql-chip')).find((b) => b.textContent === 'тренировка')!,
+    );
+    fireEvent.click(
+      Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Записать в дневник')!,
+    );
+    expect(container.textContent).toContain('записано в дневник');
+    const stored = JSON.parse(localStorage.getItem('he_health_diary') || '[]') as Array<{
+      date: string;
+      pain?: { zones?: Record<string, number>; painType?: string; triggers?: string[] } | null;
+    }>;
+    const savedToday = stored.find((e) => e.date === today && e.pain?.zones?.knee_l === 7);
+    expect(savedToday).toBeTruthy();
+    expect(savedToday!.pain!.painType).toBe('острая');
+    expect(savedToday!.pain!.triggers).toContain('тренировка');
   });
 
   it('Анализы: панели L1 + LabsScreen встроен с initialSubTab="current" и обёрткой .health-labs-embed', async () => {
@@ -125,6 +146,13 @@ describe('HS-1 — оболочка студии и разделы', () => {
     expect(text).toContain('HOMA-IR');
     expect(text).toContain('FIB-4');
     expect(text).toContain('eGFR');
+    // HS-1d: L2/L3/L5/L6
+    expect(text).toContain('Диапазоны без вранья');
+    expect(text).toContain('Тренд с разметкой событий');
+    expect(text).toContain('Тренд пока не построить');
+    expect(text).toContain('План добора анализов');
+    expect(text).toContain('Очередь импорта');
+    expect(text).toContain('Очередь пуста');
   });
 
   it('Профилактика: календарь 4 состояний, клинические скоры и экспорт health-среза', async () => {

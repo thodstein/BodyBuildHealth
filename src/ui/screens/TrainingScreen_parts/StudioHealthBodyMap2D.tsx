@@ -1,16 +1,17 @@
 /**
- * StudioHealthBodyMap2D.tsx — B1 «Карта боли 2D» студии «Здоровье» (HS-волна 1).
+ * StudioHealthBodyMap2D.tsx — B1 «Полная 2D-карта тела» студии «Здоровье» (HS-1).
  *
- * Схематичная фигура человека (спереди/сзади) в SVG + маркеры зон боли из
- * `PAIN_ZONE_LIST` (9 зон дневника здоровья). Тепло зоны — средняя оценка 0–10,
- * разбитая на 5 ступеней (`data-heat` 0–4), цвета — токены `--heat-0…4` (AA в
- * обеих темах). Маркер — кнопка-зона с aria-label (значение + зона).
+ * Схематичная фигура (спереди/сзади) в SVG + 95 зон каталога `BODY_ZONE_LIST`
+ * (`health-body-map.engine.ts`) со сторонами. Тепло зоны — средняя оценка 0–10,
+ * 5 ступеней (`data-heat` 0–4), цвета — токены `--heat-0…4` (AA в обеих темах).
+ * Маркер — кнопка-зона с aria-label (значение + зона). Старые 9 зон дневника
+ * раскладываются на детальные зоны в движке (`normalizeZonesToDetail`).
  */
 import React from 'react';
-import { PAIN_ZONE_LIST } from '../ProfileScreen_v2/diary-helpers';
+import { BODY_ZONE_LIST } from '../../../engines/studios/health-body-map.engine';
 
 export interface StudioHealthBodyMap2DProps {
-  /** Средние оценки боли 0–10 по id зоны. */
+  /** Средние оценки боли 0–10 по id зоны (детальные id карты). */
   heat: Record<string, number>;
   /** Подпись окна наблюдения. */
   windowLabel: string;
@@ -20,47 +21,8 @@ export interface StudioHealthBodyMap2DProps {
   selectedZone?: string | null;
 }
 
-interface ZoneMarker {
-  id: string;
-  x: number;
-  y: number;
-}
-
-const FRONT_MARKERS: ZoneMarker[] = [
-  { id: 'neck', x: 90, y: 72 },
-  { id: 'shoulders', x: 62, y: 96 },
-  { id: 'shoulders', x: 118, y: 96 },
-  { id: 'elbows', x: 45, y: 152 },
-  { id: 'elbows', x: 135, y: 152 },
-  { id: 'wrists', x: 37, y: 208 },
-  { id: 'wrists', x: 143, y: 208 },
-  { id: 'hips', x: 72, y: 212 },
-  { id: 'hips', x: 108, y: 212 },
-  { id: 'knees', x: 72, y: 300 },
-  { id: 'knees', x: 108, y: 300 },
-  { id: 'ankles', x: 72, y: 384 },
-  { id: 'ankles', x: 108, y: 384 },
-];
-
-const BACK_MARKERS: ZoneMarker[] = [
-  { id: 'neck', x: 270, y: 72 },
-  { id: 'shoulders', x: 242, y: 96 },
-  { id: 'shoulders', x: 298, y: 96 },
-  { id: 'upper_back', x: 270, y: 124 },
-  { id: 'lower_back', x: 270, y: 186 },
-  { id: 'elbows', x: 225, y: 152 },
-  { id: 'elbows', x: 315, y: 152 },
-  { id: 'wrists', x: 217, y: 208 },
-  { id: 'wrists', x: 323, y: 208 },
-  { id: 'hips', x: 252, y: 212 },
-  { id: 'hips', x: 288, y: 212 },
-  { id: 'knees', x: 252, y: 300 },
-  { id: 'knees', x: 288, y: 300 },
-  { id: 'ankles', x: 252, y: 384 },
-  { id: 'ankles', x: 288, y: 384 },
-];
-
-const ZONE_LABEL: Record<string, string> = Object.fromEntries(PAIN_ZONE_LIST.map((z) => [z.id, z.label]));
+const FRONT_CX = 90;
+const BACK_CX = 270;
 
 /** 0–10 → ступень тепла 0–4. */
 export function heatBucket(score: number | undefined): 0 | 1 | 2 | 3 | 4 {
@@ -93,47 +55,49 @@ export const StudioHealthBodyMap2D: React.FC<StudioHealthBodyMap2DProps> = ({
   onZoneClick,
   selectedZone,
 }) => {
-  const markers = [...FRONT_MARKERS, ...BACK_MARKERS];
   return (
     <div className="hbm-wrap">
       <svg
         className="hbm-svg"
-        viewBox="0 0 360 410"
+        viewBox="0 0 360 420"
         role="group"
-        aria-label={`Карта боли: спереди и сзади, окно ${windowLabel}`}
+        aria-label={`Карта боли: спереди и сзади, ${BODY_ZONE_LIST.length} зон, окно ${windowLabel}`}
+        data-zones={BODY_ZONE_LIST.length}
       >
         <Silhouette dx={0} />
         <Silhouette dx={180} />
-        {markers.map((m, i) => {
-          const b = heatBucket(heat[m.id]);
-          const label = ZONE_LABEL[m.id] || m.id;
-          const value = Number.isFinite(Number(heat[m.id])) ? Math.round(Number(heat[m.id]) * 10) / 10 : 0;
-          const title = `${label}: ${value}/10 (${windowLabel})`;
-          const selected = selectedZone === m.id;
+        {BODY_ZONE_LIST.map((z) => {
+          const b = heatBucket(heat[z.id]);
+          const value = Number.isFinite(Number(heat[z.id])) ? Math.round(Number(heat[z.id]) * 10) / 10 : 0;
+          const title = `${z.label}: ${value}/10 (${windowLabel})`;
+          const selected = selectedZone === z.id;
+          const x = (z.view === 'front' ? FRONT_CX : BACK_CX) + z.dx;
           return (
             <g
-              key={`${m.id}-${i}`}
+              key={z.id}
               className="hbm-zone"
               role={onZoneClick ? 'button' : undefined}
               tabIndex={onZoneClick ? 0 : undefined}
               aria-label={title}
               data-heat={b}
-              data-zone={m.id}
+              data-zone={z.id}
+              data-view={z.view}
+              data-side={z.side}
               data-selected={selected ? 'true' : undefined}
-              transform={`translate(${m.x},${m.y})`}
-              onClick={onZoneClick ? () => onZoneClick(m.id) : undefined}
+              transform={`translate(${x},${z.y})`}
+              onClick={onZoneClick ? () => onZoneClick(z.id) : undefined}
               onKeyDown={
                 onZoneClick
                   ? (e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        onZoneClick(m.id);
+                        onZoneClick(z.id);
                       }
                     }
                   : undefined
               }
             >
-              <circle r="14" className="hbm-zone-dot" />
+              <circle r={b > 0 ? 11 : 8} className="hbm-zone-dot" />
               <text className="hbm-zone-num" textAnchor="middle" dominantBaseline="central">
                 {value > 0 ? value : ''}
               </text>
@@ -141,10 +105,10 @@ export const StudioHealthBodyMap2D: React.FC<StudioHealthBodyMap2DProps> = ({
             </g>
           );
         })}
-        <text className="hbm-caption" x="90" y="406" textAnchor="middle">
+        <text className="hbm-caption" x="90" y="418" textAnchor="middle">
           Спереди
         </text>
-        <text className="hbm-caption" x="270" y="406" textAnchor="middle">
+        <text className="hbm-caption" x="270" y="418" textAnchor="middle">
           Сзади
         </text>
       </svg>

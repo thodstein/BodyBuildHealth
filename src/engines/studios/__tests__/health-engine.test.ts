@@ -22,6 +22,45 @@ import {
 import { buildPreventionPlan, summarizePrevention, resolvePreventionPhaseKey } from '../prevention-due.engine';
 import { buildLabPanels, panelForCode } from '../labs-panels.engine';
 import { buildHealthScoreCards, latestLabValue } from '../health-score-cards.engine';
+import {
+  parseRangeText,
+  formatRange,
+  boundsConflict,
+  buildReferenceTriple,
+  buildReferenceTriples,
+  bloodStackCodeFor,
+} from '../lab-reference-conflict';
+import { buildHealthAnnotations, annotationsInRange, markerSeries, markersWithSeries } from '../health-annotations';
+import { buildLabsGapPlan, normalizeLabsPhaseKey } from '../labs-gap-plan';
+import {
+  BODY_ZONE_LIST,
+  BODY_ZONE_BY_ID,
+  BODY_LEGACY_ALIASES,
+  expandZoneKey,
+  expandZoneRecord,
+  normalizeZonesToDetail,
+  computeBodyZoneStats,
+} from '../health-body-map.engine';
+import {
+  HEALTH_ORGAN_SYSTEM,
+  HEALTH_3D_NEUTRAL_COLOR,
+  healthStatusPercent,
+  healthStatus3DColor,
+  healthSystemForOrgan,
+  organsOfHealthSystem,
+  organStatusColor,
+  mappedHealthOrgans,
+} from '../health-3d-map';
+import {
+  LAB_IMPORT_QUEUE_KEY,
+  addLabQueueEntry,
+  clearResolvedLabQueue,
+  getLabImportQueue,
+  getPendingLabQueue,
+  queueEntryToLabPoint,
+  removeLabQueueEntry,
+  setLabQueueStatus,
+} from '../lab-import-queue';
 import type { LabCompositeResult } from '../../lab-analysis.engine';
 import type { UnifiedHealthEntry } from '../../health-diary.engine';
 import type { LabPoint } from '../../../core/types';
@@ -473,5 +512,299 @@ describe('prevention-due — Pr1/Pr4 календарь 4 состояний', (
     expect(retest.state).toBe('overdue');
     // сортировка: overdue выше now/planned
     expect(items[0].state).toBe('overdue');
+  });
+});
+
+describe('P1 health-3d-map — цвет органа = статус системы (8 систем → органы GLB)', () => {
+  it('маппинг органов: сердце/печень/почки/гормоны/метаболизм/кровь/иммунитет', () => {
+    expect(healthSystemForOrgan('heart')).toBe('cardio');
+    expect(healthSystemForOrgan('liver')).toBe('hepatic');
+    expect(healthSystemForOrgan('kidney_l')).toBe('renal');
+    expect(healthSystemForOrgan('ovary_r')).toBe('endocrine');
+    expect(healthSystemForOrgan('pancreas')).toBe('metabolic');
+    expect(healthSystemForOrgan('spleen')).toBe('hematologic');
+    expect(healthSystemForOrgan('thymus')).toBe('inflammation');
+    expect(healthSystemForOrgan('brain')).toBeNull();
+    expect(organsOfHealthSystem('musculoskeletal')).toEqual([]);
+    expect(organsOfHealthSystem('endocrine').length).toBeGreaterThanOrEqual(8);
+    const stats = mappedHealthOrgans(['heart', 'liver', 'brain', 'kidney_l']);
+    expect(stats).toMatchObject({ mapped: 3, total: 4 });
+    expect(stats.systems.sort()).toEqual(['cardio', 'hepatic', 'renal']);
+  });
+
+  it('статусы → проценты/цвета: unknown серый, шкала getRiskColor', () => {
+    expect(healthStatusPercent('unknown')).toBeNull();
+    expect(healthStatus3DColor('unknown')).toBe(HEALTH_3D_NEUTRAL_COLOR);
+    expect(healthStatus3DColor('optimal')).toBe('#22c55e');
+    expect(healthStatus3DColor('normal')).toBe('#22c55e');
+    expect(healthStatus3DColor('watch')).toBe('#eab308');
+    expect(healthStatus3DColor('elevated')).toBe('#f97316');
+    expect(healthStatus3DColor('high')).toBe('#ef4444');
+    expect(organStatusColor('brain', {})).toEqual({ mapped: false, color: null });
+    expect(organStatusColor('heart', { cardio: 'unknown' })).toEqual({ mapped: true, color: null });
+    expect(organStatusColor('heart', { cardio: 'high' })).toEqual({ mapped: true, color: '#ef4444' });
+    // все органы таблицы — известные ключи ORGAN_COLORS
+    expect(Object.keys(HEALTH_ORGAN_SYSTEM).length).toBeGreaterThanOrEqual(25);
+  });
+});
+
+describe('B1 health-body-map — полная 2D-карта и миграция 9→полные', () => {
+  it('каталог ≥70 зон со сторонами; все 9 легаси-зон имеют алиасы в каталог', () => {
+    expect(BODY_ZONE_LIST.length).toBeGreaterThanOrEqual(70);
+    const ids = new Set(BODY_ZONE_LIST.map((zone) => zone.id));
+    expect(ids.size).toBe(BODY_ZONE_LIST.length);
+    for (const [legacy, targets] of Object.entries(BODY_LEGACY_ALIASES)) {
+      expect(targets.length, legacy).toBeGreaterThan(0);
+      for (const t of targets) expect(ids.has(t) || BODY_ZONE_BY_ID[t], `${legacy}→${t}`).toBeTruthy();
+      expect(expandZoneKey(legacy).length).toBeGreaterThan(0);
+    }
+    // стороны: есть пары l/r и центральные
+    const sides = new Set(BODY_ZONE_LIST.map((zone) => zone.side));
+    expect(sides.has('l')).toBe(true);
+    expect(sides.has('r')).toBe(true);
+    expect(sides.has('c')).toBe(true);
+  });
+
+  it('раскладка легаси-зон без потерь: knees → knee_l/knee_r, коллизия берёт максимум', () => {
+    expect(expandZoneKey('knees')).toEqual(['knee_l', 'knee_r']);
+    expect(expandZoneKey('neck')).toEqual(['neck']);
+    expect(expandZoneKey('nope')).toEqual([]);
+    expect(expandZoneRecord({ knees: 6, neck: 2 })).toEqual([
+      { zoneId: 'knee_l', value: 6, from: 'knees' },
+      { zoneId: 'knee_r', value: 6, from: 'knees' },
+      { zoneId: 'neck', value: 2, from: 'neck' },
+    ]);
+    expect(normalizeZonesToDetail({ knees: 6, knee_l: 8, lower_back: 4 })).toEqual({
+      knee_r: 6,
+      knee_l: 8,
+      lower_back: 4,
+    });
+  });
+
+  it('computeBodyZoneStats: средние за окно, прошлое окно, тренд и пик', () => {
+    const now = new Date('2027-01-10T12:00:00');
+    const entries = [
+      { date: '2027-01-09', pain: { zones: { knees: 8 }, totalScore: 8 } },
+      { date: '2027-01-10', pain: { zones: { knee_l: 6 }, totalScore: 6 } },
+      { date: '2027-01-03', pain: { zones: { knees: 4 }, totalScore: 4 } },
+    ];
+    const stats = computeBodyZoneStats(entries, 7, now);
+    expect(stats.length).toBe(BODY_ZONE_LIST.length);
+    const kneeL = stats.find((s) => s.id === 'knee_l')!;
+    const kneeR = stats.find((s) => s.id === 'knee_r')!;
+    expect(kneeL.avg).toBe(7); // (8 + 6) / 2
+    expect(kneeL.max).toBe(8);
+    expect(kneeL.days).toBe(2);
+    expect(kneeL.prevAvg).toBe(4);
+    expect(kneeL.trend).toBe('up');
+    expect(kneeR.avg).toBe(8);
+    expect(kneeR.days).toBe(1); // клавиатура: за день максимум, без удвоения
+    const neck = stats.find((s) => s.id === 'neck')!;
+    expect(neck.avg).toBe(0);
+    expect(neck.days).toBe(0);
+  });
+});
+
+describe('L2 lab-reference-conflict — диапазоны без усреднения', () => {
+  it('parseRangeText: диапазоны, границы и запятая', () => {
+    expect(parseRangeText('10-35')).toEqual({ low: 10, high: 35 });
+    expect(parseRangeText('15–60')).toEqual({ low: 15, high: 60 });
+    expect(parseRangeText('<5')).toEqual({ high: 5 });
+    expect(parseRangeText('>120')).toEqual({ low: 120 });
+    expect(parseRangeText('0,5-1,5')).toEqual({ low: 0.5, high: 1.5 });
+    expect(parseRangeText('')).toBeNull();
+    expect(parseRangeText('норма')).toBeNull();
+  });
+
+  it('formatRange и boundsConflict: порог 5% или 0.5', () => {
+    expect(formatRange(7, 40)).toBe('7–40');
+    expect(formatRange(undefined, 5)).toBe('<5');
+    expect(formatRange(120, undefined)).toBe('>120');
+    expect(boundsConflict(40, 60)).toBe(true);
+    expect(boundsConflict(40, 41)).toBe(false);
+    expect(boundsConflict(undefined, 10)).toBe(false);
+  });
+
+  it('bloodStackCodeFor: алиасы кодов бланка к blood-stack-macro', () => {
+    expect(bloodStackCodeFor('HCT')).toBe('HEMATOCRIT');
+    expect(bloodStackCodeFor('hct')).toBe('HEMATOCRIT');
+    expect(bloodStackCodeFor('CRP')).toBe('HSCRP');
+    expect(bloodStackCodeFor('TT')).toBe('TESTOSTERONE_TOTAL');
+    expect(bloodStackCodeFor('NOPE')).toBeNull();
+  });
+
+  it('buildReferenceTriple: лаборатория / приложение / на курсе + конфликт границ', () => {
+    const t = buildReferenceTriple(
+      'ALT',
+      { code: 'ALT', value: 45, refLow: 7, refHigh: 40, refSource: 'blank' },
+      'male',
+    )!;
+    expect(t.label).toBe('АЛТ');
+    expect(t.lab).toMatchObject({ low: 7, high: 40, origin: 'blank' });
+    expect(t.app).toMatchObject({ low: 7, high: 40 });
+    expect(t.onCycle).toMatchObject({ low: 15, high: 60, origin: 'blood-stack' });
+    expect(t.hasConflict).toBe(true);
+    // Лаборатория совпала с приложением → остаются только конфликты «на курсе»
+    expect(t.conflicts.some((c) => c.startsWith('На курсе'))).toBe(true);
+    expect(t.conflicts.some((c) => c.startsWith('Приложение'))).toBe(false);
+  });
+
+  it('buildReferenceTriples: последняя дата маркера, сортировка конфликтов вперёд', () => {
+    const labs: LabPoint[] = [
+      { ...pt('2026-11-01', 'ALT', 30), refLow: 7, refHigh: 40, refSource: 'blank' },
+      { ...pt('2026-12-01', 'ALT', 55), refLow: 10, refHigh: 50, refSource: 'blank' },
+      pt('2026-12-01', 'GGT', 25),
+      pt('2026-12-01', 'NOPE_XYZ', 1),
+    ];
+    const triples = buildReferenceTriples(labs, 'male');
+    const alt = triples.find((x) => x.code === 'ALT')!;
+    expect(alt.lab).toMatchObject({ low: 10, high: 50 });
+    expect(alt.value).toBe(55);
+    // GGT: приложение есть (норма UCUM), на курсе есть; бланка нет
+    const ggt = triples.find((x) => x.code === 'GGT')!;
+    expect(ggt.lab).toBeNull();
+    expect(ggt.app).not.toBeNull();
+    expect(triples.some((x) => x.code === 'NOPE_XYZ')).toBe(false);
+    // первый — с конфликтом
+    expect(triples[0].hasConflict).toBe(true);
+    expect(buildReferenceTriple('NOPE_XYZ', { value: 1 })).toBeNull();
+  });
+});
+
+describe('L3 health-annotations — метки событий на тренде', () => {
+  it('собирает курс, инъекции (по дате), ПКТ, старт БАД и симптомы', () => {
+    const anns = buildHealthAnnotations({
+      course: [{ id: 'c1', substanceId: 'test_enan', startDate: '2026-11-01' } as never],
+      injections: [
+        { date: '2026-11-02', substance: 'test_enan', dose: '250' },
+        { date: '2026-11-02', substance: 'nandrolone', dose: '100' },
+      ],
+      supportDiary: [
+        { date: '2026-11-01', substances: { creatine: { taken: true } } },
+        { date: '2026-11-03', substances: { creatine: { taken: true }, omega3: { taken: false } } },
+      ],
+      entries: [
+        { date: '2026-11-04', symptoms: [{ k: 'x' }, { k: 'y' }] },
+        { date: '2026-11-05', symptoms: [] },
+      ],
+      pctStartDate: '2027-01-01',
+    });
+    expect(anns.map((a) => a.kind)).toEqual(['course', 'supp_start', 'injection', 'symptom', 'pct']);
+    const inj = anns.find((a) => a.kind === 'injection')!;
+    expect(inj.label).toContain('test_enan 250');
+    expect(inj.label).toContain('nandrolone 100');
+    expect(anns.some((a) => a.kind === 'supp_start' && a.label.includes('creatine'))).toBe(true);
+    // omega3 не отмечен принятым — старт не выдуман
+    expect(anns.some((a) => a.label.includes('omega3'))).toBe(false);
+    expect(annotationsInRange(anns, '2026-11-01', '2026-11-03').length).toBe(3);
+  });
+
+  it('markerSeries и markersWithSeries: дата по возрастанию, дубль дня — последний', () => {
+    const labs: LabPoint[] = [
+      { ...pt('2026-12-01', 'ALT', 55), unit: 'U/L' },
+      { ...pt('2026-11-01', 'ALT', 30), unit: 'U/L' },
+      { ...pt('2026-11-01', 'ALT', 33), unit: 'U/L' },
+      pt('2026-12-01', 'GGT', 25),
+    ];
+    const series = markerSeries(labs, 'alt');
+    expect(series.map((s) => [s.date, s.value])).toEqual([
+      ['2026-11-01', 33],
+      ['2026-12-01', 55],
+    ]);
+    expect(markersWithSeries(labs)).toEqual([{ code: 'ALT', points: 2 }]);
+  });
+});
+
+describe('L5 labs-gap-plan — план добора анализов', () => {
+  it('normalizeLabsPhaseKey: ключи и русские фазы', () => {
+    expect(normalizeLabsPhaseKey('on_cycle')).toBe('on_cycle');
+    expect(normalizeLabsPhaseKey('post_pct')).toBe('post_pct');
+    expect(normalizeLabsPhaseKey('ПКТ')).toBe('pct');
+    expect(normalizeLabsPhaseKey('мост')).toBe('bridge');
+    expect(normalizeLabsPhaseKey('', true)).toBe('on_cycle');
+    expect(normalizeLabsPhaseKey('', false)).toBe('baseline');
+  });
+
+  it('недостающие маркеры фазы + триггеры активного препарата', () => {
+    const plan = buildLabsGapPlan({
+      labs: [pt('2026-12-01', 'ALT', 30), pt('2026-12-01', 'AST', 25)],
+      phase: 'baseline',
+      course: [{ id: 'c1', substanceId: 'methand' } as never],
+    });
+    expect(plan.phaseKey).toBe('baseline');
+    expect(plan.done).toBe(2);
+    expect(plan.required).toBeGreaterThan(30);
+    expect(plan.items.some((i) => i.code === 'ALT')).toBe(false);
+    const ggt = plan.items.find((i) => i.code === 'GGT')!;
+    expect(ggt.priorities).toContain('phase');
+    expect(ggt.priorities).toContain('drug');
+    expect(ggt.reasons.length).toBeGreaterThanOrEqual(2);
+    expect(plan.drugReasons.length).toBeGreaterThan(0);
+    // у триггера 17-aa есть частота контроля
+    expect(ggt.frequencyWeeks).toBe(2);
+    // без препаратов план — только фаза
+    const planOnly = buildLabsGapPlan({ labs: [], phase: 'baseline' });
+    expect(planOnly.items.every((i) => !i.priorities.includes('drug'))).toBe(true);
+    expect(planOnly.done).toBe(0);
+  });
+});
+
+describe('L6 lab-import-queue — очередь «распознано → проверь → подтверждено»', () => {
+  beforeEach(() => {
+    try {
+      localStorage.removeItem(LAB_IMPORT_QUEUE_KEY);
+    } catch {
+      /* ignore */
+    }
+  });
+
+  it('добавление, подтверждение, отклонение и очистка', () => {
+    const e1 = addLabQueueEntry({
+      code: 'alt',
+      value: 42,
+      unit: 'U/L',
+      date: '2026-12-01',
+      source: 'ИИ (OCR): скан-1.pdf с.1',
+    })!;
+    expect(e1.code).toBe('ALT');
+    expect(e1.name).toBe('АЛТ');
+    expect(e1.status).toBe('pending');
+    const e2 = addLabQueueEntry({ code: 'GGT', value: 25, unit: 'U/L', date: '2026-12-01', source: 'ручной' })!;
+    expect(getPendingLabQueue().length).toBe(2);
+    // нечисловое значение не попадает в очередь
+    expect(addLabQueueEntry({ code: 'AST', value: Number.NaN, unit: 'U/L', date: '', source: '' })).toBeNull();
+
+    expect(setLabQueueStatus(e1.id, 'confirmed')).toBe(true);
+    expect(getPendingLabQueue().map((e) => e.id)).toEqual([e2.id]);
+    expect(getLabImportQueue().find((e) => e.id === e1.id)!.status).toBe('confirmed');
+
+    expect(removeLabQueueEntry(e2.id)).toBe(true);
+    expect(getPendingLabQueue().length).toBe(0);
+    expect(clearResolvedLabQueue()).toBe(1);
+    expect(getLabImportQueue().length).toBe(0);
+  });
+
+  it('queueEntryToLabPoint: запись очереди → LabPoint с референсом бланка', () => {
+    const e = addLabQueueEntry({
+      code: 'ALT',
+      value: 42,
+      unit: 'U/L',
+      refLow: 7,
+      refHigh: 40,
+      date: '2026-12-01',
+      source: 'ИИ (OCR)',
+    })!;
+    const point = queueEntryToLabPoint(e, 'lab-1');
+    expect(point).toMatchObject({
+      id: 'lab-1',
+      code: 'ALT',
+      value: 42,
+      unit: 'U/L',
+      date: '2026-12-01',
+      phase: 'baseline',
+      refLow: 7,
+      refHigh: 40,
+      refSource: 'blank',
+    });
   });
 });
