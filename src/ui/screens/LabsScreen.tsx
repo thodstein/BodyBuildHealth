@@ -319,13 +319,18 @@ export function computeLabReportVerdicts(
   return { verdicts, unprovenCount, deviationCount };
 }
 
-export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab }) => {
+export const LabsScreen: React.FC<{
+  initialSubTab?: string;
+  /** Встроенный режим (студия «Здоровье»): старт сразу с рабочих вкладок, без hero-обложки
+   *  и без кнопки «Назад в Лабораторию». */
+  embedded?: boolean;
+}> = ({ initialSubTab, embedded }) => {
   const linked = useDataLink();
   const profilePhase = (linked.profile?.settings as any)?.pharma?.phase || '';
   const initialLabsPhase = PROFILE_PHASE_TO_LABS_PHASE[profilePhase] || 'baseline';
   const profileAge = (linked.profile?.settings as any)?.personal?.age || 30;
   const profileSex = (linked.profile?.settings as any)?.personal?.sex || 'male';
-  const [mainTab, setMainTab] = useState<MainLabTab>('hero');
+  const [mainTab, setMainTab] = useState<MainLabTab>(embedded ? 'lab' : 'hero');
   const [subTab, setSubTab] = useState<LabSubTab>('current');
   const [globalNoLabs, setGlobalNoLabs] = useState(getGlobalNoLabs());
   const [noLabsSystems, setNoLabsSystemsState] = useState<string[]>(getNoLabsSystems());
@@ -1577,29 +1582,31 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
             minHeight: 56,
           }}
         >
-          <button
-            onClick={() => setMainTab('hero')}
-            aria-label="Назад в Лабораторию"
-            style={{
-              minHeight: 48,
-              minWidth: 48,
-              padding: '10px 14px',
-              cursor: 'pointer',
-              fontSize: 13,
-              fontWeight: 800,
-              color: 'var(--text, #f8fafc)',
-              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-              background: 'var(--surface-2, #181d26)',
-              borderRadius: 'var(--ath-radius-sm, 10px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              flexShrink: 0,
-            }}
-          >
-            ←
-          </button>
+          {!embedded && (
+            <button
+              onClick={() => setMainTab('hero')}
+              aria-label="Назад в Лабораторию"
+              style={{
+                minHeight: 48,
+                minWidth: 48,
+                padding: '10px 14px',
+                cursor: 'pointer',
+                fontSize: 13,
+                fontWeight: 800,
+                color: 'var(--text, #f8fafc)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: 'var(--surface-2, #181d26)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                flexShrink: 0,
+              }}
+            >
+              ←
+            </button>
+          )}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               style={{
@@ -3243,24 +3250,20 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                               trends: {
                                 summary: report.summary,
                                 insights,
-                                worsened: report.worsened
-                                  .slice(0, 5)
-                                  .map((t) => ({
-                                    code: t.code,
-                                    name: t.name,
-                                    direction: t.direction,
-                                    significance: t.significance,
-                                    change: t.absoluteChange,
-                                  })),
-                                improved: report.improved
-                                  .slice(0, 5)
-                                  .map((t) => ({
-                                    code: t.code,
-                                    name: t.name,
-                                    direction: t.direction,
-                                    significance: t.significance,
-                                    change: t.absoluteChange,
-                                  })),
+                                worsened: report.worsened.slice(0, 5).map((t) => ({
+                                  code: t.code,
+                                  name: t.name,
+                                  direction: t.direction,
+                                  significance: t.significance,
+                                  change: t.absoluteChange,
+                                })),
+                                improved: report.improved.slice(0, 5).map((t) => ({
+                                  code: t.code,
+                                  name: t.name,
+                                  direction: t.direction,
+                                  significance: t.significance,
+                                  change: t.absoluteChange,
+                                })),
                               },
                             };
                             const u = [r, ...labArchive].slice(0, 20);

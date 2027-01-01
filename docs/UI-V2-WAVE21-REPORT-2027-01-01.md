@@ -165,3 +165,18 @@ APK-light встроенный LabsScreen — `--text-muted` `rgba(15,23,42,.56)
   целевой прогон 4 файла / 47 passed.
 - QA `.tmp/qa/qa-health-studio.mjs`: web 20 скриншотов — контраст 0, issues 0, pageErrors 0;
   APK native light 5 скриншотов — контраст 0, issues 0, pageErrors 0; tsgo 0.
+
+## 9. UI-W5 (инкремент 1): `embedded`-проп LabsScreen + коммит экранов «Здоровья»
+
+- Закоммичены ранее выполненные доработки экранов «Здоровья» (`327989a26`): `LabsScreen.tsx`
+  (hero-классы, `labs-filter-row/labs-sys-grid/labs-phase-row/labs-actions`, `data-lab-chip*`,
+  индексы/маркеры, `labs-bottomtabs`), `RiskScreen.tsx` (risk-hero/topnav/body/badge, женские
+  пороги), `PharmaScreen_parts/index.tsx` (hero/head/info-summary/subtabs/body), `SupportScreen.tsx`
+  (форматирование). tsgo 0; labs/risk/hubs-тесты 6 файлов / 37 passed.
+- `LabsScreen`: проп `embedded?: boolean` — старт сразу с рабочих вкладок (`mainTab='lab'`),
+  кнопка «Назад в Лабораторию» не рендерится; `StudioHealthLabsSection` передаёт `embedded`.
+  Тесты labs/health-studio 6 файлов / 42 passed; QA web light 5 скриншотов — контраст 0.
+- S-03 (удаление дубля вкладки «Риски и индексы» из Labs → ссылка на хаб «Здоровье») отложен:
+  7 тестов в `labs-canonical-units-verdicts`, `labs-indices-null-ui`, `labs-marker-risks-ui`
+  проверяют TZ-карту/верификацию/индексы именно внутри этой вкладки LabsScreen — нужен перенос
+  покрытия на RiskScreen.

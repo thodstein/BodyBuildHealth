@@ -153,7 +153,7 @@ export const StudioHealthLabsSection: React.FC = () => {
         }}
       >
         <React.Suspense fallback={<SkeletonLines lines={4} label="Загрузка анализов" />}>
-          <LabsScreenLazy initialSubTab="current" />
+          <LabsScreenLazy initialSubTab="current" embedded />
         </React.Suspense>
       </div>
     </div>
