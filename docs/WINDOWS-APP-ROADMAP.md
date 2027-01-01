@@ -141,6 +141,17 @@ Workspace 2.0). Документ дополняет [`docs/WINDOWS-APP.md`](WIND
 Подробности и цифры — `docs/WINDOWS-APP-V3-QA-REPORT.md`, статусы W5-ID —
 `docs/WINDOWS-APP-V3-MASTER-PLAN-2026-12-31.md` («Статус выполнения»).
 
+> **Следующий уровень (01.01.2027):** план остатков, доделок и новых фич после
+> 3.0 — [`WINDOWS-APP-NEXT-PLAN-2027-01-01.md`](WINDOWS-APP-NEXT-PLAN-2027-01-01.md)
+> (R-01…R-14, D-01…D-31, X1…X7, F-01…F-21, V-01…V-10, волны 7–14; факт: последний
+> Windows-релиз — v3.0.57, код 3.0 в релиз не попал).
+>
+> **Итоговый план 02.01.2027 (Windows + APK параллельно):**
+> [`FINAL-MASTER-PLAN-2027-01-02.md`](FINAL-MASTER-PLAN-2027-01-02.md) — 7 слотов ×
+> 2 дорожки; APK-анализ — [`APK-VISUAL-ANALYSIS-2027-01-02.md`](APK-VISUAL-ANALYSIS-2027-01-02.md);
+> визуальные доноры — [`VISUAL-DONORS-2027-01-01.md`](VISUAL-DONORS-2027-01-01.md);
+> стеклянные виджеты 2.0 — [`GLASS-WIDGETS-CONCEPT-2027-01-02.md`](GLASS-WIDGETS-CONCEPT-2027-01-02.md).
+
 ## 1. Что уже закрыто
 
 - **Обязательные автообновления**: `desktop/updater.cjs` + `desktop/main.cjs` —
