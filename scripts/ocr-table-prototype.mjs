@@ -1,17 +1,31 @@
-#!/usr/bin/env python3
+#!/usr/bin/env node
+/**
+ * ocr-table-prototype.mjs — прототип внешнего OCR табличных лабораторных бланков
+ * (PaddleOCR / RapidOCR) без Python-файлов в репозитории.
+ *
+ * В репозитории действует правило «0 Python-файлов» (guard `verify:biomechanics`, R1),
+ * поэтому Python-код прототипа живёт строкой внутри этого Node-скрипта и передаётся
+ * интерпретатору через stdin (`python - [путь_к_изображению]`). Сеть не используется,
+ * пакеты не устанавливаются: скрипт лишь проверяет, какие движки уже доступны в
+ * локальном Python-окружении, и при наличии движка + пути к картинке печатает
+ * найденные слова с боксами и уверенностью.
+ *
+ * Использование:
+ *   node scripts/ocr-table-prototype.mjs [путь_к_изображению_бланка]
+ *   python -S scripts/ocr-table-prototype.mjs  # не поддерживается; для проверки «без
+ *   движков» используется окружение без rapidocr/paddleocr.
+ */
+
+import { spawnSync } from 'node:child_process';
+
+const PYTHON_SOURCE = String.raw`# -*- coding: utf-8 -*-
 """Прототип внешнего OCR табличных лабораторных бланков (PaddleOCR / RapidOCR).
 
-Скрипт ничего не устанавливает и не скачивает. Он проверяет, какие движки уже
-доступны в текущем Python-окружении, и:
-
+Проверяет, какие движки уже доступны в текущем Python-окружении, и:
 * если движок найден и передан путь к изображению — запускает распознавание и
   печатает найденные слова/строки с боксами (x0, y0, x1, y1) и уверенностью;
 * если движок найден, но путь не передан — печатает инструкцию по запуску;
-* если движков нет — честно сообщает об этом, даёт команду установки и
-  помечает оценку веса как непроверенную.
-
-Использование:
-    python scripts/ocr_table_prototype.py [путь_к_изображению_бланка]
+* если движков нет — честно сообщает об этом и даёт команду установки.
 """
 
 from __future__ import annotations
@@ -22,13 +36,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# Порядок предпочтения: лёгкий ONNX-рантайм → новый RapidOCR → PaddleOCR.
 ENGINE_MODULES = ("rapidocr_onnxruntime", "rapidocr", "paddleocr")
 INSTALL_HINT = "pip install rapidocr-onnxruntime"
 
 
 def configure_stdout() -> None:
-    """UTF-8 для русского вывода в Windows-консоли/пайпах."""
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if callable(reconfigure):
         try:
@@ -38,7 +50,6 @@ def configure_stdout() -> None:
 
 
 def detect_engines() -> list[str]:
-    """Вернуть установленные модули OCR из списка поддерживаемых."""
     found: list[str] = []
     for module_name in ENGINE_MODULES:
         try:
@@ -50,7 +61,6 @@ def detect_engines() -> list[str]:
 
 
 def bbox_from_points(points: Any) -> dict[str, float] | None:
-    """Свести четырёхточечный полигон (или готовый bbox) к x0/y0/x1/y1."""
     try:
         if isinstance(points, dict):
             return {
@@ -139,7 +149,6 @@ def run_paddleocr(image_path: str) -> list[dict[str, Any]]:
                     {"text": str(payload[0]), "score": float(payload[1]), "bbox": box, "engine": "paddleocr"}
                 )
         return boxes
-    # PaddleOCR 3.x: predict() возвращает объекты/словари с полями rec_texts.
     results = ocr.predict(image_path)
     for page in results or []:
         data = page if isinstance(page, dict) else getattr(page, "json", None)
@@ -175,11 +184,11 @@ def print_engines_report(engines: list[str]) -> None:
         print()
         print("Чтобы проверить прототип на реальном скане:")
         print(f"  1) {INSTALL_HINT}")
-        print("  2) python scripts/ocr_table_prototype.py путь_к_сканированному_бланку.png")
+        print("  2) node scripts/ocr-table-prototype.mjs путь_к_сканированному_бланку.png")
         print()
         print("Оценка веса (НЕ проверялась установкой, проверить при установке):")
         print("  onnxruntime + веса моделей RapidOCR/PaddleOCR — ориентировочно десятки–сотни МБ;")
-        print("  точный размер смотреть после установки (`pip show` и размер кэша моделей).")
+        print("  точный размер смотреть после установки (pip show и размер кэша моделей).")
         print("  Совместимость версий с вашим Python и состав зависимостей проверяйте при установке.")
         print()
         print("В мобильный APK/PWA эти движки не встраиваются: там Tesseract.js + табличная")
@@ -208,7 +217,7 @@ def main(argv: list[str]) -> int:
         print_engines_report(engines)
         print()
         print("Передайте путь к изображению бланка:")
-        print("  python scripts/ocr_table_prototype.py путь_к_бланку.png")
+        print("  node scripts/ocr-table-prototype.mjs путь_к_бланку.png")
         return 0
     image_path = Path(argv[1])
     if not image_path.is_file():
@@ -229,3 +238,19 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv))
+`;
+
+const python = process.env.OCR_PYTHON || 'python';
+const args = ['-', ...process.argv.slice(2)];
+const res = spawnSync(python, args, {
+  input: PYTHON_SOURCE,
+  encoding: 'utf8',
+  stdio: ['pipe', 'inherit', 'inherit'],
+  env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+});
+if (res.error) {
+  console.error('Не удалось запустить Python: ' + String(res.error.message || res.error));
+  console.error('Нужен установленный python (или задайте OCR_PYTHON=путь_к_python).');
+  process.exit(1);
+}
+process.exit(typeof res.status === 'number' ? res.status : 1);

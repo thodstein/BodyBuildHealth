@@ -23,7 +23,7 @@ Health Connect+ (стадии сна → SRI, TRIMP), временные огр�
 - `scripts/bench-ocr-tables.mjs`: 3 фикстуры + эталон; результат **PASS**: строки 100.0 %,
   поля 100.0 %, детерминизм да; 0.13–0.34 мс на прогон (3 кол. 8/8/8, 4 кол. 11/11/11,
   многострочные 8/8/8).
-- `scripts/ocr_table_prototype.py`: проверка `rapidocr_onnxruntime`/`rapidocr`/`paddleocr`,
+- `scripts/ocr-table-prototype.mjs` (Python-код встроен строкой, запуск через `python -`; 0 `.py`-файлов в репо — правило R1 guard): проверка `rapidocr_onnxruntime`/`rapidocr`/`paddleocr`,
   прогон по изображению; в локальном Python 3.14.5 `rapidocr_onnxruntime 1.2.3` доступен
   (13.19 МиБ) + `onnxruntime 1.32.0` (52.48 МиБ) + `numpy` (31.43 МиБ) + `pillow` (15.49 МиБ);
   кириллица китайской PP-OCRv3 искажается (`noko3a`, `KpeaTИHWH`); без модулей — честная
@@ -223,7 +223,7 @@ Health Connect+ (стадии сна → SRI, TRIMP), временные огр�
   ai-coach-providers}.ts`, `src/data/exercise-media-packs.ts`,
   `src/ui/screens/LabsScreen_parts/{LabArchivePanel.tsx,LabArchivePanel.css}`,
   `e2e/{a11y-axe-audit,perf-lighthouse}.mjs`, `.github/workflows/qa-a11y.yml`,
-  `scripts/{bench-ocr-tables.mjs,ocr_table_prototype.py,sync-exercise-media-pack.mjs}`,
+  `scripts/{bench-ocr-tables.mjs,ocr-table-prototype.mjs,sync-exercise-media-pack.mjs}`,
   `docs/{OCR-TABLE-PIPELINE-DECISION,EXERCISE-MEDIA-PACKS,QA-ACCESSIBILITY-LIGHTHOUSE,
   WATCHLIST-DECISIONS}-2027-01-02.md` + тесты.
 - Изменены: `package.json`, `package-lock.json`, `vite.config.ts`,

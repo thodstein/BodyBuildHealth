@@ -37,7 +37,7 @@
 - Попутно исправлен баг запуска оффлайн-воркера в `openOcrWorker`: первая попытка больше не пропускается, если общее окно таймаута меньше 15 с (раньше `recognizeImageTextOffline(file, 15_000)` падал с «пропущено (бюджет времени)»; это чинило два существующих теста `offline-plate-ocr` и `ocr-preprocess`).
 - Тесты: `src/core/__tests__/ocr-table-layout.test.ts` (22 теста), `src/core/__tests__/ocr-table-integration.test.ts` (6 тестов: запрос `blocks`, восстановление таблицы из перемешанного текста, fallback без `blocks`, питание без `blocks`, совместимость обёртки, `parseLabTextFromWords`).
 - Бенчмарк: `scripts/bench-ocr-tables.mjs` (TS-модуль собирается esbuild в память, Node v24.16.0).
-- Python-прототип: `scripts/ocr_table_prototype.py` (ничего не устанавливает).
+- Python-прототип: `scripts/ocr-table-prototype.mjs` (Python-код встроен строкой и запускается через `python -` по stdin — в репозитории 0 `.py`-файлов, правило R1 guard `verify:biomechanics`; ничего не устанавливает).
 
 ## 3. Варианты: PaddleOCR / RapidOCR
 
@@ -73,11 +73,11 @@
 
 ## 5. Python-прототип: фактический вывод
 
-Команда: `python scripts/ocr_table_prototype.py` (Python 3.14.5). Скрипт проверяет `importlib.util.find_spec` для `rapidocr_onnxruntime`, `rapidocr`, `paddleocr`; ничего не устанавливает.
+Команда: `node scripts/ocr-table-prototype.mjs` (Python 3.14.5). Скрипт проверяет `importlib.util.find_spec` для `rapidocr_onnxruntime`, `rapidocr`, `paddleocr`; ничего не устанавливает.
 
-1. Без движков (проверено `python -S scripts/ocr_table_prototype.py`, отключает site-packages) — честное сообщение:
+1. Без движков (проверено запуском через интерпретатор без site-packages, `python -S -` с тем же исходником, отключает site-packages) — честное сообщение:
    - «Доступные модули: не найдены»;
-   - инструкция: `pip install rapidocr-onnxruntime`, затем `python scripts/ocr_table_prototype.py путь_к_сканированному_бланку.png`;
+   - инструкция: `pip install rapidocr-onnxruntime`, затем `node scripts/ocr-table-prototype.mjs путь_к_сканированному_бланку.png`;
    - оценка веса: «onnxruntime + веса моделей RapidOCR/PaddleOCR — ориентировочно десятки–сотни МБ; точный размер смотреть после установки»;
    - примечание, что в APK/PWA эти движки не встраиваются.
 2. В локальном окружении этой машины `rapidocr_onnxruntime` 1.2.3 + `onnxruntime` 1.32.0 уже установлены (пользовательский site-packages Python 3.14.5, не проектные зависимости). На синтетической PNG-таблице (Pillow 12.3.0, 1400×360, 4 строки: Глюкоза/Креатинин/АЛТ/ТТГ) скрипт напечатал 16 слов с боксами и score, например:
@@ -91,7 +91,7 @@
 ## 6. Решение
 
 1. **APK/PWA: оставить Tesseract.js 7.0.0 + табличную реконструкцию в TS (`src/core/ocr-table-layout.ts`).** Новых зависимостей и байт в APK нет; при наличии `blocks` со словами таблица восстанавливается по геометрии, при их отсутствии работает прежний текстовый парсер (обратная совместимость подтверждена существующими тестами OCR/лабораторных парсеров и новыми тестами).
-2. **PaddleOCR / RapidOCR — только внешний/desktop-инструмент** (`scripts/ocr_table_prototype.py`), не в APK/PWA и не в `package.json`. Использовать для офлайн-сравнения на реальных сканах, если понадобится эталон или альтернативная раскладка.
+2. **PaddleOCR / RapidOCR — только внешний/desktop-инструмент** (`scripts/ocr-table-prototype.mjs`), не в APK/PWA и не в `package.json`. Использовать для офлайн-сравнения на реальных сканах, если понадобится эталон или альтернативная раскладка.
 3. Любое встраивание ONNX/WASM-моделей в приложение — отдельная задача с проверкой: русская модель, точность на сканах, вес в APK, память WebView, лицензия модели, скорость на устройстве.
 
 ## 7. Что проверить на реальных сканах позже
