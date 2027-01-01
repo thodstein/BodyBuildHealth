@@ -128,3 +128,5 @@ windows-signing*
 
 # Rust guard build artifacts (tools/he-verify)
 tools/he-verify/target/
+
+_raw-samples/

@@ -54,6 +54,13 @@ jobs:
             src/data/myofascial/import-report.json
             src/data/myofascial/_meta.json
           retention-days: 14
+      - name: Upload JSON data (lightweight, for local dev/tests)
+        if: inputs.mode == 'full'
+        uses: actions/upload-artifact@v4
+        with:
+          name: myofascial-json
+          path: src/data/myofascial
+          retention-days: 7
       - name: Commit import to branch (no media)
         if: inputs.mode == 'full' && inputs.no_media == 'true'
         run: |
