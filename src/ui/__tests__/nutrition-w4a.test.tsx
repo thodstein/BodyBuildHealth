@@ -50,7 +50,10 @@ describe('UI-W4a — Питание: hero и рельс разделов', () =>
   });
 
   it('рельс: SegmentedRail из 4 разделов, сироты EXTRA_SECTION_TABS сохранены', () => {
-    expect(SRC).toContain("import { SegmentedRail, type SegmentedRailItem } from '../kit';");
+    // S-03 добавила LxButton в тот же импорт kit — проверяем наличие нужных имён.
+    expect(SRC).toContain("from '../kit';");
+    expect(SRC).toContain('SegmentedRail');
+    expect(SRC).toContain('type SegmentedRailItem');
     expect(railBlock).toContain("id: 'diary'");
     expect(railBlock).toContain("id: 'ration'");
     expect(railBlock).toContain("id: 'kitchen'");

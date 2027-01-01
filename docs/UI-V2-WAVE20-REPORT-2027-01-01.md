@@ -152,3 +152,58 @@ S-03) и светлая тема вложенных вкладок питани�
   `progress`, `nutria`, `visualize`, `achievements`, `quests`) — прогнать тем же QA-слоем и добить находки.
 - S-03: дубли «Метаболика / Белок и почки / Миксы» → ссылки в студию «Восстановление».
 - Эмодзи в ярлыках вкладок и контенте питания — свип W7.
+
+---
+
+## 6. W4b-2 / W4c-2 (инкремент 3) — QA-обход всех 25 вкладок «Питания»
+
+- Новый QA-скрипт `.tmp/qa/qa-nutrition-all.mjs` (page-reuse на пару вьюпорт×тема; вкладки
+  переключаются через меню ☰ «Меню питания» → чип вкладки; те же проверки: контраст WCAG AA,
+  microfont < 9px, overflow, `NaN/undefined`, pageErrors).
+- **Web**: 100 скриншотов (25 вкладок × 390×844/1440×900 × dark/light) — контраст 0, microfont 0,
+  overflow/bad-text 0, pageErrors 0.
+- **APK native**: 150 скриншотов (25 × 2 × dark/amoled/light) + перепрогоны light — контраст 0
+  (один прогон прервался внешним HMR-reload: `Execution context was destroyed`; перепроверено
+  отдельными прогонами `light m,d` 50 shots 0, `d-light` 25 shots 0, dark/amoled — 0).
+
+### 6.1. Найденные и исправленные находки
+
+1. **Слой §127.22 расширен**: инвентарь цветов = все строковые литералы (включая тернарные
+   `color: cond ? '#…' : 'rgba(…)'`), +35 оттенков (teal/зелёные/янтарные/красные/светлые нейтралы);
+   чёрное семейство расширено до `#242428/rgba(24,24,27)/…` (light → ink); accent-контейнеры —
+   добавлен `background: var(--accent)`; правила бейджей/градиентов получили APK-light дубли
+   (специфичность против APK-light ink-правил).
+2. **Рецепты**: hero «Рецепты BB-PP» — тёмная обложка в обеих темах (пере-bind тёмной палитры
+   токенов внутри `.recipes-modern .modern-hero`; `--ink-faint` героя `#9aa2b1` — подписи 4.27→5.1);
+   кнопка-звезда на превью (`rgba(0,0,0,0.3)`) → `--surface-1` в light; бейдж «BB» (белый на градиенте
+   `#a78bfa→#8b5cf6`, 2.7:1 в обеих темах) → `#6d28d9`.
+3. **Графики**: плитки-иконки с голубым градиентом (`#3b82f6→#60a5fa`) и `var(--accent-purple,#a78bfa)` —
+   светлый текст 2.2:1 → тёмные заливки `#1d4ed8`/`#6d28d9` + белый текст.
+4. **mh-кит** (`MetabolicHub`, `ProteinKidneyPanel`, `ProductUsefulnessPlanner`):
+   `rgba(var(--mh-text-rgb), .35/.42/.45)` в dark даёт 3.6–4.0 → `var(--ink-dim)`; light
+   `--mh-success #15803d→#0f6a2f`, `--mh-warning #b45309→#92400e` (и `-rgb`).
+5. **ProductUsefulnessPlanner**: `color: dsColor + 'cc'` (`rgba(34,197,94,.8)`) — добавлено в
+   runtime-маппинг → `var(--ok)`.
+6. **APK light**: `.card/.glass-card` (legacy navy §5) внутри «Питания» → `--surface-1` + `--rule` +
+   `--elev-1` (blur off в `styles-native.css` §127.22) — вкладки «Свои продукты», «Обзор» и др.;
+   light-скоуп `.nutrition-screen`: `--accent-soft: rgba(54,107,0,0.08)` (пилюли 4.38→AA),
+   `--ok: #0f6a2f`, `--info: #1e40af`.
+7. **`index.html`**: boot-loader «Загрузка Health Engine...» — убран inline `color:#fff`
+   (в light-загрузке было 1.13:1; теперь наследует цвет `html[data-boot-theme]`).
+
+## 7. S-03 (часть «Питание»): канонический вход «Метаболика» / «Белок и почки» → студия «Восстановление»
+
+- `NutritionScreen.tsx`: `NutritionStudioLink` — карточка `.nutrition-canon-link` над прежним контентом
+  вкладок `metabolic` и `proteinkidney`: «Канонический вход — студия «Восстановление»», пояснение и
+  `LxButton` «Открыть студию» (`aria-label` с названием раздела) → `requestTrainingStudio('metabolic_hub' |
+  'protein_kidney')`. Прежние `MetabolicHub`/`ProteinKidneyPanel` остаются — функции не удалены,
+  `data-tab`/алиасы не менялись.
+- `training-open-tab.ts`: `TRAINING_STUDIO_REQUEST_EVENT = 'he-open-training-tab'` и
+  `requestTrainingStudio()` — мост для экранов вне `TrainingScreen`.
+- `App.tsx`: `useEffect`-слушатель `he-open-training-tab` → `openTrainingEvent(detail)` (открывает
+  модуль тренировок и шлёт `training-open-tab` после монтирования `TrainingScreen`).
+- `styles.css` §127.23: `.nutrition-canon-link*` на токенах v2.
+- Тесты: `nutrition-s03-canon-link.test.tsx` (3 теста: `metabolic_hub`/`protein_kidney` резолвятся в
+  `recovery_studio`; обе вкладки показывают ссылку, кнопка шлёт событие с нужным detail);
+  `app-shell-nav.test.tsx` — мок `training-open-tab` дополнен `TRAINING_STUDIO_REQUEST_EVENT` и
+  `requestTrainingStudio`; `nutrition-w4a.test.tsx` — проверка импорта kit обновлена (LxButton).

@@ -54,7 +54,10 @@ import { logQuickWater } from './ui/native/quick-water';
 import { HeroImg } from './ui/HeroImg';
 import { AppContextBar, AppDock, AppOverlays, AppSideRail } from './ui/shell/AppChrome';
 import { HealthHub } from './ui/HealthHub';
-import { dispatchTrainingOpenTab } from './ui/screens/TrainingScreen_parts/training-open-tab';
+import {
+  dispatchTrainingOpenTab,
+  TRAINING_STUDIO_REQUEST_EVENT,
+} from './ui/screens/TrainingScreen_parts/training-open-tab';
 import { isHealthTab, isToolTab, nextSwipeTab, rememberNav, type QuickActionId } from './ui/nav-registry';
 import type { PaletteAction } from './ui/nav-palette';
 
@@ -1125,6 +1128,18 @@ export default function App() {
     };
     window.setTimeout(ping, 60);
   }, []);
+
+  // S-03: мост «открыть студию/режим тренировки» из других экранов (например, «Питание» →
+  // студия «Восстановление»): экран шлёт he-open-training-tab, App открывает модуль
+  // тренировок и присылает training-open-tab после монтирования TrainingScreen.
+  useEffect(() => {
+    const onRequest = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (typeof detail === 'string' && detail.length > 0) openTrainingEvent(detail);
+    };
+    window.addEventListener(TRAINING_STUDIO_REQUEST_EVENT, onRequest);
+    return () => window.removeEventListener(TRAINING_STUDIO_REQUEST_EVENT, onRequest);
+  }, [openTrainingEvent]);
 
   /** Выбор в Command Palette: вкладка · студия-событие · упражнение · быстрое действие. */
   const runPaletteAction = useCallback(

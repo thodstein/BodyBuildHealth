@@ -181,7 +181,11 @@ vi.mock('../desktop/DesktopAppLock', () => ({ default: () => null }));
 
 // Событие тренировки (frozen-студии): фиксируем detail, не поднимая TrainingScreen.
 vi.mock('../screens/TrainingScreen_parts/training-open-tab', () => ({
+  TRAINING_STUDIO_REQUEST_EVENT: 'he-open-training-tab',
   dispatchTrainingOpenTab: (detail: string) => {
+    h.trainingEvents.push(typeof detail === 'string' ? detail : JSON.stringify(detail));
+  },
+  requestTrainingStudio: (detail: unknown) => {
     h.trainingEvents.push(typeof detail === 'string' ? detail : JSON.stringify(detail));
   },
 }));

@@ -52,3 +52,19 @@ export function dispatchTrainingOpenTab(detail: string | TrainingOpenTabEventDet
     /* нет window — тест/SSR */
   }
 }
+
+/**
+ * Мост для экранов ВНЕ TrainingScreen («Питание», «Здоровье»…): экран просит App открыть
+ * модуль тренировок и прислать `training-open-tab` уже после монтирования TrainingScreen
+ * (слушает App.tsx → openTrainingEvent). Detail — строка-алиас (например `'metabolic_hub'`)
+ * или объект `TrainingOpenTabEventDetail`.
+ */
+export const TRAINING_STUDIO_REQUEST_EVENT = 'he-open-training-tab';
+
+export function requestTrainingStudio(detail: string | TrainingOpenTabEventDetail): void {
+  try {
+    window.dispatchEvent(new CustomEvent(TRAINING_STUDIO_REQUEST_EVENT, { detail }));
+  } catch {
+    /* нет window — тест/SSR */
+  }
+}

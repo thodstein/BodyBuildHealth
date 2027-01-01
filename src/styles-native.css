@@ -16608,7 +16608,9 @@ html.app-native .nutrition-tabs .nutrition-tabs-head .nutrition-section-rail .lx
  * design-tokens-v2 разрешает backdrop-filter там только на .lx-rail/.lx-bar/.lx-sheet.
  */
 html.app-native[data-apk-theme='light'] .nutrition-screen .plan-glass,
-html.app-native[data-apk-theme='light'] .nutrition-screen .plan-tabbar {
+html.app-native[data-apk-theme='light'] .nutrition-screen .plan-tabbar,
+html.app-native[data-apk-theme='light'] .nutrition-screen .card,
+html.app-native[data-apk-theme='light'] .nutrition-screen .glass-card {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }

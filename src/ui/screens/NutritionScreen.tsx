@@ -94,7 +94,8 @@ const RecipesTabModern = lazy(() =>
   import('./NutritionScreen_parts/RecipesTabModern').then((m) => ({ default: m.RecipesTabModern })),
 );
 import { ModernHero, ModernPill, ModernSearch, modernCardBg } from './NutritionScreen_parts/nutrition-modern-kit';
-import { SegmentedRail, type SegmentedRailItem } from '../kit';
+import { LxButton, SegmentedRail, type SegmentedRailItem } from '../kit';
+import { requestTrainingStudio } from './TrainingScreen_parts/training-open-tab';
 
 const NutritionCharts = lazy(() =>
   import('./NutritionScreen_parts/NutritionCharts').then((m) => ({ default: m.NutritionCharts })),
@@ -7309,6 +7310,39 @@ const NUTRITION_NAV_ALIASES: Record<string, { tab: ActiveTab; section: Nutrition
   quests: { tab: 'quests', section: 'all' },
 };
 
+/**
+ * S-03: канонический вход «Метаболика» / «Белок и почки» — студия «Восстановление».
+ * Прежние вкладки «Питания» остаются (функции не удалены), сверху — ссылка-переход:
+ * кнопка просит App открыть модуль тренировок и раздел студии (алиасы metabolic_hub /
+ * protein_kidney резолвятся в recovery_studio через resolveStudioTarget).
+ */
+const STUDIO_CANON_LINKS: Record<'metabolic' | 'proteinkidney', { title: string; detail: string }> = {
+  metabolic: { title: 'Метаболика', detail: 'metabolic_hub' },
+  proteinkidney: { title: 'Белок и почки', detail: 'protein_kidney' },
+};
+const NutritionStudioLink: React.FC<{ tab: 'metabolic' | 'proteinkidney' }> = ({ tab }) => {
+  const info = STUDIO_CANON_LINKS[tab];
+  return (
+    <div className="nutrition-canon-link" role="note">
+      <div className="nutrition-canon-link__text">
+        <div className="nutrition-canon-link__title">Канонический вход — студия «Восстановление»</div>
+        <div className="nutrition-canon-link__sub">
+          Раздел живёт в «Тренировка → Интеллект → Восстановление». Ниже — прежний доступ к тем же данным.
+        </div>
+      </div>
+      <LxButton
+        variant="primary"
+        size="sm"
+        iconRight="chevronRight"
+        aria-label={`Открыть студию «Восстановление»: ${info.title}`}
+        onClick={() => requestTrainingStudio(info.detail)}
+      >
+        Открыть студию
+      </LxButton>
+    </div>
+  );
+};
+
 export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab }) => {
   const linked = useDataLink();
   const [tab, setTab] = useState<ActiveTab>('mealplan');
@@ -8143,12 +8177,14 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
       case 'metabolic':
         return (
           <InfoErrorBoundary label="Метаболика">
+            <NutritionStudioLink tab="metabolic" />
             <MetabolicHub />
           </InfoErrorBoundary>
         );
       case 'proteinkidney':
         return (
           <InfoErrorBoundary label="Белок и почки">
+            <NutritionStudioLink tab="proteinkidney" />
             <ProteinKidneyPanel />
           </InfoErrorBoundary>
         );
