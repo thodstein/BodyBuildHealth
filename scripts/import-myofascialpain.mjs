@@ -184,9 +184,29 @@ async function runSamples() {
     for (const m of text.matchAll(/(?:src|href)="(\/assets\/[A-Za-z0-9_.-]+\.js)"/g)) assetRefs.add(m[1]);
   }
   const assetList = [...assetRefs].slice(0, 120);
+  const assetTexts = new Map();
   await mapLimit(assetList, 8, async (ref) => {
-    await saveText(`${BASE}${ref}`, `assets/${ref.replace('/assets/', '')}`);
+    const name = ref.replace('/assets/', '');
+    const text = await saveText(`${BASE}${ref}`, `assets/${name}`);
+    assetTexts.set(name, text);
   });
+  // Динамические чанки: имена находятся внутри уже скачанных JS.
+  const chunkNames = new Set();
+  for (const text of assetTexts.values()) {
+    for (const m of text.matchAll(/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}\.js/g)) chunkNames.add(m[0]);
+  }
+  for (const name of assetTexts.keys()) chunkNames.delete(name);
+  const chunkList = [...chunkNames].slice(0, 220);
+  await mapLimit(chunkList, 10, async (name) => {
+    if (existsSync(path.join(SAMPLE_DIR, 'assets', name))) return;
+    try {
+      await saveText(`${BASE}/assets/${name}`, `assets/${name}`);
+    } catch (e) {
+      console.log('chunk failed:', name, String(e).slice(0, 80));
+    }
+  });
+  console.log('dynamic chunks:', chunkList.length);
+  assetList.push(...chunkList.map((n) => `/assets/${n}`));
 
   await writeFile(path.join(SAMPLE_DIR, 'fetched.json'), JSON.stringify(fetched, null, 2), 'utf8');
   console.log(`samples: ${fetched.length} files, sitemap urls: ${locs.length}, js assets: ${assetList.length}`);
