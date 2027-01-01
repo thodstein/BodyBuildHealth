@@ -29,7 +29,7 @@ export type ToolScreenTone = 'accent' | 'info' | 'warn' | 'ok' | 'danger' | 'vio
 
 /** Семантический тон обложки по переданному токену/цвету (без хранения hex в разметке). */
 export function toolScreenTone(color: string): ToolScreenTone {
-  const tokens =
+  const tokens: string[] =
     String(color || '')
       .toLowerCase()
       .match(/--[a-z0-9-]+/g) ?? [];
