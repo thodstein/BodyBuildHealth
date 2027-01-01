@@ -179,8 +179,10 @@ function mediaRel(urlPath, kind) {
   p = p.split('?')[0].split('#')[0];
   const base = p.split('/').pop();
   if (!base || base === '-' || !/\.(jpg|jpeg|png|webp|avif|gif|mp4|webm|svg)$/i.test(base)) return null;
+  const existing = mediaReq.get(p);
+  if (existing) return existing.rel;
   const rel = `/myofascial/${kind}/${base}`;
-  if (!mediaReq.has(p)) mediaReq.set(p, { kind, rel });
+  mediaReq.set(p, { kind, rel });
   return rel;
 }
 
@@ -550,8 +552,20 @@ async function runFull() {
     if (html) muscleHtml.set(slug, html);
   });
 
-  // ── 6. Guides HTML ──────────────────────────────────────────────────────
+  // ── 6. Exercises HTML (медиа, целевые мышцы) — раньше гайдов, чтобы постеры
+  //       упражнений регистрировались первыми в `exercises/` (единый путь для медиа).
   const knownMuscleSlugs = new Set(muscleSlugs);
+  const exerciseOut = [];
+  await mapLimit(exerciseSlugs, 8, async (slug) => {
+    const cat = exerciseList.find((e) => e.slug === slug);
+    const detail = exerciseData.get(slug)?.detail;
+    const html = await fetchHtml(`${BASE}/en/learn/exercises/${slug}/`, `exercise ${slug}`);
+    if (!html) return;
+    const parsed = parseExercise(html, slug, cat, detail, knownMuscleSlugs);
+    if (parsed) exerciseOut.push(parsed);
+  });
+
+  // ── 7. Guides HTML ──────────────────────────────────────────────────────
   const learnCategories = parseLearnCategories(learnHtml);
   const guideSlugs = (byKind.get('guide') || []).map((g) => g.slug).sort();
   const guidesOut = [];
@@ -572,7 +586,7 @@ async function runFull() {
     });
   });
 
-  // ── 7. Studies HTML (+ индекс: темы) ────────────────────────────────────
+  // ── 8. Studies HTML (+ индекс: темы) ────────────────────────────────────
   const researchIndex = researchHtml ? parseResearchIndex(researchHtml) : { topics: [], cards: new Map() };
   let studySlugs = [...researchIndex.studySlugs];
   if (studySlugs.length === 0) {
@@ -585,17 +599,6 @@ async function runFull() {
     if (!html) return;
     const parsed = parseStudy(html, slug, researchIndex.cards.get(slug));
     if (parsed) studiesOut.push(parsed);
-  });
-
-  // ── 8. Exercises HTML (медиа, целевые мышцы) ────────────────────────────
-  const exerciseOut = [];
-  await mapLimit(exerciseSlugs, 8, async (slug) => {
-    const cat = exerciseList.find((e) => e.slug === slug);
-    const detail = exerciseData.get(slug)?.detail;
-    const html = await fetchHtml(`${BASE}/en/learn/exercises/${slug}/`, `exercise ${slug}`);
-    if (!html) return;
-    const parsed = parseExercise(html, slug, cat, detail, knownMuscleSlugs);
-    if (parsed) exerciseOut.push(parsed);
   });
 
   // ── 9. Diagnose / treat content ─────────────────────────────────────────
@@ -717,7 +720,8 @@ async function runFull() {
           ? tp.patientReports
           : [];
       const label = clean(tp.label || `TrP${idx + 1}`);
-      const shortLabel = (label.match(/TrP\s*\d+/i) || [label])[0].replace(/\s+/g, '');
+      const trpNum = label.match(/TrP\s*\d+/i);
+      const shortLabel = trpNum ? trpNum[0].replace(/\s+/g, '') : `TrP${idx + 1}`;
       const def = {
         id: tp.id,
         muscleId: slug,

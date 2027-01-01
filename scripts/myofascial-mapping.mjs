@@ -247,7 +247,7 @@ export const MUSCLE_BUNDLES = {
   'vastus-lateralis': ['vastus_lateralis'],
   'vastus-medialis': ['vastus_medialis'],
   'vastus-intermedius': ['vastus_intermedius'],
-  hamstrings: ['biceps_femoris_longum', 'biceps_femoris_breve', 'semitendinosus', 'semimembranosus'],
+  hamstrings: ['biceps_femoris_longum', 'biceps_femoris_breve', 'semitendinosus_semimembranosus'],
   'adductor-magnus': ['adductor_magnus'],
   'adductor-longus': ['adductor_longus'],
   gracilis: ['gracilis'],
