@@ -18,7 +18,10 @@ import {
   getSetVideoBlob,
   getSetVideoStorageUsage,
   isSetVideoUri,
+  listSetVideoBlobs,
+  listSetVideoBlobsStrict,
   pruneSetVideoBlobs,
+  restoreSetVideoBlob,
   saveSetVideoBlob,
 } from '../pl-set-video-store';
 
@@ -202,6 +205,105 @@ describe('pl-set-video-store: общий лимит, usage и полная оч�
   });
 });
 
+describe('pl-set-video-store: listSetVideoBlobs и restoreSetVideoBlob (memory-ветка)', () => {
+  it('listSetVideoBlobs отдаёт сохранённые ролики с метаданными', async () => {
+    const a = await saveSetVideoBlob(blobOf('first'), {
+      slot: '2026-12-20|Жим лёжа|2',
+      createdAt: 1_700_000_000_000,
+    });
+    const b = await saveSetVideoBlob(new Blob(['second'], { type: 'video/mp4' }), {
+      createdAt: 1_700_000_001_000,
+    });
+
+    const list = await listSetVideoBlobs();
+    expect(list.map((e) => e.id).sort()).toEqual([a.id, b.id].sort());
+    const rowA = list.find((e) => e.id === a.id);
+    expect(rowA?.blob).toBeInstanceOf(Blob);
+    expect(await blobText(rowA?.blob as Blob)).toBe('first');
+    expect(rowA?.meta).toMatchObject({
+      mime: 'video/webm',
+      size: 5,
+      createdAt: 1_700_000_000_000,
+      slot: '2026-12-20|Жим лёжа|2',
+    });
+    const rowB = list.find((e) => e.id === b.id);
+    expect(rowB?.meta).toMatchObject({ mime: 'video/mp4', size: 6, createdAt: 1_700_000_001_000 });
+    expect(rowB?.meta.slot).toBeUndefined();
+  });
+
+  it('пустое хранилище — []', async () => {
+    await expect(listSetVideoBlobs()).resolves.toEqual([]);
+    await expect(listSetVideoBlobsStrict()).resolves.toEqual({ entries: [], error: null });
+  });
+
+  it('listSetVideoBlobsStrict в memory-ветке отдаёт записи и null-ошибку', async () => {
+    const saved = await saveSetVideoBlob(blobOf('strict-memory'), {
+      slot: '2026-12-22|Тяга|3',
+      createdAt: 1_700_000_003_000,
+    });
+    const strict = await listSetVideoBlobsStrict();
+    expect(strict.error).toBeNull();
+    expect(strict.entries.map((e) => e.id)).toEqual([saved.id]);
+    expect(await blobText(strict.entries[0].blob)).toBe('strict-memory');
+    expect(strict.entries[0].meta).toMatchObject({
+      mime: 'video/webm',
+      size: 13,
+      createdAt: 1_700_000_003_000,
+      slot: '2026-12-22|Тяга|3',
+    });
+
+    // Совместимый вариант отдаёт те же записи.
+    const compat = await listSetVideoBlobs();
+    expect(compat.map((e) => e.id)).toEqual([saved.id]);
+  });
+
+  it('restoreSetVideoBlob пишет под тем же id, и ссылка idb:set-video/<id> остаётся валидной', async () => {
+    const saved = await saveSetVideoBlob(blobOf('old'));
+    await deleteSetVideoBlob(saved.id);
+    await expect(getSetVideoBlob(saved.uri)).resolves.toBeNull();
+
+    await expect(
+      restoreSetVideoBlob(saved.id, new Blob(['new-bytes']), {
+        mime: 'video/mp4',
+        size: 9,
+        createdAt: 1_700_000_002_000,
+        slot: '2026-12-21|Присед|1',
+      }),
+    ).resolves.toBe(true);
+    const blob = await getSetVideoBlob(saved.uri);
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob?.size).toBe(9);
+    expect(blob?.type).toBe('video/mp4');
+    expect(await blobText(blob as Blob)).toBe('new-bytes');
+    const entry = (await listSetVideoBlobs()).find((e) => e.id === saved.id);
+    expect(entry?.meta).toMatchObject({
+      mime: 'video/mp4',
+      size: 9,
+      createdAt: 1_700_000_002_000,
+      slot: '2026-12-21|Присед|1',
+    });
+
+    // Повторное восстановление (в т.ч. по полной ссылке) перезаписывает запись, а не плодит дубли.
+    await expect(
+      restoreSetVideoBlob(`idb:set-video/${saved.id}`, new Blob(['v2'], { type: 'video/webm' })),
+    ).resolves.toBe(true);
+    expect((await listSetVideoBlobs()).filter((e) => e.id === saved.id)).toHaveLength(1);
+    expect(await blobText((await getSetVideoBlob(saved.id)) as Blob)).toBe('v2');
+  });
+
+  it('restoreSetVideoBlob отклоняет мусорный id/пустой/огромный blob и не бросает', async () => {
+    await expect(restoreSetVideoBlob('../evil', blobOf())).resolves.toBe(false);
+    await expect(restoreSetVideoBlob('', blobOf())).resolves.toBe(false);
+    await expect(restoreSetVideoBlob('a b', blobOf())).resolves.toBe(false);
+    await expect(restoreSetVideoBlob('x'.repeat(129), blobOf())).resolves.toBe(false);
+    await expect(restoreSetVideoBlob('ok-id', new Blob([], { type: 'video/webm' }))).resolves.toBe(false);
+    await expect(restoreSetVideoBlob('ok-id', null as unknown as Blob)).resolves.toBe(false);
+    const tooBig = { size: PL_SET_VIDEO_MAX_BYTES + 1, type: 'video/webm' } as unknown as Blob;
+    await expect(restoreSetVideoBlob('ok-id', tooBig)).resolves.toBe(false);
+    await expect(listSetVideoBlobs()).resolves.toEqual([]);
+  });
+});
+
 describe('pl-set-video-store: ветка IndexedDB (мок из setup.ts)', () => {
   beforeEach(async () => {
     vi.stubEnv('VITEST', '0');
@@ -279,5 +381,145 @@ describe('pl-set-video-store: ветка IndexedDB (мок из setup.ts)', () =
       tx.oncomplete = () => resolve();
     });
     await expect(getSetVideoStorageUsage()).resolves.toMatchObject({ totalBytes: 5, count: 1 });
+  });
+
+  it('listSetVideoBlobs и restoreSetVideoBlob работают через object store videos', async () => {
+    const saved = await saveSetVideoBlob(blobOf('idb-restore'), {
+      slot: '2026-12-01|Тяга|1',
+      createdAt: 77,
+    });
+    const list = await listSetVideoBlobs();
+    const row = list.find((e) => e.id === saved.id);
+    expect(row).toBeTruthy();
+    expect(await blobText(row?.blob as Blob)).toBe('idb-restore');
+    expect(row?.meta).toMatchObject({
+      mime: 'video/webm',
+      size: 11,
+      createdAt: 77,
+      slot: '2026-12-01|Тяга|1',
+    });
+
+    await deleteSetVideoBlob(saved.id);
+    await expect(listSetVideoBlobs()).resolves.toEqual([]);
+
+    await expect(
+      restoreSetVideoBlob(saved.id, new Blob(['back']), { mime: 'video/webm', createdAt: 88 }),
+    ).resolves.toBe(true);
+    const restored = await getSetVideoBlob(saved.uri);
+    expect(restored).toBeInstanceOf(Blob);
+    expect(await blobText(restored as Blob)).toBe('back');
+    expect((await listSetVideoBlobs()).map((e) => e.id)).toEqual([saved.id]);
+    expect((await listSetVideoBlobs())[0].meta).toMatchObject({ mime: 'video/webm', size: 4, createdAt: 88 });
+
+    await expect(restoreSetVideoBlob('../evil', blobOf())).resolves.toBe(false);
+    await expect(restoreSetVideoBlob(saved.id, new Blob([]))).resolves.toBe(false);
+    await deleteSetVideoBlob(saved.id);
+  });
+
+  it('listSetVideoBlobsStrict в IDB-ветке отдаёт записи и null-ошибку', async () => {
+    const saved = await saveSetVideoBlob(blobOf('strict-idb'), {
+      slot: '2026-12-23|Жим|1',
+      createdAt: 123,
+    });
+    const strict = await listSetVideoBlobsStrict();
+    expect(strict.error).toBeNull();
+    expect(strict.entries.map((e) => e.id)).toEqual([saved.id]);
+    expect(await blobText(strict.entries[0].blob)).toBe('strict-idb');
+    expect(strict.entries[0].meta).toMatchObject({
+      mime: 'video/webm',
+      size: 10,
+      createdAt: 123,
+      slot: '2026-12-23|Жим|1',
+    });
+    await deleteSetVideoBlob(saved.id);
+    await expect(listSetVideoBlobsStrict()).resolves.toEqual({ entries: [], error: null });
+  });
+
+  it('при сбое indexedDB listSetVideoBlobs → [], strict отдаёт error, restoreSetVideoBlob → false', async () => {
+    closeSetVideoDb();
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('idb unavailable');
+      },
+    });
+    await expect(listSetVideoBlobs()).resolves.toEqual([]);
+    const strict = await listSetVideoBlobsStrict();
+    expect(strict.entries).toEqual([]);
+    expect(strict.error).toContain('idb unavailable');
+    await expect(restoreSetVideoBlob('any-id', blobOf())).resolves.toBe(false);
+    vi.unstubAllGlobals();
+    closeSetVideoDb();
+  });
+
+  it('сбой записи после вытеснения возвращает вытесненные записи обратно', async () => {
+    const a = await saveSetVideoBlob(blobOf('aaaaaaaa'), { createdAt: 1_000, maxTotalBytes: 20 });
+    const b = await saveSetVideoBlob(blobOf('bbbbbbbb'), { createdAt: 2_000, maxTotalBytes: 20 });
+    const knownIds = new Set([a.id, b.id]);
+    closeSetVideoDb();
+    const realIDB = indexedDB as unknown as { open: (name: string, version?: number) => any; deleteDatabase: any };
+    const wrapDb = (db: any): any => ({
+      ...db,
+      objectStoreNames: db.objectStoreNames,
+      close: () => db.close(),
+      transaction: (storeNames: string | string[], mode: string) => {
+        const tx = db.transaction(storeNames, mode);
+        let putFailed = false;
+        let completeHandler: (() => void) | null = null;
+        const origObjectStore = tx.objectStore.bind(tx);
+        tx.objectStore = (name: string) => {
+          const store = origObjectStore(name);
+          const origPut = store.put.bind(store);
+          store.put = (val: any) => {
+            const recordId = val && typeof val === 'object' ? val.id : undefined;
+            // Новый ролик (не из известных старых) не записывается; возврат
+            // вытесненных записей (их id известны) должен пройти.
+            if (mode === 'readwrite' && (typeof recordId !== 'string' || !knownIds.has(recordId))) {
+              putFailed = true;
+              Promise.resolve().then(() => {
+                tx.onerror?.();
+              });
+              return { onsuccess: null, onerror: null };
+            }
+            return origPut(val);
+          };
+          return store;
+        };
+        Object.defineProperty(tx, 'oncomplete', {
+          configurable: true,
+          get: () => () => {
+            if (!putFailed) completeHandler?.();
+          },
+          set: (fn: (() => void) | null) => {
+            completeHandler = fn;
+          },
+        });
+        return tx;
+      },
+    });
+    vi.stubGlobal('indexedDB', {
+      open: (name: string, version?: number) => {
+        const req = realIDB.open(name, version);
+        req.result = wrapDb(req.result);
+        return req;
+      },
+      deleteDatabase: realIDB.deleteDatabase.bind(realIDB),
+    });
+    try {
+      // 8 (a) + 8 (b) = 16; новый 12-байтный ролик при лимите 20 вытесняет a
+      // (8) — 8 (b) + 12 = 20 <= 20, затем запись нового ролика падает.
+      await expect(saveSetVideoBlob(blobOf('cccccccccccc'), { createdAt: 3_000, maxTotalBytes: 20 })).rejects.toThrow(
+        /Не удалось записать видео/,
+      );
+
+      // Вытесненная запись a вернулась, b осталась, нового ролика нет.
+      const list = await listSetVideoBlobs();
+      expect(list.map((e) => e.id).sort()).toEqual([a.id, b.id].sort());
+      expect(await blobText((await getSetVideoBlob(a.id)) as Blob)).toBe('aaaaaaaa');
+      expect(await blobText((await getSetVideoBlob(b.id)) as Blob)).toBe('bbbbbbbb');
+      expect((await getSetVideoStorageUsage()).totalBytes).toBe(16);
+    } finally {
+      vi.unstubAllGlobals();
+      closeSetVideoDb();
+    }
   });
 });

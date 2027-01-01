@@ -910,7 +910,9 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "src/ui/desktop/DesktopChrome.tsx",
             &["data-desktop-section"][..],
         ),
-        ("src/ui/desktop/DesktopTitleBar.tsx", &["d-skip-link"][..]),
+        // Skip-link — первый фокусируемый элемент: рендерится в App до <main>,
+        // т.к. DesktopChrome (title bar/лента/сайдбар) идёт после контента.
+        ("src/App.tsx", &["d-skip-link", "DesktopSkipLink"][..]),
         (
             "src/ui/desktop/DesktopAmbientArt.tsx",
             &["d-ambient-grain", "useAmbientParallax"][..],

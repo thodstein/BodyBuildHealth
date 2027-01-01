@@ -835,4 +835,29 @@ describe('DesktopCommandPalette', () => {
     fireEvent.change(input, { target: { value: '/жим' } });
     expect(input.getAttribute('placeholder')).toBe('Find…');
   });
+
+  it('34. закрытие возвращает фокус на элемент-источник (а не в удалённое поле)', () => {
+    const onClose = vi.fn();
+    const onNavigate = vi.fn();
+    const onAction = vi.fn();
+    const host = document.createElement('div');
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.textContent = 'Открыть';
+    host.appendChild(trigger);
+    document.body.appendChild(host);
+    try {
+      trigger.focus();
+      expect(document.activeElement).toBe(trigger);
+      const { rerender } = render(
+        <DesktopCommandPalette open={false} onClose={onClose} onNavigate={onNavigate} onAction={onAction} />,
+      );
+      rerender(<DesktopCommandPalette open onClose={onClose} onNavigate={onNavigate} onAction={onAction} />);
+      expect(document.activeElement).toBe(screen.getByRole('combobox'));
+      rerender(<DesktopCommandPalette open={false} onClose={onClose} onNavigate={onNavigate} onAction={onAction} />);
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      host.remove();
+    }
+  });
 });

@@ -37,8 +37,6 @@ import { shareOutcomeText } from './profile-i18n';
 import { toastStore } from '../../../core/toast';
 import { ConfirmDialogProvider, useConfirmDialog } from '../TrainingScreen_parts/ConfirmDialog';
 import { useLocale, pick, setLocale, type Locale } from '../../../data/interactions-labels';
-import { clearAllSetVideoBlobs } from '../../../core/pl-set-video-store';
-
 const EMPTY_SETTINGS = {} as any;
 
 const MC_RUNS = [
@@ -80,6 +78,7 @@ interface ImportFailureSummary {
   failedPhotos?: string[];
   failedStudioPhotos?: string[];
   noteMediaFailed?: number;
+  approachVideosFailed?: number;
   errors?: string[];
 }
 
@@ -90,6 +89,7 @@ function describeImportFailure(r: ImportFailureSummary): string {
   if (r.failedPhotos?.length) parts.push(`не восстановлено фото веса: ${r.failedPhotos.length}`);
   if (r.failedStudioPhotos?.length) parts.push(`не восстановлено фото студии: ${r.failedStudioPhotos.length}`);
   if (r.noteMediaFailed) parts.push(`не восстановлено вложений заметок: ${r.noteMediaFailed}`);
+  if (r.approachVideosFailed) parts.push(`не восстановлено видео подходов: ${r.approachVideosFailed}`);
   if (!parts.length && r.errors?.length) parts.push(r.errors[0]);
   return parts.join('; ') || 'часть данных не записана';
 }
@@ -100,6 +100,7 @@ export interface BackupOmittedFlags {
   studioPhotosOmitted?: boolean;
   reportPhotosOmitted?: boolean;
   noteMediaOmitted?: boolean;
+  approachVideosOmitted?: boolean;
 }
 
 const BACKUP_OMITTED_FIELDS: ReadonlyArray<{ key: keyof BackupOmittedFlags; ru: string; en: string }> = [
@@ -107,6 +108,7 @@ const BACKUP_OMITTED_FIELDS: ReadonlyArray<{ key: keyof BackupOmittedFlags; ru: 
   { key: 'studioPhotosOmitted', ru: 'фото студии', en: 'studio photos' },
   { key: 'reportPhotosOmitted', ru: 'фото отчётов', en: 'report photos' },
   { key: 'noteMediaOmitted', ru: 'вложения заметок', en: 'note attachments' },
+  { key: 'approachVideosOmitted', ru: 'видео подходов', en: 'approach videos' },
 ];
 
 /**
@@ -158,6 +160,8 @@ export interface BackupDescriptionLike {
   studioPhotosOmitted?: boolean;
   reportPhotos?: number;
   reportPhotosOmitted?: boolean;
+  approachVideos?: number;
+  approachVideosOmitted?: boolean;
 }
 
 /**
@@ -188,6 +192,11 @@ export function buildFullRestoreConfirmMessage(info: BackupDescriptionLike): str
     : info.noteMedia > 0
       ? `Вложений заметок в файле: ${info.noteMedia}.`
       : 'Вложений заметок (фото/голос) в файле нет.';
+  const approachVideos = info.approachVideosOmitted
+    ? 'Видео подходов в файл вошли не все (лимит размера).'
+    : (info.approachVideos ?? 0) > 0
+      ? `Видео подходов в файле: ${info.approachVideos}.`
+      : 'Видео подходов в файле нет.';
   return (
     `Копия от ${date}: ${spaces}, ${ruCount(info.records, RU_ENTRIES)} в базе, ${ruCount(info.keys, RU_SETTINGS)}.\n\n` +
     'Восстановление ЗАМЕНИТ все данные на этом устройстве — профиль, дневники, анализы и ' +
@@ -202,6 +211,8 @@ export function buildFullRestoreConfirmMessage(info: BackupDescriptionLike): str
     reportPhotos +
     ' ' +
     noteFiles +
+    ' ' +
+    approachVideos +
     ' ' +
     'Черновики в файл не входят и будут очищены. ' +
     'Отменить это нельзя.\n\nПродолжить?'
@@ -1075,16 +1086,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 );
                 return;
               }
-              // Восстановление заменяет ВСЕ данные, а копия несёт только ссылки
-              // idb:set-video/*: старые blob'ы видео подходов на desktop больше
-              // ни к чему не относятся — удаляем их до перезапуска.
-              if (isDesktopApp()) {
-                try {
-                  await clearAllSetVideoBlobs();
-                } catch {
-                  /* очистка видео не должна срывать восстановление */
-                }
-              }
+              // Видео подходов восстанавливаются внутри importBackup (те же id,
+              // что и ссылки idb:set-video/*), поэтому чистить их здесь нельзя:
+              // удалили бы только что восстановленные ролики.
               // После замены всех данных старые напоминания прежнего профиля
               // не должны сработать: снимаем все диапазоны до перезапуска
               // cancel-only (настройки напоминаний не затираем), а включённые
@@ -1109,8 +1113,16 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 /* среда без перезагрузки */
               }
             } catch (err) {
-              toastStore.error('Ошибка восстановления: ' + (err as Error).message);
+              toastStore.error(
+                'Ошибка восстановления: ' + (err instanceof Error ? err.message : String(err ?? 'неизвестная ошибка')),
+              );
             }
+          } catch (err) {
+            // Ошибка до/вне импорта (ленивый импорт модуля, describeBackup, диалог):
+            // иначе был бы unhandled rejection, а пользователь не увидел бы тоста.
+            toastStore.error(
+              'Ошибка восстановления: ' + (err instanceof Error ? err.message : String(err ?? 'неизвестная ошибка')),
+            );
           } finally {
             release();
           }

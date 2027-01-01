@@ -99,7 +99,9 @@ function describePayload(payload: QuickCapturePayload, locale: 'ru' | 'en'): str
     case 'note':
       return locale === 'en' ? `Note: ${payload.text}` : `Заметка: ${payload.text}`;
     case 'workout':
-      return locale === 'en' ? `Workout: ${payload.text}` : `Тренировка: ${payload.text}`;
+      return locale === 'en'
+        ? `Workout: ${payload.text} → training log`
+        : `Тренировка: ${payload.text} → журнал тренировок`;
     case 'reminder':
       return locale === 'en' ? `Reminder for today: ${payload.text}` : `Напоминание на сегодня: ${payload.text}`;
     default:

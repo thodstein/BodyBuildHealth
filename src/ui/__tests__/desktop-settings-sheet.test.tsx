@@ -247,6 +247,20 @@ describe('DesktopSettingsSheet', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('amoled');
     expect(amoled.getAttribute('aria-pressed')).toBe('true');
 
+    // «Тонкий арт в AMOLED» — opt-in (по умолчанию выкл; data-amoled-art на html).
+    const amoledArtGroup = screen.getByRole('group', { name: 'Тонкий арт в AMOLED' });
+    const artOff = within(amoledArtGroup).getByRole('button', { name: 'Выкл' });
+    const artOn = within(amoledArtGroup).getByRole('button', { name: 'Вкл' });
+    expect(artOff.getAttribute('aria-pressed')).toBe('true');
+    expect(document.documentElement.getAttribute('data-amoled-art')).toBe('off');
+    fireEvent.click(artOn);
+    expect(document.documentElement.getAttribute('data-amoled-art')).toBe('on');
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.amoledArt)).toBe('1');
+    expect(artOn.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(artOff);
+    expect(document.documentElement.getAttribute('data-amoled-art')).toBe('off');
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.amoledArt)).toBe('0');
+
     const densityGroup = screen.getByRole('group', { name: 'Плотность' });
     const comfortable = within(densityGroup).getByRole('button', { name: 'Комфортная' });
     const compact = within(densityGroup).getByRole('button', { name: 'Компактная' });
@@ -281,7 +295,7 @@ describe('DesktopSettingsSheet', () => {
     expect(reduced.getAttribute('aria-pressed')).toBe('true');
     expect(full.getAttribute('aria-pressed')).toBe('false');
 
-    expect(container.querySelectorAll('.d-settings-row').length).toBe(8);
+    expect(container.querySelectorAll('.d-settings-row').length).toBe(9);
   });
 
   it('5. кнопка «Горячие клавиши» вызывает onOpenShortcuts и безопасна без обработчика', () => {

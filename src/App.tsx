@@ -179,6 +179,8 @@ const DesktopHealthHub = React.lazy(() => import('./ui/desktop/screens/DesktopHe
 type DesktopScreenShellComponent = React.ComponentType<{
   children: React.ReactNode;
   onBackHub?: () => void;
+  subTab?: string;
+  onOpenRoute?: (route: WorkspaceRoute) => void;
 }>;
 
 const DESKTOP_SCREEN_SHELLS: Record<string, React.LazyExoticComponent<DesktopScreenShellComponent>> = {
@@ -366,6 +368,7 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
   dashboard: { tab: 'home' },
   pharma: { tab: 'pharma' },
   support: { tab: 'support' },
+  'support-calculator': { tab: 'support', subTab: 'calculator' },
   'support-women': { tab: 'support', subTab: 'women' },
   training: { tab: 'training' },
   labs: { tab: 'labs' },
@@ -466,6 +469,20 @@ export function resolveNavTarget(screen: string): NavTarget {
  * «сломался» бы только в разработке.
  */
 const BOOT_START = restoredStart();
+
+/**
+ * Skip-link desktop-оболочки: первый фокусируемый элемент в DOM. Живёт до
+ * <main>, потому что DesktopChrome (title bar/лента/сайдбар) рендерится после
+ * контента — иначе Tab начинал обход с контента, а не с «К содержимому».
+ */
+function DesktopSkipLink() {
+  const locale = useLocale();
+  return (
+    <a className="d-skip-link" href="#d-workspace">
+      {locale === 'en' ? 'Skip to content' : 'К содержимому'}
+    </a>
+  );
+}
 
 /**
  * Переключатель языка EN/RU в правом верхнем углу. Отдельный компонент с
@@ -1685,7 +1702,7 @@ export default function App() {
         case 'support':
           return <SupportScreen key={key} onNavigate={handleNavigate} initialSubTab={screenSub || undefined} />;
         case 'training':
-          return <TrainingScreen key={key} initialSubTab={screenSub || undefined} />;
+          return <TrainingScreen key={key} initialSubTab={screenSub || undefined} onNavigate={handleNavigate} />;
         case 'labs':
           return (
             <InfoErrorBoundary label="Лаборатория">
@@ -1763,17 +1780,18 @@ export default function App() {
     // что и на старте, а не пустоту.
     const legacyScreen = <Suspense fallback={<ScreenLoading />}>{content}</Suspense>;
     const Shell = desktopOpen ? DESKTOP_SCREEN_SHELLS[screenTab] : undefined;
-    if (!Shell) return legacyScreen;
+    if (!Shell || !desktopOpen) return legacyScreen;
     // Оболочка добавляет desktop-хром (панель «К обзору» + название) поверх
     // легаси-экрана; к хабу возвращаем только у разделов с лендингом.
     const openDesktop = desktopOpen;
-    const onBackHub =
-      openDesktop && DESKTOP_HUB_SECTIONS.has(screenTab)
-        ? () => openDesktop({ tab: screenTab as WorkspaceRoute['tab'], subTab: null })
-        : undefined;
+    const onBackHub = DESKTOP_HUB_SECTIONS.has(screenTab)
+      ? () => openDesktop({ tab: screenTab as WorkspaceRoute['tab'], subTab: null })
+      : undefined;
     return (
       <Suspense fallback={<ScreenLoading />}>
-        <Shell onBackHub={onBackHub}>{legacyScreen}</Shell>
+        <Shell onBackHub={onBackHub} subTab={screenSub ?? undefined} onOpenRoute={(route) => openDesktop(route)}>
+          {legacyScreen}
+        </Shell>
       </Suspense>
     );
   };
@@ -1795,6 +1813,12 @@ export default function App() {
 
   return (
     <div className="app">
+      {isDesktopApp() && initialized && !appLocked && (
+        // Skip-link — самый первый фокусируемый элемент в DOM (оболочка
+        // DesktopChrome рендерится после <main>, поэтому ссылка живёт здесь,
+        // а не в title bar: иначе Tab начинал обход с контента).
+        <DesktopSkipLink />
+      )}
       <DarkBg />
       <main
         ref={mainRef}

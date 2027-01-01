@@ -3,8 +3,8 @@
  *
  * Показывает занятое место в localStorage (ключи/байты и разбивку по префиксам
  * `he_desktop_`, `he_`, прочее) и видео подходов из IndexedDB: список с
- * размерами и датами, удаление ролика, очистку старых (>30 дней) и честное
- * предупреждение, что ролики не входят в резервную копию (только ссылки).
+ * размерами и датами, удаление ролика, очистку старых (>30 дней) и честную
+ * пометку, что ролики входят в полную резервную копию (JSON) в пределах лимита.
  *
  * Все строки — через pick(locale, RU, EN); вне desktop-моста панель работает
  * как обычный React-компонент (localStorage/IndexedDB — браузерные API).
@@ -217,8 +217,8 @@ export const DesktopStoragePanel: React.FC<DesktopStoragePanelProps> = ({ locale
           <small>
             {pick(
               locale,
-              'Ролики в памяти приложения (IndexedDB); в резервную копию входят только ссылки',
-              'Clips stored in app memory (IndexedDB); backups include links only',
+              'Ролики в памяти приложения (IndexedDB); входят в полную резервную копию (JSON) в пределах лимита',
+              'Clips stored in app memory (IndexedDB); included in the full backup (JSON) within the size limit',
             )}
           </small>
         </div>
@@ -307,7 +307,7 @@ export const DesktopStoragePanel: React.FC<DesktopStoragePanelProps> = ({ locale
 
       {videos !== null && videos.length > 0 ? (
         <div data-storage-notice="">
-          <DesktopBanner tone="warning">{buildBackupVideoNotice(videos.length, locale)}</DesktopBanner>
+          <DesktopBanner tone="info">{buildBackupVideoNotice(videos.length, locale)}</DesktopBanner>
         </div>
       ) : null}
 

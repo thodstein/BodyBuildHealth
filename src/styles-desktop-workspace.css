@@ -2284,8 +2284,10 @@ html.app-desktop[data-focus-mode='on'] .d-pane-screen > * {
   }
 }
 
-/* 721–1007px: Fluent LeftCompact — сайдбар автоматически становится рельсом. */
-@media (max-width: 1007px) and (min-width: 721px) {
+/* ≤1007px: Fluent LeftCompact — сайдбар автоматически становится рельсом
+   (включая ≤720px: минимальная ширина окна 720, но при эмуляции/узком окне
+   контент не должен упираться в 256px-сайдбар и давать overflow). */
+@media (max-width: 1007px) {
   html.app-desktop {
     --d-nav-w: var(--d-nav-rail-w);
   }
@@ -6779,4 +6781,60 @@ html.app-desktop .d-restore-dialog .d-restore-text {
   font-size: 13px;
   line-height: 1.45;
   color: var(--d-text-dim);
+}
+
+/* ==========================================================================
+ * 22. Внутренние экраны 3.0 — база desktop-раскладок (W5-31…W5-46)
+ *
+ * Легаси-экраны (Заметки/Календарь/Журнал/Коуч/…) рисуют собственный
+ * мобильный `ToolScreenShell` с шапкой «← Название». В desktop-оболочке
+ * `DesktopScreenShell` уже есть панель раздела и кнопка возврата, поэтому
+ * вложенная шапка скрывается (без двойного хрома), а тело экрана занимает
+ * всю высоту. Собственные desktop-раскладки (3 панели/2 колонки) живут в
+ * CSS-файлах конкретных экранов (src/ui/desktop/screens/*.css).
+ * ========================================================================== */
+html.app-desktop .d-screen-shell-body > .tool-screen > .tool-screen-head {
+  display: none;
+}
+
+html.app-desktop .d-screen-shell-body > .tool-screen {
+  height: 100%;
+  min-height: 0;
+}
+
+html.app-desktop[data-density='compact'] .d-screen-shell-body > .tool-screen > .tool-screen-head {
+  display: none;
+}
+
+/* Длинные легаси-списки: браузер пропускает отрисовку за пределами вьюпорта
+   (содержимое остаётся в DOM, прокрутка/поиск работают). */
+html.app-desktop .d-screen-shell-body [data-notes='item'],
+html.app-desktop .d-screen-shell-body [data-log-row],
+html.app-desktop .d-screen-shell-body .market-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+
+/* ==========================================================================
+ * 23. «Тонкий арт» в AMOLED (opt-in, W5-14/L30)
+ *
+ * Решение по умолчанию: AMOLED — чистый чёрный без ambient и арта (экономия
+ * OLED, см. §8.1). Пользователь может включить «тонкий арт» в настройках
+ * («Внешний вид» → «Тонкий арт в AMOLED»): тогда на чёрной канве остаются
+ * только тонкие линии SVG-арта (без свечения, сетки, виньетки и зерна).
+ * ========================================================================== */
+html.app-desktop[data-theme='amoled'][data-amoled-art='on'] {
+  --g-art-opacity: 0.22;
+  --g-grain-opacity: 0;
+}
+
+html.app-desktop[data-theme='amoled'][data-amoled-art='on'] .d-ambient {
+  display: block;
+  background: transparent;
+}
+
+html.app-desktop[data-theme='amoled'][data-amoled-art='on'] .d-ambient::before,
+html.app-desktop[data-theme='amoled'][data-amoled-art='on'] .d-ambient::after,
+html.app-desktop[data-theme='amoled'][data-amoled-art='on'] .d-ambient-grain {
+  display: none;
 }

@@ -281,4 +281,16 @@ describe('DesktopQuickCapture', () => {
     expect(container.querySelector('.d-qc-saved')?.textContent).toContain('Weight 82.5 kg saved');
     expect(screen.getByRole('button', { name: 'Undo' })).not.toBeNull();
   });
+
+  it('14. тренировка: превью ведёт в журнал тренировок (RU/EN)', () => {
+    const { container, input } = renderOpen();
+    fireEvent.change(input, { target: { value: 'тренировка: жим лёжа 5x5' } });
+    expect(container.querySelector('.d-qc-chip')?.textContent).toContain('Тренировка');
+    expect(container.querySelector('.d-qc-preview')?.textContent).toBe('Тренировка: жим лёжа 5x5 → журнал тренировок');
+    act(() => {
+      setLocale('en');
+    });
+    expect(container.querySelector('.d-qc-chip')?.textContent).toContain('Workout');
+    expect(container.querySelector('.d-qc-preview')?.textContent).toBe('Workout: жим лёжа 5x5 → training log');
+  });
 });

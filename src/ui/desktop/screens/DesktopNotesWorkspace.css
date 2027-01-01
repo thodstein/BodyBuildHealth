@@ -1,0 +1,887 @@
+/* ==========================================================================
+ * DesktopNotesWorkspace.css — нативная desktop-раскладка «Заметки» (W5-40).
+ *
+ * 3 панели: фильтры/папки — виртуализированный список (строки 84px) —
+ * редактор/превью. Все селекторы начинаются с `html.app-desktop`; цвета —
+ * только токены тем (`--d-*`, `--accent`), без blur и бесконечных анимаций.
+ * Адаптив: < 1180px — 2 колонки (фильтры полосой сверху), < 820px — одна
+ * колонка (список или редактор по выбору).
+ * ========================================================================== */
+
+/* --- Каркас --- */
+html.app-desktop .d-notes {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  color: var(--d-text);
+  overflow: hidden;
+}
+
+/* --- Верхняя строка: вкладки, поиск, сортировка, новая заметка, классика --- */
+html.app-desktop .d-notes-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--d-line);
+  background: color-mix(in srgb, var(--d-surface) 62%, transparent);
+}
+
+html.app-desktop .d-notes-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--d-line);
+  border-radius: var(--r-sm, 10px);
+  background: var(--d-surface-2);
+}
+
+html.app-desktop .d-notes-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--d-text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-notes-tab:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-notes-tab.is-active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--d-surface));
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-notes-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 220px;
+  min-width: 160px;
+  max-width: 380px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--d-line);
+  border-radius: var(--r-sm, 10px);
+  background: var(--d-surface-2);
+  color: var(--d-text-dim);
+  transition: border-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-notes-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--d-line));
+}
+
+html.app-desktop .d-notes-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--d-text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+html.app-desktop .d-notes-search-input::placeholder {
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-notes-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+html.app-desktop .d-notes-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--d-text-dim);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+html.app-desktop .d-notes-search-clear:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-notes-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--d-line);
+  border-radius: var(--r-sm, 10px);
+  background: var(--d-surface);
+  color: var(--d-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+html.app-desktop .d-notes-input::placeholder {
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-notes-input:disabled {
+  opacity: 0.68;
+  cursor: not-allowed;
+}
+
+html.app-desktop .d-notes-sort-select {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
+  padding: 0 10px;
+}
+
+html.app-desktop .d-notes-new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+html.app-desktop .d-notes-classic-btn {
+  flex: 0 0 auto;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+html.app-desktop .d-notes-classic-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--d-line);
+  background: color-mix(in srgb, var(--d-surface) 55%, transparent);
+}
+
+html.app-desktop .d-notes-legacy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+html.app-desktop .d-notes-legacy > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* --- Сетка 3 панелей --- */
+html.app-desktop .d-notes-grid {
+  display: grid;
+  grid-template-columns: 236px minmax(280px, 356px) minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* --- Левая панель: фильтры и папки --- */
+html.app-desktop .d-notes-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 10px 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-right: 1px solid var(--d-line);
+  background: color-mix(in srgb, var(--d-surface) 44%, transparent);
+}
+
+html.app-desktop .d-notes-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--d-text-dim);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+html.app-desktop .d-notes-filter:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-notes-filter.is-active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  color: var(--d-text);
+  font-weight: 600;
+}
+
+html.app-desktop .d-notes-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.app-desktop .d-notes-filter-count {
+  flex: 0 0 auto;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--d-surface-3);
+  color: var(--d-text-dim);
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+html.app-desktop .d-notes-filter.is-active .d-notes-filter-count {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-notes-filters-title {
+  margin: 12px 6px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-notes-folder-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* --- Средняя панель: виртуализированный список --- */
+html.app-desktop .d-notes-listpane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--d-line);
+  background: color-mix(in srgb, var(--d-surface) 28%, transparent);
+}
+
+html.app-desktop .d-notes-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+
+html.app-desktop .d-notes-spacer {
+  flex: 0 0 auto;
+}
+
+html.app-desktop .d-notes-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  height: 84px;
+  min-height: 84px;
+  max-height: 84px;
+  padding: 9px 12px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--d-line);
+  background: transparent;
+  color: var(--d-text);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+html.app-desktop .d-notes-row:hover {
+  background: var(--d-hover);
+}
+
+html.app-desktop .d-notes-row.is-selected {
+  background: color-mix(in srgb, var(--accent) 13%, var(--d-surface-2));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+html.app-desktop .d-notes-row.is-deleted .d-notes-row-title {
+  text-decoration: line-through;
+  text-decoration-color: var(--d-text-faint);
+}
+
+html.app-desktop .d-notes-row-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+html.app-desktop .d-notes-row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--d-text);
+}
+
+html.app-desktop .d-notes-row-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-notes-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--d-surface-3);
+  color: var(--d-text-dim);
+  font-size: 10.5px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+html.app-desktop .d-notes-badge-pin {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+html.app-desktop .d-notes-badge-due.is-overdue {
+  background: color-mix(in srgb, var(--d-danger) 14%, transparent);
+  color: var(--d-danger);
+}
+
+html.app-desktop .d-notes-row-snippet {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--d-text-dim);
+}
+
+html.app-desktop .d-notes-row-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: auto;
+  font-size: 10.5px;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-notes-row-date {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+html.app-desktop .d-notes-row-tags {
+  display: inline-flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+html.app-desktop .d-notes-tag {
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: color-mix(in srgb, var(--accent) 78%, var(--d-text));
+}
+
+html.app-desktop .d-notes-list-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  padding: 28px 16px;
+  color: var(--d-text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* --- Правая панель: редактор / превью / пустое состояние --- */
+html.app-desktop .d-notes-editorpane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+html.app-desktop .d-notes-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 24px;
+}
+
+html.app-desktop .d-notes-empty .d-empty2 {
+  padding: 28px 20px;
+}
+
+html.app-desktop .d-notes-empty .d-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+html.app-desktop .d-notes-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 14px 18px 24px;
+  overflow-y: auto;
+}
+
+html.app-desktop .d-notes-editor-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html.app-desktop .d-notes-back {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+html.app-desktop .d-notes-viewtoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--d-line);
+  border-radius: 9px;
+  background: var(--d-surface-2);
+}
+
+html.app-desktop .d-notes-viewtoggle button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--d-text-dim);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+html.app-desktop .d-notes-viewtoggle button:hover {
+  background: var(--d-hover);
+  color: var(--d-text);
+}
+
+html.app-desktop .d-notes-viewtoggle button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 18%, var(--d-surface));
+  color: var(--d-text);
+}
+
+html.app-desktop .d-notes-editor-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+html.app-desktop .d-notes-editor-actions .d-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+html.app-desktop .d-notes-pin-btn.is-active {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--d-line));
+}
+
+html.app-desktop .d-notes-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--d-danger) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--d-danger) 10%, transparent);
+  color: var(--d-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+html.app-desktop .d-notes-alert .d-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+html.app-desktop .d-notes-banner {
+  padding: 8px 12px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: var(--d-surface-2);
+  color: var(--d-text-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+html.app-desktop .d-notes-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+html.app-desktop .d-notes-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+html.app-desktop .d-notes-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--d-text-faint);
+}
+
+html.app-desktop .d-notes-title-input {
+  min-height: 44px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+html.app-desktop .d-notes-body-input {
+  min-height: 220px;
+  resize: vertical;
+  line-height: 1.6;
+  font-family: inherit;
+}
+
+html.app-desktop .d-notes-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+html.app-desktop .d-notes-select,
+html.app-desktop .d-notes-date {
+  min-height: 38px;
+}
+
+html.app-desktop .d-notes-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 11.5px;
+  color: var(--d-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+html.app-desktop .d-notes-preview-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+html.app-desktop .d-notes-preview-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--d-text);
+  overflow-wrap: anywhere;
+}
+
+html.app-desktop .d-notes-preview {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--d-text);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+html.app-desktop .d-notes-preview p,
+html.app-desktop .d-notes-preview li,
+html.app-desktop .d-notes-preview h2,
+html.app-desktop .d-notes-preview h3,
+html.app-desktop .d-notes-preview h4,
+html.app-desktop .d-notes-preview strong,
+html.app-desktop .d-notes-preview em,
+html.app-desktop .d-notes-preview span {
+  color: var(--d-text) !important;
+}
+
+html.app-desktop .d-notes-preview a {
+  color: var(--accent) !important;
+}
+
+html.app-desktop .d-notes-preview code {
+  border-color: var(--d-line) !important;
+  background: var(--d-surface-2) !important;
+  color: var(--d-text) !important;
+}
+
+html.app-desktop .d-notes-preview blockquote {
+  background: var(--d-surface-2) !important;
+  color: var(--d-text-dim) !important;
+}
+
+html.app-desktop .d-notes-preview-empty {
+  margin: 0;
+  color: var(--d-text-dim);
+  font-size: 13px;
+}
+
+/* --- Вкладка «Покупки» --- */
+html.app-desktop .d-notes-shopping {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px 24px;
+}
+
+/* --- Фокус --- */
+html.app-desktop .d-notes button:focus-visible,
+html.app-desktop .d-notes select:focus-visible,
+html.app-desktop .d-notes input:focus-visible,
+html.app-desktop .d-notes textarea:focus-visible,
+html.app-desktop .d-notes [role='option']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --- Уменьшенное движение: без transition/animation --- */
+html.app-desktop[data-motion='reduced'] .d-notes *,
+html.app-desktop[data-motion='reduced'] .d-notes *::before,
+html.app-desktop[data-motion='reduced'] .d-notes *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.app-desktop .d-notes *,
+  html.app-desktop .d-notes *::before,
+  html.app-desktop .d-notes *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* --- Адаптив < 1180px: 2 колонки (список + редактор), фильтры полосой сверху --- */
+@media (max-width: 1180px) {
+  html.app-desktop .d-notes-grid {
+    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  html.app-desktop .d-notes-filters {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-bottom: 1px solid var(--d-line);
+    white-space: nowrap;
+  }
+
+  html.app-desktop .d-notes-filter {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  html.app-desktop .d-notes-filter-label {
+    overflow: visible;
+  }
+
+  html.app-desktop .d-notes-filters-title {
+    flex: 0 0 auto;
+    margin: 0 4px 0 8px;
+  }
+
+  html.app-desktop .d-notes-listpane {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  html.app-desktop .d-notes-editorpane {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+/* --- Адаптив < 820px: одна колонка (список или редактор по выбору) --- */
+@media (max-width: 819.98px) {
+  html.app-desktop .d-notes-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  html.app-desktop .d-notes-filters {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  html.app-desktop .d-notes-listpane {
+    grid-column: 1;
+    grid-row: 2;
+    border-right: none;
+  }
+
+  html.app-desktop .d-notes-editorpane {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  html.app-desktop .d-notes[data-notes-detail='closed'] .d-notes-editorpane {
+    display: none;
+  }
+
+  html.app-desktop .d-notes[data-notes-detail='closed'] .d-notes-listpane {
+    display: flex;
+  }
+
+  html.app-desktop .d-notes[data-notes-detail='open'] .d-notes-listpane {
+    display: none;
+  }
+
+  html.app-desktop .d-notes[data-notes-detail='open'] .d-notes-filters {
+    display: none;
+  }
+
+  html.app-desktop .d-notes[data-notes-detail='open'] .d-notes-editorpane {
+    display: flex;
+  }
+
+  html.app-desktop .d-notes-back {
+    display: inline-flex;
+  }
+
+  html.app-desktop .d-notes-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html.app-desktop .d-notes-toolbar {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  html.app-desktop .d-notes-search {
+    flex: 1 1 100%;
+    max-width: none;
+    order: 5;
+  }
+
+  html.app-desktop .d-notes-classic-btn {
+    margin-left: 0;
+  }
+
+  html.app-desktop .d-notes-body-input {
+    min-height: 160px;
+  }
+}

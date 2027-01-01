@@ -217,16 +217,29 @@ describe('desktop-storage: summarizeLocalStorageByPrefix', () => {
 });
 
 describe('desktop-storage: buildBackupVideoNotice', () => {
-  it('формирует RU/EN текст и пустую строку для 0/нечисла', () => {
+  it('формирует RU/EN текст: видео входят в копию в пределах лимита, пустая строка для 0/нечисла', () => {
     expect(buildBackupVideoNotice(3, 'ru')).toBe(
-      'Видео подходов (3) не входят в бэкап — только ссылки; экспортируйте видео-архив отдельно.',
+      'Видео подходов (3) входят в полную резервную копию (JSON); очень большие архивы могут не уместиться в лимит.',
     );
     expect(buildBackupVideoNotice(3, 'en')).toBe(
-      'Approach videos (3) are not included in backups — links only; export the video archive separately.',
+      'Approach videos (3) go into the full backup (JSON); very large archives may not fit the size limit.',
     );
     expect(buildBackupVideoNotice(0, 'ru')).toBe('');
     expect(buildBackupVideoNotice(-2, 'en')).toBe('');
     expect(buildBackupVideoNotice(Number.NaN, 'ru')).toBe('');
+    expect(buildBackupVideoNotice(0, 'en', { omitted: true })).toBe('');
+  });
+
+  it('opts.omitted честно говорит, что часть видео не уместится в лимит', () => {
+    expect(buildBackupVideoNotice(2, 'ru', { omitted: true })).toBe(
+      'Видео подходов (2) входят в полную резервную копию (JSON), но часть не уместится в лимит и не войдёт.',
+    );
+    expect(buildBackupVideoNotice(2, 'en', { omitted: true })).toBe(
+      'Approach videos (2) go into the full backup (JSON), but some will not fit the size limit and will be skipped.',
+    );
+    expect(buildBackupVideoNotice(2, 'ru', { omitted: false })).toBe(
+      'Видео подходов (2) входят в полную резервную копию (JSON); очень большие архивы могут не уместиться в лимит.',
+    );
   });
 });
 

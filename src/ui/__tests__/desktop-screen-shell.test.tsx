@@ -261,7 +261,12 @@ describe('DesktopScreenShell', () => {
 });
 
 describe('DesktopScreenShell — 14 обёрток экранов', () => {
-  it('4. все 14 обёрток: section, заголовок RU, дочерний legacy-экран, default === named', () => {
+  // Обёртки, у которых тело по умолчанию — нативная desktop-раскладка
+  // (3 панели / list-detail / 2 колонки), а legacy-экран (`children`) доступен
+  // через переключатель «Классический вид» (data-desktop-classic-toggle).
+  const LAYOUT_WRAPPERS = new Set(['Notes', 'Articles', 'Journal', 'Marketplace', 'Profile']);
+
+  it('4. все 14 обёрток: section, заголовок RU, тело (legacy или desktop-раскладка), default === named', () => {
     expect(WRAPPERS).toHaveLength(14);
     for (const item of WRAPPERS) {
       const Component = item.Component;
@@ -275,7 +280,17 @@ describe('DesktopScreenShell — 14 обёрток экранов', () => {
       expect(shell?.getAttribute('data-desktop-shell'), item.name).toBe(item.section);
       expect(shell?.getAttribute('data-section'), item.name).toBe(item.section);
       expect(container.querySelector('.d-screen-bar-title')?.textContent, item.name).toBe(item.ru);
-      expect(container.querySelector('.d-screen-shell-body')?.textContent, item.name).toBe('legacy');
+      const body = container.querySelector('.d-screen-shell-body');
+      if (LAYOUT_WRAPPERS.has(item.name)) {
+        // нативная раскладка: legacy не смонтирован, есть переключатель вида
+        expect(container.querySelector('[data-testid="legacy"]'), item.name).toBeNull();
+        const toggle = container.querySelector('[data-desktop-classic-toggle]');
+        expect(toggle, item.name).not.toBeNull();
+        fireEvent.click(toggle as Element);
+        expect(container.querySelector('[data-testid="legacy"]'), item.name).not.toBeNull();
+      } else {
+        expect(body?.textContent, item.name).toBe('legacy');
+      }
       expect(container.querySelector('.d-screen-back'), item.name).toBeNull();
       expect(container.querySelector('.d-screen-bar-actions'), item.name).toBeNull();
       expect(item.DefaultExport, item.name).toBe(item.Component);
@@ -320,7 +335,11 @@ describe('DesktopScreenShell — 14 обёрток экранов', () => {
       expect(container.querySelector('.d-screen-bar-title')?.textContent, item.name).toBe(item.en);
       const barText = container.querySelector('.d-screen-bar')?.textContent ?? '';
       expect(CYRILLIC.test(barText), `${item.name}: ${barText}`).toBe(false);
-      expect(container.querySelector('.d-screen-shell-body')?.textContent, item.name).toBe('legacy');
+      if (!LAYOUT_WRAPPERS.has(item.name)) {
+        expect(container.querySelector('.d-screen-shell-body')?.textContent, item.name).toBe('legacy');
+      } else {
+        expect(container.querySelector('[data-desktop-classic-toggle]'), item.name).not.toBeNull();
+      }
       unmount();
     }
   });

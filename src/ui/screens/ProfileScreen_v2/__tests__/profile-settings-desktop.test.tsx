@@ -211,12 +211,12 @@ describe('ProfileSettingsTab §4.4 Windows · система', () => {
     await waitFor(() => expect(getByText(/Сворачивать в трей при закрытии/)).not.toBeNull());
   });
 
-  it('desktop: «Восстановить всё из файла» очищает IndexedDB видео подходов перед перезапуском', async () => {
+  it('desktop: «Восстановить всё из файла» восстанавливает видео подходов внутри importBackup (без очистки после)', async () => {
     installDesktopBridge();
     resetAppPlatformCache();
     await restoreEverythingFromFile();
     expect(backupMock.importBackup).toHaveBeenCalledTimes(1);
-    expect(storeMock.clearAllSetVideoBlobs).toHaveBeenCalledTimes(1);
+    expect(storeMock.clearAllSetVideoBlobs).not.toHaveBeenCalled();
   });
 
   it('web/TG: «Восстановить всё из файла» не трогает IndexedDB видео', async () => {

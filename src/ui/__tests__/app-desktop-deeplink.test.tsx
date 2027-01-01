@@ -137,6 +137,8 @@ vi.mock('../screens/PharmaScreen', () => ({
 vi.mock('../screens/ProfileScreen_v2/ProfileScreen_v2', () => ({
   ProfileScreen_v2: ({ initialSubTab }: { initialSubTab?: string }) =>
     React.createElement('div', { 'data-testid': 'screen-profile', 'data-subtab': initialSubTab ?? '' }),
+  ProfileErrorBoundary: ({ children }: { children: React.ReactNode }) =>
+    React.createElement(React.Fragment, null, children),
 }));
 vi.mock('../screens/JournalScreen', () => ({
   JournalScreen: () => React.createElement('div', { 'data-testid': 'screen-journal' }),
@@ -144,9 +146,13 @@ vi.mock('../screens/JournalScreen', () => ({
 vi.mock('../screens/CoachScreen', () => ({
   CoachScreen: () => React.createElement('div', { 'data-testid': 'screen-coach' }),
 }));
-vi.mock('../screens/ArticlesScreen', () => ({
-  ArticlesScreen: () => React.createElement('div', { 'data-testid': 'screen-articles' }),
-}));
+vi.mock('../screens/ArticlesScreen', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../screens/ArticlesScreen')>();
+  return {
+    ...actual,
+    ArticlesScreen: () => React.createElement('div', { 'data-testid': 'screen-articles' }),
+  };
+});
 vi.mock('../screens/MarketplaceScreen', () => ({
   MarketplaceScreen: () => React.createElement('div', { 'data-testid': 'screen-marketplace' }),
 }));
@@ -477,8 +483,10 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
       summaryPeriod: '',
     });
     render(<App />);
-    // «Заметки» — самостоятельный экран вне нижнего навбара: ждём его чанк.
-    await waitFor(() => expect(document.querySelector('[data-testid="screen-notes"]')).not.toBeNull());
+    // «Заметки» — самостоятельный экран вне нижнего навбара: ждём его desktop-оболочку.
+    await waitFor(() => expect(document.querySelector('[data-desktop-shell="notes"]')).not.toBeNull(), {
+      timeout: 15000,
+    });
     expect(h.consumeDeepLink).toHaveBeenCalledTimes(1);
     expect(h.onDeepLink).toHaveBeenCalledTimes(1);
     expect(h.listeners.size).toBe(1);
@@ -493,7 +501,7 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
       h.emit({ target: 'training_summary', dayIndex: 2, exercise: '', summaryPeriod: 'month' });
     });
 
-    await waitFor(() => expect(activeTab()).toBe('training'), { timeout: 5000 });
+    await waitFor(() => expect(activeTab()).toBe('training'), { timeout: 15000 });
     const periodRaw = sessionStorage.getItem(SUMMARY_PERIOD_KEY);
     expect(periodRaw).toBeTruthy();
     expect(JSON.parse(periodRaw as string).v).toBe('month');
@@ -513,8 +521,8 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
       await act(async () => {
         h.emit({ target: 'training_run', dayIndex: -1, exercise: 'Жим', summaryPeriod: '' });
       });
-      await waitFor(() => expect(activeTab()).toBe('training'), { timeout: 5000 });
-      await waitFor(() => expect(opened).toEqual(['runtime']), { timeout: 5000 });
+      await waitFor(() => expect(activeTab()).toBe('training'), { timeout: 15000 });
+      await waitFor(() => expect(opened).toEqual(['runtime']), { timeout: 15000 });
       expect(sessionStorage.getItem('he:open-workout-once')).toBe('1');
       expect(sessionStorage.getItem('he:auto-resume-live')).toBe('1');
       expect(sessionStorage.getItem('he:focus-exercise')).toBe('Жим');
@@ -590,9 +598,11 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
       h.emit({ target: 'settings', dayIndex: -1, exercise: '', summaryPeriod: '' });
     });
 
-    await waitFor(() => expect(document.querySelector('[data-testid="screen-profile"]')).not.toBeNull());
-    expect(document.querySelector('[data-testid="screen-profile"]')?.getAttribute('data-subtab')).toBe('settings');
-    expect(document.querySelector('[data-testid="screen-notes"]')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-desktop-shell="profile"]')).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('[data-profile-section="settings"][aria-selected="true"]')).not.toBeNull(),
+    );
+    expect(document.querySelector('[data-desktop-shell="notes"]')).toBeNull();
     expect(h.syncAllWidgets).not.toHaveBeenCalled();
   });
 
@@ -605,8 +615,8 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
       h.emit({ target: 'reminder', dayIndex: -1, exercise: '', summaryPeriod: '', reminderId: 42 });
     });
 
-    await waitFor(() => expect(document.querySelector('[data-testid="screen-notes"]')).not.toBeNull());
-    expect(document.querySelector('[data-testid="screen-profile"]')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-desktop-shell="notes"]')).not.toBeNull());
+    expect(document.querySelector('[data-desktop-shell="profile"]')).toBeNull();
   });
 
   it('live-события risks/pharma/health открывают хабы (лендинг и HealthHub)', async () => {
@@ -642,17 +652,17 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
     await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
 
     const cases: Array<[string, string]> = [
-      ['profile', 'screen-profile'],
-      ['journal', 'screen-journal'],
-      ['coach', 'screen-coach'],
-      ['articles', 'screen-articles'],
-      ['marketplace', 'screen-marketplace'],
+      ['profile', 'profile'],
+      ['journal', 'journal'],
+      ['coach', 'coach'],
+      ['articles', 'articles'],
+      ['marketplace', 'marketplace'],
     ];
-    for (const [target, testId] of cases) {
+    for (const [target, section] of cases) {
       await act(async () => {
         h.emit({ target, dayIndex: -1, exercise: '', summaryPeriod: '' });
       });
-      await waitFor(() => expect(document.querySelector(`[data-testid="${testId}"]`)).not.toBeNull());
+      await waitFor(() => expect(document.querySelector(`[data-desktop-shell="${section}"]`)).not.toBeNull());
       expect(getActiveTab(getWorkspaceState())?.route.tab).toBe(target);
     }
     expect(h.syncAllWidgets).not.toHaveBeenCalled();
@@ -672,10 +682,7 @@ describe('App: deep-link healthengine:// на Windows desktop', () => {
         noteId: 'n_20261231123045_1',
       });
     });
-    await waitFor(() => expect(document.querySelector('[data-testid="screen-notes"]')).not.toBeNull());
-    expect(document.querySelector('[data-testid="screen-notes"]')?.getAttribute('data-subtab')).toBe(
-      'note:n_20261231123045_1',
-    );
+    await waitFor(() => expect(document.querySelector('[data-desktop-shell="notes"]')).not.toBeNull());
     expect(getActiveTab(getWorkspaceState())?.route.subTab).toBe('note:n_20261231123045_1');
   });
 

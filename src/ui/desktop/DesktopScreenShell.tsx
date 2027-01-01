@@ -8,6 +8,7 @@
 import React from 'react';
 import type { Locale } from '../../data/interactions-labels';
 import { pick, useLocale } from '../../data/interactions-labels';
+import type { WorkspaceRoute } from '../../core/desktop-workspace';
 
 export interface DesktopScreenShellProps {
   section: string;
@@ -25,6 +26,10 @@ export interface DesktopScreenWrapperProps {
   children: React.ReactNode;
   onBackHub?: () => void;
   actions?: React.ReactNode;
+  /** Текущий подраздел маршрута вкладки (для desktop-раскладок: 2/3 панели). */
+  subTab?: string;
+  /** Переход внутри вкладки (workspace-навигация: меняет `subTab` маршрута). */
+  onOpenRoute?: (route: WorkspaceRoute) => void;
 }
 
 function screenBarLabel(locale: Locale, titleRu: string, titleEn: string): string {

@@ -11,9 +11,9 @@
  *               канонический дневник питания экрана, см. diary-storage-v2.ts: addMealEntryV2/writeDiaryV2);
  *  • note     → `he_coach_notes` (`CoachNotesStore` через addCoachNote/writeCoachNotesChecked);
  *  • reminder → `he_coach_notes` (заметка со сроком `dueAt = сегодня`, время — глобальное noteTime);
- *  • workout  → не поддержан: свободный текст «тренировка: …» некуда честно записать без
- *               выдуманных подходов/сессий (журнал тренировок `he_workout_log_v2` требует
- *               упражнения/подходы) → `{ ok: false, error: 'unsupported' }`.
+ *  • workout  → `he_workout_log_v2` (`WorkoutSession` через `startSession`/`saveSessions`:
+ *               `focus` = текст, 0 упражнений/подходов, канонические нулевые тоталы; живая
+ *               сессия `he_workout_active_v1` не создаётся; undo — `saveSessions(снимок)`).
  *
  * Все записи — read-modify-write с безопасным JSON и read-back проверкой;
  * `undo()` возвращает ровно предыдущее сырое значение ключа (или удаляет ключ).
@@ -30,6 +30,13 @@ import {
   serializeCoachNotes,
   writeCoachNotesChecked,
 } from '../engines/coach/coach-notes.engine';
+import {
+  getISOWeekNumber,
+  loadSessions,
+  saveSessions,
+  startSession,
+  type WorkoutSession,
+} from '../engines/workout-logger.engine';
 
 /** Ключи хранилищ, которые читают экраны (совпадают с их константами). */
 export const QUICK_CAPTURE_STORAGE_KEYS = {
@@ -40,6 +47,7 @@ export const QUICK_CAPTURE_STORAGE_KEYS = {
   meal: 'nutrition_diary_v2',
   note: COACH_NOTES_KEY,
   reminder: COACH_NOTES_KEY,
+  workout: 'he_workout_log_v2',
 } as const;
 
 /** Ключ legacy-дневника питания v1: читаем как базу, если канонического v2 ещё нет. */
@@ -61,7 +69,7 @@ export type QuickCaptureApplyError = 'empty' | 'unknown' | 'invalid' | 'unsuppor
 export type ApplyQuickCaptureResult =
   | {
       ok: true;
-      kind: 'weight' | 'bp' | 'sleep' | 'water' | 'meal' | 'note' | 'reminder';
+      kind: 'weight' | 'bp' | 'sleep' | 'water' | 'meal' | 'note' | 'workout' | 'reminder';
       summaryRu: string;
       summaryEn: string;
       undo: () => void;
@@ -440,6 +448,72 @@ function applyNoteText(
   };
 }
 
+function uniqueWorkoutSessionId(base: string, sessions: WorkoutSession[]): string {
+  const used = new Set(sessions.map((session) => session.sessionId));
+  if (!used.has(base)) return base;
+  let suffix = 2;
+  while (used.has(`${base}_${suffix}`)) suffix += 1;
+  return `${base}_${suffix}`;
+}
+
+function notifyWorkoutUpdated(): void {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new Event('he-workout-finished'));
+    }
+  } catch {
+    /* событие — только для живого UI */
+  }
+}
+
+/**
+ * Тренировка без подходов: сессия создаётся каноническим `startSession` (focus = текст,
+ * exercises = [], тоталы = 0) и кладётся в журнал через `saveSessions`. Живой ключ
+ * `he_workout_active_v1` не пишется: свободный текст — запись в дневник, а не старт
+ * тренировки в плеере. Движок журнала читает/пишет глобальный `localStorage`.
+ */
+function applyWorkout(payload: { text: string }, now: number, today: string, time: string): ApplyQuickCaptureResult {
+  const text = (typeof payload.text === 'string' ? payload.text : '').trim().slice(0, 500);
+  if (!text) return fail('invalid');
+  const prevSessions = loadSessions();
+  const base = startSession(text, getISOWeekNumber(today));
+  const session: WorkoutSession = {
+    ...base,
+    sessionId: uniqueWorkoutSessionId(`sess_${now}`, prevSessions),
+    date: today,
+    startTime: time,
+    focus: text,
+  };
+  // Новая сессия — первой в своей дате: `loadSessions` сортирует только по дате
+  // (стабильно), поэтому иначе `getLastSession()` показал бы более раннюю запись дня.
+  const wrote = saveSessions([session, ...prevSessions]);
+  const saved = wrote && loadSessions().some((item) => item.sessionId === session.sessionId);
+  if (!saved) {
+    try {
+      saveSessions(prevSessions);
+    } catch {
+      /* восстановление — best-effort */
+    }
+    return fail('storage');
+  }
+  notifyWorkoutUpdated();
+  const short = snippet(text, 60);
+  return {
+    ok: true,
+    kind: 'workout',
+    summaryRu: `Тренировка: ${short}`,
+    summaryEn: `Workout: ${short}`,
+    undo: () => {
+      try {
+        saveSessions(prevSessions);
+      } catch {
+        /* undo — best-effort */
+      }
+      notifyWorkoutUpdated();
+    },
+  };
+}
+
 /**
  * Применяет разобранный Quick Capture к хранилищам экранов.
  * `undo()` возвращает предыдущее сырое значение затронутого ключа.
@@ -474,9 +548,7 @@ export function applyQuickCapture(parse: QuickCaptureParse, deps: ApplyQuickCapt
     case 'reminder':
       return applyNoteText('reminder', payload.text, storage, today, now);
     case 'workout':
-      // Свободный текст тренировки нельзя честно положить в he_workout_log_v2
-      // (сессия без упражнений/подходов искажала бы статистику) — только логгер.
-      return fail('unsupported');
+      return applyWorkout(payload, now, today, time);
     default:
       return fail('unsupported');
   }

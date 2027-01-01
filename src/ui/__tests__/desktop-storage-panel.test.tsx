@@ -22,10 +22,14 @@ const storageMocks = vi.hoisted(() => ({
     { prefix: '*', keys: 1, bytes: 512 },
   ]),
   formatBytes: vi.fn((bytes: number, locale: 'ru' | 'en' = 'ru') => `${bytes} ${locale === 'en' ? 'B' : 'Б'}`),
-  buildBackupVideoNotice: vi.fn((count: number, locale: 'ru' | 'en') =>
+  buildBackupVideoNotice: vi.fn((count: number, locale: 'ru' | 'en', opts?: { omitted?: boolean }) =>
     locale === 'en'
-      ? `Approach videos (${count}) are not included in backups — links only; export the video archive separately.`
-      : `Видео подходов (${count}) не входят в бэкап — только ссылки; экспортируйте видео-архив отдельно.`,
+      ? opts?.omitted
+        ? `Approach videos (${count}) go into the full backup (JSON), but some will not fit the size limit and will be skipped.`
+        : `Approach videos (${count}) go into the full backup (JSON); very large archives may not fit the size limit.`
+      : opts?.omitted
+        ? `Видео подходов (${count}) входят в полную резервную копию (JSON), но часть не уместится в лимит и не войдёт.`
+        : `Видео подходов (${count}) входят в полную резервную копию (JSON); очень большие архивы могут не уместиться в лимит.`,
   ),
   listApproachVideos: vi.fn(async (): Promise<MockVideo[]> => []),
   deleteApproachVideo: vi.fn(async (_id: string): Promise<boolean> => true),
@@ -74,10 +78,14 @@ beforeEach(() => {
     .mockImplementation((bytes: number, locale: 'ru' | 'en' = 'ru') => `${bytes} ${locale === 'en' ? 'B' : 'Б'}`);
   storageMocks.buildBackupVideoNotice
     .mockReset()
-    .mockImplementation((count: number, locale: 'ru' | 'en') =>
+    .mockImplementation((count: number, locale: 'ru' | 'en', opts?: { omitted?: boolean }) =>
       locale === 'en'
-        ? `Approach videos (${count}) are not included in backups — links only; export the video archive separately.`
-        : `Видео подходов (${count}) не входят в бэкап — только ссылки; экспортируйте видео-архив отдельно.`,
+        ? opts?.omitted
+          ? `Approach videos (${count}) go into the full backup (JSON), but some will not fit the size limit and will be skipped.`
+          : `Approach videos (${count}) go into the full backup (JSON); very large archives may not fit the size limit.`
+        : opts?.omitted
+          ? `Видео подходов (${count}) входят в полную резервную копию (JSON), но часть не уместится в лимит и не войдёт.`
+          : `Видео подходов (${count}) входят в полную резервную копию (JSON); очень большие архивы могут не уместиться в лимит.`,
     );
   storageMocks.listApproachVideos.mockReset().mockResolvedValue([]);
   storageMocks.deleteApproachVideo.mockReset().mockResolvedValue(true);
@@ -131,7 +139,8 @@ describe('DesktopStoragePanel: видео подходов', () => {
 
     expect(screen.getByText('Видео подходов')).toBeTruthy();
     const notice = container.querySelector('[data-storage-notice]');
-    expect(notice?.textContent).toContain('Видео подходов (2) не входят в бэкап');
+    expect(notice?.textContent).toContain('Видео подходов (2) входят в полную резервную копию (JSON)');
+    expect(notice?.querySelector('.d-banner')?.getAttribute('data-tone')).toBe('info');
     expect(storageMocks.buildBackupVideoNotice).toHaveBeenCalledWith(2, 'ru');
     expect(storageMocks.listApproachVideos).toHaveBeenCalledTimes(1);
 
@@ -275,7 +284,7 @@ describe('DesktopStoragePanel: EN-локаль', () => {
     expect(container.textContent).toContain('other');
     expect(container.textContent).toContain('2026-12-20');
     expect(container.textContent).toContain('Videos: 1 · 2048 B');
-    expect(container.textContent).toContain('Approach videos (1) are not included in backups');
+    expect(container.textContent).toContain('Approach videos (1) go into the full backup (JSON)');
     expect(storageMocks.buildBackupVideoNotice).toHaveBeenCalledWith(1, 'en');
 
     // Удаление → английский статус, кириллица не появляется.

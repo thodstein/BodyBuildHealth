@@ -2511,7 +2511,7 @@ function appInfo() {
 
 const TITLEBAR_THEMES = new Set(['dark', 'light', 'amoled']);
 let currentTitleBarTheme = 'dark';
-const UI_ZOOM_PERCENTS = new Set([100, 110, 125, 150]);
+const UI_ZOOM_PERCENTS = new Set([100, 110, 125, 150, 200]);
 
 const FIND_IN_PAGE_ACTIONS = new Set(['clearSelection', 'keepSelection', 'activateSelection']);
 const FIND_IN_PAGE_TEXT_MAX = 200;

@@ -12,7 +12,7 @@ import { useSyncExternalStore } from 'react';
 
 export type DesktopTheme = 'dark' | 'light' | 'amoled';
 export type DesktopThemeMode = 'manual' | 'system';
-export type DesktopUiScale = 100 | 110 | 125 | 150;
+export type DesktopUiScale = 100 | 110 | 125 | 150 | 200;
 export type DesktopDensity = 'comfortable' | 'compact';
 export type DesktopGlass = 'on' | 'off' | 'auto';
 export type DesktopMotion = 'full' | 'reduced';
@@ -26,6 +26,8 @@ export interface DesktopPrefs {
   motion: DesktopMotion;
   /** Вертикальная лента вкладок слева (opt-in, W5-23). */
   verticalTabs: boolean;
+  /** «Тонкий арт» в AMOLED: тонкие линии фонового арта на чистом чёрном (opt-in, W5-14/L30). */
+  amoledArt: boolean;
 }
 
 export const DESKTOP_PREFS_KEYS = {
@@ -36,6 +38,7 @@ export const DESKTOP_PREFS_KEYS = {
   glass: 'he_desktop_glass_v1',
   motion: 'he_desktop_motion_v1',
   verticalTabs: 'he_desktop_vertical_tabs_v1',
+  amoledArt: 'he_desktop_amoled_art_v1',
 } as const;
 
 export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = {
@@ -46,6 +49,7 @@ export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = {
   glass: 'on',
   motion: 'full',
   verticalTabs: false,
+  amoledArt: false,
 };
 
 type PrefsStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -74,7 +78,7 @@ function normalizeThemeMode(value: unknown): DesktopThemeMode {
 
 function normalizeUiScale(value: unknown): DesktopUiScale {
   const n = typeof value === 'number' ? value : Number(String(value ?? '').trim());
-  return n === 110 || n === 125 || n === 150 ? n : 100;
+  return n === 110 || n === 125 || n === 150 || n === 200 ? n : 100;
 }
 
 function normalizeDensity(value: unknown): DesktopDensity {
@@ -90,6 +94,10 @@ function normalizeMotion(value: unknown): DesktopMotion {
 }
 
 function normalizeVerticalTabs(value: unknown): boolean {
+  return value === '1' || value === 'true' || value === true;
+}
+
+function normalizeAmoledArt(value: unknown): boolean {
   return value === '1' || value === 'true' || value === true;
 }
 
@@ -113,6 +121,7 @@ export function loadDesktopPrefs(storage?: PrefsStorage | null): DesktopPrefs {
     glass: normalizeGlass(read(DESKTOP_PREFS_KEYS.glass)),
     motion: normalizeMotion(read(DESKTOP_PREFS_KEYS.motion)),
     verticalTabs: normalizeVerticalTabs(read(DESKTOP_PREFS_KEYS.verticalTabs)),
+    amoledArt: normalizeAmoledArt(read(DESKTOP_PREFS_KEYS.amoledArt)),
   };
 }
 
@@ -147,6 +156,7 @@ export function saveDesktopPrefs(patch: Partial<DesktopPrefs>, storage?: PrefsSt
     motion: normalizeMotion(patch.motion ?? base.motion),
     verticalTabs:
       patch.verticalTabs === undefined ? normalizeVerticalTabs(base.verticalTabs) : patch.verticalTabs === true,
+    amoledArt: patch.amoledArt === undefined ? normalizeAmoledArt(base.amoledArt) : patch.amoledArt === true,
   };
   if (store) {
     try {
@@ -158,6 +168,7 @@ export function saveDesktopPrefs(patch: Partial<DesktopPrefs>, storage?: PrefsSt
       store.setItem(DESKTOP_PREFS_KEYS.glass, next.glass);
       store.setItem(DESKTOP_PREFS_KEYS.motion, next.motion);
       store.setItem(DESKTOP_PREFS_KEYS.verticalTabs, next.verticalTabs ? '1' : '0');
+      store.setItem(DESKTOP_PREFS_KEYS.amoledArt, next.amoledArt ? '1' : '0');
     } catch {
       /* приватный режим/квота: настройки живут до перезапуска */
     }
@@ -223,6 +234,7 @@ export function applyDesktopPrefs(
     el.setAttribute('data-glass', resolveGlass(prefs, env?.reducedTransparency ?? prefersReducedTransparency()));
     el.setAttribute('data-motion', resolveMotion(prefs, env?.reducedMotion ?? prefersReducedMotion()));
     el.setAttribute('data-tabs-layout', normalizeVerticalTabs(prefs.verticalTabs) ? 'vertical' : 'horizontal');
+    el.setAttribute('data-amoled-art', normalizeAmoledArt(prefs.amoledArt) ? 'on' : 'off');
   } catch {
     /* применение настроек — необязательный слой */
   }

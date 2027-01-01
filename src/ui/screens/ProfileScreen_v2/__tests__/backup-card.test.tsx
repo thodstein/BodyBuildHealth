@@ -35,6 +35,7 @@ const exportMock = vi.fn(
   }),
 );
 const importMock = vi.fn(async (_b?: unknown) => OK_IMPORT_RESULT);
+const describeControl = vi.hoisted(() => ({ throwError: null as Error | null }));
 const notifyCancel = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock('../../../../core/data-backup', async (importOriginal) => {
@@ -43,6 +44,10 @@ vi.mock('../../../../core/data-backup', async (importOriginal) => {
     ...actual,
     backupFile: () => exportMock(),
     importBackup: (b: unknown) => importMock(b),
+    describeBackup: (b: unknown) => {
+      if (describeControl.throwError) throw describeControl.throwError;
+      return actual.describeBackup(b as never);
+    },
   };
 });
 
@@ -130,6 +135,7 @@ describe('настройки: полная резервная копия', () =>
     unsubscribe = toastStore.subscribe((t) => toasts.push(t));
     importMock.mockReset();
     importMock.mockResolvedValue(OK_IMPORT_RESULT);
+    describeControl.throwError = null;
     notifyCancel.mockClear();
     exportMock.mockClear();
     vi.mocked(saveTextFileApk).mockClear();
@@ -320,6 +326,76 @@ describe('настройки: полная резервная копия', () =>
     expect(err?.message).toContain('не записано ключей: 1');
   });
 
+  it('частичный сбой видео подходов: ok:false без отката показывает «Восстановлено не полностью»', async () => {
+    importMock.mockResolvedValueOnce({
+      ...OK_IMPORT_RESULT,
+      ok: false,
+      rolledBack: false,
+      approachVideosWritten: 1,
+      approachVideosFailed: 2,
+      errors: ['не восстановлено видео подходов: 2'],
+    });
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    await pickFile(container, VALID_BACKUP);
+    await confirmRestore();
+    await waitFor(() =>
+      expect(toasts.some((t) => t.type === 'error' && /Восстановлено не полностью/i.test(t.message))).toBe(true),
+    );
+    const err = toasts.find((t) => t.type === 'error');
+    expect(err?.message).toContain('не восстановлено видео подходов: 2');
+    expect(err?.message).toContain('могли измениться частично');
+    expect(toasts.some((t) => t.type === 'success')).toBe(false);
+    expect(reloadMock).not.toHaveBeenCalled();
+  });
+
+  it('ошибка describeBackup показывает тост и не оставляет unhandled rejection / busy', async () => {
+    describeControl.throwError = new Error('битая сводка');
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    fireEvent.click(container.querySelector('[data-backup="import"]') as HTMLElement);
+    const input = createdInputs.find((i) => i.type === 'file') as HTMLInputElement;
+    const file = new File([VALID_BACKUP], 'backup.json', { type: 'application/json' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+    await waitFor(() =>
+      expect(toasts.some((t) => t.type === 'error' && /Ошибка восстановления: битая сводка/.test(t.message))).toBe(
+        true,
+      ),
+    );
+    expect(importMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // release() вызван в finally — кнопка импорта снова активна (busy снят).
+    await waitFor(() =>
+      expect((container.querySelector('[data-backup="import"]') as HTMLButtonElement).disabled).toBe(false),
+    );
+  });
+
+  it('битые формы полей копии не роняют describeBackup: диалог открывается с нулями', async () => {
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    const brokenShapes = JSON.stringify({
+      app: 'health-engine',
+      version: '3.0',
+      createdAt: '2026-11-05T00:00:00.000Z',
+      stores: {},
+      noteMedia: 5,
+      approachVideos: 'oops',
+      localStorage: {},
+    });
+    const dialog = await pickFile(container, brokenShapes);
+    const asked = dialog.textContent ?? '';
+    expect(asked).toContain('2026-11-05');
+    expect(asked).toContain('Вложений заметок (фото/голос) в файле нет');
+    expect(asked).toContain('Видео подходов в файле нет');
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(importMock).not.toHaveBeenCalled();
+  });
+
   it('откат импорта честно говорит, что данные остались прежними, и не перезагружает', async () => {
     importMock.mockResolvedValueOnce({
       ...OK_IMPORT_RESULT,
@@ -427,13 +503,20 @@ describe('настройки: полная резервная копия', () =>
       studioPhotosOmitted: true,
       reportPhotosOmitted: true,
       noteMediaOmitted: true,
+      approachVideosOmitted: true,
     };
-    expect(backupOmittedParts(all).ru).toEqual(['фото веса', 'фото студии', 'фото отчётов', 'вложения заметок']);
+    expect(backupOmittedParts(all).ru).toEqual([
+      'фото веса',
+      'фото студии',
+      'фото отчётов',
+      'вложения заметок',
+      'видео подходов',
+    ]);
     expect(backupOmittedSuffix(all, 'ru')).toBe(
-      ' Не вошли: фото веса; фото студии; фото отчётов; вложения заметок (лимит размера).',
+      ' Не вошли: фото веса; фото студии; фото отчётов; вложения заметок; видео подходов (лимит размера).',
     );
     expect(backupOmittedSuffix(all, 'en')).toBe(
-      ' Not included: weight photos; studio photos; report photos; note attachments (size limit).',
+      ' Not included: weight photos; studio photos; report photos; note attachments; approach videos (size limit).',
     );
     // будущий флаг *Omitted тоже не теряется
     expect(backupOmittedParts({ futureDataOmitted: true }).ru).toEqual(['прочие данные']);
@@ -457,6 +540,7 @@ describe('настройки: полная резервная копия', () =>
     expect(empty).toContain('Фотографий веса в файле нет');
     expect(empty).toContain('Фото студии восстановления в файле нет');
     expect(empty).toContain('Фото отчётов в файле нет');
+    expect(empty).toContain('Видео подходов в файле нет');
 
     const full = buildFullRestoreConfirmMessage({
       ...base,
@@ -465,9 +549,15 @@ describe('настройки: полная резервная копия', () =>
       studioPhotosOmitted: false,
       reportPhotos: 1,
       reportPhotosOmitted: false,
+      approachVideos: 2,
+      approachVideosOmitted: false,
     });
     expect(full).toContain('Фотографий веса в файле: 2');
     expect(full).toContain('Фото студии восстановления в файле: 3');
     expect(full).toContain('Фото отчётов в файле: 1');
+    expect(full).toContain('Видео подходов в файле: 2');
+
+    const partial = buildFullRestoreConfirmMessage({ ...base, approachVideosOmitted: true });
+    expect(partial).toContain('Видео подходов в файл вошли не все (лимит размера)');
   });
 });

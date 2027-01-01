@@ -1056,8 +1056,9 @@ try {
       settingsSheet.theme.count === 4 &&
       settingsSheet.theme.hasSystem &&
       settingsSheet.uiScale.exists &&
-      settingsSheet.uiScale.count === 4 &&
+      settingsSheet.uiScale.count === 5 &&
       settingsSheet.uiScale.labels.some((label) => label.includes('100%')) &&
+      settingsSheet.uiScale.labels.some((label) => label.includes('200%')) &&
       settingsSheet.language.exists &&
       settingsSheet.language.count === 2 &&
       settingsSheet.rows.uiScale &&
@@ -2243,6 +2244,8 @@ try {
         windowsHide: true,
       },
     );
+    // Запас на холодный старт Electron под нагрузкой (на свободной машине
+    // headless-выход ~5–8 с; 25 с иногда не хватало при параллельных прогонах).
     const timer = setTimeout(() => {
       try {
         child.kill();
@@ -2250,7 +2253,7 @@ try {
         /* ignore */
       }
       resolve({ code: null, timedOut: true });
-    }, 25000);
+    }, 45000);
     child.on('exit', (code) => {
       clearTimeout(timer);
       resolve({ code, timedOut: false });

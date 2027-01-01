@@ -1,9 +1,9 @@
 /**
  * desktop-quick-capture-apply.test.ts — запись разобранного Quick Capture в
  * те же ключи/структуры, что читают экраны (вес, АД, сон, вода, еда, заметки,
- * напоминания), undo и честные ошибки (unsupported/storage/invalid).
+ * напоминания, журнал тренировок), undo и честные ошибки (storage/invalid).
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseQuickCapture } from '../desktop-quick-capture';
 import {
   QUICK_CAPTURE_STORAGE_KEYS,
@@ -14,6 +14,17 @@ import { localIsoDate } from '../local-date';
 import { getBpEntries } from '../bp-hr-data';
 import { getWeightLog } from '../../engines/profile-store';
 import { readCoachNotes } from '../../engines/coach/coach-notes.engine';
+import {
+  addExerciseToSession,
+  getISOWeekNumber,
+  getWorkoutStats,
+  loadActiveSession,
+  loadSessions,
+  logSet,
+  saveSessions,
+  startSession,
+} from '../../engines/workout-logger.engine';
+import { loadDesktopHomeData } from '../desktop-home-data';
 import { getDayV2 } from '../../ui/screens/NutritionScreen_parts/diary-storage-v2';
 
 const NOW = new Date(2027, 0, 15, 9, 30, 0).getTime();
@@ -66,14 +77,157 @@ describe('desktop-quick-capture-apply: shared contract', () => {
     });
     expect(storage.dump()).toEqual({});
   });
+});
 
-  it('2. тренировка без выдуманных подходов → unsupported, хранилища не меняются', () => {
-    const storage = memoryStorage();
-    const parsed = parseQuickCapture('тренировка: жим лёжа 5x5');
+describe('desktop-quick-capture-apply: тренировка', () => {
+  afterEach(() => {
+    localStorage.removeItem(QUICK_CAPTURE_STORAGE_KEYS.workout);
+    localStorage.removeItem('he_workout_active_v1');
+    localStorage.removeItem('he_workout_log_trimmed');
+  });
+
+  it('2. создаёт сессию в he_workout_log_v2: focus = текст, дата = сегодня, 0 упражнений/подходов', () => {
+    const result = apply('тренировка: жим лёжа 5x5', localStorage);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.kind).toBe('workout');
+    expect(result.summaryRu).toContain('Тренировка: жим лёжа 5x5');
+    expect(result.summaryEn).toContain('Workout: жим лёжа 5x5');
+
+    const raw = JSON.parse(localStorage.getItem(QUICK_CAPTURE_STORAGE_KEYS.workout) || 'null');
+    expect(Array.isArray(raw)).toBe(true);
+    expect(raw).toHaveLength(1);
+
+    const sessions = loadSessions();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({
+      focus: 'жим лёжа 5x5',
+      date: TODAY,
+      startTime: '09:30',
+      exercises: [],
+      totalVolume: 0,
+      totalSets: 0,
+      totalReps: 0,
+      avgIntensity: 0,
+      prCount: 0,
+      durationMin: 0,
+      weekNumber: getISOWeekNumber(TODAY),
+    });
+    expect(sessions[0].sessionId).toMatch(/^sess_/);
+    expect(loadActiveSession()).toBeNull();
+    expect(localStorage.getItem('he_workout_active_v1')).toBeNull();
+
+    const stats = getWorkoutStats();
+    expect(stats).toMatchObject({
+      totalSessions: 1,
+      totalVolume: 0,
+      totalSets: 0,
+      totalReps: 0,
+      prCount: 0,
+      bestLifts: {},
+      exerciseFrequency: {},
+    });
+    const home = loadDesktopHomeData(new Date(NOW));
+    expect(home.workout).toEqual({
+      weekSessions: 1,
+      weekVolumeKg: 0,
+      trainedToday: true,
+      lastSession: { date: TODAY, focus: 'жим лёжа 5x5', totalVolume: 0, durationMin: 0 },
+    });
+  });
+
+  it('2b. не теряет прежние сессии и объём/1RM; undo возвращает прежний список', () => {
+    let old = startSession('Силовая', 1);
+    old = addExerciseToSession(old, { id: 'bench', name: 'Жим лёжа', pattern: 'push', muscleGroup: 'chest' });
+    old = logSet(old, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
+    old = { ...old, sessionId: 'sess_old', date: '2027-01-14', startTime: '18:00', endTime: '19:00', durationMin: 60 };
+    saveSessions([old]);
+    const beforeSessions = loadSessions();
+    const beforeStats = getWorkoutStats();
+    const activeRaw = JSON.stringify({ ...old, sessionId: 'sess_live' });
+    localStorage.setItem('he_workout_active_v1', activeRaw);
+
+    const result = apply('тренировка: кардио 30 мин', localStorage);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected ok');
+
+    const after = loadSessions();
+    expect(after).toHaveLength(2);
+    expect(after.some((session) => session.sessionId === 'sess_old')).toBe(true);
+    const added = after.find((session) => session.sessionId !== 'sess_old');
+    expect(added).toMatchObject({ focus: 'кардио 30 мин', date: TODAY, exercises: [], totalVolume: 0 });
+    expect(after[0].sessionId).toBe(added?.sessionId);
+
+    const afterStats = getWorkoutStats();
+    expect(afterStats.totalSessions).toBe(beforeStats.totalSessions + 1);
+    expect(afterStats.totalVolume).toBe(beforeStats.totalVolume);
+    expect(afterStats.totalSets).toBe(beforeStats.totalSets);
+    expect(afterStats.totalReps).toBe(beforeStats.totalReps);
+    expect(afterStats.bestLifts).toEqual(beforeStats.bestLifts);
+    expect(afterStats.prCount).toBe(beforeStats.prCount);
+
+    // Живая (незавершённая) тренировка пользователя не тронута.
+    expect(localStorage.getItem('he_workout_active_v1')).toBe(activeRaw);
+    expect(loadActiveSession()?.sessionId).toBe('sess_live');
+
+    result.undo();
+    expect(loadSessions()).toEqual(beforeSessions);
+    expect(localStorage.getItem('he_workout_active_v1')).toBe(activeRaw);
+  });
+
+  it('2c. undo без прежних сессий оставляет журнал пустым', () => {
+    const result = apply('тренировка: растяжка', localStorage);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected ok');
+    expect(loadSessions()).toHaveLength(1);
+    result.undo();
+    expect(loadSessions()).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(QUICK_CAPTURE_STORAGE_KEYS.workout) || '[]')).toEqual([]);
+    expect(localStorage.getItem('he_workout_active_v1')).toBeNull();
+  });
+
+  it('2d. пустой текст → invalid и журнал не создаётся; длинный текст обрезается до 500', () => {
+    const empty = applyQuickCapture(
+      { ok: true, kind: 'workout', raw: 'тренировка:', payload: { kind: 'workout', text: '   ' } },
+      { now: NOW, storage: localStorage },
+    );
+    expect(empty).toEqual({ ok: false, error: 'invalid' });
+    expect(localStorage.getItem(QUICK_CAPTURE_STORAGE_KEYS.workout)).toBeNull();
+
+    const parsed = parseQuickCapture(`тренировка: ${'А'.repeat(650)}`);
     expect(parsed.ok).toBe(true);
-    const result = applyQuickCapture(parsed, { now: NOW, storage });
-    expect(result).toEqual({ ok: false, error: 'unsupported' });
-    expect(storage.dump()).toEqual({});
+    if (!parsed.ok) throw new Error('expected parse ok');
+    const result = applyQuickCapture(parsed, { now: NOW, storage: localStorage });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected ok');
+    expect(loadSessions()[0].focus).toHaveLength(500);
+    expect(result.summaryRu).toContain('…');
+  });
+
+  it('2e. две записи в один timestamp получают разные sessionId', () => {
+    const first = apply('тренировка: первая', localStorage);
+    const second = apply('тренировка: вторая', localStorage);
+    expect(first.ok && second.ok).toBe(true);
+    const ids = loadSessions().map((session) => session.sessionId);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(ids).toEqual([`sess_${NOW}_2`, `sess_${NOW}`]);
+  });
+
+  it('2f. отказ записи журнала (quota) → storage, прежние сессии целы', () => {
+    const previous = { ...startSession('Старая', 1), sessionId: 'sess_keep', date: '2027-01-14', startTime: '18:00' };
+    saveSessions([previous]);
+    const before = loadSessions();
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      expect(apply('тренировка: не запишется', localStorage)).toEqual({ ok: false, error: 'storage' });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(loadSessions()).toEqual(before);
+    expect(localStorage.getItem('he_workout_active_v1')).toBeNull();
   });
 });
 

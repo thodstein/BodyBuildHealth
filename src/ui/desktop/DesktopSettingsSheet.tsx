@@ -218,10 +218,26 @@ const AppearanceSection: React.FC<{ locale: Locale; onOpenShortcuts?: () => void
           { value: 'vertical', label: pick(locale, 'Слева', 'Left') },
         ]}
       />
+      <SegRow<'off' | 'on'>
+        name="amoledArt"
+        label={pick(locale, 'Тонкий арт в AMOLED', 'Thin art in AMOLED')}
+        hint={pick(
+          locale,
+          'Тонкие линии фонового арта на чистом чёрном; по умолчанию выкл — экономия OLED',
+          'Thin background line art on pure black; off by default to save OLED power',
+        )}
+        groupLabel={pick(locale, 'Тонкий арт в AMOLED', 'Thin art in AMOLED')}
+        value={prefs.amoledArt ? 'on' : 'off'}
+        onChange={(value) => setDesktopPrefs({ amoledArt: value === 'on' })}
+        options={[
+          { value: 'off', label: pick(locale, 'Выкл', 'Off') },
+          { value: 'on', label: pick(locale, 'Вкл', 'On') },
+        ]}
+      />
       <SegRow<DesktopUiScale>
         name="uiScale"
         label={pick(locale, 'Масштаб интерфейса', 'Interface scale')}
-        hint={pick(locale, 'Масштаб окна: 100, 110, 125 или 150%', 'Window zoom: 100, 110, 125 or 150%')}
+        hint={pick(locale, 'Масштаб окна: 100, 110, 125, 150 или 200%', 'Window zoom: 100, 110, 125, 150 or 200%')}
         groupLabel={pick(locale, 'Масштаб интерфейса', 'Interface scale')}
         value={prefs.uiScale}
         onChange={(scale) => setDesktopUiScale(scale)}
@@ -230,6 +246,7 @@ const AppearanceSection: React.FC<{ locale: Locale; onOpenShortcuts?: () => void
           { value: 110, label: '110%' },
           { value: 125, label: '125%' },
           { value: 150, label: '150%' },
+          { value: 200, label: '200%' },
         ]}
       />
       <SegRow<Locale>

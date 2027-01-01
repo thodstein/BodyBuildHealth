@@ -26,6 +26,30 @@ module.exports = {
   },
   files: [
     'dist/**/*',
+    // W5-57: медиапак без потерь для desktop. Electron — это Chromium, он всегда
+    // понимает WebP, поэтому PNG/JPG-фолбэки `<picture>` (HeroImg) в установщике
+    // не нужны: остаются только .webp-версии. Ещё исключаем неиспользуемые в
+    // коде арты (не ссылаются ни src/, ни ленивые чанки). Web/APK-сборка не
+    // затрагивается — это только список файлов electron-builder.
+    '!dist/articles-hero.png',
+    '!dist/bg-profile.png',
+    '!dist/hero-main.png',
+    '!dist/training-hero.jpg',
+    '!dist/nutrition-hero.jpg',
+    '!dist/lab-hero.png',
+    '!dist/pharma-hero.png',
+    '!dist/profile-hero.png',
+    '!dist/risk-hero.png',
+    '!dist/bg-profile.jpg',
+    '!dist/calc-hero.jpg',
+    '!dist/calc-hero.png',
+    '!dist/fertility-hero.jpg',
+    '!dist/fertility-hero.png',
+    '!dist/main-hero.png',
+    '!dist/main-hero.webp',
+    '!dist/hulk-hero.jpg',
+    '!dist/hero-image.jpg',
+    '!dist/support-hero.png',
     'desktop/main.cjs',
     'desktop/preload.cjs',
     'desktop/schedule.cjs',

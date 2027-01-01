@@ -12,9 +12,14 @@
  *   node scripts/diagnose-windows.mjs [--json] [--user-data <dir>] [--exe <path>]
  *                                     [--no-tasks] [--no-registry]
  *
+ * Читает и локальный JSONL-журнал диагностики Windows-версии
+ * (userData/diagnostics/app-YYYYMMDD*.jsonl; формат и ротация —
+ * desktop/diagnostics-log.cjs, каталог — desktop/main.cjs).
+ *
  * Экспорт (для тестов и повторного использования):
  *   collectWindowsDiagnostics(options) -> report
  *   formatWindowsDiagnostics(report, { json }) -> string
+ *   readDiagnostics(userDataDir, nowMs?, options?) -> diagnostics
  *   parseCliArgs(argv) -> options (бросает Error с code='BAD_ARGS')
  *   runCli(argv, io) -> { exitCode, report? }
  */
@@ -38,9 +43,19 @@ export const REMINDER_LOG_FILE = 'reminder-tasks-log.json';
 export const DESKTOP_SETTINGS_FILE = 'desktop-settings.json';
 export const SPEECH_TMP_DIR_NAME = 'speech-tmp';
 export const UPDATES_DIR_NAME = 'updates';
+// Каталог JSONL-журнала диагностики: desktop/main.cjs (diagnosticsDir) и
+// desktop/diagnostics-log.cjs (`<dir>/app-YYYYMMDD.jsonl`, ротации
+// `app-YYYYMMDD.N.jsonl`, N=1 — самая свежая).
+export const DIAGNOSTICS_DIR_NAME = 'diagnostics';
 
 export const UPDATE_HISTORY_LIMIT = 10;
 export const REMINDER_LOG_LIMIT = 5;
+export const DIAGNOSTICS_TAIL_DEFAULT = 20;
+export const DIAGNOSTICS_TAIL_MAX = 200;
+// Активный файл журнала ротируется при ~2 МБ (MAX_LOG_BYTES в
+// desktop/diagnostics-log.cjs), поэтому для обычных файлов читается весь
+// последний файл; файлы больше лимита — только хвост (защита от гигантских).
+export const MAX_DIAGNOSTICS_READ_BYTES = 2 * 1024 * 1024;
 // Те же лимиты, что в desktop/updater.cjs (MAX_INSTALLER_BYTES) и в постановке 4.1.
 export const MAX_UPDATES_BYTES = 1536 * 1024 * 1024; // 1.5 ГиБ
 export const LOW_DISK_BYTES = 2 * 1024 * 1024 * 1024; // 2 ГиБ
@@ -51,6 +66,20 @@ export const TASKS_TIMEOUT_MS = 10000;
 export const REG_TIMEOUT_MS = 5000;
 
 const MAX_JSON_FILE_BYTES = 2 * 1024 * 1024;
+// Формат записей desktop/diagnostics-log.cjs: { ts, event, data } (ts — ISO).
+// Читатель также терпит расширенный вариант { ts|timestamp, level, event,
+// message, data|meta }: неизвестные поля игнорируются, вложенные объекты в
+// message не попадают.
+const DIAGNOSTICS_FILE_PATTERN = /^app-.*\.jsonl$/;
+const DIAGNOSTICS_ROTATED_NAME_PATTERN = /^app-(\d{8})(?:\.(\d+))?\.jsonl$/;
+const DIAGNOSTICS_EVENT_MAX = 80;
+const DIAGNOSTICS_MESSAGE_MAX = 300;
+const DIAGNOSTICS_DATA_VALUE_MAX = 120;
+const DIAGNOSTICS_DATA_KEYS_MAX = 8;
+const DIAGNOSTICS_LEVELS = new Set(['error', 'warn', 'info', 'debug']);
+// Те же ключи, что редактирует desktop/diagnostics-log.cjs при записи.
+const DIAGNOSTICS_SENSITIVE_KEY_PATTERN = /token|password|secret|pin|cookie|authorization/i;
+const DIAGNOSTICS_REDACTED = '[redacted]';
 const SIGNATURE_STATUSES = new Set(['valid', 'unsigned', 'unknown', 'invalid']);
 const POWERSHELL_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command'];
 const VERSION_SCRIPT =
@@ -492,6 +521,304 @@ function readDesktopSettings(userDataDir) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Журнал локальной диагностики (userData/diagnostics/*.jsonl)          */
+/* ------------------------------------------------------------------ */
+
+function normalizeDiagnosticsTail(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DIAGNOSTICS_TAIL_DEFAULT;
+  const intValue = Math.floor(value);
+  if (intValue < 1) return 1;
+  if (intValue > DIAGNOSTICS_TAIL_MAX) return DIAGNOSTICS_TAIL_MAX;
+  return intValue;
+}
+
+function parseDiagnosticsFileName(name) {
+  const match = DIAGNOSTICS_ROTATED_NAME_PATTERN.exec(name);
+  if (!match) return null;
+  return { date: match[1], index: match[2] ? Number(match[2]) : 0 };
+}
+
+/**
+ * Хронологический порядок файлов (старые → новые), как в
+ * desktop/diagnostics-log.cjs: по дате, внутри даты ротации .max → .1,
+ * активный файл `app-YYYYMMDD.jsonl` последний.
+ */
+function sortDiagnosticsFilesChronologically(names) {
+  return names.slice().sort((left, right) => {
+    const leftParsed = parseDiagnosticsFileName(left);
+    const rightParsed = parseDiagnosticsFileName(right);
+    if (leftParsed && rightParsed) {
+      if (leftParsed.date !== rightParsed.date) return leftParsed.date < rightParsed.date ? -1 : 1;
+      return rightParsed.index - leftParsed.index;
+    }
+    if (leftParsed) return -1;
+    if (rightParsed) return 1;
+    if (left < right) return -1;
+    return left > right ? 1 : 0;
+  });
+}
+
+function normalizeDiagnosticsLevel(value) {
+  const token = typeof value === 'string' ? cleanToken(value, 16).toLowerCase() : '';
+  if (!token) return '';
+  if (token === 'warning') return 'warn';
+  if (token === 'err' || token === 'fatal' || token === 'critical') return 'error';
+  return DIAGNOSTICS_LEVELS.has(token) ? token : '';
+}
+
+/**
+ * Уровень для реальных событий desktop/main.cjs, где в записи нет поля level
+ * (пишется только `{ ts, event, data }`).
+ */
+function deriveDiagnosticsLevel(eventName) {
+  if (/error|fail|gone|crash|exception|fatal/i.test(eventName)) return 'error';
+  if (/warn|unresponsive|timeout|retry|slow/i.test(eventName)) return 'warn';
+  return 'info';
+}
+
+function nestedObjectField(object, key) {
+  return object && typeof object === 'object' && !Array.isArray(object) ? object[key] : undefined;
+}
+
+function resolveDiagnosticsTimestamp(raw) {
+  const candidates = [raw.ts, raw.timestamp, raw.at];
+  for (const value of candidates) {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return Math.trunc(value);
+    if (typeof value === 'string' && value.trim()) {
+      const text = value.trim();
+      if (/^\d{10,16}$/.test(text)) {
+        const numeric = Number(text);
+        if (Number.isFinite(numeric) && numeric >= 0) return Math.trunc(numeric);
+      }
+      const parsed = Date.parse(text);
+      if (Number.isFinite(parsed) && parsed >= 0) return Math.trunc(parsed);
+    }
+  }
+  return 0;
+}
+
+function formatDiagnosticsDataValue(value, maxLen) {
+  if (typeof value === 'string') return cleanText(value, maxLen);
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  return '';
+}
+
+/** Скалярные поля data/meta в строку `key=value`; вложенные объекты/массивы — мимо. */
+function formatDiagnosticsMessageFromData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return '';
+  const parts = [];
+  for (const key of Object.keys(data)) {
+    if (parts.length >= DIAGNOSTICS_DATA_KEYS_MAX) break;
+    const cleanKey = cleanToken(key, 32);
+    if (!cleanKey) continue;
+    const value = data[key];
+    if (value === null || typeof value === 'object' || typeof value === 'function' || typeof value === 'undefined') {
+      continue;
+    }
+    const rendered = DIAGNOSTICS_SENSITIVE_KEY_PATTERN.test(cleanKey)
+      ? DIAGNOSTICS_REDACTED
+      : formatDiagnosticsDataValue(value, DIAGNOSTICS_DATA_VALUE_MAX);
+    if (!rendered) continue;
+    parts.push(`${cleanKey}=${rendered}`);
+  }
+  return parts.join(', ').slice(0, DIAGNOSTICS_MESSAGE_MAX);
+}
+
+function resolveDiagnosticsMessage(raw) {
+  if (typeof raw.message === 'string') {
+    const text = cleanText(raw.message, DIAGNOSTICS_MESSAGE_MAX);
+    if (text) return text;
+  } else if ((typeof raw.message === 'number' && Number.isFinite(raw.message)) || typeof raw.message === 'boolean') {
+    return String(raw.message);
+  }
+  const fromData = formatDiagnosticsMessageFromData(raw.data);
+  if (fromData) return fromData;
+  return formatDiagnosticsMessageFromData(raw.meta);
+}
+
+function resolveDiagnosticsLevel(raw, eventName) {
+  const explicit =
+    normalizeDiagnosticsLevel(raw.level) ||
+    normalizeDiagnosticsLevel(raw.severity) ||
+    normalizeDiagnosticsLevel(nestedObjectField(raw.data, 'level')) ||
+    normalizeDiagnosticsLevel(nestedObjectField(raw.data, 'severity')) ||
+    normalizeDiagnosticsLevel(nestedObjectField(raw.meta, 'level')) ||
+    normalizeDiagnosticsLevel(nestedObjectField(raw.meta, 'severity'));
+  return explicit || deriveDiagnosticsLevel(eventName);
+}
+
+function sanitizeDiagnosticsEvent(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const rawEvent = typeof raw.event === 'string' ? raw.event : typeof raw.event === 'number' ? String(raw.event) : '';
+  const event = cleanToken(rawEvent, DIAGNOSTICS_EVENT_MAX);
+  if (!event) return null;
+  return {
+    at: resolveDiagnosticsTimestamp(raw),
+    level: resolveDiagnosticsLevel(raw, event),
+    event,
+    message: resolveDiagnosticsMessage(raw),
+  };
+}
+
+/**
+ * Читает последний файл журнала: целиком, если он не больше maxBytes, иначе
+ * только хвост в maxBytes байт. У хвоста отбрасывается первая (обрезанная)
+ * строка, чтобы она не считалась битой.
+ */
+function readFileTailText(filePath, size, maxBytes) {
+  if (size <= maxBytes) {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const text = typeof raw === 'string' ? raw.replace(/^\uFEFF/, '') : '';
+    return { text, truncated: false };
+  }
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const tailStart = Math.max(0, size - maxBytes);
+    const readStart = tailStart > 0 ? tailStart - 1 : 0;
+    const readLength = size - readStart;
+    const buffer = Buffer.alloc(readLength);
+    let offset = 0;
+    while (offset < readLength) {
+      const bytesRead = fs.readSync(fd, buffer, offset, readLength - offset, readStart + offset);
+      if (bytesRead <= 0) break;
+      offset += bytesRead;
+    }
+    let bytes = buffer.subarray(0, offset);
+    let chopFirstLine = false;
+    if (tailStart > 0 && bytes.length > 0) {
+      chopFirstLine = bytes[0] !== 0x0a;
+      bytes = bytes.subarray(1);
+    }
+    let text = bytes.toString('utf8');
+    if (chopFirstLine) {
+      const newlineIndex = text.indexOf('\n');
+      text = newlineIndex === -1 ? '' : text.slice(newlineIndex + 1);
+    }
+    return { text, truncated: true };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function readDiagnosticsDir(dir, nowMs, tailLimit) {
+  const result = {
+    dir,
+    exists: false,
+    error: null,
+    fileCount: 0,
+    totalBytes: 0,
+    lastFile: '',
+    lastFileSize: 0,
+    lastFileMtime: null,
+    lastFileAgeDays: null,
+    lines: 0,
+    parseErrors: 0,
+    events: [],
+    truncated: false,
+  };
+  if (!dir) return result;
+  let dirStat;
+  try {
+    dirStat = fs.statSync(dir);
+  } catch (error) {
+    if (!(error && error.code === 'ENOENT')) result.error = errorMessage(error, 200);
+    return result;
+  }
+  if (!dirStat.isDirectory()) {
+    result.exists = true;
+    result.error = 'не каталог';
+    return result;
+  }
+  result.exists = true;
+  let names;
+  try {
+    const entries = fs.readdirSync(dir);
+    names = Array.isArray(entries)
+      ? entries.filter((name) => typeof name === 'string' && DIAGNOSTICS_FILE_PATTERN.test(name))
+      : [];
+  } catch (error) {
+    result.error = errorMessage(error, 200);
+    return result;
+  }
+  const fileStats = new Map();
+  for (const name of names) {
+    try {
+      const stat = fs.statSync(path.join(dir, name));
+      if (!stat.isFile()) continue;
+      fileStats.set(name, { size: stat.size, mtimeMs: stat.mtimeMs });
+      result.fileCount += 1;
+      result.totalBytes += stat.size;
+    } catch {
+      /* файл мог исчезнуть между readdir и stat — пропускаем */
+    }
+  }
+  const sorted = sortDiagnosticsFilesChronologically([...fileStats.keys()]);
+  if (sorted.length === 0) return result;
+  const parsedNames = sorted.filter((name) => parseDiagnosticsFileName(name) !== null);
+  const lastFile = parsedNames.length > 0 ? parsedNames[parsedNames.length - 1] : sorted[sorted.length - 1];
+  const lastStat = fileStats.get(lastFile);
+  result.lastFile = lastFile;
+  result.lastFileSize = lastStat ? lastStat.size : 0;
+  result.lastFileMtime = lastStat ? Math.trunc(lastStat.mtimeMs) : null;
+  if (lastStat && typeof nowMs === 'number' && Number.isFinite(nowMs)) {
+    result.lastFileAgeDays = Math.max(0, Math.round(((nowMs - lastStat.mtimeMs) / 86400000) * 10) / 10);
+  }
+  if (result.lastFileSize === 0) return result;
+  let tail;
+  try {
+    tail = readFileTailText(path.join(dir, lastFile), result.lastFileSize, MAX_DIAGNOSTICS_READ_BYTES);
+  } catch (error) {
+    result.error = errorMessage(error, 200);
+    return result;
+  }
+  result.truncated = tail.truncated;
+  for (const rawLine of tail.text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    result.lines += 1;
+    let parsedValue;
+    try {
+      parsedValue = JSON.parse(line);
+    } catch {
+      result.parseErrors += 1;
+      continue;
+    }
+    const event = sanitizeDiagnosticsEvent(parsedValue);
+    if (!event) {
+      result.parseErrors += 1;
+      continue;
+    }
+    result.events.push(event);
+    if (result.events.length > tailLimit) result.events.shift();
+  }
+  return result;
+}
+
+/**
+ * Читает локальный JSONL-журнал диагностики из `<userDataDir>/diagnostics`
+ * (или из явного `options.dir`). Только чтение; ошибки ФС возвращаются в
+ * поле `error`, отсутствие каталога/файлов — `exists:false` без исключений.
+ * Хвост: последние `options.tail` (1..200, по умолчанию 20) валидных событий
+ * последнего файла (по имени/дате, активный `app-YYYYMMDD.jsonl` — последний).
+ *
+ * @param {string} userDataDir каталог данных приложения
+ * @param {number|Date} [nowMs] момент расчёта (для lastFileAgeDays)
+ * @param {{ dir?: string, tail?: number }} [options]
+ * @returns {object} diagnostics-часть отчёта
+ */
+export function readDiagnostics(userDataDir, nowMs = Date.now(), options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const resolvedNow =
+    nowMs instanceof Date ? nowMs.getTime() : typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  const tailLimit = normalizeDiagnosticsTail(opts.tail);
+  const base = typeof userDataDir === 'string' && userDataDir.trim() ? userDataDir : '';
+  const override = typeof opts.dir === 'string' && opts.dir.trim() ? opts.dir : '';
+  const dir = override || (base ? path.join(base, DIAGNOSTICS_DIR_NAME) : '');
+  return readDiagnosticsDir(dir, resolvedNow, tailLimit);
+}
+
+/* ------------------------------------------------------------------ */
 /* Установленное приложение, протокол, Планировщик                      */
 /* ------------------------------------------------------------------ */
 
@@ -715,6 +1042,7 @@ function buildWarnings(parts) {
     rollbackHold,
     speechTmp,
     desktopSettings,
+    diagnostics,
     disk,
   } = parts;
   const warnings = [];
@@ -777,6 +1105,24 @@ function buildWarnings(parts) {
     );
   }
 
+  if (diagnostics && diagnostics.error) {
+    warnings.push(`Журнал диагностики недоступен: ${diagnostics.error}.`);
+  }
+  if (diagnostics && Array.isArray(diagnostics.events)) {
+    const errorEvents = diagnostics.events.filter((event) => event.level === 'error');
+    if (errorEvents.length > 0) {
+      const lastError = errorEvents[errorEvents.length - 1];
+      const atText = formatDateText(lastError.at);
+      warnings.push(
+        `В журнале диагностики есть ошибки: ${errorEvents.length} из ${diagnostics.events.length} последних событий; последняя: ${lastError.event || '—'} (${atText}).`,
+      );
+    }
+  }
+  if (diagnostics && diagnostics.parseErrors > 0) {
+    const fileLabel = diagnostics.lastFile ? ` (${diagnostics.lastFile})` : '';
+    warnings.push(`В журнале диагностики повреждённые строки: ${diagnostics.parseErrors}${fileLabel}.`);
+  }
+
   for (const entry of updates.entries) {
     if (entry.kind === 'exe' && entry.ageDays > OLD_ROLLBACK_AGE_DAYS) {
       warnings.push(
@@ -807,6 +1153,8 @@ function buildWarnings(parts) {
  * @param {object} [options]
  * @param {string} [options.userDataDir] каталог userData (по умолчанию %APPDATA%\Health Engine)
  * @param {string} [options.updatesDir] каталог установщиков (по умолчанию <userData>/updates)
+ * @param {string} [options.diagnosticsDir] каталог журнала диагностики (по умолчанию <userData>/diagnostics)
+ * @param {number} [options.diagnosticsTail] сколько последних событий журнала показать (1..200, по умолчанию 20)
  * @param {string} [options.installedExePath] путь к Health Engine.exe
  * @param {string} [options.installedVersion] версия без опроса PowerShell
  * @param {string} [options.platform] 'win32' по умолчанию (process.platform)
@@ -845,6 +1193,9 @@ export function collectWindowsDiagnostics(options = {}) {
     typeof opts.updatesDir === 'string' && opts.updatesDir.trim()
       ? opts.updatesDir
       : path.join(userDataDir, UPDATES_DIR_NAME);
+  const diagnosticsDir =
+    typeof opts.diagnosticsDir === 'string' && opts.diagnosticsDir.trim() ? opts.diagnosticsDir : '';
+  const diagnosticsTail = normalizeDiagnosticsTail(opts.diagnosticsTail);
 
   const userData = readUserDataInfo(userDataDir);
   const installed = readInstalled(subOptions, env, isWindows, execImpl);
@@ -856,6 +1207,10 @@ export function collectWindowsDiagnostics(options = {}) {
   const rollbackHold = readRollbackHold(userDataDir);
   const speechTmp = readSpeechTmp(userDataDir);
   const desktopSettings = readDesktopSettings(userDataDir);
+  const diagnostics = readDiagnostics(userDataDir, nowMs, {
+    ...(diagnosticsDir ? { dir: diagnosticsDir } : {}),
+    tail: diagnosticsTail,
+  });
   const protocol = readProtocol(subOptions, isWindows, execImpl);
   const scheduledTasks = readScheduledTasks(subOptions, isWindows, execImpl);
   const disk = readDiskSpace(userDataDir, statfsImpl);
@@ -878,6 +1233,7 @@ export function collectWindowsDiagnostics(options = {}) {
     rollbackHold,
     speechTmp,
     desktopSettings,
+    diagnostics,
     disk,
   });
 
@@ -896,6 +1252,7 @@ export function collectWindowsDiagnostics(options = {}) {
     rollbackHold,
     speechTmp,
     desktopSettings,
+    diagnostics,
     protocol,
     scheduledTasks,
     disk,
@@ -947,7 +1304,7 @@ function versionSourceLabel(source) {
 
 /**
  * Форматирует отчёт: текст с секциями (Приложение, Обновления, Напоминания,
- * Протокол, Планировщик, Хранилище, Предупреждения) или JSON-строку.
+ * Диагностика, Протокол, Планировщик, Хранилище, Предупреждения) или JSON-строку.
  */
 export function formatWindowsDiagnostics(report, options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
@@ -1040,6 +1397,31 @@ export function formatWindowsDiagnostics(report, options = {}) {
     lines.push(
       `  - ${formatDateText(ev.at)} | ${ev.ok ? 'ok' : 'ошибка'} | ожидается ${ev.expected}, зарегистрировано ${ev.registered}, отсутствует ${ev.missing}${ev.error ? ` | ${ev.error}` : ''}`,
     );
+  }
+  lines.push('');
+
+  lines.push('== Диагностика ==');
+  const dg = r.diagnostics || {};
+  const dgEvents = Array.isArray(dg.events) ? dg.events : [];
+  lines.push(`Путь: ${dg.dir || '—'}`);
+  if (dg.error) lines.push(`Ошибка чтения: ${dg.error}`);
+  if (!dg.exists || !dg.lastFile) {
+    lines.push(`Состояние: журнал не найден${dg.exists ? ' (каталог пуст)' : ''}.`);
+  } else {
+    const dgFileCount = typeof dg.fileCount === 'number' ? dg.fileCount : 0;
+    const dgParseErrors = typeof dg.parseErrors === 'number' ? dg.parseErrors : 0;
+    const dgLines = typeof dg.lines === 'number' ? dg.lines : 0;
+    lines.push(
+      `Файлов: ${dgFileCount} (${formatBytes(dg.totalBytes)}), последний: ${dg.lastFile} (${formatBytes(dg.lastFileSize)})`,
+    );
+    lines.push(
+      `Строк: ${dgLines}, событий в хвосте: ${dgEvents.length}${dg.truncated ? ', файл прочитан не полностью (хвост)' : ''}${dgParseErrors > 0 ? `, ошибок разбора: ${dgParseErrors}` : ''}`,
+    );
+    for (const ev of dgEvents) {
+      lines.push(
+        `  - ${formatDateText(ev.at)} | ${ev.level || '—'} | ${ev.event || '—'}${ev.message ? ` | ${ev.message}` : ''}`,
+      );
+    }
   }
   lines.push('');
 

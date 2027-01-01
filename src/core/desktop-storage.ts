@@ -14,7 +14,8 @@
  *    константы стора), а удаление — через его публичный `deleteSetVideoBlob`.
  *    Подписи берутся из ссылок `he_pl_set_video` (`idb:set-video/<id>`);
  *    устаревшие ссылки удалённых роликов подчищаются;
- *  • buildBackupVideoNotice — предупреждение, что видео не входят в бэкап.
+ *  • buildBackupVideoNotice — текст про видео в полной резервной копии: ролики
+ *    входят в неё (JSON, в пределах лимита), при превышении — часть не войдёт.
  *
  * Все функции безопасны к ошибкам хранилища: при сбое/отсутствии API
  * возвращают нули/пустой список и никогда не бросают наружу.
@@ -414,15 +415,32 @@ export async function pruneApproachVideos(keepDays: number, now?: number): Promi
   }
 }
 
+/** Опции текста о видео в резервной копии. */
+export interface BackupVideoNoticeOptions {
+  /** Часть видео не влезла в лимит размера копии (`approachVideosOmitted`). */
+  omitted?: boolean;
+}
+
 /**
- * Текст предупреждения для баннера: видео подходов не входят в бэкап
- * (в копию попадают только ссылки). Для `videoCount <= 0` — пустая строка.
+ * Текст для баннера про видео подходов и полную резервную копию: ролики
+ * ВХОДЯТ в копию (JSON, base64) в пределах лимита объёма; очень большие
+ * архивы могут не уместиться. При `opts.omitted === true` честно говорит, что
+ * часть видео в лимит не войдёт/не вошла. Для `videoCount <= 0` — пустая строка.
  */
-export function buildBackupVideoNotice(videoCount: number, locale: StorageLocale): string {
+export function buildBackupVideoNotice(
+  videoCount: number,
+  locale: StorageLocale,
+  opts?: BackupVideoNoticeOptions,
+): string {
   const count = Number.isFinite(videoCount) && videoCount > 0 ? Math.floor(videoCount) : 0;
   if (count <= 0) return '';
+  const omitted = opts?.omitted === true;
   if (locale === 'en') {
-    return `Approach videos (${count}) are not included in backups — links only; export the video archive separately.`;
+    return omitted
+      ? `Approach videos (${count}) go into the full backup (JSON), but some will not fit the size limit and will be skipped.`
+      : `Approach videos (${count}) go into the full backup (JSON); very large archives may not fit the size limit.`;
   }
-  return `Видео подходов (${count}) не входят в бэкап — только ссылки; экспортируйте видео-архив отдельно.`;
+  return omitted
+    ? `Видео подходов (${count}) входят в полную резервную копию (JSON), но часть не уместится в лимит и не войдёт.`
+    : `Видео подходов (${count}) входят в полную резервную копию (JSON); очень большие архивы могут не уместиться в лимит.`;
 }

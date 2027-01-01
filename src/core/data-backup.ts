@@ -47,6 +47,7 @@ import {
   noteMediaBytes,
   saveNoteMedia,
 } from '../engines/note-media-store';
+import { clearAllSetVideoBlobs, listSetVideoBlobsStrict, restoreSetVideoBlob } from './pl-set-video-store';
 
 /** Сырое хранилище: бэкап и полная очистка обязаны видеть все пространства. */
 function rawLs() {
@@ -73,6 +74,31 @@ export const MAX_BACKUP_PHOTO_BYTES = 32 * 1024 * 1024;
 export const MAX_BACKUP_NOTE_MEDIA_BYTES = 20 * 1024 * 1024;
 
 /**
+ * Потолок на видео подходов (desktop, IndexedDB `he_pl_set_video_db`) в файле
+ * копии — по СУММЕ СЫРЫХ байт blob'ов. В JSON видео лежат base64 (+33 %
+ * объёма), поэтому 24 МБ сырых ≈ 32 МБ в файле: с вложениями заметок
+ * (20 МБ) худший случай без фото — ~52 МБ, что влезает в лимит чтения файла
+ * копии 60 МБ (`BACKUP_MAX_BYTES` в ProfileSettingsTab). Больший дефолт
+ * (например 120 МБ) давал бы копию, которую UI не сможет прочитать при
+ * восстановлении. Ролик, который не влезает в остаток лимита, не обрезается —
+ * он пропускается, а `approachVideosOmitted` честно говорит «часть не вошла».
+ */
+export const MAX_BACKUP_APPROACH_VIDEO_BYTES = 24 * 1024 * 1024;
+
+/**
+ * Общий бюджет бинарных данных в файле полной копии — по сумме длин
+ * payload-строк (base64/`data:`-URL) всех разделов: фото веса, фото студии,
+ * фото отчётов, вложения заметок и видео подходов. Отдельные лимиты категорий
+ * (32 МБ фото, 20 МБ вложений, 24 МиБ сырых видео ≈ 32 МБ base64) в сумме
+ * превышали бы лимит чтения копии в ProfileSettingsTab (`BACKUP_MAX_BYTES` =
+ * 60 МБ), и собственная копия оказалась бы нечитаемой. При превышении этого
+ * бюджета элементы выкидываются с конца в порядке приоритета
+ * `approachVideos` → `reportPhotos` → `studioPhotos` → `noteMedia` → `photos`
+ * с соответствующим флагом `*Omitted: true`.
+ */
+export const MAX_BACKUP_TOTAL_BASE64_BYTES = 48 * 1024 * 1024;
+
+/**
  * Сколько фото отчётов хранит одно пространство (`MAX_PHOTOS` в
  * `report-photo-store.ts`). Файл с большим списком — повреждённый/правленый
  * руками: отклоняем целиком, а не обрезаем молча (иначе счётчик «записано»
@@ -92,6 +118,22 @@ export interface NoteMediaBackupRecord {
   createdAt: number;
   /** Байты файла в base64 (переживают JSON без потерь). */
   data: string;
+}
+
+/**
+ * Видео подхода в файле копии: id из ссылки `idb:set-video/<id>`, метаданные
+ * и байты в base64. Метка слота/время создания — если известны в записи.
+ */
+export interface ApproachVideoBackupRecord {
+  id: string;
+  mime: string;
+  size: number;
+  /** Байты видео в base64 (переживают JSON без потерь). */
+  data: string;
+  /** Момент создания (UTC-мс), если известен. */
+  createdAt?: number;
+  /** Метка слота (`дата|упражнение|подход`), если известна. */
+  slot?: string;
 }
 
 /** Вид вложения из бэкапа (старые копии знали только photo/audio). */
@@ -144,6 +186,15 @@ export interface AppBackup {
   noteMedia?: NoteMediaBackupRecord[];
   /** Вложения не влезли по объёму — так же честно, как `photosOmitted`. */
   noteMediaOmitted?: boolean;
+  /**
+   * Видео подходов (desktop, IndexedDB `he_pl_set_video_db`) в base64. Без
+   * этого поля «полная копия» теряла бы ролики, а восстановленные ссылки
+   * `idb:set-video/<id>` в `he_pl_set_video` вели бы в пустоту. Пустой массив —
+   * «видео не было» (поле присутствует в новых копиях всегда).
+   */
+  approachVideos?: ApproachVideoBackupRecord[];
+  /** Часть видео не вошла в лимит объёма файла (или хранилище не прочиталось). */
+  approachVideosOmitted?: boolean;
   localStorage: Record<string, string>;
 }
 
@@ -166,7 +217,208 @@ function allSpaceIds(): string[] {
   return Array.from(new Set(ids));
 }
 
-export async function collectBackup(opts?: { maxPhotoBytes?: number; maxNoteMediaBytes?: number }): Promise<AppBackup> {
+/**
+ * Байты Blob'а для упаковки видео в base64. В jsdom/старом WebView
+ * `Blob.arrayBuffer` может отсутствовать или падать — тогда читаем через
+ * FileReader (тот же путь, что в note-media-store). null — прочитать не вышло.
+ */
+async function readBlobBytesForBackup(blob: Blob): Promise<Uint8Array | null> {
+  try {
+    if (typeof blob.arrayBuffer === 'function') {
+      const buffer = await blob.arrayBuffer();
+      if (buffer instanceof ArrayBuffer) return new Uint8Array(buffer);
+    }
+  } catch {
+    /* ниже FileReader */
+  }
+  if (typeof FileReader === 'undefined') return null;
+  return new Promise<Uint8Array | null>((resolve) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result instanceof ArrayBuffer ? new Uint8Array(reader.result) : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsArrayBuffer(blob);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function payloadStringLength(value: unknown): number {
+  return typeof value === 'string' ? value.length : 0;
+}
+
+function weightPhotoStoresPayloadLength(stores: Record<string, WeightPhotoRecord[]>): number {
+  let total = 0;
+  for (const rows of Object.values(stores)) {
+    if (!Array.isArray(rows)) continue;
+    for (const row of rows) {
+      if (!row || !Array.isArray(row.photos)) continue;
+      for (const photo of row.photos) total += payloadStringLength(photo);
+    }
+  }
+  return total;
+}
+
+function studioPhotoStoresPayloadLength(stores: Record<string, StudioPhoto[]>): number {
+  let total = 0;
+  for (const photos of Object.values(stores)) {
+    if (!Array.isArray(photos)) continue;
+    for (const photo of photos) total += payloadStringLength(photo?.src);
+  }
+  return total;
+}
+
+function reportPhotoStoresPayloadLength(stores: Record<string, ProgressPhoto[]>): number {
+  let total = 0;
+  for (const photos of Object.values(stores)) {
+    if (!Array.isArray(photos)) continue;
+    for (const photo of photos) total += payloadStringLength(photo?.dataUrl);
+  }
+  return total;
+}
+
+function noteMediaPayloadLength(list: NoteMediaBackupRecord[]): number {
+  let total = 0;
+  for (const item of list) total += payloadStringLength(item?.data);
+  return total;
+}
+
+function approachVideosPayloadLength(list: ApproachVideoBackupRecord[]): number {
+  let total = 0;
+  for (const item of list) total += payloadStringLength(item?.data);
+  return total;
+}
+
+/** Выкинуть последний photo-payload из фото веса; null — выкидывать больше нечего. */
+function dropLastWeightPhotoPayload(stores: Record<string, WeightPhotoRecord[]>): number | null {
+  const spaceIds = Object.keys(stores);
+  for (let i = spaceIds.length - 1; i >= 0; i -= 1) {
+    const spaceId = spaceIds[i];
+    const rows = stores[spaceId];
+    if (!Array.isArray(rows)) {
+      delete stores[spaceId];
+      continue;
+    }
+    while (rows.length > 0) {
+      const row = rows[rows.length - 1];
+      if (!row || !Array.isArray(row.photos) || row.photos.length === 0) {
+        rows.pop();
+        continue;
+      }
+      const dropped = row.photos.pop();
+      if (row.photos.length === 0) rows.pop();
+      if (rows.length === 0) delete stores[spaceId];
+      return payloadStringLength(dropped);
+    }
+    delete stores[spaceId];
+  }
+  return null;
+}
+
+/** Выкинуть последний элемент из map «пространство → массив»; null — всё пусто. */
+function dropLastFromArrayMap<T>(map: Record<string, T[]>, payloadOf: (item: T | undefined) => number): number | null {
+  const spaceIds = Object.keys(map);
+  for (let i = spaceIds.length - 1; i >= 0; i -= 1) {
+    const spaceId = spaceIds[i];
+    const rows = map[spaceId];
+    if (!Array.isArray(rows) || rows.length === 0) {
+      delete map[spaceId];
+      continue;
+    }
+    const item = rows.pop();
+    if (rows.length === 0) delete map[spaceId];
+    return payloadOf(item);
+  }
+  return null;
+}
+
+function dropLastFlatPayload<T>(list: T[], payloadOf: (item: T | undefined) => number): number | null {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  return payloadOf(list.pop());
+}
+
+/**
+ * Подогнать суммарную длину бинарных payload'ов под общий бюджет, выкидывая
+ * элементы с конца в порядке приоритета: видео подходов → фото отчётов →
+ * фото студии → вложения заметок → фото веса. Возвращает, какие разделы
+ * затронуты (им ставится `*Omitted: true`).
+ */
+function trimBackupBinaryPayloads(args: {
+  photoStores: Record<string, WeightPhotoRecord[]>;
+  studioPhotoStores: Record<string, StudioPhoto[]>;
+  reportPhotoStores: Record<string, ProgressPhoto[]>;
+  noteMedia: NoteMediaBackupRecord[];
+  approachVideos: ApproachVideoBackupRecord[];
+  maxBytes: number;
+}): {
+  photos: boolean;
+  studioPhotos: boolean;
+  reportPhotos: boolean;
+  noteMedia: boolean;
+  approachVideos: boolean;
+} {
+  const { photoStores, studioPhotoStores, reportPhotoStores, noteMedia, approachVideos, maxBytes } = args;
+  let total =
+    weightPhotoStoresPayloadLength(photoStores) +
+    studioPhotoStoresPayloadLength(studioPhotoStores) +
+    reportPhotoStoresPayloadLength(reportPhotoStores) +
+    noteMediaPayloadLength(noteMedia) +
+    approachVideosPayloadLength(approachVideos);
+  const dropped = {
+    photos: false,
+    studioPhotos: false,
+    reportPhotos: false,
+    noteMedia: false,
+    approachVideos: false,
+  };
+  const dropUntilFits = (dropOne: () => number | null, mark: () => void): void => {
+    while (total > maxBytes) {
+      const removedLength = dropOne();
+      if (removedLength === null) break;
+      total -= removedLength;
+      mark();
+    }
+  };
+  dropUntilFits(
+    () => dropLastFlatPayload(approachVideos, (item) => payloadStringLength(item?.data)),
+    () => {
+      dropped.approachVideos = true;
+    },
+  );
+  dropUntilFits(
+    () => dropLastFromArrayMap(reportPhotoStores, (photo) => payloadStringLength(photo?.dataUrl)),
+    () => {
+      dropped.reportPhotos = true;
+    },
+  );
+  dropUntilFits(
+    () => dropLastFromArrayMap(studioPhotoStores, (photo) => payloadStringLength(photo?.src)),
+    () => {
+      dropped.studioPhotos = true;
+    },
+  );
+  dropUntilFits(
+    () => dropLastFlatPayload(noteMedia, (item) => payloadStringLength(item?.data)),
+    () => {
+      dropped.noteMedia = true;
+    },
+  );
+  dropUntilFits(
+    () => dropLastWeightPhotoPayload(photoStores),
+    () => {
+      dropped.photos = true;
+    },
+  );
+  return dropped;
+}
+
+export async function collectBackup(opts?: {
+  maxPhotoBytes?: number;
+  maxNoteMediaBytes?: number;
+  maxApproachVideoBytes?: number;
+  maxTotalBinaryBytes?: number;
+}): Promise<AppBackup> {
   await db.init();
   const spaceIds = allSpaceIds();
   // База каждого пространства: атлеты живут в своих базах IndexedDB.
@@ -323,6 +575,118 @@ export async function collectBackup(opts?: { maxPhotoBytes?: number; maxNoteMedi
   }
   if (noteMediaOmitted) noteMedia = [];
 
+  // Видео подходов (desktop, IndexedDB `he_pl_set_video_db`) — уровень
+  // устройства, как и вложения заметок. В файл кладём base64: JSON переживает
+  // перенос без потерь. Лимит считаем по СЫРЫМ байтам роликов (base64 в файле
+  // занимает ещё +33 %). Ролик, который не влезает в остаток лимита, не
+  // обрезаем — пропускаем и ставим `approachVideosOmitted`, как у фото.
+  // Новые ролики (по createdAt) идут первыми: при нехватке места уцелеют
+  // последние записи. `approachVideos: []` в копии значит «видео не было».
+  let approachVideos: ApproachVideoBackupRecord[] = [];
+  let approachVideoBytes = 0;
+  let approachVideosOmitted = false;
+  try {
+    // Строгое чтение: сбой IDB (а не «видео нет») обязан стать omitted, иначе
+    // копия молча уехала бы без роликов и с виду была бы полной.
+    const listedVideos = await listSetVideoBlobsStrict();
+    if (listedVideos.error) {
+      approachVideos = [];
+      approachVideosOmitted = true;
+    } else {
+      const entries = Array.isArray(listedVideos.entries) ? listedVideos.entries : [];
+      const rawMaxVideoBytes = opts?.maxApproachVideoBytes;
+      const maxVideoBytes =
+        typeof rawMaxVideoBytes === 'number' && Number.isFinite(rawMaxVideoBytes) && rawMaxVideoBytes >= 0
+          ? rawMaxVideoBytes
+          : MAX_BACKUP_APPROACH_VIDEO_BYTES;
+      const createdMs = (meta: Record<string, unknown> | undefined): number => {
+        const raw = meta?.createdAt;
+        return typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+      };
+      const ordered = entries.slice().sort((a, b) => {
+        const at = createdMs(a.meta);
+        const bt = createdMs(b.meta);
+        if (bt !== at) return bt - at;
+        return String(a.id).localeCompare(String(b.id));
+      });
+      for (const entry of ordered) {
+        try {
+          if (!entry || typeof entry.id !== 'string') {
+            approachVideosOmitted = true;
+            continue;
+          }
+          const blob = entry.blob;
+          if (!blob || typeof blob !== 'object' || typeof blob.size !== 'number' || !(blob.size > 0)) {
+            approachVideosOmitted = true;
+            continue;
+          }
+          const bytes = await readBlobBytesForBackup(blob);
+          if (!bytes || bytes.byteLength === 0) {
+            approachVideosOmitted = true;
+            continue;
+          }
+          if (approachVideoBytes + bytes.byteLength > maxVideoBytes) {
+            approachVideosOmitted = true;
+            continue;
+          }
+          const payload = bytesToBase64(bytes);
+          if (!payload) {
+            approachVideosOmitted = true;
+            continue;
+          }
+          const meta = entry.meta && typeof entry.meta === 'object' ? entry.meta : {};
+          const mime =
+            typeof meta.mime === 'string' && meta.mime.trim()
+              ? meta.mime.trim().slice(0, 80)
+              : String(blob.type || 'video/webm').slice(0, 80);
+          const createdAt =
+            typeof meta.createdAt === 'number' && Number.isFinite(meta.createdAt) && meta.createdAt > 0
+              ? meta.createdAt
+              : undefined;
+          const slot = typeof meta.slot === 'string' && meta.slot.trim() ? meta.slot.trim().slice(0, 200) : undefined;
+          approachVideoBytes += bytes.byteLength;
+          approachVideos.push({
+            id: entry.id,
+            mime,
+            size: bytes.byteLength,
+            ...(createdAt !== undefined ? { createdAt } : {}),
+            ...(slot ? { slot } : {}),
+            data: payload,
+          });
+        } catch {
+          // Один сбойный ролик не должен ронять всю копию — честно помечаем «не вошло».
+          approachVideosOmitted = true;
+        }
+      }
+    }
+  } catch {
+    // Хранилище видео не читается — это не «видео не было», но копию не ломаем.
+    approachVideos = [];
+    approachVideosOmitted = true;
+  }
+
+  // Общий бюджет бинарных данных: отдельные лимиты категорий в сумме могут
+  // превысить лимит чтения файла копии. Режем с конца по приоритету и честно
+  // помечаем затронутые разделы `*Omitted`.
+  const rawTotalBinaryBytes = opts?.maxTotalBinaryBytes;
+  const maxTotalBinaryBytes =
+    typeof rawTotalBinaryBytes === 'number' && Number.isFinite(rawTotalBinaryBytes) && rawTotalBinaryBytes >= 0
+      ? Math.floor(rawTotalBinaryBytes)
+      : MAX_BACKUP_TOTAL_BASE64_BYTES;
+  const droppedByBudget = trimBackupBinaryPayloads({
+    photoStores,
+    studioPhotoStores,
+    reportPhotoStores,
+    noteMedia,
+    approachVideos,
+    maxBytes: maxTotalBinaryBytes,
+  });
+  photosOmitted = photosOmitted || droppedByBudget.photos;
+  studioPhotosOmitted = studioPhotosOmitted || droppedByBudget.studioPhotos;
+  reportPhotosOmitted = reportPhotosOmitted || droppedByBudget.reportPhotos;
+  noteMediaOmitted = noteMediaOmitted || droppedByBudget.noteMedia;
+  approachVideosOmitted = approachVideosOmitted || droppedByBudget.approachVideos;
+
   return {
     app: 'health-engine',
     version: BACKUP_VERSION,
@@ -337,6 +701,8 @@ export async function collectBackup(opts?: { maxPhotoBytes?: number; maxNoteMedi
     ...(reportPhotosOmitted ? { reportPhotosOmitted: true } : {}),
     ...(noteMedia.length ? { noteMedia } : {}),
     ...(noteMediaOmitted ? { noteMediaOmitted: true } : {}),
+    approachVideos,
+    ...(approachVideosOmitted ? { approachVideosOmitted: true } : {}),
     localStorage: local,
   };
 }
@@ -441,70 +807,106 @@ export function describeBackup(b: AppBackup): {
   reportPhotoBytes?: number;
   /** Фото отчётов не влезли по объёму (поле есть, только если это так). */
   reportPhotosOmitted?: boolean;
+  /** Видео подходов в файле и их суммарный объём в байтах (поле есть, только если они есть). */
+  approachVideos?: number;
+  approachVideoBytes?: number;
+  /** Часть видео не вошла по лимиту (поле есть, только если это так). */
+  approachVideosOmitted?: boolean;
   createdAt: string;
 } {
-  const perSpace: Record<string, Record<string, any[]>> = b.spaceStores && Object.keys(b.spaceStores).length
-    ? b.spaceStores
-    : { [HOME_SPACE_ID]: b.stores || {} };
+  const safe: Partial<AppBackup> = isPlainRecord(b) ? (b as unknown as Partial<AppBackup>) : {};
+  const fallbackStores = isPlainRecord(safe.stores) ? (safe.stores as Record<string, any[]>) : {};
+  const spaceStores = isPlainRecord(safe.spaceStores)
+    ? (safe.spaceStores as Record<string, Record<string, any[]>>)
+    : {};
+  const perSpace: Record<string, Record<string, any[]>> = Object.keys(spaceStores).length
+    ? spaceStores
+    : { [HOME_SPACE_ID]: fallbackStores };
   let records = 0;
   for (const stores of Object.values(perSpace)) {
-    for (const arr of Object.values(stores || {})) {
+    if (!isPlainRecord(stores)) continue;
+    for (const arr of Object.values(stores)) {
       if (Array.isArray(arr)) records += arr.length;
     }
   }
   let photos = 0;
   let photoBytes = 0;
-  for (const rows of Object.values(b.photoStores || {})) {
-    if (!Array.isArray(rows)) continue;
-    for (const r of rows) {
-      if (!r || !Array.isArray(r.photos)) continue;
-      photos += r.photos.length;
-      for (const p of r.photos) if (typeof p === 'string') photoBytes += p.length;
+  const photoStoresRaw: unknown = safe.photoStores;
+  if (isPlainRecord(photoStoresRaw)) {
+    for (const rows of Object.values(photoStoresRaw)) {
+      if (!Array.isArray(rows)) continue;
+      for (const r of rows) {
+        if (!isPlainRecord(r) || !Array.isArray(r.photos)) continue;
+        photos += r.photos.length;
+        for (const p of r.photos) if (typeof p === 'string') photoBytes += p.length;
+      }
     }
   }
   let studioPhotos = 0;
   let studioPhotoBytes = 0;
-  for (const photos of Object.values(b.studioPhotoStores || {})) {
-    if (!Array.isArray(photos)) continue;
-    for (const p of photos) {
-      if (!p || typeof p !== 'object') continue;
-      studioPhotos += 1;
-      if (typeof p.src === 'string') studioPhotoBytes += p.src.length;
+  const studioPhotoStoresRaw: unknown = safe.studioPhotoStores;
+  if (isPlainRecord(studioPhotoStoresRaw)) {
+    for (const list of Object.values(studioPhotoStoresRaw)) {
+      if (!Array.isArray(list)) continue;
+      for (const p of list) {
+        if (!isPlainRecord(p)) continue;
+        studioPhotos += 1;
+        if (typeof p.src === 'string') studioPhotoBytes += p.src.length;
+      }
     }
   }
   let reportPhotos = 0;
   let reportPhotoBytes = 0;
-  for (const photos of Object.values(b.reportPhotoStores || {})) {
-    if (!Array.isArray(photos)) continue;
-    for (const p of photos) {
-      if (!p || typeof p !== 'object') continue;
-      reportPhotos += 1;
-      if (typeof p.dataUrl === 'string') reportPhotoBytes += p.dataUrl.length;
+  const reportPhotoStoresRaw: unknown = safe.reportPhotoStores;
+  if (isPlainRecord(reportPhotoStoresRaw)) {
+    for (const list of Object.values(reportPhotoStoresRaw)) {
+      if (!Array.isArray(list)) continue;
+      for (const p of list) {
+        if (!isPlainRecord(p)) continue;
+        reportPhotos += 1;
+        if (typeof p.dataUrl === 'string') reportPhotoBytes += p.dataUrl.length;
+      }
     }
   }
   let noteMediaCount = 0;
   let noteMediaBytes = 0;
-  for (const m of b.noteMedia || []) {
-    if (!m || typeof m.data !== 'string') continue;
+  const noteMediaRaw: unknown = safe.noteMedia;
+  const noteMediaList = Array.isArray(noteMediaRaw) ? noteMediaRaw : [];
+  for (const m of noteMediaList) {
+    if (!isPlainRecord(m) || typeof m.data !== 'string') continue;
     noteMediaCount += 1;
     // Длина base64 → байты: так считаем то, что реально лежит в файле.
     noteMediaBytes += Math.floor((m.data.length * 3) / 4);
   }
+  let approachVideoCount = 0;
+  let approachVideoBytes = 0;
+  const approachVideosRaw: unknown = safe.approachVideos;
+  const approachList = Array.isArray(approachVideosRaw) ? approachVideosRaw : [];
+  for (const v of approachList) {
+    if (!isPlainRecord(v) || typeof v.data !== 'string') continue;
+    approachVideoCount += 1;
+    // Длина base64 → байты с учётом паддинга '=': точнее, чем floor(len*3/4).
+    const padding = v.data.endsWith('==') ? 2 : v.data.endsWith('=') ? 1 : 0;
+    approachVideoBytes += Math.max(0, Math.floor((v.data.length * 3) / 4) - padding);
+  }
+  const localStorageRaw: unknown = safe.localStorage;
   return {
     spaces: Object.keys(perSpace).length,
     records,
-    keys: Object.keys(b.localStorage || {}).length,
+    keys: isPlainRecord(localStorageRaw) ? Object.keys(localStorageRaw).length : 0,
     photos,
     photoBytes,
-    photosOmitted: b.photosOmitted === true,
+    photosOmitted: safe.photosOmitted === true,
     noteMedia: noteMediaCount,
     noteMediaBytes,
-    noteMediaOmitted: b.noteMediaOmitted === true,
+    noteMediaOmitted: safe.noteMediaOmitted === true,
     ...(studioPhotos > 0 ? { studioPhotos, studioPhotoBytes } : {}),
-    ...(b.studioPhotosOmitted === true ? { studioPhotosOmitted: true } : {}),
+    ...(safe.studioPhotosOmitted === true ? { studioPhotosOmitted: true } : {}),
     ...(reportPhotos > 0 ? { reportPhotos, reportPhotoBytes } : {}),
-    ...(b.reportPhotosOmitted === true ? { reportPhotosOmitted: true } : {}),
-    createdAt: typeof b.createdAt === 'string' ? b.createdAt : '',
+    ...(safe.reportPhotosOmitted === true ? { reportPhotosOmitted: true } : {}),
+    ...(approachVideoCount > 0 ? { approachVideos: approachVideoCount, approachVideoBytes } : {}),
+    ...(safe.approachVideosOmitted === true ? { approachVideosOmitted: true } : {}),
+    createdAt: typeof safe.createdAt === 'string' ? safe.createdAt : '',
   };
 }
 
@@ -537,6 +939,10 @@ export interface ImportBackupResult {
   spacesRemoved: number;
   noteMediaWritten: number;
   noteMediaFailed: number;
+  /** Восстановлено видео подходов (desktop, IndexedDB `he_pl_set_video_db`). */
+  approachVideosWritten?: number;
+  /** Видео, которые не удалось восстановить (битая запись); импорт не сорван. */
+  approachVideosFailed?: number;
   /** Восстановление откатилось к состоянию до импорта: данные не изменены. */
   rolledBack?: boolean;
   /** Человекочитаемые причины всех сбоев; пусто — восстановление полное. */
@@ -597,6 +1003,30 @@ const RESTORE_PRESERVED_KEYS = new Set<string>([
   // В файл копии не попадает (её пересылают/кладут в облако), при
   // восстановлении не перетирается и не удаляется.
   'he_ai_coach_v1',
+  // Windows-версия: device-level ключи из `core/data-space.ts` (замок входа
+  // `he_desktop_lock_v1`, троттлинг попыток и настройки оболочки устройства).
+  // Как и `he_coach_lock`, в копию не уезжают и при восстановлении не
+  // перезаписываются/не удаляются: чужой PIN/замок не должен приехать из файла.
+  // Префикс `he_desktop_` целиком не берём — пользовательские настройки
+  // Windows-версии вне этого списка (например, шрифт статей) переносить можно.
+  'he_desktop_lock_v1',
+  'he_desktop_lock_throttle_v1',
+  'he_desktop_nav_collapsed_v1',
+  'he_desktop_density_v1',
+  'he_desktop_glass_v1',
+  'he_desktop_motion_v1',
+  'he_desktop_workspace_v1',
+  'he_desktop_recent_commands_v1',
+  'he_desktop_workspaces_v1',
+  'he_desktop_home_layout_v1',
+  'he_desktop_keybindings_v1',
+  'he_desktop_onboarding_v1',
+  'he_desktop_whats_new_seen_v1',
+  'he_desktop_ui_scale_v1',
+  'he_desktop_theme_mode_v1',
+  'he_desktop_sidebar_width_v1',
+  'he_desktop_sidebar_groups_v1',
+  'he_desktop_vertical_tabs_v1',
 ]);
 const RESTORE_PRESERVED_PREFIXES = [
   'he_draft_',
@@ -741,6 +1171,9 @@ function validateBackupShape(b: unknown): string | null {
     }
   }
   if (b.noteMedia !== undefined && !Array.isArray(b.noteMedia)) return 'поле noteMedia должно быть массивом';
+  if (b.approachVideos !== undefined && !Array.isArray(b.approachVideos)) {
+    return 'поле approachVideos должно быть массивом';
+  }
   return null;
 }
 
@@ -778,6 +1211,8 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
     spacesRemoved: 0,
     noteMediaWritten: 0,
     noteMediaFailed: 0,
+    approachVideosWritten: 0,
+    approachVideosFailed: 0,
     rolledBack,
     errors,
   });
@@ -809,6 +1244,8 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
   let spacesRemoved = 0;
   let noteMediaWritten = 0;
   let noteMediaFailed = 0;
+  let approachVideosWritten = 0;
+  let approachVideosFailed = 0;
 
   // Пространства ЭТОГО устройства запоминаем до перезаписи реестра: их старые
   // базы/фото, которых нет в файле, восстановление обязано убрать.
@@ -1073,6 +1510,8 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
       spacesRemoved = 0;
       noteMediaWritten = 0;
       noteMediaFailed = 0;
+      approachVideosWritten = 0;
+      approachVideosFailed = 0;
     }
     return {
       ok: false,
@@ -1089,6 +1528,8 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
       spacesRemoved,
       noteMediaWritten,
       noteMediaFailed,
+      approachVideosWritten,
+      approachVideosFailed,
       rolledBack,
       errors,
     };
@@ -1351,6 +1792,62 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
     requestSpacePurge(extraAthleteSpaces.filter((id) => !joined.has(id)));
   }
 
+  // 7) Видео подходов (desktop, IndexedDB `he_pl_set_video_db`). Шаг последний —
+  // после него нет отката, поэтому старые видео не теряются при сбое предыдущих
+  // шагов. Правила замены:
+  //  • старая копия без поля approachVideos — очищаем все blob'ы (ссылки в
+  //    старых копиях битые, иначе ролики остались бы сиротами);
+  //  • approachVideosOmitted === true — частичная копия: существующие blob'ы НЕ
+  //    очищаем (ролики, не вошедшие в файл, не должны удаляться), включённые
+  //    восстанавливаем поверх своих id;
+  //  • полный список без omitted — заменяем видео целиком.
+  // Сбой отдельного ролика (битая base64/невалидный id) не валит импорт
+  // откатом, но это и не «успех»: считаем в `approachVideosFailed`, добавляем
+  // ошибку и возвращаем ok: false (rolledBack: false), успешные остаются.
+  const approachVideosFromBackup = Array.isArray(b.approachVideos) ? b.approachVideos : [];
+  const replaceApproachVideos = b.approachVideos === undefined || b.approachVideosOmitted !== true;
+  if (replaceApproachVideos) {
+    try {
+      await clearAllSetVideoBlobs();
+    } catch {
+      /* очистка старого хранилища видео не должна срывать восстановление */
+    }
+  }
+  for (const rec of approachVideosFromBackup) {
+    try {
+      if (!rec || typeof rec.id !== 'string' || typeof rec.data !== 'string' || !rec.id.trim() || !rec.data) {
+        approachVideosFailed += 1;
+        continue;
+      }
+      const bytes = base64ToBytes(rec.data);
+      if (!bytes.length) {
+        approachVideosFailed += 1;
+        continue;
+      }
+      const mime = typeof rec.mime === 'string' && rec.mime.trim() ? rec.mime.trim().slice(0, 80) : 'video/webm';
+      let blob: Blob;
+      try {
+        blob = new Blob([bytes], { type: mime });
+      } catch {
+        approachVideosFailed += 1;
+        continue;
+      }
+      const meta: Record<string, unknown> = { mime };
+      if (typeof rec.createdAt === 'number' && Number.isFinite(rec.createdAt) && rec.createdAt > 0) {
+        meta.createdAt = rec.createdAt;
+      }
+      if (typeof rec.slot === 'string' && rec.slot.trim()) meta.slot = rec.slot.trim().slice(0, 200);
+      const saved = await restoreSetVideoBlob(rec.id, blob, meta);
+      if (saved) approachVideosWritten += 1;
+      else approachVideosFailed += 1;
+    } catch {
+      approachVideosFailed += 1;
+    }
+  }
+  if (approachVideosFailed > 0) {
+    errors.push(`не восстановлено видео подходов: ${approachVideosFailed}`);
+  }
+
   return {
     ok: errors.length === 0,
     keysWritten,
@@ -1366,6 +1863,9 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
     spacesRemoved,
     noteMediaWritten,
     noteMediaFailed,
+    approachVideosWritten,
+    approachVideosFailed,
+    rolledBack: false,
     errors,
   };
 }

@@ -54,9 +54,6 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
 
   return (
     <header className="d-titlebar" role="banner" data-desktop="titlebar">
-      <a className="d-skip-link" href="#d-workspace">
-        {pick(locale, 'К содержимому', 'Skip to content')}
-      </a>
       <div className="d-titlebar-left">
         <span className="d-titlebar-logo">
           <DesktopIcon name="brand" size={20} />

@@ -209,6 +209,10 @@ export const DesktopCommandPalette: React.FC<DesktopCommandPaletteProps> = ({
   useEffect(() => {
     if (!open) return;
     dataRequestIdRef.current += 1;
+    // Запоминаем элемент-источник ДО фокуса в поле: иначе при закрытии палитры
+    // фокус «возвращался» в уже удалённый input и терялся на body.
+    const active = document.activeElement as HTMLElement | null;
+    previousFocusRef.current = active && active !== inputRef.current ? active : null;
     setQuery('');
     setActiveIndex(0);
     setDataHits([]);
@@ -221,7 +225,6 @@ export const DesktopCommandPalette: React.FC<DesktopCommandPaletteProps> = ({
   // удержание Tab внутри палитры и возврат фокуса на элемент-источник.
   useEffect(() => {
     if (!open) return;
-    previousFocusRef.current = (document.activeElement as HTMLElement | null) ?? null;
     const handleDocumentKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();

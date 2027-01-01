@@ -86,6 +86,7 @@ describe('desktop-prefs — загрузка и сохранение', () => {
       glass: 'on',
       motion: 'full',
       verticalTabs: false,
+      amoledArt: false,
     });
     expect(DEFAULT_DESKTOP_PREFS).toEqual(loadDesktopPrefs(memoryStorage().storage));
   });
@@ -106,6 +107,7 @@ describe('desktop-prefs — загрузка и сохранение', () => {
       glass: 'off',
       motion: 'reduced',
       verticalTabs: false,
+      amoledArt: false,
     });
   });
 
@@ -338,7 +340,7 @@ describe('desktop-prefs — системная тема и масштаб инт
     expect(document.documentElement.getAttribute('data-theme-mode')).toBe('manual');
   });
 
-  it('17. uiScale: допустимые 100/110/125/150, мусор → 100; патч сохраняет остальные поля', () => {
+  it('17. uiScale: допустимые 100/110/125/150/200, мусор → 100; патч сохраняет остальные поля', () => {
     const { storage } = memoryStorage();
     expect(saveDesktopPrefs({ uiScale: 125 }, storage)).toMatchObject({ uiScale: 125, themeMode: 'manual' });
     expect(storage.getItem(DESKTOP_PREFS_KEYS.uiScale)).toBe('125');
@@ -353,6 +355,7 @@ describe('desktop-prefs — системная тема и масштаб инт
       ['110', 110],
       ['125', 125],
       ['150', 150],
+      ['200', 200],
     ] as const) {
       expect(loadDesktopPrefs(memoryStorage({ [DESKTOP_PREFS_KEYS.uiScale]: raw }).storage).uiScale, raw).toBe(
         expected,
@@ -421,5 +424,27 @@ describe('desktop-prefs — системная тема и масштаб инт
     localStorage.setItem(DESKTOP_PREFS_KEYS.verticalTabs, 'yes');
     expect(loadDesktopPrefs(localStorage).verticalTabs).toBe(false);
     setDesktopPrefs({ verticalTabs: false });
+  });
+
+  it('21. amoledArt: opt-in «тонкий арт» в AMOLED (1/0) и атрибут data-amoled-art на html', () => {
+    localStorage.removeItem(DESKTOP_PREFS_KEYS.amoledArt);
+    expect(loadDesktopPrefs(localStorage).amoledArt).toBe(false);
+    expect(DEFAULT_DESKTOP_PREFS.amoledArt).toBe(false);
+    const next = setDesktopPrefs({ amoledArt: true });
+    expect(next.amoledArt).toBe(true);
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.amoledArt)).toBe('1');
+    expect(document.documentElement.getAttribute('data-amoled-art')).toBe('on');
+    expect(loadDesktopPrefs(localStorage).amoledArt).toBe(true);
+    setDesktopPrefs({ amoledArt: false });
+    expect(localStorage.getItem(DESKTOP_PREFS_KEYS.amoledArt)).toBe('0');
+    expect(document.documentElement.getAttribute('data-amoled-art')).toBe('off');
+    // другие настройки не сбрасывают amoledArt
+    setDesktopPrefs({ amoledArt: true });
+    setDesktopPrefs({ density: 'compact' });
+    expect(getDesktopPrefs().amoledArt).toBe(true);
+    // невалидное значение в хранилище → false
+    localStorage.setItem(DESKTOP_PREFS_KEYS.amoledArt, 'yes');
+    expect(loadDesktopPrefs(localStorage).amoledArt).toBe(false);
+    setDesktopPrefs({ amoledArt: false });
   });
 });

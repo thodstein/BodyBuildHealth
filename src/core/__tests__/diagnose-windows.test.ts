@@ -156,6 +156,29 @@ interface DiskInfo {
   error: string | null;
 }
 
+interface DiagnosticsEvent {
+  at: number;
+  level: string;
+  event: string;
+  message: string;
+}
+
+interface DiagnosticsInfo {
+  dir: string;
+  exists: boolean;
+  error: string | null;
+  fileCount: number;
+  totalBytes: number;
+  lastFile: string;
+  lastFileSize: number;
+  lastFileMtime: number | null;
+  lastFileAgeDays: number | null;
+  lines: number;
+  parseErrors: number;
+  events: DiagnosticsEvent[];
+  truncated: boolean;
+}
+
 interface DiagnoseReport {
   app: string;
   platform: string;
@@ -171,6 +194,7 @@ interface DiagnoseReport {
   rollbackHold: RollbackHoldInfo;
   speechTmp: SpeechTmpInfo;
   desktopSettings: DesktopSettingsInfo;
+  diagnostics: DiagnosticsInfo;
   protocol: ProtocolInfo;
   scheduledTasks: ScheduledTasksInfo;
   disk: DiskInfo;
@@ -187,6 +211,8 @@ interface FakeStatfs {
 interface CollectOptions {
   userDataDir?: string;
   updatesDir?: string;
+  diagnosticsDir?: string;
+  diagnosticsTail?: number;
   installedExePath?: string;
   installedVersion?: string;
   platform?: string;
@@ -220,12 +246,22 @@ interface RunCliResult {
 interface DiagnoseModule {
   collectWindowsDiagnostics: (options?: CollectOptions) => DiagnoseReport;
   formatWindowsDiagnostics: (report: DiagnoseReport, options?: { json?: boolean }) => string;
+  readDiagnostics: (
+    userDataDir: string,
+    nowMs?: number | Date,
+    options?: { dir?: string; tail?: number },
+  ) => DiagnosticsInfo;
+  formatBytes: (bytes: number) => string;
   parseCliArgs: (argv: string[]) => ParsedCliArgs;
   runCli: (argv: string[], io?: RunCliIo) => RunCliResult;
   isNewerVersion: (latest: string, current: string) => boolean;
   MAX_UPDATES_BYTES: number;
   LOW_DISK_BYTES: number;
   OLD_ROLLBACK_AGE_DAYS: number;
+  DIAGNOSTICS_DIR_NAME: string;
+  DIAGNOSTICS_TAIL_DEFAULT: number;
+  DIAGNOSTICS_TAIL_MAX: number;
+  MAX_DIAGNOSTICS_READ_BYTES: number;
   CLI_USAGE: string;
 }
 
@@ -266,6 +302,18 @@ function writeFileEnsured(filePath: string, content: string | Buffer): void {
 
 function writeJsonFile(filePath: string, value: unknown): void {
   writeFileEnsured(filePath, JSON.stringify(value));
+}
+
+function writeDiagnosticsFixtureFile(
+  userDataDir: string,
+  name: string,
+  lines: string[],
+): { filePath: string; content: string; bytes: number } {
+  const filePath = path.join(userDataDir, 'diagnostics', name);
+  const content = lines.length > 0 ? `${lines.join('\n')}\n` : '';
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, content, 'utf8');
+  return { filePath, content, bytes: Buffer.byteLength(content, 'utf8') };
 }
 
 function setMtime(filePath: string, mtimeMs: number): void {
@@ -434,7 +482,7 @@ function createCleanFixture(root: string): Fixture {
   };
 }
 
-function collectClean(fx: Fixture, fake = makeFakeExec()): DiagnoseReport {
+function collectClean(fx: Fixture, fake = makeFakeExec(), extra: Partial<CollectOptions> = {}): DiagnoseReport {
   return diagnose.collectWindowsDiagnostics({
     userDataDir: fx.userDataDir,
     installedExePath: fx.exePath,
@@ -443,6 +491,7 @@ function collectClean(fx: Fixture, fake = makeFakeExec()): DiagnoseReport {
     env: { APPDATA: fx.root, LOCALAPPDATA: fx.root },
     execFileSyncImpl: fake.impl,
     statfsImpl: () => GOOD_STATFS,
+    ...extra,
   });
 }
 
@@ -1336,5 +1385,423 @@ describe('diagnose-windows: только чтение', () => {
     // предупреждения про остатки при этом есть
     expect(hasWarning(report.warnings, /незавершённые загрузки \(\.part\)/)).toBe(true);
     expect(hasWarning(report.warnings, /speech-tmp осталось файлов: 1/)).toBe(true);
+  });
+});
+
+describe('diagnose-windows: журнал локальной диагностики (W5-53)', () => {
+  it('16. нет каталога diagnostics: exists=false, events=[], без предупреждений и «журнал не найден» в тексте', () => {
+    const root = makeTempDir();
+    const fx = createCleanFixture(root);
+    const expectedDir = path.join(fx.userDataDir, diagnose.DIAGNOSTICS_DIR_NAME);
+
+    const direct = diagnose.readDiagnostics(fx.userDataDir, NOW);
+    expect(direct).toMatchObject({
+      dir: expectedDir,
+      exists: false,
+      error: null,
+      fileCount: 0,
+      totalBytes: 0,
+      lastFile: '',
+      lastFileSize: 0,
+      lines: 0,
+      parseErrors: 0,
+      truncated: false,
+      events: [],
+    });
+
+    const report = collectClean(fx);
+    expect(report.diagnostics.dir).toBe(expectedDir);
+    expect(report.diagnostics.exists).toBe(false);
+    expect(report.diagnostics.events).toEqual([]);
+    expect(report.warnings).toEqual([]);
+    expect(hasWarning(report.warnings, /диагностик/i)).toBe(false);
+
+    const text = diagnose.formatWindowsDiagnostics(report);
+    expect(text).toContain('== Диагностика ==');
+    expect(text).toContain(expectedDir);
+    expect(text.toLowerCase()).toContain('журнал не найден');
+    const parsedJson = JSON.parse(diagnose.formatWindowsDiagnostics(report, { json: true })) as DiagnoseReport;
+    expect(parsedJson.diagnostics).toEqual(report.diagnostics);
+
+    // Пустой каталог diagnostics: exists=true, файлов нет, предупреждений нет.
+    fs.mkdirSync(expectedDir, { recursive: true });
+    const emptyReport = collectClean(fx);
+    expect(emptyReport.diagnostics).toMatchObject({
+      dir: expectedDir,
+      exists: true,
+      error: null,
+      fileCount: 0,
+      totalBytes: 0,
+      lastFile: '',
+      lines: 0,
+      parseErrors: 0,
+      events: [],
+    });
+    expect(emptyReport.warnings).toEqual([]);
+    const emptyText = diagnose.formatWindowsDiagnostics(emptyReport);
+    expect(emptyText).toContain('журнал не найден (каталог пуст)');
+
+    // diagnostics — файл, а не каталог: ошибка в поле error, без исключений.
+    fs.rmdirSync(expectedDir);
+    writeFileEnsured(expectedDir, 'not a dir');
+    const errorReport = collectClean(fx);
+    expect(errorReport.diagnostics.exists).toBe(true);
+    expect(errorReport.diagnostics.error).toBe('не каталог');
+    expect(errorReport.diagnostics.events).toEqual([]);
+    expect(errorReport.warnings).toContain('Журнал диагностики недоступен: не каталог.');
+    const errorText = diagnose.formatWindowsDiagnostics(errorReport);
+    expect(errorText).toContain('Ошибка чтения: не каталог');
+    expect(errorText.toLowerCase()).toContain('журнал не найден');
+  });
+
+  it('17. 30 валидных + 2 битые строки: последние 20 событий, parseErrors=2, секция и JSON', () => {
+    const root = makeTempDir();
+    const fx = createCleanFixture(root);
+    const totalValid = 30;
+    interface ExpectedEvent {
+      line: string;
+      iso: string;
+      event: string;
+      level: string;
+      message: string;
+    }
+    const valid: ExpectedEvent[] = [];
+    for (let index = 0; index < totalValid; index += 1) {
+      const at = NOW - (totalValid - index) * 60_000;
+      const iso = new Date(at).toISOString();
+      let entry: ExpectedEvent;
+      if (index % 3 === 0) {
+        // Расширенный формат (level/message/meta) — тоже поддерживается.
+        const level = index % 6 === 0 ? 'debug' : 'info';
+        const event = `evt-${index + 1}`;
+        const message = `message ${index + 1}`;
+        entry = {
+          line: JSON.stringify({ ts: iso, level, event, message, meta: { source: 'diag-test' } }),
+          iso,
+          event,
+          level,
+          message,
+        };
+      } else {
+        // Реальный формат desktop/diagnostics-log.cjs: { ts, event, data }.
+        const event = index % 3 === 1 ? 'deep-link' : 'unresponsive';
+        const level = event === 'unresponsive' ? 'warn' : 'info';
+        const message = `n=${index + 1}, ok=true`;
+        entry = {
+          line: JSON.stringify({ ts: iso, event, data: { n: index + 1, ok: true } }),
+          iso,
+          event,
+          level,
+          message,
+        };
+      }
+      valid.push(entry);
+    }
+    const fileLines: string[] = [];
+    valid.forEach((entry, index) => {
+      fileLines.push(entry.line);
+      if (index === 4 || index === 17) fileLines.push('{not a json line');
+    });
+    const file = writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', fileLines);
+    expect(fileLines).toHaveLength(32);
+
+    const report = collectClean(fx);
+    const dg = report.diagnostics;
+    expect(dg).toMatchObject({
+      dir: path.join(fx.userDataDir, 'diagnostics'),
+      exists: true,
+      error: null,
+      fileCount: 1,
+      totalBytes: file.bytes,
+      lastFile: 'app-20261229.jsonl',
+      lastFileSize: file.bytes,
+      lines: 32,
+      parseErrors: 2,
+      truncated: false,
+    });
+    expect(dg.events).toHaveLength(20);
+    expect(dg.events[0]).toEqual({
+      at: NOW - 20 * 60_000,
+      level: 'info',
+      event: 'deep-link',
+      message: 'n=11, ok=true',
+    });
+    expect(dg.events[19]).toEqual({
+      at: NOW - 60_000,
+      level: 'warn',
+      event: 'unresponsive',
+      message: 'n=30, ok=true',
+    });
+    for (const event of dg.events) {
+      expect(Object.keys(event)).toEqual(['at', 'level', 'event', 'message']);
+    }
+
+    const expectedParseWarning = 'В журнале диагностики повреждённые строки: 2 (app-20261229.jsonl).';
+    expect(report.warnings).toContain(expectedParseWarning);
+    expect(hasWarning(report.warnings, /журнале диагностики есть ошибки/)).toBe(false);
+
+    const text = diagnose.formatWindowsDiagnostics(report);
+    const diagnosticsIndex = text.indexOf('== Диагностика ==');
+    expect(diagnosticsIndex).toBeGreaterThan(text.indexOf('== Напоминания =='));
+    expect(diagnosticsIndex).toBeLessThan(text.indexOf('== Протокол =='));
+    expect(text).toContain(
+      `Файлов: 1 (${diagnose.formatBytes(file.bytes)}), последний: app-20261229.jsonl (${diagnose.formatBytes(file.bytes)})`,
+    );
+    expect(text).toContain('Строк: 32, событий в хвосте: 20, ошибок разбора: 2');
+    const lastEventLine = `  - ${new Date(NOW - 60_000).toISOString()} | warn | unresponsive | n=30, ok=true`;
+    expect(text).toContain(lastEventLine);
+    expect(text).toContain(`- ${expectedParseWarning}`);
+
+    const parsedJson = JSON.parse(diagnose.formatWindowsDiagnostics(report, { json: true })) as DiagnoseReport;
+    expect(parsedJson.diagnostics.lastFile).toBe('app-20261229.jsonl');
+    expect(parsedJson.diagnostics.events).toHaveLength(20);
+    expect(parsedJson.diagnostics.parseErrors).toBe(2);
+  });
+
+  it('18. предупреждение при level:error в хвосте (и для реального формата), без ошибок — нет', () => {
+    const root = makeTempDir();
+    const fx = createCleanFixture(root);
+    const infoIso = new Date(NOW - 5 * 60_000).toISOString();
+    const errorIso = new Date(NOW - 60_000).toISOString();
+
+    // Явное поле level:'error'
+    writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', [
+      JSON.stringify({ ts: infoIso, level: 'info', event: 'deep-link', message: 'ok' }),
+      JSON.stringify({ ts: errorIso, level: 'error', event: 'render-process-gone', message: 'crash' }),
+    ]);
+    const report = collectClean(fx);
+    const expectedWarning = `В журнале диагностики есть ошибки: 1 из 2 последних событий; последняя: render-process-gone (${errorIso}).`;
+    expect(report.warnings).toContain(expectedWarning);
+    const text = diagnose.formatWindowsDiagnostics(report);
+    expect(text).toContain(`- ${expectedWarning}`);
+    expect(text).toContain('render-process-gone');
+
+    // Реальный формат desktop/main.cjs: level выводится из имени события.
+    writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', [
+      JSON.stringify({ ts: new Date(NOW - 2 * 60_000).toISOString(), event: 'deep-link', data: { ok: true } }),
+      JSON.stringify({
+        ts: errorIso,
+        event: 'update-error',
+        data: { errorCode: 'network', error: 'boom', latestVersion: '3.0.58' },
+      }),
+    ]);
+    const realReport = collectClean(fx);
+    expect(realReport.diagnostics.events[0]).toMatchObject({
+      at: NOW - 2 * 60_000,
+      level: 'info',
+      event: 'deep-link',
+      message: 'ok=true',
+    });
+    expect(realReport.diagnostics.events[1]).toMatchObject({
+      at: NOW - 60_000,
+      level: 'error',
+      event: 'update-error',
+      message: 'errorCode=network, error=boom, latestVersion=3.0.58',
+    });
+    expect(realReport.warnings).toContain(
+      `В журнале диагностики есть ошибки: 1 из 2 последних событий; последняя: update-error (${errorIso}).`,
+    );
+
+    // Без ошибок в хвосте предупреждения нет.
+    writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', [
+      JSON.stringify({ ts: infoIso, event: 'deep-link', data: { ok: true } }),
+      JSON.stringify({ ts: errorIso, event: 'unresponsive', data: { url: 'app://index.html' } }),
+    ]);
+    const okReport = collectClean(fx);
+    expect(okReport.diagnostics.events.map((event) => event.level)).toEqual(['info', 'warn']);
+    expect(hasWarning(okReport.warnings, /журнале диагностики есть ошибки/)).toBe(false);
+    expect(okReport.warnings).toEqual([]);
+  });
+
+  it('19. diagnosticsTail ограничивает хвост и валидируется в диапазоне 1..200', () => {
+    const root = makeTempDir();
+    const fx = createCleanFixture(root);
+    const makeLines = (count: number): string[] =>
+      Array.from({ length: count }, (_, index) =>
+        JSON.stringify({
+          ts: new Date(NOW - (count - index) * 60_000).toISOString(),
+          level: 'info',
+          event: `evt-${index + 1}`,
+          message: `m-${index + 1}`,
+        }),
+      );
+    writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', makeLines(10));
+
+    const tail3 = collectClean(fx, makeFakeExec(), { diagnosticsTail: 3 });
+    expect(tail3.diagnostics.events.map((event) => event.event)).toEqual(['evt-8', 'evt-9', 'evt-10']);
+    expect(tail3.diagnostics.events[0]).toEqual({
+      at: NOW - 3 * 60_000,
+      level: 'info',
+      event: 'evt-8',
+      message: 'm-8',
+    });
+    expect(tail3.diagnostics.lines).toBe(10);
+    expect(tail3.diagnostics.events).toHaveLength(3);
+
+    // Нижняя граница: 0 приводится к 1.
+    const tailZero = collectClean(fx, makeFakeExec(), { diagnosticsTail: 0 });
+    expect(tailZero.diagnostics.events.map((event) => event.event)).toEqual(['evt-10']);
+
+    // Верхняя граница: 999 приводится к 200, по умолчанию — 20.
+    writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', makeLines(210));
+    const tailHigh = collectClean(fx, makeFakeExec(), { diagnosticsTail: 999 });
+    expect(tailHigh.diagnostics.events).toHaveLength(diagnose.DIAGNOSTICS_TAIL_MAX);
+    expect(tailHigh.diagnostics.events[0].event).toBe('evt-11');
+    expect(tailHigh.diagnostics.events[199].event).toBe('evt-210');
+    const tailDefault = collectClean(fx);
+    expect(tailDefault.diagnostics.events).toHaveLength(diagnose.DIAGNOSTICS_TAIL_DEFAULT);
+    expect(tailDefault.diagnostics.events[0].event).toBe('evt-191');
+    expect(tailDefault.diagnostics.events[19].event).toBe('evt-210');
+  });
+
+  it('20. санитизация: длинные строки обрезаны, вложенные объекты не протекают', () => {
+    const root = makeTempDir();
+    const fx = createCleanFixture(root);
+    const longMessage = 'M'.repeat(1500);
+    const longEvent = `evt-${'E'.repeat(200)}`;
+    writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', [
+      JSON.stringify({
+        ts: new Date(NOW - 2 * 60_000).toISOString(),
+        level: 'warning',
+        event: 'long-message',
+        message: `${longMessage}\n\t`,
+        nested: { secretNested: 'nested-leak' },
+        meta: { secretMeta: 'meta-leak' },
+      }),
+      JSON.stringify({
+        ts: new Date(NOW - 60_000).toISOString(),
+        event: longEvent,
+        data: {
+          token: 'super-secret-token',
+          note: 'N'.repeat(500),
+          nested: { deep: 'deep-leak' },
+          list: ['array-leak'],
+          count: 2,
+          ok: true,
+        },
+        extra: { unknown: 'unknown-leak' },
+      }),
+    ]);
+
+    const report = collectClean(fx);
+    const [first, second] = report.diagnostics.events;
+    expect(Object.keys(first)).toEqual(['at', 'level', 'event', 'message']);
+    expect(first.level).toBe('warn');
+    expect(first.message).toBe('M'.repeat(300));
+    expect(first.event).toBe('long-message');
+    expect(Object.keys(second)).toEqual(['at', 'level', 'event', 'message']);
+    expect(second.event).toBe(longEvent.slice(0, 80));
+    expect(second.event).toHaveLength(80);
+    expect(second.level).toBe('info');
+    expect(second.message).toBe(`token=[redacted], note=${'N'.repeat(120)}, count=2, ok=true`);
+    expect(second.message.length).toBeLessThanOrEqual(300);
+
+    const diagnosticsJson = JSON.stringify(report.diagnostics);
+    for (const leak of ['nested-leak', 'meta-leak', 'super-secret-token', 'deep-leak', 'array-leak', 'unknown-leak']) {
+      expect(diagnosticsJson).not.toContain(leak);
+    }
+
+    // Валидный JSON, но не объект события / без event — считается битой строкой.
+    writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', ['[1,2,3]', '{"level":"info"}', 'null']);
+    const badReport = collectClean(fx);
+    expect(badReport.diagnostics.events).toEqual([]);
+    expect(badReport.diagnostics.parseErrors).toBe(3);
+    expect(badReport.diagnostics.lines).toBe(3);
+    expect(hasWarning(badReport.warnings, /повреждённые строки: 3/)).toBe(true);
+  });
+
+  it('21. гигантский файл читается только с конца (MAX_DIAGNOSTICS_READ_BYTES)', () => {
+    const root = makeTempDir();
+    const fx = createCleanFixture(root);
+    const limit = diagnose.MAX_DIAGNOSTICS_READ_BYTES;
+    const hugeLine = `{"ts":"2026-12-29T11:00:00.000Z","event":"huge","data":{"pad":"${'x'.repeat(limit + 1024)}"}}`;
+    const tailLines = Array.from({ length: 25 }, (_, index) =>
+      JSON.stringify({
+        ts: new Date(NOW - (25 - index) * 60_000).toISOString(),
+        level: 'info',
+        event: `tail-${index + 1}`,
+        message: `m-${index + 1}`,
+      }),
+    );
+    const file = writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', [hugeLine, ...tailLines]);
+    expect(file.bytes).toBeGreaterThan(limit);
+
+    const report = collectClean(fx);
+    expect(report.diagnostics.truncated).toBe(true);
+    expect(report.diagnostics.totalBytes).toBe(file.bytes);
+    expect(report.diagnostics.events).toHaveLength(20);
+    expect(report.diagnostics.events[0].event).toBe('tail-6');
+    expect(report.diagnostics.events[19].event).toBe('tail-25');
+    expect(report.diagnostics.parseErrors).toBe(0);
+    expect(report.diagnostics.lines).toBe(25);
+  });
+
+  it('22. runCli(--user-data ... --json --no-tasks --no-registry) → exitCode 0 и diagnostics в JSON', () => {
+    const root = makeTempDir();
+    const fx = createCleanFixture(root);
+    const lines = Array.from({ length: 4 }, (_, index) =>
+      JSON.stringify({
+        ts: new Date(NOW - (4 - index) * 60_000).toISOString(),
+        level: 'info',
+        event: `cli-${index + 1}`,
+        message: `m-${index + 1}`,
+      }),
+    );
+    writeDiagnosticsFixtureFile(fx.userDataDir, 'app-20261229.jsonl', lines);
+    const out: string[] = [];
+    const err: string[] = [];
+    const missingExe = path.join(root, 'missing.exe');
+    const result = diagnose.runCli(
+      ['--user-data', fx.userDataDir, '--json', '--no-tasks', '--no-registry', '--exe', missingExe],
+      { stdout: (text) => out.push(text), stderr: (text) => err.push(text) },
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(err).toEqual([]);
+    const parsed = JSON.parse(out.join('')) as DiagnoseReport;
+    expect(parsed.userData.dir).toBe(fx.userDataDir);
+    expect(parsed.diagnostics.dir).toBe(path.join(fx.userDataDir, 'diagnostics'));
+    expect(parsed.diagnostics.exists).toBe(true);
+    expect(parsed.diagnostics.lastFile).toBe('app-20261229.jsonl');
+    expect(parsed.diagnostics.events.map((event) => event.event)).toEqual(['cli-1', 'cli-2', 'cli-3', 'cli-4']);
+    expect(parsed.protocol.skipped).toBe(true);
+    expect(parsed.scheduledTasks.skipped).toBe(true);
+  });
+
+  it('23. diagnosticsDir переопределяет каталог; последним берётся активный файл, а не ротация', () => {
+    const root = makeTempDir();
+    const fx = createCleanFixture(root);
+    const customDir = path.join(root, 'custom-diagnostics');
+    fs.mkdirSync(customDir, { recursive: true });
+    const oldContent = `${JSON.stringify({ ts: new Date(NOW - 3 * 60 * 60_000).toISOString(), event: 'old', data: {} })}\n`;
+    const rotatedContent = `${JSON.stringify({ ts: new Date(NOW - 2 * 60 * 60_000).toISOString(), event: 'rotated', data: {} })}\n`;
+    const activeLines = [
+      JSON.stringify({ ts: new Date(NOW - 2 * 60_000).toISOString(), level: 'info', event: 'new-1', message: 'a' }),
+      JSON.stringify({ ts: new Date(NOW - 60_000).toISOString(), level: 'info', event: 'new-2', message: 'b' }),
+    ];
+    const activeContent = `${activeLines.join('\n')}\n`;
+    writeFileEnsured(path.join(customDir, 'app-20261228.jsonl'), oldContent);
+    writeFileEnsured(path.join(customDir, 'app-20261229.1.jsonl'), rotatedContent);
+    writeFileEnsured(path.join(customDir, 'app-20261229.jsonl'), activeContent);
+    writeFileEnsured(path.join(customDir, 'notes.txt'), 'ignored');
+
+    const report = collectClean(fx, makeFakeExec(), { diagnosticsDir: customDir, diagnosticsTail: 5 });
+    const totalBytes =
+      Buffer.byteLength(oldContent, 'utf8') +
+      Buffer.byteLength(rotatedContent, 'utf8') +
+      Buffer.byteLength(activeContent, 'utf8');
+    expect(report.diagnostics).toMatchObject({
+      dir: customDir,
+      exists: true,
+      error: null,
+      fileCount: 3,
+      totalBytes,
+      lastFile: 'app-20261229.jsonl',
+      lastFileSize: Buffer.byteLength(activeContent, 'utf8'),
+      lines: 2,
+      parseErrors: 0,
+    });
+    // Ротации и старые даты в хвост текущего файла не попадают.
+    expect(report.diagnostics.events.map((event) => event.event)).toEqual(['new-1', 'new-2']);
   });
 });

@@ -16,6 +16,9 @@
  *  • Blob кладётся как есть (не base64) — нет +33 % объёма и мегабайтных строк;
  *  • осиротевшие записи (не из `he_pl_set_video`) убирает pruneSetVideoBlobs;
  *  • getSetVideoStorageUsage — занято/лимит для предупреждения в UI;
+ *  • listSetVideoBlobs / restoreSetVideoBlob — выгрузка байтов в полную
+ *    резервную копию и обратная запись под ТЕМ ЖЕ id (ссылки `idb:set-video/<id>`
+ *    в `he_pl_set_video` остаются валидными после восстановления);
  *  • clearAllSetVideoBlobs — полная очистка (сброс данных/восстановление копии);
  *  • в тестах/среде без IndexedDB — in-memory Map, как в note-media-store.
  */
@@ -64,6 +67,13 @@ export interface SavedSetVideoBlob {
   id: string;
   /** Стабильная ссылка для localStorage: `idb:set-video/<id>`. */
   uri: string;
+}
+
+/** Запись видео для резервной копии: id, Blob и метаданные (`mime`/`size`/`createdAt`/`slot`). */
+export interface SetVideoBlobEntry {
+  id: string;
+  blob: Blob;
+  meta: Record<string, unknown>;
 }
 
 const isTestEnv = () =>
@@ -191,6 +201,19 @@ function limitMbLabel(bytes: number): string {
   return String(Math.round(bytes / (1024 * 1024)));
 }
 
+function errorText(e: unknown): string {
+  if (e instanceof Error) return e.message || e.name;
+  return String(e ?? 'неизвестная ошибка');
+}
+
+function requestErrorText(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object') {
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === 'string' && message.trim()) return message;
+  }
+  return fallback;
+}
+
 /**
  * Сохранить Blob видео. Бросает явную ошибку при пустом/слишком большом файле
  * или сбое записи. Перед записью вытесняет самые старые записи, если новый
@@ -228,6 +251,26 @@ export async function saveSetVideoBlob(blob: Blob, meta: SetVideoBlobMeta = {}):
     typeof meta?.createdAt === 'number' && Number.isFinite(meta.createdAt) ? meta.createdAt : Date.now();
   const slot = typeof meta?.slot === 'string' && meta.slot.trim() ? meta.slot.trim().slice(0, 200) : undefined;
   const record: SetVideoBlobRecord = { id, blob, mime, size: blob.size, createdAt, ...(slot ? { slot } : {}) };
+  // Снимок вытесняемых записей до удаления: если запись нового ролика
+  // сорвётся (квота/сбой IDB), вернём старые записи обратно, а не потеряем их.
+  const evicted: SetVideoBlobRecord[] = [];
+  let evictedRestored = false;
+  const restoreEvicted = async (): Promise<void> => {
+    if (evictedRestored) return;
+    evictedRestored = true;
+    for (const rec of evicted) {
+      try {
+        await restoreSetVideoBlob(rec.id, rec.blob, {
+          mime: rec.mime,
+          size: rec.size,
+          createdAt: rec.createdAt,
+          ...(rec.slot ? { slot: rec.slot } : {}),
+        });
+      } catch {
+        /* best-effort: восстановление старых записей не должно маскировать исходную ошибку */
+      }
+    }
+  };
   // Общий лимит: вытесняем самые старые записи (по createdAt), пока новый ролик не поместится.
   try {
     const existing = await listRecords();
@@ -243,16 +286,23 @@ export async function saveSetVideoBlob(blob: Blob, meta: SetVideoBlobMeta = {}):
           .sort((a, b) => recordCreatedAt(a) - recordCreatedAt(b));
         for (const rec of oldestFirst) {
           if (projected <= totalMax) break;
-          if (await deleteSetVideoBlob(rec.id)) projected -= recordSize(rec);
+          // Снимок до удаления: id/blob/meta вытесняемой записи для отката.
+          const snapshot: SetVideoBlobRecord = { ...rec };
+          if (await deleteSetVideoBlob(rec.id)) {
+            evicted.push(snapshot);
+            projected -= recordSize(rec);
+          }
         }
       }
       if (projected > totalMax) {
+        await restoreEvicted();
         throw new Error(
           `Хранилище видео заполнено: не удалось освободить место (лимит ${limitMbLabel(totalMax)} МБ) — не сохранено на устройстве.`,
         );
       }
     }
   } catch (err) {
+    await restoreEvicted();
     if (err instanceof Error && err.message.startsWith('Хранилище видео заполнено')) throw err;
     /* не удалось прочитать/вытеснить старые — пробуем записать; сбой записи обработается ниже */
   }
@@ -263,14 +313,19 @@ export async function saveSetVideoBlob(blob: Blob, meta: SetVideoBlobMeta = {}):
   try {
     const db = await openDB();
     const ok = await new Promise<boolean>((resolve) => {
-      const tx = db.transaction(PL_SET_VIDEO_STORE_NAME, 'readwrite');
-      tx.objectStore(PL_SET_VIDEO_STORE_NAME).put(record);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
+      try {
+        const tx = db.transaction(PL_SET_VIDEO_STORE_NAME, 'readwrite');
+        tx.objectStore(PL_SET_VIDEO_STORE_NAME).put(record);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
     });
     if (!ok) throw new Error('Не удалось записать видео в память приложения.');
   } catch (err) {
+    await restoreEvicted();
     if (err instanceof Error && err.message.startsWith('Не удалось')) throw err;
     throw new Error('Не удалось записать видео в память приложения.');
   }
@@ -323,22 +378,41 @@ export async function deleteSetVideoBlob(idOrUri: string): Promise<boolean> {
   }
 }
 
-async function listRecords(): Promise<SetVideoBlobRecord[] | null> {
-  if (isTestEnv()) return [...memory.values()];
+async function listRecordsResult(): Promise<{ records: SetVideoBlobRecord[]; error: string | null }> {
+  if (isTestEnv()) return { records: [...memory.values()], error: null };
   try {
     const db = await openDB();
-    return await new Promise<SetVideoBlobRecord[] | null>((resolve) => {
-      const tx = db.transaction(PL_SET_VIDEO_STORE_NAME, 'readonly');
-      const req = tx.objectStore(PL_SET_VIDEO_STORE_NAME).getAll();
-      req.onsuccess = () => {
-        const rows = Array.isArray(req.result) ? req.result : [];
-        resolve(rows.filter((r): r is SetVideoBlobRecord => !!r && typeof r === 'object' && typeof r.id === 'string'));
-      };
-      req.onerror = () => resolve(null);
+    return await new Promise<{ records: SetVideoBlobRecord[]; error: string | null }>((resolve) => {
+      try {
+        const tx = db.transaction(PL_SET_VIDEO_STORE_NAME, 'readonly');
+        const req = tx.objectStore(PL_SET_VIDEO_STORE_NAME).getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          resolve({
+            records: rows.filter(
+              (r): r is SetVideoBlobRecord => !!r && typeof r === 'object' && typeof r.id === 'string',
+            ),
+            error: null,
+          });
+        };
+        req.onerror = () =>
+          resolve({ records: [], error: requestErrorText(req.error, 'не удалось прочитать видео подходов') });
+        tx.onerror = () =>
+          resolve({ records: [], error: requestErrorText(tx.error, 'чтение видео подходов прервано') });
+        tx.onabort = () =>
+          resolve({ records: [], error: requestErrorText(tx.error, 'чтение видео подходов прервано') });
+      } catch (e) {
+        resolve({ records: [], error: errorText(e) });
+      }
     });
-  } catch {
-    return null;
+  } catch (e) {
+    return { records: [], error: errorText(e) };
   }
+}
+
+async function listRecords(): Promise<SetVideoBlobRecord[] | null> {
+  const result = await listRecordsResult();
+  return result.error ? null : result.records;
 }
 
 /**
@@ -351,6 +425,115 @@ export async function getSetVideoStorageUsage(): Promise<SetVideoStorageUsage> {
   let totalBytes = 0;
   for (const rec of records) totalBytes += recordSize(rec);
   return { totalBytes, count: records.length, maxBytes: PL_SET_VIDEO_TOTAL_MAX_BYTES };
+}
+
+function entryFromRecord(rec: SetVideoBlobRecord): SetVideoBlobEntry | null {
+  const id = parseId(rec?.id);
+  if (!id) return null;
+  const blob = blobFromRecord(rec);
+  if (!blob || typeof blob.size !== 'number' || !Number.isFinite(blob.size) || blob.size <= 0) return null;
+  const meta: Record<string, unknown> = {
+    mime: rec.mime || blob.type || 'video/webm',
+    size: Math.round(blob.size),
+  };
+  const createdAt = recordCreatedAt(rec);
+  if (createdAt > 0) meta.createdAt = createdAt;
+  if (typeof rec.slot === 'string' && rec.slot.trim()) meta.slot = rec.slot.trim().slice(0, 200);
+  return { id, blob, meta };
+}
+
+/**
+ * Все записи видео для резервной копии: `{ id, blob, meta }`, где `meta` несёт
+ * `mime`, `size`, а также `createdAt`/`slot`, если они есть в записи.
+ * Строгий вариант: сбой чтения IndexedDB не глотается, а возвращается в
+ * `error` (`entries: []`, `error: <строка>`); никогда не бросает.
+ */
+export async function listSetVideoBlobsStrict(): Promise<{ entries: SetVideoBlobEntry[]; error: string | null }> {
+  try {
+    const result = await listRecordsResult();
+    if (result.error) return { entries: [], error: result.error };
+    const entries: SetVideoBlobEntry[] = [];
+    for (const rec of result.records) {
+      const entry = entryFromRecord(rec);
+      if (entry) entries.push(entry);
+    }
+    return { entries, error: null };
+  } catch (e) {
+    return { entries: [], error: errorText(e) };
+  }
+}
+
+/**
+ * Все записи видео для резервной копии: `{ id, blob, meta }`, где `meta` несёт
+ * `mime`, `size`, а также `createdAt`/`slot`, если они есть в записи.
+ * При любой ошибке/недоступном IndexedDB — пустой список (никогда не бросает).
+ * Для резервной копии, которой важно отличить сбой от «видео нет», есть
+ * `listSetVideoBlobsStrict`.
+ */
+export async function listSetVideoBlobs(): Promise<SetVideoBlobEntry[]> {
+  const { entries, error } = await listSetVideoBlobsStrict();
+  return error ? [] : entries;
+}
+
+/**
+ * Восстановить Blob видео под ЗАДАННЫМ id (не генерируя новый): так ссылки
+ * `idb:set-video/<id>` из восстановленного `he_pl_set_video` остаются валидными.
+ * Принимает и «голый» id, и ссылку `idb:set-video/<id>`. Запись с тем же id
+ * перезаписывается. Невалидный id/пустой или слишком большой (> 200 МБ) Blob,
+ * сбой записи — `false`; никогда не бросает.
+ */
+export async function restoreSetVideoBlob(id: string, blob: Blob, meta?: Record<string, unknown>): Promise<boolean> {
+  try {
+    const cleanId = parseId(id);
+    if (!cleanId) return false;
+    if (
+      !blob ||
+      typeof blob !== 'object' ||
+      typeof blob.size !== 'number' ||
+      !Number.isFinite(blob.size) ||
+      blob.size <= 0
+    ) {
+      return false;
+    }
+    if (typeof Blob !== 'undefined' && !(blob instanceof Blob)) return false;
+    if (blob.size > PL_SET_VIDEO_MAX_BYTES) return false;
+    const mimeFromMeta = meta && typeof meta.mime === 'string' ? meta.mime.trim() : '';
+    const mime = (mimeFromMeta || String(blob.type || '').trim() || 'video/webm').slice(0, 80);
+    const rawCreatedAt = meta ? meta.createdAt : undefined;
+    const createdAt =
+      typeof rawCreatedAt === 'number' && Number.isFinite(rawCreatedAt) && rawCreatedAt > 0 ? rawCreatedAt : Date.now();
+    const slot = meta && typeof meta.slot === 'string' && meta.slot.trim() ? meta.slot.trim().slice(0, 200) : undefined;
+    const record: SetVideoBlobRecord = {
+      id: cleanId,
+      blob,
+      mime,
+      size: blob.size,
+      createdAt,
+      ...(slot ? { slot } : {}),
+    };
+    if (isTestEnv()) {
+      memory.set(cleanId, record);
+      return true;
+    }
+    try {
+      const db = await openDB();
+      return await new Promise<boolean>((resolve) => {
+        try {
+          const tx = db.transaction(PL_SET_VIDEO_STORE_NAME, 'readwrite');
+          tx.objectStore(PL_SET_VIDEO_STORE_NAME).put(record);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+          tx.onabort = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      });
+    } catch {
+      return false;
+    }
+  } catch {
+    return false;
+  }
 }
 
 /**
