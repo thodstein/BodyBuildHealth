@@ -580,3 +580,14 @@ Windows в CI (`windows-build` 3.0.90/3.0.91) падает на 6 проверк
 следующем разделе); локально не воспроизводится ни на одном из вариантов (dev-исходники, production-бандл CI,
 упакованный build, 1280×860 и 1024×720), поэтому в смоук добавлена диагностика (`tabKeydowns`, `p1`,
 `p1Routes`, `p1Active`, `activePane`, `activeCardIndex`) — ожидается прогон windows-build по коммиту `6998bfe5d`.
+
+**Доводка после первого CI-прогона (коммиты `c61aecfe1`, `b4183d185`):** (1) `windows-build.yml` получил input
+`commit` (полный SHA, валидация, `checkout ref: inputs.commit || github.sha`), `android-apk.yml` передаёт
+`-f commit=$GITHUB_SHA` — Windows-сборка привязана к тому же коммиту, что и релиз android-apk; (2) исправлен
+TS2345 в `toolScreenTone` (`ToolScreenShell.tsx`, `const tokens: string[]`); (3) при разборе ошибок type-check
+выяснилось, что в слот-2 попали чужие незакоммиченные фрагменты (`SupMedTimerBadges` в `SupportDiaryView`,
+JSON-экспорт в `ShoppingListPanel`) — после волн 28–29 (`db1ac8a9e`, `0e394bdc7`) движок `shopping-list.engine`
+и `SupplementComplianceCard` уже содержат нужные экспорты, `SupportDiaryView` возвращён к состоянию HEAD,
+`ShoppingListPanel` в HEAD без JSON-ветки. CI на `b4183d185`: **Type check ✓, Verify APK markers & CI ✓
+(verify:apk-design / verify:apk-ci / verify:windows-ci / verify:ios-ci), Guard crate tests ✓**, далее desktop-тесты
+и остальные шаги — в процессе; локально W8-набор: 15 файлов / 245 тестов PASS, W2d: 45 тестов PASS.
