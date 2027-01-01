@@ -1,8 +1,8 @@
 /** training-studios.ts — единый реестр студий зоны «Интеллект тренировки».
  *
  * Источник правды для:
- *  - 6 студий зоны (2 frozen: диагностика/биомеханика + 4 новых);
- *  - 12 разделов новых студий (5 + 2 + 1 + 4);
+ *  - 7 студий зоны (2 frozen: диагностика/биомеханика + 5 новых);
+ *  - 17 разделов новых студий (5 + 2 + 1 + 4 + 5 «Здоровье»);
  *  - всех легаси-вкладок/алиасов (TrainingTab, nav.ts, нутритивные алиасы «Питания»);
  *  - ключевых слов поиска, видов спорта и ключей живых бейджей.
  *
@@ -11,14 +11,15 @@
  */
 import type { TrainingTab } from './shared';
 
-export type StudioId = 'diagnostic' | 'biomechanics' | 'load' | 'exercise' | 'joints' | 'recovery';
-export type NewStudioTab = 'load_studio' | 'exercise_studio' | 'joints_studio' | 'recovery_studio';
+export type StudioId = 'diagnostic' | 'biomechanics' | 'load' | 'exercise' | 'joints' | 'recovery' | 'health';
+export type NewStudioTab = 'load_studio' | 'exercise_studio' | 'joints_studio' | 'recovery_studio' | 'health_studio';
 export type SportFilter = 'all' | 'bb' | 'pl' | 'wl' | 'arm' | 'sm';
 export type LoadSectionId = 'intelligence' | 'strength' | 'volume' | 'quality' | 'periodization';
 export type ExerciseSectionId = 'exercise' | 'tempo';
 export type JointsSectionId = 'joints';
 export type RecoverySectionId = 'metabolic' | 'protein_kidney' | 'peri' | 'mix';
-export type StudioSectionId = LoadSectionId | ExerciseSectionId | JointsSectionId | RecoverySectionId;
+export type HealthSectionId = 'pulse' | 'labs' | 'body' | 'supps' | 'prevention';
+export type StudioSectionId = LoadSectionId | ExerciseSectionId | JointsSectionId | RecoverySectionId | HealthSectionId;
 
 export interface StudioSectionDef {
   /** Стабильный id раздела (внутри студии). */
@@ -88,7 +89,13 @@ export interface ResolvedStudioHub {
   focus?: string;
 }
 
-const NEW_STUDIO_TABS: NewStudioTab[] = ['load_studio', 'exercise_studio', 'joints_studio', 'recovery_studio'];
+const NEW_STUDIO_TABS: NewStudioTab[] = [
+  'load_studio',
+  'exercise_studio',
+  'joints_studio',
+  'recovery_studio',
+  'health_studio',
+];
 
 export function isNewStudioTab(tab: string): tab is NewStudioTab {
   return (NEW_STUDIO_TABS as string[]).includes(tab);
@@ -620,6 +627,153 @@ const RECOVERY_SECTIONS: StudioSectionDef[] = [
   },
 ];
 
+/** HS-волна 1: 7-я студия «Здоровье» — 5 разделов MVP (P1–P5, L1–L3/L5–L7, B1/B3/B7, S5, Pr1/Pr2/Pr4). */
+const HEALTH_SECTIONS: StudioSectionDef[] = [
+  {
+    id: 'pulse',
+    label: 'Пульт',
+    labelEn: 'Pulse',
+    icon: 'activity',
+    desc: 'Индекс здоровья, статусы 8 систем организма, «что изменилось» и «что делать» на живых данных',
+    keywords: [
+      'пульт',
+      'пульс',
+      'pulse',
+      'здоровье',
+      'health',
+      'индекс здоровья',
+      'health score',
+      'статусы систем',
+      'системы организма',
+      'что изменилось',
+      'что делать',
+      'действия',
+      'линза аас',
+      'health lens',
+      'сводка здоровья',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['health_hub'],
+    legacyModes: { health_hub: {}, health_pulse: {}, health_summary: {} },
+  },
+  {
+    id: 'labs',
+    label: 'Анализы',
+    labelEn: 'Labs',
+    icon: 'file',
+    desc: 'Панели со статусом и дельтой, план добора, скоры и индексы — полный экран анализов внутри студии',
+    keywords: [
+      'анализы',
+      'labs',
+      'bloodwork',
+      'кровь',
+      'панели',
+      'биохимия',
+      'оак',
+      'липиды',
+      'печень',
+      'почки',
+      'гормоны',
+      'ттг',
+      'ферритин',
+      'глюкоза',
+      'гликированный',
+      'план добора',
+      'анализы по курсу',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['health_labs'],
+    legacyModes: { health_labs: {}, health_bloodwork: {} },
+  },
+  {
+    id: 'body',
+    label: 'Тело и боль',
+    labelEn: 'Body & pain',
+    icon: 'heart',
+    desc: 'Карта боли 2D (спереди/сзади), динамика зон за 7/30 дней и дневник здоровья',
+    keywords: [
+      'тело',
+      'боль',
+      'body',
+      'pain',
+      'карта боли',
+      'карта тела',
+      'body map',
+      'где болит',
+      'суставы',
+      'мышцы',
+      'спина',
+      'колено',
+      'плечо',
+      'локоть',
+      'тазобедренный',
+      'динамика боли',
+      'дневник здоровья',
+      'симптомы',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['health_body'],
+    legacyModes: { health_body: {}, health_pain_map: {}, pain_map: {} },
+  },
+  {
+    id: 'supps',
+    label: 'БАД и препараты',
+    labelEn: 'Supplements',
+    icon: 'pill',
+    desc: 'Точечные расчёты поддержки: биодоступность, доза, синергия, тайминг, аналоги, паспорт вещества',
+    keywords: [
+      'бад',
+      'препараты',
+      'добавки',
+      'supps',
+      'supplements',
+      'биодоступность',
+      'доза',
+      'дозировка',
+      'синергия',
+      'тайминг',
+      'аналоги',
+      'паспорт вещества',
+      'поддержка',
+      'витамины',
+      'минералы',
+      'калькулятор поддержки',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['health_supps'],
+    legacyModes: { health_supps: {}, health_supplements: {}, support_tools: {} },
+  },
+  {
+    id: 'prevention',
+    label: 'Профилактика',
+    labelEn: 'Prevention',
+    icon: 'shield',
+    desc: 'Календарь «сдать/пройти» (просрочено → план), клинические риск-скоры и часы ретейста',
+    keywords: [
+      'профилактика',
+      'prevention',
+      'календарь',
+      'сдать',
+      'пройти',
+      'риск-скоры',
+      'risk scores',
+      'score2',
+      'prevent',
+      'фиб4',
+      'fib-4',
+      'скф',
+      'ретейст',
+      'пересдача',
+      'чек-ап',
+      'checkup',
+      'диспансеризация',
+    ],
+    sports: ['bb', 'pl', 'wl', 'arm', 'sm'],
+    badgeKeys: ['health_prevention'],
+    legacyModes: { health_prevention: {}, health_risk_scores: {}, health_calendar: {} },
+  },
+];
+
 const DIAGNOSTIC_LEGACY: Array<[string, string]> = [
   ['diagnostic_studio', 'overview'],
   ['diagnostics', 'movement'],
@@ -642,7 +796,7 @@ const BIOMECHANICS_LEGACY: Array<[string, string]> = [
   ['video_lab_hub', 'video'],
 ];
 
-/** 6 студий в порядке отображения: Диагностика → Биомеханика → Нагрузка → Упражнение → Суставы → Восстановление. */
+/** 7 студий в порядке отображения: Диагностика → Биомеханика → Нагрузка → Упражнение → Суставы → Восстановление → Здоровье. */
 const STUDIOS: StudioDef[] = [
   {
     id: 'diagnostic',
@@ -717,6 +871,18 @@ const STUDIOS: StudioDef[] = [
     tagline: 'Что есть до и после, сколько белка безопасно и чем поддержать себя',
     sections: RECOVERY_SECTIONS,
     legacyTabs: RECOVERY_SECTIONS.flatMap((s) => Object.keys(s.legacyModes)),
+  },
+  {
+    id: 'health',
+    tab: 'health_studio',
+    title: 'Студия здоровья',
+    titleEn: 'Health studio',
+    icon: 'heart',
+    typeLine: 'Анализы → тело и боль → БАД → профилактика → устройства: что происходит и что делать',
+    typeLineEn: 'Labs → body & pain → supplements → prevention → devices: what happens and what to do',
+    tagline: 'Понять → разобраться → сделать: здоровье на живых данных',
+    sections: HEALTH_SECTIONS,
+    legacyTabs: HEALTH_SECTIONS.flatMap((s) => Object.keys(s.legacyModes)),
   },
 ];
 

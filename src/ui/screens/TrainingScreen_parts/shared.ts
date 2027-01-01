@@ -148,11 +148,12 @@ export type TrainingTab =
   | 'video_lab_hub'
   | 'biomechanics'
   | 'biomechanics_lab'
-  // 4 новые студии зоны «Интеллект тренировки» (реестр training-studios.ts)
+  // 5 новых студий зоны «Интеллект тренировки» (реестр training-studios.ts)
   | 'load_studio'
   | 'exercise_studio'
   | 'joints_studio'
   | 'recovery_studio'
+  | 'health_studio'
   | 'rituals'
   | 'tools';
 export type TrainingPage = 'hero' | 'planning' | 'constructor' | 'tabs';
@@ -261,6 +262,7 @@ export const TAB_LABELS: Record<TrainingTab, string> = {
   exercise_studio: '🏋️ Студия упражнения',
   joints_studio: '🦴 Студия суставов',
   recovery_studio: '🔋 Студия восстановления',
+  health_studio: '🩺 Студия здоровья',
 };
 
 // ══ Режим зоны «Планировщик»: ПЛ-авто / ББ-авто / Ручной / Кардио / Стронг+ТА / Единоборства / Арм

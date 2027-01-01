@@ -142,9 +142,9 @@ describe('X-06 — дашборд «Интеллект тренировки» у
     expect(container.querySelector('[data-studio-row="exercise"]')).toBeNull();
     expect(container.querySelector('[data-studio-row="diagnostic"]')).not.toBeNull();
     expect(container.querySelector('[data-studio-row="biomechanics"]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-studio-row]').length).toBe(5);
+    expect(container.querySelectorAll('[data-studio-row]').length).toBe(6);
     const text = (container.textContent || '').replace(/\s+/g, ' ');
-    expect(text).toContain('6 студий · 12 калькуляторов');
+    expect(text).toContain('7 студий · 17 калькуляторов');
     expect(text).toContain('Скрыто модулей: 1 · изменить в Профиль → Настройки → Модули');
   });
 
@@ -177,7 +177,7 @@ describe('X-06 — дашборд «Интеллект тренировки» у
     }
     const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
     expect(container.querySelector('[data-studio-row="load"]')).toBeNull();
-    expect(container.querySelectorAll('[data-studio-row]').length).toBe(5);
+    expect(container.querySelectorAll('[data-studio-row]').length).toBe(6);
     expect(container.textContent).toContain('Скрыто модулей: 5');
     expect(container.querySelector('[data-studio-row="diagnostic"]')).not.toBeNull();
   });
@@ -245,7 +245,7 @@ describe('X-06 — дашборд «Интеллект тренировки» у
     const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
     expect(container.querySelector('[data-studio-row="diagnostic"]')).not.toBeNull();
     expect(container.querySelector('[data-studio-row="biomechanics"]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-studio-row]').length).toBe(6);
+    expect(container.querySelectorAll('[data-studio-row]').length).toBe(7);
   });
 
   it('избранное/недавние: скрытые раздел и студия исчезают, frozen остаются, storage не чистится', () => {
@@ -425,7 +425,7 @@ describe('X-06 — хаб студии уважает модули', () => {
 });
 
 describe('X-06 — карточка «Модули» в настройках профиля', () => {
-  it('показывает 4 не-frozen студии и их разделы, подсказка про данные на месте', () => {
+  it('показывает 5 не-frozen студий и их разделы, подсказка про данные на месте', () => {
     render(<ModulesSettingsCard />);
     expect(screen.getByText(/Скрытие не удаляет данные/)).toBeTruthy();
     const studios = document.querySelectorAll('[data-module-studio-row]');
@@ -434,10 +434,11 @@ describe('X-06 — карточка «Модули» в настройках п�
       'exercise',
       'joints',
       'recovery',
+      'health',
     ]);
     expect(document.querySelector('[data-module-studio="diagnostic"]')).toBeNull();
     expect(document.querySelector('[data-module-studio="biomechanics"]')).toBeNull();
-    expect(document.querySelectorAll('[data-module-section]').length).toBe(12);
+    expect(document.querySelectorAll('[data-module-section]').length).toBe(17);
     const tempoBtn = document.querySelector('[data-module-section="tempo"]') as HTMLButtonElement;
     expect(tempoBtn.getAttribute('aria-pressed')).toBe('true');
     expect(tempoBtn.textContent).toBe('Вкл');
@@ -474,6 +475,7 @@ describe('X-06 — карточка «Модули» в настройках п�
     expect(text).toContain('Exercise studio');
     expect(text).toContain('Joints studio');
     expect(text).toContain('Recovery studio');
+    expect(text).toContain('Health studio');
     expect(text).toContain('Load and adaptation kinetics: dose → response → plan');
     expect(text).toContain('Console');
     expect(text).toContain('Strength');
@@ -495,6 +497,7 @@ describe('X-06 — карточка «Модули» в настройках п�
     const ru = (container.textContent || '').replace(/\s+/g, ' ');
     expect(ru).toContain('Студия нагрузки');
     expect(ru).toContain('Студия восстановления');
+    expect(ru).toContain('Студия здоровья');
     expect(ru).toContain('Темп');
     expect(ru).toContain('До и после тренировки');
     expect(ru).not.toContain('Load studio');

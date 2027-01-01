@@ -101,22 +101,23 @@ function renderDash(onOpenTool = vi.fn()) {
   return onOpenTool;
 }
 
-describe('TrainingIntelligenceDashboard — реестр 6 студий', () => {
-  it('6 строк-студий: 2 frozen + 4 новых; копия «6 студий · 12 калькуляторов»; нет 16 хабов', () => {
+describe('TrainingIntelligenceDashboard — реестр 7 студий', () => {
+  it('7 строк-студий: 2 frozen + 5 новых; копия «7 студий · 17 калькуляторов»; нет 16 хабов', () => {
     const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
     expect(container.querySelector('.train-inteldash')).not.toBeNull();
     const rows = container.querySelectorAll('[data-studio-row]');
-    expect(rows.length).toBe(6);
+    expect(rows.length).toBe(7);
     expect(container.querySelector('[data-studio-row="diagnostic"]')?.textContent).toContain('Студия диагностики');
     expect(container.querySelector('[data-studio-row="biomechanics"]')?.textContent).toContain('Биомеханика');
     expect(container.querySelector('[data-studio-row="load"]')?.textContent).toContain('Студия нагрузки');
     expect(container.querySelector('[data-studio-row="exercise"]')?.textContent).toContain('Студия упражнения');
     expect(container.querySelector('[data-studio-row="joints"]')?.textContent).toContain('Студия суставов');
     expect(container.querySelector('[data-studio-row="recovery"]')?.textContent).toContain('Студия восстановления');
+    expect(container.querySelector('[data-studio-row="health"]')?.textContent).toContain('Студия здоровья');
     const text = (container.textContent || '').replace(/\s+/g, ' ');
-    expect(text).toContain('6 студий · 12 калькуляторов');
+    expect(text).toContain('7 студий · 17 калькуляторов');
     expect(text).not.toContain('16 хабов');
-    // 12 ссылок-разделов в новых студиях (5+2+1+4)
+    // 17 ссылок-разделов в новых студиях (5+2+1+4+5 «Здоровье»)
     const sectionLinks = Array.from(container.querySelectorAll('[data-studio-row] .tstudio-link')).filter((b) =>
       [
         'Пульт',
@@ -131,9 +132,13 @@ describe('TrainingIntelligenceDashboard — реестр 6 студий', () => 
         'Белок и почки',
         'До и после тренировки',
         'Миксы',
+        'Анализы',
+        'Тело и боль',
+        'БАД и препараты',
+        'Профилактика',
       ].includes((b.textContent || '').trim()),
     );
-    expect(sectionLinks.length).toBe(12);
+    expect(sectionLinks.length).toBe(17);
   });
 
   it('поиск находит разделы по ключевым словам и открывает нужный раздел', () => {
@@ -191,7 +196,7 @@ describe('TrainingIntelligenceDashboard — реестр 6 студий', () => 
   it('спорт-фильтр скрывает неподходящие разделы, frozen-студии видны всегда', () => {
     const { container } = render(<TrainingIntelligenceDashboard {...baseProps} onOpenTool={vi.fn() as any} />);
     fireEvent.click(screen.getByRole('button', { name: 'Арм' }));
-    expect(container.querySelectorAll('[data-studio-row]').length).toBe(6);
+    expect(container.querySelectorAll('[data-studio-row]').length).toBe(7);
     const loadText = container.querySelector('[data-studio-row="load"]')?.textContent || '';
     expect(loadText).not.toContain('Качество');
     expect(loadText).not.toContain('Периодизация');

@@ -20,14 +20,14 @@ export const MODULES_EVENT = 'he-modules-updated';
 export const FROZEN_MODULE_IDS = ['diagnostic', 'biomechanics'] as const;
 
 /** Студии, которые можно скрыть целиком. */
-export const TOGGLEABLE_STUDIO_IDS = ['load', 'exercise', 'joints', 'recovery'] as const;
+export const TOGGLEABLE_STUDIO_IDS = ['load', 'exercise', 'joints', 'recovery', 'health'] as const;
 
 /** Ключ модуля-раздела: `studio:section` (например, `exercise:tempo`). */
 export function sectionModuleId(studioId: string, sectionId: string): string {
   return `${normalizeId(studioId)}:${normalizeId(sectionId)}`;
 }
 
-/** Разделы новых студий (5 + 2 + 1 + 4) в виде ключей `studio:section`. */
+/** Разделы новых студий (5 + 2 + 1 + 4 + 5 «Здоровье») в виде ключей `studio:section`. */
 export const TOGGLEABLE_SECTION_IDS = [
   'load:intelligence',
   'load:strength',
@@ -41,6 +41,11 @@ export const TOGGLEABLE_SECTION_IDS = [
   'recovery:protein_kidney',
   'recovery:peri',
   'recovery:mix',
+  'health:pulse',
+  'health:labs',
+  'health:body',
+  'health:supps',
+  'health:prevention',
 ] as const;
 
 export type ToggleableStudioId = (typeof TOGGLEABLE_STUDIO_IDS)[number];

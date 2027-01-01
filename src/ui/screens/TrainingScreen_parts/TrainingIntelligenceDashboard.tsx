@@ -80,6 +80,11 @@ const SECTION_ALIAS: Record<StudioSectionId, string> = {
   protein_kidney: 'protein_kidney',
   peri: 'peri',
   mix: 'mix_hub',
+  pulse: 'health_hub',
+  labs: 'health_labs',
+  body: 'health_body',
+  supps: 'health_supps',
+  prevention: 'health_prevention',
 };
 
 interface Props {
@@ -371,7 +376,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
             </h1>
             <p className="tstudio-lede" style={{ marginTop: 6 }}>
               {STUDIO_TOTAL_COUNT} студий · {STUDIO_SECTION_COUNT} калькуляторов: диагностика, биомеханика, нагрузка,
-              упражнение, суставы, восстановление.
+              упражнение, суставы, восстановление, здоровье.
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

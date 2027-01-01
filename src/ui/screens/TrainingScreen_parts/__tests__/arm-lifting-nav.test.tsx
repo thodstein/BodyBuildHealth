@@ -12,12 +12,14 @@ afterEach(() => {
 describe('diagnostic studio nav: единый вход вместо шести пилюль', () => {
   it('регистрация: Студия в calculators, легаси-вкладки остаются алиасами', () => {
     expect(ZONES.calculators.tabs).toContain('diagnostic_studio');
-    expect(ZONES.calculators.tabs).toHaveLength(6);
+    expect(ZONES.calculators.tabs).toContain('health_studio');
+    expect(ZONES.calculators.tabs).toHaveLength(7);
     expect(ZONES.calculators.categories).toBeUndefined();
     const all = allStudioLegacyTabs();
     expect(all).toContain('diagnostic_studio');
     expect(all).toContain('arm_lifting_diagnostics');
     expect(all).toContain('bb_diagnostics_hub');
+    expect(all).toContain('health_hub');
     expect(zoneForTab('diagnostic_studio')).toBe('calculators');
     expect(zoneForTab('arm_lifting_diagnostics')).toBe('calculators');
     expect(zoneForTab('wl_diagnostics_hub')).toBe('calculators');

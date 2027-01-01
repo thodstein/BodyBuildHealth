@@ -95,7 +95,7 @@ describe('TrainingScreen native hero', () => {
     expect(container.querySelector('.train-inteldash')).not.toBeNull();
   });
 
-  it('7. волна 1: ZONES.calculators = 6 студий, ленты категорий нет', async () => {
+  it('7. волна 1: ZONES.calculators = 7 студий (HS-1 «Здоровье»), ленты категорий нет', async () => {
     const { ZONES } = await import('../screens/TrainingScreen_parts/nav');
     const calc = ZONES.calculators;
     expect(calc.categories).toBeUndefined();
@@ -106,6 +106,7 @@ describe('TrainingScreen native hero', () => {
       'exercise_studio',
       'joints_studio',
       'recovery_studio',
+      'health_studio',
     ]);
   });
 

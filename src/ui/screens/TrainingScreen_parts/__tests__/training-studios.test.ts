@@ -21,15 +21,23 @@ import {
   type StudioId,
 } from '../training-studios';
 
-const NEW_STUDIOS: StudioId[] = ['load', 'exercise', 'joints', 'recovery'];
+const NEW_STUDIOS: StudioId[] = ['load', 'exercise', 'joints', 'recovery', 'health'];
 
-describe('training-studios — реестр 6 студий и 12 калькуляторов', () => {
-  it('6 студий: 2 frozen + 4 новых в целевом порядке', () => {
+describe('training-studios — реестр 7 студий и 17 калькуляторов', () => {
+  it('7 студий: 2 frozen + 5 новых в целевом порядке', () => {
     const cards = studioCardsModel();
-    expect(cards.map((s) => s.id)).toEqual(['diagnostic', 'biomechanics', 'load', 'exercise', 'joints', 'recovery']);
+    expect(cards.map((s) => s.id)).toEqual([
+      'diagnostic',
+      'biomechanics',
+      'load',
+      'exercise',
+      'joints',
+      'recovery',
+      'health',
+    ]);
     expect(cards.filter((s) => s.frozen).map((s) => s.id)).toEqual(['diagnostic', 'biomechanics']);
     expect(cards.filter((s) => !s.frozen).map((s) => s.id)).toEqual(NEW_STUDIOS);
-    expect(STUDIO_TOTAL_COUNT).toBe(6);
+    expect(STUDIO_TOTAL_COUNT).toBe(7);
     expect(studioZoneTabs()).toEqual([
       'diagnostic_studio',
       'biomechanics_lab',
@@ -37,11 +45,12 @@ describe('training-studios — реестр 6 студий и 12 калькул�
       'exercise_studio',
       'joints_studio',
       'recovery_studio',
+      'health_studio',
     ]);
   });
 
-  it('суммарно 12 разделов: 5 + 2 + 1 + 4', () => {
-    expect(STUDIO_SECTION_COUNT).toBe(12);
+  it('суммарно 17 разделов: 5 + 2 + 1 + 4 + 5 «Здоровье»', () => {
+    expect(STUDIO_SECTION_COUNT).toBe(17);
     expect(sectionsOfStudio('load').map((s) => s.id)).toEqual([
       'intelligence',
       'strength',
@@ -52,7 +61,8 @@ describe('training-studios — реестр 6 студий и 12 калькул�
     expect(sectionsOfStudio('exercise').map((s) => s.id)).toEqual(['exercise', 'tempo']);
     expect(sectionsOfStudio('joints').map((s) => s.id)).toEqual(['joints']);
     expect(sectionsOfStudio('recovery').map((s) => s.id)).toEqual(['metabolic', 'protein_kidney', 'peri', 'mix']);
-    expect(studioZoneSummary()).toBe('6 студий · 12 калькуляторов');
+    expect(sectionsOfStudio('health').map((s) => s.id)).toEqual(['pulse', 'labs', 'body', 'supps', 'prevention']);
+    expect(studioZoneSummary()).toBe('7 студий · 17 калькуляторов');
   });
 
   it('у каждой студии есть tab/title/typeLine/tagline, у новых — непустые секции', () => {
@@ -104,6 +114,7 @@ describe('training-studios — реестр 6 студий и 12 калькул�
   it('новые канонические вкладки:', () => {
     expect(isNewStudioTab('load_studio')).toBe(true);
     expect(isNewStudioTab('recovery_studio')).toBe(true);
+    expect(isNewStudioTab('health_studio')).toBe(true);
     expect(isNewStudioTab('intelligence_hub')).toBe(false);
     for (const id of NEW_STUDIOS) {
       const studio = studioById(id)!;

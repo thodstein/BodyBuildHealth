@@ -216,10 +216,18 @@ describe('modules — X-06 «Модули вкл/выкл»', () => {
       'exercise',
       'joints',
       'recovery',
+      'health',
     ]);
 
     const noRecovery = filterVisibleStudios(entries, ['recovery']);
-    expect(noRecovery.map((e) => e.studio.id)).toEqual(['diagnostic', 'biomechanics', 'load', 'exercise', 'joints']);
+    expect(noRecovery.map((e) => e.studio.id)).toEqual([
+      'diagnostic',
+      'biomechanics',
+      'load',
+      'exercise',
+      'joints',
+      'health',
+    ]);
     // frozen нельзя скрыть даже если id попал в список
     const frozenAttempt = filterVisibleStudios(entries, ['diagnostic', 'biomechanics']);
     expect(frozenAttempt.map((e) => e.studio.id)).toEqual([
@@ -229,6 +237,7 @@ describe('modules — X-06 «Модули вкл/выкл»', () => {
       'exercise',
       'joints',
       'recovery',
+      'health',
     ]);
     // скрытый раздел убирается из студии
     const noTempo = filterVisibleStudios(entries, ['exercise:tempo']);
@@ -243,7 +252,14 @@ describe('modules — X-06 «Модули вкл/выкл»', () => {
       'load:periodization',
     ]);
     expect(noLoad.some((e) => e.studio.id === 'load')).toBe(false);
-    expect(noLoad.map((e) => e.studio.id)).toEqual(['diagnostic', 'biomechanics', 'exercise', 'joints', 'recovery']);
+    expect(noLoad.map((e) => e.studio.id)).toEqual([
+      'diagnostic',
+      'biomechanics',
+      'exercise',
+      'joints',
+      'recovery',
+      'health',
+    ]);
     // isStudioHidden/isSectionHidden
     expect(isStudioHidden('diagnostic', ['diagnostic'])).toBe(false);
     expect(isStudioHidden('recovery', ['recovery'])).toBe(true);
@@ -348,12 +364,12 @@ describe('modules — X-06 «Модули вкл/выкл»', () => {
     }
   });
 
-  it('ids модулей совпадают с реестром training-studios (4 новые студии и 12 разделов)', () => {
+  it('ids модулей совпадают с реестром training-studios (5 новых студий и 17 разделов)', () => {
     const cards = studioCardsModel();
     const toggleable = cards.filter((s) => !s.frozen);
-    expect(toggleable.map((s) => s.id)).toEqual(['load', 'exercise', 'joints', 'recovery']);
+    expect(toggleable.map((s) => s.id)).toEqual(['load', 'exercise', 'joints', 'recovery', 'health']);
     const sectionKeys = toggleable.flatMap((s) => s.sections.map((x) => sectionModuleId(s.id, x.id)));
-    expect(sectionKeys).toHaveLength(12);
+    expect(sectionKeys).toHaveLength(17);
     for (const id of [...toggleable.map((s) => s.id), ...sectionKeys] as ModuleId[]) {
       expect(setModuleDisabled(id, true)).toContain(id);
     }

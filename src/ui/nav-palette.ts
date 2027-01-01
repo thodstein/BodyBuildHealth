@@ -264,6 +264,7 @@ const STUDIO_ICONS: Record<StudioId, IconName> = {
   exercise: 'dumbbell',
   joints: 'shield',
   recovery: 'heart',
+  health: 'cross',
 };
 
 const STUDIO_HIT_LIMIT = 6;

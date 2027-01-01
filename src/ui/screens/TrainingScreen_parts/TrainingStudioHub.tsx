@@ -19,6 +19,7 @@ import type { TrainingOpenTabDivision } from './training-open-tab';
 import { getDisabledModules, sectionModuleId, subscribeModules } from '../../../engines/studios/modules';
 import { pick, useLocale } from '../../../data/interactions-labels';
 import { collectIntelSignals, readHubBadgeMap } from '../../../engines/pro/intel-signals.engine';
+import { readHealthPulseSync } from '../../../engines/studios/health-pulse.engine';
 import { InfoErrorBoundary } from '../../components/InfoErrorBoundary';
 import { EmptyState, SkeletonLines } from './StudioKit';
 import './TrainingStudio.css';
@@ -41,6 +42,12 @@ const StudioRecoveryMetabolicSection = React.lazy(() => import('./StudioRecovery
 const StudioProteinKidneySection = React.lazy(() => import('./StudioProteinKidneySection'));
 const StudioPeriMealSection = React.lazy(() => import('./StudioPeriMealSection'));
 const MixHub = React.lazy(() => import('./MixHub').then((m) => ({ default: m.MixHub })));
+// HS-волна 1: 7-я студия «Здоровье» — 5 разделов (пульт/анализы/тело/БАД/профилактика)
+const StudioHealthPulseSection = React.lazy(() => import('./StudioHealthPulseSection'));
+const StudioHealthLabsSection = React.lazy(() => import('./StudioHealthLabsSection'));
+const StudioHealthBodySection = React.lazy(() => import('./StudioHealthBodySection'));
+const StudioHealthSuppsSection = React.lazy(() => import('./StudioHealthSuppsSection'));
+const StudioHealthPreventionSection = React.lazy(() => import('./StudioHealthPreventionSection'));
 
 type StudioSectionOrOverview = StudioSectionId | 'overview';
 
@@ -101,6 +108,8 @@ export interface TrainingStudioHubProps {
   onExit?: () => void;
   onBuildPlan?: () => void;
   onOpenTool?: (tab: string, opts?: { division?: TrainingOpenTabDivision }) => void;
+  /** Переход во внешний экран приложения по id (например `support-calculator` из «БАД и препараты»). */
+  onNavigate?: (tab: string) => void;
   onSectionChange?: (section: string) => void;
   /** Тестовый/внешний override сигналов (иначе читаются локальные данные). */
   initialTick?: number;
@@ -136,6 +145,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
   onExit,
   onBuildPlan,
   onOpenTool,
+  onNavigate,
   onSectionChange,
   initialTick,
 }) => {
@@ -267,6 +277,15 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
           },
           { label: 'Фаза', value: signals.jointPhase || '—' },
         ];
+      case 'health': {
+        const hp = readHealthPulseSync();
+        return [
+          { label: 'Линза', value: hp.lens.label },
+          { label: 'Боль 7д', value: hp.painAvg7 != null ? `${hp.painAvg7}/10` : '—' },
+          { label: 'Симптомы', value: String(hp.symptoms30) },
+          { label: 'Дневник', value: hp.diaryDays > 0 ? `${hp.diaryDays} дн.` : '—' },
+        ];
+      }
       case 'recovery':
       default:
         return [
@@ -281,7 +300,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
           { label: 'Миксы', value: badges.mix_hub?.text || '—' },
         ];
     }
-  }, [studioId, signals, badges]);
+  }, [studioId, signals, badges, tick, initialTick]);
 
   const selectSection = useCallback(
     (next: StudioSectionOrOverview, opts?: { focusPanel?: boolean }) => {
@@ -434,6 +453,17 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
         return <StudioPeriMealSection focus={focus} />;
       case 'mix':
         return <MixHub initialMode={ownMode(sectionId, 'mix', ['training', 'health'], 'training') as any} />;
+      // HS-волна 1: студия «Здоровье»
+      case 'pulse':
+        return <StudioHealthPulseSection onOpenSection={(next) => selectSection(next)} />;
+      case 'labs':
+        return <StudioHealthLabsSection />;
+      case 'body':
+        return <StudioHealthBodySection />;
+      case 'supps':
+        return <StudioHealthSuppsSection onNavigate={onNavigate} />;
+      case 'prevention':
+        return <StudioHealthPreventionSection />;
       default:
         return null;
     }

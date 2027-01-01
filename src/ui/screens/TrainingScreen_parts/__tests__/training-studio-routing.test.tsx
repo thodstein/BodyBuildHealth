@@ -146,7 +146,7 @@ describe('nav / зона студий', () => {
     for (const t of ['calc_vbt', 'load_safety', 'pri_reppat', 'tools_hub', 'rir_forecast_hub']) {
       expect(zoneForTab(t as any), t).toBe('calculators');
     }
-    expect(ZONES.calculators.tabs).toHaveLength(6);
+    expect(ZONES.calculators.tabs).toHaveLength(7);
     expect(
       ZONES.calculators.tabs.every((t) => isNewStudioTab(t) || ['diagnostic_studio', 'biomechanics_lab'].includes(t)),
     ).toBe(true);

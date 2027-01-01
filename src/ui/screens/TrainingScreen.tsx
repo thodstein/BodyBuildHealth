@@ -236,7 +236,9 @@ export const TrainingScreen: React.FC<{
    * и в конструкторах он перекрывал кнопки карточек (замерено на APK 412 dp).
    */
   onFabHiddenChange?: (hidden: boolean) => void;
-}> = ({ initialSubTab, onFabHiddenChange }) => {
+  /** Переход во внешний экран приложения по id (например `support-calculator` из студии «Здоровье»). */
+  onNavigate?: (tab: string) => void;
+}> = ({ initialSubTab, onFabHiddenChange, onNavigate }) => {
   const linked = useDataLink();
   const readiness = linked.readiness;
   const labAnalysis = linked.labAnalysis;
@@ -1920,6 +1922,7 @@ export const TrainingScreen: React.FC<{
                           }}
                           onBuildPlan={() => goPlannerManual()}
                           onOpenTool={(t, opts) => goTab(t as TrainingTab, opts)}
+                          onNavigate={onNavigate}
                           onSectionChange={(sec) => {
                             if (sec !== 'volume') setVolumeHubDivision(undefined);
                           }}
