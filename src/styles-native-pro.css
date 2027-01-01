@@ -88,7 +88,85 @@ html.app-native select:focus {
 /* ─── SHELL TOP: ландшафт, крупные экраны ────────────────────────
  * Hero и контент не меняются — только рамка вокруг. */
 html.app-native body {
-  background-color: #050b16;
+  background-color: var(--bg);
+}
+
+/* App-lock (A-21): полноэкранный локскрин на v2-токенах (dark/light/amoled). */
+html.app-native .native-app-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: center;
+}
+
+html.app-native .native-app-lock__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 340px;
+  padding: 24px 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l, 20px);
+  background: var(--surface-1);
+  color: var(--ink);
+  box-shadow: var(--elev-1);
+}
+
+html.app-native .native-app-lock__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+html.app-native .native-app-lock__title {
+  margin: 0;
+  font-family: var(--font-display, 'Palatino Linotype', Georgia, serif);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+html.app-native .native-app-lock__hint {
+  margin: 0;
+  max-width: 280px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+html.app-native .native-app-lock__error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+html.app-native .native-app-lock__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+html.app-native .native-app-lock__btn {
+  width: 100%;
 }
 
 /* Ландшафт: учитываем боковые вырезы, навбар остаётся достижим.

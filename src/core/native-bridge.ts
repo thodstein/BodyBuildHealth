@@ -1683,22 +1683,50 @@ export function watchOnline(cb: (online: boolean) => void): () => void {
 /* Native chrome: status bar, splash, back button                       */
 /* ------------------------------------------------------------------ */
 
-/** Статус-бар + сплэш для APK. Вне native — no-op. */
-export async function initNativeChrome(bgColor = '#050b16', style: 'dark' | 'light' = 'dark'): Promise<void> {
+/**
+ * Статус-бар/навбар + сплэш для APK. Вне native — no-op.
+ * Тема иконок задаётся для ОБЕИХ панелей через SystemBars.setStyle
+ * (@capacitor/core 8): на Android 15/16 legacy StatusBar.setBackgroundColor
+ * и overlaysWebView уже не работают. StatusBar остаётся фолбэком для старых
+ * ядер и для цвета плашки на Android < 15 / iOS.
+ */
+export async function initNativeChrome(bgColor = '#0b0d11', style: 'dark' | 'light' = 'dark'): Promise<void> {
   if (!isCapacitorNative()) return;
+  const darkIcons = style === 'light';
+  let systemBarsApplied = false;
+  try {
+    const { SystemBars, SystemBarsStyle } = await import('@capacitor/core');
+    await SystemBars.setStyle({ style: darkIcons ? SystemBarsStyle.Light : SystemBarsStyle.Dark });
+    systemBarsApplied = true;
+  } catch {
+    /* старый @capacitor/core без SystemBars — уйдём в legacy StatusBar */
+  }
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar');
-    try {
-      await StatusBar.setBackgroundColor({ color: bgColor });
-    } catch {
-      /* ignore */
+    if (!systemBarsApplied) {
+      try {
+        await StatusBar.setStyle({ style: darkIcons ? Style.Light : Style.Dark });
+      } catch {
+        /* ignore */
+      }
     }
+    let allowLegacyColor = true;
     try {
-      await StatusBar.setStyle({
-        style: style === 'dark' ? Style.Dark : Style.Light,
-      });
+      const { Device } = await import('@capacitor/device');
+      const info = await Device.getInfo();
+      if (info.platform === 'android') {
+        const major = parseInt(String(info.osVersion || '').split('.')[0], 10);
+        allowLegacyColor = !Number.isFinite(major) || major < 15;
+      }
     } catch {
-      /* ignore */
+      /* нет Device — вызов цвета всё равно безопасен (no-op на API 35+) */
+    }
+    if (allowLegacyColor) {
+      try {
+        await StatusBar.setBackgroundColor({ color: bgColor });
+      } catch {
+        /* ignore */
+      }
     }
   } catch {
     /* ignore */

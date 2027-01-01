@@ -13,7 +13,6 @@
 import React from 'react';
 import type { Locale } from '../../../data/interactions-labels';
 import { pick, useLocale } from '../../../data/interactions-labels';
-import type { WorkspaceSection } from '../../../core/desktop-workspace';
 import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
 import { RU_ENTRIES, ruCount } from '../../../engines/ru-plural';
 import { readDiaryV2 } from '../../screens/NutritionScreen_parts/diary-storage-v2';
@@ -24,10 +23,7 @@ import {
 import { DesktopErrorState } from '../DesktopErrorState';
 import { DesktopIcon, type DesktopIconName } from '../DesktopIcons';
 import { DesktopPageHeader } from '../DesktopPageHeader';
-
-export interface DesktopHubProps {
-  onOpen: (route: { tab: WorkspaceSection; subTab: string | null; title?: string }) => void;
-}
+import type { DesktopHubProps } from './desktop-hub-props';
 
 const WATER_LOG_KEY = 'he_water_log';
 const NUT_OPEN_KEY = 'he:nut-open';

@@ -39,14 +39,9 @@ import {
   workspaceActions,
 } from './core/desktop-workspace-store';
 import { isWorkspaceSection, type WorkspaceRoute } from './core/desktop-workspace';
-import {
-  setupNativeBackButton,
-  runBackInterceptors,
-  haptics,
-  isBiometricAvailable,
-  authenticateWithBiometrics,
-} from './core/native-bridge';
+import { setupNativeBackButton, runBackInterceptors, haptics, isBiometricAvailable } from './core/native-bridge';
 import { useSwipeTabs } from './ui/native/useSwipeTabs';
+import { NativeAppLock } from './ui/native/NativeAppLock';
 import { NativeOfflinePill } from './ui/native/NativeOfflinePill';
 import { WebOfflinePill } from './ui/native/WebOfflinePill';
 import { getNavBadges } from './ui/native/nav-badges';
@@ -228,71 +223,6 @@ const ScreenLoading = () => (
     </div>
   </div>
 );
-
-/** Экран блокировки входа. Рендерится ТОЛЬКО в APK при включённом блоке. */
-function NativeAppLock({ onUnlocked }: { onUnlocked: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [fail, setFail] = useState(false);
-  const unlock = async () => {
-    setBusy(true);
-    setFail(false);
-    try {
-      const ok = await authenticateWithBiometrics('Разблокировка Health Engine');
-      if (ok) onUnlocked();
-      else setFail(true);
-    } catch {
-      setFail(true);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div
-      role="alertdialog"
-      aria-label="Приложение заблокировано"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 5000,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 14,
-        padding: 24,
-        background: '#050b16',
-        textAlign: 'center',
-      }}
-    >
-      <div style={{ fontSize: 52 }}>🔒</div>
-      <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', letterSpacing: -0.5 }}>
-        Health Engine заблокирован
-      </div>
-      <div style={{ fontSize: 12, color: 'rgba(226,236,255,0.65)', maxWidth: 300, lineHeight: 1.5 }}>
-        Подтвердите личность отпечатком или лицом, чтобы продолжить
-      </div>
-      <button
-        onClick={unlock}
-        disabled={busy}
-        style={{
-          padding: '14px 28px',
-          borderRadius: 16,
-          border: 'none',
-          cursor: 'pointer',
-          fontSize: 15,
-          fontWeight: 800,
-          color: 'var(--accent-contrast, #0a1a08)',
-          background: 'var(--accent-gradient)',
-          minHeight: 52,
-          minWidth: 220,
-        }}
-      >
-        {busy ? 'Ждите…' : '🖐️ Разблокировать'}
-      </button>
-      {fail && <div style={{ fontSize: 12, color: '#f87171' }}>Не распознано — попробуйте ещё раз</div>}
-    </div>
-  );
-}
 
 type Tab =
   | 'home'

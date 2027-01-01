@@ -1,11 +1,15 @@
 /**
- * AppearanceSetupCard.tsx — тема и акцент APK. ТОЛЬКО native
- * (монтируется в ProfileSettingsTab §4.4 за isNativeApp()-гейтом).
+ * AppearanceSetupCard.tsx — тема и акцент APK (Lumen Ledger v2, A-21/A-04).
+ * ТОЛЬКО native (монтируется в ProfileSettingsTab §4.4 за isNativeApp()-гейтом).
  * Telegram/web этот компонент не импортируют.
+ *
+ * Вёрстка — на kit-классах и v2-токенах (--bg/--surface-1/--ink/--accent):
+ * ноль inline-стилей, hex и эмодзи. В светлой теме доступен только светлый
+ * AA-акцент: палитра и «Системный» скрыты (A-04).
  */
 
 import React, { useState } from 'react';
-import { NativeIcon, type NativeIconName } from './NativeIcons';
+import { Icon, LxBadge, LxButton } from '../kit';
 import { haptics, initNativeChrome } from '../../core/native-bridge';
 import { getLocale } from '../../data/interactions-labels';
 import {
@@ -14,21 +18,24 @@ import {
   getApkAccent,
   setApkAccent,
   applySystemAccentFromDevice,
+  themeMetaColor,
   APK_ACCENTS,
   type ApkTheme,
   type ApkAccent,
 } from './appearance';
 
-const THEMES_RU: { id: ApkTheme; label: string; hint: string; icon?: NativeIconName; swatch?: string }[] = [
-  { id: '', label: 'Тёмная', hint: 'фирменный navy', icon: 'moon' },
-  { id: 'amoled', label: 'AMOLED', hint: 'чистый чёрный', swatch: '#000000' },
-  { id: 'light', label: 'Светлая', hint: 'бумага', icon: 'sun' },
+type ThemeIcon = 'moon' | 'sun';
+
+const THEMES_RU: { id: ApkTheme; label: string; hint: string; icon?: ThemeIcon }[] = [
+  { id: '', label: 'Тёмная', hint: 'графит', icon: 'moon' },
+  { id: 'amoled', label: 'AMOLED', hint: 'чистый чёрный' },
+  { id: 'light', label: 'Светлая', hint: 'фарфор', icon: 'sun' },
 ];
 
-const THEMES_EN: { id: ApkTheme; label: string; hint: string; icon?: NativeIconName; swatch?: string }[] = [
-  { id: '', label: 'Dark', hint: 'signature navy', icon: 'moon' },
-  { id: 'amoled', label: 'AMOLED', hint: 'pure black', swatch: '#000000' },
-  { id: 'light', label: 'Light', hint: 'paper', icon: 'sun' },
+const THEMES_EN: { id: ApkTheme; label: string; hint: string; icon?: ThemeIcon }[] = [
+  { id: '', label: 'Dark', hint: 'graphite', icon: 'moon' },
+  { id: 'amoled', label: 'AMOLED', hint: 'pure black' },
+  { id: 'light', label: 'Light', hint: 'porcelain', icon: 'sun' },
 ];
 
 const ACCENT_EN: Record<string, string> = {
@@ -52,10 +59,17 @@ function strings() {
       accentSection: 'Accent',
       accentGroup: 'Accent',
       systemTitle: 'Wallpaper color (Android 12+)',
-      sysOk: '✅ System accent applied',
+      sysOk: 'System accent applied',
       sysFail: 'System unavailable — Android 12+ with Material You needed. Kept previous accent',
       sysErr: 'Could not read system palette',
       systemChip: 'System',
+      lightAccentLabel: 'Green',
+      lightAccentNote: 'Light theme uses the high-contrast green (AA)',
+      previewTitle: 'Preview',
+      previewButton: 'Button',
+      previewChip: 'Chip',
+      previewSample: '12 480',
+      previewLine: 'Light, glass and rulers of Lumen Ledger',
     };
   }
   return {
@@ -68,10 +82,17 @@ function strings() {
     accentSection: 'Акцент',
     accentGroup: 'Акцент',
     systemTitle: 'Цвет из обоев (Android 12+)',
-    sysOk: '✅ Системный акцент применён',
+    sysOk: 'Системный акцент применён',
     sysFail: 'Система недоступна — нужен Android 12+ с Material You. Остался прежний акцент',
     sysErr: 'Не получилось прочитать палитру системы',
-      systemChip: 'Системный',
+    systemChip: 'Системный',
+    lightAccentLabel: 'Зелёный',
+    lightAccentNote: 'В светлой теме — контрастный зелёный (AA)',
+    previewTitle: 'Предпросмотр',
+    previewButton: 'Кнопка',
+    previewChip: 'Чип',
+    previewSample: '12 480',
+    previewLine: 'Свет, стекло и линейки Lumen Ledger',
   };
 }
 
@@ -90,6 +111,11 @@ export const AppearanceSetupCard: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const T = strings();
+  const lightTheme = theme === 'light';
+  // A-04: в светлой теме — только контрастный зелёный; палитра и «Системный»
+  // на светлом фоне не добирают AA (< 3:1), поэтому не предлагаются.
+  const visibleAccents = lightTheme ? APK_ACCENTS.filter((a) => a.id === '') : APK_ACCENTS;
+  const accentActive = (id: ApkAccent) => (lightTheme ? id === '' : accent === id);
 
   const tap = () => {
     try {
@@ -102,35 +128,39 @@ export const AppearanceSetupCard: React.FC = () => {
   const pickTheme = (t: ApkTheme) => {
     tap();
     setTheme(t);
+    setMsg(null);
     try {
+      // setApkTheme → applyApkTheme пересинхронизирует акцент: в light
+      // инлайн системной палитры снимается, действует табличный AA-зелёный.
       setApkTheme(t);
     } catch {
       /* ignore */
     }
-    // Статус-бар следует за темой (флагманская деталь): светлая — тёмные
-    // иконки на бумаге, тёмные — наоборот. Вне APK — no-op внутри моста.
+    // Нативный chrome следует за темой: цвет = --bg (themeMetaColor),
+    // светлая — тёмные иконки баров (SystemBars LIGHT), тёмные/amoled — DARK.
     try {
-      if (t === 'light') void initNativeChrome('#eef2f6', 'light');
-      else if (t === 'amoled') void initNativeChrome('#000000', 'dark');
-      else void initNativeChrome('#050b16', 'dark');
+      void initNativeChrome(themeMetaColor(t), t === 'light' ? 'light' : 'dark');
     } catch {
       /* ignore */
     }
   };
+
   const pickAccent = (a: ApkAccent) => {
     tap();
     if (a === 'system') {
       void pickSystem();
       return;
     }
-    setAccent(a);
+    const next: ApkAccent = lightTheme ? '' : a;
+    setAccent(next);
     setMsg(null);
     try {
-      setApkAccent(a);
+      setApkAccent(next);
     } catch {
       /* ignore */
     }
   };
+
   const pickSystem = async () => {
     setBusy(true);
     setMsg(null);
@@ -150,129 +180,79 @@ export const AppearanceSetupCard: React.FC = () => {
   };
 
   return (
-    <div className="native-feature-card" aria-label={T.cardLabel}>
-      <div className="native-feature-head">
-        <span className="native-feature-icon" style={{ color: 'var(--accent-contrast)' }}><NativeIcon name="sliders" size={20} /></span>
+    <section className="lx-hub-card" aria-label={T.cardLabel} data-testid="appearance-setup-card">
+      <div className="lx-hub-card__top">
+        <span className="lx-hub-card__icon" aria-hidden="true">
+          <Icon name="sliders" size={20} />
+        </span>
         <div>
-          <div className="native-feature-title">{T.title}</div>
-          <div className="native-feature-sub">{T.sub}</div>
+          <div className="lx-hub-card__overline">{T.cardLabel}</div>
+          <h3 className="lx-hub-card__title">{T.title}</h3>
         </div>
       </div>
-      <div className="native-section">{T.themeSection}</div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="radiogroup" aria-label={T.themeGroup}>
+      <div className="lx-hub-card__hint">{T.sub}</div>
+
+      <div className="lx-overline">{T.themeSection}</div>
+      <div className="native-feature-actions" role="radiogroup" aria-label={T.themeGroup}>
         {T.themes.map((t) => (
-          <button
+          <LxButton
             key={t.id || 'dark'}
-            type="button"
             role="radio"
             aria-checked={theme === t.id}
-            className="native-chip"
-            data-active={theme === t.id ? 'true' : 'false'}
+            variant={theme === t.id ? 'primary' : 'default'}
+            size="sm"
+            icon={t.icon}
             onClick={() => pickTheme(t.id)}
             title={t.hint}
           >
-            {t.icon ? (
-              <span aria-hidden="true" style={{ display: 'inline-flex' }}><NativeIcon name={t.icon} size={13} /></span>
-            ) : t.swatch ? (
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: 3,
-                  background: t.swatch,
-                  border: '1px solid rgba(255,255,255,0.25)',
-                  flexShrink: 0,
-                }}
-              />
-            ) : null}
             {t.label}
-          </button>
+          </LxButton>
         ))}
       </div>
-      <div className="native-section">{T.accentSection}</div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="radiogroup" aria-label={T.accentGroup}>
-        {APK_ACCENTS.map((a) => (
-          <button
+
+      <div className="lx-overline">{T.accentSection}</div>
+      <div className="native-feature-actions" role="radiogroup" aria-label={T.accentGroup}>
+        {visibleAccents.map((a) => (
+          <LxButton
             key={a.id || 'lime'}
-            type="button"
             role="radio"
-            aria-checked={accent === a.id}
-            className="native-chip"
-            data-active={accent === a.id ? 'true' : 'false'}
+            aria-checked={accentActive(a.id)}
+            variant={accentActive(a.id) ? 'primary' : 'default'}
+            size="sm"
+            icon={a.id === 'system' ? 'phone' : undefined}
             onClick={() => pickAccent(a.id)}
             disabled={busy}
             title={a.id === 'system' ? T.systemTitle : accentLabel(a.id, a.label)}
           >
-            {a.id === 'system' ? (
-              <span aria-hidden="true" style={{ display: 'inline-flex' }}><NativeIcon name="phone" size={12} /></span>
-            ) : (
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: 99,
-                  background: a.swatch,
-                  boxShadow: '0 0 6px rgba(0,0,0,0.4)',
-                  flexShrink: 0,
-                }}
-              />
-            )}
-            {a.id === 'system' ? T.systemChip : accentLabel(a.id, a.label)}
-          </button>
+            {a.id === 'system'
+              ? T.systemChip
+              : lightTheme && a.id === ''
+                ? T.lightAccentLabel
+                : accentLabel(a.id, a.label)}
+          </LxButton>
         ))}
       </div>
+      {lightTheme && <div className="lx-hub-card__hint">{T.lightAccentNote}</div>}
       {msg && (
-        <div className="native-feature-msg" role="status">
+        <div className="lx-hub-card__reading" role="status">
           {msg}
         </div>
       )}
-      <div className="native-section">{getLocale() === 'en' ? 'Preview' : 'Предпросмотр'}</div>
-      <div
-        aria-hidden="true"
-        style={{
-          borderRadius: 16,
-          padding: 12,
-          background: 'linear-gradient(180deg, rgba(21,38,66,0.72), rgba(12,23,40,0.72))',
-          border: '1px solid rgba(140,190,255,0.14)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 10,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <span
-            style={{
-              padding: '9px 16px',
-              borderRadius: 14,
-              fontSize: 13,
-              fontWeight: 800,
-              color: 'var(--accent-contrast)',
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              boxShadow: '0 5px 18px rgba(var(--accent-rgb), 0.35)',
-            }}
-          >
-            {getLocale() === 'en' ? 'Primary' : 'Кнопка'}
+
+      <div className="lx-overline">{T.previewTitle}</div>
+      <div className="lx-hub-card" aria-hidden="true" data-testid="appearance-preview">
+        <div className="lx-hub-card__top">
+          <span className="lx-hub-card__icon">
+            <Icon name="sun" size={18} />
           </span>
-          <span
-            style={{
-              padding: '6px 12px',
-              borderRadius: 14,
-              fontSize: 12,
-              fontWeight: 700,
-              color: 'var(--accent)',
-              border: '1px solid rgba(var(--accent-rgb), 0.4)',
-              background: 'rgba(var(--accent-rgb), 0.12)',
-            }}
-          >
-            {getLocale() === 'en' ? 'Chip' : 'Чип'}
-          </span>
+          <span className="lx-display lx-num">{T.previewSample}</span>
         </div>
-        <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-          <div style={{ width: '68%', height: '100%', background: 'linear-gradient(90deg, var(--accent), var(--accent-2))' }} />
+        <div className="lx-hub-card__reading">{T.previewLine}</div>
+        <div className="native-feature-actions">
+          <span className="lx-btn lx-btn--primary lx-btn--sm">{T.previewButton}</span>
+          <LxBadge tone="accent">{T.previewChip}</LxBadge>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

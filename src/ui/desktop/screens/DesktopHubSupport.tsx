@@ -12,7 +12,6 @@
  * нулями: сетка заменяется `DesktopErrorState` с retry (тик состояния).
  */
 import React from 'react';
-import type { WorkspaceSection } from '../../../core/desktop-workspace';
 import { isIsoDate, localIsoDate } from '../../../core/local-date';
 import { intakeDoseUnits } from '../../../core/support-diary-units';
 import { pick, useLocale } from '../../../data/interactions-labels';
@@ -20,10 +19,7 @@ import { DesktopEmptyState } from '../DesktopEmptyState';
 import { DesktopErrorState } from '../DesktopErrorState';
 import { DesktopIcon, type DesktopIconName } from '../DesktopIcons';
 import { DesktopPageHeader } from '../DesktopPageHeader';
-
-export interface DesktopHubProps {
-  onOpen: (route: { tab: WorkspaceSection; subTab: string | null; title?: string }) => void;
-}
+import type { DesktopHubProps } from './desktop-hub-props';
 
 export interface SupportHubData {
   /** Уникальные id в плане поддержки (he_support_plan_result → he_general_plan). */

@@ -91,10 +91,10 @@ describe('APK TOP pack', () => {
     expect(document.documentElement.style.getPropertyValue('--boot-spin')).toBe('');
   });
 
-  it('themeMetaColor: recent-apps 1-в-1 с фоном темы', () => {
-    expect(themeMetaColor('')).toBe('#050b16');
+  it('themeMetaColor: recent-apps 1-в-1 с --bg темы (Lumen Ledger v2)', () => {
+    expect(themeMetaColor('')).toBe('#0b0d11');
     expect(themeMetaColor('amoled')).toBe('#000000');
-    expect(themeMetaColor('light')).toBe('#eef2f6');
+    expect(themeMetaColor('light')).toBe('#f3f1ec');
   });
 
   it('boot anti-flash: index.html красит static-заглушку только по APK-ключам', () => {

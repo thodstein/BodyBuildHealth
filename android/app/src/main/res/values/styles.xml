@@ -1,22 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Base application theme. -->
-    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
-        <!-- Customize your theme here. -->
+    <!-- Base application theme: Lumen Ledger v2, тёмная база #0b0d11 (v2 bg). -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorAccent">@color/colorAccent</item>
+        <item name="android:statusBarColor">@color/v2_bg</item>
+        <item name="android:navigationBarColor">@color/v2_bg</item>
+        <item name="android:windowBackground">@color/v2_bg</item>
+        <!-- До первого JS-кадра база тёмная v2: светлые иконки обоих баров. -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
-    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="AppTheme.NoActionBar" parent="AppTheme">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <!-- PRO: системные бары в фирменный navy (мост initNativeChrome дублирует в рантайме) -->
-        <item name="android:statusBarColor">@color/pro_navy_deep</item>
-        <item name="android:navigationBarColor">@color/pro_navy_deep</item>
-        <!-- TOP: светлые иконки баров поверх тёмного navy; жестовый хинт не залипает -->
+        <!-- v2: бары = фон v2 (#0b0d11) до старта; initNativeChrome(themeMetaColor(theme))
+             + SystemBars.setStyle ставят стиль иконок ОБЕИХ панелей по теме APK
+             (light -> LIGHT), на API 35+ edge-to-edge цвет плашки — no-op. -->
+        <item name="android:statusBarColor">@color/v2_bg</item>
+        <item name="android:navigationBarColor">@color/v2_bg</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
@@ -24,13 +30,11 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
-        <!-- TOP: SplashScreen API 31+ — фон и иконка 1-в-1 с Web-слоем.
-             На старых API игнорируется, работает прежний @drawable/splash. -->
-        <item name="windowSplashScreenBackground">@color/pro_navy_deep</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
-        <item name="windowSplashScreenAnimationDuration">600</item>
-        <!-- TOP: подложка под иконку сплэша — без неё глиф висит на голом фоне -->
-        <item name="windowSplashScreenIconBackgroundColor">@color/pro_navy</item>
+        <!-- Splash API 31+: фон = v2 dark #0b0d11 + отдельный vector-glyph
+             (не adaptive-icon целиком). На старых API работает @drawable/splash. -->
+        <item name="windowSplashScreenBackground">@color/v2_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_glyph</item>
+        <item name="windowSplashScreenAnimationDuration">300</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 

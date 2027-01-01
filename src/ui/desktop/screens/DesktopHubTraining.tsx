@@ -13,7 +13,6 @@
 import React from 'react';
 import type { Locale } from '../../../data/interactions-labels';
 import { pick, useLocale } from '../../../data/interactions-labels';
-import type { WorkspaceSection } from '../../../core/desktop-workspace';
 import { localIsoDate } from '../../../core/local-date';
 import {
   getLastSession,
@@ -26,10 +25,7 @@ import { DesktopEmptyState } from '../DesktopEmptyState';
 import { DesktopErrorState } from '../DesktopErrorState';
 import { DesktopIcon, type DesktopIconName } from '../DesktopIcons';
 import { DesktopPageHeader } from '../DesktopPageHeader';
-
-export interface DesktopHubProps {
-  onOpen: (route: { tab: WorkspaceSection; subTab: string | null; title?: string }) => void;
-}
+import type { DesktopHubProps } from './desktop-hub-props';
 
 interface TrainingCardDef {
   id: string;

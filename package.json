@@ -57,6 +57,7 @@
     "verify:apk-ci": "he-verify apk-ci",
     "verify:windows-ci": "he-verify windows-ci",
     "verify:ios-ci": "he-verify ios-ci",
+    "test:desktop": "vitest run desktop diagnose-windows",
     "verify:build-rs": "node scripts/he-verify.mjs --install",
     "verify:bb-ci": "node scripts/verify-bb-ci.mjs",
     "verify:exercise-catalog-v2": "he-verify exercise-catalog-v2",

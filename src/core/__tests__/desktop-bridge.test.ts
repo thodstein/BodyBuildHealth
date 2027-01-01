@@ -46,7 +46,6 @@ import {
   desktopSyncReminderTasks,
   getDesktopApi,
   hasDesktopApi,
-  isDesktopShell,
 } from '../desktop-bridge';
 
 function updateStatus(overrides: Record<string, unknown> = {}) {
@@ -156,7 +155,6 @@ describe('desktop-bridge без моста (web/APK/iOS)', () => {
 
   it('1. мост не определяется, функции безопасно возвращают пустые значения', async () => {
     expect(hasDesktopApi()).toBe(false);
-    expect(isDesktopShell()).toBe(false);
     expect(getDesktopApi()).toBeNull();
     expect(desktopInfoSync()).toBeNull();
     expect(await desktopGetInfo()).toBeNull();
@@ -204,7 +202,6 @@ describe('desktop-bridge с мостом', () => {
   it('2. info синхронно/асинхронно', async () => {
     installDesktopApi();
     expect(hasDesktopApi()).toBe(true);
-    expect(isDesktopShell()).toBe(true);
     expect(desktopInfoSync()).toEqual({
       version: '3.0.54',
       platform: 'win32',

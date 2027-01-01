@@ -9,7 +9,6 @@
  * нулями: сетка заменяется `DesktopErrorState` с retry (тик состояния).
  */
 import React from 'react';
-import type { WorkspaceSection } from '../../../core/desktop-workspace';
 import { useDataLink } from '../../../core/data-link';
 import { isIsoDate } from '../../../core/local-date';
 import type { Locale } from '../../../data/interactions-labels';
@@ -20,10 +19,7 @@ import { DesktopEmptyState } from '../DesktopEmptyState';
 import { DesktopErrorState } from '../DesktopErrorState';
 import { DesktopIcon, type DesktopIconName } from '../DesktopIcons';
 import { DesktopPageHeader } from '../DesktopPageHeader';
-
-export interface DesktopHubProps {
-  onOpen: (route: { tab: WorkspaceSection; subTab: string | null; title?: string }) => void;
-}
+import type { DesktopHubProps } from './desktop-hub-props';
 
 export interface LabsHubData {
   /** Уникальные коды маркеров (labs ∪ дневник); при отсутствии кодов — totalMarkers дневника. */

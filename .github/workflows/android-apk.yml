@@ -385,6 +385,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - name: Download debug APK
         continue-on-error: true
@@ -446,3 +447,17 @@ jobs:
               --title "Health Engine $TAG" \
               --notes "APK $VERSION + web-bundle для самообновления без сторов. Приложение само предложит: быстрое обновление (файлы внутрь, без переустановки) или полный APK поверх (данные сохраняются). Требуется та же подпись сборки — все CI-сборки подписываются единым ключом."
           fi
+
+      - name: Trigger Windows build for this release
+        # R-09/D-02: Windows-ассеты должны появляться в каждом релизе без ручного
+        # workflow_dispatch. Тег-триггер windows-build не срабатывает (релиз
+        # создаётся через GITHUB_TOKEN), поэтому запускаем сборку явно с
+        # version=<только что выпущенная> и exact=true (дозапуск к релизу).
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          gh workflow run windows-build.yml --repo "$GH_REPO" --ref main \
+            -f version="$VERSION" -f exact=true -f publish=true
+          echo "Windows-сборка $VERSION запущена (windows-build.yml, exact=true)"

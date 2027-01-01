@@ -2,12 +2,15 @@
  * useCountUp.ts — визуальный count-up чисел (движение 2.3, §5.6): анимация
  * 0 → target через requestAnimationFrame, 600 мс, easeOutCubic. Отключается
  * при reduced-motion (`data-motion="reduced"` на `<html>` или
- * `prefers-reduced-motion: reduce`), `disabled` и нечисловом target — тогда
- * сразу возвращается target. При смене target анимация стартует с текущего
- * показанного значения; rAF отменяется при размонтировании.
+ * `prefers-reduced-motion: reduce`), `disabled`, нечисловом target и в
+ * неактивной панели сплита (`useDesktopPaneActive` из DesktopWorkspaceRoot) —
+ * тогда rAF не запускается и сразу возвращается target. При смене target
+ * анимация стартует с текущего показанного значения; rAF отменяется при
+ * размонтировании и при деактивации панели.
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { useDesktopPaneActive } from './DesktopWorkspaceRoot';
 
 export interface CountUpOptions {
   durationMs?: number;
@@ -46,8 +49,9 @@ function normalizeDuration(durationMs: number | undefined): number {
 export function useCountUp(target: number, opts?: CountUpOptions): number {
   const disabled = opts?.disabled === true;
   const durationMs = normalizeDuration(opts?.durationMs);
+  const paneActive = useDesktopPaneActive();
   const targetValid = Number.isFinite(target);
-  const instant = !targetValid || disabled || isReducedMotion();
+  const instant = !targetValid || disabled || !paneActive || isReducedMotion();
 
   const [value, setValue] = useState<number>(() => (instant ? target : 0));
   const valueRef = useRef<number>(value);
@@ -63,7 +67,7 @@ export function useCountUp(target: number, opts?: CountUpOptions): number {
       setValue(target);
       return;
     }
-    if (disabled || isReducedMotion()) {
+    if (disabled || !paneActive || isReducedMotion()) {
       valueRef.current = target;
       setValue(target);
       return;
@@ -99,7 +103,7 @@ export function useCountUp(target: number, opts?: CountUpOptions): number {
         rafRef.current = null;
       }
     };
-  }, [target, durationMs, disabled]);
+  }, [target, durationMs, disabled, paneActive]);
 
   return instant ? target : value;
 }

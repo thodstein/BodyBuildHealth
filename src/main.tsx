@@ -28,7 +28,7 @@ import { initPWA } from './core/pwa-manager';
 import { onViewportChanged, hapticImpact, onKeyboardClose } from './core/telegram';
 import { applyPlatformAttributes } from './core/app-platform';
 import { initNativeChrome } from './core/native-bridge';
-import { initApkAppearance } from './ui/native/appearance';
+import { getApkTheme, initApkAppearance, themeMetaColor } from './ui/native/appearance';
 import { initEncryption } from './core/db-encryption';
 import { registerSW } from './core/service-worker';
 import { initErrorHandler, markBooted } from './core/error-handler';
@@ -382,8 +382,15 @@ async function bootstrap() {
   if (platform === 'native') {
     // Нативный хром (статус-бар/сплэш) никогда не должен стопить старт:
     // зависший вызов плагина = вечный спиннер только в APK.
+    // Холодный старт берёт тему из сохранённого APK-выбора (A-05): цвет
+    // плашки/иконок = --bg и светлый/тёмный стиль под неё.
     try {
-      await withTimeout(initNativeChrome(), 8000, 'native-chrome');
+      const apkTheme = getApkTheme();
+      await withTimeout(
+        initNativeChrome(themeMetaColor(apkTheme), apkTheme === 'light' ? 'light' : 'dark'),
+        8000,
+        'native-chrome',
+      );
     } catch (e) {
       console.warn('initNativeChrome failed:', e);
     }

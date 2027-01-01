@@ -80,7 +80,7 @@ const BASE_CONFIG: Omit<AppConfig, 'platform'> = {
   },
   native: {
     statusBarStyle: 'dark',
-    statusBarColor: '#0a1628',
+    statusBarColor: '#0b0d11',
   },
   telegram: {
     useTelegramChrome: true,
@@ -118,7 +118,7 @@ const PLATFORM_OVERRIDES: Record<AppPlatform, DeepPartial<AppConfig>> = {
       // Включается переменной VITE_APP_DEV_MENU=1 для отладочных сборок.
       devMenu: false,
     },
-    native: { statusBarStyle: 'dark', statusBarColor: '#0a1628' },
+    native: { statusBarStyle: 'dark', statusBarColor: '#0b0d11' },
   },
   desktop: {
     authMode: 'local',
@@ -132,7 +132,7 @@ const PLATFORM_OVERRIDES: Record<AppPlatform, DeepPartial<AppConfig>> = {
       offlinePack: true,
       devMenu: false,
     },
-    native: { statusBarStyle: 'dark', statusBarColor: '#0a1628' },
+    native: { statusBarStyle: 'dark', statusBarColor: '#0b0d11' },
   },
   web: {
     authMode: 'local',

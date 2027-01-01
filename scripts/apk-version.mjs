@@ -158,6 +158,10 @@ function resolve() {
   const ref = arg('--ref', process.env.GITHUB_REF || '');
   const inputVersion = stripV(arg('--input-version', process.env.INPUT_VERSION || ''));
   const inputPublish = arg('--input-publish', process.env.INPUT_PUBLISH || 'true');
+  // exact=true — дозапуск сборки к уже созданному релизу (например,
+  // windows-build после android-apk): версия берётся из inputVersion как есть,
+  // проверка «строго новее последнего релиза» и занятости тега пропускается.
+  const inputExact = String(arg('--input-exact', process.env.INPUT_EXACT || '')).toLowerCase() === 'true';
   const gradle = readGradleVersion();
   const tagPush = event === 'push' && ref.startsWith('refs/tags/');
 
@@ -184,7 +188,10 @@ function resolve() {
     version = inputVersion || bumpPatch(base);
 
     if (!isSemver(version)) die(`версия должна быть x.y.z, получено "${version}"`);
-    if (latest && compareVersions(version, latest) <= 0) {
+    if (inputExact && !inputVersion) {
+      die('exact=true требует явный version — дозапуск к уже созданному релизу невозможен без версии');
+    }
+    if (!inputExact && latest && compareVersions(version, latest) <= 0) {
       die(
         `версия ${version} не новее последнего релиза v${latest}. ` +
           'Укажите version выше или оставьте поле пустым (авто +1 патч).',
@@ -192,7 +199,7 @@ function resolve() {
     }
     // Гонка/повтор: версия не должна быть занята тегом на origin (иначе публикация
     // перезапишет чужой релиз или создаст тег на другом коммите).
-    if (remoteTagVersions().includes(version)) {
+    if (!inputExact && remoteTagVersions().includes(version)) {
       die(`версия v${version} уже занята тегом на origin — укажите следующую ` + '(пустое поле = авто +1 патч).');
     }
     // code из версии, а не «gradle.code + 1»: apply пишет его только в

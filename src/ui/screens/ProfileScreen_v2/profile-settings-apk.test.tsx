@@ -4,6 +4,8 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
+import * as fs from 'fs';
+import * as path from 'path';
 
 // native-bridge тянет TG/Web-цепочку с CSS — мокаем целиком.
 vi.mock('../../../core/native-bridge', () => ({
@@ -88,7 +90,8 @@ describe('ProfileSettingsTab §4.4 (APK)', () => {
     // Статус-бар следует за темой: светлой — бумага + тёмные иконки.
     expect(initNativeChrome as unknown as { mock: { calls: unknown[][] } }).not.toBeNull();
     const calls = (initNativeChrome as unknown as { mock: { calls: [string, string][] } }).mock.calls;
-    expect(calls[calls.length - 1]).toEqual(['#eef2f6', 'light']);
+    // v2 (A-05): светлая тема → фон --bg #f3f1ec + тёмные иконки баров.
+    expect(calls[calls.length - 1]).toEqual(['#f3f1ec', 'light']);
     fireEvent.click(getByRole('radio', { name: /Тёмная/ }));
     expect(localStorage.getItem('he_apk_theme_v1')).toBeNull();
   });
@@ -132,5 +135,44 @@ describe('ProfileSettingsTab §4.4 (APK)', () => {
     expect(localStorage.getItem('he_apk_accent_v1')).toBe('sky');
     fireEvent.click(getByRole('radio', { name: /Лайм/ }));
     expect(localStorage.getItem('he_apk_accent_v1')).toBeNull();
+  });
+
+  it('APK: светлая тема — только светлый AA-акцент, «Системный» и палитра скрыты (A-04)', () => {
+    const { getByRole, queryByRole, getByText } = render(<ProfileSettingsTab />);
+    openSection44(getByRole as never);
+    // До переключения (тёмная) доступны все 6 вариантов, включая системный.
+    expect(getByRole('radiogroup', { name: 'Акцент' }).querySelectorAll('[role="radio"]').length).toBe(6);
+    fireEvent.click(getByRole('radio', { name: /Светлая/ }));
+    const accentGroup = getByRole('radiogroup', { name: 'Акцент' });
+    const radios = Array.from(accentGroup.querySelectorAll('[role="radio"]'));
+    expect(radios.length).toBe(1);
+    expect(radios[0].textContent).toContain('Зелёный');
+    expect(radios[0].getAttribute('aria-checked')).toBe('true');
+    expect(queryByRole('radio', { name: /Системный/ })).toBeNull();
+    expect(queryByRole('radio', { name: /Небо/ })).toBeNull();
+    expect(getByText(/В светлой теме — контрастный зелёный/)).not.toBeNull();
+    // Возврат в тёмную — снова полный набор.
+    fireEvent.click(getByRole('radio', { name: /Тёмная/ }));
+    expect(getByRole('radiogroup', { name: 'Акцент' }).querySelectorAll('[role="radio"]').length).toBe(6);
+    expect(getByRole('radio', { name: /Системный/ })).not.toBeNull();
+  });
+
+  it('AppearanceSetupCard: без navy-подписей, inline-стилей, hex и эмодзи (A-21)', () => {
+    const { container, getByTestId } = render(<AppearanceSetupCard />);
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/navy/i);
+    expect(text).not.toMatch(/\p{Extended_Pictographic}/u);
+    expect(container.querySelectorAll('[style]').length).toBe(0);
+    expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    // Превью — на реальных kit-классах v2 (surface-1/ink/accent), не navy-градиент.
+    const preview = getByTestId('appearance-preview');
+    expect(preview.className).toContain('lx-hub-card');
+    expect(preview.querySelector('.lx-btn--primary')).not.toBeNull();
+    expect(preview.querySelector('.lx-badge--accent')).not.toBeNull();
+    // Исходник карточки: без inline style/hex/эмодзи.
+    const src = fs.readFileSync(path.join(process.cwd(), 'src/ui/native/AppearanceSetupCard.tsx'), 'utf8');
+    expect(src).not.toMatch(/style=/);
+    expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(src).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 });

@@ -141,6 +141,11 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         "--target \"$GITHUB_SHA\"",
         "needs.build.outputs.signed",
         "e2e/windows-desktop-smoke.mjs",
+        "npm run verify:windows-ci",
+        "npm run type-check",
+        "npm run test:desktop",
+        "INPUT_EXACT",
+        "exact:",
     ] {
         if !wf.contains(needle) {
             ctx.fail(format!("windows-build.yml: нет «{needle}»"));
@@ -654,11 +659,11 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "src/core/desktop-shortcuts.ts",
             "горячие клавиши Windows-оболочки",
         ),
-        (
-            "src/core/desktop-nav-history.ts",
-            "история навигации Windows-оболочки",
-        ),
         ("src/core/desktop-home-data.ts", "данные «Пульта» Windows"),
+        (
+            "src/ui/desktop/screens/desktop-hub-props.ts",
+            "общий тип DesktopHubProps (R-10/L34)",
+        ),
         (
             "src/ui/desktop/DesktopChrome.tsx",
             "оболочка Windows (chrome)",
@@ -916,6 +921,16 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         (
             "src/ui/desktop/DesktopAmbientArt.tsx",
             &["d-ambient-grain", "useAmbientParallax"][..],
+        ),
+        // R-10/L34 (волна W7): пауза rAF в неактивной панели сплита реально
+        // подключена — контекст активной панели + потребитель useCountUp.
+        (
+            "src/ui/desktop/DesktopWorkspaceRoot.tsx",
+            &["DesktopPaneActiveContext", "useDesktopPaneActive"][..],
+        ),
+        (
+            "src/ui/desktop/useCountUp.ts",
+            &["useDesktopPaneActive"][..],
         ),
         (
             "src/ui/desktop/DesktopHome.tsx",
@@ -1274,6 +1289,55 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             ctx.fail("desktop/build/icon.ico подозрительно мал");
         }
     }
+
+    // R-09/D-01/D-02 (волна W7): автозапуск Windows-сборки после релиза
+    // android-apk (workflow_dispatch с exact-версией), единый test:desktop и
+    // обязательные гейты в windows-build.yml.
+    let apk_rel = ".github/workflows/android-apk.yml";
+    match fs::read(root.join(apk_rel)) {
+        Ok(b) => {
+            let wf = String::from_utf8_lossy(&b).into_owned();
+            for needle in [
+                "gh workflow run windows-build.yml",
+                "-f exact=true",
+                "actions: write",
+            ] {
+                if !wf.contains(needle) {
+                    ctx.fail(format!(
+                        "android-apk.yml: нет «{needle}» (автозапуск Windows-сборки после релиза)"
+                    ));
+                }
+            }
+        }
+        Err(e) => ctx.fail(format!("не читается {apk_rel}: {e}")),
+    }
+    match ctx.read(".github/workflows/ci.yml") {
+        Some(ci) => {
+            if !ci.contains("npm run test:desktop") {
+                ctx.fail(
+                    ".github/workflows/ci.yml: desktop-тесты не через npm run test:desktop (D-01)",
+                );
+            }
+        }
+        None => ctx.fail("не читается .github/workflows/ci.yml"),
+    }
+    if let Some(pkg) = ctx.read("package.json") {
+        if !pkg.contains("\"test:desktop\"") {
+            ctx.fail("package.json: нет скрипта test:desktop (D-01)");
+        }
+    }
+    match ctx.read("scripts/apk-version.mjs") {
+        Some(ver) => {
+            for needle in ["input-exact", "INPUT_EXACT"] {
+                if !ver.contains(needle) {
+                    ctx.fail(format!(
+                        "scripts/apk-version.mjs: нет «{needle}» (exact-версия для дозапуска Windows-сборки)"
+                    ));
+                }
+            }
+        }
+        None => ctx.fail("не читается scripts/apk-version.mjs"),
+    }
     ctx.fails
 }
 
@@ -1454,6 +1518,9 @@ mod tests {
     fn windows_fixture() -> PathBuf {
         temp_fixture(&[
             ".github/workflows/windows-build.yml",
+            ".github/workflows/android-apk.yml",
+            ".github/workflows/ci.yml",
+            "scripts/apk-version.mjs",
             "src/styles-desktop.css",
             "src/styles-desktop-workspace.css",
             "src/main.tsx",
@@ -1462,8 +1529,8 @@ mod tests {
             "src/core/desktop-lock.ts",
             "src/core/desktop-command-palette.ts",
             "src/core/desktop-shortcuts.ts",
-            "src/core/desktop-nav-history.ts",
             "src/core/desktop-home-data.ts",
+            "src/ui/desktop/screens/desktop-hub-props.ts",
             "src/core/desktop-workspace.ts",
             "src/core/desktop-workspace-store.ts",
             "src/core/desktop-prefs.ts",
@@ -1597,6 +1664,24 @@ mod tests {
         let fails = windows_fails(&dir);
         let _ = fs::remove_dir_all(&dir);
         assert!(fails.is_empty(), "unexpected failures: {fails:#?}");
+    }
+
+    #[test]
+    fn windows_autostart_without_apk_trigger_fails() {
+        let dir = windows_fixture();
+        let apk = dir.join(".github/workflows/android-apk.yml");
+        let text = fs::read_to_string(&apk).expect("read");
+        fs::write(
+            apk,
+            text.replace("gh workflow run windows-build.yml", "echo skipped"),
+        )
+        .expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("android-apk.yml")),
+            "expected android-apk trigger failure, got {fails:#?}"
+        );
     }
 
     #[test]

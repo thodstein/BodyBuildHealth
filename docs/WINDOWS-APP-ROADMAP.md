@@ -18,7 +18,10 @@ Workspace 2.0). Документ дополняет [`docs/WINDOWS-APP.md`](WIND
 > кардинальное улучшение визуала, навигации и фич Windows-версии + полное
 > закрытие остатков (волны W5-00…W5-65, инвентарь L01–L38, внешние блокеры) —
 > [`docs/WINDOWS-APP-V3-MASTER-PLAN-2026-12-31.md`](WINDOWS-APP-V3-MASTER-PLAN-2026-12-31.md).
-> Код 3.0 ещё не писался — только документ.
+> Код 3.0 реализован (коммиты `8b089e2e7`, `e08f7ade0`, `63a9d8990`, `0ff1f522b`,
+> 01.01.2027) — итоги в §0.6 и `WINDOWS-APP-V3-QA-REPORT.md`; дальше — план
+> остатков [`WINDOWS-APP-NEXT-PLAN-2027-01-01.md`](WINDOWS-APP-NEXT-PLAN-2027-01-01.md)
+> и итоговый двухслойный [`FINAL-MASTER-PLAN-2027-01-02.md`](FINAL-MASTER-PLAN-2027-01-02.md).
 
 ## 0. Фактическое состояние на 30.12.2026 (Precision Console; итоги 2.0/2.1 — §0.4–0.5)
 
@@ -65,7 +68,7 @@ Workspace 2.0). Документ дополняет [`docs/WINDOWS-APP.md`](WIND
 
 | Пункт | Статус | Чем подтверждено |
 |---|---|---|
-| Своя строка заголовка 48px (titleBarOverlay, история назад/вперёд, Ctrl+K-триггер, быстрый ввод, тема) | **Сделано** | `desktop/main.cjs` (`titleBarStyle: 'hidden'` + `titleBarOverlay`), `DesktopTitleBar.tsx`, `App.tsx` (история `desktop-nav-history.ts`), IPC `he:set-titlebar-theme`; e2e smoke проверяет title bar 48px, историю, тему |
+| Своя строка заголовка 48px (titleBarOverlay, история назад/вперёд, Ctrl+K-триггер, быстрый ввод, тема) | **Сделано** | `desktop/main.cjs` (`titleBarStyle: 'hidden'` + `titleBarOverlay`), `DesktopTitleBar.tsx`, `App.tsx` (история вкладок в `desktop-workspace.ts`), IPC `he:set-titlebar-theme`; e2e smoke проверяет title bar 48px, историю, тему |
 | Сгруппированный сайдбар (Обзор/Тренировки/Здоровье/Личное + футер), адаптив 1008/721–1007/≤720 | **Сделано** | `DesktopSidebar.tsx`, `src/styles-desktop.css`; e2e: группы, рельс 56px (в 2.0 — сайдбар 256→56px), `Ctrl+B` |
 | Командная палитра Ctrl+K (37 команд, нечёткий поиск, недавние, быстрый ввод) | **Сделано** | `desktop-command-palette.ts` (14+14 тестов), `DesktopCommandPalette.tsx`; e2e: Ctrl+K → «анализ» → Enter → «Анализы» |
 | Горячие клавиши (Ctrl+1..7, Alt+←/→, Ctrl+, F1) | **Сделано** | `desktop-shortcuts.ts` (7 тестов), `DesktopShortcutsDialog.tsx`; e2e: Ctrl+1, F1 |
@@ -242,14 +245,18 @@ Workspace 2.0). Документ дополняет [`docs/WINDOWS-APP.md`](WIND
 - **Только мобильные платформы**: Health Connect/HealthKit, виджеты рабочего
   стола, нативный MLKit, FCM-пуши, haptics, аппаратная кнопка «Назад», OTA
   LiveUpdate, Service Worker/PWA-установка.
-- **Размер и обновления**: установщик ~525–560 МБ (с tinyasr), portable ZIP
-  ~607 МБ; дифференциальные обновления через blockmap v2 (Range, переиспользование
+- **Размер и обновления**: установщик 499,2 МБ (NSIS, замер 01.01.2027; app.asar
+  574,7 МБ после исключения 19 PNG/JPG-фолбэков W5-57), portable ZIP 544,2 МБ;
+  дифференциальные обновления через blockmap v2 (Range, переиспользование
   блоков) реализованы, полный SHA-256 проверяется всегда; при отсутствии blockmap
   или Range — полная загрузка. `updates/` хранит текущий и предыдущий установщик
   (≤30 дней, при ≥2× свободного места). На `C:` свободно ~10,4 ГБ.
 - **Прочее**: полный `npm run build`/`test:core` локально зависят от чужого WIP
-  (`sync:exercise-media`, `offline-plate-ocr`), в CI чисто; гейт `Valid` в CI не
-  пропустит самоподписанный сертификат (только локально); резервная копия
+  (`sync:exercise-media`, `offline-plate-ocr`), в CI чисто; гейт `Valid` в CI
+  проходит — `Prepare signing certificate` импортирует публичный сертификат в
+  `LocalMachine\Root`/`TrustedPublisher` раннера (самоподписанный сертификат,
+  `WINDOWS-APP.md` §4.2); на чужих ПК без сертификата — предупреждение SmartScreen
+  (нужен УЦ, §2.1); резервная копия
   `he_pl_set_video` переносит ссылки `idb:set-video/<id>`, а полная копия JSON
   теперь несёт и сами blob'ы видео подходов (base64, лимит 24 МиБ сырых байт;
   при превышении — `approachVideosOmitted` и предупреждение) и восстанавливает
@@ -356,11 +363,11 @@ $env:HE_DESKTOP_EXECUTABLE='D:\BodyBuildHealth\dist-windows\win-unpacked\Health 
   2.1 (31.12) реализованы:** workspace-вкладки, сплит, поиск по данным, стекло
   и анимированный фон, 6 хабов, «Пульт», «Старт», лист настроек, find-in-page —
   см. §0.2, §0.4–0.5.
-- **Остаётся открытым:** 1.1–1.2 (внешний сертификат УЦ/Azure), 2.6 (MSIX/WNS —
-  внешний блокер), 3.6 (шифрование — отложено), 4.2 (CI-долг — частично), 4.5
-  (мониторинг — отложено), ручные проверки ОС (реальный микрофон в Electron —
-  3.1, реальный клик по кнопке тоста — 3.2), а также остатки Phase 2–3 и фичи
-  следующего уровня (thumbar/overlay icon, нативный Windows Hello, мультиокно,
-  бета-канал, кастомизация клавиш, онбординг, локальная диагностика и др.) —
-  инвентарь L01–L38 и волны W5-xx плана 3.0:
-  [`docs/WINDOWS-APP-V3-MASTER-PLAN-2026-12-31.md`](WINDOWS-APP-V3-MASTER-PLAN-2026-12-31.md).
+- **Остаётся открытым (на 02.01.2027):** 1.1–1.2 (внешний сертификат УЦ/Azure),
+  2.6 (MSIX/WNS — внешний блокер), 3.6 (шифрование — отложено до волн W12),
+  4.2 (CI-долг — закрывается в W7–W8), 4.5 (мониторинг — отложено), ручные
+  проверки ОС (реальный микрофон в Electron — 3.1, реальный клик по кнопке
+  тоста — 3.2), а также остатки и фичи после 3.0 — инвентарь R/D/F/X плана
+  [`WINDOWS-APP-NEXT-PLAN-2027-01-01.md`](WINDOWS-APP-NEXT-PLAN-2027-01-01.md)
+  и итоговый двухслойный план
+  [`FINAL-MASTER-PLAN-2027-01-02.md`](FINAL-MASTER-PLAN-2027-01-02.md).

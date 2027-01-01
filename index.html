@@ -6,13 +6,47 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#050b16" />
+    <meta name="theme-color" content="#0b0d11" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="telegram-web-app" content="true" />
-    <script async src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+      // Telegram Mini App SDK — только для Telegram (A-25): в APK/desktop/обычном
+      // web внешний запрос к telegram.org не нужен (офлайн-APK). ES5 — скрипт
+      // выполняется и на старых WebView.
+      (function () {
+        try {
+          var cap = window.Capacitor;
+          if (
+            cap &&
+            ((typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) ||
+              cap.platform === 'android' ||
+              cap.platform === 'ios')
+          )
+            return;
+          var proto = (window.location && window.location.protocol) || '';
+          if (proto === 'capacitor:' || proto === 'file:' || proto === 'ionic:') return;
+          if (window.heDesktop && window.heDesktop.isDesktop) return;
+          var hash = (window.location && window.location.hash) || '';
+          var search = (window.location && window.location.search) || '';
+          var ua = (navigator && navigator.userAgent) || '';
+          var isTelegram =
+            typeof window.TelegramWebviewProxy !== 'undefined' ||
+            hash.indexOf('tgWebApp') !== -1 ||
+            search.indexOf('tgWebApp') !== -1 ||
+            /Telegram/i.test(ua) ||
+            !!(window.Telegram && window.Telegram.WebApp);
+          if (!isTelegram) return;
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://telegram.org/js/telegram-web-app.js';
+          s.setAttribute('data-telegram-web-app', 'true');
+          (document.head || document.documentElement).appendChild(s);
+        } catch (e) {}
+      })();
+    </script>
     <!-- Hero остаются те же файлы: preload лишь ускоряет первый paint (APK + TG). -->
     <link rel="preload" as="image" type="image/webp" href="/hero-main.webp?v=20250827k" fetchpriority="high" />
     <title>Health Engine</title>
@@ -26,8 +60,8 @@
       body {
         height: 100%;
         overscroll-behavior: none;
-        background: #050b16;
-        color: #ffffff;
+        background: #0b0d11;
+        color: #f2f4f8;
         font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
         line-height: 1.5;
         -webkit-font-smoothing: antialiased;
@@ -53,8 +87,8 @@
       .loading-spinner {
         width: 40px;
         height: 40px;
-        border: 3px solid #2a2a2a;
-        border-top: 3px solid #c8f560;
+        border: 3px solid #202633;
+        border-top: 3px solid #c9f73a;
         border-radius: 50%;
         animation: spin 1s linear infinite;
       }
@@ -87,21 +121,29 @@
         }
       }
       /* Boot-override: красится ТОЛЬКО когда boot-скрипт ниже выставил
-       data-boot-theme (т.е. сохранена APK-тема). В TG ключей нет — 1-в-1. */
+       data-boot-theme (т.е. сохранена APK-тема). В TG ключей нет — 1-в-1.
+       Lumen Ledger v2: light #f3f1ec / amoled #000. */
       html[data-boot-theme='light'] body {
-        background: #eef2f6 !important;
-        color: #0b1526 !important;
+        background: #f3f1ec !important;
+        color: #15171c !important;
+      }
+      html[data-boot-theme='light'] .loading-spinner {
+        border-color: rgba(21, 23, 28, 0.16);
+        border-top-color: var(--boot-spin, #366b00) !important;
       }
       html[data-boot-theme='amoled'] body {
         background: #000 !important;
+        color: #f2f4f8 !important;
       }
       .loading-spinner {
-        border-top-color: var(--boot-spin, #c8f560) !important;
+        border-top-color: var(--boot-spin, #c9f73a) !important;
       }
     </style>
     <script>
       // Boot anti-flash: до первого paint подкрасить static-заглушку под
       // сохранённую APK-тему/акцент. В TG ключей he_apk_* нет — no-op 1-в-1.
+      // Lumen Ledger v2: dark #0b0d11 / light #f3f1ec / amoled #000; в светлой
+      // теме спиннер всегда AA-зелёный #366b00 (A-04), палитра/системный не важны.
       try {
         var bt = null,
           ba = null;
@@ -112,12 +154,17 @@
         var ACC = { mint: '#00e68a', sky: '#38bdf8', violet: '#a78bfa', amber: '#fbbf24' };
         var root = document.documentElement;
         if (bt === 'light' || bt === 'amoled') root.setAttribute('data-boot-theme', bt);
-        var hex = ACC[ba] || null;
-        if (!hex && ba === 'system') {
-          try {
-            var sh = localStorage.getItem('he_apk_system_hex_v1');
-            if (sh) hex = sh.split('|')[0];
-          } catch (e) {}
+        var hex = null;
+        if (bt === 'light') {
+          hex = '#366b00';
+        } else {
+          hex = ACC[ba] || null;
+          if (!hex && ba === 'system') {
+            try {
+              var sh = localStorage.getItem('he_apk_system_hex_v1');
+              if (sh) hex = sh.split('|')[0];
+            } catch (e) {}
+          }
         }
         if (hex && /^#[0-9a-fA-F]{6}$/.test(hex)) root.style.setProperty('--boot-spin', hex);
       } catch (e) {}
@@ -127,7 +174,7 @@
       // web-сборка внутри APK, слишком старый WebView, зависший шаг bootstrap) —
       // показать диагностику вместо вечного спиннера. main.tsx гасит его флагом
       // window.__appBooted после первого рендера. В TG/web при нормальном старте
-      // скрипт ничего не рисует — 1-в-1.
+      // скрипт ничего не рисует — 1-в-1. Палитра — Lumen Ledger v2 (A-25).
       (function () {
         try {
           window.__bootErrors = window.__bootErrors || [];
@@ -200,22 +247,94 @@
                 var box = document.createElement('div');
                 box.id = 'he-boot-watchdog';
                 box.setAttribute('role', 'alert');
+                var root = document.documentElement;
+                var lightTheme =
+                  root.getAttribute('data-apk-theme') === 'light' || root.getAttribute('data-boot-theme') === 'light';
+                var amoledTheme =
+                  !lightTheme &&
+                  (root.getAttribute('data-apk-theme') === 'amoled' ||
+                    root.getAttribute('data-boot-theme') === 'amoled');
+                var pal = lightTheme
+                  ? {
+                      bg: '#f3f1ec',
+                      ink: '#15171c',
+                      dim: '#495060',
+                      surface: '#fbfaf7',
+                      rule: 'rgba(21,23,28,0.12)',
+                      accent: '#366b00',
+                      onAccent: '#ffffff',
+                      ghost: '#ece8e0',
+                      ghostInk: '#15171c',
+                    }
+                  : amoledTheme
+                    ? {
+                        bg: '#000000',
+                        ink: '#f2f4f8',
+                        dim: '#b9c0cd',
+                        surface: '#08090c',
+                        rule: 'rgba(255,255,255,0.12)',
+                        accent: '#c9f73a',
+                        onAccent: '#0a1a08',
+                        ghost: '#14171d',
+                        ghostInk: '#f2f4f8',
+                      }
+                    : {
+                        bg: '#0b0d11',
+                        ink: '#f2f4f8',
+                        dim: '#b9c0cd',
+                        surface: '#12151c',
+                        rule: 'rgba(255,255,255,0.08)',
+                        accent: '#c9f73a',
+                        onAccent: '#0a1a08',
+                        ghost: '#181c25',
+                        ghostInk: '#f2f4f8',
+                      };
                 box.style.cssText =
-                  'position:fixed;inset:0;z-index:10000;background:#050b16;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui,sans-serif;gap:12px;';
+                  'position:fixed;inset:0;z-index:10000;background:' +
+                  pal.bg +
+                  ';color:' +
+                  pal.ink +
+                  ';display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui,sans-serif;gap:12px;';
                 var esc = function (s) {
                   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 };
+                var ghostBtn =
+                  'padding:12px 20px;min-height:44px;background:' +
+                  pal.ghost +
+                  ';color:' +
+                  pal.ghostInk +
+                  ';border:1px solid ' +
+                  pal.rule +
+                  ';border-radius:999px;font-size:15px;font-weight:600;';
                 box.innerHTML =
-                  '<h2 style="margin:0;font-size:18px;">⚠️ Не удалось загрузить приложение</h2>' +
-                  '<p style="margin:0;color:#fff;font-size:14px;max-width:420px;">' +
+                  '<h2 style="margin:0;font-size:18px;color:' +
+                  pal.ink +
+                  ';">Не удалось загрузить приложение</h2>' +
+                  '<p style="margin:0;color:' +
+                  pal.dim +
+                  ';font-size:14px;max-width:420px;">' +
                   esc(hint) +
                   '</p>' +
                   '<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">' +
-                  '<button id="he-boot-reload" style="padding:12px 20px;min-height:44px;background:#007aff;color:#fff;border:none;border-radius:8px;font-size:15px;">⟳ Перезагрузить</button>' +
-                  '<button id="he-boot-wipe" style="padding:12px 20px;min-height:44px;background:#3a3a3c;color:#fff;border:none;border-radius:8px;font-size:15px;">🗑 Сбросить данные</button>' +
-                  '<button id="he-boot-copy" style="padding:12px 20px;min-height:44px;background:#3a3a3c;color:#fff;border:none;border-radius:8px;font-size:15px;">📋 Диагностика</button>' +
+                  '<button id="he-boot-reload" style="padding:12px 20px;min-height:44px;background:' +
+                  pal.accent +
+                  ';color:' +
+                  pal.onAccent +
+                  ';border:none;border-radius:999px;font-size:15px;font-weight:700;">Перезагрузить</button>' +
+                  '<button id="he-boot-wipe" style="' +
+                  ghostBtn +
+                  '">Сбросить данные</button>' +
+                  '<button id="he-boot-copy" style="' +
+                  ghostBtn +
+                  '">Диагностика</button>' +
                   '</div>' +
-                  '<pre id="he-boot-diag" style="display:block;max-width:100%;overflow:auto;text-align:left;font-size:11px;color:#fff;background:#0a0a0f;border:1px solid #2a2a2a;border-radius:8px;padding:12px;white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text;">' +
+                  '<pre id="he-boot-diag" style="display:block;max-width:100%;overflow:auto;text-align:left;font-size:11px;color:' +
+                  pal.ink +
+                  ';background:' +
+                  pal.surface +
+                  ';border:1px solid ' +
+                  pal.rule +
+                  ';border-radius:12px;padding:12px;white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text;">' +
                   esc(diag) +
                   '</pre>';
                 document.body.appendChild(box);

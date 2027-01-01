@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash Android 8–11 (API 26–30): фон v2 bg #0b0d11 + лаймовый vector-glyph
+     по центру. Белые PNG splash.png удалены (A-05, все плотности/ориентации). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/v2_bg" />
+    <item
+        android:width="144dp"
+        android:height="144dp"
+        android:drawable="@drawable/splash_glyph"
+        android:gravity="center" />
+</layer-list>

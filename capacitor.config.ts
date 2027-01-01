@@ -18,16 +18,18 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1200,
-      backgroundColor: '#050b16',
+      // v2 (Lumen Ledger): холодный старт не задерживаем, фон = --bg dark.
+      launchShowDuration: 300,
+      backgroundColor: '#0b0d11',
       showSpinner: false,
     },
     StatusBar: {
       style: 'dark',
-      backgroundColor: '#050b16',
+      backgroundColor: '#0b0d11',
       // API 35+ принудительно edge-to-edge: контент идёт под системные бары,
-      // отступы закрывают safe-area в styles-native(-pro).css. На старых API
-      // поведение прежнее — плашка фирменного navy.
+      // отступы закрывают safe-area в styles-native(-pro).css. Стиль иконок
+      // обеих панелей на старте задаёт SystemBars (см. plugins.SystemBars.style),
+      // затем initNativeChrome(themeMetaColor(theme)) по выбранной теме APK.
       overlaysWebView: true,
     },
     Keyboard: {
@@ -50,6 +52,9 @@ const config: CapacitorConfig = {
       autoDeleteBundles: true,
     },
     SystemBars: {
+      // Холодный старт — тёмная v2-база (#0b0d11): светлые иконки обоих баров
+      // до первого JS-кадра; initNativeChrome затем ставит стиль по теме APK.
+      style: 'DARK',
       // Capacitor 8.5.1 инжектит --safe-area-inset-* в WebView до появления
       // document.documentElement → "Cannot read properties of null (reading
       // 'style')" на каждом старте. Приложение использует env(safe-area-inset-*),

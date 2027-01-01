@@ -47,16 +47,34 @@ export function getApkTheme(): ApkTheme {
   }
 }
 
-/** theme-color для chrome recent-apps/task switcher (1-в-1 с фоном темы). */
+/** Светлая тема APK: единственный AA-акцент на #f3f1ec (5.71:1). */
+export const LIGHT_ACCENT = '#366b00';
+
+/**
+ * theme-color для chrome recent-apps/task switcher: 1-в-1 с --bg темы
+ * (v2 Lumen Ledger: dark #0b0d11, amoled #000000, light #f3f1ec).
+ */
 export function themeMetaColor(theme: ApkTheme): string {
-  if (theme === 'light') return '#eef2f6';
+  if (theme === 'light') return '#f3f1ec';
   if (theme === 'amoled') return '#000000';
-  return '#050b16';
+  return '#0b0d11';
+}
+
+/** Текущая тема APK: живой data-apk-theme важнее персиста (boot/смена темы). */
+function currentApkTheme(): ApkTheme {
+  try {
+    const attr = document.documentElement.getAttribute('data-apk-theme');
+    if (attr === 'light' || attr === 'amoled') return attr;
+  } catch {
+    /* ignore */
+  }
+  return readStored();
 }
 
 /**
  * Применить тему: ставит/снимает data-apk-theme на <html> + красит
- * theme-color под фон (recent-apps не спорит с приложением).
+ * theme-color под фон (recent-apps не спорит с приложением) и
+ * пересинхронизирует акцент (в light инлайн системного акцента снимается).
  * Вне native — no-op для DOM (возвращает персист).
  */
 export function applyApkTheme(theme?: ApkTheme): ApkTheme {
@@ -72,6 +90,7 @@ export function applyApkTheme(theme?: ApkTheme): ApkTheme {
     } catch {
       /* ignore */
     }
+    applyApkAccent();
   } catch {
     /* non-DOM окружение (тесты) */
   }
@@ -103,7 +122,8 @@ export function initApkAppearance(): ApkTheme {
     } catch {
       /* ignore */
     }
-    applyApkAccent();
+    // applyApkTheme сам пересинхронизирует акцент после установки темы:
+    // в light инлайн-переменные системного акцента не перекрывают #366b00.
     return applyApkTheme();
   } catch {
     return '';
@@ -180,9 +200,15 @@ export function contrastForHex(hex: string): string {
 /**
  * Инлайн-переменные системного акцента (бьют любое правило таблицы стилей).
  * Без гейта на native — чистая DOM-операция, вызывается только из native-веток.
+ * В светлой теме инлайн не пишется (A-04): там действует только AA-акцент
+ * #366b00 из таблицы стилей, любая сохранённая палитра снимается.
  */
 export function writeSystemVars(accent: string, accent2: string): boolean {
   try {
+    if (currentApkTheme() === 'light') {
+      clearSystemVars();
+      return false;
+    }
     const rgb = hexToRgbTriplet(accent);
     const rgb2 = hexToRgbTriplet(accent2);
     if (!rgb || !rgb2) return false;
@@ -224,7 +250,9 @@ export function getApkAccent(): ApkAccent {
 /**
  * Применить акцент: ставит/снимает data-apk-accent на <html>.
  * 'system' дополнительно кладёт инлайн-переменные из сохранённой палитры
- * (boot без опроса ОС). Вне native — no-op для DOM (возвращает персист).
+ * (boot без опроса ОС). В светлой теме инлайн системного акцента запрещён
+ * (A-04): остаётся табличный #366b00, прежние инлайн-переменные снимаются.
+ * Вне native — no-op для DOM (возвращает персист).
  */
 export function applyApkAccent(accent?: ApkAccent): ApkAccent {
   const next = accent === undefined ? readStoredAccent() : accent;
@@ -233,16 +261,18 @@ export function applyApkAccent(accent?: ApkAccent): ApkAccent {
     const root = document.documentElement;
     if (next) root.setAttribute('data-apk-accent', next);
     else root.removeAttribute('data-apk-accent');
-    if (next === 'system') {
+    if (next === 'system' && currentApkTheme() !== 'light') {
+      let applied = false;
       try {
         const raw = localStorage.getItem(SYSTEM_HEX_KEY);
         if (raw) {
           const [a, a2] = raw.split('|');
-          if (a) writeSystemVars(a, a2 || a);
+          if (a) applied = writeSystemVars(a, a2 || a);
         }
       } catch {
         /* ignore */
       }
+      if (!applied) clearSystemVars();
     } else {
       clearSystemVars();
     }
@@ -259,6 +289,8 @@ export function applyApkAccent(accent?: ApkAccent): ApkAccent {
 export async function applySystemAccentFromDevice(): Promise<boolean> {
   try {
     if (!isCapacitorNative()) return false;
+    // В светлой теме системный акцент недоступен (A-04): контраст < 3:1.
+    if (currentApkTheme() === 'light') return false;
     const { getSystemDynamicColors } = await import('./dynamic-color');
     const sys = await getSystemDynamicColors();
     if (!sys) return false;

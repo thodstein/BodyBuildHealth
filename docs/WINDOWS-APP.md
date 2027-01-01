@@ -121,7 +121,7 @@ Windows — отдельная платформа `desktop`.
   `titleBarStyle: 'hidden'` + `titleBarOverlay` — нативные свернуть/развернуть/
   закрыть рисует Windows поверх нашей строки, drag-region
   `-webkit-app-region`). Слева: знак `Health Engine`, кнопки истории
-  «назад/вперёд» (стек `desktop-nav-history.ts`), контекст текущего раздела;
+  «назад/вперёд» (история вкладок в `desktop-workspace.ts`), контекст текущего раздела;
   по центру — командный триггер «Поиск и команды · Ctrl K»; справа — синк,
   переключатель языка, «+» (быстрый ввод). Цвета кнопок окна следуют теме
   (`he:set-titlebar-theme` → `win.setTitleBarOverlay`, тёмная/светлая палитра).
@@ -505,8 +505,9 @@ Windows — отдельная платформа `desktop`.
   `DesktopUnderlineTabs`, `DesktopKpiCard`, `DesktopDrawer`, `DesktopSkeleton`,
   `DesktopEmptyState`) покрыты тестами и используют единые классы, а хабы
   свёрстаны теми же классами вручную — перевод внутренних экранов на компоненты
-  следующий шаг; `useDesktopPaneActive` экспортирован для паузы тяжёлых экранов
-  в сплите, экраны его пока не вызывают. `desktop-workspace-store` — лёгкий
+  следующий шаг; `useDesktopPaneActive` (контекст активной панели) используется
+  в `useCountUp`: в неактивной панели сплита rAF-анимация не запускается.
+  `desktop-workspace-store` — лёгкий
   core-модуль (~7 КБ gzip), читается App для маршрутизации (как и
   `desktop-bridge`/`desktop-lock`); всё desktop-UI — в lazy-чанках.
 
@@ -743,9 +744,10 @@ Windows — отдельная платформа `desktop`.
 - **Камера и видео подхода.** На Windows работают веб-камера (`getUserMedia`) и
   запись через `MediaRecorder`; записанное видео подхода сохраняется в IndexedDB
   и переживает перезапуск (см. §2.2); в резервном режиме без IndexedDB остаётся
-  blob-URL до перезапуска с честной пометкой. Резервная копия данных
-  (`he_pl_set_video`) переносит только ссылки `idb:set-video/<id>`, сами blob'ы
-  остаются локально. Фото — через файл/системный диалог; нативной системной
+  blob-URL до перезапуска с честной пометкой. Резервная копия данных переносит
+  видео подходов в base64 (`approachVideos`, лимит 24 МиБ сырых байт; при
+  превышении — `approachVideosOmitted`) и восстанавливает их под теми же
+  `idb:set-video/<id>` (см. §2.5). Фото — через файл/системный диалог; нативной системной
   камеры телефона и MLKit нет.
 - **Видео/PDF-ссылки** открываются в системном браузере; встроенные
   PDF-просмотрщики продолжают работать локально.
@@ -927,7 +929,6 @@ node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run `
   src/core/__tests__/desktop-blockmap.test.ts `
   src/core/__tests__/desktop-command-palette.test.ts `
   src/core/__tests__/desktop-shortcuts.test.ts `
-  src/core/__tests__/desktop-nav-history.test.ts `
   src/core/__tests__/desktop-workspace.test.ts `
   src/core/__tests__/desktop-prefs.test.ts `
   src/core/__tests__/desktop-data-search.test.ts `
@@ -1045,7 +1046,7 @@ HTTP Range с переиспользованием блоков старого �
   `DesktopTitleBar.tsx`, `DesktopSidebar.tsx`, `DesktopCommandPalette.tsx`,
   `DesktopShortcutsDialog.tsx`, `DesktopHome.tsx`, `DesktopIcons.tsx`;
   `src/core/desktop-command-palette.ts`, `desktop-shortcuts.ts`,
-  `desktop-nav-history.ts`, `desktop-home-data.ts`; `desktop/windows-shell.cjs`
+  `desktop-home-data.ts`; `desktop/windows-shell.cjs`
   (title bar overlay, Jump List, прогресс панели задач); `src/styles-desktop.css`
   (переписан под Precision Console); `src/core/desktop-shell.ts` (тема overlay);
   `src/App.tsx` (DesktopChrome, история, `data-desktop-tab`),
@@ -1114,7 +1115,6 @@ HTTP Range с переиспользованием блоков старого �
   `src/styles-desktop.css`;
 - тесты: `src/core/__tests__/desktop-command-palette.test.ts`,
   `src/core/__tests__/desktop-shortcuts.test.ts`,
-  `src/core/__tests__/desktop-nav-history.test.ts`,
   `src/core/__tests__/desktop-home-data.test.ts`,
   `src/core/__tests__/desktop-windows-shell.test.ts`,
   `src/ui/__tests__/desktop-home.test.tsx`,

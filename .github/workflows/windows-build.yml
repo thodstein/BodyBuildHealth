@@ -24,6 +24,10 @@ on:
         description: 'Приложить установщик к GitHub Release (по умолчанию да)'
         type: boolean
         default: true
+      exact:
+        description: 'Точная версия уже созданного релиза (дозапуск Windows-сборки к релизу android-apk)'
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -54,6 +58,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_PUBLISH: ${{ inputs.publish }}
+          INPUT_EXACT: ${{ inputs.exact }}
         run: node scripts/apk-version.mjs resolve --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" >> "$GITHUB_OUTPUT"
 
   build:
@@ -87,6 +92,23 @@ jobs:
 
       - name: Install deps
         run: npm ci
+
+      - name: Guard desktop pipeline
+        # Те же ворота, что в ci.yml: guard-наборы windows-ci проверяют workflow,
+        # guard-крейт и связку релизного конвейера до сборки установщика.
+        run: npm run verify:windows-ci
+
+      - name: Type check (tsgo)
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+        run: npm run type-check
+
+      - name: Desktop tests (vitest)
+        # Полный набор desktop-тестов: паттерн «desktop» ловит src/ui|core/__tests__,
+        # desktop/__tests__/*.cjs, движки и экраны *-desktop*, плюс diagnose-windows.
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+        run: npm run test:desktop
 
       - name: Guard cloud secrets
         # Как в APK/iOS: без Supabase-ключей приложение собралось бы с

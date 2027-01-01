@@ -77,8 +77,6 @@ export interface DesktopChromeProps {
   navBadges: Record<string, number | string | undefined>;
   /** Навигация по NAV-целям App (handleNavigate). openSection — уровень раздела. */
   onNavigate: (screen: string, options?: { openSection?: boolean }) => void;
-  /** F6-фокус на панель (для тестов/расширений). */
-  onFocusPane?: (pane: 'p1' | 'p2') => void;
   /** Правые слоты строки заголовка: синк и переключатель языка. */
   rightSlot?: React.ReactNode;
 }
@@ -198,13 +196,7 @@ function orderedTabs(ws: ReturnType<typeof getWorkspaceState>): WorkspaceTab[] {
   return out;
 }
 
-export const DesktopChrome: React.FC<DesktopChromeProps> = ({
-  activeTab,
-  navBadges,
-  onNavigate,
-  onFocusPane,
-  rightSlot,
-}) => {
+export const DesktopChrome: React.FC<DesktopChromeProps> = ({ activeTab, navBadges, onNavigate, rightSlot }) => {
   const locale = useLocale();
   const ru = locale !== 'en';
   const loc: 'ru' | 'en' = ru ? 'ru' : 'en';
@@ -1271,7 +1263,6 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
             /* фокус — необязательный слой */
           }
         });
-        onFocusPane?.(next);
         return;
       }
       if (id === 'focus-mode') {
@@ -1295,7 +1286,7 @@ export const DesktopChrome: React.FC<DesktopChromeProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onNavigate, onFocusPane, requestCloseTab, cycleTabs, openQuickCapture]);
+  }, [onNavigate, requestCloseTab, cycleTabs, openQuickCapture]);
 
   const activeRoute = activeTabRecord?.route ?? null;
   const subLabel = activeRoute ? routeSubLabel(activeRoute, loc) || undefined : undefined;

@@ -11,12 +11,7 @@
  * Ничего не бросает наружу: отказ/недоступность моста — `false`/ошибка в
  * результате, как у остальных безопасных обёрток проекта.
  */
-import {
-  desktopCancelNotifications,
-  desktopScheduleNotification,
-  desktopScheduleRecurringNotification,
-  type DesktopRecurringSpec,
-} from './desktop-bridge';
+import { desktopCancelNotifications, desktopScheduleNotification } from './desktop-bridge';
 
 export type DesktopReminderPermission = 'granted' | 'denied' | 'prompt' | 'unsupported';
 
@@ -32,17 +27,6 @@ export interface DesktopReminderItem {
   at: Date | number;
   title: string;
   body: string;
-}
-
-export interface DesktopRecurringReminderItem {
-  id: number;
-  title: string;
-  body: string;
-  repeat: 'daily' | 'weekly';
-  hour: number;
-  minute: number;
-  /** Capacitor-нумерация: 1 = воскресенье … 7 = суббота (обязателен для weekly). */
-  weekday?: number;
 }
 
 export interface DesktopScheduleBatchResult {
@@ -123,39 +107,6 @@ export async function scheduleDesktopReminders(
     scheduledIds.push(p.id);
   }
   return { ok: true, scheduled: scheduledIds.length };
-}
-
-/**
- * Ежедневный/еженедельный повтор через main-процесс.
- * `weekday` — нотация Capacitor (1 = воскресенье … 7 = суббота), совпадает с
- * `desktop/schedule.cjs` (`targetJsDay = weekday - 1`).
- */
-export async function scheduleDesktopRecurringReminder(item: DesktopRecurringReminderItem): Promise<boolean> {
-  const id = normalizeDesktopReminderId(item.id);
-  if (id === null) return false;
-  if (item.repeat !== 'daily' && item.repeat !== 'weekly') return false;
-  const hour = Number(item.hour);
-  const minute = Number(item.minute);
-  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return false;
-  if (!Number.isInteger(minute) || minute < 0 || minute > 59) return false;
-  const spec: DesktopRecurringSpec = {
-    id,
-    title: String(item.title ?? ''),
-    body: String(item.body ?? ''),
-    repeat: item.repeat,
-    hour,
-    minute,
-  };
-  if (item.repeat === 'weekly') {
-    const weekday = Number(item.weekday);
-    if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) return false;
-    spec.weekday = weekday;
-  }
-  try {
-    return await desktopScheduleRecurringNotification(spec);
-  } catch {
-    return false;
-  }
 }
 
 /**

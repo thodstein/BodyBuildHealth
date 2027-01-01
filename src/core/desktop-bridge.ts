@@ -283,10 +283,6 @@ export function hasDesktopApi(): boolean {
   return readApi() !== null;
 }
 
-export function isDesktopShell(): boolean {
-  return hasDesktopApi();
-}
-
 export function desktopInfoSync(): Pick<DesktopInfo, 'version' | 'platform' | 'arch' | 'electron' | 'chrome'> | null {
   const api = readApi();
   if (!api) return null;

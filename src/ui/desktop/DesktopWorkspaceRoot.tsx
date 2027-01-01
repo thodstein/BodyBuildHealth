@@ -8,7 +8,7 @@
  * конкретной вкладки (история пишется в неё, а не в глобальный роутер).
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { useDesktopWorkspace, workspaceActions } from '../../core/desktop-workspace-store';
 import type { WorkspacePaneId, WorkspacePaneState, WorkspaceRoute, WorkspaceTab } from '../../core/desktop-workspace';
 import { pick, useLocale } from '../../data/interactions-labels';
@@ -35,9 +35,22 @@ export interface DesktopWorkspaceRootProps {
   splitMinWidth?: number;
 }
 
-/** Активна ли панель (для паузы rAF/таймеров тяжёлых экранов в сплите). */
-export function useDesktopPaneActive(pane: WorkspacePaneId): boolean {
+/**
+ * Контекст активной панели: провайдер оборачивает содержимое каждой панели
+ * (в сплите — `activePane === paneId`, без сплита — `true`). Вне провайдера
+ * панель считается активной (дефолт `true`).
+ */
+export const DesktopPaneActiveContext = React.createContext<boolean>(true);
+
+/**
+ * Активна ли панель (для паузы rAF/таймеров тяжёлых экранов в сплите).
+ * Без аргумента берёт значение из контекста текущей панели (вне провайдера —
+ * `true`); с `pane` считает по состоянию workspace (как раньше).
+ */
+export function useDesktopPaneActive(pane?: WorkspacePaneId): boolean {
   const state = useDesktopWorkspace();
+  const contextActive = useContext(DesktopPaneActiveContext);
+  if (pane === undefined) return contextActive;
   if (!state.panes.p2) return true;
   return state.activePane === pane;
 }
@@ -190,20 +203,22 @@ export const DesktopWorkspaceRoot: React.FC<DesktopWorkspaceRootProps> = ({ rend
       } else {
         screen = renderScreen(tab.route, key, ctx);
       }
+      const paneActive = !state.panes.p2 || state.activePane === paneId;
       const content = (
-        <div
-          className="d-pane-screen"
-          key={key}
-          data-screen-tab={tab.route.tab}
-          data-screen-subtab={tab.route.subTab ?? ''}
-          data-workspace-tab={tab.id}
-        >
-          {screen}
-        </div>
+        <DesktopPaneActiveContext.Provider value={paneActive} key={key}>
+          <div
+            className="d-pane-screen"
+            data-screen-tab={tab.route.tab}
+            data-screen-subtab={tab.route.subTab ?? ''}
+            data-workspace-tab={tab.id}
+          >
+            {screen}
+          </div>
+        </DesktopPaneActiveContext.Provider>
       );
       return { tab, node: content };
     },
-    [state.tabs, state.panes, state.favorites, renderScreen, loc],
+    [state.tabs, state.panes, state.activePane, state.favorites, renderScreen, loc],
   );
 
   const primary = renderPane('p1', panes.p1);

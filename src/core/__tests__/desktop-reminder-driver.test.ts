@@ -1,15 +1,13 @@
 /**
  * desktop-reminder-driver.test.ts — Windows desktop-драйвер напоминаний:
  * capability granted/desktop, одноразовые через desktopScheduleNotification
- * (id/atMs, откат при частичном отказе), повторы daily/weekly с Capacitor-
- * нумерацией weekday (1 = воскресенье … 7 = суббота), отмена через
+ * (id/atMs, откат при частичном отказе), отмена через
  * desktopCancelNotifications и безопасный разбор мусорных id/времени.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   desktopScheduleNotification: vi.fn(async (..._args: unknown[]) => true),
-  desktopScheduleRecurringNotification: vi.fn(async (..._args: unknown[]) => true),
   desktopCancelNotifications: vi.fn(async (..._args: unknown[]) => true),
 }));
 
@@ -20,14 +18,12 @@ import {
   desktopReminderCapability,
   desktopReminderRequestPermission,
   normalizeDesktopReminderId,
-  scheduleDesktopRecurringReminder,
   scheduleDesktopReminder,
   scheduleDesktopReminders,
 } from '../desktop-reminder-driver';
 
 beforeEach(() => {
   mocks.desktopScheduleNotification.mockReset().mockResolvedValue(true);
-  mocks.desktopScheduleRecurringNotification.mockReset().mockResolvedValue(true);
   mocks.desktopCancelNotifications.mockReset().mockResolvedValue(true);
 });
 
@@ -113,76 +109,6 @@ describe('desktop-reminder-driver · одноразовые напоминани
     expect(failed.scheduled).toBe(0);
     expect(failed.error).toContain('650001');
     expect(mocks.desktopCancelNotifications).toHaveBeenCalledWith([650000]);
-  });
-});
-
-describe('desktop-reminder-driver · повторы (Capacitor weekday 1=Вс … 7=Сб)', () => {
-  it('daily: spec без weekday; weekly: weekday 1..7 передаётся как есть', async () => {
-    await expect(
-      scheduleDesktopRecurringReminder({
-        id: 43000,
-        title: 'Приём',
-        body: 'Пора',
-        repeat: 'daily',
-        hour: 8,
-        minute: 30,
-      }),
-    ).resolves.toBe(true);
-    expect(mocks.desktopScheduleRecurringNotification).toHaveBeenNthCalledWith(1, {
-      id: 43000,
-      title: 'Приём',
-      body: 'Пора',
-      repeat: 'daily',
-      hour: 8,
-      minute: 30,
-    });
-    expect('weekday' in (mocks.desktopScheduleRecurringNotification.mock.calls[0][0] as Record<string, unknown>)).toBe(
-      false,
-    );
-
-    // 1 = воскресенье … 7 = суббота (desktop/schedule.cjs: targetJsDay = weekday - 1).
-    for (const weekday of [1, 2, 3, 4, 5, 6, 7]) {
-      await expect(
-        scheduleDesktopRecurringReminder({
-          id: 640000 + weekday,
-          title: 'Тренировка',
-          body: 'План',
-          repeat: 'weekly',
-          hour: 18,
-          minute: 0,
-          weekday,
-        }),
-      ).resolves.toBe(true);
-      expect(mocks.desktopScheduleRecurringNotification).toHaveBeenLastCalledWith({
-        id: 640000 + weekday,
-        title: 'Тренировка',
-        body: 'План',
-        repeat: 'weekly',
-        hour: 18,
-        minute: 0,
-        weekday,
-      });
-    }
-  });
-
-  it('невалидные repeat/hour/minute/weekday и отказ моста → false без вызова (или с ним) по правилам', async () => {
-    const base = { id: 10, title: 'T', body: 'B', repeat: 'weekly' as const, hour: 9, minute: 0 };
-    await expect(scheduleDesktopRecurringReminder({ ...base, weekday: 0 })).resolves.toBe(false);
-    await expect(scheduleDesktopRecurringReminder({ ...base, weekday: 8 })).resolves.toBe(false);
-    await expect(scheduleDesktopRecurringReminder({ ...base, weekday: 1.5 })).resolves.toBe(false);
-    await expect(scheduleDesktopRecurringReminder({ ...base, weekday: undefined })).resolves.toBe(false);
-    await expect(scheduleDesktopRecurringReminder({ ...base, hour: 24, weekday: 1 })).resolves.toBe(false);
-    await expect(scheduleDesktopRecurringReminder({ ...base, minute: 60, weekday: 1 })).resolves.toBe(false);
-    await expect(scheduleDesktopRecurringReminder({ ...base, id: -1, weekday: 1 })).resolves.toBe(false);
-    await expect(
-      scheduleDesktopRecurringReminder({ ...base, repeat: 'monthly' as unknown as 'weekly', weekday: 1 }),
-    ).resolves.toBe(false);
-    expect(mocks.desktopScheduleRecurringNotification).not.toHaveBeenCalled();
-
-    mocks.desktopScheduleRecurringNotification.mockResolvedValueOnce(false);
-    await expect(scheduleDesktopRecurringReminder({ ...base, weekday: 7 })).resolves.toBe(false);
-    mocks.desktopScheduleRecurringNotification.mockRejectedValueOnce(new Error('ipc'));
-    await expect(scheduleDesktopRecurringReminder({ ...base, weekday: 7 })).resolves.toBe(false);
   });
 });
 
