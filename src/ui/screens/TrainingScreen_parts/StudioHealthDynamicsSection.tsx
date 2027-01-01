@@ -18,6 +18,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useDataLink } from '../../../core/data-link';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import { printHtmlApk, saveCsvApk, type ApkShareOutcome } from '../../../core/apk-share';
+import { useHealthT } from './health-studio-i18n';
 import {
   HEALTH_TIMELINE_KINDS,
   HEALTH_TIMELINE_KIND_LABELS,
@@ -74,36 +75,6 @@ export interface StudioHealthDynamicsSectionProps {
 
 const TIMELINE_LIMIT = 60;
 
-const DYN_TABS: Array<SegTabItem<DynTab>> = [
-  { id: 'timeline', label: 'D1 · Таймлайн' },
-  { id: 'compare', label: 'D2 · Сравнение' },
-  { id: 'report', label: 'D3 · Отчёт' },
-  { id: 'episodes', label: 'D4 · Эпизоды' },
-];
-
-const RANGE_TABS: Array<SegTabItem<RangeKey>> = [
-  { id: '7', label: '7 дней' },
-  { id: '30', label: '30 дней' },
-  { id: '90', label: '90 дней' },
-  { id: 'all', label: 'Всё' },
-];
-
-const KIND_TABS: Array<SegTabItem<KindKey>> = [
-  { id: 'all', label: 'Все' },
-  ...HEALTH_TIMELINE_KINDS.map((k) => ({ id: k, label: HEALTH_TIMELINE_KIND_LABELS[k] })),
-];
-
-const COMPARE_TABS: Array<SegTabItem<ComparePreset>> = [
-  { id: '30', label: '30 к 30' },
-  { id: '90', label: '90 к 90' },
-  { id: 'custom', label: 'Свои даты' },
-];
-
-const REPORT_TABS: Array<SegTabItem<ReportDaysKey>> = [
-  { id: '30', label: '30 дней' },
-  { id: '90', label: '90 дней' },
-];
-
 function fmtFixed(v: number | null | undefined, digits = 1): string {
   if (v == null || !Number.isFinite(v)) return '—';
   const f = 10 ** digits;
@@ -148,13 +119,39 @@ function defaultCustomPeriod(today: string): HealthCompareOptions {
   return { aFrom, aTo, bFrom, bTo: today };
 }
 
-function rangeCaption(range: RangeKey): string {
-  if (range === 'all') return 'за всё время';
-  return `за ${range} дн.`;
+function rangeCaption(range: RangeKey, t: (ru: string, en: string) => string): string {
+  if (range === 'all') return t('за всё время', 'all time');
+  return t(`за ${range} дн.`, `over ${range} days`);
 }
 
 export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionProps> = ({ onOpenSection }) => {
+  const { t } = useHealthT();
   const linked = useDataLink();
+  const dynTabs: Array<SegTabItem<DynTab>> = [
+    { id: 'timeline', label: t('D1 · Таймлайн', 'D1 · Timeline') },
+    { id: 'compare', label: t('D2 · Сравнение', 'D2 · Compare') },
+    { id: 'report', label: t('D3 · Отчёт', 'D3 · Report') },
+    { id: 'episodes', label: t('D4 · Эпизоды', 'D4 · Episodes') },
+  ];
+  const rangeTabs: Array<SegTabItem<RangeKey>> = [
+    { id: '7', label: t('7 дней', '7 days') },
+    { id: '30', label: t('30 дней', '30 days') },
+    { id: '90', label: t('90 дней', '90 days') },
+    { id: 'all', label: t('Всё', 'All') },
+  ];
+  const kindTabs: Array<SegTabItem<KindKey>> = [
+    { id: 'all', label: t('Все', 'All') },
+    ...HEALTH_TIMELINE_KINDS.map((k) => ({ id: k, label: HEALTH_TIMELINE_KIND_LABELS[k] })),
+  ];
+  const compareTabs: Array<SegTabItem<ComparePreset>> = [
+    { id: '30', label: t('30 к 30', '30 vs 30') },
+    { id: '90', label: t('90 к 90', '90 vs 90') },
+    { id: 'custom', label: t('Свои даты', 'Custom dates') },
+  ];
+  const reportTabs: Array<SegTabItem<ReportDaysKey>> = [
+    { id: '30', label: t('30 дней', '30 days') },
+    { id: '90', label: t('90 дней', '90 days') },
+  ];
   const [tab, setTab] = useState<DynTab>('timeline');
   const [range, setRange] = useState<RangeKey>('30');
   const [kind, setKind] = useState<KindKey>('all');
@@ -217,19 +214,42 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
     if (target === 'csv') {
       setActionStatus(
         outcome === 'failed'
-          ? 'Не удалось сохранить CSV — проверьте разрешение на запись файлов.'
-          : `CSV отчёта за ${days} дн. сохранён.`,
+          ? t(
+              'Не удалось сохранить CSV — проверьте разрешение на запись файлов.',
+              'Could not save CSV — check file write permission.',
+            )
+          : t(`CSV отчёта за ${days} дн. сохранён.`, `Report CSV for ${days} days saved.`),
       );
       return;
     }
     if (outcome === 'saved') {
-      setActionStatus(`Отчёт за ${days} дн. открыт для печати или сохранён файлом.`);
+      setActionStatus(
+        t(
+          `Отчёт за ${days} дн. открыт для печати или сохранён файлом.`,
+          `Report for ${days} days opened for printing or saved as a file.`,
+        ),
+      );
     } else if (outcome === 'copied') {
-      setActionStatus('Окно печати недоступно — текст отчёта скопирован в буфер.');
+      setActionStatus(
+        t(
+          'Окно печати недоступно — текст отчёта скопирован в буфер.',
+          'Print window unavailable — report text copied to clipboard.',
+        ),
+      );
     } else if (outcome === 'shared') {
-      setActionStatus('Окно печати недоступно — текст отчёта отправлен через «Поделиться».');
+      setActionStatus(
+        t(
+          'Окно печати недоступно — текст отчёта отправлен через «Поделиться».',
+          'Print window unavailable — report text sent via “Share”.',
+        ),
+      );
     } else {
-      setActionStatus('Не удалось открыть печать — проверьте блокировку всплывающих окон.');
+      setActionStatus(
+        t(
+          'Не удалось открыть печать — проверьте блокировку всплывающих окон.',
+          'Could not open print — check the pop-up blocker.',
+        ),
+      );
     }
   };
 
@@ -242,7 +262,7 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
       );
       applyOutcomeStatus(outcome, 'print', report.days);
     } catch {
-      setActionStatus('Не удалось открыть печать отчёта.');
+      setActionStatus(t('Не удалось открыть печать отчёта.', 'Could not open report print.'));
     }
   };
 
@@ -251,14 +271,14 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
       const outcome = await saveCsvApk(`${healthReportFileBase(report)}.csv`, buildHealthPeriodReportCsv(report));
       applyOutcomeStatus(outcome, 'csv', report.days);
     } catch {
-      setActionStatus('Не удалось сохранить CSV отчёта.');
+      setActionStatus(t('Не удалось сохранить CSV отчёта.', 'Could not save report CSV.'));
     }
   };
 
   const metricColumns = (aLabel: string, bLabel: string): Array<LedgerColumn<HealthPeriodMetric>> => [
     {
       key: 'label',
-      label: 'Метрика',
+      label: t('Метрика', 'Metric'),
       render: (m) => <span className="hdt-metric-label">{m.label}</span>,
     },
     {
@@ -281,7 +301,7 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
     },
     {
       key: 'direction',
-      label: 'Направление',
+      label: t('Направление', 'Direction'),
       render: (m) => <StatusTag tone={directionTone(m)}>{healthMetricDirectionLabel(m)}</StatusTag>,
     },
   ];
@@ -289,12 +309,12 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
   const labColumns: Array<LedgerColumn<HealthReportLabOut>> = [
     {
       key: 'date',
-      label: 'Дата',
+      label: t('Дата', 'Date'),
       render: (l) => <span className="hdt-date-cell">{l.date}</span>,
     },
     {
       key: 'marker',
-      label: 'Маркер',
+      label: t('Маркер', 'Marker'),
       render: (l) => (
         <span className="hdt-marker-cell">
           <b>{l.code}</b> {l.name}
@@ -303,7 +323,7 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
     },
     {
       key: 'value',
-      label: 'Значение',
+      label: t('Значение', 'Value'),
       align: 'right',
       render: (l) => (
         <span className="hdt-metric-value">
@@ -314,22 +334,22 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
     },
     {
       key: 'status',
-      label: 'Статус',
+      label: t('Статус', 'Status'),
       render: (l) => <StatusTag tone={l.status === 'critical_high' ? 'danger' : 'warn'}>{l.statusLabel}</StatusTag>,
     },
   ];
 
   const zoneColumns: Array<LedgerColumn<HealthReportZone>> = [
-    { key: 'label', label: 'Зона', render: (z) => <span className="hdt-zone-cell">{z.label}</span> },
-    { key: 'peak', label: 'Пик', align: 'right', render: (z) => `${fmtFixed(z.peak, 1)}/10` },
-    { key: 'days', label: 'Дней', align: 'right', render: (z) => z.days },
-    { key: 'avg', label: 'Средняя', align: 'right', render: (z) => `${fmtFixed(z.avg, 1)}/10` },
+    { key: 'label', label: t('Зона', 'Zone'), render: (z) => <span className="hdt-zone-cell">{z.label}</span> },
+    { key: 'peak', label: t('Пик', 'Peak'), align: 'right', render: (z) => `${fmtFixed(z.peak, 1)}/10` },
+    { key: 'days', label: t('Дней', 'Days'), align: 'right', render: (z) => z.days },
+    { key: 'avg', label: t('Средняя', 'Average'), align: 'right', render: (z) => `${fmtFixed(z.avg, 1)}/10` },
   ];
 
   const preventionColumns: Array<LedgerColumn<HealthReportPreventionItem>> = [
     {
       key: 'title',
-      label: 'Пункт',
+      label: t('Пункт', 'Item'),
       render: (p) => (
         <span className="hdt-prev-cell">
           <span className="hdt-prev-title">{p.title}</span>
@@ -339,12 +359,12 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
     },
     {
       key: 'state',
-      label: 'Статус',
+      label: t('Статус', 'Status'),
       render: (p) => <StatusTag tone={preventionTone(p.state)}>{p.stateLabel}</StatusTag>,
     },
     {
       key: 'due',
-      label: 'Срок',
+      label: t('Срок', 'Due'),
       render: (p) => <span className="hdt-date-cell">{p.dueDate || '—'}</span>,
     },
   ];
@@ -352,44 +372,59 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
   return (
     <div className="health-dynamics">
       <StageTitle
-        title="Динамика"
-        hint="Единый таймлайн событий, сравнение периодов, отчёт за 30/90 дней и эпизоды боли — только по вашим данным."
+        title={t('Динамика', 'Dynamics')}
+        hint={t(
+          'Единый таймлайн событий, сравнение периодов, отчёт за 30/90 дней и эпизоды боли — только по вашим данным.',
+          'Unified event timeline, period comparison, 30/90-day report and pain episodes — from your data only.',
+        )}
       />
 
-      <SegTextTabs<DynTab> items={DYN_TABS} value={tab} onChange={setTab} ariaLabel="Разделы динамики" idPrefix="hdt" />
+      <SegTextTabs<DynTab>
+        items={dynTabs}
+        value={tab}
+        onChange={setTab}
+        ariaLabel={t('Разделы динамики', 'Dynamics sections')}
+        idPrefix="hdt"
+      />
 
       {tab === 'timeline' ? (
         <div id="hdt-panel-timeline" role="tabpanel" aria-labelledby="hdt-tab-timeline">
           <Worksheet
-            label="D1 · Единый таймлайн"
-            desc="Анализы, дневник, вес, аннотации и профилактика — по датам, новые сверху"
+            label={t('D1 · Единый таймлайн', 'D1 · Unified timeline')}
+            desc={t(
+              'Анализы, дневник, вес, аннотации и профилактика — по датам, новые сверху',
+              'Labs, diary, weight, annotations and prevention — by date, newest first',
+            )}
           >
             <div className="hdt-filters">
               <SegTextTabs<RangeKey>
-                items={RANGE_TABS}
+                items={rangeTabs}
                 value={range}
                 onChange={setRange}
-                ariaLabel="Диапазон таймлайна"
+                ariaLabel={t('Диапазон таймлайна', 'Timeline range')}
                 idPrefix="hdt-range"
               />
               <SegTextTabs<KindKey>
-                items={KIND_TABS}
+                items={kindTabs}
                 value={kind}
                 onChange={setKind}
-                ariaLabel="Вид событий таймлайна"
+                ariaLabel={t('Вид событий таймлайна', 'Timeline event type')}
                 idPrefix="hdt-kind"
               />
             </div>
             <p className="hdt-timeline-count" role="status">
-              Событий: <b>{timeline.length}</b> {rangeCaption(range)}.
+              {t('Событий:', 'Events:')} <b>{timeline.length}</b> {rangeCaption(range, t)}.
             </p>
             {timeline.length === 0 ? (
               <EmptyState
-                title="Событий нет"
-                hint="За выбранный период и вид событий данных нет: добавьте записи в дневник здоровья, вес, анализы или отметьте события курса и БАД."
+                title={t('Событий нет', 'No events')}
+                hint={t(
+                  'За выбранный период и вид событий данных нет: добавьте записи в дневник здоровья, вес, анализы или отметьте события курса и БАД.',
+                  'No data for the selected period and event type: add health diary entries, weight, labs or mark course and supplement events.',
+                )}
               />
             ) : (
-              <ol className="hdt-timeline" aria-label="Единый таймлайн здоровья">
+              <ol className="hdt-timeline" aria-label={t('Единый таймлайн здоровья', 'Unified health timeline')}>
                 {timeline.slice(0, TIMELINE_LIMIT).map((ev) => (
                   <li key={ev.id} className="hdt-event" data-kind={ev.kind} data-tone={ev.tone}>
                     <div className="hdt-event-head">
@@ -398,23 +433,28 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
                       <strong className="hdt-event-title">{ev.title}</strong>
                     </div>
                     {ev.detail ? <p className="hdt-event-detail">{ev.detail}</p> : null}
-                    <span className="hdt-event-source">Источник: {ev.source}</span>
+                    <span className="hdt-event-source">
+                      {t('Источник:', 'Source:')} {ev.source}
+                    </span>
                   </li>
                 ))}
               </ol>
             )}
             {timeline.length > TIMELINE_LIMIT ? (
               <p className="hdt-muted">
-                Показаны первые {TIMELINE_LIMIT} из {timeline.length} — сузьте диапазон или вид событий.
+                {t(
+                  `Показаны первые ${TIMELINE_LIMIT} из ${timeline.length} — сузьте диапазон или вид событий.`,
+                  `Showing the first ${TIMELINE_LIMIT} of ${timeline.length} — narrow the range or event type.`,
+                )}
               </p>
             ) : null}
             {onOpenSection ? (
               <ActionRow>
                 <button type="button" className="tstudio-btn" data-kind="ghost" onClick={() => onOpenSection('labs')}>
-                  Открыть анализы
+                  {t('Открыть анализы', 'Open labs')}
                 </button>
                 <button type="button" className="tstudio-btn" data-kind="ghost" onClick={() => onOpenSection('body')}>
-                  Открыть карту боли
+                  {t('Открыть карту боли', 'Open pain map')}
                 </button>
                 <button
                   type="button"
@@ -422,7 +462,7 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
                   data-kind="ghost"
                   onClick={() => onOpenSection('prevention')}
                 >
-                  Открыть профилактику
+                  {t('Открыть профилактику', 'Open prevention')}
                 </button>
               </ActionRow>
             ) : null}
@@ -433,19 +473,26 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
       {tab === 'compare' ? (
         <div id="hdt-panel-compare" role="tabpanel" aria-labelledby="hdt-tab-compare">
           <Worksheet
-            label="D2 · Сравнение периодов"
-            desc="A — прошлый период, B — текущий; Δ = B − A. Оценка «лучше/хуже» — только там, где правило однозначно; вес — без оценки"
+            label={t('D2 · Сравнение периодов', 'D2 · Period comparison')}
+            desc={t(
+              'A — прошлый период, B — текущий; Δ = B − A. Оценка «лучше/хуже» — только там, где правило однозначно; вес — без оценки',
+              'A — previous period, B — current; Δ = B − A. “better/worse” only where the rule is unambiguous; weight is unjudged',
+            )}
           >
             <SegTextTabs<ComparePreset>
-              items={COMPARE_TABS}
+              items={compareTabs}
               value={preset}
               onChange={setPreset}
-              ariaLabel="Режим сравнения периодов"
+              ariaLabel={t('Режим сравнения периодов', 'Period comparison mode')}
               idPrefix="hdt-compare"
             />
             {preset === 'custom' ? (
-              <div className="hdt-date-grid" role="group" aria-label="Произвольные периоды сравнения">
-                <Field label="Период A: с" htmlFor="hdt-a-from">
+              <div
+                className="hdt-date-grid"
+                role="group"
+                aria-label={t('Произвольные периоды сравнения', 'Custom comparison periods')}
+              >
+                <Field label={t('Период A: с', 'Period A: from')} htmlFor="hdt-a-from">
                   <input
                     id="hdt-a-from"
                     className="tstudio-input hdt-date-input"
@@ -454,7 +501,7 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
                     onChange={(e) => setCustom((c) => ({ ...c, aFrom: e.target.value }))}
                   />
                 </Field>
-                <Field label="Период A: по" htmlFor="hdt-a-to">
+                <Field label={t('Период A: по', 'Period A: to')} htmlFor="hdt-a-to">
                   <input
                     id="hdt-a-to"
                     className="tstudio-input hdt-date-input"
@@ -463,7 +510,7 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
                     onChange={(e) => setCustom((c) => ({ ...c, aTo: e.target.value }))}
                   />
                 </Field>
-                <Field label="Период B: с" htmlFor="hdt-b-from">
+                <Field label={t('Период B: с', 'Period B: from')} htmlFor="hdt-b-from">
                   <input
                     id="hdt-b-from"
                     className="tstudio-input hdt-date-input"
@@ -472,7 +519,7 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
                     onChange={(e) => setCustom((c) => ({ ...c, bFrom: e.target.value }))}
                   />
                 </Field>
-                <Field label="Период B: по" htmlFor="hdt-b-to">
+                <Field label={t('Период B: по', 'Period B: to')} htmlFor="hdt-b-to">
                   <input
                     id="hdt-b-to"
                     className="tstudio-input hdt-date-input"
@@ -484,22 +531,32 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
               </div>
             ) : null}
             <p className="hdt-period-line">
-              Период A: <b>{comparison.a.from || '—'}</b> — <b>{comparison.a.to || '—'}</b> ({comparison.a.days} дн.) ·
-              Период B: <b>{comparison.b.from || '—'}</b> — <b>{comparison.b.to || '—'}</b> ({comparison.b.days} дн.)
+              {t('Период A:', 'Period A:')} <b>{comparison.a.from || '—'}</b> — <b>{comparison.a.to || '—'}</b> (
+              {comparison.a.days} {t('дн.', 'days')}) · {t('Период B:', 'Period B:')} <b>{comparison.b.from || '—'}</b>{' '}
+              — <b>{comparison.b.to || '—'}</b> ({comparison.b.days} {t('дн.', 'days')})
             </p>
             <LedgerTable<HealthPeriodMetric>
-              columns={metricColumns(`A · ${comparison.a.days} дн.`, `B · ${comparison.b.days} дн.`)}
+              columns={metricColumns(
+                t(`A · ${comparison.a.days} дн.`, `A · ${comparison.a.days} days`),
+                t(`B · ${comparison.b.days} дн.`, `B · ${comparison.b.days} days`),
+              )}
               rows={comparison.metrics}
               rowKey={(m) => m.id}
-              ariaLabel="Сравнение метрик здоровья по двум периодам"
+              ariaLabel={t('Сравнение метрик здоровья по двум периодам', 'Health metric comparison across two periods')}
             />
             {comparison.metrics.every((m) => m.direction === 'nodata') ? (
               <Note tone="warn">
-                Недостаточно данных для сравнения — заполните дневник здоровья, вес или загрузите анализы.
+                {t(
+                  'Недостаточно данных для сравнения — заполните дневник здоровья, вес или загрузите анализы.',
+                  'Not enough data to compare — fill in the health diary, weight or upload labs.',
+                )}
               </Note>
             ) : (
               <p className="hdt-muted">
-                «Нет данных» — метрика не измерялась в одном из периодов; нули не подставляются.
+                {t(
+                  '«Нет данных» — метрика не измерялась в одном из периодов; нули не подставляются.',
+                  '“No data” — the metric was not measured in one of the periods; zeros are not substituted.',
+                )}
               </p>
             )}
           </Worksheet>
@@ -509,45 +566,48 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
       {tab === 'report' ? (
         <div id="hdt-panel-report" role="tabpanel" aria-labelledby="hdt-tab-report">
           <Worksheet
-            label="D3 · Отчёт за период"
-            desc="Сводка, динамика к прошлому периоду, топ-3 изменения, анализы вне нормы, зоны боли, профилактика и выводы"
+            label={t('D3 · Отчёт за период', 'D3 · Period report')}
+            desc={t(
+              'Сводка, динамика к прошлому периоду, топ-3 изменения, анализы вне нормы, зоны боли, профилактика и выводы',
+              'Summary, change vs the previous period, top-3 changes, out-of-range labs, pain zones, prevention and conclusions',
+            )}
           >
             <SegTextTabs<ReportDaysKey>
-              items={REPORT_TABS}
+              items={reportTabs}
               value={reportDays}
               onChange={(next) => {
                 setReportDays(next);
                 setActionStatus('');
               }}
-              ariaLabel="Период отчёта"
+              ariaLabel={t('Период отчёта', 'Report period')}
               idPrefix="hdt-report"
             />
             <p className="hdt-period-line">
-              Период: <b>{report.from}</b> — <b>{report.to}</b> · {report.days} дн. · сравнение с{' '}
-              <b>{report.previousFrom}</b> — <b>{report.previousTo}</b>
+              {t('Период:', 'Period:')} <b>{report.from}</b> — <b>{report.to}</b> · {report.days} {t('дн.', 'days')} ·{' '}
+              {t('сравнение с', 'compared with')} <b>{report.previousFrom}</b> — <b>{report.previousTo}</b>
             </p>
             <div className="hdt-figures">
-              <MetricFigure value={report.counts.events} label="событий" />
+              <MetricFigure value={report.counts.events} label={t('событий', 'events')} />
               <MetricFigure
                 value={report.counts.painDays}
-                label="дней с болью"
+                label={t('дней с болью', 'pain days')}
                 tone={report.counts.painDays > 0 ? 'warn' : 'neutral'}
               />
               <MetricFigure
                 value={report.counts.symptomDays}
-                label="дней с симптомами"
+                label={t('дней с симптомами', 'symptom days')}
                 tone={report.counts.symptomDays > 0 ? 'warn' : 'neutral'}
               />
               <MetricFigure
                 value={report.counts.labsOut}
-                label="маркеров вне нормы"
+                label={t('маркеров вне нормы', 'out-of-range markers')}
                 tone={report.counts.labsOut > 0 ? 'danger' : 'ok'}
               />
-              <MetricFigure value={report.counts.weightPoints} label="точек веса" />
-              <MetricFigure value={report.counts.episodes} label="эпизодов" />
+              <MetricFigure value={report.counts.weightPoints} label={t('точек веса', 'weight points')} />
+              <MetricFigure value={report.counts.episodes} label={t('эпизодов', 'episodes')} />
               <MetricFigure
                 value={report.counts.preventionOverdue}
-                label="просрочено профилактики"
+                label={t('просрочено профилактики', 'prevention overdue')}
                 tone={report.counts.preventionOverdue > 0 ? 'danger' : 'ok'}
               />
             </div>
@@ -560,7 +620,7 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
                   void onPrintReport();
                 }}
               >
-                Печать / PDF
+                {t('Печать / PDF', 'Print / PDF')}
               </button>
               <button
                 type="button"
@@ -578,19 +638,27 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
               </p>
             ) : null}
 
-            <strong className="hdt-subhead">Динамика к прошлому периоду</strong>
+            <strong className="hdt-subhead">{t('Динамика к прошлому периоду', 'Change vs previous period')}</strong>
             <LedgerTable<HealthPeriodMetric>
-              columns={metricColumns(`A · прошлые ${report.days} дн.`, `B · текущие ${report.days} дн.`)}
+              columns={metricColumns(
+                t(`A · прошлые ${report.days} дн.`, `A · previous ${report.days} days`),
+                t(`B · текущие ${report.days} дн.`, `B · current ${report.days} days`),
+              )}
               rows={report.metrics}
               rowKey={(m) => m.id}
-              ariaLabel="Динамика метрик в отчёте за период"
+              ariaLabel={t('Динамика метрик в отчёте за период', 'Metric dynamics in the period report')}
             />
 
-            <strong className="hdt-subhead">Топ-3 изменения</strong>
+            <strong className="hdt-subhead">{t('Топ-3 изменения', 'Top-3 changes')}</strong>
             {report.topChanges.length === 0 ? (
-              <p className="hdt-muted">Существенных изменений между периодами нет или данных недостаточно.</p>
+              <p className="hdt-muted">
+                {t(
+                  'Существенных изменений между периодами нет или данных недостаточно.',
+                  'No significant change between periods or not enough data.',
+                )}
+              </p>
             ) : (
-              <ul className="hdt-changes" aria-label="Топ-3 изменения за период">
+              <ul className="hdt-changes" aria-label={t('Топ-3 изменения за период', 'Top-3 changes over the period')}>
                 {report.topChanges.map((m) => (
                   <li key={m.id}>
                     <b>{m.label}</b>: {formatMetricCell(m.a, m.precision, m.unit)} →{' '}
@@ -601,52 +669,63 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
               </ul>
             )}
 
-            <strong className="hdt-subhead">Анализы вне нормы</strong>
+            <strong className="hdt-subhead">{t('Анализы вне нормы', 'Out-of-range labs')}</strong>
             {report.labsOut.length === 0 ? (
               <p className="hdt-muted">
-                {report.counts.labVisits === 0 ? 'Анализов за период нет.' : 'Маркеров вне нормы не выявлено.'}
+                {report.counts.labVisits === 0
+                  ? t('Анализов за период нет.', 'No labs for the period.')
+                  : t('Маркеров вне нормы не выявлено.', 'No out-of-range markers found.')}
               </p>
             ) : (
               <LedgerTable<HealthReportLabOut>
                 columns={labColumns}
                 rows={report.labsOut}
                 rowKey={(l) => `${l.date}:${l.code}`}
-                ariaLabel="Анализы вне нормы за период"
+                ariaLabel={t('Анализы вне нормы за период', 'Out-of-range labs for the period')}
               />
             )}
 
-            <strong className="hdt-subhead">Топ зон боли</strong>
+            <strong className="hdt-subhead">{t('Топ зон боли', 'Top pain zones')}</strong>
             {report.topPainZones.length === 0 ? (
-              <p className="hdt-muted">Зон боли за период нет.</p>
+              <p className="hdt-muted">{t('Зон боли за период нет.', 'No pain zones for the period.')}</p>
             ) : (
               <LedgerTable<HealthReportZone>
                 columns={zoneColumns}
                 rows={report.topPainZones}
                 rowKey={(z) => z.zone}
-                ariaLabel="Топ зон боли за период"
+                ariaLabel={t('Топ зон боли за период', 'Top pain zones for the period')}
               />
             )}
 
-            <strong className="hdt-subhead">Профилактика</strong>
+            <strong className="hdt-subhead">{t('Профилактика', 'Prevention')}</strong>
             {report.prevention.length === 0 ? (
-              <p className="hdt-muted">Активных пунктов профилактики нет.</p>
+              <p className="hdt-muted">{t('Активных пунктов профилактики нет.', 'No active prevention items.')}</p>
             ) : (
               <LedgerTable<HealthReportPreventionItem>
                 columns={preventionColumns}
                 rows={report.prevention}
                 rowKey={(p) => p.id}
-                ariaLabel="Профилактика в отчёте за период"
+                ariaLabel={t('Профилактика в отчёте за период', 'Prevention in the period report')}
               />
             )}
 
-            <strong className="hdt-subhead">Выводы и рекомендации</strong>
-            <ol className="hdt-conclusions" aria-label="Выводы по отчёту за период">
+            <strong className="hdt-subhead">{t('Выводы и рекомендации', 'Conclusions and recommendations')}</strong>
+            <ol
+              className="hdt-conclusions"
+              aria-label={t('Выводы по отчёту за период', 'Conclusions for the period report')}
+            >
               {report.conclusions.map((c, i) => (
                 <li key={i}>{c}</li>
               ))}
             </ol>
-            <Note tone="neutral" source="дневник здоровья, анализы, вес, профилактика">
-              Отчёт информационный и не является диагнозом; интерпретацию анализов и боли обсуждайте с врачом.
+            <Note
+              tone="neutral"
+              source={t('дневник здоровья, анализы, вес, профилактика', 'health diary, labs, weight, prevention')}
+            >
+              {t(
+                'Отчёт информационный и не является диагнозом; интерпретацию анализов и боли обсуждайте с врачом.',
+                'This report is informational and not a diagnosis; discuss lab and pain interpretation with your doctor.',
+              )}
             </Note>
           </Worksheet>
         </div>
@@ -655,20 +734,27 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
       {tab === 'episodes' ? (
         <div id="hdt-panel-episodes" role="tabpanel" aria-labelledby="hdt-tab-episodes">
           <Worksheet
-            label="D4 · Эпизоды боли и симптомов"
-            desc="Дни с болью/симптомами в эпизодах: разрыв больше 7 дней начинает новый эпизод; статус — активный / недавний / завершён"
+            label={t('D4 · Эпизоды боли и симптомов', 'D4 · Pain and symptom episodes')}
+            desc={t(
+              'Дни с болью/симптомами в эпизодах: разрыв больше 7 дней начинает новый эпизод; статус — активный / недавний / завершён',
+              'Days with pain/symptoms grouped into episodes: a gap over 7 days starts a new episode; status — active / recent / resolved',
+            )}
           >
             <p className="hdt-ep-summary">
-              Всего эпизодов: <b>{episodeSummary.total}</b> · активных: {episodeSummary.active} · недавних:{' '}
-              {episodeSummary.recent} · завершённых: {episodeSummary.resolved}
+              {t('Всего эпизодов:', 'Total episodes:')} <b>{episodeSummary.total}</b> · {t('активных:', 'active:')}{' '}
+              {episodeSummary.active} · {t('недавних:', 'recent:')} {episodeSummary.recent} ·{' '}
+              {t('завершённых:', 'resolved:')} {episodeSummary.resolved}
             </p>
             {episodes.length === 0 ? (
               <EmptyState
-                title="Эпизодов нет"
-                hint="В дневнике здоровья пока нет дней с болью или симптомами — эпизоды появятся автоматически по записям."
+                title={t('Эпизодов нет', 'No episodes')}
+                hint={t(
+                  'В дневнике здоровья пока нет дней с болью или симптомами — эпизоды появятся автоматически по записям.',
+                  'The health diary has no days with pain or symptoms yet — episodes appear automatically from entries.',
+                )}
               />
             ) : (
-              <ul className="hdt-episodes" aria-label="Эпизоды боли и симптомов">
+              <ul className="hdt-episodes" aria-label={t('Эпизоды боли и симптомов', 'Pain and symptom episodes')}>
                 {episodes.map((ep) => (
                   <li key={ep.id} className="hdt-episode" data-status={ep.status} data-episode-id={ep.id}>
                     <details>
@@ -679,27 +765,32 @@ export const StudioHealthDynamicsSection: React.FC<StudioHealthDynamicsSectionPr
                         <strong className="hdt-episode-range">
                           {ep.start} — {ep.end}
                         </strong>
-                        <span className="hdt-episode-days">{ep.days} дн.</span>
-                        <span className="hdt-episode-peak">пик {fmtFixed(ep.peakPain, 1)}/10</span>
+                        <span className="hdt-episode-days">
+                          {ep.days} {t('дн.', 'days')}
+                        </span>
+                        <span className="hdt-episode-peak">
+                          {t('пик', 'peak')} {fmtFixed(ep.peakPain, 1)}/10
+                        </span>
                         {ep.zones[0] ? <span className="hdt-episode-zone-top">{ep.zones[0].label}</span> : null}
                       </summary>
                       <div className="hdt-episode-body">
                         {ep.zones.length > 0 ? (
                           <p className="hdt-episode-line">
-                            <span className="hdt-episode-k">Зоны:</span>{' '}
+                            <span className="hdt-episode-k">{t('Зоны:', 'Zones:')}</span>{' '}
                             {ep.zones.map((z) => `${z.label} — ${fmtFixed(z.peak, 1)}/10`).join(' · ')}
                           </p>
                         ) : null}
                         {ep.symptoms.length > 0 ? (
                           <p className="hdt-episode-line">
-                            <span className="hdt-episode-k">Симптомы:</span> {ep.symptoms.join(', ')}
+                            <span className="hdt-episode-k">{t('Симптомы:', 'Symptoms:')}</span>{' '}
+                            {ep.symptoms.join(', ')}
                           </p>
                         ) : null}
                         <p className="hdt-episode-line">
-                          <span className="hdt-episode-k">Связанные события:</span>{' '}
+                          <span className="hdt-episode-k">{t('Связанные события:', 'Linked events:')}</span>{' '}
                           {ep.linkedAnnotations.length > 0
                             ? ep.linkedAnnotations.map((a) => `${a.date} ${a.label}`).join(' · ')
-                            : 'нет аннотаций в датах эпизода'}
+                            : t('нет аннотаций в датах эпизода', 'no annotations on episode dates')}
                         </p>
                       </div>
                     </details>

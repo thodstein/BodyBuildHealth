@@ -1,6 +1,8 @@
 /**
  * health-prevention-extras.test.tsx — блоки «Профилактика» студии «Здоровье»
- * (HS-волна 23): Pr3 «Скрининг натурала» (честное «нет данных»), Pr5/X1
+ * (HS-волна 23): Pr3 «Скрининг натурала» (приказ Минздрава России № 404н:
+ * исследования по возрасту/полу, «далее по возрасту», источник и дисклеймер;
+ * без профиля — need_profile; пустой реестр — честное «нет данных»), Pr5/X1
  * «Напоминания» (статус разрешения, тумблер, план, role=status), Pr6 «Что если»
  * (слайдеры → PREVENT/SCORE2 до/после, дисклеймер), сохранность Pr1/Pr2/X2.
  */
@@ -19,6 +21,13 @@ import { _resetProfileModuleStateForTests, getProfile } from '../../../../core/p
 import { localIsoDate } from '../../../../core/local-date';
 import { getHealthReminderStatus } from '../../../../engines/studios/health-reminders';
 import { RISK_WHATIF_DISCLAIMER } from '../../../../engines/studios/health-risk-whatif';
+import {
+  SCREENING_DISCLAIMER,
+  SCREENING_NEED_PROFILE_REASON,
+  SCREENING_NO_SOURCE_REASON,
+  SCREENING_SOURCE_DOC,
+  SCREENING_SOURCE_URL,
+} from '../../../../engines/studios/prevention-screening';
 
 function seedProfile(personal?: Record<string, unknown>, extra?: Record<string, unknown>): void {
   localStorage.setItem(
@@ -84,13 +93,22 @@ describe('StudioHealthPreventionSection — новые блоки вмонтир
     expect(text).toContain('Клинические риск-скоры');
     expect(text).toContain('Скопировать JSON health-среза');
 
-    // Pr3: пустой реестр источников → «нет данных», без выдуманных обследований
+    // Pr3: реестр приказа № 404н — исследования 1-го этапа по возрасту/полу и источник
     expect(text).toContain('Скрининг натурала');
-    expect(text).toContain(
-      'Нет проверенных источников РФ по скринингу — рекомендации не формируются. Требования по фазе — в календаре выше.',
-    );
-    expect(text).toContain('Учитываются только правила с проверенным источником');
-    expect(container.querySelectorAll('.health-screening-item').length).toBe(0);
+    expect(text).toContain('Возраст: 34 года · пол: мужской · исследований сейчас: 5');
+    expect(container.querySelectorAll('.health-screening-item').length).toBe(5);
+    const screeningTitles = Array.from(
+      container.querySelectorAll('.health-screening-item .health-screening-title'),
+    ).map((el) => el.textContent || '');
+    expect(screeningTitles).toContain('Антропометрия (рост, масса тела, окружность талии, ИМТ)');
+    expect(screeningTitles).toContain('Флюорография лёгких');
+    expect(screeningTitles).not.toContain('Определение простат-специфического антигена (ПСА) в крови');
+    expect(text).toContain('Далее по возрасту');
+    expect(text).toContain('Входит в 1-й этап диспансеризации');
+    expect(text).toContain(SCREENING_SOURCE_DOC);
+    expect(text).toContain(SCREENING_SOURCE_URL);
+    expect(text).toContain('сверено 01.01.2027');
+    expect(text).toContain(SCREENING_DISCLAIMER);
 
     // Pr5/X1: напоминания, статус разрешения и список пунктов (без анализов — просрочка фазы)
     expect(text).toContain('Напоминания');
@@ -115,15 +133,124 @@ describe('StudioHealthPreventionSection — новые блоки вмонтир
 });
 
 describe('NaturalScreeningWorksheet — Pr3', () => {
-  it('без источников показывает честное «нет данных» и пояснение, без списка правил', () => {
+  it('мужчина 45: список «сейчас», без женских исследований, источник и дисклеймер', () => {
     const { container } = render(
-      <NaturalScreeningWorksheet profile={{ settings: { personal: { sex: 'male', age: 35 } } }} />,
+      <NaturalScreeningWorksheet profile={{ settings: { personal: { sex: 'male', age: 45 } } }} />,
     );
-    expect(container.textContent).toContain('Скрининг натурала');
-    expect(container.textContent).toContain(
-      'Нет проверенных источников РФ по скринингу — рекомендации не формируются. Требования по фазе — в календаре выше.',
+    const text = container.textContent || '';
+    expect(text).toContain('Скрининг натурала');
+    expect(text).toContain('Возраст: 45 лет · пол: мужской · исследований сейчас: 10');
+
+    const items = Array.from(container.querySelectorAll('.health-screening-item'));
+    expect(items).toHaveLength(10);
+    const titles = items.map((el) => el.querySelector('.health-screening-title')?.textContent || '');
+    expect(titles).toContain('Определение простат-специфического антигена (ПСА) в крови');
+    expect(titles).toContain('Эзофагогастродуоденоскопия');
+    expect(titles).toContain('Электрокардиография в покое');
+    expect(titles).toContain('Измерение внутриглазного давления');
+    expect(titles).toContain('Общий анализ крови');
+    expect(titles).toContain('Исследование на антитела к гепатиту C (суммарные антитела классов M и G)');
+    expect(titles).not.toContain('Маммография обеих молочных желёз в двух проекциях');
+    expect(titles).not.toContain('Цитологическое исследование мазка с шейки матки');
+    expect(titles).not.toContain('Осмотр фельдшером (акушеркой) или врачом акушером-гинекологом');
+    for (const el of items) {
+      expect(el.querySelector('.tstudio-status-tag')?.textContent).toBe('сейчас');
+      expect(el.querySelector('.health-screening-hint')?.textContent).toContain('Входит в 1-й этап диспансеризации');
+    }
+    expect(text).not.toContain('Далее по возрасту');
+    expect(text).toContain(SCREENING_DISCLAIMER);
+    expect(text).toContain(SCREENING_SOURCE_DOC);
+    expect(text).toContain(SCREENING_SOURCE_URL);
+    expect(text).toContain('сверено 01.01.2027');
+    expect(container.querySelector('.tstudio-note-src')?.textContent).toContain(SCREENING_SOURCE_DOC);
+  });
+
+  it('женщина 42: маммография, FIT, цитология, гинеколог и «далее по возрасту» ЭГДС', () => {
+    const { container } = render(
+      <NaturalScreeningWorksheet profile={{ settings: { personal: { sex: 'female', age: 42 } } }} />,
     );
+    const text = container.textContent || '';
+    expect(text).toContain('Возраст: 42 года · пол: женский · исследований сейчас: 12');
+    const titles = Array.from(container.querySelectorAll('.health-screening-item .health-screening-title')).map(
+      (el) => el.textContent || '',
+    );
+    expect(titles).toContain('Маммография обеих молочных желёз в двух проекциях');
+    expect(titles).toContain('Исследование кала на скрытую кровь (иммунохимический метод)');
+    expect(titles).toContain('Цитологическое исследование мазка с шейки матки');
+    expect(titles).toContain('Осмотр фельдшером (акушеркой) или врачом акушером-гинекологом');
+    expect(titles).not.toContain('Определение простат-специфического антигена (ПСА) в крови');
+    expect(text).toContain('Далее по возрасту');
+    expect(text).toContain('в 45 лет');
+    expect(container.querySelector('.health-screening-upcoming-rules')?.textContent).toContain(
+      'Эзофагогастродуоденоскопия',
+    );
+  });
+
+  it('без профиля или без возраста/пола — need_profile, без списка исследований', () => {
+    const noProfile = render(<NaturalScreeningWorksheet profile={null} />);
+    expect(noProfile.container.textContent).toContain('Скрининг натурала');
+    expect(noProfile.container.textContent).toContain(SCREENING_NEED_PROFILE_REASON);
+    expect(noProfile.container.querySelectorAll('.health-screening-list').length).toBe(0);
+    expect(noProfile.container.querySelectorAll('.health-screening-item').length).toBe(0);
+    expect(noProfile.container.querySelector('.tstudio-note')).toBeTruthy();
+    cleanup();
+
+    const partial = render(<NaturalScreeningWorksheet profile={{ settings: { personal: { age: 30 } } }} />);
+    expect(partial.container.textContent).toContain(SCREENING_NEED_PROFILE_REASON);
+    expect(partial.container.querySelectorAll('.health-screening-item').length).toBe(0);
+    cleanup();
+
+    const underage = render(
+      <NaturalScreeningWorksheet profile={{ settings: { personal: { sex: 'male', age: 16 } } }} />,
+    );
+    expect(underage.container.textContent).toContain(SCREENING_NEED_PROFILE_REASON);
+    expect(underage.container.querySelectorAll('.health-screening-item').length).toBe(0);
+  });
+
+  it('возраст из birthDate/birthYear и пол из personal/gender', () => {
+    const today = new Date();
+    const maleBirthDate = `${today.getFullYear() - 45}-01-01`;
+    const r1 = render(
+      <NaturalScreeningWorksheet profile={{ settings: { personal: { sex: 'male', birthDate: maleBirthDate } } }} />,
+    );
+    expect(r1.container.textContent).toContain('Возраст: 45 лет · пол: мужской');
+    expect(r1.container.textContent).toContain('Определение простат-специфического антигена (ПСА) в крови');
+    cleanup();
+
+    const femaleBirthYear = today.getFullYear() - 42;
+    const r2 = render(<NaturalScreeningWorksheet profile={{ birthYear: femaleBirthYear, gender: 'female' }} />);
+    expect(r2.container.textContent).toContain('Возраст: 42 года · пол: женский');
+    expect(r2.container.textContent).toContain('Маммография обеих молочных желёз в двух проекциях');
+  });
+
+  it('явные пропсы sex/age перекрывают профиль', () => {
+    const { container } = render(
+      <NaturalScreeningWorksheet
+        profile={{ settings: { personal: { sex: 'female', age: 42 } } }}
+        sex="male"
+        age={66}
+      />,
+    );
+    const text = container.textContent || '';
+    expect(text).toContain('Возраст: 66 лет · пол: мужской');
+    const titles = Array.from(container.querySelectorAll('.health-screening-item .health-screening-title')).map(
+      (el) => el.textContent || '',
+    );
+    expect(titles).toContain('Флюорография лёгких');
+    expect(titles).toContain('Исследование кала на скрытую кровь (иммунохимический метод)');
+    expect(titles).not.toContain('Определение простат-специфического антигена (ПСА) в крови');
+  });
+
+  it('пустой реестр правил — честное «нет данных» без списка', () => {
+    const { container } = render(
+      <NaturalScreeningWorksheet profile={{ settings: { personal: { sex: 'male', age: 35 } } }} rules={[]} />,
+    );
+    const text = container.textContent || '';
+    expect(text).toContain('Скрининг натурала');
+    expect(text).toContain(SCREENING_NO_SOURCE_REASON);
+    expect(text).toContain('Правила скрининга публикуются только с проверенным источником');
     expect(container.querySelectorAll('.health-screening-list').length).toBe(0);
+    expect(container.querySelectorAll('.health-screening-item').length).toBe(0);
     expect(container.querySelector('.tstudio-note')).toBeTruthy();
   });
 });

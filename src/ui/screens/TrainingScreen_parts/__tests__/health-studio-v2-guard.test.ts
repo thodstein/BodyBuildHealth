@@ -41,6 +41,9 @@ const NEW_ENGINES = [
   'prevention-screening.ts',
   'health-reminders.ts',
   'health-risk-whatif.ts',
+  'health-assistant.engine.ts',
+  'health-document-files.ts',
+  'pain-zone-3d-anchors.ts',
 ];
 
 const NEW_TSX = [
@@ -56,6 +59,7 @@ const NEW_TSX = [
   'HealthExplainSheet.tsx',
   'StudioHealthPulseExtras.tsx',
   'StudioHealthPreventionExtras.tsx',
+  'StudioHealthAssistantWorksheet.tsx',
 ];
 
 const NEW_CSS = [
@@ -68,6 +72,7 @@ const NEW_CSS = [
   'StudioHealthLabsExtras.css',
   'StudioHealthPulseExtras.css',
   'StudioHealthPreventionExtras.css',
+  'StudioHealthAssistant.css',
 ];
 
 /** Новые секции и их обязательные связи: [tsx, css-файл, default-экспорт]. */
@@ -237,5 +242,32 @@ describe('волна 23 — интеграция в оболочку', () => {
     const src = read(`${UI}/StudioHealthPain3D.tsx`);
     expect(src).toMatch(/React\.lazy\(\(\)\s*=>\s*import\('[^']*PainZone3D'\)/);
     expect(src).not.toMatch(/^import .*PainZone3D/m);
+  });
+
+  it('B2: 3D-боль — 93 детальных якоря 95-зонной карты (данные без three.js) + 95-зонные значения', () => {
+    const anchors = read(`${ENG}/pain-zone-3d-anchors.ts`);
+    expect(anchors).not.toMatch(/from 'three'/);
+    expect(anchors.match(/\{ id: '/g) || []).toHaveLength(93);
+    const view = read(`${UI}/StudioHealthPain3D.tsx`);
+    expect(view).toContain("import { DETAILED_ZONE_ANCHORS } from '../../../engines/studios/pain-zone-3d-anchors';");
+    expect(view).toContain('anchors={DETAILED_ZONE_ANCHORS}');
+    expect(view).toContain('showChips={false}');
+    expect(view).toContain('normalizeZonesToDetail(zones)');
+    const pz = read('src/ui/screens/ProfileScreen_v2/diaries/HealthDiary/PainZone3D.tsx');
+    expect(pz).toContain('anchors?: ZoneAnchor[];');
+    expect(pz).toContain('showChips?: boolean;');
+    expect(pz).toContain(
+      "export { DETAILED_ZONE_ANCHORS } from '../../../../../engines/studios/pain-zone-3d-anchors';",
+    );
+  });
+
+  it('B5: «Тело и боль» ведёт в студию «Суставы» через onOpenStudio (без дублирования триггерных точек)', () => {
+    const hub = read(`${UI}/TrainingStudioHub.tsx`);
+    expect(hub).toContain('<StudioHealthBodySection onOpenStudio={(tab) => openExternal(tab)} />');
+    const body = read(`${UI}/StudioHealthBodySection.tsx`);
+    expect(body).toContain("onOpenStudio('joints_studio')");
+    expect(body).toContain('data-body-trigger-link="1"');
+    // Раздел trigger_points в реестре «Суставов» ещё не создан (JT §7) — ссылка ведёт в студию, не в заглушку.
+    expect(body).not.toContain("onOpenSection('trigger_points')");
   });
 });

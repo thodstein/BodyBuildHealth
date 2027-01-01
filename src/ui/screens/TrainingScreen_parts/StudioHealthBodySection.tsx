@@ -9,6 +9,8 @@
  * B6 Карта врачу (печать): автономный HTML по дневнику (`BodyMapPrintSheet`).
  * B7 Дневник здоровья: последние записи (общий журнал `he_health_diary`).
  * B8 Нейро и психика: сводка нейро-раздела дневника (`health-neuro.engine`).
+ * B5 Триггерные точки — не дублируются: ссылка на студию «Суставы» (`onOpenStudio('joints_studio')`),
+ *    где живёт отдельный раздел триггерных точек (JT, §7 MASTER-PLAN).
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -63,7 +65,12 @@ function topZone(stats: BodyZoneStat[]): BodyZoneStat | null {
   return withPain[0] || null;
 }
 
-export const StudioHealthBodySection: React.FC = () => {
+export interface StudioHealthBodySectionProps {
+  /** Переход во внешнюю студию зоны (например, `joints_studio` — раздел триггерных точек). */
+  onOpenStudio?: (tab: string) => void;
+}
+
+export const StudioHealthBodySection: React.FC<StudioHealthBodySectionProps> = ({ onOpenStudio }) => {
   const [win, setWin] = useState<Win>('7');
   const [selected, setSelected] = useState<string | null>(null);
   const [entriesTick, setEntriesTick] = useState(0);
@@ -409,6 +416,30 @@ export const StudioHealthBodySection: React.FC = () => {
         desc="Печатный HTML-одностраничник для приёма: топ зон боли, эпизоды и нейро-сводка за 30 дней, дисклеймер «не диагноз»."
       >
         <BodyMapPrintSheet entries={entries} />
+      </Worksheet>
+
+      <Worksheet
+        label="Триггерные точки"
+        desc="Триггерные точки не дублируются в «Здоровье»: это отдельный раздел студии «Суставы» (JT, §7 MASTER-PLAN)."
+      >
+        <div className="health-body-trigger-link" data-body-trigger-link="1">
+          <p className="tstudio-small tstudio-muted">
+            Карта триггерных точек, проверка и дневник — в студии «Суставы». Здесь показываем только боль по зонам тела,
+            чтобы данные не расходились.
+          </p>
+          {onOpenStudio ? (
+            <button
+              type="button"
+              className="tstudio-btn"
+              data-kind="default"
+              onClick={() => onOpenStudio('joints_studio')}
+            >
+              Открыть студию «Суставы»
+            </button>
+          ) : (
+            <Note tone="neutral">Переход в студию «Суставы» доступен из оболочки студии.</Note>
+          )}
+        </div>
       </Worksheet>
 
       <Worksheet label="Дневник здоровья" desc="Последние записи (общий журнал he_health_diary с профилем)">

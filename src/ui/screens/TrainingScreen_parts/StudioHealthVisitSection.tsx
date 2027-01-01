@@ -7,10 +7,12 @@
  *    (`visitReportToText`, копирование через `shareOrCopyText`), превью ключевых полей.
  * V2 Вопросы и «открытое»: детерминированные вопросы врачу (`buildVisitQuestions`)
  *    + свои вопросы/статусы «спросил/ответил» (`visit-questions.ts`, localStorage).
- * V3 Документы: реестр метаданных (`health-documents.ts`), OCR-разбор выбранного
- *    в сессии файла через существующий `processUploadedFile` → очередь импорта
- *    (`lab-import-queue.ts`) → «Подтвердить». Без выдуманных распознанных значений:
- *    нет строк — статус остаётся «вручную», очередь не пополняется.
+ * V3 Документы: реестр метаданных (`health-documents.ts`), сам файл — локально
+ *    в IndexedDB (`health-document-files.ts`, до 25 МБ), OCR-разбор сохранённого
+ *    или выбранного в сессии файла через существующий `processUploadedFile` →
+ *    очередь импорта (`lab-import-queue.ts`) → «Подтвердить». Без выдуманных
+ *    распознанных значений: нет строк — статус остаётся «вручную», очередь не
+ *    пополняется.
  *
  * Все данные — из `useDataLink()` и существующих localStorage-ключей; нет данных —
  * «—» / «нет данных». Обновление после изменения localStorage — `storage` + tick.
@@ -63,6 +65,13 @@ import {
   type HealthDocumentStatus,
   type ParsedDocumentLab,
 } from '../../../engines/studios/health-documents';
+import {
+  HEALTH_DOCUMENT_FILE_MAX_BYTES,
+  listDocumentFileIds,
+  loadDocumentFile,
+  removeDocumentFile,
+  saveDocumentFile,
+} from '../../../engines/studios/health-document-files';
 import { shareOrCopyText } from '../NutritionScreen_parts/IndividualPlan/planner-day-print';
 import {
   ActionRow,
@@ -76,6 +85,7 @@ import {
   StatusTag,
   Worksheet,
 } from './StudioKit';
+import { useHealthT } from './health-studio-i18n';
 
 export interface StudioHealthVisitSectionProps {
   onOpenSection?: (section: string) => void;
@@ -145,6 +155,12 @@ const MED_FREQ_LABELS: Record<string, string> = {
   '1x_week': '1 раз в неделю',
   prn: 'по потребности',
 };
+const MED_FREQ_LABELS_EN: Record<string, string> = {
+  daily: 'daily',
+  '2x_day': 'twice a day',
+  '1x_week': 'once a week',
+  prn: 'as needed',
+};
 const EMPTY_DOCS: HealthDocument[] = [];
 
 function isScore2Region(v: unknown): v is Score2Region {
@@ -185,11 +201,11 @@ function fmtDate(iso?: string): string {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : '—';
 }
 
-function formatFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';
-  if (bytes < 1024) return `${Math.round(bytes)} Б`;
-  if (bytes < 1024 * 1024) return `${Math.round((bytes / 1024) * 10) / 10} КБ`;
-  return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} МБ`;
+function formatFileSize(bytes: number, t: (ru: string, en: string) => string): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return t('0 Б', '0 B');
+  if (bytes < 1024) return `${Math.round(bytes)} ${t('Б', 'B')}`;
+  if (bytes < 1024 * 1024) return `${Math.round((bytes / 1024) * 10) / 10} ${t('КБ', 'KB')}`;
+  return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} ${t('МБ', 'MB')}`;
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -208,17 +224,18 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
   });
 }
 
-function ageLabel(age: number | null): string {
-  return age != null ? `${age} ${ruForm(age, AGE_FORMS)}` : '—';
+function ageLabel(age: number | null, t: (ru: string, en: string) => string): string {
+  if (age == null) return '—';
+  return t(`${age} ${ruForm(age, AGE_FORMS)}`, `${age} ${age === 1 ? 'year' : 'years'}`);
 }
 
-function sexLabel(sex: 'male' | 'female' | null): string {
-  return sex === 'male' ? 'мужской' : sex === 'female' ? 'женский' : '—';
+function sexLabel(sex: 'male' | 'female' | null, t: (ru: string, en: string) => string): string {
+  return sex === 'male' ? t('мужской', 'male') : sex === 'female' ? t('женский', 'female') : '—';
 }
 
-function labStatusLabel(status: VisitReportLabsItem['status']): string {
-  if (status === 'critical_high') return 'критически высоко';
-  return status === 'high' ? 'выше нормы' : 'ниже нормы';
+function labStatusLabel(status: VisitReportLabsItem['status'], t: (ru: string, en: string) => string): string {
+  if (status === 'critical_high') return t('критически высоко', 'critically high');
+  return status === 'high' ? t('выше нормы', 'above normal') : t('ниже нормы', 'below normal');
 }
 
 function docStatusTone(status: HealthDocumentStatus): 'neutral' | 'ok' | 'warn' {
@@ -234,6 +251,7 @@ function questionPriorityTone(priority: VisitQuestion['priority']): 'danger' | '
 }
 
 export const StudioHealthVisitSection: React.FC<StudioHealthVisitSectionProps> = ({ onOpenSection }) => {
+  const { t } = useHealthT();
   const linked = useDataLink();
   const [tick, setTick] = useState(0);
   const refresh = () => setTick((t) => t + 1);
@@ -280,10 +298,11 @@ export const StudioHealthVisitSection: React.FC<StudioHealthVisitSectionProps> =
       const unit = String(s?.unit ?? '').trim();
       const parts: string[] = [];
       if (Number.isFinite(dose) && dose > 0) {
-        parts.push(`доза в профиле: ${Math.round(dose * 100) / 100}${unit ? ` ${unit}` : ''}`);
+        const doseText = `${Math.round(dose * 100) / 100}${unit ? ` ${unit}` : ''}`;
+        parts.push(t(`доза в профиле: ${doseText}`, `profile dose: ${doseText}`));
       }
-      if (s?.route === 'inject') parts.push('инъекции');
-      else if (s?.route === 'oral') parts.push('орально');
+      if (s?.route === 'inject') parts.push(t('инъекции', 'injections'));
+      else if (s?.route === 'oral') parts.push(t('орально', 'oral'));
       out.push(parts.length > 0 ? { name, detail: parts.join(' · ') } : { name });
     }
     for (const c of Array.isArray(linked.course) ? linked.course : []) {
@@ -294,12 +313,15 @@ export const StudioHealthVisitSection: React.FC<StudioHealthVisitSectionProps> =
       const unit = String(c?.doseUnit ?? '').trim();
       const detail =
         Number.isFinite(dose) && dose > 0
-          ? `доза в профиле: ${Math.round(dose * 100) / 100}${unit ? ` ${unit}` : ''}`
+          ? t(
+              `доза в профиле: ${Math.round(dose * 100) / 100}${unit ? ` ${unit}` : ''}`,
+              `profile dose: ${Math.round(dose * 100) / 100}${unit ? ` ${unit}` : ''}`,
+            )
           : undefined;
       out.push(detail ? { name, detail } : { name });
     }
     return out;
-  }, [pharma, linked.course]);
+  }, [pharma, linked.course, t]);
 
   const medications = useMemo<Array<{ name: string; detail?: string }>>(() => {
     const out: Array<{ name: string; detail?: string }> = [];
@@ -311,12 +333,13 @@ export const StudioHealthVisitSection: React.FC<StudioHealthVisitSectionProps> =
       const unit = String(m?.doseUnit ?? '').trim();
       const parts: string[] = [];
       if (Number.isFinite(dose) && dose > 0) parts.push(`${Math.round(dose * 100) / 100}${unit ? ` ${unit}` : ''}`);
-      const freq = MED_FREQ_LABELS[String(m?.frequency ?? '')];
-      if (freq) parts.push(freq);
+      const freqKey = String(m?.frequency ?? '');
+      const freq = MED_FREQ_LABELS[freqKey];
+      if (freq) parts.push(t(freq, MED_FREQ_LABELS_EN[freqKey] || freq));
       out.push(parts.length > 0 ? { name, detail: parts.join(' · ') } : { name });
     }
     return out;
-  }, [settings.nutrition]);
+  }, [settings.nutrition, t]);
 
   const supplements = useMemo<Array<{ name: string; detail?: string }>>(() => {
     const out: Array<{ name: string; detail?: string }> = [];
@@ -466,8 +489,11 @@ export const StudioHealthVisitSection: React.FC<StudioHealthVisitSectionProps> =
   return (
     <div className="health-visit">
       <StageTitle
-        title="Визит и документы"
-        hint="Подготовка к приёму, вопросы врачу и реестр документов с проверкой OCR — по вашим данным, без диагнозов."
+        title={t('Визит и документы', 'Visit & docs')}
+        hint={t(
+          'Подготовка к приёму, вопросы врачу и реестр документов с проверкой OCR — по вашим данным, без диагнозов.',
+          'Visit prep, questions for the doctor and document registry with OCR check — from your data, no diagnoses.',
+        )}
       />
 
       <VisitReportWorksheet
@@ -494,12 +520,13 @@ const VisitReportWorksheet: React.FC<{
   openQuestions: number;
   onOpenSection?: (section: string) => void;
 }> = ({ report, documentsCount, openQuestions, onOpenSection }) => {
+  const { t } = useHealthT();
   const [actionState, setActionState] = useState<{ ok: boolean; message: string } | null>(null);
 
   const labColumns = [
     {
       key: 'marker',
-      label: 'Маркер',
+      label: t('Маркер', 'Marker'),
       render: (row: VisitReportLabsItem) => (
         <span className="hv-lab-cell">
           <span className="hv-lab-name">{row.name}</span> <span className="hv-lab-code">{row.code}</span>
@@ -508,7 +535,7 @@ const VisitReportWorksheet: React.FC<{
     },
     {
       key: 'value',
-      label: 'Значение',
+      label: t('Значение', 'Value'),
       align: 'right' as const,
       render: (row: VisitReportLabsItem) => (
         <span className="hv-lab-value">
@@ -519,14 +546,14 @@ const VisitReportWorksheet: React.FC<{
     },
     {
       key: 'date',
-      label: 'Дата',
+      label: t('Дата', 'Date'),
       render: (row: VisitReportLabsItem) => <span className="hv-lab-date">{row.date ? fmtDate(row.date) : '—'}</span>,
     },
     {
       key: 'status',
-      label: 'Статус',
+      label: t('Статус', 'Status'),
       render: (row: VisitReportLabsItem) => (
-        <StatusTag tone={row.status === 'critical_high' ? 'danger' : 'warn'}>{labStatusLabel(row.status)}</StatusTag>
+        <StatusTag tone={row.status === 'critical_high' ? 'danger' : 'warn'}>{labStatusLabel(row.status, t)}</StatusTag>
       ),
     },
   ];
@@ -539,7 +566,10 @@ const VisitReportWorksheet: React.FC<{
       if (outcome === 'failed') {
         setActionState({
           ok: false,
-          message: 'Не удалось напечатать: разрешите всплывающие окна и буфер обмена или скопируйте текст.',
+          message: t(
+            'Не удалось напечатать: разрешите всплывающие окна и буфер обмена или скопируйте текст.',
+            'Could not print: allow pop-ups and clipboard or copy the text.',
+          ),
         });
         return;
       }
@@ -547,23 +577,37 @@ const VisitReportWorksheet: React.FC<{
         ok: true,
         message:
           outcome === 'saved'
-            ? 'Открыто окно печати (или HTML-файл сохранён в «Документы»).'
-            : 'Текст отчёта скопирован — вставьте его в документ или отправьте врачу.',
+            ? t(
+                'Открыто окно печати (или HTML-файл сохранён в «Документы»).',
+                'Print window opened (or HTML file saved to “Documents”).',
+              )
+            : t(
+                'Текст отчёта скопирован — вставьте его в документ или отправьте врачу.',
+                'Report text copied — paste it into a document or send it to your doctor.',
+              ),
       });
     } catch {
-      setActionState({ ok: false, message: 'Не удалось подготовить печать отчёта.' });
+      setActionState({
+        ok: false,
+        message: t('Не удалось подготовить печать отчёта.', 'Could not prepare report print.'),
+      });
     }
   };
 
   const onCopyText = async () => {
     try {
-      const ok = await shareOrCopyText('Подготовка к визиту', visitReportToText(report));
+      const ok = await shareOrCopyText(t('Подготовка к визиту', 'Visit prep'), visitReportToText(report));
       setActionState({
         ok,
-        message: ok ? 'Текст отчёта скопирован.' : 'Не удалось скопировать — проверьте разрешение буфера обмена.',
+        message: ok
+          ? t('Текст отчёта скопирован.', 'Report text copied.')
+          : t(
+              'Не удалось скопировать — проверьте разрешение буфера обмена.',
+              'Could not copy — check clipboard permission.',
+            ),
       });
     } catch {
-      setActionState({ ok: false, message: 'Не удалось скопировать текст отчёта.' });
+      setActionState({ ok: false, message: t('Не удалось скопировать текст отчёта.', 'Could not copy report text.') });
     }
   };
 
@@ -577,13 +621,16 @@ const VisitReportWorksheet: React.FC<{
 
   return (
     <Worksheet
-      label="Подготовка к визиту"
-      desc="Одностраничник для приёма: жалобы, препараты и БАД, анализы вне нормы, просроченная профилактика, риск-скоры и вопросы."
+      label={t('Подготовка к визиту', 'Visit prep')}
+      desc={t(
+        'Одностраничник для приёма: жалобы, препараты и БАД, анализы вне нормы, просроченная профилактика, риск-скоры и вопросы.',
+        'One-pager for the appointment: complaints, meds and supplements, out-of-range labs, overdue prevention, risk scores and questions.',
+      )}
     >
       <div className="hv-metrics">
         <MetricFigure
           value={report.labs.outOfRange}
-          label="анализов вне нормы"
+          label={t('анализов вне нормы', 'out-of-range labs')}
           tone={
             report.labs.critical > 0
               ? 'danger'
@@ -596,46 +643,76 @@ const VisitReportWorksheet: React.FC<{
         />
         <MetricFigure
           value={report.prevention.overdue.length}
-          label="просрочено"
+          label={t('просрочено', 'overdue')}
           tone={report.prevention.overdue.length > 0 ? 'danger' : 'ok'}
         />
-        <MetricFigure value={openQuestions} label="открытых вопросов" />
-        <MetricFigure value={documentsCount} label="документов" />
+        <MetricFigure value={openQuestions} label={t('открытых вопросов', 'open questions')} />
+        <MetricFigure value={documentsCount} label={t('документов', 'documents')} />
       </div>
 
-      <ul className="hv-preview" aria-label="Ключевые поля подготовки к визиту">
+      <ul className="hv-preview" aria-label={t('Ключевые поля подготовки к визиту', 'Key visit prep fields')}>
         <li className="hv-preview-item">
-          <b>Пациент:</b> {ageLabel(report.patient.age)} · пол {sexLabel(report.patient.sex)} · линза ААС «
-          {report.patient.lens.label}»{report.patient.phase ? ` · фаза ${report.patient.phase}` : ''}
+          <b>{t('Пациент:', 'Patient:')}</b> {ageLabel(report.patient.age, t)} · {t('пол', 'sex')}{' '}
+          {sexLabel(report.patient.sex, t)} · {t('линза ААС', 'AAS lens')} «{report.patient.lens.label}»
+          {report.patient.phase ? ` · ${t('фаза', 'phase')} ${report.patient.phase}` : ''}
         </li>
         <li className="hv-preview-item">
-          <b>Жалобы за {report.complaints.windowDays} дней:</b>{' '}
+          <b>
+            {t(
+              `Жалобы за ${report.complaints.windowDays} дней:`,
+              `Complaints over ${report.complaints.windowDays} days:`,
+            )}
+          </b>{' '}
           {report.complaints.zones.length > 0
             ? report.complaints.zones
-                .map((z) => `${z.label} — средняя ${fmtNum(z.avg)}/10, пик ${fmtNum(z.max)}/10, ${z.days} дн.`)
+                .map((z) =>
+                  t(
+                    `${z.label} — средняя ${fmtNum(z.avg)}/10, пик ${fmtNum(z.max)}/10, ${z.days} дн.`,
+                    `${z.label} — average ${fmtNum(z.avg)}/10, peak ${fmtNum(z.max)}/10, ${z.days} days`,
+                  ),
+                )
                 .join('; ')
-            : 'нет данных'}
+            : t('нет данных', 'no data')}
           {report.complaints.symptoms.length > 0
-            ? ` · симптомы: ${report.complaints.symptoms.map((s) => `${s.name} (${s.count} дн.)`).join(', ')}`
+            ? ` · ${t('симптомы:', 'symptoms:')} ${report.complaints.symptoms
+                .map((s) => t(`${s.name} (${s.count} дн.)`, `${s.name} (${s.count} days)`))
+                .join(', ')}`
             : ''}
         </li>
         <li className="hv-preview-item">
-          <b>Препараты, лекарства и БАД:</b>{' '}
+          <b>{t('Препараты, лекарства и БАД:', 'Meds, medications and supplements:')}</b>{' '}
           {medsAll.length > 0
-            ? `${medsAll.map((m) => m.name).join(', ')}${report.medications.supplements.length > 0 ? ` (в т.ч. БАД: ${report.medications.supplements.length})` : ''}`
-            : 'нет данных'}
+            ? `${medsAll.map((m) => m.name).join(', ')}${
+                report.medications.supplements.length > 0
+                  ? t(
+                      ` (в т.ч. БАД: ${report.medications.supplements.length})`,
+                      ` (incl. supplements: ${report.medications.supplements.length})`,
+                    )
+                  : ''
+              }`
+            : t('нет данных', 'no data')}
         </li>
         <li className="hv-preview-item">
-          <b>Просроченная профилактика:</b>{' '}
+          <b>{t('Просроченная профилактика:', 'Overdue prevention:')}</b>{' '}
           {report.prevention.overdue.length > 0
-            ? report.prevention.overdue.map((p) => `${p.title}${p.dueDate ? ` (срок ${p.dueDate})` : ''}`).join('; ')
-            : 'нет'}
+            ? report.prevention.overdue
+                .map((p) =>
+                  t(
+                    `${p.title}${p.dueDate ? ` (срок ${p.dueDate})` : ''}`,
+                    `${p.title}${p.dueDate ? ` (due ${p.dueDate})` : ''}`,
+                  ),
+                )
+                .join('; ')
+            : t('нет', 'none')}
         </li>
         <li className="hv-preview-item">
-          <b>Риск-скоры:</b>{' '}
+          <b>{t('Риск-скоры:', 'Risk scores:')}</b>{' '}
           {report.risk
-            ? `блоков ${report.risk.blocks.length} · отклонений ${riskHigh} · внимание ${riskAttention}`
-            : 'нет данных'}
+            ? t(
+                `блоков ${report.risk.blocks.length} · отклонений ${riskHigh} · внимание ${riskAttention}`,
+                `blocks ${report.risk.blocks.length} · high ${riskHigh} · attention ${riskAttention}`,
+              )
+            : t('нет данных', 'no data')}
         </li>
       </ul>
 
@@ -643,45 +720,58 @@ const VisitReportWorksheet: React.FC<{
         columns={labColumns}
         rows={report.labs.items}
         rowKey={(row) => `${row.code}-${row.status}`}
-        ariaLabel="Последние анализы вне нормы"
+        ariaLabel={t('Последние анализы вне нормы', 'Latest out-of-range labs')}
         empty={
           <EmptyState
-            title={report.labs.totalMarkers === 0 ? 'Анализов пока нет' : 'Отклонений вне нормы нет'}
+            title={
+              report.labs.totalMarkers === 0
+                ? t('Анализов пока нет', 'No labs yet')
+                : t('Отклонений вне нормы нет', 'No out-of-range deviations')
+            }
             hint={
               report.labs.totalMarkers === 0
-                ? 'Загрузите бланк в разделе «Анализы» — отклонения с датами появятся в отчёте и вопросах врачу.'
-                : 'Все разобранные маркеры в пределах нормы приложения.'
+                ? t(
+                    'Загрузите бланк в разделе «Анализы» — отклонения с датами появятся в отчёте и вопросах врачу.',
+                    'Upload a lab report in the “Labs” section — deviations with dates will appear in the report and doctor questions.',
+                  )
+                : t(
+                    'Все разобранные маркеры в пределах нормы приложения.',
+                    'All parsed markers are within the app reference range.',
+                  )
             }
           />
         }
       />
       {report.labs.date ? (
         <p className="hv-muted">
-          Последний бланк: {fmtDate(report.labs.date)} · маркеров: {report.labs.totalMarkers}.
+          {t(
+            `Последний бланк: ${fmtDate(report.labs.date)} · маркеров: ${report.labs.totalMarkers}.`,
+            `Last lab report: ${fmtDate(report.labs.date)} · markers: ${report.labs.totalMarkers}.`,
+          )}
         </p>
       ) : null}
 
-      <Note tone="neutral" source="данные приложения">
+      <Note tone="neutral" source={t('данные приложения', 'app data')}>
         {report.disclaimer}
       </Note>
 
       <ActionRow>
         <button type="button" className="tstudio-btn" data-kind="primary" onClick={() => void onPrint()}>
-          Печать / PDF
+          {t('Печать / PDF', 'Print / PDF')}
         </button>
         <button type="button" className="tstudio-btn" onClick={() => void onCopyText()}>
-          Скопировать текст
+          {t('Скопировать текст', 'Copy text')}
         </button>
         {onOpenSection ? (
           <>
             <button type="button" className="tstudio-btn" data-kind="ghost" onClick={() => onOpenSection('labs')}>
-              Открыть анализы
+              {t('Открыть анализы', 'Open labs')}
             </button>
             <button type="button" className="tstudio-btn" data-kind="ghost" onClick={() => onOpenSection('prevention')}>
-              Профилактика
+              {t('Профилактика', 'Prevention')}
             </button>
             <button type="button" className="tstudio-btn" data-kind="ghost" onClick={() => onOpenSection('body')}>
-              Тело и боль
+              {t('Тело и боль', 'Body & pain')}
             </button>
           </>
         ) : null}
@@ -708,6 +798,7 @@ const VisitQuestionsWorksheet: React.FC<{
   questions: VisitQuestion[];
   onChanged: () => void;
 }> = ({ questions, onChanged }) => {
+  const { t } = useHealthT();
   const [filter, setFilter] = useState<'all' | VisitQuestionStatus>('all');
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
@@ -726,46 +817,64 @@ const VisitQuestionsWorksheet: React.FC<{
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) {
-      setNotice({ ok: false, message: 'Введите текст вопроса.' });
+      setNotice({ ok: false, message: t('Введите текст вопроса.', 'Enter question text.') });
       return;
     }
     const created = addUserVisitQuestion(draft);
     if (!created) {
-      setNotice({ ok: false, message: 'Не удалось сохранить вопрос (хранилище недоступно).' });
+      setNotice({
+        ok: false,
+        message: t(
+          'Не удалось сохранить вопрос (хранилище недоступно).',
+          'Could not save the question (storage unavailable).',
+        ),
+      });
       return;
     }
     setDraft('');
-    setNotice({ ok: true, message: 'Вопрос добавлен в список.' });
+    setNotice({ ok: true, message: t('Вопрос добавлен в список.', 'Question added to the list.') });
     onChanged();
   };
 
   const onStatus = (q: VisitQuestion, status: VisitQuestionStatus) => {
     if (q.status === status) return;
     if (setVisitQuestionStatus(q.id, status)) {
-      setNotice({ ok: true, message: `Статус вопроса: «${VISIT_QUESTION_STATUS_LABELS[status]}».` });
+      setNotice({
+        ok: true,
+        message: t(
+          `Статус вопроса: «${VISIT_QUESTION_STATUS_LABELS[status]}».`,
+          `Question status: “${VISIT_QUESTION_STATUS_LABELS[status]}”.`,
+        ),
+      });
       onChanged();
     } else {
-      setNotice({ ok: false, message: 'Не удалось сохранить статус вопроса.' });
+      setNotice({
+        ok: false,
+        message: t('Не удалось сохранить статус вопроса.', 'Could not save the question status.'),
+      });
     }
   };
 
   const onRemove = (q: VisitQuestion) => {
     if (removeUserVisitQuestion(q.id)) {
-      setNotice({ ok: true, message: 'Свой вопрос удалён.' });
+      setNotice({ ok: true, message: t('Свой вопрос удалён.', 'Your question removed.') });
       onChanged();
     } else {
-      setNotice({ ok: false, message: 'Не удалось удалить вопрос.' });
+      setNotice({ ok: false, message: t('Не удалось удалить вопрос.', 'Could not remove the question.') });
     }
   };
 
   return (
     <Worksheet
-      label="Вопросы и «открытое»"
-      desc="Вопросы врачу по вашим данным (анализы, профилактика, риск-скоры, жалобы, препараты/БАД) и свои вопросы; отметьте «спросил / ответил»."
+      label={t('Вопросы и «открытое»', 'Questions & open items')}
+      desc={t(
+        'Вопросы врачу по вашим данным (анализы, профилактика, риск-скоры, жалобы, препараты/БАД) и свои вопросы; отметьте «спросил / ответил».',
+        'Questions for the doctor from your data (labs, prevention, risk scores, complaints, meds/supplements) and your own questions; mark “asked / answered”.',
+      )}
     >
       <SegTextTabs<'all' | VisitQuestionStatus>
         items={[
-          { id: 'all', label: `Все (${counts.all})` },
+          { id: 'all', label: t(`Все (${counts.all})`, `All (${counts.all})`) },
           ...VISIT_QUESTION_STATUSES.map((st) => ({
             id: st,
             label: `${VISIT_QUESTION_STATUS_LABELS[st]} (${counts[st]})`,
@@ -773,21 +882,31 @@ const VisitQuestionsWorksheet: React.FC<{
         ]}
         value={filter}
         onChange={setFilter}
-        ariaLabel="Фильтр вопросов по статусу"
+        ariaLabel={t('Фильтр вопросов по статусу', 'Question filter by status')}
         idPrefix="hv-q-filter"
       />
 
       {filtered.length === 0 ? (
         <EmptyState
-          title={questions.length === 0 ? 'Вопросов пока нет' : 'В этом статусе вопросов нет'}
+          title={
+            questions.length === 0
+              ? t('Вопросов пока нет', 'No questions yet')
+              : t('В этом статусе вопросов нет', 'No questions with this status')
+          }
           hint={
             questions.length === 0
-              ? 'Добавьте свой вопрос ниже — он сохранится и попадёт в подготовку к визиту.'
-              : 'Переключите фильтр статуса или добавьте свой вопрос.'
+              ? t(
+                  'Добавьте свой вопрос ниже — он сохранится и попадёт в подготовку к визиту.',
+                  'Add your own question below — it will be saved and included in the visit prep.',
+                )
+              : t(
+                  'Переключите фильтр статуса или добавьте свой вопрос.',
+                  'Change the status filter or add your own question.',
+                )
           }
         />
       ) : (
-        <ul className="hv-q-list" aria-label="Вопросы врачу">
+        <ul className="hv-q-list" aria-label={t('Вопросы врачу', 'Questions for the doctor')}>
           {filtered.map((q) => (
             <li
               key={q.id}
@@ -806,7 +925,11 @@ const VisitQuestionsWorksheet: React.FC<{
               </div>
               <p className="hv-q-text">{q.text}</p>
               <p className="hv-q-reason">{q.reason}</p>
-              <div className="hv-q-actions" role="group" aria-label={`Статус вопроса: ${q.text.slice(0, 48)}`}>
+              <div
+                className="hv-q-actions"
+                role="group"
+                aria-label={t(`Статус вопроса: ${q.text.slice(0, 48)}`, `Question status: ${q.text.slice(0, 48)}`)}
+              >
                 {VISIT_QUESTION_STATUSES.map((st) => (
                   <button
                     key={st}
@@ -820,7 +943,7 @@ const VisitQuestionsWorksheet: React.FC<{
                 ))}
                 {q.source === 'user' ? (
                   <button type="button" className="tstudio-btn" data-kind="ghost" onClick={() => onRemove(q)}>
-                    Удалить
+                    {t('Удалить', 'Delete')}
                   </button>
                 ) : null}
               </div>
@@ -831,23 +954,26 @@ const VisitQuestionsWorksheet: React.FC<{
 
       <form className="hv-q-form" onSubmit={onSubmit}>
         <Field
-          label="Свой вопрос врачу"
+          label={t('Свой вопрос врачу', 'Your question for the doctor')}
           htmlFor="hv-new-question"
-          hint="Например: «Нужно ли пересдать ферритин через 8 недель?». Вопрос сохраняется в этом браузере."
+          hint={t(
+            'Например: «Нужно ли пересдать ферритин через 8 недель?». Вопрос сохраняется в этом браузере.',
+            'For example: “Should I retest ferritin in 8 weeks?”. The question is saved in this browser.',
+          )}
         >
           <div className="hv-q-form-row">
             <input
               id="hv-new-question"
               type="text"
               className="tstudio-input hv-q-input"
-              placeholder="Что спросить у врача"
-              aria-label="Новый вопрос врачу"
+              placeholder={t('Что спросить у врача', 'What to ask the doctor')}
+              aria-label={t('Новый вопрос врачу', 'New question for the doctor')}
               maxLength={400}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />
             <button type="submit" className="tstudio-btn" data-kind="primary">
-              Добавить вопрос
+              {t('Добавить вопрос', 'Add question')}
             </button>
           </div>
         </Field>
@@ -870,6 +996,7 @@ const VisitDocumentsWorksheet: React.FC<{
   onChanged: () => void;
   onOpenSection?: (section: string) => void;
 }> = ({ documents, onChanged, onOpenSection }) => {
+  const { t } = useHealthT();
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<HealthDocumentKind>('lab');
   const [date, setDate] = useState<string>(() => localIsoDate());
@@ -878,21 +1005,84 @@ const VisitDocumentsWorksheet: React.FC<{
   const [pickedFile, setPickedFile] = useState<File | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
   const sessionFilesRef = useRef<Map<string, File>>(new Map());
+  const [storedIds, setStoredIds] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<HealthDocumentKind | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<HealthDocumentStatus | 'all'>('all');
   const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const mountedRef = useRef(true);
+  const removedIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     mountedRef.current = true;
+    let cancelled = false;
+    void (async () => {
+      let ids: string[] = [];
+      try {
+        ids = await listDocumentFileIds();
+      } catch {
+        ids = [];
+      }
+      if (cancelled || !mountedRef.current) return;
+      setStoredIds(new Set(ids));
+    })();
     return () => {
+      cancelled = true;
       mountedRef.current = false;
     };
   }, []);
 
   const hasSessionFile = (id: string): boolean => sessionFilesRef.current.has(id);
+  const hasFileFor = (id: string): boolean => hasSessionFile(id) || storedIds.has(id);
+  const rememberStoredId = (id: string) => {
+    setStoredIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  };
+  const forgetStoredId = (id: string) => {
+    setStoredIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  };
+
+  const persistPickedFile = async (docId: string, file: File, docTitle: string) => {
+    let saved = false;
+    try {
+      saved = await saveDocumentFile(docId, file, { name: file.name });
+    } catch {
+      saved = false;
+    }
+    if (!mountedRef.current) return;
+    if (removedIdsRef.current.has(docId)) {
+      void removeDocumentFile(docId);
+      return;
+    }
+    if (saved) {
+      rememberStoredId(docId);
+      setNotice({
+        ok: true,
+        message: t(
+          `Документ «${docTitle}» добавлен. Файл сохранён локально на этом устройстве — OCR доступен и после перезагрузки.`,
+          `Document “${docTitle}” added. The file is saved locally on this device — OCR is available after reload too.`,
+        ),
+      });
+    } else {
+      setNotice({
+        ok: false,
+        message: t(
+          `Документ «${docTitle}» добавлен. Файл сохранить не удалось (в этой сессии OCR доступен, после перезагрузки — нет).`,
+          `Document “${docTitle}” added. The file could not be saved (OCR works in this session, not after reload).`,
+        ),
+      });
+    }
+  };
 
   const statusCounts = useMemo(() => {
     const out: Record<'all' | HealthDocumentStatus, number> = {
@@ -919,7 +1109,10 @@ const VisitDocumentsWorksheet: React.FC<{
     e.preventDefault();
     const resolvedTitle = title.trim() || (pickedFile ? pickedFile.name : '');
     if (!resolvedTitle) {
-      setNotice({ ok: false, message: 'Укажите название документа или выберите файл.' });
+      setNotice({
+        ok: false,
+        message: t('Укажите название документа или выберите файл.', 'Enter a document title or choose a file.'),
+      });
       return;
     }
     const created = addDocument({
@@ -932,11 +1125,17 @@ const VisitDocumentsWorksheet: React.FC<{
       fileSize: pickedFile ? pickedFile.size : 0,
     });
     if (!created) {
-      setNotice({ ok: false, message: 'Не удалось сохранить документ (хранилище недоступно).' });
+      setNotice({
+        ok: false,
+        message: t(
+          'Не удалось сохранить документ (хранилище недоступно).',
+          'Could not save the document (storage unavailable).',
+        ),
+      });
       return;
     }
-    if (pickedFile) sessionFilesRef.current.set(created.id, pickedFile);
-    const hadFile = !!pickedFile;
+    const fileToSave = pickedFile;
+    if (fileToSave) sessionFilesRef.current.set(created.id, fileToSave);
     setTitle('');
     setKind('lab');
     setDate(localIsoDate());
@@ -946,31 +1145,51 @@ const VisitDocumentsWorksheet: React.FC<{
     setFileInputKey((k) => k + 1);
     setNotice({
       ok: true,
-      message: hadFile
-        ? `Документ «${created.title}» добавлен. Файл доступен для OCR, пока открыт этот экран.`
-        : `Документ «${created.title}» добавлен без файла (только метаданные).`,
+      message: fileToSave
+        ? t(
+            `Документ «${created.title}» добавлен. Сохраняем файл локально на этом устройстве…`,
+            `Document “${created.title}” added. Saving the file locally on this device…`,
+          )
+        : t(
+            `Документ «${created.title}» добавлен без файла (только метаданные).`,
+            `Document “${created.title}” added without a file (metadata only).`,
+          ),
     });
+    if (fileToSave) void persistPickedFile(created.id, fileToSave, created.title);
     onChanged();
   };
 
   const onParse = async (doc: HealthDocument) => {
-    const file = sessionFilesRef.current.get(doc.id);
-    if (!file) {
-      setNotice({
-        ok: false,
-        message:
-          'Файл не выбран в этой сессии — выберите файл заново или внесите строки в очередь импорта вручную. Статус не изменён.',
-      });
-      return;
-    }
     setBusyId(doc.id);
     setNotice(null);
+    let file: File | null = sessionFilesRef.current.get(doc.id) || null;
+    if (!file) {
+      try {
+        file = await loadDocumentFile(doc.id);
+      } catch {
+        file = null;
+      }
+      if (!mountedRef.current) return;
+      if (!file) {
+        setBusyId(null);
+        setNotice({
+          ok: false,
+          message: t(
+            'Файл не найден на этом устройстве — выберите файл заново при добавлении документа или внесите строки в очередь импорта вручную. Статус не изменён.',
+            'File not found on this device — choose the file again when adding the document or enter rows into the import queue manually. Status unchanged.',
+          ),
+        });
+        return;
+      }
+      sessionFilesRef.current.set(doc.id, file);
+      rememberStoredId(doc.id);
+    }
     try {
       const { processUploadedFile } = await import('../../../core/ocr-engine');
       const result = await withTimeout(
         processUploadedFile(file, { purpose: 'labs' }),
         120000,
-        'OCR не ответил за 120 секунд',
+        t('OCR не ответил за 120 секунд', 'OCR did not respond within 120 seconds'),
       );
       if (!mountedRef.current) return;
       const parsed: ParsedDocumentLab[] = [];
@@ -987,31 +1206,43 @@ const VisitDocumentsWorksheet: React.FC<{
         const warn = Array.isArray(result?.warnings) && result.warnings.length > 0 ? ` (${result.warnings[0]})` : '';
         setNotice({
           ok: false,
-          message: `Распознать значения не удалось${warn}. В очередь импорта ничего не добавлено, статус остался «вручную».`,
+          message: t(
+            `Распознать значения не удалось${warn}. В очередь импорта ничего не добавлено, статус остался «вручную».`,
+            `Could not recognise values${warn}. Nothing was added to the import queue, status stays “manual”.`,
+          ),
         });
         return;
       }
       const res = enqueueDocumentLabs(doc.id, parsed, {
         date: result?.date || doc.date,
-        source: `Документ: ${doc.fileName || doc.title} (OCR)`,
+        source: t(`Документ: ${doc.fileName || doc.title} (OCR)`, `Document: ${doc.fileName || doc.title} (OCR)`),
       });
       if (res.queued === 0) {
         setNotice({
           ok: false,
-          message: 'Не удалось добавить распознанные строки в очередь импорта. Статус не изменён.',
+          message: t(
+            'Не удалось добавить распознанные строки в очередь импорта. Статус не изменён.',
+            'Could not add recognised rows to the import queue. Status unchanged.',
+          ),
         });
         return;
       }
       setNotice({
         ok: true,
-        message: `Распознано строк: ${res.queued} (${res.codes.join(', ')}). Документ помечен «Распознан ИИ · проверьте», строки ждут проверки в очереди импорта.`,
+        message: t(
+          `Распознано строк: ${res.queued} (${res.codes.join(', ')}). Документ помечен «Распознан ИИ · проверьте», строки ждут проверки в очереди импорта.`,
+          `Recognised rows: ${res.queued} (${res.codes.join(', ')}). Document marked “AI recognised · check”, rows await review in the import queue.`,
+        ),
       });
     } catch (err) {
       if (!mountedRef.current) return;
       const msg = err instanceof Error ? err.message : String(err);
       setNotice({
         ok: false,
-        message: `OCR недоступен: ${msg}. В очередь импорта ничего не добавлено, статус остался «вручную».`,
+        message: t(
+          `OCR недоступен: ${msg}. В очередь импорта ничего не добавлено, статус остался «вручную».`,
+          `OCR unavailable: ${msg}. Nothing was added to the import queue, status stays “manual”.`,
+        ),
       });
     } finally {
       if (mountedRef.current) {
@@ -1024,77 +1255,93 @@ const VisitDocumentsWorksheet: React.FC<{
   const onConfirm = (doc: HealthDocument) => {
     const updated = confirmDocument(doc.id);
     if (!updated) {
-      setNotice({ ok: false, message: 'Не удалось подтвердить документ.' });
+      setNotice({ ok: false, message: t('Не удалось подтвердить документ.', 'Could not confirm the document.') });
       return;
     }
-    setNotice({ ok: true, message: `Документ «${doc.title}» подтверждён.` });
+    setNotice({
+      ok: true,
+      message: t(`Документ «${doc.title}» подтверждён.`, `Document “${doc.title}” confirmed.`),
+    });
     onChanged();
   };
 
   const onRemove = (doc: HealthDocument) => {
     if (!removeDocument(doc.id)) {
-      setNotice({ ok: false, message: 'Не удалось удалить документ.' });
+      setNotice({ ok: false, message: t('Не удалось удалить документ.', 'Could not delete the document.') });
       return;
     }
+    removedIdsRef.current.add(doc.id);
     sessionFilesRef.current.delete(doc.id);
-    setNotice({ ok: true, message: `Документ «${doc.title}» удалён.` });
+    void removeDocumentFile(doc.id);
+    forgetStoredId(doc.id);
+    setNotice({ ok: true, message: t(`Документ «${doc.title}» удалён.`, `Document “${doc.title}” deleted.`) });
     onChanged();
   };
 
   return (
     <Worksheet
-      label="Документы"
-      desc="PDF/фото → проверка → привязка к анализам: в реестре только имя и размер файла; распознанные строки уходят в очередь импорта."
+      label={t('Документы', 'Documents')}
+      desc={t(
+        'PDF/фото → проверка → привязка к анализам: в реестре метаданные, файл — локально на этом устройстве; распознанные строки уходят в очередь импорта.',
+        'PDF/photo → check → link to labs: metadata in the registry, file stored locally on this device; recognised rows go to the import queue.',
+      )}
     >
-      <Note tone="neutral" source="реестр he_health_documents_v1">
-        Файл не сохраняется в браузере — в реестр пишутся только название, тип, дата, клиника, заметка, имя и размер
-        файла. «Разобрать (OCR)» работает по файлу, выбранному в этой сессии; распознанные строки попадают в очередь
-        импорта «Анализов» для проверки. Никаких выдуманных значений: не распозналось — статус остаётся «вручную».
+      <Note
+        tone="neutral"
+        source={t(
+          'реестр he_health_documents_v1 (localStorage) · файлы в IndexedDB на этом устройстве',
+          'registry he_health_documents_v1 (localStorage) · files in IndexedDB on this device',
+        )}
+      >
+        {t(
+          `В реестре хранятся только метаданные: название, тип, дата, клиника, заметка, имя и размер файла. Сам файл (PDF или фото, до ${formatFileSize(HEALTH_DOCUMENT_FILE_MAX_BYTES, t)}) сохраняется локально на этом устройстве в IndexedDB — на сервер ничего не уходит. «Разобрать (OCR)» работает по сохранённому файлу и после перезагрузки: распознанные строки попадают в очередь импорта «Анализов» для проверки. Никаких выдуманных значений: не распозналось — статус остаётся «вручную».`,
+          `The registry stores metadata only: title, type, date, clinic, note, file name and size. The file itself (PDF or photo, up to ${formatFileSize(HEALTH_DOCUMENT_FILE_MAX_BYTES, t)}) is stored locally on this device in IndexedDB — nothing goes to a server. “Parse (OCR)” works on the saved file even after reload: recognised rows go to the “Labs” import queue for review. No invented values: if nothing was recognised, the status stays “manual”.`,
+        )}
       </Note>
 
       <form className="hv-doc-form" onSubmit={onAdd}>
         <div className="hv-doc-form-grid">
-          <Field label="Название" htmlFor="hv-doc-title">
+          <Field label={t('Название', 'Title')} htmlFor="hv-doc-title">
             <input
               id="hv-doc-title"
               type="text"
               className="tstudio-input"
-              placeholder="Например: Биохимия, январь"
-              aria-label="Название документа"
+              placeholder={t('Например: Биохимия, январь', 'For example: Biochemistry, January')}
+              aria-label={t('Название документа', 'Document title')}
               maxLength={200}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
           </Field>
-          <Field label="Дата документа" htmlFor="hv-doc-date">
+          <Field label={t('Дата документа', 'Document date')} htmlFor="hv-doc-date">
             <input
               id="hv-doc-date"
               type="date"
               className="tstudio-input"
-              aria-label="Дата документа"
+              aria-label={t('Дата документа', 'Document date')}
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
           </Field>
-          <Field label="Клиника" htmlFor="hv-doc-clinic">
+          <Field label={t('Клиника', 'Clinic')} htmlFor="hv-doc-clinic">
             <input
               id="hv-doc-clinic"
               type="text"
               className="tstudio-input"
-              placeholder="Лаборатория или клиника"
-              aria-label="Клиника"
+              placeholder={t('Лаборатория или клиника', 'Laboratory or clinic')}
+              aria-label={t('Клиника', 'Clinic')}
               maxLength={160}
               value={clinic}
               onChange={(e) => setClinic(e.target.value)}
             />
           </Field>
-          <Field label="Заметка" htmlFor="hv-doc-notes">
+          <Field label={t('Заметка', 'Note')} htmlFor="hv-doc-notes">
             <input
               id="hv-doc-notes"
               type="text"
               className="tstudio-input"
-              placeholder="Что внутри, что проверить"
-              aria-label="Заметка к документу"
+              placeholder={t('Что внутри, что проверить', 'What is inside, what to check')}
+              aria-label={t('Заметка к документу', 'Document note')}
               maxLength={1000}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -1103,8 +1350,8 @@ const VisitDocumentsWorksheet: React.FC<{
         </div>
 
         <div className="hv-field-row">
-          <span className="hv-row-label">Тип документа</span>
-          <div className="hv-chip-row" role="group" aria-label="Тип документа">
+          <span className="hv-row-label">{t('Тип документа', 'Document type')}</span>
+          <div className="hv-chip-row" role="group" aria-label={t('Тип документа', 'Document type')}>
             {HEALTH_DOCUMENT_KINDS.map((k) => (
               <button key={k} type="button" className="hv-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
                 {HEALTH_DOCUMENT_KIND_LABELS[k]}
@@ -1114,9 +1361,12 @@ const VisitDocumentsWorksheet: React.FC<{
         </div>
 
         <Field
-          label="Файл (PDF или фото)"
+          label={t('Файл (PDF или фото)', 'File (PDF or photo)')}
           htmlFor="hv-doc-file"
-          hint="В реестр сохраняются только имя и размер; содержимое в localStorage не пишется."
+          hint={t(
+            `Файл до ${formatFileSize(HEALTH_DOCUMENT_FILE_MAX_BYTES, t)} сохраняется локально на этом устройстве (IndexedDB); в localStorage — только имя и размер.`,
+            `File up to ${formatFileSize(HEALTH_DOCUMENT_FILE_MAX_BYTES, t)} is stored locally on this device (IndexedDB); localStorage keeps only the name and size.`,
+          )}
         >
           <input
             key={fileInputKey}
@@ -1124,46 +1374,50 @@ const VisitDocumentsWorksheet: React.FC<{
             type="file"
             accept="application/pdf,image/*"
             className="hv-file-input"
-            aria-label="Файл документа"
+            aria-label={t('Файл документа', 'Document file')}
             onChange={onPickFile}
           />
         </Field>
         {pickedFile ? (
           <p className="hv-file-picked" data-picked-file="1">
-            Выбран файл: {pickedFile.name} ({formatFileSize(pickedFile.size)})
+            {t('Выбран файл:', 'File selected:')} {pickedFile.name} ({formatFileSize(pickedFile.size, t)})
           </p>
         ) : null}
 
         <ActionRow>
           <button type="submit" className="tstudio-btn" data-kind="primary">
-            Добавить документ
+            {t('Добавить документ', 'Add document')}
           </button>
         </ActionRow>
       </form>
 
       {documents.length > 0 ? (
         <div className="hv-doc-filters">
-          <Field label="Поиск по названию" htmlFor="hv-doc-search">
+          <Field label={t('Поиск по названию', 'Search by title')} htmlFor="hv-doc-search">
             <input
               id="hv-doc-search"
               type="search"
               className="tstudio-input"
-              placeholder="Название, клиника или файл"
-              aria-label="Поиск документов"
+              placeholder={t('Название, клиника или файл', 'Title, clinic or file')}
+              aria-label={t('Поиск документов', 'Search documents')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </Field>
           <div className="hv-field-row">
-            <span className="hv-row-label">Тип</span>
-            <div className="hv-chip-row" role="group" aria-label="Фильтр по типу документа">
+            <span className="hv-row-label">{t('Тип', 'Type')}</span>
+            <div
+              className="hv-chip-row"
+              role="group"
+              aria-label={t('Фильтр по типу документа', 'Filter by document type')}
+            >
               <button
                 type="button"
                 className="hv-chip"
                 aria-pressed={kindFilter === 'all'}
                 onClick={() => setKindFilter('all')}
               >
-                Все типы
+                {t('Все типы', 'All types')}
               </button>
               {HEALTH_DOCUMENT_KINDS.map((k) => (
                 <button
@@ -1180,7 +1434,7 @@ const VisitDocumentsWorksheet: React.FC<{
           </div>
           <SegTextTabs<'all' | HealthDocumentStatus>
             items={[
-              { id: 'all', label: `Все (${statusCounts.all})` },
+              { id: 'all', label: t(`Все (${statusCounts.all})`, `All (${statusCounts.all})`) },
               ...HEALTH_DOCUMENT_STATUSES.map((st) => ({
                 id: st,
                 label: `${HEALTH_DOCUMENT_STATUS_LABELS[st]} (${statusCounts[st]})`,
@@ -1188,7 +1442,7 @@ const VisitDocumentsWorksheet: React.FC<{
             ]}
             value={statusFilter}
             onChange={setStatusFilter}
-            ariaLabel="Фильтр документов по статусу"
+            ariaLabel={t('Фильтр документов по статусу', 'Document filter by status')}
             idPrefix="hv-doc-status"
           />
         </div>
@@ -1196,15 +1450,31 @@ const VisitDocumentsWorksheet: React.FC<{
 
       {documents.length === 0 ? (
         <EmptyState
-          title="Документов нет"
-          hint="Добавьте бланк анализов, заключение или снимок — сохранятся метаданные, а PDF/фото можно разобрать через OCR и передать строки в очередь импорта."
+          title={t('Документов нет', 'No documents')}
+          hint={t(
+            'Добавьте бланк анализов, заключение или снимок — сохранятся метаданные, а PDF/фото можно разобрать через OCR и передать строки в очередь импорта.',
+            'Add a lab report, conclusion or scan — metadata will be saved, and a PDF/photo can be parsed via OCR and sent to the import queue.',
+          )}
         />
       ) : visible.length === 0 ? (
-        <EmptyState title="Ничего не найдено" hint="Измените поиск или сбросьте фильтры типа/статуса." />
+        <EmptyState
+          title={t('Ничего не найдено', 'Nothing found')}
+          hint={t(
+            'Измените поиск или сбросьте фильтры типа/статуса.',
+            'Change the search or reset the type/status filters.',
+          )}
+        />
       ) : (
-        <ul className="hv-doc-list" aria-label="Реестр документов">
+        <ul className="hv-doc-list" aria-label={t('Реестр документов', 'Document registry')}>
           {visible.map((d) => (
-            <li key={d.id} className="hv-doc" data-doc-id={d.id} data-kind={d.kind} data-status={d.status}>
+            <li
+              key={d.id}
+              className="hv-doc"
+              data-doc-id={d.id}
+              data-kind={d.kind}
+              data-status={d.status}
+              data-stored-file={storedIds.has(d.id) ? '1' : '0'}
+            >
               <div className="hv-doc-head">
                 <strong className="hv-doc-title">{d.title}</strong>
                 <StatusTag tone={docStatusTone(d.status)}>{HEALTH_DOCUMENT_STATUS_LABELS[d.status]}</StatusTag>
@@ -1213,52 +1483,68 @@ const VisitDocumentsWorksheet: React.FC<{
               <p className="hv-doc-meta">
                 {d.date ? fmtDate(d.date) : '—'}
                 {d.clinic ? ` · ${d.clinic}` : ''}
-                {d.fileName ? ` · ${d.fileName} (${formatFileSize(d.fileSize)})` : ' · без файла'}
+                {d.fileName ? ` · ${d.fileName} (${formatFileSize(d.fileSize, t)})` : ` · ${t('без файла', 'no file')}`}
               </p>
               {d.notes ? <p className="hv-doc-notes">{d.notes}</p> : null}
               {d.linkedLabCodes.length > 0 ? (
                 <p className="hv-doc-links">
-                  <b>Связанные анализы:</b> {d.linkedLabCodes.join(', ')}
+                  <b>{t('Связанные анализы:', 'Linked labs:')}</b> {d.linkedLabCodes.join(', ')}
                 </p>
               ) : null}
 
-              {d.status === 'manual' && !hasSessionFile(d.id) ? (
+              {storedIds.has(d.id) ? (
+                <p className="hv-doc-hint" data-stored-file="1">
+                  {t(
+                    'Файл сохранён локально на этом устройстве — OCR доступен и после перезагрузки.',
+                    'The file is saved locally on this device — OCR is available after reload too.',
+                  )}
+                </p>
+              ) : null}
+              {d.status === 'manual' && !hasFileFor(d.id) ? (
                 <p className="hv-doc-hint">
-                  Файл не выбран в этой сессии: OCR недоступен без повторного выбора файла — документ можно подтвердить
-                  вручную или внести строки в очередь импорта в «Анализах».
+                  {t(
+                    'Файл не найден на этом устройстве: чтобы разобрать документ через OCR, добавьте файл заново; документ можно подтвердить вручную или внести строки в очередь импорта в «Анализах».',
+                    'File not found on this device: to parse the document via OCR, add the file again; you can confirm the document manually or enter rows into the import queue in “Labs”.',
+                  )}
                 </p>
               ) : null}
               {d.status === 'ocr_ai' ? (
                 <p className="hv-doc-hint">
-                  Распознанные строки переданы в очередь импорта — проверьте значения в разделе «Анализы» и подтвердите
-                  документ.
+                  {t(
+                    'Распознанные строки переданы в очередь импорта — проверьте значения в разделе «Анализы» и подтвердите документ.',
+                    'Recognised rows were sent to the import queue — check the values in the “Labs” section and confirm the document.',
+                  )}
                 </p>
               ) : null}
 
-              <div className="hv-doc-actions" role="group" aria-label={`Действия с документом: ${d.title}`}>
+              <div
+                className="hv-doc-actions"
+                role="group"
+                aria-label={t(`Действия с документом: ${d.title}`, `Document actions: ${d.title}`)}
+              >
                 {d.status === 'manual' ? (
                   <button
                     type="button"
                     className="tstudio-btn"
                     data-kind="primary"
-                    disabled={busyId === d.id || !hasSessionFile(d.id)}
+                    disabled={busyId === d.id || !hasFileFor(d.id)}
                     onClick={() => void onParse(d)}
                   >
-                    {busyId === d.id ? 'Распознаём…' : 'Разобрать (OCR)'}
+                    {busyId === d.id ? t('Распознаём…', 'Recognising…') : t('Разобрать (OCR)', 'Parse (OCR)')}
                   </button>
                 ) : null}
                 {d.status !== 'confirmed' ? (
                   <button type="button" className="tstudio-btn" onClick={() => onConfirm(d)}>
-                    Подтвердить
+                    {t('Подтвердить', 'Confirm')}
                   </button>
                 ) : null}
                 {d.status === 'ocr_ai' && onOpenSection ? (
                   <button type="button" className="tstudio-btn" data-kind="ghost" onClick={() => onOpenSection('labs')}>
-                    Открыть очередь импорта
+                    {t('Открыть очередь импорта', 'Open import queue')}
                   </button>
                 ) : null}
                 <button type="button" className="tstudio-btn" data-kind="ghost" onClick={() => onRemove(d)}>
-                  Удалить
+                  {t('Удалить', 'Delete')}
                 </button>
               </div>
             </li>

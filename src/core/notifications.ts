@@ -72,6 +72,10 @@ const STUDIO_REMINDER_ID_END = 780_000;
 export const PROTOCOL_REMINDER_IDS_KEY = 'he_protocol_reminder_ids_v1';
 const PROTOCOL_REMINDER_ID_BASE = 780_000;
 const PROTOCOL_REMINDER_ID_END = 790_000;
+/** Отслеживаемые напоминания студии «Здоровье» (`he_health_reminder_ids_v1`, канал 790000+). */
+export const HEALTH_REMINDER_IDS_KEY = 'he_health_reminder_ids_v1';
+const HEALTH_REMINDER_ID_BASE = 790_000;
+const HEALTH_REMINDER_ID_END = 795_000;
 /** База id разовых напоминаний о заметках/задачах (не пересекается с 41000/42000/730000). */
 export const NOTIFY_DUE_ID_BASE = 690_000;
 /** Фиксированный диапазон разовых напоминаний тренера: 730000..730049. */
@@ -1809,6 +1813,7 @@ export interface TrackedReminderOverrides {
   studio?: number[];
   protocol?: number[];
   combat?: number[];
+  health?: number[];
 }
 
 /**
@@ -1874,6 +1879,10 @@ export async function cancelUserNotificationAlarms(
     trackedOverrides?.protocol && trackedOverrides.protocol.length > 0
       ? normalizeTrackedIdsByRange(trackedOverrides.protocol, PROTOCOL_REMINDER_ID_BASE, PROTOCOL_REMINDER_ID_END)
       : readTrackedReminderIdsByRange(PROTOCOL_REMINDER_IDS_KEY, PROTOCOL_REMINDER_ID_BASE, PROTOCOL_REMINDER_ID_END);
+  const healthIds =
+    trackedOverrides?.health && trackedOverrides.health.length > 0
+      ? normalizeTrackedIdsByRange(trackedOverrides.health, HEALTH_REMINDER_ID_BASE, HEALTH_REMINDER_ID_END)
+      : readTrackedReminderIdsByRange(HEALTH_REMINDER_IDS_KEY, HEALTH_REMINDER_ID_BASE, HEALTH_REMINDER_ID_END);
   const dueIds =
     trackedDueOverride && trackedDueOverride.length > 0 ? normalizeTrackedDueIds(trackedDueOverride) : readTrackedIds();
   clearWebTimers();
@@ -1888,6 +1897,7 @@ export async function cancelUserNotificationAlarms(
       ...combatIds,
       ...studioIds,
       ...protocolIds,
+      ...healthIds,
       ...dueIds,
     ]),
   );
@@ -1938,6 +1948,10 @@ export async function cancelAllUserNotifications(
     options?.protocol && options.protocol.length > 0
       ? normalizeTrackedIdsByRange(options.protocol, PROTOCOL_REMINDER_ID_BASE, PROTOCOL_REMINDER_ID_END)
       : readTrackedReminderIdsByRange(PROTOCOL_REMINDER_IDS_KEY, PROTOCOL_REMINDER_ID_BASE, PROTOCOL_REMINDER_ID_END);
+  const healthIds =
+    options?.health && options.health.length > 0
+      ? normalizeTrackedIdsByRange(options.health, HEALTH_REMINDER_ID_BASE, HEALTH_REMINDER_ID_END)
+      : readTrackedReminderIdsByRange(HEALTH_REMINDER_IDS_KEY, HEALTH_REMINDER_ID_BASE, HEALTH_REMINDER_ID_END);
   const ids = Array.from(
     new Set([
       ...paramsIds,
@@ -1949,6 +1963,7 @@ export async function cancelAllUserNotifications(
       ...combatIds,
       ...studioIds,
       ...protocolIds,
+      ...healthIds,
     ]),
   );
   const cancelOk = await cancelScheduledViaBridge(ids);
@@ -1976,6 +1991,7 @@ export async function cancelAllUserNotifications(
     clearTrackedStorageKey(COMBAT_REMINDER_SCHEDULE_KEY);
     clearTrackedStorageKey(STUDIO_REMINDER_IDS_KEY);
     clearTrackedStorageKey(PROTOCOL_REMINDER_IDS_KEY);
+    clearTrackedStorageKey(HEALTH_REMINDER_IDS_KEY);
   }
   return cancelOk;
 }

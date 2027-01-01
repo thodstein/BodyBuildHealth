@@ -4,9 +4,11 @@
  * V1: превью, печать/PDF (printHtmlApk), копирование текста (shareOrCopyText),
  *     переходы onOpenSection.
  * V2: свои вопросы, статусы «спросил/ответил», фильтр, удаление, storage-событие.
- * V3: документ из метаданных файла (без base64), OCR → очередь импорта →
- *     подтверждение, честный отказ при отсутствии распознанных строк, фильтры/поиск,
- *     подтверждение документа без файла в сессии.
+ * V3: документ из метаданных файла (без base64), сам файл — локально в IndexedDB
+ *     (`health-document-files`), OCR по сохранённому файлу (в т.ч. после
+ *     перезагрузки экрана) → очередь импорта → подтверждение, честный отказ при
+ *     отсутствии распознанных строк, фильтры/поиск, подтверждение документа без
+ *     файла на устройстве, честный статус при отказе локального сохранения.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within, act } from '@testing-library/react';
@@ -29,6 +31,13 @@ import { StudioHealthVisitSection } from '../StudioHealthVisitSection';
 import { _resetProfileModuleStateForTests } from '../../../../core/profile-manager';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import { HEALTH_DOCUMENTS_KEY } from '../../../../engines/studios/health-documents';
+import {
+  _resetHealthDocumentFilesForTests,
+  hasDocumentFile,
+  listDocumentFileIds,
+  removeDocumentFile,
+  saveDocumentFile,
+} from '../../../../engines/studios/health-document-files';
 import { VISIT_QUESTIONS_KEY } from '../../../../engines/studios/visit-questions';
 
 function seedProfile(settings: Record<string, unknown>) {
@@ -55,6 +64,7 @@ function diaryEntry(date: string, zones: Record<string, number>, total: number) 
 
 beforeEach(() => {
   localStorage.clear();
+  _resetHealthDocumentFilesForTests();
   _resetProfileModuleStateForTests();
   printHtmlApkMock.mockReset();
   processUploadedFileMock.mockReset();
@@ -62,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  _resetHealthDocumentFilesForTests();
   localStorage.clear();
   try {
     delete (navigator as unknown as { clipboard?: unknown }).clipboard;
@@ -246,6 +257,9 @@ describe('StudioHealthVisitSection — V3 документы', () => {
   it('добавляет документ из метаданных файла (без base64), ищет, фильтрует и удаляет', async () => {
     const { container } = render(<StudioHealthVisitSection />);
     expect(container.textContent).toContain('Документов нет');
+    expect(container.textContent || '').toContain('до 25 МБ');
+    expect(container.textContent || '').toContain('на сервер ничего не уходит');
+    expect(container.textContent || '').toContain('работает по сохранённому файлу и после перезагрузки');
 
     fireEvent.change(screen.getByLabelText('Название документа'), {
       target: { value: 'Биохимия январь' },
@@ -259,6 +273,13 @@ describe('StudioHealthVisitSection — V3 документы', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Добавить документ' }));
     await waitFor(() => expect(container.querySelectorAll('.hv-doc').length).toBe(1));
+    // Файл сохраняется локально в IndexedDB-хранилище (в тестах — memory-режим) и
+    // статус честно сообщает, что OCR доступен и после перезагрузки.
+    await waitFor(() => {
+      expect(container.querySelector('.hv-doc-status')?.textContent || '').toContain(
+        'Файл сохранён локально на этом устройстве — OCR доступен и после перезагрузки',
+      );
+    });
 
     const raw = localStorage.getItem(HEALTH_DOCUMENTS_KEY) || '';
     expect(raw).toContain('bio.pdf');
@@ -284,6 +305,8 @@ describe('StudioHealthVisitSection — V3 документы', () => {
       clinic: 'Инвитро',
       notes: 'утренний бланк',
     });
+    expect(await hasDocumentFile(stored[0].id)).toBe(true);
+    expect(await listDocumentFileIds()).toEqual([stored[0].id]);
 
     const docText = container.querySelector('.hv-doc')!.textContent || '';
     expect(docText).toContain('Биохимия январь');
@@ -292,7 +315,10 @@ describe('StudioHealthVisitSection — V3 документы', () => {
     expect(docText).toContain('bio.pdf');
     expect(docText).toContain('Инвитро');
     expect(docText).toContain('утренний бланк');
-    // Файл выбран в сессии — кнопка OCR доступна.
+    expect(docText).toContain('Файл сохранён локально на этом устройстве');
+    expect(container.querySelector('.hv-doc')!.getAttribute('data-stored-file')).toBe('1');
+    expect(container.querySelector('.hv-doc [data-stored-file="1"]')).toBeTruthy();
+    // Файл выбран в сессии и сохранён локально — кнопка OCR доступна.
     expect(
       (
         within(container.querySelector('.hv-doc') as HTMLElement).getByRole('button', {
@@ -321,11 +347,13 @@ describe('StudioHealthVisitSection — V3 документы', () => {
     fireEvent.click(container.querySelector('#hv-doc-status-tab-all') as HTMLElement);
     expect(container.querySelectorAll('.hv-doc').length).toBe(1);
 
-    // Удаление.
+    // Удаление: документ и локально сохранённый файл удаляются.
     fireEvent.click(within(container.querySelector('.hv-doc') as HTMLElement).getByRole('button', { name: 'Удалить' }));
     await waitFor(() => expect(container.querySelectorAll('.hv-doc').length).toBe(0));
     expect(container.textContent).toContain('Документов нет');
     expect(JSON.parse(localStorage.getItem(HEALTH_DOCUMENTS_KEY) || '[]')).toEqual([]);
+    await waitFor(async () => expect(await hasDocumentFile(stored[0].id)).toBe(false));
+    expect(await listDocumentFileIds()).toEqual([]);
   });
 
   it('«Разобрать (OCR)» → строки в очереди импорта, статус ocr_ai, привязка кодов, затем «Подтвердить» → confirmed', async () => {
@@ -426,7 +454,7 @@ describe('StudioHealthVisitSection — V3 документы', () => {
     ).toEqual([]);
   });
 
-  it('документ из хранилища без файла в сессии: OCR недоступен, подтвердить можно вручную', async () => {
+  it('документ из хранилища без файла на устройстве: OCR недоступен, подтвердить можно вручную', async () => {
     localStorage.setItem(
       HEALTH_DOCUMENTS_KEY,
       JSON.stringify([
@@ -451,12 +479,163 @@ describe('StudioHealthVisitSection — V3 документы', () => {
     const docEl = container.querySelector('.hv-doc') as HTMLElement;
     expect(docEl.textContent || '').toContain('old.pdf');
     expect(docEl.textContent || '').toContain('5 КБ');
-    expect(docEl.textContent || '').toContain('Файл не выбран в этой сессии');
+    expect(docEl.textContent || '').toContain('Файл не найден на этом устройстве');
+    expect(docEl.textContent || '').toContain('добавьте файл заново');
+    expect(docEl.textContent || '').not.toContain('Файл сохранён локально');
+    expect(docEl.getAttribute('data-stored-file')).toBe('0');
     const parseBtn = within(docEl).getByRole('button', { name: 'Разобрать (OCR)' }) as HTMLButtonElement;
     expect(parseBtn.disabled).toBe(true);
 
     fireEvent.click(within(docEl).getByRole('button', { name: 'Подтвердить' }));
     await waitFor(() => expect(container.querySelector('.hv-doc')!.getAttribute('data-status')).toBe('confirmed'));
-    expect(container.querySelector('.hv-doc')!.textContent || '').not.toContain('Файл не выбран в этой сессии');
+    expect(container.querySelector('.hv-doc')!.textContent || '').not.toContain('Файл не найден на этом устройстве');
+  });
+
+  it('файл сохранён локально: после перезагрузки экрана OCR работает по сохранённому файлу', async () => {
+    processUploadedFileMock.mockResolvedValue({
+      text: 'АЛТ 55',
+      labs: [{ code: 'ALT', name: 'АЛТ', value: 55, unit: 'Ед/л', refLow: 0, refHigh: 40 }],
+      meals: [],
+      source: 'text',
+      confidence: 0.8,
+      warnings: [],
+      date: '2026-01-11',
+    });
+    const first = render(<StudioHealthVisitSection />);
+    fireEvent.change(screen.getByLabelText('Название документа'), { target: { value: 'После перезагрузки' } });
+    const file = new File(['alt 55'], 'reload.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Файл документа'), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить документ' }));
+    await waitFor(() =>
+      expect(first.container.querySelector('.hv-doc-status')?.textContent || '').toContain('Файл сохранён локально'),
+    );
+    const docId = (JSON.parse(localStorage.getItem(HEALTH_DOCUMENTS_KEY) || '[]') as Array<{ id: string }>)[0].id;
+    expect(await hasDocumentFile(docId)).toBe(true);
+
+    // «Перезагрузка»: экран размонтирован, ссылки на File в памяти компонента больше нет —
+    // файл должен подняться из локального хранилища.
+    first.unmount();
+    const second = render(<StudioHealthVisitSection />);
+    await waitFor(() => expect(second.container.querySelector('.hv-doc')).toBeTruthy());
+    await waitFor(() => {
+      const btn = within(second.container.querySelector('.hv-doc') as HTMLElement).getByRole('button', {
+        name: 'Разобрать (OCR)',
+      }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    });
+    const docEl = second.container.querySelector('.hv-doc') as HTMLElement;
+    expect(docEl.getAttribute('data-stored-file')).toBe('1');
+    expect(docEl.textContent || '').toContain('Файл сохранён локально на этом устройстве');
+
+    fireEvent.click(within(docEl).getByRole('button', { name: 'Разобрать (OCR)' }));
+    await waitFor(() => expect(processUploadedFileMock).toHaveBeenCalledTimes(1));
+    const loadedArg = processUploadedFileMock.mock.calls[0][0] as File;
+    expect(loadedArg).not.toBe(file);
+    expect(loadedArg.name).toBe('reload.pdf');
+    expect(loadedArg.type).toBe('application/pdf');
+    expect(loadedArg.size).toBe(file.size);
+    expect(processUploadedFileMock.mock.calls[0][1]).toMatchObject({ purpose: 'labs' });
+    await waitFor(() => expect(second.container.querySelector('.hv-doc')!.getAttribute('data-status')).toBe('ocr_ai'));
+    const queue = JSON.parse(localStorage.getItem('he_lab_import_queue_v1') || '[]') as Array<{
+      code: string;
+      value: number;
+    }>;
+    expect(queue).toHaveLength(1);
+    expect(queue[0]).toMatchObject({ code: 'ALT', value: 55 });
+  });
+
+  it('файл удалён с устройства после монтирования: OCR честно сообщает «Файл не найден…» и не меняет статус', async () => {
+    await saveDocumentFile('doc_vanished', new File(['vanished'], 'vanished.pdf', { type: 'application/pdf' }));
+    localStorage.setItem(
+      HEALTH_DOCUMENTS_KEY,
+      JSON.stringify([
+        {
+          id: 'doc_vanished',
+          title: 'Пропавший файл',
+          kind: 'lab',
+          date: '2026-01-06',
+          clinic: '',
+          notes: '',
+          fileName: 'vanished.pdf',
+          fileSize: 8,
+          status: 'manual',
+          linkedLabCodes: [],
+          createdAt: '2026-01-06T00:00:00.000Z',
+          updatedAt: '2026-01-06T00:00:00.000Z',
+        },
+      ]),
+    );
+    const { container } = render(<StudioHealthVisitSection />);
+    await waitFor(() => expect(container.querySelector('.hv-doc')).toBeTruthy());
+    await waitFor(() => {
+      const btn = within(container.querySelector('.hv-doc') as HTMLElement).getByRole('button', {
+        name: 'Разобрать (OCR)',
+      }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    });
+
+    expect(await removeDocumentFile('doc_vanished')).toBe(true);
+    fireEvent.click(
+      within(container.querySelector('.hv-doc') as HTMLElement).getByRole('button', { name: 'Разобрать (OCR)' }),
+    );
+    await waitFor(() => {
+      const status = container.querySelector('.hv-doc-status');
+      expect(status?.getAttribute('data-ok')).toBe('0');
+      expect(status?.textContent || '').toContain('Файл не найден на этом устройстве');
+      expect(status?.textContent || '').toContain('Статус не изменён');
+    });
+    expect(processUploadedFileMock).not.toHaveBeenCalled();
+    expect(container.querySelector('.hv-doc')!.getAttribute('data-status')).toBe('manual');
+    expect(await hasDocumentFile('doc_vanished')).toBe(false);
+  });
+
+  it('отказ локального сохранения: документ не теряется, OCR в сессии работает, статус честный', async () => {
+    processUploadedFileMock.mockResolvedValue({
+      text: 'АЛТ 42',
+      labs: [{ code: 'ALT', name: 'АЛТ', value: 42, unit: 'Ед/л' }],
+      meals: [],
+      source: 'text',
+      confidence: 0.7,
+      warnings: [],
+      date: '2026-01-12',
+    });
+    const { container } = render(<StudioHealthVisitSection />);
+    fireEvent.change(screen.getByLabelText('Название документа'), { target: { value: 'Без сохранения' } });
+    const file = new File(['alt 42'], 'nosave.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Файл документа'), { target: { files: [file] } });
+
+    const prevVitest = process.env.VITEST;
+    process.env.VITEST = 'false';
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('IndexedDB недоступен');
+      },
+    });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Добавить документ' }));
+      await waitFor(() => {
+        const status = container.querySelector('.hv-doc-status');
+        expect(status?.getAttribute('data-ok')).toBe('0');
+        expect(status?.textContent || '').toContain('Файл сохранить не удалось');
+        expect(status?.textContent || '').toContain('в этой сессии OCR доступен, после перезагрузки — нет');
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      if (prevVitest === undefined) delete process.env.VITEST;
+      else process.env.VITEST = prevVitest;
+    }
+
+    // Документ остался в реестре; файл есть только в памяти сессии — OCR работает.
+    expect(container.querySelectorAll('.hv-doc').length).toBe(1);
+    const docEl = container.querySelector('.hv-doc') as HTMLElement;
+    expect(docEl.getAttribute('data-stored-file')).toBe('0');
+    expect(docEl.textContent || '').not.toContain('Файл сохранён локально');
+    const parseBtn = within(docEl).getByRole('button', { name: 'Разобрать (OCR)' }) as HTMLButtonElement;
+    expect(parseBtn.disabled).toBe(false);
+
+    fireEvent.click(parseBtn);
+    await waitFor(() => expect(processUploadedFileMock).toHaveBeenCalledTimes(1));
+    expect(processUploadedFileMock.mock.calls[0][0]).toBe(file);
+    await waitFor(() => expect(container.querySelector('.hv-doc')!.getAttribute('data-status')).toBe('ocr_ai'));
   });
 });

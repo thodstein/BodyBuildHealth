@@ -1,8 +1,8 @@
 /**
  * StudioHealthPreventionExtras.tsx — блоки раздела «Профилактика» студии
  * «Здоровье» (HS-волна 23):
- *  • Pr3 «Скрининг натурала» — честный статус реестра: проверенных источников
- *    РФ нет → «нет данных», рекомендации не выдумываются;
+ *  • Pr3 «Скрининг натурала» — исследования 1-го этапа диспансеризации по
+ *    возрасту и полу (приказ Минздрава России № 404н, Приложение № 1);
  *  • Pr5/X1 «Напоминания» — локальные уведомления о просроченных/сегодняшних
  *    пунктах профилактики и пересдаче панели (за 3 дня и в срок); статус
  *    разрешения честный (web/без разрешения — не «поставлено»);
@@ -15,8 +15,17 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { EmptyState, LedgerTable, Note, StatusTag, Worksheet, type LedgerColumn } from './StudioKit';
+import { useHealthT } from './health-studio-i18n';
 import './StudioHealthPreventionExtras.css';
-import { buildNaturalScreening, type ScreeningRule } from '../../../engines/studios/prevention-screening';
+import {
+  SCREENING_DISCLAIMER,
+  buildNaturalScreening,
+  describeScreeningNextAge,
+  screeningSexLabel,
+  type ScreeningRule,
+  type ScreeningUpcoming,
+} from '../../../engines/studios/prevention-screening';
+import { ruForm } from '../../../engines/ru-plural';
 import {
   buildHealthReminderItems,
   cancelHealthReminders,
@@ -88,71 +97,262 @@ function useStorageTick(): number {
 
 /* ── Pr3: Скрининг натурала ─────────────────────────────────────────────── */
 
-export interface NaturalScreeningWorksheetProps {
-  profile?: {
-    settings?: { personal?: { sex?: string; age?: number } | null } | null;
+export interface NaturalScreeningProfileLike {
+  age?: number | null;
+  sex?: string | null;
+  gender?: string | null;
+  birthDate?: string | null;
+  birthYear?: number | string | null;
+  settings?: {
+    personal?: {
+      age?: number | null;
+      sex?: string | null;
+      gender?: string | null;
+      birthDate?: string | null;
+      birthYear?: number | string | null;
+    } | null;
+    dateOfBirth?: string | null;
+    birthDate?: string | null;
+    birthYear?: number | string | null;
+    age?: number | null;
+    sex?: string | null;
+    gender?: string | null;
   } | null;
-  sex?: 'male' | 'female';
-  age?: number;
 }
 
-function resolveProfileSexAge(profile: NaturalScreeningWorksheetProps['profile']): {
+export interface NaturalScreeningWorksheetProps {
+  profile?: NaturalScreeningProfileLike | null;
   sex?: 'male' | 'female';
   age?: number;
-} {
-  let personal = profile?.settings?.personal;
+  /** Переопределение реестра правил (для тестов/встраивания); пусто → реестр по умолчанию. */
+  rules?: readonly ScreeningRule[] | null;
+}
+
+const AGE_YEAR_FORMS = ['год', 'года', 'лет'] as const;
+const UPCOMING_AGE_LIMIT = 5;
+
+interface ScreeningUpcomingGroup {
+  age: number;
+  titles: string[];
+}
+
+function parseBirthDateParts(raw: unknown): { year: number; month: number; day: number } | null {
+  if (typeof raw !== 'string') return null;
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(raw.trim());
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null;
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  // Отсекаем несуществующие даты (например, 31 февраля).
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+function ageFromBirthDate(raw: unknown, now: Date): number | undefined {
+  const birth = parseBirthDateParts(raw);
+  if (!birth) return undefined;
+  let age = now.getFullYear() - birth.year;
+  const currentMonth = now.getMonth() + 1;
+  if (currentMonth < birth.month || (currentMonth === birth.month && now.getDate() < birth.day)) {
+    age -= 1;
+  }
+  return age >= 0 && age <= 130 ? age : undefined;
+}
+
+function ageFromBirthYear(raw: unknown, now: Date): number | undefined {
+  const year = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : NaN;
+  if (!Number.isInteger(year) || year < 1900 || year > now.getFullYear()) return undefined;
+  const age = now.getFullYear() - year;
+  return age >= 0 && age <= 130 ? age : undefined;
+}
+
+function ageFromRawNumber(raw: unknown): number | undefined {
+  const value = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : NaN;
+  if (!Number.isFinite(value) || value <= 0 || value > 130) return undefined;
+  return Math.trunc(value);
+}
+
+function normalizeSex(raw: unknown): 'male' | 'female' | undefined {
+  if (raw === 'female') return 'female';
+  if (raw === 'male') return 'male';
+  return undefined;
+}
+
+function resolveProfileSexAge(
+  profile: NaturalScreeningProfileLike | null | undefined,
+  now: Date,
+): { sex?: 'male' | 'female'; age?: number } {
+  let data: NaturalScreeningProfileLike | null | undefined = profile;
   if (profile === undefined) {
     try {
-      personal = getProfile()?.settings?.personal;
+      data = getProfile() as unknown as NaturalScreeningProfileLike;
     } catch {
-      personal = undefined;
+      data = undefined;
     }
   }
-  const sex: 'male' | 'female' | undefined =
-    personal?.sex === 'female' ? 'female' : personal?.sex === 'male' ? 'male' : undefined;
-  const rawAge = personal?.age;
-  const age = typeof rawAge === 'number' && Number.isFinite(rawAge) && rawAge > 0 ? rawAge : undefined;
+  const settings = data?.settings;
+  const personal = settings?.personal;
+  const sex =
+    normalizeSex(personal?.sex) ??
+    normalizeSex(personal?.gender) ??
+    normalizeSex(settings?.sex) ??
+    normalizeSex(settings?.gender) ??
+    normalizeSex(data?.sex) ??
+    normalizeSex(data?.gender);
+  const birthDateAge =
+    ageFromBirthDate(personal?.birthDate, now) ??
+    ageFromBirthDate(settings?.birthDate, now) ??
+    ageFromBirthDate(settings?.dateOfBirth, now) ??
+    ageFromBirthDate(data?.birthDate, now);
+  const birthYearAge =
+    ageFromBirthYear(personal?.birthYear, now) ??
+    ageFromBirthYear(settings?.birthYear, now) ??
+    ageFromBirthYear(data?.birthYear, now);
+  const age =
+    birthDateAge ??
+    birthYearAge ??
+    ageFromRawNumber(personal?.age) ??
+    ageFromRawNumber(settings?.age) ??
+    ageFromRawNumber(data?.age);
   return { sex, age };
+}
+
+function groupScreeningUpcoming(upcoming: ScreeningUpcoming[]): ScreeningUpcomingGroup[] {
+  const byAge = new Map<number, string[]>();
+  for (const item of upcoming) {
+    const titles = byAge.get(item.nextAge);
+    if (titles) {
+      if (!titles.includes(item.title)) titles.push(item.title);
+    } else {
+      byAge.set(item.nextAge, [item.title]);
+    }
+  }
+  return Array.from(byAge.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([age, titles]) => ({ age, titles }));
 }
 
 export const NaturalScreeningWorksheet: React.FC<NaturalScreeningWorksheetProps> = ({
   profile,
   sex: sexProp,
   age: ageProp,
+  rules,
 }) => {
-  const resolved = useMemo(() => resolveProfileSexAge(profile), [profile]);
-  const sex = sexProp ?? resolved.sex;
-  const age = ageProp ?? resolved.age;
-  const result = useMemo(() => buildNaturalScreening({ sex, age }), [sex, age]);
+  const { t } = useHealthT();
+  const resolved = useMemo(() => resolveProfileSexAge(profile, new Date()), [profile]);
+  const sexValue = sexProp ?? resolved.sex;
+  const ageValue = ageProp ?? resolved.age;
+  const result = useMemo(
+    () =>
+      buildNaturalScreening({
+        sex: sexValue === 'male' || sexValue === 'female' ? sexValue : null,
+        age: typeof ageValue === 'number' ? ageValue : null,
+        rules,
+      }),
+    [sexValue, ageValue, rules],
+  );
+  const upcomingGroups = useMemo(() => groupScreeningUpcoming(result.upcoming), [result.upcoming]);
+  const shownGroups = upcomingGroups.slice(0, UPCOMING_AGE_LIMIT);
+  const readyAge =
+    typeof ageValue === 'number' && Number.isInteger(ageValue) && ageValue >= 18 && ageValue <= 99 ? ageValue : null;
+  const readySex = sexValue === 'male' || sexValue === 'female' ? sexValue : null;
+  const ready = result.status === 'ready' && readyAge != null && readySex != null;
+  const summaryLine =
+    result.status === 'ready' && readyAge != null && readySex != null
+      ? t(
+          `Возраст: ${readyAge} ${ruForm(readyAge, AGE_YEAR_FORMS)} · пол: ${screeningSexLabel(readySex)} · исследований сейчас: ${result.matched.length}`,
+          `Age: ${readyAge} ${readyAge === 1 ? 'year' : 'years'} · sex: ${screeningSexLabel(readySex)} · current screenings: ${result.matched.length}`,
+        )
+      : '';
 
   return (
     <Worksheet
-      label="Скрининг натурала"
-      desc="Правила скрининга — только с проверенным источником; без источника рекомендации не формируются"
+      label={t('Скрининг натурала', 'Natural athlete screening')}
+      desc={t(
+        'Исследования 1-го этапа диспансеризации по возрасту и полу — по приказу Минздрава России № 404н (ред. 15.06.2026), Приложение № 1',
+        'Stage 1 dispensary screening tests by age and sex — per Russian Ministry of Health Order No. 404n (rev. 15.06.2026), Annex No. 1',
+      )}
     >
       <div className="health-screening">
-        <Note tone="neutral">{result.reason}</Note>
-        <p className="health-screening-explain">
-          Учитываются только правила с проверенным источником: пол и возраст сверяются с реестром. Выдуманные
-          обследования и возрастные пороги не показываются.
-        </p>
-        {result.status === 'ready' ? (
-          result.matched.length > 0 ? (
-            <ul className="health-screening-list" aria-label="Проверенные правила скрининга">
-              {result.matched.map((rule: ScreeningRule) => (
-                <li key={rule.id} className="health-screening-item">
-                  <span className="health-screening-title">{rule.title}</span>
-                  <span className="health-screening-hint">{rule.hint}</span>
-                  <span className="health-screening-source">
-                    Источник: {rule.source}
-                    {rule.sourceNote ? ` — ${rule.sourceNote}` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="health-screening-none">Проверенные правила есть, но ни одно не подходит по полу/возрасту.</p>
-          )
+        {result.status === 'no_source' ? (
+          <>
+            <Note tone="neutral">{result.reason}</Note>
+            <p className="health-screening-explain">
+              {t(
+                'Правила скрининга публикуются только с проверенным источником: без источника рекомендации не формируются.',
+                'Screening rules are published only with a verified source: no recommendations are generated without a source.',
+              )}
+            </p>
+          </>
+        ) : null}
+
+        {result.status === 'need_profile' ? <Note tone="neutral">{result.reason}</Note> : null}
+
+        {ready ? (
+          <>
+            <p className="health-screening-summary">{summaryLine}</p>
+
+            {result.matched.length > 0 ? (
+              <ul
+                className="health-screening-list"
+                aria-label={t('Исследования 1-го этапа диспансеризации', 'Stage 1 dispensary screening tests')}
+              >
+                {result.matched.map((rule) => (
+                  <li key={rule.id} className="health-screening-item" data-rule={rule.id}>
+                    <div className="health-screening-item-head">
+                      <span className="health-screening-title">{rule.title}</span>
+                      <StatusTag tone="signal">{t('сейчас', 'now')}</StatusTag>
+                    </div>
+                    <span className="health-screening-hint">{rule.hint}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="health-screening-none">
+                {t(
+                  'Для вашего возраста и пола исследований в перечне нет.',
+                  'No tests in the list for your age and sex.',
+                )}
+              </p>
+            )}
+
+            {upcomingGroups.length > 0 ? (
+              <div className="health-screening-upcoming">
+                <p className="health-screening-upcoming-title">{t('Далее по возрасту', 'Next by age')}</p>
+                <ul
+                  className="health-screening-upcoming-list"
+                  aria-label={t('Следующие исследования по возрасту', 'Upcoming screening tests by age')}
+                >
+                  {shownGroups.map((group) => (
+                    <li key={group.age} className="health-screening-upcoming-item">
+                      <span className="health-screening-upcoming-age">{describeScreeningNextAge(group.age)}</span>
+                      <span className="health-screening-upcoming-rules">{group.titles.join('; ')}</span>
+                    </li>
+                  ))}
+                </ul>
+                {upcomingGroups.length > UPCOMING_AGE_LIMIT ? (
+                  <p className="health-screening-upcoming-more">
+                    {t(
+                      `Показаны ${UPCOMING_AGE_LIMIT} ближайших возрастов из ${upcomingGroups.length}.`,
+                      `Showing the ${UPCOMING_AGE_LIMIT} nearest ages of ${upcomingGroups.length}.`,
+                    )}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            <Note tone="neutral" source={result.source.doc}>
+              {SCREENING_DISCLAIMER}
+            </Note>
+            <p className="health-screening-source">
+              {result.source.url} · {t('сверено', 'checked')} {fmtDate(result.source.checkedAt)}
+            </p>
+          </>
         ) : null}
       </div>
     </Worksheet>
@@ -176,6 +376,13 @@ const PERMISSION_LABEL: Record<NotifyPermission, string> = {
   unsupported: 'Недоступны на платформе (web)',
 };
 
+const PERMISSION_LABEL_EN: Record<NotifyPermission, string> = {
+  granted: 'Allowed',
+  denied: 'Blocked in system',
+  prompt: 'Will ask when scheduling',
+  unsupported: 'Unavailable on platform (web)',
+};
+
 function permissionTone(permission: NotifyPermission): 'ok' | 'warn' | 'danger' | 'neutral' {
   if (permission === 'granted') return 'ok';
   if (permission === 'denied') return 'danger';
@@ -186,13 +393,15 @@ function permissionTone(permission: NotifyPermission): 'ok' | 'warn' | 'danger' 
 function reminderDisplay(
   item: HealthReminderItem,
   today: string,
+  t: (ru: string, en: string) => string,
 ): { label: string; tone: 'danger' | 'warn' | 'signal' | 'neutral' } {
-  if (item.dueDate < today) return { label: 'Просрочено', tone: 'danger' };
-  if (item.dueDate === today) return { label: 'Сегодня', tone: 'warn' };
+  if (item.dueDate < today) return { label: t('Просрочено', 'Overdue'), tone: 'danger' };
+  if (item.dueDate === today) return { label: t('Сегодня', 'Today'), tone: 'warn' };
   return { label: fmtDate(item.dueDate), tone: item.tone };
 }
 
 export const HealthRemindersWorksheet: React.FC<HealthRemindersWorksheetProps> = ({ labs, phase, prevention, now }) => {
+  const { t } = useHealthT();
   const nowDate = useMemo(() => (now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date()), [now]);
   const tick = useStorageTick();
   const [prefs, setPrefs] = useState<HealthReminderPrefs>(() => loadHealthReminderPrefs());
@@ -260,7 +469,10 @@ export const HealthRemindersWorksheet: React.FC<HealthRemindersWorksheetProps> =
     if (!setHealthRemindersEnabled(next)) {
       setMessage({
         tone: 'danger',
-        text: 'Не удалось сохранить настройку напоминаний — проверьте память устройства или приватный режим',
+        text: t(
+          'Не удалось сохранить настройку напоминаний — проверьте память устройства или приватный режим',
+          'Could not save reminder setting — check device storage or private mode',
+        ),
       });
       return;
     }
@@ -272,20 +484,29 @@ export const HealthRemindersWorksheet: React.FC<HealthRemindersWorksheetProps> =
         .then((res) => {
           setMessage({
             tone: 'neutral',
-            text: res.cancelled > 0 ? `Напоминания выключены · снято: ${res.cancelled}` : 'Напоминания выключены',
+            text:
+              res.cancelled > 0
+                ? t(`Напоминания выключены · снято: ${res.cancelled}`, `Reminders off · cancelled: ${res.cancelled}`)
+                : t('Напоминания выключены', 'Reminders off'),
           });
         })
         .catch(() => {
           setMessage({
             tone: 'warn',
-            text: 'Напоминания выключены, но снять ранее поставленные уведомления не удалось',
+            text: t(
+              'Напоминания выключены, но снять ранее поставленные уведомления не удалось',
+              'Reminders off, but previously scheduled notifications could not be cancelled',
+            ),
           });
         })
         .finally(() => setBusy(false));
     } else {
       setMessage({
         tone: 'neutral',
-        text: 'Напоминания включены — нажмите «Запланировать», чтобы поставить уведомления.',
+        text: t(
+          'Напоминания включены — нажмите «Запланировать», чтобы поставить уведомления.',
+          'Reminders on — tap “Schedule” to set notifications.',
+        ),
       });
     }
   };
@@ -304,54 +525,77 @@ export const HealthRemindersWorksheet: React.FC<HealthRemindersWorksheetProps> =
       }
       setStatus(st);
       if (!prefs.enabled) {
-        setMessage({ tone: 'neutral', text: 'Напоминания выключены — поставленные ранее сняты' });
+        setMessage({
+          tone: 'neutral',
+          text: t(
+            'Напоминания выключены — поставленные ранее сняты',
+            'Reminders off — previously scheduled ones cancelled',
+          ),
+        });
       } else if (!st.masterEnabled) {
         setMessage({
           tone: 'warn',
-          text: `Мастер уведомлений выключен в профиле — напоминания не поставлены. Пунктов в плане: ${res.planned}`,
+          text: t(
+            `Мастер уведомлений выключен в профиле — напоминания не поставлены. Пунктов в плане: ${res.planned}`,
+            `Notification master is off in the profile — reminders not scheduled. Planned items: ${res.planned}`,
+          ),
         });
       } else if (res.scheduled > 0) {
         setMessage({
           tone: 'signal',
-          text: `Запланировано: ${res.scheduled}${res.shifted > 0 ? ` · сдвинуто из тихих часов: ${res.shifted}` : ''}`,
+          text: t(
+            `Запланировано: ${res.scheduled}${res.shifted > 0 ? ` · сдвинуто из тихих часов: ${res.shifted}` : ''}`,
+            `Scheduled: ${res.scheduled}${res.shifted > 0 ? ` · shifted out of quiet hours: ${res.shifted}` : ''}`,
+          ),
         });
       } else if (res.planned === 0) {
         setMessage({
           tone: 'neutral',
-          text: 'Нет будущих пунктов для планирования — просроченные даты не ставятся',
+          text: t(
+            'Нет будущих пунктов для планирования — просроченные даты не ставятся',
+            'No future items to schedule — overdue dates are not scheduled',
+          ),
         });
       } else {
         setMessage({
           tone: 'warn',
-          text: `Локальные уведомления не поставлены (web или нет разрешения). Пунктов в плане: ${res.planned}`,
+          text: t(
+            `Локальные уведомления не поставлены (web или нет разрешения). Пунктов в плане: ${res.planned}`,
+            `Local notifications not scheduled (web or no permission). Planned items: ${res.planned}`,
+          ),
         });
       }
     } catch {
-      setMessage({ tone: 'danger', text: 'Не удалось запланировать напоминания' });
+      setMessage({ tone: 'danger', text: t('Не удалось запланировать напоминания', 'Could not schedule reminders') });
     } finally {
       setBusy(false);
     }
   };
 
-  const quietLine = quiet.quietEnabled ? `${quiet.quietStart}–${quiet.quietEnd}` : 'выключены';
+  const quietLine = quiet.quietEnabled ? `${quiet.quietStart}–${quiet.quietEnd}` : t('выключены', 'off');
 
   return (
     <Worksheet
-      label="Напоминания"
-      desc="Локальные уведомления о просроченных/сегодняшних пунктах профилактики и пересдаче панели (за 3 дня и в срок); тихие часы из настроек напоминаний"
+      label={t('Напоминания', 'Reminders')}
+      desc={t(
+        'Локальные уведомления о просроченных/сегодняшних пунктах профилактики и пересдаче панели (за 3 дня и в срок); тихие часы из настроек напоминаний',
+        'Local notifications for overdue/today prevention items and panel retests (3 days before and on due date); quiet hours from reminder settings',
+      )}
     >
       <div className="health-reminders">
         <div className="health-reminders-status-row">
           <div className="health-reminders-perm">
-            <span className="health-reminders-k">Разрешение</span>
+            <span className="health-reminders-k">{t('Разрешение', 'Permission')}</span>
             {status ? (
-              <StatusTag tone={permissionTone(status.permission)}>{PERMISSION_LABEL[status.permission]}</StatusTag>
+              <StatusTag tone={permissionTone(status.permission)}>
+                {t(PERMISSION_LABEL[status.permission], PERMISSION_LABEL_EN[status.permission])}
+              </StatusTag>
             ) : (
-              <StatusTag tone="neutral">Проверяем…</StatusTag>
+              <StatusTag tone="neutral">{t('Проверяем…', 'Checking…')}</StatusTag>
             )}
           </div>
           <div className="health-reminders-perm">
-            <span className="health-reminders-k">Тихие часы</span>
+            <span className="health-reminders-k">{t('Тихие часы', 'Quiet hours')}</span>
             <span className="health-reminders-v">{quietLine}</span>
           </div>
           <button
@@ -362,32 +606,39 @@ export const HealthRemindersWorksheet: React.FC<HealthRemindersWorksheetProps> =
             onClick={onToggle}
           >
             <span className="health-reminders-toggle-track" aria-hidden="true" />
-            <span>{prefs.enabled ? 'Вкл' : 'Выкл'}</span>
+            <span>{prefs.enabled ? t('Вкл', 'On') : t('Выкл', 'Off')}</span>
           </button>
         </div>
 
         {status && !status.masterEnabled ? (
           <Note tone="warn">
-            Мастер уведомлений выключен в профиле (Настройки → Уведомления) — даже включённые напоминания не будут
-            поставлены.
+            {t(
+              'Мастер уведомлений выключен в профиле (Настройки → Уведомления) — даже включённые напоминания не будут поставлены.',
+              'Notification master is off in the profile (Settings → Notifications) — even enabled reminders will not be scheduled.',
+            )}
           </Note>
         ) : null}
 
         {items.length === 0 ? (
           <EmptyState
-            title="Напоминаний нет"
-            hint="Нет просроченных или сегодняшних пунктов профилактики и близкой пересдачи панели анализов."
+            title={t('Напоминаний нет', 'No reminders')}
+            hint={t(
+              'Нет просроченных или сегодняшних пунктов профилактики и близкой пересдачи панели анализов.',
+              'No overdue or today prevention items and no upcoming panel retest.',
+            )}
           />
         ) : (
-          <ul className="health-reminders-list" aria-label="Пункты напоминаний">
+          <ul className="health-reminders-list" aria-label={t('Пункты напоминаний', 'Reminder items')}>
             {items.map((it) => {
-              const disp = reminderDisplay(it, today);
+              const disp = reminderDisplay(it, today, t);
               return (
                 <li key={it.id} className="health-reminders-item" data-kind={it.kind}>
                   <div className="health-reminders-item-main">
                     <span className="health-reminders-item-title">{it.title}</span>
                     <span className="health-reminders-item-body">{it.body}</span>
-                    <span className="health-reminders-item-due">Срок: {fmtDate(it.dueDate)}</span>
+                    <span className="health-reminders-item-due">
+                      {t('Срок:', 'Due:')} {fmtDate(it.dueDate)}
+                    </span>
                   </div>
                   <StatusTag tone={disp.tone}>{disp.label}</StatusTag>
                 </li>
@@ -406,10 +657,10 @@ export const HealthRemindersWorksheet: React.FC<HealthRemindersWorksheetProps> =
               void onSchedule();
             }}
           >
-            Запланировать
+            {t('Запланировать', 'Schedule')}
           </button>
           <span className="health-reminders-count">
-            В плане: {plan.length} · пунктов: {items.length}
+            {t('В плане:', 'Planned:')} {plan.length} · {t('пунктов:', 'items:')} {items.length}
           </span>
         </div>
 
@@ -439,12 +690,20 @@ const WEIGHT_DELTA_MAX = 20;
 const HBA1C_MIN = 4.5;
 const HBA1C_MAX = 15;
 
-function deltaLabel(value: number, unit: string): string {
-  if (value === 0) return 'без изменений';
-  return `${value > 0 ? '+' : ''}${String(value).replace('.', ',')} ${unit}`;
+function deltaLabel(
+  value: number,
+  unitRu: string,
+  unitEn: string,
+  t: (ru: string, en: string) => string,
+  locale: 'ru' | 'en',
+): string {
+  if (value === 0) return t('без изменений', 'no change');
+  const num = locale === 'en' ? String(value) : String(value).replace('.', ',');
+  return `${value > 0 ? '+' : ''}${num} ${t(unitRu, unitEn)}`;
 }
 
 export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profile, labs, now }) => {
+  const { t, locale } = useHealthT();
   const profileData = useMemo<RiskWhatIfProfileLike | null>(() => {
     if (profile !== undefined) return profile;
     try {
@@ -519,6 +778,7 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
   ]);
 
   const hba1cValue = hba1cState ?? baseline.hba1cPct ?? 5.7;
+  const fmtOne = (v: number): string => (locale === 'en' ? v.toFixed(1) : v.toFixed(1).replace('.', ','));
   const hasAnyModel = result.models.some((m) => m.beforePct != null);
   const missingText =
     result.missing.length > 0
@@ -531,7 +791,7 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
   const columns: LedgerColumn<RiskWhatIfModelResult>[] = [
     {
       key: 'model',
-      label: 'Модель',
+      label: t('Модель', 'Model'),
       render: (row) => (
         <div className="health-whatif-model">
           <span className="health-whatif-model-name">{row.label}</span>
@@ -541,19 +801,19 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
     },
     {
       key: 'before',
-      label: 'До, %',
+      label: t('До, %', 'Before, %'),
       align: 'right',
       render: (row) => (row.beforePct != null ? fmtPct(row.beforePct) : '—'),
     },
     {
       key: 'after',
-      label: 'После, %',
+      label: t('После, %', 'After, %'),
       align: 'right',
       render: (row) => (row.afterPct != null ? fmtPct(row.afterPct) : '—'),
     },
     {
       key: 'delta',
-      label: 'Δ, п.п.',
+      label: t('Δ, п.п.', 'Δ, pp'),
       align: 'right',
       render: (row) => (
         <span
@@ -568,21 +828,27 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
 
   return (
     <Worksheet
-      label="Что если"
-      desc="Слайдеры меняют только входы моделей PREVENT/SCORE2 — предпросмотр по популяционным уравнениям, не прогноз"
+      label={t('Что если', 'What if')}
+      desc={t(
+        'Слайдеры меняют только входы моделей PREVENT/SCORE2 — предпросмотр по популяционным уравнениям, не прогноз',
+        'Sliders change only the inputs of PREVENT/SCORE2 models — a preview from population equations, not a forecast',
+      )}
     >
       <div className="health-whatif">
         {!hasAnyModel ? (
           <Note tone="neutral">
-            Недостаточно данных для расчёта: {missingText || 'нет обязательных входов моделей PREVENT/SCORE2'}.
+            {t('Недостаточно данных для расчёта:', 'Not enough data to calculate:')}{' '}
+            {missingText ||
+              t('нет обязательных входов моделей PREVENT/SCORE2', 'required PREVENT/SCORE2 inputs are missing')}
+            .
           </Note>
         ) : null}
 
-        <div className="health-whatif-controls" role="group" aria-label="Параметры что если">
+        <div className="health-whatif-controls" role="group" aria-label={t('Параметры что если', 'What-if parameters')}>
           <label className="health-whatif-control">
             <span className="health-whatif-control-head">
-              <span>ЛПНП</span>
-              <strong>{ldlEnabled ? `${deltaLabel(ldlDeltaPct, '%')}` : 'нет данных'}</strong>
+              <span>{t('ЛПНП', 'LDL')}</span>
+              <strong>{ldlEnabled ? deltaLabel(ldlDeltaPct, '%', '%', t, locale) : t('нет данных', 'no data')}</strong>
             </span>
             <input
               type="range"
@@ -592,16 +858,20 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
               step={5}
               value={ldlDeltaPct}
               disabled={!ldlEnabled}
-              aria-label="Изменение ЛПНП, %"
-              aria-valuetext={ldlEnabled ? deltaLabel(ldlDeltaPct, '%') : 'нет данных ЛПНП'}
+              aria-label={t('Изменение ЛПНП, %', 'LDL change, %')}
+              aria-valuetext={
+                ldlEnabled ? deltaLabel(ldlDeltaPct, '%', '%', t, locale) : t('нет данных ЛПНП', 'no LDL data')
+              }
               onChange={(e) => setLdlDeltaPct(Number(e.target.value))}
             />
           </label>
 
           <label className="health-whatif-control">
             <span className="health-whatif-control-head">
-              <span>САД</span>
-              <strong>{sbpEnabled ? deltaLabel(sbpDelta, 'мм рт. ст.') : 'нет данных'}</strong>
+              <span>{t('САД', 'SBP')}</span>
+              <strong>
+                {sbpEnabled ? deltaLabel(sbpDelta, 'мм рт. ст.', 'mmHg', t, locale) : t('нет данных', 'no data')}
+              </strong>
             </span>
             <input
               type="range"
@@ -611,8 +881,10 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
               step={1}
               value={sbpDelta}
               disabled={!sbpEnabled}
-              aria-label="Изменение САД, мм рт. ст."
-              aria-valuetext={sbpEnabled ? deltaLabel(sbpDelta, 'мм рт. ст.') : 'нет данных САД'}
+              aria-label={t('Изменение САД, мм рт. ст.', 'SBP change, mmHg')}
+              aria-valuetext={
+                sbpEnabled ? deltaLabel(sbpDelta, 'мм рт. ст.', 'mmHg', t, locale) : t('нет данных САД', 'no SBP data')
+              }
               onChange={(e) => setSbpDelta(Number(e.target.value))}
             />
           </label>
@@ -620,7 +892,7 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
           <label className="health-whatif-control">
             <span className="health-whatif-control-head">
               <span>HbA1c</span>
-              <strong>{hba1cEnabled ? `${hba1cValue.toFixed(1).replace('.', ',')} %` : 'нет данных'}</strong>
+              <strong>{hba1cEnabled ? `${fmtOne(hba1cValue)} %` : t('нет данных', 'no data')}</strong>
             </span>
             <input
               type="range"
@@ -630,16 +902,18 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
               step={0.1}
               value={hba1cValue}
               disabled={!hba1cEnabled}
-              aria-label="Целевой HbA1c, %"
-              aria-valuetext={hba1cEnabled ? `${hba1cValue.toFixed(1).replace('.', ',')} %` : 'нет данных HbA1c'}
+              aria-label={t('Целевой HbA1c, %', 'Target HbA1c, %')}
+              aria-valuetext={hba1cEnabled ? `${fmtOne(hba1cValue)} %` : t('нет данных HbA1c', 'no HbA1c data')}
               onChange={(e) => setHba1cState(Math.round(Number(e.target.value) * 10) / 10)}
             />
           </label>
 
           <label className="health-whatif-control">
             <span className="health-whatif-control-head">
-              <span>Вес</span>
-              <strong>{weightEnabled ? deltaLabel(weightDeltaKg, 'кг') : 'нет данных'}</strong>
+              <span>{t('Вес', 'Weight')}</span>
+              <strong>
+                {weightEnabled ? deltaLabel(weightDeltaKg, 'кг', 'kg', t, locale) : t('нет данных', 'no data')}
+              </strong>
             </span>
             <input
               type="range"
@@ -649,8 +923,12 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
               step={1}
               value={weightDeltaKg}
               disabled={!weightEnabled}
-              aria-label="Изменение веса, кг"
-              aria-valuetext={weightEnabled ? deltaLabel(weightDeltaKg, 'кг') : 'нет данных веса'}
+              aria-label={t('Изменение веса, кг', 'Weight change, kg')}
+              aria-valuetext={
+                weightEnabled
+                  ? deltaLabel(weightDeltaKg, 'кг', 'kg', t, locale)
+                  : t('нет данных веса', 'no weight data')
+              }
               onChange={(e) => setWeightDeltaKg(Number(e.target.value))}
             />
           </label>
@@ -664,21 +942,27 @@ export const RiskWhatIfWorksheet: React.FC<RiskWhatIfWorksheetProps> = ({ profil
             disabled={!quitEnabled}
             onClick={() => setQuitSmoking((v) => !v)}
           >
-            Бросить курить: {quitEnabled ? (quitSmoking ? 'да' : 'нет') : 'не отмечено в профиле'}
+            {t('Бросить курить:', 'Quit smoking:')}{' '}
+            {quitEnabled
+              ? quitSmoking
+                ? t('да', 'yes')
+                : t('нет', 'no')
+              : t('не отмечено в профиле', 'not set in profile')}
           </button>
         </div>
 
         <p className="health-whatif-hint">
-          ЛПНП меняет ОХС на ту же величину (остальные фракции неизменны); САД — абсолютный сдвиг; HbA1c — только если
-          он есть в анализах; вес меняет ИМТ пропорционально массе; отказ от курения — только если курение отмечено в
-          профиле.
+          {t(
+            'ЛПНП меняет ОХС на ту же величину (остальные фракции неизменны); САД — абсолютный сдвиг; HbA1c — только если он есть в анализах; вес меняет ИМТ пропорционально массе; отказ от курения — только если курение отмечено в профиле.',
+            'LDL changes total cholesterol by the same amount (other fractions unchanged); SBP is an absolute shift; HbA1c only if it is present in labs; weight changes BMI proportionally to mass; quitting smoking only if smoking is marked in the profile.',
+          )}
         </p>
 
         <LedgerTable<RiskWhatIfModelResult>
           columns={columns}
           rows={result.models}
           rowKey={(row) => row.id}
-          ariaLabel="Что если: риск ССЗ до и после"
+          ariaLabel={t('Что если: риск ССЗ до и после', 'What if: CVD risk before and after')}
         />
 
         <p className="health-whatif-disclaimer" role="note">

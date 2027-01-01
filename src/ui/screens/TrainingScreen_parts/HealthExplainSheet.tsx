@@ -10,6 +10,7 @@
  */
 import React, { useMemo } from 'react';
 import { InlineSheet, Note, StatusTag } from './StudioKit';
+import { useHealthT } from './health-studio-i18n';
 import {
   explainFinding,
   type ExplainCtx,
@@ -33,6 +34,14 @@ const FINDING_FLAG_LABEL: Record<ExplainFindingFlag, string> = {
   alert: 'отклонение',
 };
 
+const FINDING_FLAG_LABEL_EN: Record<ExplainFindingFlag, string> = {
+  low: 'below normal',
+  high: 'above normal',
+  critical_high: 'critically high',
+  watch: 'watch zone',
+  alert: 'deviation',
+};
+
 function findingFlagTone(flag: ExplainFindingFlag): 'warn' | 'danger' {
   return flag === 'critical_high' || flag === 'alert' ? 'danger' : 'warn';
 }
@@ -51,23 +60,26 @@ function findingValueText(finding: ExplainableFinding): string {
 }
 
 export const HealthExplainSheet: React.FC<HealthExplainSheetProps> = ({ finding, ctx, onClose, open = true }) => {
+  const { t } = useHealthT();
   const explanation = useMemo(() => explainFinding(finding, ctx), [finding, ctx]);
 
   return (
-    <InlineSheet open={open} onClose={onClose} title={finding.question} closeLabel="Закрыть">
+    <InlineSheet open={open} onClose={onClose} title={finding.question} closeLabel={t('Закрыть', 'Close')}>
       <div className="health-explain-sheet" data-finding-id={finding.id}>
         <div className="health-explain-sheet-meta">
           <span className="health-explain-sheet-label">{finding.label}</span>
           <span className="health-explain-sheet-value">{findingValueText(finding)}</span>
-          <StatusTag tone={findingFlagTone(finding.flag)}>{FINDING_FLAG_LABEL[finding.flag]}</StatusTag>
+          <StatusTag tone={findingFlagTone(finding.flag)}>
+            {t(FINDING_FLAG_LABEL[finding.flag], FINDING_FLAG_LABEL_EN[finding.flag])}
+          </StatusTag>
           {finding.date ? <span className="health-explain-sheet-date">{finding.date}</span> : null}
         </div>
 
         <p className="health-explain-sheet-summary">{explanation.summary}</p>
 
         {explanation.possibleReasons.length > 0 ? (
-          <section className="health-explain-sheet-section" aria-label="Возможные причины">
-            <strong className="health-explain-sheet-heading">Возможные причины</strong>
+          <section className="health-explain-sheet-section" aria-label={t('Возможные причины', 'Possible causes')}>
+            <strong className="health-explain-sheet-heading">{t('Возможные причины', 'Possible causes')}</strong>
             <ul className="health-explain-reasons">
               {explanation.possibleReasons.map((r, i) => (
                 <li key={`${r.source}-${i}`}>
@@ -80,8 +92,8 @@ export const HealthExplainSheet: React.FC<HealthExplainSheetProps> = ({ finding,
         ) : null}
 
         {explanation.relatedMarkers.length > 0 ? (
-          <section className="health-explain-sheet-section" aria-label="Связанные маркеры">
-            <strong className="health-explain-sheet-heading">Связанные маркеры</strong>
+          <section className="health-explain-sheet-section" aria-label={t('Связанные маркеры', 'Related markers')}>
+            <strong className="health-explain-sheet-heading">{t('Связанные маркеры', 'Related markers')}</strong>
             <ul className="health-explain-related">
               {explanation.relatedMarkers.map((m) => (
                 <li key={m.code} className="health-explain-related-row">
@@ -99,8 +111,8 @@ export const HealthExplainSheet: React.FC<HealthExplainSheetProps> = ({ finding,
         ) : null}
 
         {explanation.nextSteps.length > 0 ? (
-          <section className="health-explain-sheet-section" aria-label="Что дальше">
-            <strong className="health-explain-sheet-heading">Что дальше</strong>
+          <section className="health-explain-sheet-section" aria-label={t('Что дальше', 'Next steps')}>
+            <strong className="health-explain-sheet-heading">{t('Что дальше', 'Next steps')}</strong>
             <ul className="health-explain-steps">
               {explanation.nextSteps.map((s, i) => (
                 <li key={`${i}-${s}`}>{s}</li>
@@ -111,7 +123,7 @@ export const HealthExplainSheet: React.FC<HealthExplainSheetProps> = ({ finding,
 
         {explanation.sources.length > 0 ? (
           <p className="health-explain-sources">
-            <b>Источники правил:</b> {explanation.sources.join(' · ')}
+            <b>{t('Источники правил:', 'Rule sources:')}</b> {explanation.sources.join(' · ')}
           </p>
         ) : null}
 
@@ -119,7 +131,7 @@ export const HealthExplainSheet: React.FC<HealthExplainSheetProps> = ({ finding,
 
         <div className="health-explain-sheet-actions">
           <button type="button" className="tstudio-btn" data-kind="default" onClick={onClose}>
-            Понятно
+            {t('Понятно', 'Got it')}
           </button>
         </div>
       </div>

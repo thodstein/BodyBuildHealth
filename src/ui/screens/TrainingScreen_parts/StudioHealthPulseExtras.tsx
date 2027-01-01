@@ -13,6 +13,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { EmptyState, MetricFigure, MetricRow, Worksheet, StatusTag, type MetricItem } from './StudioKit';
+import { useHealthT } from './health-studio-i18n';
 import './StudioHealthPulseExtras.css';
 import {
   readWeeklyDigest,
@@ -66,6 +67,7 @@ export interface HealthDigestWorksheetProps {
 }
 
 export const HealthDigestWorksheet: React.FC<HealthDigestWorksheetProps> = ({ digest, labs, labAnalysis, now }) => {
+  const { t } = useHealthT();
   const tick = useStorageTick();
   const data = useMemo<WeeklyDigest>(() => {
     if (digest) return digest;
@@ -92,92 +94,107 @@ export const HealthDigestWorksheet: React.FC<HealthDigestWorksheetProps> = ({ di
 
   const scoreHint =
     data.scoreNow == null
-      ? 'нет данных индекса'
+      ? t('нет данных индекса', 'no score data')
       : data.scoreDelta == null
-        ? 'прошлого снимка нет'
+        ? t('прошлого снимка нет', 'no previous snapshot')
         : data.scoreDelta === 0
-          ? 'без изменений к прошлой неделе'
-          : `${data.scoreDelta > 0 ? '+' : ''}${data.scoreDelta} к прошлой неделе`;
+          ? t('без изменений к прошлой неделе', 'unchanged vs last week')
+          : t(
+              `${data.scoreDelta > 0 ? '+' : ''}${data.scoreDelta} к прошлой неделе`,
+              `${data.scoreDelta > 0 ? '+' : ''}${data.scoreDelta} vs last week`,
+            );
 
   const metrics: MetricItem[] = [
     {
-      label: 'Индекс',
+      label: t('Индекс', 'Score'),
       value: data.scoreNow != null ? data.scoreNow : '—',
       unit: data.scoreNow != null ? '/100' : undefined,
       hint: scoreHint,
       tone: scoreTone,
     },
     {
-      label: 'Изменения',
+      label: t('Изменения', 'Changes'),
       value: data.watchCount,
-      hint: data.watchHigh > 0 ? `высоких: ${data.watchHigh}` : 'без высоких',
+      hint:
+        data.watchHigh > 0 ? t(`высоких: ${data.watchHigh}`, `high: ${data.watchHigh}`) : t('без высоких', 'no high'),
       tone: data.watchHigh > 0 ? 'danger' : 'neutral',
     },
     {
-      label: 'Боль, 7 дн',
+      label: t('Боль, 7 дн', 'Pain, 7 d'),
       value: data.painAvg7 != null ? fmtNum1(data.painAvg7) : '—',
-      hint: data.painAvgPrev != null ? `до: ${fmtNum1(data.painAvgPrev)}` : 'прошлой недели нет',
+      hint:
+        data.painAvgPrev != null
+          ? t(`до: ${fmtNum1(data.painAvgPrev)}`, `prev: ${fmtNum1(data.painAvgPrev)}`)
+          : t('прошлой недели нет', 'no previous week'),
       tone: data.painAvg7 != null && data.painAvgPrev != null && data.painAvg7 > data.painAvgPrev ? 'warn' : 'neutral',
     },
     {
-      label: 'Симптомы',
+      label: t('Симптомы', 'Symptoms'),
       value: data.symptoms7,
-      hint: 'за 7 дней',
+      hint: t('за 7 дней', 'over 7 days'),
       tone: data.symptoms7 > 0 ? 'warn' : 'neutral',
     },
     {
-      label: 'Новые анализы',
+      label: t('Новые анализы', 'New labs'),
       value: data.labsNew,
-      hint: 'за 7 дней',
+      hint: t('за 7 дней', 'over 7 days'),
       tone: data.labsNew > 0 ? 'ok' : 'neutral',
     },
     {
-      label: 'Просрочено',
+      label: t('Просрочено', 'Overdue'),
       value: data.preventionOverdue,
-      hint: 'профилактика',
+      hint: t('профилактика', 'prevention'),
       tone: data.preventionOverdue > 0 ? 'danger' : 'ok',
     },
   ];
 
   return (
     <Worksheet
-      label="Дайджест недели"
-      desc="7 дней: индекс, изменения, боль и симптомы, новые анализы и просрочки профилактики — только по вашим данным"
+      label={t('Дайджест недели', 'Week digest')}
+      desc={t(
+        '7 дней: индекс, изменения, боль и симптомы, новые анализы и просрочки профилактики — только по вашим данным',
+        '7 days: score, changes, pain and symptoms, new labs and overdue prevention — from your data only',
+      )}
     >
       {data.empty ? (
         <EmptyState
-          title="Данных за неделю пока нет"
-          hint="Заполните дневник здоровья или внесите анализы — дайджест покажет индекс, изменения и следующие шаги."
+          title={t('Данных за неделю пока нет', 'No data for the week yet')}
+          hint={t(
+            'Заполните дневник здоровья или внесите анализы — дайджест покажет индекс, изменения и следующие шаги.',
+            'Fill in the health diary or add labs — the digest will show score, changes and next steps.',
+          )}
         />
       ) : (
         <div className="health-digest">
           <p className="health-digest-period">
-            Период: {fmtDate(data.weekFrom)} – {fmtDate(data.weekTo)}
+            {t('Период:', 'Period:')} {fmtDate(data.weekFrom)} – {fmtDate(data.weekTo)}
           </p>
-          <MetricRow items={metrics} ariaLabel="Метрики недели" />
+          <MetricRow items={metrics} ariaLabel={t('Метрики недели', 'Week metrics')} />
           <div className="health-digest-lists">
             <div className="health-digest-list-block">
-              <strong className="health-digest-list-title">Главное за неделю</strong>
+              <strong className="health-digest-list-title">{t('Главное за неделю', 'Week highlights')}</strong>
               {data.doneHighlights.length > 0 ? (
-                <ul className="health-digest-list" aria-label="Главное за неделю">
+                <ul className="health-digest-list" aria-label={t('Главное за неделю', 'Week highlights')}>
                   {data.doneHighlights.map((line, i) => (
                     <li key={`done-${i}`}>{line}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="health-digest-none">Завершённых событий за неделю нет</p>
+                <p className="health-digest-none">
+                  {t('Завершённых событий за неделю нет', 'No completed events this week')}
+                </p>
               )}
             </div>
             <div className="health-digest-list-block">
-              <strong className="health-digest-list-title">Что дальше</strong>
+              <strong className="health-digest-list-title">{t('Что дальше', 'Next steps')}</strong>
               {data.nextSteps.length > 0 ? (
-                <ul className="health-digest-list health-digest-list--next" aria-label="Что дальше">
+                <ul className="health-digest-list health-digest-list--next" aria-label={t('Что дальше', 'Next steps')}>
                   {data.nextSteps.map((line, i) => (
                     <li key={`next-${i}`}>{line}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="health-digest-none">Срочных шагов нет</p>
+                <p className="health-digest-none">{t('Срочных шагов нет', 'No urgent steps')}</p>
               )}
             </div>
           </div>
@@ -195,11 +212,12 @@ export interface HealthStreaksWorksheetProps {
   now?: Date;
 }
 
-function badgeValueText(b: HealthStreakBadge): string {
-  return b.earned ? 'Получен' : `${Math.min(b.value, b.target)} / ${b.target}`;
+function badgeValueText(b: HealthStreakBadge, t: (ru: string, en: string) => string): string {
+  return b.earned ? t('Получен', 'Earned') : `${Math.min(b.value, b.target)} / ${b.target}`;
 }
 
 export const HealthStreaksWorksheet: React.FC<HealthStreaksWorksheetProps> = ({ streaks, now }) => {
+  const { t } = useHealthT();
   const tick = useStorageTick();
   const data = useMemo<HealthStreaks>(() => {
     if (streaks) return streaks;
@@ -209,26 +227,38 @@ export const HealthStreaksWorksheet: React.FC<HealthStreaksWorksheetProps> = ({ 
 
   return (
     <Worksheet
-      label="Стрики и бейджи"
-      desc="Регулярность дневника и замеров — без очков и соревнований; серия не обрывается, пока сегодняшний день ещё не заполнен"
+      label={t('Стрики и бейджи', 'Streaks & badges')}
+      desc={t(
+        'Регулярность дневника и замеров — без очков и соревнований; серия не обрывается, пока сегодняшний день ещё не заполнен',
+        'Diary and measurement regularity — no points or competition; a streak does not break while today is not filled in yet',
+      )}
     >
       <div className="health-streaks">
-        <div className="health-streaks-metrics" role="group" aria-label="Серии регулярности">
+        <div
+          className="health-streaks-metrics"
+          role="group"
+          aria-label={t('Серии регулярности', 'Consistency streaks')}
+        >
           <MetricFigure
             value={data.currentDiaryStreak}
-            unit="дн."
-            label="текущая серия дневника"
+            unit={t('дн.', 'days')}
+            label={t('текущая серия дневника', 'current diary streak')}
             tone={data.currentDiaryStreak > 0 ? 'ok' : 'neutral'}
           />
-          <MetricFigure value={data.longestDiaryStreak} unit="дн." label="лучшая серия дневника" tone="neutral" />
+          <MetricFigure
+            value={data.longestDiaryStreak}
+            unit={t('дн.', 'days')}
+            label={t('лучшая серия дневника', 'best diary streak')}
+            tone="neutral"
+          />
           <MetricFigure
             value={data.currentMeasureStreak}
-            unit="дн."
-            label="серия замеров (вес/АД/анализы)"
+            unit={t('дн.', 'days')}
+            label={t('серия замеров (вес/АД/анализы)', 'measurement streak (weight/BP/labs)')}
             tone={data.currentMeasureStreak > 0 ? 'ok' : 'neutral'}
           />
         </div>
-        <ul className="health-streaks-grid" aria-label="Бейджи регулярности">
+        <ul className="health-streaks-grid" aria-label={t('Бейджи регулярности', 'Consistency badges')}>
           {data.badges.map((b) => {
             const pct = Math.round(Math.max(0, Math.min(1, b.progress)) * 100);
             const shown = Math.min(b.value, b.target);
@@ -241,17 +271,17 @@ export const HealthStreaksWorksheet: React.FC<HealthStreaksWorksheetProps> = ({ 
               >
                 <div className="health-streaks-badge-head">
                   <span className="health-streaks-badge-title">{b.title}</span>
-                  <StatusTag tone={b.earned ? 'ok' : 'neutral'}>{badgeValueText(b)}</StatusTag>
+                  <StatusTag tone={b.earned ? 'ok' : 'neutral'}>{badgeValueText(b, t)}</StatusTag>
                 </div>
                 <p className="health-streaks-badge-hint">{b.hint}</p>
                 <div
                   className="health-streaks-bar"
                   role="progressbar"
-                  aria-label={`${b.title}: прогресс`}
+                  aria-label={t(`${b.title}: прогресс`, `${b.title}: progress`)}
                   aria-valuemin={0}
                   aria-valuemax={b.target}
                   aria-valuenow={shown}
-                  aria-valuetext={`${shown} из ${b.target}`}
+                  aria-valuetext={t(`${shown} из ${b.target}`, `${shown} of ${b.target}`)}
                 >
                   <span
                     className="health-streaks-bar-fill"

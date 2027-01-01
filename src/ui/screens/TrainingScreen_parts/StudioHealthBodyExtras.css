@@ -319,3 +319,15 @@
     scroll-behavior: auto;
   }
 }
+
+/* B5: ссылка на триггерные точки в студии «Суставы» (не дублируем данные) */
+.health-body-trigger-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.health-body-trigger-link .tstudio-btn {
+  min-height: 44px;
+}

@@ -25,6 +25,7 @@ import {
 import { spaceOf } from '../../../engines/support-hub/spaces';
 import { readDiaryV2 } from '../NutritionScreen_parts/diary-storage-v2';
 import { EmptyState, LedgerTable, MetricFigure, Note, StatusTag } from './StudioKit';
+import { useHealthT } from './health-studio-i18n';
 
 type Tone = 'neutral' | 'ok' | 'warn' | 'danger' | 'signal';
 
@@ -35,6 +36,13 @@ export const DEFICIT_COVERAGE_STATUS_LABELS: Record<DeficitCoverageStatus, strin
   partial: 'частично',
   uncovered: 'не закрыт',
   no_data: 'нет данных',
+};
+
+const DEFICIT_COVERAGE_STATUS_LABELS_EN: Record<DeficitCoverageStatus, string> = {
+  covered: 'covered',
+  partial: 'partial',
+  uncovered: 'uncovered',
+  no_data: 'no data',
 };
 
 export interface DeficitCoverageRow {
@@ -291,6 +299,7 @@ function readMicroReportFromDiary(sex: 'male' | 'female', age?: number): Micronu
 }
 
 export const SuppCoverageMatrix: React.FC<SuppCoverageMatrixProps> = ({ items, labs, sex = 'male', age }) => {
+  const { t } = useHealthT();
   const safeSex: 'male' | 'female' = sex === 'female' ? 'female' : 'male';
   const microReport = useMemo(() => readMicroReportFromDiary(safeSex, age), [safeSex, age]);
   const rows = useMemo(
@@ -318,38 +327,42 @@ export const SuppCoverageMatrix: React.FC<SuppCoverageMatrixProps> = ({ items, l
   const columns = [
     {
       key: 'deficit',
-      label: 'Дефицит',
+      label: t('Дефицит', 'Deficit'),
       render: (row: DeficitCoverageRow) => (
         <div className="supp-cov-deficit">
           <span className="supp-cov-title">{row.title}</span>
           <span className="supp-cov-detail">{row.detail}</span>
           <span className="supp-cov-src">
-            {row.source === 'labs' ? 'анализы · tier-рекомендации' : 'дневник питания · микронутриенты'}
+            {row.source === 'labs'
+              ? t('анализы · tier-рекомендации', 'labs · tier recommendations')
+              : t('дневник питания · микронутриенты', 'nutrition diary · micronutrients')}
           </span>
         </div>
       ),
     },
     {
       key: 'targets',
-      label: 'Что предлагает движок',
+      label: t('Что предлагает движок', 'What the engine suggests'),
       render: (row: DeficitCoverageRow) => (
         <span className="supp-cov-targets">
-          {row.targetNames.length > 0 ? row.targetNames.join(', ') : 'нет данных'}
+          {row.targetNames.length > 0 ? row.targetNames.join(', ') : t('нет данных', 'no data')}
         </span>
       ),
     },
     {
       key: 'stack',
-      label: 'В моём стеке',
+      label: t('В моём стеке', 'In my stack'),
       render: (row: DeficitCoverageRow) => (
         <span className="supp-cov-stack">{row.coveredBy.length > 0 ? row.coveredBy.join(', ') : '—'}</span>
       ),
     },
     {
       key: 'status',
-      label: 'Статус',
+      label: t('Статус', 'Status'),
       render: (row: DeficitCoverageRow) => (
-        <StatusTag tone={statusTone(row.status)}>{DEFICIT_COVERAGE_STATUS_LABELS[row.status]}</StatusTag>
+        <StatusTag tone={statusTone(row.status)}>
+          {t(DEFICIT_COVERAGE_STATUS_LABELS[row.status], DEFICIT_COVERAGE_STATUS_LABELS_EN[row.status])}
+        </StatusTag>
       ),
     },
   ];
@@ -357,40 +370,59 @@ export const SuppCoverageMatrix: React.FC<SuppCoverageMatrixProps> = ({ items, l
   const hasStack = Array.isArray(items) && items.length > 0;
 
   return (
-    <div className="supp-cov" role="region" aria-label="Покрытие дефицитов стеком">
+    <div className="supp-cov" role="region" aria-label={t('Покрытие дефицитов стеком', 'Deficit coverage by stack')}>
       {rows.length === 0 ? (
         <EmptyState
-          title="Дефицитов пока нет"
-          hint="Матрица строится по низким маркерам анализов и дневнику питания с микронутриентами. Добавьте анализы или записи еды — дефициты появятся здесь."
+          title={t('Дефицитов пока нет', 'No deficits yet')}
+          hint={t(
+            'Матрица строится по низким маркерам анализов и дневнику питания с микронутриентами. Добавьте анализы или записи еды — дефициты появятся здесь.',
+            'The matrix is built from low lab markers and the micronutrient food diary. Add labs or food entries — deficits will appear here.',
+          )}
         />
       ) : (
         <>
           <div className="supp-cov-metrics">
             <MetricFigure
               value={counts.uncovered}
-              label="не закрыто"
+              label={t('не закрыто', 'uncovered')}
               tone={counts.uncovered > 0 ? 'danger' : 'neutral'}
             />
-            <MetricFigure value={counts.partial} label="частично" tone={counts.partial > 0 ? 'warn' : 'neutral'} />
-            <MetricFigure value={counts.covered} label="закрыто" tone={counts.covered > 0 ? 'ok' : 'neutral'} />
-            <MetricFigure value={counts.no_data} label="нет данных движка" />
+            <MetricFigure
+              value={counts.partial}
+              label={t('частично', 'partial')}
+              tone={counts.partial > 0 ? 'warn' : 'neutral'}
+            />
+            <MetricFigure
+              value={counts.covered}
+              label={t('закрыто', 'covered')}
+              tone={counts.covered > 0 ? 'ok' : 'neutral'}
+            />
+            <MetricFigure value={counts.no_data} label={t('нет данных движка', 'no engine data')} />
           </div>
           {!hasStack ? (
             <Note tone="warn">
-              Стек пуст — закрывать дефициты пока нечем. Добавьте позиции в «Мой стек» или из «Подбора БАД».
+              {t(
+                'Стек пуст — закрывать дефициты пока нечем. Добавьте позиции в «Мой стек» или из «Подбора БАД».',
+                'The stack is empty — nothing to cover deficits with yet. Add items to “My stack” or from “Supplement finder”.',
+              )}
             </Note>
           ) : null}
           <LedgerTable<DeficitCoverageRow>
             columns={columns}
             rows={rows}
             rowKey={(row) => row.id}
-            ariaLabel="Покрытие дефицитов: дефицит × что закрывает в стеке"
+            ariaLabel={t(
+              'Покрытие дефицитов: дефицит × что закрывает в стеке',
+              'Deficit coverage: deficit × what covers it in the stack',
+            )}
           />
         </>
       )}
       <Note tone="neutral" source="lab-tier-recommendations.ts · micronutrient-report.engine.ts">
-        Только ориентиры движков; не диагноз и не назначение. «Нет данных» у дефицита значит, что движок не предлагает
-        БАД для этого маркера, — это не значит, что дефицита нет.
+        {t(
+          'Только ориентиры движков; не диагноз и не назначение. «Нет данных» у дефицита значит, что движок не предлагает БАД для этого маркера, — это не значит, что дефицита нет.',
+          'Engine guidance only; not a diagnosis or prescription. “No data” for a deficit means the engine does not suggest a supplement for this marker — it does not mean there is no deficit.',
+        )}
       </Note>
     </div>
   );

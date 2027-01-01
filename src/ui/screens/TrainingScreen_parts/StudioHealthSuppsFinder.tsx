@@ -41,6 +41,7 @@ import {
 } from '../../../engines/studios/supp-interactions.engine';
 import { type NewStackItemInput, type StackTimingSlot } from '../../../engines/studios/supp-stack-view';
 import { ActionRow, EmptyState, Field, MetricFigure, Note, StatusTag } from './StudioKit';
+import { useHealthT } from './health-studio-i18n';
 
 export interface StudioHealthSuppsFinderProps {
   /** `false` — позиция уже в стеке или запись не удалась. */
@@ -99,56 +100,81 @@ const GOAL_LABELS: Record<GoalType, string> = {
   kidney: 'Почки',
 };
 
-const CONDITION_OPTIONS: Array<{ id: HealthCondition; label: string }> = [
-  { id: 'liver', label: 'Печень' },
-  { id: 'kidney', label: 'Почки' },
-  { id: 'heart', label: 'Сердце' },
-  { id: 'thyroid', label: 'Щитовидная железа' },
-  { id: 'stomach', label: 'Желудок' },
-  { id: 'pressure_high', label: 'Высокое давление' },
-  { id: 'pressure_low', label: 'Низкое давление' },
-  { id: 'diabetes', label: 'Диабет' },
-  { id: 'autoimmune', label: 'Аутоиммунное' },
+const GOAL_LABELS_EN: Record<GoalType, string> = {
+  sleep: 'Sleep',
+  energy: 'Energy',
+  concentration: 'Concentration',
+  muscle_gain: 'Muscle & mass',
+  fat_loss: 'Fat loss',
+  endurance: 'Endurance',
+  recovery: 'Recovery',
+  immunity: 'Immunity',
+  liver_health: 'Liver',
+  cardio_health: 'Heart & vessels',
+  joints: 'Joints',
+  skin: 'Skin',
+  hair: 'Hair',
+  hormones: 'Hormones',
+  stress: 'Stress',
+  longevity: 'Longevity',
+  detox: 'Detox',
+  libido: 'Libido',
+  mood: 'Mood',
+  brain: 'Brain',
+  digestion: 'Digestion',
+  kidney: 'Kidneys',
+};
+
+const CONDITION_OPTIONS: Array<{ id: HealthCondition; label: string; labelEn: string }> = [
+  { id: 'liver', label: 'Печень', labelEn: 'Liver' },
+  { id: 'kidney', label: 'Почки', labelEn: 'Kidneys' },
+  { id: 'heart', label: 'Сердце', labelEn: 'Heart' },
+  { id: 'thyroid', label: 'Щитовидная железа', labelEn: 'Thyroid' },
+  { id: 'stomach', label: 'Желудок', labelEn: 'Stomach' },
+  { id: 'pressure_high', label: 'Высокое давление', labelEn: 'High blood pressure' },
+  { id: 'pressure_low', label: 'Низкое давление', labelEn: 'Low blood pressure' },
+  { id: 'diabetes', label: 'Диабет', labelEn: 'Diabetes' },
+  { id: 'autoimmune', label: 'Аутоиммунное', labelEn: 'Autoimmune' },
 ];
 
-const AAS_OPTIONS: Array<{ id: AASStatus; label: string }> = [
-  { id: 'none', label: 'Не принимаю' },
-  { id: 'trt', label: 'ТРТ' },
-  { id: 'course', label: 'Курс' },
-  { id: 'pct', label: 'ПКТ' },
-  { id: 'bridge', label: 'Мост' },
-  { id: 'fertility', label: 'Фертильность' },
+const AAS_OPTIONS: Array<{ id: AASStatus; label: string; labelEn: string }> = [
+  { id: 'none', label: 'Не принимаю', labelEn: 'None' },
+  { id: 'trt', label: 'ТРТ', labelEn: 'TRT' },
+  { id: 'course', label: 'Курс', labelEn: 'Cycle' },
+  { id: 'pct', label: 'ПКТ', labelEn: 'PCT' },
+  { id: 'bridge', label: 'Мост', labelEn: 'Bridge' },
+  { id: 'fertility', label: 'Фертильность', labelEn: 'Fertility' },
 ];
 
-const BUDGET_OPTIONS: Array<{ id: BudgetLevel; label: string }> = [
-  { id: 'economy', label: 'Эконом' },
-  { id: 'medium', label: 'Средний' },
-  { id: 'premium', label: 'Премиум' },
+const BUDGET_OPTIONS: Array<{ id: BudgetLevel; label: string; labelEn: string }> = [
+  { id: 'economy', label: 'Эконом', labelEn: 'Budget' },
+  { id: 'medium', label: 'Средний', labelEn: 'Mid' },
+  { id: 'premium', label: 'Премиум', labelEn: 'Premium' },
 ];
 
-const EXPERIENCE_OPTIONS: Array<{ id: ExperienceLevel; label: string }> = [
-  { id: 'beginner', label: 'Новичок' },
-  { id: 'intermediate', label: 'Средний' },
-  { id: 'advanced', label: 'Опытный' },
+const EXPERIENCE_OPTIONS: Array<{ id: ExperienceLevel; label: string; labelEn: string }> = [
+  { id: 'beginner', label: 'Новичок', labelEn: 'Beginner' },
+  { id: 'intermediate', label: 'Средний', labelEn: 'Intermediate' },
+  { id: 'advanced', label: 'Опытный', labelEn: 'Advanced' },
 ];
 
-const OPTIMIZER_GOALS: Array<{ id: StackInput['goal']; label: string }> = [
-  { id: 'maintenance', label: 'Поддержание' },
-  { id: 'bulk', label: 'Набор' },
-  { id: 'cut', label: 'Сушка' },
-  { id: 'strength', label: 'Сила' },
+const OPTIMIZER_GOALS: Array<{ id: StackInput['goal']; label: string; labelEn: string }> = [
+  { id: 'maintenance', label: 'Поддержание', labelEn: 'Maintenance' },
+  { id: 'bulk', label: 'Набор', labelEn: 'Bulk' },
+  { id: 'cut', label: 'Сушка', labelEn: 'Cut' },
+  { id: 'strength', label: 'Сила', labelEn: 'Strength' },
 ];
 
-const OPTIMIZER_RISK_LABELS: Array<{ key: keyof StackInput['riskLevels']; label: string }> = [
-  { key: 'hepatic', label: 'печень' },
-  { key: 'renal', label: 'почки' },
-  { key: 'cardiac', label: 'сердце' },
-  { key: 'lipids', label: 'липиды' },
-  { key: 'bp', label: 'давление' },
-  { key: 'prostate', label: 'простата' },
-  { key: 'cns', label: 'ЦНС' },
-  { key: 'blood', label: 'кровь' },
-  { key: 'joints', label: 'суставы' },
+const OPTIMIZER_RISK_LABELS: Array<{ key: keyof StackInput['riskLevels']; label: string; labelEn: string }> = [
+  { key: 'hepatic', label: 'печень', labelEn: 'liver' },
+  { key: 'renal', label: 'почки', labelEn: 'kidneys' },
+  { key: 'cardiac', label: 'сердце', labelEn: 'heart' },
+  { key: 'lipids', label: 'липиды', labelEn: 'lipids' },
+  { key: 'bp', label: 'давление', labelEn: 'blood pressure' },
+  { key: 'prostate', label: 'простата', labelEn: 'prostate' },
+  { key: 'cns', label: 'ЦНС', labelEn: 'CNS' },
+  { key: 'blood', label: 'кровь', labelEn: 'blood' },
+  { key: 'joints', label: 'суставы', labelEn: 'joints' },
 ];
 
 const RISK_LEVEL_RU: Record<'low' | 'medium' | 'high', string> = {
@@ -157,10 +183,22 @@ const RISK_LEVEL_RU: Record<'low' | 'medium' | 'high', string> = {
   high: 'высокий',
 };
 
+const RISK_LEVEL_EN: Record<'low' | 'medium' | 'high', string> = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+};
+
 const PRIORITY_LABELS: Record<SupplementRec['priority'], string> = {
   essential: 'обязательные',
   recommended: 'рекомендуемые',
   optional: 'опциональные',
+};
+
+const PRIORITY_LABELS_EN: Record<SupplementRec['priority'], string> = {
+  essential: 'essential',
+  recommended: 'recommended',
+  optional: 'optional',
 };
 
 const CATEGORY_LABELS: Record<SupplementRec['category'], string> = {
@@ -177,6 +215,20 @@ const CATEGORY_LABELS: Record<SupplementRec['category'], string> = {
   sleep: 'Сон',
 };
 
+const CATEGORY_LABELS_EN: Record<SupplementRec['category'], string> = {
+  liver: 'Liver',
+  kidney: 'Kidneys',
+  heart: 'Heart',
+  blood: 'Blood',
+  lipids: 'Lipids',
+  bp: 'Blood pressure',
+  cns: 'CNS & sleep',
+  joints: 'Joints',
+  prostate: 'Prostate',
+  general: 'General',
+  sleep: 'Sleep',
+};
+
 const TIER_LABELS: Record<string, string> = {
   core: 'Ядро',
   standard: 'Стандарт',
@@ -185,10 +237,24 @@ const TIER_LABELS: Record<string, string> = {
   unknown: 'тир не указан',
 };
 
+const TIER_LABELS_EN: Record<string, string> = {
+  core: 'Core',
+  standard: 'Standard',
+  advanced: 'Advanced',
+  specialty: 'Specialty',
+  unknown: 'tier not set',
+};
+
 const PRICE_LABELS: Record<FinderMatch['priceEstimate'], string> = {
   low: 'эконом',
   medium: 'средний',
   high: 'премиум',
+};
+
+const PRICE_LABELS_EN: Record<FinderMatch['priceEstimate'], string> = {
+  low: 'budget',
+  medium: 'mid',
+  high: 'premium',
 };
 
 function timingFromText(text: string): StackTimingSlot[] {
@@ -320,6 +386,7 @@ function priorityTone(priority: SupplementRec['priority']): Tone {
 }
 
 export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = ({ onAddToStack }) => {
+  const { t } = useHealthT();
   const linked = useDataLink();
   const personal: Record<string, unknown> =
     (linked.profile?.settings as { personal?: Record<string, unknown> } | undefined)?.personal || {};
@@ -379,7 +446,11 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
     const found = findSupplements(query).filter(matchIsSupplement).slice(0, 12);
     setMatches(found);
     setExplanation(null);
-    setFinderMsg(found.length > 0 ? `Найдено позиций: ${found.length}` : 'По этим параметрам БАД не подобраны');
+    setFinderMsg(
+      found.length > 0
+        ? t(`Найдено позиций: ${found.length}`, `Items found: ${found.length}`)
+        : t('По этим параметрам БАД не подобраны', 'No supplements matched these parameters'),
+    );
   };
 
   const runBuildStack = () => {
@@ -397,7 +468,7 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
     const safeIds = new Set(safeSubstances.map((s) => s.id));
     const safeExplanation: StackExplanation = {
       ...result.explanation,
-      name: `Стек из ${safeSubstances.length} компонентов`,
+      name: t(`Стек из ${safeSubstances.length} компонентов`, `Stack of ${safeSubstances.length} components`),
       substances: safeSubstances,
       pairwiseSynergies: result.explanation.pairwiseSynergies.filter((p) => safeIds.has(p.a) && safeIds.has(p.b)),
       totalDoseCount: safeSubstances.filter((s) => s.dose).length,
@@ -406,15 +477,23 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
     setMatches(null);
     setFinderMsg(
       safeSubstances.length > 0
-        ? `Собрано позиций: ${safeSubstances.length}`
-        : 'Движок не собрал стек под эту цель — смените цель или ограничения',
+        ? t(`Собрано позиций: ${safeSubstances.length}`, `Items assembled: ${safeSubstances.length}`)
+        : t(
+            'Движок не собрал стек под эту цель — смените цель или ограничения',
+            'The engine could not build a stack for this goal — change the goal or constraints',
+          ),
     );
   };
 
   const runOptimize = () => {
     if (!linked.risk) {
       setOptResult(null);
-      setOptMsg('Нет данных расчёта риска — оптимизация по рискам недоступна');
+      setOptMsg(
+        t(
+          'Нет данных расчёта риска — оптимизация по рискам недоступна',
+          'No risk calculation data — risk-based optimization is unavailable',
+        ),
+      );
       return;
     }
     const compounds = Object.keys(linked.activeDrugs || {}).filter(Boolean);
@@ -444,7 +523,12 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
       withFood: withFoodFromText(timingText),
     });
     setFinderMsg(
-      ok ? `Добавлено в стек: ${match.name}` : `Не добавлено (уже в стеке или ошибка записи): ${match.name}`,
+      ok
+        ? t(`Добавлено в стек: ${match.name}`, `Added to stack: ${match.name}`)
+        : t(
+            `Не добавлено (уже в стеке или ошибка записи): ${match.name}`,
+            `Not added (already in stack or write error): ${match.name}`,
+          ),
     );
   };
 
@@ -459,7 +543,12 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
       withFood: withFoodFromText(cat?.dosage?.timing || ''),
     });
     setFinderMsg(
-      ok ? `Добавлено в стек: ${entry.name}` : `Не добавлено (уже в стеке или ошибка записи): ${entry.name}`,
+      ok
+        ? t(`Добавлено в стек: ${entry.name}`, `Added to stack: ${entry.name}`)
+        : t(
+            `Не добавлено (уже в стеке или ошибка записи): ${entry.name}`,
+            `Not added (already in stack or write error): ${entry.name}`,
+          ),
     );
     return ok;
   };
@@ -472,8 +561,11 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
     }
     setFinderMsg(
       added > 0
-        ? `Стек отправлен в «Мой стек»: ${added} из ${explanation.substances.length} поз.`
-        : 'Стек уже в «Моём стеке» или не сохранился',
+        ? t(
+            `Стек отправлен в «Мой стек»: ${added} из ${explanation.substances.length} поз.`,
+            `Stack sent to “My stack”: ${added} of ${explanation.substances.length} items.`,
+          )
+        : t('Стек уже в «Моём стеке» или не сохранился', 'The stack is already in “My stack” or was not saved'),
     );
   };
 
@@ -486,10 +578,19 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
       withFood: withFoodFromText(rec.timing),
       note: rec.reason ? rec.reason.slice(0, 160) : undefined,
     });
-    setFinderMsg(ok ? `Добавлено в стек: ${rec.name}` : `Не добавлено (уже в стеке или ошибка записи): ${rec.name}`);
+    setFinderMsg(
+      ok
+        ? t(`Добавлено в стек: ${rec.name}`, `Added to stack: ${rec.name}`)
+        : t(
+            `Не добавлено (уже в стеке или ошибка записи): ${rec.name}`,
+            `Not added (already in stack or write error): ${rec.name}`,
+          ),
+    );
   };
 
-  const riskSummary = OPTIMIZER_RISK_LABELS.map((d) => `${d.label}: ${RISK_LEVEL_RU[riskLevels[d.key]]}`).join(' · ');
+  const riskSummary = OPTIMIZER_RISK_LABELS.map(
+    (d) => `${t(d.label, d.labelEn)}: ${t(RISK_LEVEL_RU[riskLevels[d.key]], RISK_LEVEL_EN[riskLevels[d.key]])}`,
+  ).join(' · ');
 
   const coverageOrgans = explanation ? explanation.coverage.organs.map((o) => ORGAN_LABELS[o] || o) : [];
   const coverageMechs = explanation
@@ -500,9 +601,13 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
 
   return (
     <div className="health-supps-finder">
-      <div className="health-supps-finder-form" role="group" aria-label="Параметры подбора БАД">
-        <div className="health-supps-group" role="group" aria-label="Цель подбора">
-          <div className="tstudio-field-label">Цель</div>
+      <div
+        className="health-supps-finder-form"
+        role="group"
+        aria-label={t('Параметры подбора БАД', 'Supplement finder parameters')}
+      >
+        <div className="health-supps-group" role="group" aria-label={t('Цель подбора', 'Selection goal')}>
+          <div className="tstudio-field-label">{t('Цель', 'Goal')}</div>
           <div className="health-supps-chips">
             {FINDER_GOAL_ORDER.map((g) => (
               <button
@@ -510,17 +615,19 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
                 type="button"
                 className="health-supps-chip"
                 aria-pressed={goal === g}
-                aria-label={`Цель: ${GOAL_LABELS[g]}`}
+                aria-label={t(`Цель: ${GOAL_LABELS[g]}`, `Goal: ${GOAL_LABELS_EN[g]}`)}
                 onClick={() => setGoal(g)}
               >
-                {GOAL_LABELS[g]}
+                {t(GOAL_LABELS[g], GOAL_LABELS_EN[g])}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="health-supps-group" role="group" aria-label="Состояние здоровья">
-          <div className="tstudio-field-label">Состояние здоровья (учитывать противопоказания)</div>
+        <div className="health-supps-group" role="group" aria-label={t('Состояние здоровья', 'Health conditions')}>
+          <div className="tstudio-field-label">
+            {t('Состояние здоровья (учитывать противопоказания)', 'Health conditions (consider contraindications)')}
+          </div>
           <div className="health-supps-chips">
             {CONDITION_OPTIONS.map((c) => (
               <button
@@ -528,18 +635,18 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
                 type="button"
                 className="health-supps-chip"
                 aria-pressed={conditions.includes(c.id)}
-                aria-label={`Состояние: ${c.label}`}
+                aria-label={t(`Состояние: ${c.label}`, `Condition: ${c.labelEn}`)}
                 onClick={() => toggleCondition(c.id)}
               >
-                {c.label}
+                {t(c.label, c.labelEn)}
               </button>
             ))}
           </div>
         </div>
 
         <div className="health-supps-form-row">
-          <div className="health-supps-group" role="group" aria-label="Статус ААС">
-            <div className="tstudio-field-label">Статус ААС</div>
+          <div className="health-supps-group" role="group" aria-label={t('Статус ААС', 'AAS status')}>
+            <div className="tstudio-field-label">{t('Статус ААС', 'AAS status')}</div>
             <div className="health-supps-chips">
               {AAS_OPTIONS.map((o) => (
                 <button
@@ -547,17 +654,17 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
                   type="button"
                   className="health-supps-chip"
                   aria-pressed={aasStatus === o.id}
-                  aria-label={`Статус ААС: ${o.label}`}
+                  aria-label={t(`Статус ААС: ${o.label}`, `AAS status: ${o.labelEn}`)}
                   onClick={() => setAasStatus(o.id)}
                 >
-                  {o.label}
+                  {t(o.label, o.labelEn)}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="health-supps-group" role="group" aria-label="Бюджет">
-            <div className="tstudio-field-label">Бюджет</div>
+          <div className="health-supps-group" role="group" aria-label={t('Бюджет', 'Budget')}>
+            <div className="tstudio-field-label">{t('Бюджет', 'Budget')}</div>
             <div className="health-supps-chips">
               {BUDGET_OPTIONS.map((o) => (
                 <button
@@ -565,17 +672,17 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
                   type="button"
                   className="health-supps-chip"
                   aria-pressed={budget === o.id}
-                  aria-label={`Бюджет: ${o.label}`}
+                  aria-label={t(`Бюджет: ${o.label}`, `Budget: ${o.labelEn}`)}
                   onClick={() => setBudget(o.id)}
                 >
-                  {o.label}
+                  {t(o.label, o.labelEn)}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="health-supps-group" role="group" aria-label="Опыт">
-            <div className="tstudio-field-label">Опыт</div>
+          <div className="health-supps-group" role="group" aria-label={t('Опыт', 'Experience')}>
+            <div className="tstudio-field-label">{t('Опыт', 'Experience')}</div>
             <div className="health-supps-chips">
               {EXPERIENCE_OPTIONS.map((o) => (
                 <button
@@ -583,10 +690,10 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
                   type="button"
                   className="health-supps-chip"
                   aria-pressed={experience === o.id}
-                  aria-label={`Опыт: ${o.label}`}
+                  aria-label={t(`Опыт: ${o.label}`, `Experience: ${o.labelEn}`)}
                   onClick={() => setExperience(o.id)}
                 >
-                  {o.label}
+                  {t(o.label, o.labelEn)}
                 </button>
               ))}
             </div>
@@ -594,8 +701,14 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
         </div>
 
         <Field
-          label="Исключить из подбора (названия или id через запятую)"
-          hint="Например: железо, цинк — движок исключит эти позиции и подскажет замену"
+          label={t(
+            'Исключить из подбора (названия или id через запятую)',
+            'Exclude from selection (names or ids, comma-separated)',
+          )}
+          hint={t(
+            'Например: железо, цинк — движок исключит эти позиции и подскажет замену',
+            'For example: iron, zinc — the engine will exclude these items and suggest a replacement',
+          )}
           htmlFor="health-supps-avoid"
         >
           <input
@@ -610,13 +723,20 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
 
       <ActionRow>
         <button type="button" className="tstudio-btn" data-kind="primary" disabled={!goal} onClick={runFinder}>
-          Подобрать БАД
+          {t('Подобрать БАД', 'Find supplements')}
         </button>
         <button type="button" className="tstudio-btn" disabled={!goal} onClick={runBuildStack}>
-          Собрать стек под цель
+          {t('Собрать стек под цель', 'Build a stack for the goal')}
         </button>
       </ActionRow>
-      {!goal ? <p className="health-supps-finder-hint">Выберите цель — подбор и сбор стека станут доступны.</p> : null}
+      {!goal ? (
+        <p className="health-supps-finder-hint">
+          {t(
+            'Выберите цель — подбор и сбор стека станут доступны.',
+            'Choose a goal — selection and stack building will become available.',
+          )}
+        </p>
+      ) : null}
       {finderMsg ? (
         <p className="health-supps-finder-msg" role="status">
           {finderMsg}
@@ -624,57 +744,83 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
       ) : null}
 
       <Note tone="neutral" source="supplement-finder.engine.ts · spaceOf (support-hub/spaces)">
-        В подбор попадают только БАДы: рецептурные препараты, пептиды и ААС исключены из выдачи и не дозируются. Дозы,
-        формы и предупреждения показываются как есть из движка.
+        {t(
+          'В подбор попадают только БАДы: рецептурные препараты, пептиды и ААС исключены из выдачи и не дозируются. Дозы, формы и предупреждения показываются как есть из движка.',
+          'Only supplements are included: prescription drugs, peptides and AAS are excluded from results and are not dosed. Doses, forms and warnings are shown as-is from the engine.',
+        )}
       </Note>
 
       {matches !== null ? (
         matches.length === 0 ? (
           <EmptyState
-            title="Ничего не подобрано"
-            hint="Смягчите ограничения, уберите исключения или выберите другую цель."
+            title={t('Ничего не подобрано', 'Nothing matched')}
+            hint={t(
+              'Смягчите ограничения, уберите исключения или выберите другую цель.',
+              'Loosen the constraints, remove exclusions or choose another goal.',
+            )}
           />
         ) : (
-          <ul className="health-supps-finder-list" aria-label="Результаты подбора БАД">
+          <ul
+            className="health-supps-finder-list"
+            aria-label={t('Результаты подбора БАД', 'Supplement finder results')}
+          >
             {matches.map((m) => (
               <li key={m.id} className="health-supps-finder-card">
                 <div className="health-supps-finder-card-head">
                   <strong className="health-supps-finder-name">{m.name}</strong>
                   <span className="health-supps-finder-tags">
-                    <StatusTag tone={tierTone(m.tier)}>{TIER_LABELS[m.tier] || m.tier}</StatusTag>
-                    <StatusTag tone="neutral">{PRICE_LABELS[m.priceEstimate] || m.priceEstimate}</StatusTag>
+                    <StatusTag tone={tierTone(m.tier)}>
+                      {t(TIER_LABELS[m.tier] || m.tier, TIER_LABELS_EN[m.tier] || m.tier)}
+                    </StatusTag>
+                    <StatusTag tone="neutral">
+                      {t(
+                        PRICE_LABELS[m.priceEstimate] || m.priceEstimate,
+                        PRICE_LABELS_EN[m.priceEstimate] || m.priceEstimate,
+                      )}
+                    </StatusTag>
                   </span>
                 </div>
                 <p className="health-supps-finder-why">
-                  {m.clinicalEffect || m.mechanismOfAction || m.matchReasons.join('; ') || 'Описание не указано'}
+                  {m.clinicalEffect ||
+                    m.mechanismOfAction ||
+                    m.matchReasons.join('; ') ||
+                    t('Описание не указано', 'No description provided')}
                 </p>
                 {m.estimatedDose || m.bestForm ? (
                   <p className="health-supps-finder-dose">
-                    <strong>Доза и форма (движок):</strong> {m.estimatedDose || m.bestForm}
+                    <strong>{t('Доза и форма (движок):', 'Dose and form (engine):')}</strong>{' '}
+                    {m.estimatedDose || m.bestForm}
                   </p>
                 ) : null}
                 {m.matchReasons.length > 0 ? (
-                  <p className="health-supps-finder-reasons">Почему: {m.matchReasons.slice(0, 3).join('; ')}</p>
+                  <p className="health-supps-finder-reasons">
+                    {t('Почему:', 'Why:')} {m.matchReasons.slice(0, 3).join('; ')}
+                  </p>
                 ) : null}
                 {m.contraindicationWarnings.length > 0 ? (
-                  <ul className="health-supps-finder-warn" aria-label={`Предупреждения: ${m.name}`}>
+                  <ul
+                    className="health-supps-finder-warn"
+                    aria-label={t(`Предупреждения: ${m.name}`, `Warnings: ${m.name}`)}
+                  >
                     {m.contraindicationWarnings.map((w, i) => (
                       <li key={i}>{w}</li>
                     ))}
                   </ul>
                 ) : null}
                 {m.personalNotes.length > 0 ? (
-                  <p className="health-supps-finder-notes">Профиль: {m.personalNotes.join('; ')}</p>
+                  <p className="health-supps-finder-notes">
+                    {t('Профиль:', 'Profile:')} {m.personalNotes.join('; ')}
+                  </p>
                 ) : null}
                 <ActionRow>
                   <button
                     type="button"
                     className="tstudio-btn"
                     data-kind="primary"
-                    aria-label={`Добавить в мой стек: ${m.name}`}
+                    aria-label={t(`Добавить в мой стек: ${m.name}`, `Add to my stack: ${m.name}`)}
                     onClick={() => addMatch(m)}
                   >
-                    Добавить в мой стек
+                    {t('Добавить в мой стек', 'Add to my stack')}
                   </button>
                 </ActionRow>
               </li>
@@ -684,52 +830,64 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
       ) : null}
 
       {explanation ? (
-        <section className="health-supps-stack-result" aria-label="Собранный стек под цель">
+        <section
+          className="health-supps-stack-result"
+          aria-label={t('Собранный стек под цель', 'Stack built for the goal')}
+        >
           <div className="health-supps-stack-head">
             <strong>{explanation.name}</strong>
             <StatusTag tone="signal">buildStack + explainStack</StatusTag>
           </div>
           {explanation.substances.length === 0 ? (
             <EmptyState
-              title="Стек не собран"
-              hint="Движок не нашёл подходящих БАД под выбранную цель и ограничения."
+              title={t('Стек не собран', 'Stack not built')}
+              hint={t(
+                'Движок не нашёл подходящих БАД под выбранную цель и ограничения.',
+                'The engine found no suitable supplements for the selected goal and constraints.',
+              )}
             />
           ) : (
             <>
               <div className="health-supps-stack-metrics">
-                <MetricFigure value={explanation.totalDoseCount} label="позиций с дозой" />
-                <MetricFigure value={`${explanation.completeness}%`} label="полнота пар" />
-                <MetricFigure value={explanation.totalSynergyScore} label="балл синергий" />
+                <MetricFigure value={explanation.totalDoseCount} label={t('позиций с дозой', 'items with dose')} />
+                <MetricFigure value={`${explanation.completeness}%`} label={t('полнота пар', 'pair completeness')} />
+                <MetricFigure value={explanation.totalSynergyScore} label={t('балл синергий', 'synergy score')} />
               </div>
-              <ul className="health-supps-stack-list" aria-label="Состав собранного стека">
+              <ul className="health-supps-stack-list" aria-label={t('Состав собранного стека', 'Built stack contents')}>
                 {explanation.substances.map((s) => (
                   <li key={s.id} className="health-supps-stack-item">
                     <div className="health-supps-stack-item-head">
                       <strong>{s.name}</strong>
                       <StatusTag tone="neutral">{s.role}</StatusTag>
                     </div>
-                    <div className="health-supps-finder-dose">{s.dose || 'доза не указана движком'}</div>
+                    <div className="health-supps-finder-dose">
+                      {s.dose || t('доза не указана движком', 'dose not set by engine')}
+                    </div>
                     {s.mechanism ? <div className="health-supps-finder-reasons">{s.mechanism}</div> : null}
                     {s.synergiesWith.length > 0 ? (
                       <div className="health-supps-finder-notes">
-                        Синергии: {s.synergiesWith.map((x) => `${stackSubstanceName(x.with)} — ${x.effect}`).join('; ')}
+                        {t('Синергии:', 'Synergies:')}{' '}
+                        {s.synergiesWith.map((x) => `${stackSubstanceName(x.with)} — ${x.effect}`).join('; ')}
                       </div>
                     ) : null}
                     <ActionRow>
                       <button
                         type="button"
                         className="tstudio-btn"
-                        aria-label={`Добавить в мой стек: ${s.name}`}
+                        aria-label={t(`Добавить в мой стек: ${s.name}`, `Add to my stack: ${s.name}`)}
                         onClick={() => addStackEntry(s)}
                       >
-                        Добавить в мой стек
+                        {t('Добавить в мой стек', 'Add to my stack')}
                       </button>
                     </ActionRow>
                   </li>
                 ))}
               </ul>
               {explanation.warnings.length > 0 ? (
-                <ul className="health-supps-finder-warn" aria-label="Предупреждения собранного стека">
+                <ul
+                  className="health-supps-finder-warn"
+                  aria-label={t('Предупреждения собранного стека', 'Built stack warnings')}
+                >
                   {explanation.warnings.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
@@ -737,7 +895,7 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
               ) : null}
               {explanation.pairwiseSynergies.length > 0 ? (
                 <p className="health-supps-finder-reasons">
-                  Пары:{' '}
+                  {t('Пары:', 'Pairs:')}{' '}
                   {explanation.pairwiseSynergies
                     .map((p) => `${stackSubstanceName(p.a)} + ${stackSubstanceName(p.b)} — ${p.effect} (${p.severity})`)
                     .join('; ')}
@@ -745,16 +903,17 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
               ) : null}
               {explanation.timingNotes && explanation.timingNotes.length > 0 ? (
                 <p className="health-supps-finder-notes">
-                  Тайминг: {explanation.timingNotes.map((t) => t.note).join('; ')}
+                  {t('Тайминг:', 'Timing:')} {explanation.timingNotes.map((n) => n.note).join('; ')}
                 </p>
               ) : null}
               <p className="health-supps-finder-reasons">
-                Покрытие: органы — {coverageOrgans.length > 0 ? coverageOrgans.join(', ') : '—'}; механизмы —{' '}
+                {t('Покрытие:', 'Coverage:')} {t('органы —', 'organs —')}{' '}
+                {coverageOrgans.length > 0 ? coverageOrgans.join(', ') : '—'}; {t('механизмы —', 'mechanisms —')}{' '}
                 {coverageMechs.length > 0 ? coverageMechs.join(', ') : '—'}
               </p>
               <ActionRow>
                 <button type="button" className="tstudio-btn" data-kind="primary" onClick={addAllExplanation}>
-                  Добавить весь стек в мой стек
+                  {t('Добавить весь стек в мой стек', 'Add whole stack to my stack')}
                 </button>
               </ActionRow>
             </>
@@ -762,13 +921,16 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
         </section>
       ) : null}
 
-      <section className="health-supps-opt" aria-label="Оптимизация стека по рискам">
+      <section
+        className="health-supps-opt"
+        aria-label={t('Оптимизация стека по рискам', 'Stack optimization by risks')}
+      >
         <div className="health-supps-stack-head">
-          <strong>Оптимизация по рискам</strong>
+          <strong>{t('Оптимизация по рискам', 'Optimization by risks')}</strong>
           <StatusTag tone="signal">optimizeStack</StatusTag>
         </div>
-        <div className="health-supps-group" role="group" aria-label="Цель оптимизации">
-          <div className="tstudio-field-label">Цель оптимизации</div>
+        <div className="health-supps-group" role="group" aria-label={t('Цель оптимизации', 'Optimization goal')}>
+          <div className="tstudio-field-label">{t('Цель оптимизации', 'Optimization goal')}</div>
           <div className="health-supps-chips">
             {OPTIMIZER_GOALS.map((o) => (
               <button
@@ -776,20 +938,21 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
                 type="button"
                 className="health-supps-chip"
                 aria-pressed={optGoal === o.id}
-                aria-label={`Цель оптимизации: ${o.label}`}
+                aria-label={t(`Цель оптимизации: ${o.label}`, `Optimization goal: ${o.labelEn}`)}
                 onClick={() => setOptGoal(o.id)}
               >
-                {o.label}
+                {t(o.label, o.labelEn)}
               </button>
             ))}
           </div>
         </div>
         <p className="health-supps-risk-levels">
-          Риски из расчёта приложения: {riskSummary}. Порог интерпретации — 25/50 из шкалы риска.
+          {t('Риски из расчёта приложения:', 'Risks from the app calculation:')} {riskSummary}.{' '}
+          {t('Порог интерпретации — 25/50 из шкалы риска.', 'Interpretation threshold — 25/50 of the risk scale.')}
         </p>
         <ActionRow>
           <button type="button" className="tstudio-btn" disabled={!linked.risk} onClick={runOptimize}>
-            Оптимизировать по рискам
+            {t('Оптимизировать по рискам', 'Optimize by risks')}
           </button>
         </ActionRow>
         {optMsg ? (
@@ -803,12 +966,19 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
             <div className="health-supps-stack-metrics">
               <MetricFigure
                 value={optResult.essential.length}
-                label="обязательные"
+                label={t('обязательные', 'essential')}
                 tone={optResult.essential.length > 0 ? 'danger' : 'neutral'}
               />
-              <MetricFigure value={optResult.recommended.length} label="рекомендуемые" tone="warn" />
-              <MetricFigure value={optResult.optional.length} label="опциональные" />
-              <MetricFigure value={optResult.totalMonthlyCost} label="ориентир стоимости движка" />
+              <MetricFigure
+                value={optResult.recommended.length}
+                label={t('рекомендуемые', 'recommended')}
+                tone="warn"
+              />
+              <MetricFigure value={optResult.optional.length} label={t('опциональные', 'optional')} />
+              <MetricFigure
+                value={optResult.totalMonthlyCost}
+                label={t('ориентир стоимости движка', 'engine cost estimate')}
+              />
             </div>
             {(['essential', 'recommended', 'optional'] as const).map((level) => {
               const list = optResult[level];
@@ -816,15 +986,22 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
               return (
                 <div key={level} className="health-supps-opt-group">
                   <div className="health-supps-opt-group-title">
-                    <strong>{PRIORITY_LABELS[level]}</strong>
+                    <strong>{t(PRIORITY_LABELS[level], PRIORITY_LABELS_EN[level])}</strong>
                   </div>
                   <ul className="health-supps-opt-list">
                     {list.map((rec) => (
                       <li key={`${level}-${rec.id}`} className="health-supps-opt-item">
                         <div className="health-supps-stack-item-head">
                           <strong>{rec.name}</strong>
-                          <StatusTag tone={priorityTone(rec.priority)}>{PRIORITY_LABELS[rec.priority]}</StatusTag>
-                          <StatusTag tone="neutral">{CATEGORY_LABELS[rec.category] || rec.category}</StatusTag>
+                          <StatusTag tone={priorityTone(rec.priority)}>
+                            {t(PRIORITY_LABELS[rec.priority], PRIORITY_LABELS_EN[rec.priority])}
+                          </StatusTag>
+                          <StatusTag tone="neutral">
+                            {t(
+                              CATEGORY_LABELS[rec.category] || rec.category,
+                              CATEGORY_LABELS_EN[rec.category] || rec.category,
+                            )}
+                          </StatusTag>
                         </div>
                         <div className="health-supps-finder-dose">
                           {rec.dosage} · {rec.timing}
@@ -837,10 +1014,10 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
                           <button
                             type="button"
                             className="tstudio-btn"
-                            aria-label={`Добавить в мой стек: ${rec.name}`}
+                            aria-label={t(`Добавить в мой стек: ${rec.name}`, `Add to my stack: ${rec.name}`)}
                             onClick={() => addRec(rec)}
                           >
-                            Добавить в мой стек
+                            {t('Добавить в мой стек', 'Add to my stack')}
                           </button>
                         </ActionRow>
                       </li>
@@ -850,8 +1027,10 @@ export const StudioHealthSuppsFinder: React.FC<StudioHealthSuppsFinderProps> = (
               );
             })}
             <Note tone="neutral" source="supplement-optimizer.engine.ts · optimizeStack">
-              Ориентир по рискам из данных приложения; не назначение. Дозы и формулировки — из движка, обсудите с
-              врачом.
+              {t(
+                'Ориентир по рискам из данных приложения; не назначение. Дозы и формулировки — из движка, обсудите с врачом.',
+                'Risk estimate from app data; not a prescription. Doses and wording come from the engine — discuss with a doctor.',
+              )}
             </Note>
           </div>
         ) : null}

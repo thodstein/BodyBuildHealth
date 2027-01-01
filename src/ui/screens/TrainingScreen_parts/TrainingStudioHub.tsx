@@ -330,6 +330,11 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
     [studioId, onSectionChange],
   );
 
+  const sectionDesc = useCallback(
+    (s: StudioSectionDef): string => (locale === 'en' && s.descEn ? s.descEn : s.desc),
+    [locale],
+  );
+
   const navItems: Array<{ id: StudioSectionOrOverview; label: string; desc: string }> = useMemo(() => {
     const base = hasOverview
       ? [
@@ -345,10 +350,10 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
       ...sections.map((s) => ({
         id: s.id as StudioSectionOrOverview,
         label: pick(locale, s.label, s.labelEn || s.label),
-        desc: s.desc,
+        desc: sectionDesc(s),
       })),
     ];
-  }, [hasOverview, sections, locale]);
+  }, [hasOverview, sections, locale, sectionDesc]);
 
   const handleKeyNav = (e: React.KeyboardEvent, idx: number) => {
     if (!navItems.length) return;
@@ -463,7 +468,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
       case 'labs':
         return <StudioHealthLabsSection />;
       case 'body':
-        return <StudioHealthBodySection />;
+        return <StudioHealthBodySection onOpenStudio={(tab) => openExternal(tab)} />;
       case 'supps':
         return <StudioHealthSuppsSection onNavigate={onNavigate} />;
       case 'prevention':
@@ -529,7 +534,9 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
           'Пять разделов студии: от пульта готовности до периодизации и тейпера.',
           'Five studio sections: from the readiness console to periodization and taper.',
         )
-      : activeMeta?.desc || '';
+      : activeMeta
+        ? sectionDesc(activeMeta)
+        : '';
 
   return (
     <div className="tstudio" data-studio={studioId} data-studio-id={studio.id}>
@@ -690,7 +697,7 @@ export const TrainingStudioHub: React.FC<TrainingStudioHubProps> = ({
                                     {pick(locale, sec.label, sec.labelEn || sec.label)}
                                   </span>
                                   <span className="tstudio-seq-q" style={{ display: 'block' }}>
-                                    {sec.desc}
+                                    {sectionDesc(sec)}
                                   </span>
                                   <span className="tstudio-seq-go" style={{ display: 'inline-block' }}>
                                     Открыть

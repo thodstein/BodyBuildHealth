@@ -49,6 +49,7 @@ import {
 } from '../../../engines/cardio-import.engine';
 import { importCardioEntriesChecked, loadCardioLog } from '../../../engines/lms/cardio-diary.engine';
 import { ActionRow, EmptyState, Note, StageTitle, StatusTag, Worksheet } from './StudioKit';
+import { useHealthT } from './health-studio-i18n';
 import { StudioHealthCorrelationsCard } from './StudioHealthCorrelationsCard';
 import './StudioHealthDevices.css';
 
@@ -69,22 +70,43 @@ const CARD_STATUS_LABEL: Record<DeviceCardStatus, string> = {
   watch: 'отклонение от базы',
   nodata: 'нет данных',
 };
+const CARD_STATUS_LABEL_EN: Record<DeviceCardStatus, string> = {
+  ok: 'received',
+  watch: 'baseline deviation',
+  nodata: 'no data',
+};
 const BASELINE_TONE: Record<BaselineStatus, TagTone> = { ok: 'ok', watch: 'warn', nodata: 'neutral' };
 const BASELINE_LABEL: Record<BaselineStatus, string> = {
   ok: 'данные есть',
   watch: 'отклонение',
   nodata: 'нет данных',
 };
+const BASELINE_LABEL_EN: Record<BaselineStatus, string> = {
+  ok: 'data present',
+  watch: 'deviation',
+  nodata: 'no data',
+};
 const PLATFORM_LABEL: Record<DeviceBridgeInfo['platform'], string> = {
   android: 'Android',
   ios: 'iOS',
   web: 'Веб / Telegram',
+};
+const PLATFORM_LABEL_EN: Record<DeviceBridgeInfo['platform'], string> = {
+  android: 'Android',
+  ios: 'iOS',
+  web: 'Web / Telegram',
 };
 const PLATFORM_HINT: Record<DeviceBridgeInfo['platform'], string> = {
   android:
     'Android: Health Connect (или @capgo/capacitor-health). Huawei Health передаёт HRV, пульс покоя, сон и шаги в Health Connect, если разрешить обмен.',
   ios: 'iOS: Apple Health (HealthKit). Разрешите чтение HRV, пульса покоя, сна и шагов в системных настройках здоровья.',
   web: 'Веб/Telegram: нативная синхронизация недоступна — используйте импорт файлов (Apple export.zip/XML, Garmin FIT/TCX, Huawei/Samsung CSV, GPX, JSON) или ручные дневники.',
+};
+const PLATFORM_HINT_EN: Record<DeviceBridgeInfo['platform'], string> = {
+  android:
+    'Android: Health Connect (or @capgo/capacitor-health). Huawei Health passes HRV, resting HR, sleep and steps to Health Connect if sharing is allowed.',
+  ios: 'iOS: Apple Health (HealthKit). Allow reading HRV, resting HR, sleep and steps in system health settings.',
+  web: 'Web/Telegram: native sync is unavailable — use file import (Apple export.zip/XML, Garmin FIT/TCX, Huawei/Samsung CSV, GPX, JSON) or manual diaries.',
 };
 
 interface ImportPreviewState {
@@ -104,7 +126,7 @@ interface SyncResultState {
   message: string;
 }
 
-function readBridgeAvailability(): HealthBridgeAvailability {
+function readBridgeAvailability(t: (ru: string, en: string) => string): HealthBridgeAvailability {
   try {
     return getHealthBridgeAvailability();
   } catch {
@@ -113,7 +135,10 @@ function readBridgeAvailability(): HealthBridgeAvailability {
       available: false,
       platform: 'web',
       pluginName: null,
-      reason: 'Не удалось определить доступность Health-моста — используйте импорт файлов.',
+      reason: t(
+        'Не удалось определить доступность Health-моста — используйте импорт файлов.',
+        'Could not determine Health bridge availability — use file import.',
+      ),
     };
   }
 }
@@ -151,24 +176,22 @@ function formatPct(v: number | null | undefined): string {
   return `${v > 0 ? '+' : ''}${v}%`;
 }
 
-function readFileAsText(file: File): Promise<string> {
+function readFileAsText(file: File, readError: string): Promise<string> {
   if (typeof file.text === 'function') return file.text();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () =>
-      reject(reader.error instanceof Error ? reader.error : new Error('Не удалось прочитать файл'));
+    reader.onerror = () => reject(reader.error instanceof Error ? reader.error : new Error(readError));
     reader.readAsText(file);
   });
 }
 
-function readFileAsBuffer(file: File): Promise<ArrayBuffer> {
+function readFileAsBuffer(file: File, readError: string): Promise<ArrayBuffer> {
   if (typeof file.arrayBuffer === 'function') return file.arrayBuffer();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () =>
-      reject(reader.error instanceof Error ? reader.error : new Error('Не удалось прочитать файл'));
+    reader.onerror = () => reject(reader.error instanceof Error ? reader.error : new Error(readError));
     reader.readAsArrayBuffer(file);
   });
 }
@@ -179,6 +202,7 @@ function isSeriesCard(card: DeviceCard): card is DeviceCard & { id: DeviceSeries
 
 /** Мини-спарклайн: чистый inline-SVG `<polyline>`, без библиотек. */
 const Sparkline: React.FC<{ points: DeviceSeriesPoint[]; label: string }> = ({ points, label }) => {
+  const { t } = useHealthT();
   const width = 132;
   const height = 34;
   const pad = 3;
@@ -200,97 +224,130 @@ const Sparkline: React.FC<{ points: DeviceSeriesPoint[]; label: string }> = ({ p
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
       role="img"
-      aria-label={`${label}, ${points.length} дней: ${summary}`}
+      aria-label={t(`${label}, ${points.length} дней: ${summary}`, `${label}, ${points.length} days: ${summary}`)}
     >
       <polyline points={coords} vectorEffect="non-scaling-stroke" />
     </svg>
   );
 };
 
-const HrvBaselineCard: React.FC<{ view: HrvBaselineView }> = ({ view }) => (
-  <article className="health-devices-baseline" data-baseline="hrv">
-    <div className="health-devices-baseline-head">
-      <strong className="health-devices-baseline-title" role="heading" aria-level={3}>
-        HRV: личная база
-      </strong>
-      <StatusTag tone={BASELINE_TONE[view.status]}>{BASELINE_LABEL[view.status]}</StatusTag>
-    </div>
-    <dl className="health-devices-figures">
-      <div>
-        <dt>Личная база</dt>
-        <dd>{view.baseline != null ? `${formatNumber(view.baseline)} мс` : '—'}</dd>
+const HrvBaselineCard: React.FC<{ view: HrvBaselineView }> = ({ view }) => {
+  const { t } = useHealthT();
+  return (
+    <article className="health-devices-baseline" data-baseline="hrv">
+      <div className="health-devices-baseline-head">
+        <strong className="health-devices-baseline-title" role="heading" aria-level={3}>
+          {t('HRV: личная база', 'HRV: personal baseline')}
+        </strong>
+        <StatusTag tone={BASELINE_TONE[view.status]}>
+          {t(BASELINE_LABEL[view.status], BASELINE_LABEL_EN[view.status])}
+        </StatusTag>
       </div>
-      <div>
-        <dt>Последний HRV</dt>
-        <dd>{view.last != null ? `${formatNumber(view.last)} мс` : '—'}</dd>
-      </div>
-      <div>
-        <dt>Отклонение</dt>
-        <dd>{formatPct(view.deltaPct)}</dd>
-      </div>
-      <div>
-        <dt>Замеров</dt>
-        <dd>{view.n}</dd>
-      </div>
-    </dl>
-    <p className="health-devices-baseline-note">{view.note}</p>
-    {view.lastDate ? <p className="health-devices-hint">Последний замер: {formatIsoDate(view.lastDate)}</p> : null}
-  </article>
-);
+      <dl className="health-devices-figures">
+        <div>
+          <dt>{t('Личная база', 'Personal baseline')}</dt>
+          <dd>
+            {view.baseline != null ? t(`${formatNumber(view.baseline)} мс`, `${formatNumber(view.baseline)} ms`) : '—'}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('Последний HRV', 'Last HRV')}</dt>
+          <dd>{view.last != null ? t(`${formatNumber(view.last)} мс`, `${formatNumber(view.last)} ms`) : '—'}</dd>
+        </div>
+        <div>
+          <dt>{t('Отклонение', 'Deviation')}</dt>
+          <dd>{formatPct(view.deltaPct)}</dd>
+        </div>
+        <div>
+          <dt>{t('Замеров', 'Readings')}</dt>
+          <dd>{view.n}</dd>
+        </div>
+      </dl>
+      <p className="health-devices-baseline-note">{view.note}</p>
+      {view.lastDate ? (
+        <p className="health-devices-hint">
+          {t('Последний замер:', 'Last reading:')} {formatIsoDate(view.lastDate)}
+        </p>
+      ) : null}
+    </article>
+  );
+};
 
-const SleepBaselineCard: React.FC<{ view: SleepBaselineView }> = ({ view }) => (
-  <article className="health-devices-baseline" data-baseline="sleep">
-    <div className="health-devices-baseline-head">
-      <strong className="health-devices-baseline-title" role="heading" aria-level={3}>
-        Сон: база и долг
-      </strong>
-      <StatusTag tone={BASELINE_TONE[view.status]}>{BASELINE_LABEL[view.status]}</StatusTag>
-    </div>
-    <dl className="health-devices-figures">
-      <div>
-        <dt>Средний сон (7 дней)</dt>
-        <dd>{view.avgHours != null ? `${formatNumber(view.avgHours)} ч` : '—'}</dd>
+const SleepBaselineCard: React.FC<{ view: SleepBaselineView }> = ({ view }) => {
+  const { t } = useHealthT();
+  const reg = view.regularity;
+  const regularityText = reg
+    ? t(
+        `σ отбоя ${formatNumber(reg.bedtimeStdMin)} мин · σ подъёма ${formatNumber(reg.wakeStdMin)} мин${
+          reg.jetlagMin != null ? ` · джетлаг ${formatNumber(reg.jetlagMin)} мин` : ''
+        }`,
+        `σ bedtime ${formatNumber(reg.bedtimeStdMin)} min · σ wake ${formatNumber(reg.wakeStdMin)} min${
+          reg.jetlagMin != null ? ` · jetlag ${formatNumber(reg.jetlagMin)} min` : ''
+        }`,
+      )
+    : '—';
+  return (
+    <article className="health-devices-baseline" data-baseline="sleep">
+      <div className="health-devices-baseline-head">
+        <strong className="health-devices-baseline-title" role="heading" aria-level={3}>
+          {t('Сон: база и долг', 'Sleep: baseline and debt')}
+        </strong>
+        <StatusTag tone={BASELINE_TONE[view.status]}>
+          {t(BASELINE_LABEL[view.status], BASELINE_LABEL_EN[view.status])}
+        </StatusTag>
       </div>
-      <div>
-        <dt>Эффективность (≤30 записей)</dt>
-        <dd>{view.avgEfficiency != null ? `${formatNumber(view.avgEfficiency)} %` : '—'}</dd>
-      </div>
-      <div>
-        <dt>Долг сна (7 дней)</dt>
-        <dd>{view.debt != null ? `${formatNumber(view.debt)} ч` : '—'}</dd>
-      </div>
-      <div>
-        <dt>{view.targetIsReference ? 'Ориентир сна' : 'Цель сна'}</dt>
-        <dd>
-          {formatNumber(view.targetHours)} ч{view.targetIsReference ? ' (ориентир)' : ''}
-        </dd>
-      </div>
-      <div>
-        <dt>Записей сна</dt>
-        <dd>{view.n}</dd>
-      </div>
-      <div>
-        <dt>Регулярность (14 дней)</dt>
-        <dd>
-          {view.regularity
-            ? `σ отбоя ${formatNumber(view.regularity.bedtimeStdMin)} мин · σ подъёма ${formatNumber(view.regularity.wakeStdMin)} мин${
-                view.regularity.jetlagMin != null ? ` · джетлаг ${formatNumber(view.regularity.jetlagMin)} мин` : ''
-              }`
-            : '—'}
-        </dd>
-      </div>
-    </dl>
-    <p className="health-devices-baseline-note">{view.note}</p>
-    {view.lastDate ? (
-      <p className="health-devices-hint">
-        Последняя ночь в дневнике: {formatIsoDate(view.lastDate)}
-        {view.lastNightHours != null ? ` · ${formatNumber(view.lastNightHours)} ч` : ''}
-      </p>
-    ) : null}
-  </article>
-);
+      <dl className="health-devices-figures">
+        <div>
+          <dt>{t('Средний сон (7 дней)', 'Average sleep (7 days)')}</dt>
+          <dd>
+            {view.avgHours != null ? t(`${formatNumber(view.avgHours)} ч`, `${formatNumber(view.avgHours)} h`) : '—'}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('Эффективность (≤30 записей)', 'Efficiency (≤30 entries)')}</dt>
+          <dd>{view.avgEfficiency != null ? `${formatNumber(view.avgEfficiency)} %` : '—'}</dd>
+        </div>
+        <div>
+          <dt>{t('Долг сна (7 дней)', 'Sleep debt (7 days)')}</dt>
+          <dd>{view.debt != null ? t(`${formatNumber(view.debt)} ч`, `${formatNumber(view.debt)} h`) : '—'}</dd>
+        </div>
+        <div>
+          <dt>{view.targetIsReference ? t('Ориентир сна', 'Sleep reference') : t('Цель сна', 'Sleep goal')}</dt>
+          <dd>
+            {t(
+              `${formatNumber(view.targetHours)} ч${view.targetIsReference ? ' (ориентир)' : ''}`,
+              `${formatNumber(view.targetHours)} h${view.targetIsReference ? ' (reference)' : ''}`,
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('Записей сна', 'Sleep entries')}</dt>
+          <dd>{view.n}</dd>
+        </div>
+        <div>
+          <dt>{t('Регулярность (14 дней)', 'Regularity (14 days)')}</dt>
+          <dd>{regularityText}</dd>
+        </div>
+      </dl>
+      <p className="health-devices-baseline-note">{view.note}</p>
+      {view.lastDate ? (
+        <p className="health-devices-hint">
+          {t(
+            `Последняя ночь в дневнике: ${formatIsoDate(view.lastDate)}${
+              view.lastNightHours != null ? ` · ${formatNumber(view.lastNightHours)} ч` : ''
+            }`,
+            `Last night in diary: ${formatIsoDate(view.lastDate)}${
+              view.lastNightHours != null ? ` · ${formatNumber(view.lastNightHours)} h` : ''
+            }`,
+          )}
+        </p>
+      ) : null}
+    </article>
+  );
+};
 
 export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProps> = ({ onOpenSection }) => {
+  const { t } = useHealthT();
   const [tick, setTick] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<SyncResultState | null>(null);
@@ -317,7 +374,7 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
   }, []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const bridge = useMemo(() => readBridgeAvailability(), [tick]);
+  const bridge = useMemo(() => readBridgeAvailability(t), [tick, t]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const snapshot = useMemo(() => collectDeviceSnapshot(), [tick]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -342,13 +399,14 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
         typeof res?.message === 'string' && res.message.trim()
           ? res.message
           : res?.ok
-            ? 'Синхронизация завершена.'
-            : 'Синхронизация недоступна на этой платформе.';
+            ? t('Синхронизация завершена.', 'Sync complete.')
+            : t('Синхронизация недоступна на этой платформе.', 'Sync is unavailable on this platform.');
       result = { ok: Boolean(res?.ok), message };
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       result = {
         ok: false,
-        message: `Ошибка синхронизации: ${err instanceof Error ? err.message : String(err)}`,
+        message: t(`Ошибка синхронизации: ${msg}`, `Sync error: ${msg}`),
       };
     }
     if (mountedRef.current) {
@@ -356,7 +414,7 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
       setSyncing(false);
       setTick((t) => t + 1);
     }
-  }, [syncing]);
+  }, [syncing, t]);
 
   const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files && e.target.files[0] ? e.target.files[0] : null;
@@ -369,51 +427,63 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
     setImportPreview(null);
     setImportStatus(null);
     if (file.size === 0) {
-      setImportStatus({ tone: 'error', text: 'Файл пуст — выберите файл тренировок.' });
+      setImportStatus({
+        tone: 'error',
+        text: t('Файл пуст — выберите файл тренировок.', 'The file is empty — choose a workout file.'),
+      });
       return;
     }
     const lower = file.name.toLowerCase();
     const isBinaryLike = lower.endsWith('.zip') || lower.endsWith('.fit');
     const limit = isBinaryLike ? BINARY_MAX_BYTES : TEXT_MAX_BYTES;
     if (file.size > limit) {
+      const maxMb = isBinaryLike ? 60 : 5;
       setImportStatus({
         tone: 'error',
-        text: `Файл слишком большой (>${isBinaryLike ? 60 : 5} МБ) — выберите файл поменьше.`,
+        text: t(
+          `Файл слишком большой (>${maxMb} МБ) — выберите файл поменьше.`,
+          `File too large (>${maxMb} MB) — choose a smaller file.`,
+        ),
       });
       return;
     }
     setImportBusy(true);
     try {
+      const readError = t('Не удалось прочитать файл', 'Could not read file');
       let result: CardioImportResult;
       let detectedFormat: string;
       if (isBinaryLike) {
-        const buffer = await readFileAsBuffer(file);
+        const buffer = await readFileAsBuffer(file, readError);
         detectedFormat = detectCardioFormat(file.name, buffer);
         if (detectedFormat === 'zip') result = await parseCardioZipAsync(buffer);
         else if (detectedFormat === 'fit' || lower.endsWith('.fit')) result = await parseCardioFitAsync(buffer);
         else result = parseCardioImport(file.name, buffer);
       } else {
-        const text = await readFileAsText(file);
+        const text = await readFileAsText(file, readError);
         detectedFormat = detectCardioFormat(file.name, text);
         result = parseCardioImport(file.name, text);
       }
       const summary = summarizeCardioImport(result);
       if (!result.entries.length) {
-        const reason = result.warnings[0] || 'не найдено ни одной тренировки';
+        const reason = result.warnings[0] || t('не найдено ни одной тренировки', 'no workouts found');
         setImportPreview(null);
-        setImportStatus({ tone: 'error', text: `Импорт не удался: ${reason}` });
+        setImportStatus({ tone: 'error', text: t(`Импорт не удался: ${reason}`, `Import failed: ${reason}`) });
         return;
       }
       setImportPreview({ fileName: file.name, detectedFormat, result, summary });
       setImportStatus({
         tone: 'ok',
-        text: `Файл разобран: тренировок — ${summary.workouts} (${summary.formatLabel}). Проверьте итог и сохраните в дневник.`,
+        text: t(
+          `Файл разобран: тренировок — ${summary.workouts} (${summary.formatLabel}). Проверьте итог и сохраните в дневник.`,
+          `File parsed: workouts — ${summary.workouts} (${summary.formatLabel}). Check the summary and save to the diary.`,
+        ),
       });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       setImportPreview(null);
       setImportStatus({
         tone: 'error',
-        text: `Не удалось прочитать файл: ${err instanceof Error ? err.message : String(err)}`,
+        text: t(`Не удалось прочитать файл: ${msg}`, `Could not read file: ${msg}`),
       });
     } finally {
       if (mountedRef.current) setImportBusy(false);
@@ -428,7 +498,10 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
       if (!merged) {
         setImportStatus({
           tone: 'error',
-          text: 'Не удалось сохранить импорт: в хранилище недостаточно места. Журнал кардио не изменён.',
+          text: t(
+            'Не удалось сохранить импорт: в хранилище недостаточно места. Журнал кардио не изменён.',
+            'Could not save import: not enough storage space. The cardio log was not changed.',
+          ),
         });
         return;
       }
@@ -439,14 +512,21 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
         tone: 'ok',
         text:
           added > 0
-            ? `Импортировано в дневник кардио: ${added}${skipped > 0 ? ` · дубликаты пропущены: ${skipped}` : ''}.`
-            : `Новых записей нет — все ${total} уже есть в дневнике кардио.`,
+            ? t(
+                `Импортировано в дневник кардио: ${added}${skipped > 0 ? ` · дубликаты пропущены: ${skipped}` : ''}.`,
+                `Imported to cardio diary: ${added}${skipped > 0 ? ` · duplicates skipped: ${skipped}` : ''}.`,
+              )
+            : t(
+                `Новых записей нет — все ${total} уже есть в дневнике кардио.`,
+                `No new entries — all ${total} are already in the cardio diary.`,
+              ),
       });
       setImportPreview(null);
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       setImportStatus({
         tone: 'error',
-        text: `Ошибка сохранения импорта: ${err instanceof Error ? err.message : String(err)}`,
+        text: t(`Ошибка сохранения импорта: ${msg}`, `Import save error: ${msg}`),
       });
     }
   };
@@ -462,13 +542,19 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
   return (
     <div className="health-devices">
       <StageTitle
-        title="Устройства"
-        hint="Health Connect / Apple Health, синхронизация и импорт файлов, последние метрики носимого, личная база HRV и сон-долг."
+        title={t('Устройства', 'Devices')}
+        hint={t(
+          'Health Connect / Apple Health, синхронизация и импорт файлов, последние метрики носимого, личная база HRV и сон-долг.',
+          'Health Connect / Apple Health, sync and file import, latest wearable metrics, personal HRV baseline and sleep debt.',
+        )}
       />
 
       <Worksheet
-        label="Подключение и синхронизация"
-        desc="Нативный мост Capacitor Health, статус платформы и последний синк"
+        label={t('Подключение и синхронизация', 'Connection & sync')}
+        desc={t(
+          'Нативный мост Capacitor Health, статус платформы и последний синк',
+          'Capacitor Health native bridge, platform status and last sync',
+        )}
       >
         <div className="health-devices-sync">
           <div className="health-devices-bridge-grid">
@@ -480,10 +566,10 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
               <span className="health-devices-bridge-name">Health Connect</span>
               <StatusTag tone={snapshot.bridge.healthConnect ? 'ok' : 'neutral'}>
                 {snapshot.bridge.healthConnect
-                  ? 'доступен'
+                  ? t('доступен', 'available')
                   : snapshot.bridge.platform === 'android'
-                    ? 'не подключён'
-                    : 'только Android'}
+                    ? t('не подключён', 'not connected')
+                    : t('только Android', 'Android only')}
               </StatusTag>
             </div>
             <div
@@ -494,10 +580,10 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
               <span className="health-devices-bridge-name">Apple Health</span>
               <StatusTag tone={snapshot.bridge.appleHealth ? 'ok' : 'neutral'}>
                 {snapshot.bridge.appleHealth
-                  ? 'доступен'
+                  ? t('доступен', 'available')
                   : snapshot.bridge.platform === 'ios'
-                    ? 'не подключён'
-                    : 'только iOS'}
+                    ? t('не подключён', 'not connected')
+                    : t('только iOS', 'iOS only')}
               </StatusTag>
             </div>
           </div>
@@ -513,11 +599,12 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
               disabled={syncing}
               aria-busy={syncing}
             >
-              {syncing ? 'Синхронизация…' : 'Синхронизировать'}
+              {syncing ? t('Синхронизация…', 'Syncing…') : t('Синхронизировать', 'Sync now')}
             </button>
             <span className="health-devices-sync-meta">
-              Платформа: {PLATFORM_LABEL[snapshot.bridge.platform]}
-              {snapshot.source ? ` · источник: ${snapshot.source}` : ''}
+              {t('Платформа:', 'Platform:')}{' '}
+              {t(PLATFORM_LABEL[snapshot.bridge.platform], PLATFORM_LABEL_EN[snapshot.bridge.platform])}
+              {snapshot.source ? ` · ${t('источник:', 'source:')} ${snapshot.source}` : ''}
             </span>
           </div>
 
@@ -534,35 +621,56 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
 
           {bridge.available ? (
             <p className="health-devices-hint">
-              Мост доступен: {bridge.pluginName || 'Health'}. Синхронизация читает HRV, пульс покоя, сон и шаги за
-              последние 24 часа.
+              {t(
+                `Мост доступен: ${bridge.pluginName || 'Health'}. Синхронизация читает HRV, пульс покоя, сон и шаги за последние 24 часа.`,
+                `Bridge available: ${bridge.pluginName || 'Health'}. Sync reads HRV, resting HR, sleep and steps for the last 24 hours.`,
+              )}
             </p>
           ) : (
             <Note tone="warn" source="health-telemetry-bridge">
-              {bridge.reason || 'Нативный Health-мост недоступен на этой платформе.'}
+              {bridge.reason ||
+                t(
+                  'Нативный Health-мост недоступен на этой платформе.',
+                  'Native Health bridge is unavailable on this platform.',
+                )}
             </Note>
           )}
-          <p className="health-devices-hint">{PLATFORM_HINT[snapshot.bridge.platform]}</p>
+          <p className="health-devices-hint">
+            {t(PLATFORM_HINT[snapshot.bridge.platform], PLATFORM_HINT_EN[snapshot.bridge.platform])}
+          </p>
           <p className="health-devices-hint">
             {snapshot.lastSyncAt
-              ? `Последняя синхронизация: ${formatDateTime(snapshot.lastSyncAt)}`
-              : 'Синхронизаций ещё не было — данных носимого пока нет.'}
+              ? t(
+                  `Последняя синхронизация: ${formatDateTime(snapshot.lastSyncAt)}`,
+                  `Last sync: ${formatDateTime(snapshot.lastSyncAt)}`,
+                )
+              : t('Синхронизаций ещё не было — данных носимого пока нет.', 'No syncs yet — no wearable data so far.')}
           </p>
         </div>
       </Worksheet>
 
       <Worksheet
-        label="Метрики"
-        desc="Последнее значение из носимого, дневников веса/давления и сна; пусто → «нет данных», не 0"
+        label={t('Метрики', 'Metrics')}
+        desc={t(
+          'Последнее значение из носимого, дневников веса/давления и сна; пусто → «нет данных», не 0',
+          'Latest value from wearables, weight/BP diaries and sleep; empty → “no data”, not 0',
+        )}
       >
         {!hasAnyMetric ? (
           <EmptyState
-            title="Данных носимого ещё нет"
-            hint="Нажмите «Синхронизировать» в APK или импортируйте файл часов ниже; вес и давление также берутся из дневников профиля."
+            title={t('Данных носимого ещё нет', 'No wearable data yet')}
+            hint={t(
+              'Нажмите «Синхронизировать» в APK или импортируйте файл часов ниже; вес и давление также берутся из дневников профиля.',
+              'Tap “Sync” in the APK or import a watch file below; weight and blood pressure also come from profile diaries.',
+            )}
           />
         ) : (
           <>
-            <div className="health-devices-tiles" role="list" aria-label="Последние метрики устройств и дневников">
+            <div
+              className="health-devices-tiles"
+              role="list"
+              aria-label={t('Последние метрики устройств и дневников', 'Latest device and diary metrics')}
+            >
               {snapshot.cards.map((card) => {
                 const series = isSeriesCard(card) ? seriesByMetric[card.id] || [] : [];
                 return (
@@ -575,7 +683,9 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
                   >
                     <div className="health-devices-tile-head">
                       <span className="health-devices-tile-label">{card.label}</span>
-                      <StatusTag tone={CARD_TONE[card.status]}>{CARD_STATUS_LABEL[card.status]}</StatusTag>
+                      <StatusTag tone={CARD_TONE[card.status]}>
+                        {t(CARD_STATUS_LABEL[card.status], CARD_STATUS_LABEL_EN[card.status])}
+                      </StatusTag>
                     </div>
                     <div className="health-devices-tile-value">
                       {card.status === 'nodata' ? '—' : card.display || formatNumber(card.value)}
@@ -583,28 +693,33 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
                     </div>
                     {card.id === 'hrv' && card.baseline != null ? (
                       <div className="health-devices-tile-sub">
-                        личная база: {formatNumber(card.baseline)} {card.unit}
+                        {t('личная база:', 'personal baseline:')} {formatNumber(card.baseline)} {card.unit}
                         {card.deltaPct != null ? ` · ${formatPct(card.deltaPct)}` : ''}
                       </div>
                     ) : null}
                     <div className="health-devices-tile-meta">
                       <span>
                         {card.status === 'nodata'
-                          ? 'нет данных'
+                          ? t('нет данных', 'no data')
                           : card.date
                             ? formatIsoDate(card.date)
-                            : 'дата не указана'}
+                            : t('дата не указана', 'date not set')}
                       </span>
                       {card.status !== 'nodata' ? <span>{card.source}</span> : null}
                     </div>
-                    {series.length >= 2 ? <Sparkline points={series} label={`${card.label}, 14 дней`} /> : null}
+                    {series.length >= 2 ? (
+                      <Sparkline points={series} label={t(`${card.label}, 14 дней`, `${card.label}, 14 days`)} />
+                    ) : null}
                   </article>
                 );
               })}
             </div>
             {hasWatchCard ? (
               <Note tone="warn">
-                Флаг «отклонение от базы» — только сравнение с вашей личной базой HRV, не диагноз.
+                {t(
+                  'Флаг «отклонение от базы» — только сравнение с вашей личной базой HRV, не диагноз.',
+                  'The “deviation from baseline” flag is only a comparison with your personal HRV baseline, not a diagnosis.',
+                )}
               </Note>
             ) : null}
           </>
@@ -612,8 +727,11 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
       </Worksheet>
 
       <Worksheet
-        label="Сон и HRV база"
-        desc="Личная база HRV по истории носимого; сон — 7-дневное среднее, эффективность, долг и регулярность"
+        label={t('Сон и HRV база', 'Sleep & HRV baseline')}
+        desc={t(
+          'Личная база HRV по истории носимого; сон — 7-дневное среднее, эффективность, долг и регулярность',
+          'Personal HRV baseline from wearable history; sleep — 7-day average, efficiency, debt and regularity',
+        )}
       >
         <div className="health-devices-baselines">
           <HrvBaselineCard view={hrvView} />
@@ -621,27 +739,42 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
         </div>
         {onOpenSection ? (
           <ActionRow align="between">
-            <span className="health-devices-hint">Данные остаются локально: в облако ничего не отправляется.</span>
+            <span className="health-devices-hint">
+              {t(
+                'Данные остаются локально: в облако ничего не отправляется.',
+                'Data stays local: nothing is sent to the cloud.',
+              )}
+            </span>
             <button type="button" className="tstudio-btn" data-kind="ghost" onClick={() => onOpenSection('pulse')}>
-              К «Пульту здоровья» →
+              {t('К «Пульту здоровья» →', 'To health pulse →')}
             </button>
           </ActionRow>
         ) : null}
       </Worksheet>
 
       <Worksheet
-        label="Импорт файлов"
-        desc="Apple Health export.xml/zip, Garmin FIT/TCX, GPX, CSV, JSON — разбор локально, без сети"
+        label={t('Импорт файлов', 'File import')}
+        desc={t(
+          'Apple Health export.xml/zip, Garmin FIT/TCX, GPX, CSV, JSON — разбор локально, без сети',
+          'Apple Health export.xml/zip, Garmin FIT/TCX, GPX, CSV, JSON — parsed locally, offline',
+        )}
       >
         <div className="health-devices-import">
           <div className="health-devices-import-row">
             <label className="health-devices-file-label">
-              <span>{importBusy ? 'Разбираем файл…' : 'Выбрать файл тренировок'}</span>
+              <span>
+                {importBusy
+                  ? t('Разбираем файл…', 'Parsing file…')
+                  : t('Выбрать файл тренировок', 'Choose workout file')}
+              </span>
               <input
                 type="file"
                 className="health-devices-file-input"
                 accept=".fit,.tcx,.gpx,.csv,.json,.zip,.xml"
-                aria-label="Файл тренировок для импорта: FIT, TCX, GPX, CSV, JSON, ZIP или Apple Health XML"
+                aria-label={t(
+                  'Файл тренировок для импорта: FIT, TCX, GPX, CSV, JSON, ZIP или Apple Health XML',
+                  'Workout file to import: FIT, TCX, GPX, CSV, JSON, ZIP or Apple Health XML',
+                )}
                 onChange={(e) => {
                   void onFileChange(e);
                 }}
@@ -649,13 +782,16 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
               />
             </label>
             <span className="health-devices-hint">
-              Формат определяется автоматически. Текст — до 5 МБ, ZIP — до 60 МБ. Файл не отправляется в сеть.
+              {t(
+                'Формат определяется автоматически. Текст — до 5 МБ, ZIP — до 60 МБ. Файл не отправляется в сеть.',
+                'Format is detected automatically. Text up to 5 MB, ZIP up to 60 MB. The file is not sent over the network.',
+              )}
             </span>
           </div>
 
           {importBusy ? (
             <p className="health-devices-status" data-devices-status="import-busy" role="status">
-              Разбираем файл…
+              {t('Разбираем файл…', 'Parsing file…')}
             </p>
           ) : null}
 
@@ -674,23 +810,25 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
             <div className="health-devices-import-preview">
               <div className="health-devices-import-head">
                 <strong className="health-devices-import-file">{importPreview.fileName}</strong>
-                <span className="health-devices-hint">Формат: {detectedLabel}</span>
+                <span className="health-devices-hint">
+                  {t('Формат:', 'Format:')} {detectedLabel}
+                </span>
               </div>
               <dl className="health-devices-figures">
                 <div>
-                  <dt>Тренировок</dt>
+                  <dt>{t('Тренировок', 'Workouts')}</dt>
                   <dd>{importPreview.summary.workouts}</dd>
                 </div>
                 <div>
-                  <dt>Минут всего</dt>
+                  <dt>{t('Минут всего', 'Total minutes')}</dt>
                   <dd>{importPreview.summary.totalMinutes}</dd>
                 </div>
                 <div>
-                  <dt>Ккал всего</dt>
+                  <dt>{t('Ккал всего', 'Total kcal')}</dt>
                   <dd>{importPreview.summary.totalKcal}</dd>
                 </div>
                 <div>
-                  <dt>Период</dt>
+                  <dt>{t('Период', 'Period')}</dt>
                   <dd>
                     {importPreview.summary.dateFrom
                       ? `${formatIsoDate(importPreview.summary.dateFrom)}${
@@ -704,18 +842,26 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
                 </div>
               </dl>
               {importPreview.summary.warnings.length > 0 ? (
-                <ul className="health-devices-warnings" aria-label="Предупреждения разбора файла">
+                <ul
+                  className="health-devices-warnings"
+                  aria-label={t('Предупреждения разбора файла', 'File parsing warnings')}
+                >
                   {importPreview.summary.warnings.slice(0, 5).map((w, i) => (
                     <li key={`${i}-${w}`}>{w}</li>
                   ))}
                   {importPreview.summary.warnings.length > 5 ? (
-                    <li>…и ещё {importPreview.summary.warnings.length - 5}</li>
+                    <li>
+                      {t(
+                        `…и ещё ${importPreview.summary.warnings.length - 5}`,
+                        `…and ${importPreview.summary.warnings.length - 5} more`,
+                      )}
+                    </li>
                   ) : null}
                 </ul>
               ) : null}
               <ActionRow>
                 <button type="button" className="tstudio-btn" data-kind="primary" onClick={onSaveImport}>
-                  Импортировать в дневник кардио
+                  {t('Импортировать в дневник кардио', 'Import to cardio diary')}
                 </button>
                 <button
                   type="button"
@@ -726,22 +872,27 @@ export const StudioHealthDevicesSection: React.FC<StudioHealthDevicesSectionProp
                     setImportStatus(null);
                   }}
                 >
-                  Отмена
+                  {t('Отмена', 'Cancel')}
                 </button>
               </ActionRow>
             </div>
           ) : null}
 
           <Note tone="neutral" source="cardio-import.engine">
-            Итог разбора показывает формат, число тренировок, минуты, ккал и период. Сохранение идёт в тот же журнал
-            кардио, что и импорт из дневника профиля, с пропуском дубликатов.
+            {t(
+              'Итог разбора показывает формат, число тренировок, минуты, ккал и период. Сохранение идёт в тот же журнал кардио, что и импорт из дневника профиля, с пропуском дубликатов.',
+              'The parse summary shows format, workouts, minutes, kcal and period. Saving goes to the same cardio log as the profile diary import, skipping duplicates.',
+            )}
           </Note>
         </div>
       </Worksheet>
 
       <Worksheet
-        label="Связи метрик"
-        desc="Корреляции по дням с лагом 0–3 дня: r Пирсона и число пар; корреляция ≠ причина"
+        label={t('Связи метрик', 'Metric links')}
+        desc={t(
+          'Корреляции по дням с лагом 0–3 дня: r Пирсона и число пар; корреляция ≠ причина',
+          'Day-by-day correlations with 0–3 day lag: Pearson r and pair count; correlation ≠ cause',
+        )}
       >
         <StudioHealthCorrelationsCard />
       </Worksheet>

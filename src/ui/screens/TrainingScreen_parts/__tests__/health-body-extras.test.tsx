@@ -18,8 +18,19 @@ vi.mock('../../../../core/apk-share', () => ({
 }));
 
 vi.mock('../../ProfileScreen_v2/diaries/HealthDiary/PainZone3D', () => ({
-  PainZone3D: (props: { zones: Record<string, number>; height?: number }) => (
-    <div data-testid="pain-zone3d-mock" data-zones={JSON.stringify(props.zones)} data-height={props.height} />
+  PainZone3D: (props: {
+    zones: Record<string, number>;
+    height?: number;
+    anchors?: Array<{ id: string }>;
+    showChips?: boolean;
+  }) => (
+    <div
+      data-testid="pain-zone3d-mock"
+      data-zones={JSON.stringify(props.zones)}
+      data-height={props.height}
+      data-anchors={props.anchors ? props.anchors.length : 0}
+      data-show-chips={String(props.showChips)}
+    />
   ),
 }));
 
@@ -200,23 +211,26 @@ describe('B2 — 3D-блок в разделе «Тело и боль»', () => 
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(container.querySelector('[data-testid="pain-zone3d-mock"]')).toBeNull();
     expect(container.querySelector('.health-pain3d')).toBeNull();
-    expect(container.textContent).toContain('3D показывает 7 базовых зон (13 сторон) — подробные 95 зон на 2D-карте');
+    expect(container.textContent).toContain('3D строится по всем зонам, отмеченным на 2D-карте (93 зоны');
+    expect(container.textContent).toContain('все 93 зоны карты тела');
 
-    // Разворот: ленивый компонент грузится, зоны агрегированы в 7 базовых.
+    // Разворот: ленивый компонент грузится с 93 детальными якорями и 95-зонными значениями.
     fireEvent.click(toggle);
     expect(screen.getByRole('button', { name: 'Скрыть 3D' })).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => expect(container.querySelector('[data-testid="pain-zone3d-mock"]')).toBeTruthy());
     const mock = container.querySelector('[data-testid="pain-zone3d-mock"]') as HTMLElement;
     const zones = JSON.parse(mock.getAttribute('data-zones') || '{}') as Record<string, number>;
-    expect(zones).toEqual({
-      shoulders: 8,
-      elbows: 0,
-      wrists: 0,
-      lower_back: 4,
-      hips: 0,
-      knees: 7,
-      ankles: 0,
-    });
+    // Передаются 95-зонные значения (детальные id), без легаси-агрегации в 7 базовых ключей.
+    expect(zones.knee_l).toBe(7);
+    expect(zones.lower_back).toBe(4);
+    expect(zones.shoulder_l).toBe(2);
+    expect(zones.shoulder_r).toBe(8);
+    expect(zones.knee_r ?? 0).toBe(0);
+    expect(zones.shoulders).toBeUndefined();
+    expect(zones.knees).toBeUndefined();
+    // Якоря — все 93 зоны карты; чипы под сценой скрыты (их заменяет 2D-карта раздела).
+    expect(mock.getAttribute('data-anchors')).toBe('93');
+    expect(mock.getAttribute('data-show-chips')).toBe('false');
     expect(container.querySelector('.health-pain3d')).toBeTruthy();
 
     // Кнопка внутри 3D «Показать 2D-карту (95 зон)» сворачивает блок и зовёт onShow2D.
@@ -528,5 +542,25 @@ describe('B6 — «Карта врачу»: данные, HTML, текст, пе
     fireEvent.click(screen.getByRole('button', { name: 'Карта врачу: печать или сохранение HTML-файла' }));
     await waitFor(() => expect(printHtmlApkMock).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('status').textContent).toContain('скопирована в буфер');
+  });
+});
+
+describe('B5 — триггерные точки: ссылка на студию «Суставы» без дублирования', () => {
+  it('без колбэка блок на месте, кнопки нет (честная подсказка)', () => {
+    const { container } = render(<StudioHealthBodySection />);
+    const block = container.querySelector('[data-body-trigger-link="1"]') as HTMLElement;
+    expect(block).toBeTruthy();
+    expect(container.textContent).toContain('Триггерные точки не дублируются');
+    expect(block.textContent).toContain('в студии «Суставы»');
+    expect(block.textContent).toContain('Переход в студию «Суставы» доступен из оболочки студии');
+    expect(screen.queryByRole('button', { name: 'Открыть студию «Суставы»' })).toBeNull();
+  });
+
+  it('с onOpenStudio кнопка ведёт в joints_studio', () => {
+    const onOpenStudio = vi.fn();
+    render(<StudioHealthBodySection onOpenStudio={onOpenStudio} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть студию «Суставы»' }));
+    expect(onOpenStudio).toHaveBeenCalledTimes(1);
+    expect(onOpenStudio).toHaveBeenCalledWith('joints_studio');
   });
 });

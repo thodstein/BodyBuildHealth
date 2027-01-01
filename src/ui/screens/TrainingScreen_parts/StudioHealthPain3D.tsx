@@ -7,19 +7,20 @@
  * `SkeletonLines`; ошибка загрузки модуля/рендера — собственный fallback с
  * переходом на 2D-карту.
  *
- * 3D-компонент читает 7 базовых ключей (`PAIN_ZONES`: shoulders, elbows, wrists,
- * lower_back, hips, knees, ankles) и рисует 13 якорей-сторон. 2D-карта хранит
- * 95 детальных зон, поэтому `aggregateZonesForPain3D` агрегирует их в 7 базовых
- * зон с максимумом по сторонам и группам (таблица `PAIN3D_ZONE_GROUPS`).
+ * 3D-компонент получает 93 детальных якоря (`DETAILED_ZONE_ANCHORS` — по одному
+ * на каждую зону 95-зонной карты) и 95-зонные значения дневника
+ * (`normalizeZonesToDetail`): любая зона 2D-карты подсвечивается в 3D. Для старых
+ * записей с 7 базовыми ключами (`PAIN_ZONES`) значения раскладываются по сторонам
+ * (`normalizeZonesToDetail`), поэтому подсветка работает и на легаси-данных.
  *
- * Не входящие в 7 базовых зон области (голова, лицо, челюсть, шея, грудь, живот,
- * верх/середина спины, лопатки, трапеции, рёбра, паравертебральные) в 3D не
- * проецируются — у hulk.glb нет для них якорей; они остаются на 2D-карте.
- * `PainZone3D` и координаты его якорей не изменяются (отдельная задача).
+ * `aggregateZonesForPain3D` и `PAIN3D_ZONE_GROUPS` сохранены для совместимости и
+ * тестов (агрегация 95 → 7 базовых зон), но в 3D больше не используются.
  */
 import React, { Suspense, useMemo } from 'react';
 import { normalizeZonesToDetail } from '../../../engines/studios/health-body-map.engine';
+import { DETAILED_ZONE_ANCHORS } from '../../../engines/studios/pain-zone-3d-anchors';
 import { SkeletonLines } from './StudioKit';
+import { useHealthT, pick, type Locale } from './health-studio-i18n';
 import './StudioHealthBodyExtras.css';
 
 /** 7 базовых зон 3D-карты (порядок = `PAIN_ZONES` / `ZONE_ANCHORS`). */
@@ -145,6 +146,7 @@ const PainZone3DLazy = React.lazy(() =>
 
 interface Pain3DBoundaryProps {
   onShow2D?: () => void;
+  locale: Locale;
   children: React.ReactNode;
 }
 
@@ -165,11 +167,15 @@ class Pain3DBoundary extends React.Component<Pain3DBoundaryProps, { failed: bool
       return (
         <div className="health-pain3d-fallback" role="status">
           <p className="health-pain3d-fallback-text">
-            3D-карта недоступна в этом окружении — подробные 95 зон смотрите на 2D-карте.
+            {pick(
+              this.props.locale,
+              '3D-карта недоступна в этом окружении — подробные 95 зон смотрите на 2D-карте.',
+              '3D map is unavailable in this environment — see all 95 detailed zones on the 2D map.',
+            )}
           </p>
           {this.props.onShow2D ? (
             <button type="button" className="tstudio-btn" onClick={this.props.onShow2D}>
-              Показать 2D-карту (95 зон)
+              {pick(this.props.locale, 'Показать 2D-карту (95 зон)', 'Show 2D map (95 zones)')}
             </button>
           ) : null}
         </div>
@@ -180,19 +186,30 @@ class Pain3DBoundary extends React.Component<Pain3DBoundaryProps, { failed: bool
 }
 
 export const StudioHealthPain3D: React.FC<StudioHealthPain3DProps> = ({ zones, height = 420, onShow2D }) => {
-  const baseZones = useMemo<Record<string, number>>(() => aggregateZonesForPain3D(zones), [zones]);
+  const { t, locale } = useHealthT();
+  // Детальные 95 зон (легаси-9 раскладываются по сторонам без потерь).
+  const detailZones = useMemo<Record<string, number>>(() => normalizeZonesToDetail(zones), [zones]);
   return (
-    <div className="health-pain3d" data-base-zones={PAIN3D_BASE_ZONES.length}>
-      <p className="health-pain3d-hint">3D показывает 7 базовых зон (13 сторон) — подробные 95 зон на 2D-карте.</p>
-      <Pain3DBoundary onShow2D={onShow2D}>
-        <Suspense fallback={<SkeletonLines lines={4} label="Загрузка 3D-карты боли" />}>
-          <PainZone3DLazy zones={baseZones} height={height} />
+    <div
+      className="health-pain3d"
+      data-base-zones={PAIN3D_BASE_ZONES.length}
+      data-detail-anchors={DETAILED_ZONE_ANCHORS.length}
+    >
+      <p className="health-pain3d-hint">
+        {t(
+          'Крутите модель, чтобы осмотреть зону со всех сторон; подсвечены зоны с болью с 2D-карты.',
+          'Rotate the model to inspect the zone from all sides; zones with pain from the 2D map are highlighted.',
+        )}
+      </p>
+      <Pain3DBoundary onShow2D={onShow2D} locale={locale}>
+        <Suspense fallback={<SkeletonLines lines={4} label={t('Загрузка 3D-карты боли', 'Loading 3D pain map')} />}>
+          <PainZone3DLazy zones={detailZones} height={height} anchors={DETAILED_ZONE_ANCHORS} showChips={false} />
         </Suspense>
       </Pain3DBoundary>
       {onShow2D ? (
         <div className="health-pain3d-actions">
           <button type="button" className="tstudio-btn" onClick={onShow2D}>
-            Показать 2D-карту (95 зон)
+            {t('Показать 2D-карту (95 зон)', 'Show 2D map (95 zones)')}
           </button>
         </div>
       ) : null}

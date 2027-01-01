@@ -10,17 +10,23 @@
  * Данные сохраняются в 7 базовых ключей (shoulders, elbows, …) — сторона пишет
  * в свою базовую зону, что совместимо со статистикой/CSV/поддержкой.
  */
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PAIN_ZONES, painZoneColor } from '../../diary-modals';
 import { buildZoneMapping } from '../../../../../engines/mesh-zone-mapping';
+import { BODY_ZONE_BY_ID } from '../../../../../engines/studios/health-body-map.engine';
+import { DETAILED_ZONE_ANCHORS } from '../../../../../engines/studios/pain-zone-3d-anchors';
 
 export interface ZoneAnchor {
   id: string; // уникальный: shoulders_l, shoulders_r, …
   pos: [number, number, number];
   r: number;
+  /** Базовый ключ данных (легаси-зона `PAIN_ZONES`), если id якоря не совпадает с ним. */
+  base?: string;
+  /** Детальный ключ 95-зонной карты (`health-body-map.engine.ts`) — приоритетное значение. */
+  detail?: string;
 }
 
 /** Базовый ключ данных для зоны-стороны (shoulders_l → shoulders). */
@@ -54,6 +60,51 @@ export const SIDE_ZONES: { id: string; base: string; label: string }[] = ZONE_AN
   const side = a.id.endsWith('_l') ? 'Л' : a.id.endsWith('_r') ? 'П' : '';
   return { id: a.id, base, label: `${meta?.label || base}${side ? ` ${side}` : ''}` };
 });
+
+// Детальные якоря живут в чистом модуле (без three.js) — см. pain-zone-3d-anchors.ts.
+export { DETAILED_ZONE_ANCHORS } from '../../../../../engines/studios/pain-zone-3d-anchors';
+
+/** Базовый ключ данных якоря: явный `base` → иначе снятие суффикса стороны. */
+export function anchorBaseKey(anchor: ZoneAnchor): string {
+  return anchor.base || baseZoneKey(anchor.id);
+}
+
+/**
+ * Значение боли для якоря: приоритет — детальный ключ 95-зонной карты
+ * (`anchor.detail ?? anchor.id`, если он есть в данных), затем базовый ключ.
+ * Невалидные/отсутствующие значения → 0 (нет боли — не ошибка).
+ */
+export function anchorZoneValue(anchor: ZoneAnchor, zones: Record<string, number> | null | undefined): number {
+  const z = zones || {};
+  const detailKey = anchor.detail || anchor.id;
+  if (detailKey && Object.prototype.hasOwnProperty.call(z, detailKey)) {
+    const dv = Number(z[detailKey]);
+    if (Number.isFinite(dv)) return dv;
+  }
+  const baseKey = anchorBaseKey(anchor);
+  if (baseKey && Object.prototype.hasOwnProperty.call(z, baseKey)) {
+    const bv = Number(z[baseKey]);
+    if (Number.isFinite(bv)) return bv;
+  }
+  return 0;
+}
+
+/** Человекочитаемая подпись якоря: из 95-зонной карты, иначе легаси-зона PAIN_ZONES. */
+export function anchorLabel(anchor: ZoneAnchor): string {
+  const detailKey = anchor.detail || anchor.id;
+  const detail = BODY_ZONE_BY_ID[detailKey];
+  if (detail) return detail.label;
+  const baseKey = anchorBaseKey(anchor);
+  const legacy = PAIN_ZONES.find((z) => z.id === baseKey);
+  if (legacy) return legacy.label;
+  return anchor.id;
+}
+
+/** Чипы зон для набора якорей: для легаси ZONE_ANCHORS — прежние SIDE_ZONES (13). */
+export function chipZonesForAnchors(anchors: ZoneAnchor[]): { id: string; base: string; label: string }[] {
+  if (anchors === ZONE_ANCHORS) return SIDE_ZONES;
+  return anchors.map((a) => ({ id: a.id, base: anchorBaseKey(a), label: anchorLabel(a) }));
+}
 
 /**
  * Чистая функция: каждому вертексу (x,y,z × N) — индекс якоря (или −1).
@@ -103,9 +154,24 @@ export interface PainZone3DProps {
   height?: number;
   /** Сводный анализ по базовой зоне (shoulders, elbows, …) из истории дневника. */
   analysisFor?: (baseZone: string) => ZoneAnalysis | null;
+  /**
+   * Якоря зон (стабильный массив-константа). По умолчанию — ZONE_ANCHORS (13 легаси-якорей
+   * 7 базовых зон); для 95-зонной карты «Здоровья» — DETAILED_ZONE_ANCHORS (93 якоря).
+   */
+  anchors?: ZoneAnchor[];
+  /** Показывать чипы зон под сценой (по умолчанию true; 3D-вид «Здоровья» передаёт false). */
+  showChips?: boolean;
 }
 
-export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height = 440, analysisFor }) => {
+export const PainZone3D: React.FC<PainZone3DProps> = ({
+  zones,
+  onChange,
+  height = 440,
+  analysisFor,
+  anchors,
+  showChips = true,
+}) => {
+  const anchorsList = anchors && anchors.length ? anchors : ZONE_ANCHORS;
   const containerRef = useRef<HTMLDivElement>(null);
   const [hoveredZone, setHoveredZone] = useState<string | null>(null);
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
@@ -155,7 +221,8 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 30);
-    camera.position.set(0, 0.5, 3.6);
+    // Стартовый ракурс — спереди-слева (фронт hulk.glb = +x): фигура видна лицом к зрителю.
+    camera.position.set(3.1, 0.75, 2.1);
     camera.lookAt(0, 0.25, 0);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -198,7 +265,7 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
         model.updateMatrixWorld(true);
 
         // Зоны считаются по ИСХОДНОЙ мировой матрице (масштаб ещё не применён):
-        // якоря ZONE_ANCHORS измерены на оригинальной модели (стопы y≈−1, голова y≈+1)
+        // якоря измерены на оригинальной модели (стопы y≈−1, голова y≈+1)
         model.traverse((child) => {
           if (child instanceof THREE.Mesh) baseMesh = child;
         });
@@ -219,11 +286,11 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
         const mapping = buildZoneMapping(
           worldPos,
           geoIndex,
-          ZONE_ANCHORS.map((a) => ({ id: a.id, pos: a.pos, radius: a.r * 1.4 })),
+          anchorsList.map((a) => ({ id: a.id, pos: a.pos, radius: a.r * 1.4 })),
         );
         zoneIdx = mapping.zoneIdx;
         zoneWeights = mapping.weights;
-        anchorToZone = ZONE_ANCHORS.map((a) => a.id);
+        anchorToZone = anchorsList.map((a) => a.id);
 
         // Нормализация для отображения: высота → 3.0, центровка
         const box = new THREE.Box3().setFromObject(model);
@@ -294,7 +361,8 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
           continue;
         }
         const zoneId = anchorToZone[ai];
-        const val = z[baseZoneKey(zoneId)] || 0;
+        const anchor = anchorsList[ai];
+        const val = anchor ? anchorZoneValue(anchor, z) : 0;
         if (val > 0) {
           const [r, g, b] = hexToRgb(painZoneColor(val));
           zoneColor.setRGB(r, g, b);
@@ -418,7 +486,7 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
       });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [height]);
+  }, [height, anchorsList]);
 
   // ── Перекраска при смене данных / hover / выборе ──
   useEffect(() => {
@@ -460,7 +528,13 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
     onChange(next);
   }, [onChange]);
 
-  const hoverInfo = hoveredZone ? SIDE_ZONES.find((z) => z.id === hoveredZone) : null;
+  const hoverAnchor = hoveredZone ? anchorsList.find((a) => a.id === hoveredZone) || null : null;
+  const hoverInfo = hoverAnchor
+    ? { id: hoverAnchor.id, base: anchorBaseKey(hoverAnchor), label: anchorLabel(hoverAnchor) }
+    : hoveredZone
+      ? SIDE_ZONES.find((z) => z.id === hoveredZone) || null
+      : null;
+  const chipZones = useMemo(() => chipZonesForAnchors(anchorsList), [anchorsList]);
 
   return (
     <div>
@@ -514,7 +588,7 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
         {hoverInfo &&
           !failed &&
           (() => {
-            const val = zones[hoverInfo.base] || 0;
+            const val = hoverAnchor ? anchorZoneValue(hoverAnchor, zones) : zones[hoverInfo.base] || 0;
             return (
               <div
                 style={{
@@ -696,41 +770,44 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
           );
         })()}
 
-      {/* Чипы зон: 13 (левая/правая стороны) */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
-        {SIDE_ZONES.map((z) => {
-          const val = zones[z.base] || 0;
-          const active = z.id === selectedZone;
-          const c = painZoneColor(val);
-          return (
-            <button
-              key={z.id}
-              onClick={() => selectZone(z.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '10px 12px',
-                borderRadius: 999,
-                fontSize: 11.5,
-                fontWeight: active ? 800 : 600,
-                cursor: 'pointer',
-                minHeight: 44,
-                minWidth: 44,
-                background: active ? `${c}2e` : 'rgba(255,255,255,0.03)',
-                border: `1px solid ${active ? c : 'rgba(255,255,255,0.09)'}`,
-                color: active ? '#fff' : 'rgba(255,255,255,0.65)',
-                transition: 'all 0.15s',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-              aria-pressed={active}
-              title={`${z.label}: ${val}/10 — клик для анализа`}
-            >
-              {z.label} <b>{val}</b>
-            </button>
-          );
-        })}
-      </div>
+      {/* Чипы зон: для легаси-якорей — 13 сторон; для детальных — все зоны набора */}
+      {showChips ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
+          {chipZones.map((z) => {
+            const anchor = anchorsList.find((a) => a.id === z.id);
+            const val = anchor ? anchorZoneValue(anchor, zones) : zones[z.base] || 0;
+            const active = z.id === selectedZone;
+            const c = painZoneColor(val);
+            return (
+              <button
+                key={z.id}
+                onClick={() => selectZone(z.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '10px 12px',
+                  borderRadius: 999,
+                  fontSize: 11.5,
+                  fontWeight: active ? 800 : 600,
+                  cursor: 'pointer',
+                  minHeight: 44,
+                  minWidth: 44,
+                  background: active ? `${c}2e` : 'rgba(255,255,255,0.03)',
+                  border: `1px solid ${active ? c : 'rgba(255,255,255,0.09)'}`,
+                  color: active ? '#fff' : 'rgba(255,255,255,0.65)',
+                  transition: 'all 0.15s',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+                aria-pressed={active}
+                title={`${z.label}: ${val}/10 — клик для анализа`}
+              >
+                {z.label} <b>{val}</b>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 };

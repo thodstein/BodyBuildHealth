@@ -1,0 +1,176 @@
+/* StudioHealthAssistant.css — X4 «Ассистент по вашим данным» студии «Здоровье».
+ * Все селекторы привязаны к .health-assistant, только токены темы, 44px-цели,
+ * focus-visible, адаптив 390/1440, prefers-reduced-motion. Без сырых hex/rgb,
+ * градиентов, размытия и важных переопределений. */
+
+.health-assistant {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.health-assistant-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.health-assistant-chip {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--ts-rule-strong);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+  color: var(--ts-text);
+  font-family: var(--ts-sans);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.health-assistant-chip:hover {
+  border-color: var(--ts-signal);
+  background: var(--ts-surface-2);
+}
+
+.health-assistant-chip:focus-visible,
+.health-assistant-submit:focus-visible,
+.health-assistant-ai-btn:focus-visible,
+.health-assistant-input:focus-visible {
+  outline: 2px solid var(--ts-signal);
+  outline-offset: 2px;
+}
+
+.health-assistant-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.health-assistant-form .tstudio-field {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.health-assistant-form .health-assistant-input {
+  min-height: 44px;
+  width: 100%;
+}
+
+.health-assistant-submit {
+  min-height: 44px;
+  flex: 0 0 auto;
+}
+
+.health-assistant-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ts-signal);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+}
+
+.health-assistant-answer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.health-assistant-answer-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ts-text);
+}
+
+.health-assistant-output {
+  display: block;
+  margin: 0;
+  font-family: var(--ts-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ts-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.health-assistant-sources {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+.health-assistant-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--ts-rule);
+}
+
+.health-assistant-ai-btn {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.health-assistant-ai-note {
+  margin: 0;
+  max-width: 78ch;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ts-dim);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .health-assistant-form {
+    align-items: stretch;
+  }
+
+  .health-assistant-form .tstudio-field {
+    flex-basis: 100%;
+  }
+
+  .health-assistant-submit {
+    width: 100%;
+  }
+
+  .health-assistant-ai-btn {
+    align-self: stretch;
+    width: 100%;
+  }
+
+  .health-assistant-chip {
+    flex: 1 1 calc(50% - 8px);
+  }
+}
+
+@media (min-width: 1200px) {
+  .health-assistant-chips {
+    max-width: 980px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-assistant-chip {
+    transition: none;
+  }
+}

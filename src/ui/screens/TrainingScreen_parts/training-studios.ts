@@ -32,6 +32,8 @@ export interface StudioSectionDef {
   icon: string;
   /** Одна строка «что здесь решается». */
   desc: string;
+  /** Английское описание для EN-локали (fallback — desc). */
+  descEn?: string;
   /** Ключевые слова поиска (включая латиницу/аббревиатуры). */
   keywords: string[];
   /** Виды спорта, где раздел уместен. 'all' не используется — фильтр «Все» показывает всё. */
@@ -635,6 +637,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     labelEn: 'Pulse',
     icon: 'activity',
     desc: 'Индекс здоровья, статусы 8 систем организма, «что изменилось» и «что делать» на живых данных',
+    descEn: 'Health score, statuses of 8 body systems, “what changed” and “what to do” on live data',
     keywords: [
       'пульт',
       'пульс',
@@ -662,6 +665,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     labelEn: 'Labs',
     icon: 'file',
     desc: 'Панели со статусом и дельтой, план добора, скоры и индексы — полный экран анализов внутри студии',
+    descEn: 'Panels with status and delta, retest plan, scores and indices — the full labs screen inside the studio',
     keywords: [
       'анализы',
       'labs',
@@ -691,6 +695,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     labelEn: 'Body & pain',
     icon: 'heart',
     desc: 'Карта боли 2D (спереди/сзади), динамика зон за 7/30 дней и дневник здоровья',
+    descEn: '2D pain map (front/back), zone dynamics over 7/30 days and the health diary',
     keywords: [
       'тело',
       'боль',
@@ -721,6 +726,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     labelEn: 'Supplements',
     icon: 'pill',
     desc: 'Точечные расчёты поддержки: биодоступность, доза, синергия, тайминг, аналоги, паспорт вещества',
+    descEn: 'Targeted support calculations: bioavailability, dose, synergy, timing, analogues, substance passport',
     keywords: [
       'бад',
       'препараты',
@@ -749,6 +755,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     labelEn: 'Prevention',
     icon: 'shield',
     desc: 'Календарь «сдать/пройти» (просрочено → план), клинические риск-скоры и часы ретейста',
+    descEn: '“test / screen” calendar (overdue → plan), clinical risk scores and retest intervals',
     keywords: [
       'профилактика',
       'prevention',
@@ -778,6 +785,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     labelEn: 'Dynamics',
     icon: 'chart',
     desc: 'Единый таймлайн, сравнение периодов, отчёт за 30/90 дней и эпизоды',
+    descEn: 'Unified timeline, period comparison, 30/90-day report and episodes',
     keywords: [
       'динамика',
       'dynamics',
@@ -810,6 +818,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     labelEn: 'Visit & docs',
     icon: 'notebook',
     desc: 'Подготовка к визиту на одну страницу, вопросы врачу и реестр документов',
+    descEn: 'One-page visit prep, questions for the doctor and document registry',
     keywords: [
       'визит',
       'врач',
@@ -843,6 +852,7 @@ const HEALTH_SECTIONS: StudioSectionDef[] = [
     labelEn: 'Devices',
     icon: 'cpu',
     desc: 'Health Connect/Apple Health, синк и импорт файлов, метрики, сон и HRV-база, корреляции',
+    descEn: 'Health Connect/Apple Health, sync and file import, metrics, sleep and HRV baseline, correlations',
     keywords: [
       'устройства',
       'devices',

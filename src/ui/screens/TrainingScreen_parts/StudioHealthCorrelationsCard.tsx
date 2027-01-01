@@ -26,6 +26,7 @@ import {
   type HealthCorrelationRow,
 } from '../../../engines/studios/health-correlations.engine';
 import { EmptyState, LedgerTable, Note, SegTextTabs, StatusTag, type LedgerColumn } from './StudioKit';
+import { useHealthT } from './health-studio-i18n';
 import './StudioHealthCorrelations.css';
 
 type WindowId = '14' | '30' | '90';
@@ -59,9 +60,9 @@ function fmtTick(value: number): string {
   return text.replace('.', ',');
 }
 
-function relationLabel(row: HealthCorrelationRow): string {
-  if (!row.sufficient) return 'мало данных';
-  if (row.r === null) return 'нет разброса';
+function relationLabel(row: HealthCorrelationRow, t: (ru: string, en: string) => string): string {
+  if (!row.sufficient) return t('мало данных', 'not enough data');
+  if (row.r === null) return t('нет разброса', 'no variance');
   const strength: CorrelationStrength = row.strength;
   const direction: CorrelationDirection = row.direction;
   if (strength === 'none') return CORRELATION_STRENGTH_LABELS.none;
@@ -96,6 +97,7 @@ const SCATTER_H = 210;
 const PAD = { left: 46, right: 14, top: 22, bottom: 32 };
 
 const ScatterPlot: React.FC<{ row: HealthCorrelationRow }> = ({ row }) => {
+  const { t } = useHealthT();
   const points = row.points;
   const xs = points.map((pair) => pair[0]);
   const ys = points.map((pair) => pair[1]);
@@ -113,13 +115,16 @@ const ScatterPlot: React.FC<{ row: HealthCorrelationRow }> = ({ row }) => {
   const meanY = ys.reduce((sum, value) => sum + value, 0) / Math.max(1, ys.length);
   const xLabel = row.unitA ? `${row.labelA}, ${row.unitA}` : row.labelA;
   const yLabel = row.unitB ? `${row.labelB}, ${row.unitB}` : row.labelB;
-  const summary = `${row.labelA} ↔ ${row.labelB}, r=${fmtR(row.r)}, n=${row.n}, лаг ${row.lag} дн`;
+  const summary = t(
+    `${row.labelA} ↔ ${row.labelB}, r=${fmtR(row.r)}, n=${row.n}, лаг ${row.lag} дн`,
+    `${row.labelA} ↔ ${row.labelB}, r=${fmtR(row.r)}, n=${row.n}, lag ${row.lag} days`,
+  );
   return (
     <svg
       className="health-corr-svg"
       viewBox={`0 0 ${SCATTER_W} ${SCATTER_H}`}
       role="img"
-      aria-label={`Диаграмма рассеяния: ${summary}`}
+      aria-label={t(`Диаграмма рассеяния: ${summary}`, `Scatter plot: ${summary}`)}
       data-pair={row.id}
       data-points={points.length}
       data-lag={row.lag}
@@ -160,6 +165,7 @@ const ScatterPlot: React.FC<{ row: HealthCorrelationRow }> = ({ row }) => {
 };
 
 export const StudioHealthCorrelationsCard: React.FC<{ className?: string }> = ({ className }) => {
+  const { t } = useHealthT();
   const [windowId, setWindowId] = useState<WindowId>(String(CORRELATION_DEFAULT_WINDOW) as WindowId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -196,7 +202,7 @@ export const StudioHealthCorrelationsCard: React.FC<{ className?: string }> = ({
   const columns: LedgerColumn<HealthCorrelationRow>[] = [
     {
       key: 'pair',
-      label: 'Пара',
+      label: t('Пара', 'Pair'),
       render: (row) => (
         <span className="health-corr-pair">
           <span className="health-corr-pair-name">
@@ -220,14 +226,14 @@ export const StudioHealthCorrelationsCard: React.FC<{ className?: string }> = ({
     },
     {
       key: 'lag',
-      label: 'Лаг',
+      label: t('Лаг', 'Lag'),
       align: 'right',
-      render: (row) => (row.r !== null ? `${row.lag} дн` : DASH),
+      render: (row) => (row.r !== null ? t(`${row.lag} дн`, `${row.lag} days`) : DASH),
     },
     {
       key: 'relation',
-      label: 'Связь',
-      render: (row) => <StatusTag tone={relationTone(row)}>{relationLabel(row)}</StatusTag>,
+      label: t('Связь', 'Relation'),
+      render: (row) => <StatusTag tone={relationTone(row)}>{relationLabel(row, t)}</StatusTag>,
     },
   ];
 
@@ -237,11 +243,13 @@ export const StudioHealthCorrelationsCard: React.FC<{ className?: string }> = ({
     <div className={rootClass}>
       <div className="health-corr-head">
         <p className="health-corr-title" role="heading" aria-level={3}>
-          Корреляции
+          {t('Корреляции', 'Correlations')}
         </p>
         <p className="health-corr-sub">
-          Это не диагноз и не прогноз. Связи по дням между сном, HRV, пульсом покоя, шагами, болью, нагрузкой, весом и
-          калориями.
+          {t(
+            'Это не диагноз и не прогноз. Связи по дням между сном, HRV, пульсом покоя, шагами, болью, нагрузкой, весом и калориями.',
+            'Not a diagnosis and not a forecast. Day-by-day associations between sleep, HRV, resting heart rate, steps, pain, load, weight and calories.',
+          )}
         </p>
       </div>
 
@@ -249,29 +257,40 @@ export const StudioHealthCorrelationsCard: React.FC<{ className?: string }> = ({
 
       <SegTextTabs<WindowId>
         items={[
-          { id: '14', label: '14 дней' },
-          { id: '30', label: '30 дней' },
-          { id: '90', label: '90 дней' },
+          { id: '14', label: t('14 дней', '14 days') },
+          { id: '30', label: t('30 дней', '30 days') },
+          { id: '90', label: t('90 дней', '90 days') },
         ]}
         value={windowId}
         onChange={setWindowId}
-        ariaLabel="Окно корреляций, дней"
+        ariaLabel={t('Окно корреляций, дней', 'Correlation window, days')}
         idPrefix="health-corr-win"
       />
 
       {!hasAnyData ? (
         <EmptyState
-          title="Нет данных для корреляций"
-          hint="Заполните сон, носимые метрики (HRV, пульс покоя, шаги), боль в дневнике здоровья, вес, калории или тренировки — связи посчитаются по дням за выбранное окно."
+          title={t('Нет данных для корреляций', 'No data for correlations')}
+          hint={t(
+            'Заполните сон, носимые метрики (HRV, пульс покоя, шаги), боль в дневнике здоровья, вес, калории или тренировки — связи посчитаются по дням за выбранное окно.',
+            'Fill in sleep, wearable metrics (HRV, resting HR, steps), pain in the health diary, weight, calories or workouts — associations are computed by day over the selected window.',
+          )}
         />
       ) : (
         <div className="health-corr-blocks">
           <div className="health-corr-block">
             <p className="health-corr-block-title">
-              <strong>Пары метрик · окно {windowIdToDays(windowId)} дн</strong>
+              <strong>
+                {t(
+                  `Пары метрик · окно ${windowIdToDays(windowId)} дн`,
+                  `Metric pairs · ${windowIdToDays(windowId)}-day window`,
+                )}
+              </strong>
             </p>
             <LedgerTable<HealthCorrelationRow>
-              ariaLabel="Корреляции пар метрик по дням: r, n, лаг, связь"
+              ariaLabel={t(
+                'Корреляции пар метрик по дням: r, n, лаг, связь',
+                'Day-by-day metric pair correlations: r, n, lag, relation',
+              )}
               columns={columns}
               rows={rows}
               rowKey={(row) => row.id}
@@ -279,8 +298,10 @@ export const StudioHealthCorrelationsCard: React.FC<{ className?: string }> = ({
               onRowClick={(row) => setSelectedId(row.id)}
             />
             <p className="health-corr-caption">
-              r — коэффициент Пирсона; n — число пар дней; лаг — сдвиг второй метрики (0–3 дн): вторая метрика берётся в
-              день d+лаг к первой в день d. Выберите строку — появится диаграмма рассеяния.
+              {t(
+                'r — коэффициент Пирсона; n — число пар дней; лаг — сдвиг второй метрики (0–3 дн): вторая метрика берётся в день d+лаг к первой в день d. Выберите строку — появится диаграмма рассеяния.',
+                'r — Pearson coefficient; n — number of day pairs; lag — shift of the second metric (0–3 days): the second metric is taken on day d+lag relative to the first on day d. Select a row to show the scatter plot.',
+              )}
             </p>
           </div>
 
@@ -292,7 +313,10 @@ export const StudioHealthCorrelationsCard: React.FC<{ className?: string }> = ({
                 </strong>
               </p>
               <p className="health-corr-chart-caption">
-                r={fmtR(selected.r)}, n={selected.n}, лаг {selected.lag} дн
+                {t(
+                  `r=${fmtR(selected.r)}, n=${selected.n}, лаг ${selected.lag} дн`,
+                  `r=${fmtR(selected.r)}, n=${selected.n}, lag ${selected.lag} days`,
+                )}
               </p>
               {selected.sufficient && selected.r !== null && selected.points.length >= 3 ? (
                 <ScatterPlot row={selected} />
@@ -300,7 +324,10 @@ export const StudioHealthCorrelationsCard: React.FC<{ className?: string }> = ({
                 <p className="health-corr-chart-empty" role="status">
                   {selected.r === null
                     ? selected.note
-                    : `Недостаточно данных для диаграммы (n=${selected.n} из ${CORRELATION_MIN_N}).`}
+                    : t(
+                        `Недостаточно данных для диаграммы (n=${selected.n} из ${CORRELATION_MIN_N}).`,
+                        `Not enough data for the chart (n=${selected.n} of ${CORRELATION_MIN_N}).`,
+                      )}
                 </p>
               )}
               <p className="health-corr-caption">{selected.note}</p>

@@ -95,7 +95,14 @@ export function getHealthBridgeAvailability(): HealthBridgeAvailability {
   };
 }
 
-/** Прочитать скользящую историю носимого устройства (до 30 дней). */
+/**
+ * Максимум дней скользящей истории носимого устройства.
+ * Было 30 дней — мало для 90-дневных корреляций и устойчивого HRV-baseline;
+ * 180 дней (~30–40 КБ localStorage при одном замере в день) покрывает окно 90+.
+ */
+export const WEARABLE_HISTORY_MAX_DAYS = 180;
+
+/** Прочитать скользящую историю носимого устройства (до WEARABLE_HISTORY_MAX_DAYS дней). */
 export function loadWearableHistory(): WearableTelemetryPayload[] {
   try {
     if (typeof localStorage === 'undefined') return [];
@@ -156,7 +163,7 @@ export function saveWearableDaily(
       history = history
         .slice()
         .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
-        .slice(-30);
+        .slice(-WEARABLE_HISTORY_MAX_DAYS);
       localStorage.setItem(WEARABLE_HISTORY_KEY, JSON.stringify(history));
     }
 
