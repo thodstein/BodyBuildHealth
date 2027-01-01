@@ -6757,11 +6757,7 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
             SUPPORT_LEVELS={SUPPORT_LEVELS}
             courseWeekState={courseWeekState}
             setCourseWeekState={setCourseWeekState}
-            maxCourseWeek={Math.max(
-              2,
-              courseDurationWeeks(linked.course || []),
-              12,
-            )}
+            maxCourseWeek={Math.max(2, courseDurationWeeks(linked.course || []), 12)}
             onWeekChange={(newWeek: number) => {
               setCourseWeekState(newWeek);
               if (calcDone && calcResult) {
