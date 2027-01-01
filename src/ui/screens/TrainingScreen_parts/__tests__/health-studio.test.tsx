@@ -113,11 +113,14 @@ describe('HS-1 — оболочка студии и разделы', () => {
     expect(container.textContent).toContain('Выбрана зона');
   });
 
-  it('Анализы: LabsScreen встроен с initialSubTab="current" и обёрткой .health-labs-embed', async () => {
+  it('Анализы: панели L1 + LabsScreen встроен с initialSubTab="current" и обёрткой .health-labs-embed', async () => {
     const { container } = render(<TrainingStudioHub studioId="health" initialSection="labs" requestId={3} />);
     await waitFor(() => expect(container.querySelector('.health-labs-embed')).toBeTruthy(), { timeout: 8000 });
     await waitFor(() => expect(container.querySelector('[data-testid="labs-stub"]')).toBeTruthy(), { timeout: 8000 });
     expect(container.querySelector('[data-testid="labs-stub"]')!.getAttribute('data-subtab')).toBe('current');
+    const text = container.textContent || '';
+    expect(text).toContain('Панели анализов');
+    expect(text).toContain('Анализов пока нет');
   });
 
   it('Профилактика: календарь 4 состояний, клинические скоры и экспорт health-среза', async () => {

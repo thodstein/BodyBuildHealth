@@ -2354,3 +2354,72 @@ html.app-native[data-apk-theme='light'] .tstudio .sup-calctools [style*='color: 
 html.app-native[data-apk-theme='light'] .health-labs-embed .screen.labs.ath-scope {
   --text-muted: rgba(15, 23, 42, 0.72) !important;
 }
+
+/* HS-1 L1: панели анализов со статусом (12 групп) */
+.health-panels-metrics {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.health-panels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.health-panel {
+  border: 1px solid var(--ts-rule);
+  border-left: 3px solid var(--ok, #3ddc84);
+  border-radius: var(--ts-radius);
+  padding: 8px 10px;
+}
+.health-panel[data-status='watch'] {
+  border-left-color: var(--warn, #ffb020);
+}
+.health-panel[data-status='alert'] {
+  border-left-color: var(--danger, #ff5c69);
+}
+.health-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.health-panel-label {
+  font-weight: 700;
+  font-size: 13px;
+}
+.health-panel-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.health-panel-marker {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--ts-rule);
+  color: var(--ts-dim);
+  font-variant-numeric: tabular-nums;
+}
+.health-panel-marker[data-status='high'],
+.health-panel-marker[data-status='low'] {
+  border-color: var(--warn, #ffb020);
+  color: var(--warn, #ffb020);
+  font-weight: 700;
+}
+.health-panel-marker[data-status='critical_high'] {
+  border-color: var(--danger, #ff5c69);
+  color: var(--danger, #ff5c69);
+  font-weight: 800;
+}
+.health-panels-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--ts-dim);
+}

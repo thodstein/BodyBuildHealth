@@ -129,3 +129,22 @@
 QA-фиксы по ходу: `.health-labs-embed` — красная кнопка `#ef4444` с белым текстом (3.3:1) → `#b91c1c` + белый;
 встроенный `SupportCalcToolsHub` в light — легаси-литералы `#ff9800`/`#f44336` → `--warn`/`--danger`;
 APK-light встроенный LabsScreen — `--text-muted` `rgba(15,23,42,.56)` (4.12:1) → `.72` в скоупе `.health-labs-embed`.
+
+## 7. HS-1b (L1 «Панели анализов»)
+
+- `src/engines/studios/labs-panels.engine.ts`: `LAB_PANEL_DEFS` (12 панелей: ОАК, липиды, печень,
+  почки, щитовидка, гормоны HPG, железо, воспаление, углеводы, витамины, моча по префиксу `URINE_`,
+  коагуляция/сердце), `panelForCode`, `buildLabPanels(interpretations)` → по каждой измеренной панели
+  `total/inRange/outOfRange/critical/status` (`normal|watch|alert`), маркеры; сводка
+  `measuredPanels / totalPanels (12) / totalMarkers / inRange / outOfRange / critical`; сортировка
+  alert → watch → normal. Своих порогов нет — статусы из `interpretLabs`.
+- `StudioHealthLabsSection.tsx`: над встроенным `LabsScreen` — `Worksheet «Панели анализов»` с
+  метриками («N из M панелей в норме», «маркеров в норме», «критических»), списком панелей
+  (StatusTag + чипы маркеров с тонами по статусу) и строкой «Панелей не сдано: X из 12 — план добора
+  в «Профилактике»»; при отсутствии анализов — честный `EmptyState` «Анализов пока нет».
+- CSS: `.health-panel*` / `.health-panels-*` в `TrainingStudio.css` (токены `--ok/--warn/--danger`,
+  `tabular-nums`, без градиентов).
+- Тесты: `health-engine.test.ts` +3 (panelForCode, группировка/счёт/сортировка, пустой вход);
+  `health-studio.test.tsx` labs-кейс дополнен проверкой «Панели анализов» и пустого состояния.
+- QA `.tmp/qa/qa-health-studio.mjs`: web 20 скриншотов (5 разделов × 390/1440 × dark/light) —
+  контраст 0, issues 0, pageErrors 0; APK native 20 скриншотов — контраст 0, issues 0.

@@ -20,6 +20,7 @@ import {
   restoreHealthActions,
 } from '../health-actions.engine';
 import { buildPreventionPlan, summarizePrevention, resolvePreventionPhaseKey } from '../prevention-due.engine';
+import { buildLabPanels, panelForCode } from '../labs-panels.engine';
 import type { LabCompositeResult } from '../../lab-analysis.engine';
 import type { UnifiedHealthEntry } from '../../health-diary.engine';
 import type { LabPoint } from '../../../core/types';
@@ -331,6 +332,48 @@ describe('health-actions — P4 «Что делать»', () => {
     expect(getDismissedHealthActions()).toEqual(['a1', 'a2']);
     expect(restoreHealthActions()).toEqual([]);
     expect(getDismissedHealthActions()).toEqual([]);
+  });
+});
+
+describe('labs-panels — L1 панели анализов', () => {
+  it('panelForCode: коды и префикс мочи; неизвестное → null', () => {
+    expect(panelForCode('ALT')).toBe('liver');
+    expect(panelForCode('hgb')).toBe('cbc');
+    expect(panelForCode('URINE_SG')).toBe('urine');
+    expect(panelForCode('LDL')).toBe('lipids');
+    expect(panelForCode('UNKNOWN_X')).toBeNull();
+  });
+
+  it('группировка 12 панелей, счёт «в норме», сортировка alert → watch → normal', () => {
+    const sum = buildLabPanels([
+      { code: 'ALT', value: 80, status: 'high' },
+      { code: 'AST', value: 30, status: 'normal' },
+      { code: 'HGB', value: 150, status: 'normal' },
+      { code: 'HCT', value: 55, status: 'critical_high' },
+      { code: 'LDL', value: 2.5, status: 'normal' },
+      { code: 'UNKNOWN_MARKER', value: 1, status: 'high' },
+    ]);
+    expect(sum.totalPanels).toBe(12);
+    expect(sum.measuredPanels).toBe(3);
+    expect(sum.totalMarkers).toBe(5);
+    expect(sum.inRange).toBe(3);
+    expect(sum.outOfRange).toBe(2);
+    expect(sum.critical).toBe(1);
+    expect(sum.panels.map((p) => p.id)).toEqual(['cbc', 'liver', 'lipids']);
+    expect(sum.panels[0].status).toBe('alert');
+    expect(sum.panels[0].critical).toBe(1);
+    expect(sum.panels[0].label).toBe('Общий анализ крови');
+    expect(sum.panels[1].status).toBe('watch');
+    expect(sum.panels[1].markers.map((m) => m.code)).toEqual(['ALT', 'AST']);
+    expect(sum.panels[2].status).toBe('normal');
+  });
+
+  it('пустой вход → 0 измеренных панелей из 12', () => {
+    const sum = buildLabPanels([]);
+    expect(sum.panels).toEqual([]);
+    expect(sum.measuredPanels).toBe(0);
+    expect(sum.totalPanels).toBe(12);
+    expect(buildLabPanels(null).totalMarkers).toBe(0);
   });
 });
 
