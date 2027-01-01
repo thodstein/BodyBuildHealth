@@ -3,7 +3,7 @@
     "id": "abductor-digiti-minimi-1",
     "muscleId": "abductor-digiti-minimi",
     "label": "Abductor Digiti Minimi",
-    "shortLabel": "AbductorDigitiMinimi",
+    "shortLabel": "TrP1",
     "location": "Outer edge of foot",
     "referralText": "Ball of the foot, right behind the little toe",
     "patternRegionIds": [
@@ -32,7 +32,7 @@
     "id": "abductor-hallucis-1",
     "muscleId": "abductor-hallucis",
     "label": "Abductor Hallucis",
-    "shortLabel": "AbductorHallucis",
+    "shortLabel": "TrP1",
     "location": "Inner arch of foot",
     "referralText": "Inner side of the heel, and along the inner arch",
     "patternRegionIds": [
@@ -337,7 +337,7 @@
     "id": "anconeus-1",
     "muscleId": "anconeus",
     "label": "Anconeus",
-    "shortLabel": "Anconeus",
+    "shortLabel": "TrP1",
     "location": "Back of elbow, outer",
     "referralText": "Outer elbow, over the bony bump and just behind it",
     "patternRegionIds": [
@@ -826,7 +826,7 @@
     "id": "diaphragm-1",
     "muscleId": "diaphragm",
     "label": "Diaphragm",
-    "shortLabel": "Diaphragm",
+    "shortLabel": "TrP1",
     "location": "Peripheral costal margin (lower ribs and xiphoid, T7-T12 intercostal/subcostal innervation) distinct from the central diaphragmatic dome (phrenic nerve C3-C5)",
     "referralText": "Front and side of the lower rib edge, like a stitch",
     "patternRegionIds": [
@@ -1129,7 +1129,7 @@
     "id": "extensor-carpi-radialis-brevis-1",
     "muscleId": "extensor-carpi-radialis-brevis",
     "label": "Extensor Carpi Radialis Brevis",
-    "shortLabel": "ExtensorCarpiRadialisBrevis",
+    "shortLabel": "TrP1",
     "location": "Outer forearm, middle",
     "referralText": "Back of the wrist and hand, and the outer elbow",
     "patternRegionIds": [
@@ -1289,7 +1289,7 @@
     "id": "extensor-digitorum-brevis-1",
     "muscleId": "extensor-digitorum-brevis",
     "label": "Extensor Digitorum Brevis",
-    "shortLabel": "ExtensorDigitorumBrevis",
+    "shortLabel": "TrP1",
     "location": "Top of foot",
     "referralText": "Top of the middle of the foot",
     "patternRegionIds": [
@@ -1476,7 +1476,7 @@
     "id": "extensor-hallucis-brevis-1",
     "muscleId": "extensor-hallucis-brevis",
     "label": "Extensor Hallucis Brevis",
-    "shortLabel": "ExtensorHallucisBrevis",
+    "shortLabel": "TrP1",
     "location": "Top of foot, big toe",
     "referralText": "Top of the middle of the foot",
     "patternRegionIds": [
@@ -1566,7 +1566,7 @@
     "id": "extensor-indicis-1",
     "muscleId": "extensor-indicis",
     "label": "Extensor Indicis",
-    "shortLabel": "ExtensorIndicis",
+    "shortLabel": "TrP1",
     "location": "Back of forearm, index finger",
     "referralText": "Back of the wrist and hand, on the thumb side",
     "patternRegionIds": [
@@ -1792,7 +1792,7 @@
     "id": "fibularis-tertius-1",
     "muscleId": "fibularis-tertius",
     "label": "Fibularis Tertius",
-    "shortLabel": "FibularisTertius",
+    "shortLabel": "TrP1",
     "location": "Front-outer lower leg",
     "referralText": "Front and outer side of the ankle",
     "patternRegionIds": [
@@ -1823,7 +1823,7 @@
     "id": "finger-flexors-1",
     "muscleId": "finger-flexors",
     "label": "Lumbricals and interossei",
-    "shortLabel": "Lumbricalsandinterossei",
+    "shortLabel": "TrP1",
     "location": "Palm and fingers",
     "referralText": "One side of a finger, as far as the last joint",
     "patternRegionIds": [
@@ -1855,7 +1855,7 @@
     "id": "first-dorsal-interosseous-1",
     "muscleId": "first-dorsal-interosseous",
     "label": "First Dorsal Interosseous",
-    "shortLabel": "FirstDorsalInterosseous",
+    "shortLabel": "TrP1",
     "location": "Web space between thumb and index finger, dorsal surface of hand",
     "referralText": "Thumb side of the index finger, and deep in the hand",
     "patternRegionIds": [
@@ -2137,7 +2137,7 @@
     "id": "flexor-digitorum-longus-foot-1",
     "muscleId": "flexor-digitorum-longus",
     "label": "Foot tendon region",
-    "shortLabel": "Foottendonregion",
+    "shortLabel": "TrP2",
     "location": "Plantar lesser-toe tendon region; the FDL muscle belly is in the deep posterior lower leg",
     "referralText": "Sole of the forefoot and underside of the small toes",
     "patternRegionIds": [
@@ -2293,7 +2293,7 @@
     "id": "flexor-hallucis-brevis-1",
     "muscleId": "flexor-hallucis-brevis",
     "label": "Flexor Hallucis Brevis",
-    "shortLabel": "FlexorHallucisBrevis",
+    "shortLabel": "TrP1",
     "location": "Sole of foot, under big toe",
     "referralText": "Ball of the foot, under and beside the base of the big toe",
     "patternRegionIds": [
@@ -2325,7 +2325,7 @@
     "id": "flexor-hallucis-longus-foot-1",
     "muscleId": "flexor-hallucis-longus",
     "label": "Foot tendon region",
-    "shortLabel": "Foottendonregion",
+    "shortLabel": "TrP1",
     "location": "Plantar big-toe tendon region; the FHL muscle belly is in the deep posterior lower leg",
     "referralText": "Underside of the big toe and the ball of the foot",
     "patternRegionIds": [
@@ -2355,7 +2355,7 @@
     "id": "flexor-pollicis-brevis-1",
     "muscleId": "flexor-pollicis-brevis",
     "label": "Flexor Pollicis Brevis",
-    "shortLabel": "FlexorPollicisBrevis",
+    "shortLabel": "TrP1",
     "location": "Base of thumb, palm side",
     "referralText": "Fleshy pad at the base of the thumb",
     "patternRegionIds": [
@@ -2474,7 +2474,7 @@
     "id": "gastrocnemius-1",
     "muscleId": "gastrocnemius",
     "label": "Gastrocnemius",
-    "shortLabel": "Gastrocnemius",
+    "shortLabel": "TrP1",
     "location": "Upper calf, large superficial muscle",
     "referralText": "Inner arch of the foot, the calf and the back of the knee",
     "patternRegionIds": [
@@ -3026,7 +3026,7 @@
     "id": "gracilis-1",
     "muscleId": "gracilis",
     "label": "Gracilis",
-    "shortLabel": "Gracilis",
+    "shortLabel": "TrP1",
     "location": "Innermost thigh",
     "referralText": "Inner side of the thigh, close to the skin",
     "patternRegionIds": [
@@ -3161,7 +3161,7 @@
     "id": "hypothenar-eminence-1",
     "muscleId": "hypothenar-eminence",
     "label": "Hypothenar Eminence Muscles",
-    "shortLabel": "HypothenarEminenceMuscles",
+    "shortLabel": "TrP1",
     "location": "Base of little finger, palm",
     "referralText": "Outer side of the little finger and the palm below it",
     "patternRegionIds": [
@@ -4001,7 +4001,7 @@
     "id": "levator-ani-1",
     "muscleId": "levator-ani",
     "label": "Levator Ani",
-    "shortLabel": "LevatorAni",
+    "shortLabel": "TrP1",
     "location": "Pelvic floor",
     "referralText": "Perineum, rectum and tailbone",
     "patternRegionIds": [
@@ -4815,7 +4815,7 @@
     "id": "pectineus-1",
     "muscleId": "pectineus",
     "label": "Pectineus",
-    "shortLabel": "Pectineus",
+    "shortLabel": "TrP1",
     "location": "Upper inner thigh, deep",
     "referralText": "Groin, upper inner thigh",
     "patternRegionIds": [
@@ -4847,7 +4847,7 @@
     "id": "pectoralis-major-1",
     "muscleId": "pectoralis-major",
     "label": "Pectoralis Major",
-    "shortLabel": "PectoralisMajor",
+    "shortLabel": "TrP1",
     "location": "Chest, from sternum to shoulder",
     "referralText": "Front of the chest, front of the shoulder and inner arm",
     "patternRegionIds": [
@@ -6164,7 +6164,7 @@
     "id": "serratus-anterior-1",
     "muscleId": "serratus-anterior",
     "label": "Serratus Anterior",
-    "shortLabel": "SerratusAnterior",
+    "shortLabel": "TrP1",
     "location": "Side of ribs, under arm",
     "referralText": "Side of the ribs below the armpit, at mid-chest height",
     "patternRegionIds": [
@@ -6201,7 +6201,7 @@
     "id": "serratus-posterior-inferior-1",
     "muscleId": "serratus-posterior-inferior",
     "label": "Serratus Posterior Inferior",
-    "shortLabel": "SerratusPosteriorInferior",
+    "shortLabel": "TrP1",
     "location": "Lower back, ribs",
     "referralText": "Back of the lowest ribs, out to the flank",
     "patternRegionIds": [
@@ -6232,7 +6232,7 @@
     "id": "serratus-posterior-superior-1",
     "muscleId": "serratus-posterior-superior",
     "label": "Serratus Posterior Superior",
-    "shortLabel": "SerratusPosteriorSuperior",
+    "shortLabel": "TrP1",
     "location": "Upper back, near shoulder blades",
     "referralText": "Deep under the upper shoulder blade and behind the shoulder",
     "patternRegionIds": [
@@ -6749,7 +6749,7 @@
     "id": "supinator-1",
     "muscleId": "supinator",
     "label": "Supinator",
-    "shortLabel": "Supinator",
+    "shortLabel": "TrP1",
     "location": "Deep outer forearm, near elbow",
     "referralText": "Outer elbow and the web of the thumb",
     "patternRegionIds": [
@@ -7205,7 +7205,7 @@
     "id": "thenar-eminence-1",
     "muscleId": "thenar-eminence",
     "label": "Thenar Eminence Muscles",
-    "shortLabel": "ThenarEminenceMuscles",
+    "shortLabel": "TrP1",
     "location": "Base of thumb, palm",
     "referralText": "Palm side of the thumb and the wrist below it",
     "patternRegionIds": [
@@ -7335,7 +7335,7 @@
     "id": "tibialis-posterior-1",
     "muscleId": "tibialis-posterior",
     "label": "Tibialis Posterior",
-    "shortLabel": "TibialisPosterior",
+    "shortLabel": "TrP1",
     "location": "Deep back of leg, behind tibia",
     "referralText": "Achilles tendon above the heel, and the sole of the foot",
     "patternRegionIds": [

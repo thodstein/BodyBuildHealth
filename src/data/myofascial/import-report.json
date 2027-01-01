@@ -1,6 +1,6 @@
 {
   "parserVersion": 1,
-  "importedAt": "2027-01-01T16:22:19.892Z",
+  "importedAt": "2027-01-01T16:58:19.473Z",
   "counts": {
     "muscles": 119,
     "triggerPoints": 250,
@@ -39,33 +39,33 @@
   ],
   "media": {
     "files": 1872,
-    "bytes": 215296859,
+    "bytes": 215268157,
     "byKind": {
-      "covers": {
-        "files": 290,
-        "bytes": 10927442
+      "exercises": {
+        "files": 231,
+        "bytes": 6320136
       },
       "figures": {
-        "files": 1052,
-        "bytes": 43306985
-      },
-      "exercises": {
-        "files": 65,
-        "bytes": 1762434
+        "files": 885,
+        "bytes": 38671747
       },
       "videos": {
         "files": 231,
         "bytes": 148921096
       },
-      "pain-maps": {
-        "files": 115,
-        "bytes": 8383455
+      "covers": {
+        "files": 291,
+        "bytes": 10976276
       },
       "tiles": {
         "files": 119,
         "bytes": 1995447
+      },
+      "pain-maps": {
+        "files": 115,
+        "bytes": 8383455
       }
     }
   },
-  "durationMs": 103506
+  "durationMs": 79543
 }

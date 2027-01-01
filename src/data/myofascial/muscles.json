@@ -21,7 +21,7 @@
         "id": "abductor-digiti-minimi-1",
         "muscleId": "abductor-digiti-minimi",
         "label": "Abductor Digiti Minimi",
-        "shortLabel": "AbductorDigitiMinimi",
+        "shortLabel": "TrP1",
         "location": "Outer edge of foot",
         "referralText": "Ball of the foot, right behind the little toe",
         "patternRegionIds": [
@@ -937,7 +937,7 @@
         "id": "abductor-hallucis-1",
         "muscleId": "abductor-hallucis",
         "label": "Abductor Hallucis",
-        "shortLabel": "AbductorHallucis",
+        "shortLabel": "TrP1",
         "location": "Inner arch of foot",
         "referralText": "Inner side of the heel, and along the inner arch",
         "patternRegionIds": [
@@ -6068,7 +6068,7 @@
         "id": "anconeus-1",
         "muscleId": "anconeus",
         "label": "Anconeus",
-        "shortLabel": "Anconeus",
+        "shortLabel": "TrP1",
         "location": "Back of elbow, outer",
         "referralText": "Outer elbow, over the bony bump and just behind it",
         "patternRegionIds": [
@@ -13247,7 +13247,7 @@
         "id": "diaphragm-1",
         "muscleId": "diaphragm",
         "label": "Diaphragm",
-        "shortLabel": "Diaphragm",
+        "shortLabel": "TrP1",
         "location": "Peripheral costal margin (lower ribs and xiphoid, T7-T12 intercostal/subcostal innervation) distinct from the central diaphragmatic dome (phrenic nerve C3-C5)",
         "referralText": "Front and side of the lower rib edge, like a stitch",
         "patternRegionIds": [
@@ -16722,12 +16722,12 @@
         "slug": "planks"
       },
       {
-        "name": "Prone cobra",
-        "slug": "prone-cobra"
-      },
-      {
         "name": "Prone I-raises",
         "slug": "prone-i-raises"
+      },
+      {
+        "name": "Prone cobra",
+        "slug": "prone-cobra"
       },
       {
         "name": "QL lateral-flexion stretch",
@@ -16860,7 +16860,7 @@
         "id": "extensor-carpi-radialis-brevis-1",
         "muscleId": "extensor-carpi-radialis-brevis",
         "label": "Extensor Carpi Radialis Brevis",
-        "shortLabel": "ExtensorCarpiRadialisBrevis",
+        "shortLabel": "TrP1",
         "location": "Outer forearm, middle",
         "referralText": "Back of the wrist and hand, and the outer elbow",
         "patternRegionIds": [
@@ -19928,7 +19928,7 @@
         "id": "extensor-digitorum-brevis-1",
         "muscleId": "extensor-digitorum-brevis",
         "label": "Extensor Digitorum Brevis",
-        "shortLabel": "ExtensorDigitorumBrevis",
+        "shortLabel": "TrP1",
         "location": "Top of foot",
         "referralText": "Top of the middle of the foot",
         "patternRegionIds": [
@@ -23012,7 +23012,7 @@
         "id": "extensor-hallucis-brevis-1",
         "muscleId": "extensor-hallucis-brevis",
         "label": "Extensor Hallucis Brevis",
-        "shortLabel": "ExtensorHallucisBrevis",
+        "shortLabel": "TrP1",
         "location": "Top of foot, big toe",
         "referralText": "Top of the middle of the foot",
         "patternRegionIds": [
@@ -24895,7 +24895,7 @@
         "id": "extensor-indicis-1",
         "muscleId": "extensor-indicis",
         "label": "Extensor Indicis",
-        "shortLabel": "ExtensorIndicis",
+        "shortLabel": "TrP1",
         "location": "Back of forearm, index finger",
         "referralText": "Back of the wrist and hand, on the thumb side",
         "patternRegionIds": [
@@ -29635,7 +29635,7 @@
         "id": "fibularis-tertius-1",
         "muscleId": "fibularis-tertius",
         "label": "Fibularis Tertius",
-        "shortLabel": "FibularisTertius",
+        "shortLabel": "TrP1",
         "location": "Front-outer lower leg",
         "referralText": "Front and outer side of the ankle",
         "patternRegionIds": [
@@ -30594,7 +30594,7 @@
         "id": "finger-flexors-1",
         "muscleId": "finger-flexors",
         "label": "Lumbricals and interossei",
-        "shortLabel": "Lumbricalsandinterossei",
+        "shortLabel": "TrP1",
         "location": "Palm and fingers",
         "referralText": "One side of a finger, as far as the last joint",
         "patternRegionIds": [
@@ -31464,7 +31464,7 @@
         "id": "first-dorsal-interosseous-1",
         "muscleId": "first-dorsal-interosseous",
         "label": "First Dorsal Interosseous",
-        "shortLabel": "FirstDorsalInterosseous",
+        "shortLabel": "TrP1",
         "location": "Web space between thumb and index finger, dorsal surface of hand",
         "referralText": "Thumb side of the index finger, and deep in the hand",
         "patternRegionIds": [
@@ -35614,7 +35614,7 @@
         "id": "flexor-digitorum-longus-foot-1",
         "muscleId": "flexor-digitorum-longus",
         "label": "Foot tendon region",
-        "shortLabel": "Foottendonregion",
+        "shortLabel": "TrP2",
         "location": "Plantar lesser-toe tendon region; the FDL muscle belly is in the deep posterior lower leg",
         "referralText": "Sole of the forefoot and underside of the small toes",
         "patternRegionIds": [
@@ -38693,7 +38693,7 @@
         "id": "flexor-hallucis-brevis-1",
         "muscleId": "flexor-hallucis-brevis",
         "label": "Flexor Hallucis Brevis",
-        "shortLabel": "FlexorHallucisBrevis",
+        "shortLabel": "TrP1",
         "location": "Sole of foot, under big toe",
         "referralText": "Ball of the foot, under and beside the base of the big toe",
         "patternRegionIds": [
@@ -39688,7 +39688,7 @@
         "id": "flexor-hallucis-longus-foot-1",
         "muscleId": "flexor-hallucis-longus",
         "label": "Foot tendon region",
-        "shortLabel": "Foottendonregion",
+        "shortLabel": "TrP1",
         "location": "Plantar big-toe tendon region; the FHL muscle belly is in the deep posterior lower leg",
         "referralText": "Underside of the big toe and the ball of the foot",
         "patternRegionIds": [
@@ -40576,7 +40576,7 @@
         "id": "flexor-pollicis-brevis-1",
         "muscleId": "flexor-pollicis-brevis",
         "label": "Flexor Pollicis Brevis",
-        "shortLabel": "FlexorPollicisBrevis",
+        "shortLabel": "TrP1",
         "location": "Base of thumb, palm side",
         "referralText": "Fleshy pad at the base of the thumb",
         "patternRegionIds": [
@@ -44287,7 +44287,7 @@
         "id": "gastrocnemius-1",
         "muscleId": "gastrocnemius",
         "label": "Gastrocnemius",
-        "shortLabel": "Gastrocnemius",
+        "shortLabel": "TrP1",
         "location": "Upper calf, large superficial muscle",
         "referralText": "Inner arch of the foot, the calf and the back of the knee",
         "patternRegionIds": [
@@ -48642,7 +48642,7 @@
                   },
                   {
                     "k": "Частота",
-                    "v": "Once daily, 5 days per week"
+                    "v": "Balance: once daily, 5 days per week. Monster walks: 2 to 3 days per week, with a rest day in between"
                   }
                 ]
               },
@@ -48844,7 +48844,7 @@
         "text": "For single-leg balance: stand on the affected leg near a wall or counter for support. Try to maintain balance for 30 seconds without letting the opposite hip drop. For monster walks: place a resistance band around both ankles, bend your knees slightly, and take wide steps sideways, keeping tension on the band throughout. Take 10 steps in each direction. Both exercises activate the gluteus medius in its functional stabilizer role.",
         "tag": "exercise",
         "duration": "Balance: 30-second holds, 5 times each leg. Monster walks: 10 steps each direction, 3 sets",
-        "frequency": "Once daily, 5 days per week"
+        "frequency": "Balance: once daily, 5 days per week. Monster walks: 2 to 3 days per week, with a rest day in between"
       },
       {
         "title": "Posture and Sleep Position Adjustments",
@@ -50673,7 +50673,7 @@
         "id": "gracilis-1",
         "muscleId": "gracilis",
         "label": "Gracilis",
-        "shortLabel": "Gracilis",
+        "shortLabel": "TrP1",
         "location": "Innermost thigh",
         "referralText": "Inner side of the thigh, close to the skin",
         "patternRegionIds": [
@@ -51370,7 +51370,7 @@
                   },
                   {
                     "k": "Частота",
-                    "v": "Once daily"
+                    "v": "2 to 3 days per week, with a rest day in between"
                   }
                 ]
               },
@@ -51519,7 +51519,7 @@
         "text": "Lie on the affected side with a light resistance band looped around both ankles. Keep the top leg crossed over and foot flat on the floor in front of you. Lift the bottom leg straight up toward the ceiling against the band resistance, engaging the inner thigh. Hold for 3 seconds at the top, then lower slowly. This strengthens the gracilis in a controlled range.",
         "tag": "exercise",
         "duration": "12-15 repetitions, 2-3 sets",
-        "frequency": "Once daily"
+        "frequency": "2 to 3 days per week, with a rest day in between"
       },
       {
         "title": "Gait Modification for Overpronation",
@@ -51599,8 +51599,7 @@
     "bundleIds": [
       "biceps_femoris_longum",
       "biceps_femoris_breve",
-      "semitendinosus",
-      "semimembranosus"
+      "semitendinosus_semimembranosus"
     ],
     "hmrGroupIds": [
       "hamstrings"
@@ -52827,7 +52826,7 @@
         "id": "hypothenar-eminence-1",
         "muscleId": "hypothenar-eminence",
         "label": "Hypothenar Eminence Muscles",
-        "shortLabel": "HypothenarEminenceMuscles",
+        "shortLabel": "TrP1",
         "location": "Base of little finger, palm",
         "referralText": "Outer side of the little finger and the palm below it",
         "patternRegionIds": [
@@ -58225,10 +58224,6 @@
         "slug": "pendulum-swings"
       },
       {
-        "name": "Prone cobra",
-        "slug": "prone-cobra"
-      },
-      {
         "name": "Prone lower trapezius Y-raises",
         "slug": "prone-lower-trapezius-y-raises"
       },
@@ -58239,6 +58234,10 @@
       {
         "name": "Prone Y-T-W raises",
         "slug": "prone-y-t-w-raises"
+      },
+      {
+        "name": "Prone cobra",
+        "slug": "prone-cobra"
       },
       {
         "name": "Side-lying wiper",
@@ -62850,7 +62849,7 @@
         "id": "levator-ani-1",
         "muscleId": "levator-ani",
         "label": "Levator Ani",
-        "shortLabel": "LevatorAni",
+        "shortLabel": "TrP1",
         "location": "Pelvic floor",
         "referralText": "Perineum, rectum and tailbone",
         "patternRegionIds": [
@@ -76154,7 +76153,7 @@
         "id": "pectineus-1",
         "muscleId": "pectineus",
         "label": "Pectineus",
-        "shortLabel": "Pectineus",
+        "shortLabel": "TrP1",
         "location": "Upper inner thigh, deep",
         "referralText": "Groin, upper inner thigh",
         "patternRegionIds": [
@@ -77110,7 +77109,7 @@
         "id": "pectoralis-major-1",
         "muscleId": "pectoralis-major",
         "label": "Pectoralis Major",
-        "shortLabel": "PectoralisMajor",
+        "shortLabel": "TrP1",
         "location": "Chest, from sternum to shoulder",
         "referralText": "Front of the chest, front of the shoulder and inner arm",
         "patternRegionIds": [
@@ -78008,12 +78007,12 @@
         "slug": "pectoralis-corner-stretch"
       },
       {
-        "name": "Pectoralis doorway stretch",
-        "slug": "pectoralis-doorway-stretch"
-      },
-      {
         "name": "Pectoralis major doorway stretch",
         "slug": "pectoralis-major-doorway-stretch"
+      },
+      {
+        "name": "Pectoralis doorway stretch",
+        "slug": "pectoralis-doorway-stretch"
       },
       {
         "name": "Pulley-assisted elevation",
@@ -79092,12 +79091,12 @@
         "slug": "pectoralis-corner-stretch"
       },
       {
-        "name": "Pectoralis doorway stretch",
-        "slug": "pectoralis-doorway-stretch"
-      },
-      {
         "name": "Pectoralis major doorway stretch",
         "slug": "pectoralis-major-doorway-stretch"
+      },
+      {
+        "name": "Pectoralis doorway stretch",
+        "slug": "pectoralis-doorway-stretch"
       },
       {
         "name": "Seated rib mobilization",
@@ -88587,7 +88586,7 @@
                   },
                   {
                     "k": "Курс (из источника)",
-                    "v": "3 sets of 12 to 15, once a day. If the band hurts, do the squeeze alone, sitting, without a band."
+                    "v": "2 to 3 sets of 8 to 12, two or three days a week, with a rest day in between. If the band hurts, do the squeeze alone, sitting, without a band."
                   },
                   {
                     "k": "Прогрессия",
@@ -88898,7 +88897,7 @@
             "items": [
               {
                 "title": "Tennis ball between shoulder blade and spine",
-                "text": "Stand with your back against a wall. Place a tennis ball between the wall and the medial border of your shoulder blade (the edge closest to the spine). Lean gently into the ball and slowly roll it by bending your knees. Hold comfortable pressure on tender spots for 30-60 seconds.",
+                "text": "Stand with your back against a wall. Place a tennis ball between the wall and the medial border of your shoulder blade (the edge closest to the spine). Lean gently into the ball and slowly roll it by bending your knees. Press each tender spot for 15 to 30 seconds, let go and repeat up to 5 times.",
                 "tag": "immediate",
                 "meta": [
                   {
@@ -88952,7 +88951,7 @@
                   },
                   {
                     "k": "Частота",
-                    "v": "2 times per day"
+                    "v": "2 to 3 days per week, with a rest day in between"
                   }
                 ]
               },
@@ -89117,7 +89116,7 @@
     "selfCare": [
       {
         "title": "Tennis ball between shoulder blade and spine",
-        "text": "Stand with your back against a wall. Place a tennis ball between the wall and the medial border of your shoulder blade (the edge closest to the spine). Lean gently into the ball and slowly roll it by bending your knees. Hold comfortable pressure on tender spots for 30-60 seconds.",
+        "text": "Stand with your back against a wall. Place a tennis ball between the wall and the medial border of your shoulder blade (the edge closest to the spine). Lean gently into the ball and slowly roll it by bending your knees. Press each tender spot for 15 to 30 seconds, let go and repeat up to 5 times.",
         "tag": "immediate",
         "duration": "3-5 minutes per side",
         "frequency": "2-3 times per day"
@@ -89141,7 +89140,7 @@
         "text": "Hold a resistance band at shoulder height with arms extended forward. Pull the band apart by squeezing your shoulder blades together. Hold for 5 seconds at full retraction, then slowly release. Focus on controlled movement, not speed.",
         "tag": "exercise",
         "duration": "12-15 repetitions, 3 sets",
-        "frequency": "2 times per day"
+        "frequency": "2 to 3 days per week, with a rest day in between"
       },
       {
         "title": "Ergonomic desk and posture habits",
@@ -89220,10 +89219,6 @@
         "slug": "one-arm-row"
       },
       {
-        "name": "Prone cobra",
-        "slug": "prone-cobra"
-      },
-      {
         "name": "Prone I-raises",
         "slug": "prone-i-raises"
       },
@@ -89238,6 +89233,10 @@
       {
         "name": "Prone Y-T-W raises",
         "slug": "prone-y-t-w-raises"
+      },
+      {
+        "name": "Prone cobra",
+        "slug": "prone-cobra"
       },
       {
         "name": "Quadruped scapular push-ups plus",
@@ -90088,7 +90087,7 @@
                   },
                   {
                     "k": "Частота",
-                    "v": "1-2 times per day"
+                    "v": "2 to 3 days per week, with a rest day in between"
                   }
                 ]
               },
@@ -90246,7 +90245,7 @@
         "text": "Sit on the edge of a chair. Lift one knee upward while gently rotating the thigh outward. Hold for 3 seconds, then lower. Use ankle weights for progression. This strengthens the sartorius in its functional movement pattern.",
         "tag": "exercise",
         "duration": "12-15 repetitions per side, 2 sets",
-        "frequency": "1-2 times per day"
+        "frequency": "2 to 3 days per week, with a rest day in between"
       },
       {
         "title": "Avoid prolonged cross-legged sitting",
@@ -93490,7 +93489,7 @@
         "id": "serratus-anterior-1",
         "muscleId": "serratus-anterior",
         "label": "Serratus Anterior",
-        "shortLabel": "SerratusAnterior",
+        "shortLabel": "TrP1",
         "location": "Side of ribs, under arm",
         "referralText": "Side of the ribs below the armpit, at mid-chest height",
         "patternRegionIds": [
@@ -94485,7 +94484,7 @@
         "id": "serratus-posterior-inferior-1",
         "muscleId": "serratus-posterior-inferior",
         "label": "Serratus Posterior Inferior",
-        "shortLabel": "SerratusPosteriorInferior",
+        "shortLabel": "TrP1",
         "location": "Lower back, ribs",
         "referralText": "Back of the lowest ribs, out to the flank",
         "patternRegionIds": [
@@ -95406,7 +95405,7 @@
         "id": "serratus-posterior-superior-1",
         "muscleId": "serratus-posterior-superior",
         "label": "Serratus Posterior Superior",
-        "shortLabel": "SerratusPosteriorSuperior",
+        "shortLabel": "TrP1",
         "location": "Upper back, near shoulder blades",
         "referralText": "Deep under the upper shoulder blade and behind the shoulder",
         "patternRegionIds": [
@@ -97188,7 +97187,7 @@
               },
               {
                 "title": "Tennis ball on deep calf",
-                "text": "Sit on the floor with one leg extended. Place a tennis ball under the lower calf (between the mid-calf and Achilles). Roll slowly to find tender spots and hold for 30-60 seconds. Let the weight of the leg give the pressure.",
+                "text": "Sit on the floor with one leg extended. Place a tennis ball under the lower calf (between the mid-calf and Achilles). Roll slowly to find tender spots and press each one for 15 to 30 seconds, up to 5 times. Let the weight of the leg give the pressure.",
                 "tag": "immediate",
                 "meta": [
                   {
@@ -97449,7 +97448,7 @@
       },
       {
         "title": "Tennis ball on deep calf",
-        "text": "Sit on the floor with one leg extended. Place a tennis ball under the lower calf (between the mid-calf and Achilles). Roll slowly to find tender spots and hold for 30-60 seconds. Let the weight of the leg give the pressure.",
+        "text": "Sit on the floor with one leg extended. Place a tennis ball under the lower calf (between the mid-calf and Achilles). Roll slowly to find tender spots and press each one for 15 to 30 seconds, up to 5 times. Let the weight of the leg give the pressure.",
         "tag": "immediate",
         "duration": "3-5 minutes per side",
         "frequency": "1-2 times per day"
@@ -103953,7 +103952,7 @@
         "id": "supinator-1",
         "muscleId": "supinator",
         "label": "Supinator",
-        "shortLabel": "Supinator",
+        "shortLabel": "TrP1",
         "location": "Deep outer forearm, near elbow",
         "referralText": "Outer elbow and the web of the thumb",
         "patternRegionIds": [
@@ -104763,12 +104762,12 @@
         "slug": "isometric-wrist-extension-holds"
       },
       {
-        "name": "Radial nerve glide",
-        "slug": "radial-nerve-glide"
-      },
-      {
         "name": "Resistance band supination",
         "slug": "resistance-band-supination"
+      },
+      {
+        "name": "Radial nerve glide",
+        "slug": "radial-nerve-glide"
       },
       {
         "name": "Supinator strengthening",
@@ -110262,12 +110261,12 @@
         "slug": "pendulum-swings"
       },
       {
-        "name": "Prone cobra",
-        "slug": "prone-cobra"
-      },
-      {
         "name": "Prone Y-T-W raises",
         "slug": "prone-y-t-w-raises"
+      },
+      {
+        "name": "Prone cobra",
+        "slug": "prone-cobra"
       },
       {
         "name": "Side-lying wiper",
@@ -110321,7 +110320,7 @@
         "id": "thenar-eminence-1",
         "muscleId": "thenar-eminence",
         "label": "Thenar Eminence Muscles",
-        "shortLabel": "ThenarEminenceMuscles",
+        "shortLabel": "TrP1",
         "location": "Base of thumb, palm",
         "referralText": "Palm side of the thumb and the wrist below it",
         "patternRegionIds": [
@@ -112260,7 +112259,7 @@
         "id": "tibialis-posterior-1",
         "muscleId": "tibialis-posterior",
         "label": "Tibialis Posterior",
-        "shortLabel": "TibialisPosterior",
+        "shortLabel": "TrP1",
         "location": "Deep back of leg, behind tibia",
         "referralText": "Achilles tendon above the heel, and the sole of the foot",
         "patternRegionIds": [
@@ -115490,10 +115489,6 @@
         "slug": "overhead-bottle-press"
       },
       {
-        "name": "Prone cobra",
-        "slug": "prone-cobra"
-      },
-      {
         "name": "Prone I-raises",
         "slug": "prone-i-raises"
       },
@@ -115520,6 +115515,10 @@
       {
         "name": "Pulley-assisted elevation",
         "slug": "pulley-assisted-elevation"
+      },
+      {
+        "name": "Prone cobra",
+        "slug": "prone-cobra"
       },
       {
         "name": "Quadruped scapular push-ups plus",
